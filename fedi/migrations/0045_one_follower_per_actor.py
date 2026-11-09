@@ -72,6 +72,9 @@ def drop_twin_followers(apps, schema_editor):
         for doomed in rows[:-1]:
             _merge_deliveries(FediDelivery, kept, doomed)
             doomed.delete()
+    # A deleted follower leaves its foreign-key checks deferred to the commit, and
+    # PostgreSQL refuses to add the constraint below to a table with checks pending.
+    schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
 
 class Migration(migrations.Migration):

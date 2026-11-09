@@ -10,12 +10,22 @@
       <div class="card shadow-sm">
         <div class="card-body p-4">
           <h1 id="register-title" class="h4 mb-3">{% translate "Create your account" %}</h1>
+          {% if invite_spent %}
+          <div class="alert alert-warning" role="alert">{% translate "This invitation can no longer be used: it ran out, expired or was withdrawn." %}</div>
+          {% endif %}
           {% if closed %}
+          {% comment %}The moderators' own words, in the server's language, when they wrote some.{% endcomment %}
+          {% if closed_message %}<div class="mb-3">{{ closed_message|linebreaks }}</div>{% endif %}
           <p class="mb-0">{% translate "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse." %}</p>
           {% else %}
           <p class="text-muted small mb-4">{% blocktranslate trimmed %}Join MovieBuff to track, rate, and share what you watch.{% endblocktranslate %}</p>
-          {% if approval %}
+          {% if invite %}
+          <p class="small mb-4">{% blocktranslate trimmed with name=invite.created_by_label %}You were invited by {{ name }}: your account is made without waiting for a moderator.{% endblocktranslate %}</p>
+          {% elif approval %}
           <p class="small mb-4">{% translate "A moderator accepts each new account here. Once yours is accepted, you sign in with the name and password you choose below." %}</p>
+          {% endif %}
+          {% if confirms %}
+          <p class="small mb-4">{% translate "We will send a link to your e-mail address: follow it to confirm the address is yours." %}</p>
           {% endif %}
 
           {% if form.non_field_errors %}
@@ -26,8 +36,9 @@
 
           <form method="post" novalidate>
             {% csrf_token %}
+            {% if invite %}<input type="hidden" name="invite" value="{{ invite.code }}">{% endif %}
 
-            {% for field in form %}
+            {% for field in form %}{% if field.name != "agree" %}
               <div class="mb-3">
                 <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
                 {{ field }}
@@ -40,7 +51,23 @@
                   {% endfor %}
                 {% endif %}
               </div>
-            {% endfor %}
+            {% endif %}{% endfor %}
+
+            {% comment %}The rules come from the moderation app through SERVER_RULES; the
+            terms are a link, for they run long. Agreeing is asked of everybody, and
+            when they did is kept on the account.{% endcomment %}
+            <fieldset class="mb-3">
+              <legend class="form-label fs-6">{% translate "This server's rules" %}</legend>
+              {% if SERVER_RULES %}
+              <ol class="small mb-2">{% for rule in SERVER_RULES %}<li>{{ rule.text }}</li>{% endfor %}</ol>
+              {% endif %}
+              <p class="small mb-2"><a href="{% url 'about' %}" target="_blank" rel="noopener">{% translate "About this server" %}</a> · <a href="{% url 'about_terms' %}" target="_blank" rel="noopener">{% translate "Terms of service" %}</a> · <a href="{% url 'about_privacy' %}" target="_blank" rel="noopener">{% translate "Privacy policy" %}</a></p>
+              <div class="form-check">
+                {{ form.agree }}
+                <label class="form-check-label" for="{{ form.agree.id_for_label }}">{{ form.agree.label }}</label>
+                {% if form.agree.errors %}<div id="{{ form.agree.auto_id }}_error">{% for err in form.agree.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}</div>{% endif %}
+              </div>
+            </fieldset>
 
             <div class="d-grid gap-2">
               <button type="submit" class="btn btn-primary">{% if approval %}{% translate "Ask for an account" %}{% else %}{% translate "Create account" %}{% endif %}</button>

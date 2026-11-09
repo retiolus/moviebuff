@@ -57,6 +57,8 @@ from ..utils import (
 )
 from ..utils_remote import account_name, display_name_in, is_local_iri, peer_link
 from .blocks import kept_apart
+from .domains import is_suspended, published_as
+from .farewell import remember_reactor
 from .notes import note_collections
 
 
@@ -167,6 +169,12 @@ def _thread_of(in_reply_to: str):
     return None, "", None, 0
 
 
+def answers_here(obj: dict) -> bool:
+    """Whether a note answers a note of ours, or an answer this server keeps under one."""
+    in_reply_to = address_in(obj.get("inReplyTo")) if isinstance(obj, dict) else ""
+    return bool(in_reply_to) and bool(_thread_of(in_reply_to)[1])
+
+
 def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
     """Whether a block stands between ``author_id`` and whoever they would answer here.
 
@@ -191,16 +199,17 @@ def _not_theirs(ap_id: str, author_id: str, obj: dict) -> bool:
     return True
 
 
-def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
+def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | None:
     """Store a reply to one of our notes. Returns ``None`` when it is not one.
 
     ``author`` is the actor document the signature was checked against, so the
     name and avatar shown under the reply are the ones its own server serves,
-    not something the payload claimed.
+    not something the payload claimed. ``tell`` tells whoever it answers even
+    when the answer was stored already, which nobody is told twice about.
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
-    if not ap_id or not in_reply_to:
+    if not ap_id or not in_reply_to or is_suspended(author.get("id") or ""):
         return None
     if _not_theirs(ap_id, author.get("id") or "", obj):
         return None
@@ -228,6 +237,8 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
             **actor_brief(author),
         },
     )
+    if parent is not None:
+        remember_reactor(parent.actor, author)
     if not created:
         # An edit, or the same delivery twice. Either way the text above is
         # already the current one; what is recorded here is that it moved.
@@ -252,7 +263,7 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
         depth=depth,
         new=created,
     )
-    if created:
+    if created or tell:
         # An edit is the same answer moved, and nobody is told twice that they
         # were answered because the words changed.
         from notifications import services as notify
@@ -303,7 +314,9 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
-    if not ap_id or not in_reply_to or _not_theirs(ap_id, remote_actor.id, obj):
+    if not ap_id or not in_reply_to or is_suspended(remote_actor.id):
+        return None
+    if _not_theirs(ap_id, remote_actor.id, obj):
         return None
 
     above = FediReply.objects.filter(ap_id=in_reply_to).first()
@@ -398,6 +411,7 @@ def post_reply(
     visibility = visibility or cap
     if visibility not in up_to(cap):
         raise AnswerTooWide(parent_note_id)
+    visibility = published_as(actor, visibility)
     thread_author = author_of(post)
     # Whoever wrote the thing actually being answered, which stops being the
     # thread's owner as soon as an answer answers another answer. Addressing

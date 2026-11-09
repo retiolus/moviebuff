@@ -1,0 +1,15 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Notice sent" %}{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<h1 class="h3 mb-2">{% translate "Notice sent" %}</h1>
+<p>{% translate "Thank you. The moderators of this server will look at it." %}</p>
+{% include 'moderation/components/public_links.html' %}
+</div>
+</div>
+{% endblock %}

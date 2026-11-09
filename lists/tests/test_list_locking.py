@@ -1,17 +1,14 @@
 """Two writers on one list at once take its locks in one order, and neither waits forever.
 
 One connection cannot stage this: each test opens two, holds the list in the
-first, and lets the second start its write before the first finishes. Only
-PostgreSQL takes row locks; SQLite locks the whole database, and the guard in
-``test_content_clock`` checks there that the lock joins nothing.
+first, and lets the second start its write before the first finishes.
 """
 
 import threading
 import time
-from unittest import skipUnless
 
 from django.contrib.auth.models import User
-from django.db import connection, connections, transaction
+from django.db import connections, transaction
 from django.db.models.signals import pre_delete
 from django.test import TransactionTestCase
 
@@ -37,7 +34,6 @@ from users.services import erase_account
 HEAD_START = 0.5
 
 
-@skipUnless(connection.features.has_select_for_update, "row locks are PostgreSQL's")
 class TwoWritersOnOneListTests(TransactionTestCase):
     def setUp(self):
         self.owner = User.objects.create_user("owner", password="pass-for-tests")

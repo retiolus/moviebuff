@@ -16,6 +16,7 @@ from .models import (
     kept_servers,
 )
 from .services.remote_lists import schedule_reads
+from .services.servers import noticed
 
 
 def _first_seen(server: str) -> None:
@@ -32,6 +33,7 @@ def _first_seen(server: str) -> None:
 def _account_held(sender, instance, created, **kwargs):
     if created:
         _first_seen(instance.server)
+        noticed(instance.server)
 
 
 @receiver(post_save, sender=FediReply)

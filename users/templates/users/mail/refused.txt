@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with server=server username=username %}A moderator of {{ server }} turned down your request for the account {{ username }}.{% endblocktranslate %}
+{% if reason %}
+{% translate "What they wrote:" %}
+{{ reason }}
+{% endif %}
+{% blocktranslate count days=days %}The name is held for {{ days }} day; then it is free again, and you may ask once more.{% plural %}The name is held for {{ days }} days; then it is free again, and you may ask once more.{% endblocktranslate %}
+{% endautoescape %}

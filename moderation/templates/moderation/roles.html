@@ -1,0 +1,59 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}
+The roles of this server, highest first, under the superusers who stand above
+all of them. A role ranked at or above the reader's own is listed and not
+offered for change.
+{% endcomment %}
+
+{% block page_title %}{% translate "Roles" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h2 class="h5 mb-0">{% translate "Roles" %}</h2>
+    <div class="d-flex flex-wrap gap-2">
+        {% if may_create %}<a class="btn btn-sm btn-primary" href="{% url 'moderation_role_new' %}"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% translate "New role" %}</a>{% endif %}
+        {% if presets.moderator %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_role_new' %}?preset=moderator">{% translate "Start from Moderator" %}</a>{% endif %}
+        {% if presets.admin %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_role_new' %}?preset=admin">{% translate "Start from Admin" %}</a>{% endif %}
+    </div>
+</div>
+
+<ul class="list-unstyled mod-roles">
+    <li class="mod-role">
+        <div class="mod-role-head">
+            <span class="mod-role-name">{% translate "Owner" %}</span>
+            <span class="text-secondary small">{% translate "Every permission, above every role" %}</span>
+        </div>
+        <p class="small mb-0">
+            {% for account in superusers %}@{{ account.username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-secondary">{% translate "Nobody" %}</span>{% endfor %}
+        </p>
+        <p class="form-text mb-0">{% translate "Superusers are made from the server's command line, never from here." %}</p>
+    </li>
+    {% for role in roles %}
+    <li class="mod-role">
+        <div class="mod-role-head">
+            {% if role.changeable %}
+            <a class="mod-role-name" href="{% url 'moderation_role' role.pk %}">{{ role.name }}</a>
+            {% else %}
+            <span class="mod-role-name">{{ role.name }}</span>
+            {% endif %}
+            <span class="text-secondary small">{% blocktranslate with rank=role.position %}Rank {{ rank }}{% endblocktranslate %}</span>
+            <span class="text-secondary small">{% blocktranslate trimmed count counter=role.holder_count %}{{ counter }} member{% plural %}{{ counter }} members{% endblocktranslate %}</span>
+        </div>
+        {% if role.holder_count %}
+        <p class="small mb-0">{% for holder in role.holders.all %}@{{ holder.user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        {% endif %}
+        {% if not role.changeable %}
+        <p class="form-text mb-0">{% translate "Ranked at or above your own role: you can't change it." %}</p>
+        {% endif %}
+    </li>
+    {% empty %}
+    <li class="text-secondary">{% translate "No role yet." %}</li>
+    {% endfor %}
+</ul>
+</div>
+{% endblock %}

@@ -1,0 +1,547 @@
+"""Accounts of other servers, for whoever moderates them: the list, a page, what is done."""
+
+from unittest.mock import patch
+from urllib.parse import quote, urlencode
+
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from fedi.models import (
+    FediAccountBlock,
+    FediRemoteActor,
+    FediRemovedPost,
+    FediReply,
+    FediReport,
+    ReportOutcome,
+)
+from fedi.services.reports import file_report
+from moderation.models import AccountNote, Capability, ModerationAction
+from moderation.tasks import purge_remote_account
+
+from .harness import a_member, a_role, staff
+from .test_report_form import a_peer_post
+
+CAROL = "https://bad.example/users/carol"
+DAN = "https://fine.example/users/dan"
+LIMIT = FediAccountBlock.Severity.LIMIT
+SUSPEND = FediAccountBlock.Severity.SUSPEND
+
+
+def linked(address: str = CAROL) -> str:
+    """The address of an account's page as the templates' ``urlencode`` filter spells it."""
+    return f"{reverse('moderation_remote_account')}?id={quote(address, safe='/')}"
+
+
+def account_url(name: str = "moderation_remote_account", address: str = CAROL) -> str:
+    return f"{reverse(name)}?{urlencode({'id': address})}"
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class AccountsTestCase(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.mod = staff(
+            "mod",
+            a_role(
+                "Federation",
+                10,
+                Capability.MANAGE_FEDERATION,
+                Capability.MANAGE_REPORTS,
+                Capability.VIEW_AUDIT_LOG,
+            ),
+        )
+        FediRemoteActor.objects.create(
+            id=CAROL, username="carol", display_name="Carol C.", host="bad.example"
+        )
+        FediRemoteActor.objects.create(id=DAN, username="dan", host="fine.example")
+        self.client.force_login(self.mod)
+
+    def log(self, kind):
+        return ModerationAction.objects.filter(kind=kind)
+
+    def block(self, severity=SUSPEND, reason="", address=CAROL):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(
+                account_url("moderation_remote_account_block", address),
+                {"severity": severity, "reason": reason},
+            )
+
+
+class AccessTests(AccountsTestCase):
+    def test_a_stranger_is_answered_404_and_staff_without_the_capability_403(self):
+        pages = [
+            ("get", reverse("moderation_accounts")),
+            ("get", account_url()),
+            ("get", account_url("moderation_remote_account_block")),
+            ("post", account_url("moderation_remote_account_post")),
+            ("post", account_url("moderation_remote_account_note")),
+        ]
+        reader = staff("reader", a_role("Readers", 5, Capability.VIEW_AUDIT_LOG))
+        for who, status in ((a_member("nobody"), 404), (reader, 403)):
+            self.client.force_login(who)
+            for method, url in pages:
+                with self.subTest(who=who.username, url=url):
+                    self.assertEqual(getattr(self.client, method)(url).status_code, status)
+
+    def test_the_address_asked_for_must_name_an_account_of_another_server_that_is_known(self):
+        for address in (
+            "",
+            "http://bad.example/users/carol",
+            "javascript:alert(1)",
+            "https://bad.example/users/nobody",
+            "https://example.com/users/mod",
+            "https://bad.example/" + "a" * 500,
+            "https://bad.example/\x00",
+        ):
+            with self.subTest(address=address[:40]):
+                self.assertEqual(self.client.get(account_url(address=address)).status_code, 404)
+        self.assertEqual(self.client.get(reverse("moderation_remote_account")).status_code, 404)
+
+    def test_an_account_a_block_or_the_log_remembers_has_a_page_after_its_row_went(self):
+        gone = "https://gone.example/users/zed"
+        FediAccountBlock.objects.create(actor_id=gone, handle="@zed@gone.example", severity=SUSPEND)
+
+        page = self.client.get(account_url(address=gone))
+
+        self.assertContains(page, "@zed@gone.example")
+        self.assertContains(page, "This server holds no account of it any more.")
+
+    def test_writes_are_post_only(self):
+        for name in ("moderation_remote_account_post", "moderation_remote_account_note"):
+            self.assertEqual(self.client.get(account_url(name)).status_code, 405)
+
+
+class ListTests(AccountsTestCase):
+    def rows(self, **asked):
+        page = self.client.get(reverse("moderation_accounts"), asked)
+        return [row["handle"] for row in page.context["rows"]]
+
+    def test_the_accounts_known_are_listed_with_how_they_are_kept(self):
+        self.block(LIMIT)
+
+        page = self.client.get(reverse("moderation_accounts"))
+
+        kept = {row["handle"]: row["severity"] for row in page.context["rows"]}
+        self.assertEqual(kept, {"@carol@bad.example": LIMIT, "@dan@fine.example": None})
+        self.assertContains(page, "Limited")
+
+    def test_the_list_narrows_to_limited_and_suspended_accounts_purged_ones_included(self):
+        FediAccountBlock.objects.create(actor_id=CAROL, severity=LIMIT)
+        FediAccountBlock.objects.create(
+            actor_id="https://gone.example/users/zed",
+            handle="@zed@gone.example",
+            severity=SUSPEND,
+            purged_at=timezone.now(),
+        )
+
+        self.assertEqual(self.rows(state="limited"), ["@carol@bad.example"])
+        self.assertEqual(self.rows(state="suspended"), ["@zed@gone.example"])
+        self.assertEqual(len(self.rows(state="nonsense")), 2)
+        self.assertContains(
+            self.client.get(reverse("moderation_accounts"), {"state": "suspended"}), "Purged"
+        )
+
+    def test_the_list_is_searched_by_handle_name_or_address_and_by_server(self):
+        self.assertEqual(self.rows(q="@carol@bad"), ["@carol@bad.example"])
+        self.assertEqual(self.rows(q="Carol C"), ["@carol@bad.example"])
+        self.assertEqual(self.rows(q="fine.example/users"), ["@dan@fine.example"])
+        self.assertEqual(self.rows(server="fine.example"), ["@dan@fine.example"])
+        self.assertEqual(self.rows(q="nobody"), [])
+        self.block(LIMIT)
+        self.assertEqual(self.rows(state="limited", q="Carol"), ["@carol@bad.example"])
+        self.assertEqual(self.rows(state="limited", server="fine.example"), [])
+
+    def test_the_tab_is_offered_to_whoever_manages_federation(self):
+        page = self.client.get(reverse("moderation_servers"))
+
+        self.assertContains(page, reverse("moderation_accounts"))
+
+
+class PageTests(AccountsTestCase):
+    def test_the_page_says_who_how_it_is_kept_and_what_is_held_of_it(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything")
+        FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://bad.example/notes/answer",
+            author_actor_id=CAROL,
+            content_html="<p>An answer</p>",
+            published=timezone.now(),
+        )
+        file_report(reporter=a_member("alice"), account=CAROL, posts=[note_id])
+        self.block(SUSPEND, reason="Harassing")
+
+        page = self.client.get(account_url())
+
+        self.assertContains(page, "Carol C.")
+        self.assertContains(page, "Harassing")
+        self.assertContains(page, "Spoils everything")
+        self.assertContains(page, "An answer")
+        self.assertEqual(page.context["figures"]["posts"], 1)
+        self.assertEqual(page.context["figures"]["answers"], 1)
+        self.assertEqual(page.context["figures"]["reports_about"], 1)
+        self.assertEqual(len(page.context["open_reports"]), 1)
+        self.assertContains(page, "Suspended")
+
+    def test_a_removed_post_is_listed_apart_with_a_button_to_restore_it(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything")
+        FediRemovedPost.objects.create(note_id=note_id, author_id=CAROL)
+
+        page = self.client.get(account_url())
+
+        self.assertEqual(page.context["posts"], [])
+        self.assertEqual([post["note_id"] for post in page.context["removed"]], [note_id])
+        self.assertContains(page, 'value="restore"')
+
+
+class BlockTests(AccountsTestCase):
+    def test_limiting_then_suspending_is_logged_each_time(self):
+        self.block(LIMIT, reason="Spam")
+        answer = self.block(SUSPEND, reason="Spam")
+
+        self.assertRedirects(answer, account_url())
+        block = FediAccountBlock.objects.get()
+        self.assertEqual((block.severity, block.handle), (SUSPEND, "@carol@bad.example"))
+        limited = self.log(ModerationAction.Kind.ACCOUNT_LIMITED).get()
+        self.assertEqual(limited.data, {"severity": "limit", "reason_changed": True})
+        self.assertEqual(limited.target_ref, f"account:{CAROL}")
+        self.assertEqual(limited.target_label, "@carol@bad.example")
+        suspended = self.log(ModerationAction.Kind.ACCOUNT_SUSPENDED).get()
+        self.assertEqual(suspended.data["severity"], ["limit", "suspend"])
+        self.assertFalse(suspended.data["reason_changed"])
+        self.assertEqual(suspended.by, self.mod)
+
+    def test_a_block_asked_again_as_it_stands_changes_and_logs_nothing_and_says_so(self):
+        self.block(LIMIT)
+
+        again = self.client.post(
+            account_url("moderation_remote_account_block"),
+            {"severity": LIMIT, "reason": ""},
+            follow=True,
+        )
+
+        self.assertContains(again, "Nothing changed")
+        self.assertEqual(ModerationAction.objects.count(), 1)
+
+    def test_the_form_asks_for_a_severity_and_keeps_its_reason_short(self):
+        answer = self.client.post(account_url("moderation_remote_account_block"), {"reason": "x"})
+
+        self.assertEqual(answer.status_code, 400)
+        self.assertIn("severity", answer.context["form"].errors)
+        self.assertFalse(FediAccountBlock.objects.exists())
+
+    def test_the_form_is_filled_with_what_the_link_asked_for(self):
+        page = self.client.get(account_url("moderation_remote_account_block") + "&severity=limit")
+
+        self.assertEqual(page.context["form"].initial["severity"], LIMIT)
+
+    def test_letting_an_account_back_asks_first_then_logs_it(self):
+        self.block(LIMIT)
+
+        asked = self.client.get(account_url("moderation_remote_account_unblock"))
+        with self.captureOnCommitCallbacks(execute=True):
+            done = self.client.post(account_url("moderation_remote_account_unblock"))
+
+        self.assertEqual(asked.status_code, 200)
+        self.assertRedirects(done, account_url())
+        self.assertFalse(FediAccountBlock.objects.exists())
+        self.assertEqual(self.log(ModerationAction.Kind.ACCOUNT_UNBLOCKED).count(), 1)
+        again = self.client.post(account_url("moderation_remote_account_unblock"), follow=True)
+        self.assertContains(again, "It was not kept away.")
+        self.assertEqual(self.log(ModerationAction.Kind.ACCOUNT_UNBLOCKED).count(), 1)
+
+    def test_a_limited_account_has_nothing_to_purge(self):
+        self.block(LIMIT)
+
+        asked = self.client.get(account_url("moderation_remote_account_purge"))
+        with patch("moderation.tasks.purge_remote_account.delay") as delay:
+            with self.captureOnCommitCallbacks(execute=True):
+                done = self.client.post(account_url("moderation_remote_account_purge"), follow=True)
+
+        self.assertEqual(asked.status_code, 404)
+        self.assertContains(done, "Only a suspended account can be purged.")
+        delay.assert_not_called()
+        self.assertFalse(self.log(ModerationAction.Kind.ACCOUNT_PURGED).exists())
+
+    def test_purging_a_suspended_account_is_logged_and_runs_once_committed(self):
+        self.block(SUSPEND)
+
+        asked = self.client.get(account_url("moderation_remote_account_purge"))
+        with patch("moderation.tasks.purge_remote_account.delay") as delay:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                self.client.post(account_url("moderation_remote_account_purge"))
+            delay.assert_not_called()
+            for callback in callbacks:
+                callback()
+
+        self.assertEqual(asked.status_code, 200)
+        delay.assert_called_once_with(CAROL)
+        line = self.log(ModerationAction.Kind.ACCOUNT_PURGED).get()
+        self.assertEqual(line.target_ref, f"account:{CAROL}")
+
+    def test_the_task_forgets_what_the_account_left(self):
+        self.block(SUSPEND)
+        a_peer_post(CAROL, words="Spoils everything")
+
+        purge_remote_account(CAROL)
+
+        self.assertFalse(FediRemoteActor.objects.filter(id=CAROL).exists())
+        self.assertIsNotNone(FediAccountBlock.objects.get().purged_at)
+
+
+class PostTests(AccountsTestCase):
+    def act(self, action, note_id):
+        return self.client.post(
+            account_url("moderation_remote_account_post"),
+            {"action": action, "note": note_id},
+            follow=True,
+        )
+
+    def test_a_post_is_removed_and_restored_each_logged(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything")
+
+        removed = self.act("remove", note_id)
+
+        self.assertContains(removed, "out of sight for everybody here")
+        self.assertEqual(FediRemovedPost.objects.get().author_id, CAROL)
+        line = self.log(ModerationAction.Kind.POST_REMOVED).get()
+        self.assertEqual(line.target_ref, f"post:{note_id}")
+        self.assertEqual(line.data, {"account": CAROL})
+        self.assertNotContains(self.client.get(account_url()), 'value="remove"')
+
+        restored = self.act("restore", note_id)
+
+        self.assertContains(restored, "can be seen again")
+        self.assertFalse(FediRemovedPost.objects.exists())
+        self.assertEqual(
+            self.log(ModerationAction.Kind.POST_RESTORED).get().data, {"account": CAROL}
+        )
+
+    def test_an_answer_is_removed_like_a_post(self):
+        reply = FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://bad.example/notes/answer",
+            author_actor_id=CAROL,
+            content_html="<p>An answer</p>",
+            published=timezone.now(),
+        )
+
+        self.act("remove", reply.ap_id)
+
+        self.assertEqual(FediRemovedPost.objects.get().note_id, reply.ap_id)
+        self.assertEqual(self.log(ModerationAction.Kind.POST_REMOVED).count(), 1)
+        self.assertEqual(self.client.get(account_url()).context["answers"], [])
+
+    def test_a_post_of_somebody_else_or_unheld_is_refused_and_a_second_removal_says_so(self):
+        theirs = a_peer_post(DAN, words="Not Carol's")
+        mine = a_peer_post(CAROL)
+
+        refused = self.act("remove", theirs)
+        self.act("remove", mine)
+        twice = self.act("remove", mine)
+
+        self.assertContains(refused, "holds no such post")
+        self.assertContains(twice, "already out of sight")
+        self.assertEqual(FediRemovedPost.objects.count(), 1)
+        self.assertEqual(self.log(ModerationAction.Kind.POST_REMOVED).count(), 1)
+
+    def test_restoring_what_was_not_removed_says_so_and_logs_nothing(self):
+        note_id = a_peer_post(CAROL)
+
+        said = self.act("restore", note_id)
+
+        self.assertContains(said, "was not removed")
+        self.assertFalse(self.log(ModerationAction.Kind.POST_RESTORED).exists())
+
+    def test_an_unknown_action_is_a_404(self):
+        self.assertEqual(
+            self.client.post(
+                account_url("moderation_remote_account_post"), {"action": "x", "note": "y"}
+            ).status_code,
+            404,
+        )
+
+
+class NoteTests(AccountsTestCase):
+    def test_a_note_is_kept_on_the_address_and_shown_on_the_page(self):
+        answer = self.client.post(
+            account_url("moderation_remote_account_note"), {"text": "Watch this one"}
+        )
+
+        self.assertRedirects(answer, account_url() + "#notes", fetch_redirect_response=False)
+        self.assertEqual(AccountNote.objects.get().actor_id, CAROL)
+        self.assertContains(self.client.get(account_url()), "Watch this one")
+
+    def test_a_note_on_an_account_of_a_host_with_an_underscore_is_kept(self):
+        address = "https://my_host.example/users/x"
+        FediRemoteActor.objects.create(id=address, username="x", host="my_host.example")
+
+        answer = self.client.post(
+            account_url("moderation_remote_account_note", address), {"text": "Watch this one"}
+        )
+
+        self.assertEqual(answer.status_code, 302)
+        self.assertEqual(AccountNote.objects.get().actor_id, address)
+
+    def test_an_empty_note_is_refused(self):
+        answer = self.client.post(account_url("moderation_remote_account_note"), {"text": " "})
+
+        self.assertEqual(answer.status_code, 400)
+        self.assertFalse(AccountNote.objects.exists())
+
+
+class ReportPageTests(AccountsTestCase):
+    def setUp(self):
+        super().setUp()
+        self.noted = a_peer_post(CAROL, words="Spoils everything")
+        self.other = a_peer_post(CAROL, words="Also bad")
+        self.report = file_report(
+            reporter=a_member("alice"), account=CAROL, posts=[self.noted, "https://bad.example/n/0"]
+        )
+
+    def act(self, report=None, **fields):
+        report = report or self.report
+        return self.client.post(reverse("moderation_report_account", args=[report.pk]), fields)
+
+    def test_the_page_offers_the_actions_and_a_link_to_the_account(self):
+        page = self.client.get(reverse("moderation_report", args=[self.report.pk]))
+
+        self.assertContains(page, 'value="limit"')
+        self.assertContains(page, 'value="suspend"')
+        self.assertContains(page, 'value="remove_posts"')
+        self.assertContains(page, "Moderate this account")
+        self.assertContains(page, linked())
+
+    def test_without_the_capability_the_page_offers_nothing_and_the_action_is_refused(self):
+        reports_only = staff("reports", a_role("Reports", 4, Capability.MANAGE_REPORTS))
+        self.client.force_login(reports_only)
+
+        page = self.client.get(reverse("moderation_report", args=[self.report.pk]))
+        answer = self.act(action="suspend")
+
+        self.assertNotContains(page, 'value="suspend"')
+        self.assertNotContains(page, "Moderate this account")
+        self.assertEqual(answer.status_code, 403)
+        self.assertFalse(FediAccountBlock.objects.exists())
+
+    def test_limiting_from_the_report_is_logged_with_it_and_offers_to_close_it(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            answer = self.act(action="limit", reason="Spam")
+
+        done = reverse("moderation_report", args=[self.report.pk]) + "?acted=1"
+        self.assertRedirects(answer, done, fetch_redirect_response=False)
+        line = self.log(ModerationAction.Kind.ACCOUNT_LIMITED).get()
+        self.assertEqual(line.data["report"], self.report.pk)
+        self.assertEqual(FediAccountBlock.objects.get().reason, "Spam")
+        self.report.refresh_from_db()
+        self.assertTrue(self.report.is_open)
+
+        page = self.client.get(done)
+
+        self.assertContains(page, "An action was taken on this account")
+        self.assertEqual(page.context["close_form"].initial["outcome"], ReportOutcome.ACTION_TAKEN)
+        self.assertContains(page, "Report #")
+        self.assertEqual(len(page.context["history"]), 1)
+
+    def test_suspending_from_the_report_is_logged_with_it(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.act(action="suspend")
+
+        line = self.log(ModerationAction.Kind.ACCOUNT_SUSPENDED).get()
+        self.assertEqual(line.data["report"], self.report.pk)
+        self.assertEqual(FediAccountBlock.objects.get().severity, SUSPEND)
+
+    def test_the_page_does_not_preselect_an_outcome_unless_an_action_was_taken(self):
+        page = self.client.get(reverse("moderation_report", args=[self.report.pk]))
+
+        self.assertIsNone(page.context["close_form"].initial.get("outcome"))
+        self.assertNotContains(page, "An action was taken on this account")
+
+    def test_removing_the_reported_posts_removes_those_held_and_logs_each_with_the_report(self):
+        answer = self.act(action="remove_posts")
+
+        self.assertEqual(answer.status_code, 302)
+        self.assertIn("acted=1", answer["Location"])
+        self.assertEqual(
+            list(FediRemovedPost.objects.values_list("note_id", flat=True)), [self.noted]
+        )
+        line = self.log(ModerationAction.Kind.POST_REMOVED).get()
+        self.assertEqual(line.data, {"account": CAROL, "report": self.report.pk})
+        self.assertTrue(FediReport.objects.get(pk=self.report.pk).is_open)
+
+    def test_removing_the_posts_a_report_keeps_as_minted_with_a_trailing_slash_removes_them(self):
+        minted = "https://eggplant.example/review/abc/"
+        a_peer_post(CAROL, note_id=minted, words="Spoils everything")
+        report = file_report(reporter=a_member("bob"), account=CAROL, posts=[minted])
+
+        page = self.client.get(reverse("moderation_report", args=[report.pk]))
+        answer = self.act(report, action="remove_posts")
+
+        self.assertEqual(page.context["held_reported"], 1)
+        self.assertIn("acted=1", answer["Location"])
+        self.assertEqual(
+            list(FediRemovedPost.objects.values_list("note_id", flat=True)),
+            ["https://eggplant.example/review/abc"],
+        )
+
+    def test_acting_from_the_report_with_its_note_box_empty_keeps_the_note_the_block_has(self):
+        self.block(SUSPEND, reason="spam wave")
+        logged = ModerationAction.objects.count()
+
+        answer = self.act(action="suspend", reason="")
+
+        self.assertNotIn("acted", answer["Location"])
+        self.assertEqual(FediAccountBlock.objects.get().reason, "spam wave")
+        self.assertEqual(ModerationAction.objects.count(), logged)
+
+    def test_an_action_that_changes_nothing_says_so_and_offers_nothing(self):
+        self.act(action="remove_posts")
+
+        again = self.act(action="remove_posts")
+
+        self.assertNotIn("acted", again["Location"])
+        self.assertEqual(self.log(ModerationAction.Kind.POST_REMOVED).count(), 1)
+
+    def test_a_report_about_an_account_of_this_server_has_no_such_actions(self):
+        mine = file_report(reporter=a_member("bob"), account="https://example.com/users/mod")
+
+        self.assertEqual(self.act(report=mine, action="suspend").status_code, 404)
+
+    def test_an_unknown_action_is_a_404(self):
+        self.assertEqual(self.act(action="delete").status_code, 404)
+
+
+class LogTests(AccountsTestCase):
+    def test_each_kind_reads_as_a_sentence_and_links_to_the_account(self):
+        note_id = a_peer_post(CAROL)
+        self.block(LIMIT)
+        self.block(SUSPEND)
+        self.client.post(
+            account_url("moderation_remote_account_post"), {"action": "remove", "note": note_id}
+        )
+        self.client.post(
+            account_url("moderation_remote_account_post"), {"action": "restore", "note": note_id}
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(account_url("moderation_remote_account_purge"))
+            self.client.post(account_url("moderation_remote_account_unblock"))
+
+        page = self.client.get(reverse("moderation_log"), {"group": "accounts"})
+
+        for said in (
+            "limited <strong>@carol@bad.example</strong>",
+            "suspended <strong>@carol@bad.example</strong>",
+            "let <strong>@carol@bad.example</strong> back",
+            "purged what <strong>@carol@bad.example</strong> left here",
+            "removed a post of <strong>@carol@bad.example</strong>",
+            "restored a post of <strong>@carol@bad.example</strong>",
+        ):
+            with self.subTest(said=said):
+                self.assertContains(page, said)
+        self.assertContains(page, linked(), count=6)
+        self.assertContains(page, "What it does: Limit → Suspend")

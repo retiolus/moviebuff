@@ -1,0 +1,1 @@
+{% load i18n %}{% blocktranslate with server=server %}Your account on {{ server }} is ready{% endblocktranslate %}

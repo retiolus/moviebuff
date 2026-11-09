@@ -15,6 +15,7 @@ with it.
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.recorder import MigrationRecorder
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -59,16 +60,18 @@ class ShelfSplitMigrationTests(TransactionTestCase):
     def test_an_intention_moves_across_and_keeps_the_note_it_published(self):
         user, show, _season, _episode = self._fixtures()
         TvShelf = self.old.get_model("tv", "TvShelf")
-        # Only ``tv`` is rewound; ``fedi`` stays at its latest migration, so its
-        # real models are the ones that match the columns actually in the table.
-        from django.contrib.auth import get_user_model
-
-        from fedi.models import FediActivity, FediActor
+        # Rewinding ``tv`` also rewinds every ``fedi`` migration that leans on a
+        # later one, so ``fedi`` is read as the database holds it: the real models
+        # would write a column a later migration adds.
+        held = self.executor.loader.project_state(
+            list(MigrationRecorder(connection).applied_migrations())
+        ).apps
+        FediActor = held.get_model("fedi", "FediActor")
+        FediActivity = held.get_model("fedi", "FediActivity")
 
         actor = FediActor.objects.create(
-            # The historical User and the real one are different classes for the
-            # same row; the real FediActor will only be handed the real one.
-            user=get_user_model().objects.get(pk=user.pk),
+            # By id: each set of historical models will only be handed its own User.
+            user_id=user.pk,
             actor_id="https://example.com/users/mira",
             inbox_url="https://example.com/users/mira/inbox",
             outbox_url="https://example.com/users/mira/outbox",

@@ -1,0 +1,56 @@
+{% comment %}MovieBuff's draft privacy policy, put in the staff's form for them to
+complete and publish; never shown to anybody as it stands. It says what the
+software keeps, sends and for how long, and must change whenever that does.
+A line alone at the head of a block is drawn as a heading, "- " lines as a list
+(moderation/templatetags/moderation_text.py).{% endcomment %}Who is responsible
+This server is run by [name of the person or organisation], who can be reached at [contact address]. It is hosted by [host's name and address].
+
+What is kept about you, why, and on what basis
+- Your account: your username, your email address, your password (only in a form that cannot be read back), what you write on your profile, your language, country and appearance settings, when you agreed to the rules and terms, and who invited you if you joined through an invitation. It is what lets you sign in and what others see of you. Basis: the contract you agreed to when you signed up.
+- A sign-up request, until the account is made: the username, e-mail address and password (in the same unreadable form) you chose, why you want to join if you said, the language you read the form in, when you confirmed your address, the invitation you came with, the address the request came from (kept with the request, one turned down included, until it is deleted, and carried to the record of the account's origin if an account is made), and, if a moderator turned it down, when and why. Basis: the steps you asked for before the contract.
+- What you record and share: viewings, grades, reviews, watchlists, lists, follows, likes, boosts, replies, and the notifications they raise, each with the visibility you chose. It is the service itself. Basis: the contract.
+- If you turn on two-step sign-in: the secret your authenticator app shares with this server, your unused backup codes, and the time of each wrong app code. Basis: the legitimate interest of keeping your account safe.
+- If you turn on notifications on a device: the address your browser's push service gave it, the keys that encrypt what is sent there, and the browser's description of itself. Basis: the contract.
+- If you connect a media server: its address, and the raw messages it sends this server, the latest ones only. If you import a history: every line of the file (titles, grades, reviews, dates) until you discard the import. Basis: the contract.
+- If you are on the staff: the invitations you made (each goes with your account), the e-mail providers you blocked, under your username, until they are unblocked. Basis: the legitimate interest of keeping this server usable.
+- Reports you make or that are made about you: what was reported, a copy of the posts and of the account as they read then, whatever they were written for, the words that came with it, the moderators' notes and how it ended; and the moderation log of what the staff did, including the username of a sign-up request they accepted, turned down or deleted. Basis: the legitimate interest of keeping this server usable, and the legal obligations of a host.
+- If you send a notice through the public form: your name and e-mail address (which you may leave out for the sexual abuse of a child), the addresses you gave, your explanation and the language you read the form in. Basis: the legal obligation of a host to receive notices and to answer them.
+
+What leaves this server
+- What you post and reply is delivered to the servers of the accounts it is addressed to, in every visibility but the one kept to yourself; a reply kept to the accounts it mentions goes to their servers. Your likes, follows and blocks go to the server of the account they concern. A boost is public: it goes to your followers' servers and to the server of the post's author, and so does taking it back. Your public profile is served to any server that asks, and each change to it is sent to your followers' servers. When you delete something, those servers are asked to delete their copy; this server cannot force them to.
+- When a report about an account on another server is passed on, that server receives the account and the posts, sent in this server's name, never yours; and the comment you wrote, if you asked for the report to be sent there yourself.
+- If this server sends e-mail, the link that confirms your address when you sign up, the answer to your sign-up, and the receipt of a notice and the decision on it go to the address you gave through [the mail provider, and where it is].
+- Pages show pictures from TMDB (image.tmdb.org, in the United States), Gravatar (Automattic, in the United States) and other Fediverse servers: your browser fetches them from there, which tells them your address. If you give a Gravatar name, this server asks Gravatar for the picture under that name.
+- If you turn on notifications on a device, they travel through your browser's push service (Google, Apple, Mozilla or another), which may be outside the European Union.
+Other Fediverse servers can be anywhere in the world; once something is delivered to them, their own rules apply.
+
+How long it is kept
+- Your account and what you posted: until you delete it, or until your account is erased. A notification: until what it is about is withdrawn, or until your account is erased.
+- A notification device: until you turn notifications off there, its push service gives it up, or your account is erased.
+- A media server's messages: only the latest ones are kept, and all of them go with the connection.
+- An import: until you discard it.
+- An archive of your data, if you ask for one: seven days after it is ready, kept for you alone to fetch, and deleted at once if your account is erased.
+- A sign-up request: one day after the last link sent to confirm its address, if it is not confirmed, and 30 days at most; 30 days if no moderator answers it; 30 days after a moderator turned it down, so that you can learn why by signing in. Each is deleted within the hour after. A request accepted becomes the account.
+- Wrong two-step codes: one day, deleted within the hour after.
+- Reports and notices: while open, all of it; the copies of the posts, six months after the report is closed; the rest, three years after it is closed, after which only where it came from, its category, its dates and how it ended remain.
+- The moderation log: three years, after which who did what to whom is erased and only what was done and when remains.
+- Decisions about a member, with the reason given, and the appeal made against one with its answer: three years, after which only what was decided and when remains.
+- The service's own log, which names accounts and the posts acted on: [how long the system journal keeps it].
+- This server's web access logs: [how long, if the web server keeps them].
+The address your account was made from, and when, is kept for one year in a separate record, shown nowhere and given only to a judge on requisition (basis: the legal obligation of a host, décret 2021-1362); it is kept even if you erase your account, and deleted a year after it was made. To limit abuse, this server also counts requests per address for at most an hour, in a counter the server deletes within the following hour.
+
+Cookies and storage on your device
+- A session cookie while you sign in and while you are signed in; a session ends two weeks after you sign in, or when you sign out, and ended sessions are deleted every night.
+- A cookie carrying the short confirmation or error shown after an action, gone once it is shown or when you close the browser.
+- A cookie that protects the forms you send against forgery, kept for a year.
+- A cookie remembering your language, for a year.
+- If you close an announcement without being signed in, a cookie remembering which ones you closed, for 30 days.
+- After you sign up, or try to sign in before confirming your address, a cookie naming your request, so that the link can be sent again, for a day.
+- In your browser, whether or not you install the app: copies of pages you visited, for reading offline, which signing in or out clears; the site's own files and up to 120 pictures, kept to load faster, which signing out does not clear; and, if you dismissed the offer to install the app, when you did.
+All of these are needed for the site to work. There is no advertising and no audience measurement.
+
+Your rights
+You can see and change most of this in your settings at any time. You may also ask for a copy of your data in a portable form, for it to be corrected or erased, for its use to be restricted, or object to its use, by writing to [contact address]. You may complain to your data protection authority — in France, the CNIL (www.cnil.fr).
+
+Changes
+This policy is dated at the top of the page. [How you tell members when it changes.]

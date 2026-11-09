@@ -1,0 +1,52 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The server's rules, in the order the About page lists them, each to
+reword, move or retire; and a form to add one. A retired rule leaves the list
+and is kept, so that the log's account of it still reads.{% endcomment %}
+
+{% block page_title %}{% translate "Rules" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Rules" %}</h2>
+{% if rules %}
+<ol class="mod-rules mb-4">
+  {% for rule in rules %}
+  <li class="mod-rule">
+    <div class="mod-rule-text">
+      {{ rule.text }}
+      {% if rule.hint %}<div class="small text-secondary">{{ rule.hint|linebreaksbr }}</div>{% endif %}
+    </div>
+    <div class="mod-rule-acts">
+      <form method="post" action="{% url 'moderation_rule_move' rule.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-secondary" name="direction" value="up" type="submit"{% if forloop.first %} disabled{% endif %}>
+          <i class="bi bi-arrow-up" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with n=forloop.counter %}Move rule {{ n }} up{% endblocktranslate %}</span>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" name="direction" value="down" type="submit"{% if forloop.last %} disabled{% endif %}>
+          <i class="bi bi-arrow-down" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with n=forloop.counter %}Move rule {{ n }} down{% endblocktranslate %}</span>
+        </button>
+      </form>
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_rule' rule.pk %}">{% translate "Edit" %}<span class="visually-hidden"> {% blocktranslate with n=forloop.counter %}rule {{ n }}{% endblocktranslate %}</span></a>
+      <a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_rule_retire' rule.pk %}">{% translate "Retire" %}<span class="visually-hidden"> {% blocktranslate with n=forloop.counter %}rule {{ n }}{% endblocktranslate %}</span></a>
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="text-secondary">{% translate "No rule yet. The About page says so until one is added." %}</p>
+{% endif %}
+
+<section aria-labelledby="new-rule-title">
+  <h3 class="h6" id="new-rule-title">{% translate "Add a rule" %}</h3>
+  <form method="post" action="{% url 'moderation_rules' %}" novalidate>
+    {% csrf_token %}
+    {% for field in form %}{% include 'moderation/components/field.html' %}{% endfor %}
+    <button class="btn btn-primary" type="submit">{% translate "Add the rule" %}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

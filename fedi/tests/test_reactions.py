@@ -13,6 +13,7 @@ from fedi.models import (
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
+    account_blocks,
 )
 from fedi.selectors import reactions_for
 from fedi.services.reactions import put_reaction, take_reaction
@@ -155,6 +156,9 @@ class ReactionCountTests(TestCase):
 
     def test_a_page_of_posts_is_counted_in_a_fixed_number_of_queries(self):
         ids = [f"https://example.com/notes/{n}" for n in range(20)]
+        # The accounts the moderators keep away are read from the cache, which a
+        # server serving pages has warm.
+        account_blocks()
         # Three of the seven say who each post was written for: ours, a peer's,
         # an answer.
         with self.assertNumQueries(7):

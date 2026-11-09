@@ -10,6 +10,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
+from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
 from fedi.services.tv import episode_code
 from moviebuff.catalogues import SOURCE_PEER
@@ -388,6 +389,11 @@ def subject_history(subject, user):
     return rows
 
 
+def _speaks(tick) -> bool:
+    """Whether a tick carries a note of its own that the member has not taken down."""
+    return tick.activity is not None and tick.activity.deleted_at is None
+
+
 def _folded_ticks(subject, user, in_scope):
     """Work out which episode viewings belong to a row above them, and to which.
 
@@ -395,14 +401,16 @@ def _folded_ticks(subject, user, in_scope):
     tick inside a run belongs to the run. A tick swept in by a viewing of the season
     or the series above it belongs to that viewing. A tick answering to neither — an
     imported one, say — is somebody's own record of one episode and keeps its row,
-    and so does any tick they graded or reviewed, whatever wrote it.
+    and so does any tick they graded or reviewed, whatever wrote it, and any swept
+    tick whose own note is still up: that is a post on every server holding it, and
+    folding it would hide the post here.
 
     Returns the tick ids that are spoken for, the ticks each run holds, and the
     ticks each viewing swept.
     """
     ticks = (
         TvWatch.objects.filter(_under(subject), user=user, episode__isnull=False)
-        .select_related("episode", "episode__season")
+        .select_related("episode", "episode__season", "activity")
         .order_by("watched_date", "pk")
     )
     run_ticks, swept_ticks, folded_into = {}, {}, set()
@@ -414,7 +422,7 @@ def _folded_ticks(subject, user, in_scope):
             continue
         if tick.session_id:
             run_ticks.setdefault(tick.session_id, []).append(tick)
-        elif tick.swept_by_id and tick.swept_by_id in in_scope:
+        elif tick.swept_by_id and tick.swept_by_id in in_scope and not _speaks(tick):
             swept_ticks.setdefault(tick.swept_by_id, []).append(tick)
         else:
             # Folded into a gesture this page cannot draw — a season's viewing, read
@@ -690,7 +698,13 @@ def member_rating(subject):
     """
     return _average(
         _values_per_grader(
-            TvWatch.objects.filter(visibility__in=OPEN_VISIBILITIES),
+            # None by a member the moderators keep away, as in the peers' figure.
+            unseen_by(
+                TvWatch.objects.filter(visibility__in=OPEN_VISIBILITIES),
+                None,
+                "user__fediactor__actor_id",
+                widely=True,
+            ),
             subject,
             grader="user_id",
             recency=("watched_date", "pk"),
@@ -711,7 +725,11 @@ def remote_rating(subject):
             # Public grades only, and none from a server kept away, as on a
             # film's page.
             unseen_by(
-                FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
+                without_removed(
+                    FediRemoteTvReview.objects.filter(audience=PUBLIC_AUDIENCE),
+                    "ap_id",
+                    as_minted=True,
+                ),
                 None,
                 "remote_actor__id",
                 widely=True,
@@ -1047,12 +1065,16 @@ def remote_reviews(subject, *, viewer):
     reached this server, from accounts someone here follows, filed against the
     canonical subject — and only what was written. An entry carrying nothing but a
     grade weighs on :func:`remote_rating`, which is where a page says grades.
-    None by an account kept from ``viewer``.
+    None by an account kept from ``viewer``, nor read off a post a moderator removed.
     """
     return (
         unseen_by(
-            FediRemoteTvReview.objects.filter(
-                audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+            without_removed(
+                FediRemoteTvReview.objects.filter(
+                    audience=PUBLIC_AUDIENCE, **{subject_field(subject): subject}
+                ),
+                "ap_id",
+                as_minted=True,
             ),
             viewer,
             "remote_actor__id",
@@ -1074,10 +1096,14 @@ def remote_ratings(actor, show_ids):
     if not show_ids:
         return {}
     rows = _graded_rows(
-        FediRemoteTvReview.objects.filter(remote_actor=actor, audience=PUBLIC_AUDIENCE).filter(
-            Q(show_id__in=show_ids)
-            | Q(season__show_id__in=show_ids)
-            | Q(episode__season__show_id__in=show_ids)
+        without_removed(
+            FediRemoteTvReview.objects.filter(remote_actor=actor, audience=PUBLIC_AUDIENCE).filter(
+                Q(show_id__in=show_ids)
+                | Q(season__show_id__in=show_ids)
+                | Q(episode__season__show_id__in=show_ids)
+            ),
+            "ap_id",
+            as_minted=True,
         ),
         grader="remote_actor_id",
         recency=("published", "pk"),

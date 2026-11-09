@@ -1,13 +1,18 @@
+import logging
 from datetime import timedelta
+from pathlib import Path
 
 import requests
 from django.conf import settings
-from django.db import models
-from django.db.models.signals import post_save, pre_delete
+from django.db import models, transaction
+from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import visibility_field
+
+logger = logging.getLogger(__name__)
 
 
 def language_choices():
@@ -39,34 +44,243 @@ class Appearance(models.TextChoices):
 SIGN_UP_NOTE_MAX = 500
 # How long a sign-up nobody answers is kept (see users.services.expire_sign_ups).
 SIGN_UP_KEPT_FOR = timedelta(days=30)
+# How long the link that confirms an applicant's address works. A request whose
+# address is not confirmed by then is dropped, and its name freed.
+CONFIRM_WITHIN = timedelta(hours=24)
+# How long a turned-down request is kept, so that whoever has its password is
+# told at the sign-in page that it was turned down, and why.
+REFUSAL_SHOWN_FOR = timedelta(days=30)
+# How much a moderator may say of why a request was turned down, or of why
+# sign-ups are closed.
+REFUSAL_REASON_MAX = 1000
+CLOSED_MESSAGE_MAX = 1000
+
+
+class RegistrationMode(models.TextChoices):
+    OPEN = "open", _("Open: anybody can make an account")
+    APPROVAL = "approval", _("On approval: a moderator accepts each account")
+    CLOSED = "closed", _("Closed: nobody can sign up, except with an invitation")
+
+
+class Restriction(models.TextChoices):
+    """How far the moderators keep a member back, short of erasing the account.
+
+    Limited, what they post stays off the feeds of whoever does not follow them,
+    here and on other servers; frozen, they read but write and send nothing;
+    suspended, they reach only the page that says so, nobody reaches them, and
+    the account is erased when :attr:`UserProfile.restriction_ends_at` comes.
+    """
+
+    LIMITED = "limited", _("Limited")
+    FROZEN = "frozen", _("Frozen")
+    SUSPENDED = "suspended", _("Suspended")
+    # The member asked for their account to be erased: hidden as a suspended one
+    # is until then, and only they may call it off.
+    LEAVING = "leaving", _("Leaving")
+
+
+# Out of everybody's sight, and doing nothing: what a suspension is, and what an
+# account whose member asked for its erasure is until it goes.
+HIDDEN_RESTRICTIONS = (Restriction.SUSPENDED, Restriction.LEAVING)
+
+
+# How long a suspended account is kept before it is erased: time for its member
+# to read why, and for a mistake to be undone.
+SUSPENSION_GRACE = timedelta(days=30)
+# How long the address an account was made from is kept, for a judge to ask for.
+ORIGIN_KEPT_FOR = timedelta(days=365)
 
 
 class SignUpRequest(models.Model):
-    """An account asked for and not made yet, waiting for a moderator.
+    """An account asked for and not made yet.
 
     Nothing of it exists outside this row — no member, no profile, no actor — so
-    an account that is never accepted was never findable from anywhere. The
-    password is kept the way Django keeps one, hashed, and becomes the member's
-    when the account is made.
+    an account that is never made was never findable from anywhere. The password
+    is kept the way Django keeps one, hashed, and becomes the member's when the
+    account is made.
+
+    A request waits for its applicant to confirm their address while it carries
+    a confirmation link (``confirm_token_hash``), which it only does on a server
+    that can send e-mail; then for a moderator, if ``needs_approval``; then the
+    account is made. A request a moderator turned down stays a while, holding its
+    name, so its applicant can learn why.
     """
 
     username = models.CharField(_("username"), max_length=150, unique=True)
     email = models.EmailField(_("email address"))
     password = models.CharField(max_length=128)
     note = models.TextField(_("why they want to join"), max_length=SIGN_UP_NOTE_MAX, blank=True)
+    # When the applicant agreed to the server's rules and terms, carried to the
+    # account once it is made.
+    terms_accepted_at = models.DateTimeField(_("agreed to the terms on"), null=True, blank=True)
+    # What the applicant read the form in, which is what they are written to in.
+    language = models.CharField(max_length=10, blank=True)
+    # Decided when the request is made: a server switched to open sign-ups since
+    # still has a moderator answer what was asked of one.
+    needs_approval = models.BooleanField(default=True)
+    invite = models.ForeignKey(
+        "Invite", null=True, blank=True, on_delete=models.SET_NULL, related_name="sign_ups"
+    )
+    # A SHA-256 of the link's secret, so that reading the table gives no link.
+    confirm_token_hash = models.CharField(max_length=64, blank=True)
+    confirm_sent_at = models.DateTimeField(null=True, blank=True)
+    email_confirmed_at = models.DateTimeField(_("address confirmed on"), null=True, blank=True)
+    refused_at = models.DateTimeField(_("turned down on"), null=True, blank=True)
+    refusal_reason = models.TextField(max_length=REFUSAL_REASON_MAX, blank=True)
+    # The address the request came from, carried to :class:`AccountOrigin` when the
+    # account is made, and shown nowhere.
+    client_ip = models.CharField(max_length=45, blank=True)
     created_at = models.DateTimeField(_("asked on"), auto_now_add=True)
 
     class Meta:
         ordering = ["created_at", "pk"]
         verbose_name = _("sign-up request")
         verbose_name_plural = _("sign-up requests")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(refused_at__isnull=False) | models.Q(refusal_reason=""),
+                name="users_sign_up_reason_only_when_refused",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(confirm_token_hash="") | models.Q(confirm_sent_at__isnull=False),
+                name="users_sign_up_link_has_a_date",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.username
 
+    @property
+    def awaits_address(self) -> bool:
+        return bool(self.confirm_token_hash)
+
+    @property
+    def is_refused(self) -> bool:
+        return self.refused_at is not None
+
+
+class Invite(models.Model):
+    """A link that makes an account without a moderator, whatever the server's mode.
+
+    Its code is the secret: whoever has the link may use it, until it runs out of
+    uses or of time, or is revoked. A use is spent when the account is asked for.
+    """
+
+    code = models.CharField(max_length=32, unique=True)
+    # An invitation goes with the account that made it: a link should not open
+    # the server in the name of somebody no longer on it.
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="invites"
+    )
+    # Shown to whoever follows the link, and to the moderators.
+    created_by_label = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    max_uses = models.PositiveIntegerField(null=True, blank=True)
+    uses = models.PositiveIntegerField(default=0)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(max_uses__isnull=True) | models.Q(max_uses__gte=1),
+                name="users_invite_allows_a_use",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Invite by {self.created_by_label} on {self.created_at:%Y-%m-%d}"
+
+    def usable(self, now=None) -> bool:
+        now = now or timezone.now()
+        return (
+            self.revoked_at is None
+            and (self.expires_at is None or self.expires_at > now)
+            and (self.max_uses is None or self.uses < self.max_uses)
+        )
+
+
+class EmailDomainBlock(models.Model):
+    """A provider of e-mail addresses nobody may sign up with, its subdomains included."""
+
+    domain = models.CharField(max_length=253, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="email_domain_blocks",
+    )
+    created_by_label = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["domain"]
+
+    def __str__(self) -> str:
+        return self.domain
+
+
+class SignUpSettings(models.Model):
+    """How people sign up here, as the moderators set it: one row, or none.
+
+    Without the row, or with ``mode`` blank, the mode is ``REGISTRATION_MODE``
+    from the environment, which stays the default and never changes on its own.
+    """
+
+    mode = models.CharField(max_length=10, choices=RegistrationMode.choices, blank=True)
+    reason_required = models.BooleanField(default=False)
+    # Shown on the sign-up page while sign-ups are closed, in the server's language.
+    closed_message = models.TextField(max_length=CLOSED_MESSAGE_MAX, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="users_sign_up_settings_is_one"),
+        ]
+
+    def __str__(self) -> str:
+        return "Sign-up settings"
+
+
+class WrongAppCode(models.Model):
+    """One wrong code from a member's authenticator app, kept for a day.
+
+    In the database rather than in a cache, because what it limits is guessing:
+    a count a cache can drop to make room is a limit an attacker can make it drop.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wrong_app_codes"
+    )
+    at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-at"]
+        indexes = [models.Index(fields=["user", "at"])]
+
+    def __str__(self) -> str:
+        return f"{self.user} {self.at:%Y-%m-%d %H:%M}"
+
 
 class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    # When the member agreed to the server's rules and terms at sign-up. Empty for
+    # an account made before sign-up asked for it, or made by hand.
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    # Who made the invitation the account was made with, as Mastodon keeps it.
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invited_profiles",
+    )
+    # Set and lifted by the moderators only (moderation.services), never by the member.
+    restriction = models.CharField(max_length=10, choices=Restriction.choices, blank=True)
+    # When a limit or a freeze ends on its own, or when a suspended account is erased.
+    restriction_ends_at = models.DateTimeField(null=True, blank=True)
     # Empty means "whatever the browser asks for", which is what a member who has
     # never opened the setting gets. Storing the resolved language instead would
     # freeze today's header into a choice they never made. The choices are a
@@ -138,6 +352,7 @@ class UserProfile(models.Model):
     push_on_like = models.BooleanField(default=False)
     push_on_boost = models.BooleanField(default=False)
     push_on_accept = models.BooleanField(default=False)
+    push_on_moderation = models.BooleanField(default=True)
 
     def __str__(self):
         return f"Profile of {self.user}"
@@ -272,3 +487,81 @@ def get_or_create_profile(user):
     """Return ``UserProfile`` for ``user``, creating if necessary."""
     profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile
+
+
+class AccountOrigin(models.Model):
+    """Where an account was made from and when, kept a year for a judge to ask for.
+
+    French law has a host keep it (décret 2021-1362), and nothing else reads it:
+    no page shows it and no admin panel lists it; a superuser reads it from the
+    command line on a requisition (``manage.py account_origin``). Not tied to the
+    account by a key, so that erasing the account does not erase it before its
+    year is up.
+    """
+
+    user_id = models.PositiveIntegerField(db_index=True)
+    username = models.CharField(max_length=150)
+    ip = models.CharField(max_length=45, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self) -> str:
+        return f"Origin of {self.username}"
+
+
+# How long an archive of a member's data can be fetched, and how often one is made.
+EXPORT_KEPT_FOR = timedelta(days=7)
+EXPORT_EVERY = timedelta(days=1)
+
+
+class DataExport(models.Model):
+    """An archive of what a member keeps here, made out of band for them alone to fetch.
+
+    The file lives under ``EXPORT_DIR``, outside anything the web server serves;
+    its name holds a secret so that two archives never share one. It is deleted
+    when the link runs out, and with the account.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="data_exports"
+    )
+    file_name = models.CharField(max_length=100, blank=True)
+    size = models.PositiveBigIntegerField(default=0)
+    created_at = models.DateTimeField(default=timezone.now)
+    ready_at = models.DateTimeField(null=True, blank=True)
+    failed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"Export of {self.user_id} on {self.created_at:%Y-%m-%d}"
+
+    @property
+    def path(self) -> Path | None:
+        """Where the archive is kept, or ``None`` while there is none to name."""
+        # Read back from the database, so a name is never trusted to stay inside the directory.
+        if not self.file_name or Path(self.file_name).name != self.file_name:
+            return None
+        return Path(settings.EXPORT_DIR) / self.file_name
+
+
+@receiver(post_delete, sender=DataExport)
+def remove_the_archive(sender, instance, **kwargs):
+    """Delete the file with its row, however the row went: expiry, or the account's erasure.
+
+    After the commit, so that a deletion rolled back does not leave a row pointing at nothing.
+    """
+    path = instance.path
+    if path is not None:
+        transaction.on_commit(lambda: _unlink(path))
+
+
+def _unlink(path: Path) -> None:
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as err:
+        # Not the exception's text: it names the file, and the file's name is a secret.
+        logger.error("Could not delete an archive of a member's data (%s)", type(err).__name__)

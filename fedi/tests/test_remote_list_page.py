@@ -426,6 +426,9 @@ class APeersListPageTests(TestCase):
         self.assertContains(page, "Replies and reactions")
         self.assertContains(page, f'href="{row.href}"')
         self.assertContains(
+            page, reverse("report_account") + f"?post={quote(row.note_id, safe='')}"
+        )
+        self.assertContains(
             post, reverse("report_account") + f"?post={quote(row.note_id, safe='')}"
         )
 

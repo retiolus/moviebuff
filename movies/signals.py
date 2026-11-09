@@ -12,10 +12,12 @@ from django.utils.html import escape
 from activities.utils import build_activity_content, hashtags_for
 from fedi.audience import addressed_as
 from fedi.models import FediActivity
+from fedi.services.domains import published_as
 from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
 from fedi.services.notes import (
     hashtag_tags,
     note_collections,
+    note_visibility,
     start_over_if_moved,
     withdraw_note,
 )
@@ -67,7 +69,8 @@ def _upsert_review_note(user, movie, watched):
 
     start_over_if_moved(user, watched)
 
-    addressing = addressed_as(watched.visibility, actor.followers_url)
+    visibility = note_visibility(user, watched)
+    addressing = addressed_as(visibility, actor.followers_url)
     note_id = _ensure_note_id(watched)
     content = build_activity_content(watched)
     now = timezone.now().isoformat()
@@ -163,7 +166,8 @@ def _upsert_review_note(user, movie, watched):
             ap_id=activity_id,
             type=activity_type,
             payload=payload,
-            visibility=watched.visibility,
+            visibility=visibility,
+            narrowed_by_limit=visibility != watched.visibility,
         )
         watched.activity = act
         Watched.objects.filter(pk=watched.pk).update(activity=act)
@@ -216,6 +220,7 @@ def _create_note(
     note_uuid = uuid4()
     activity_id = absolute_url(reverse("activity", args=[activity_uuid]))
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    visibility = published_as(actor, visibility)
     addressing = addressed_as(visibility, actor.followers_url)
     note = {
         "id": note_id,

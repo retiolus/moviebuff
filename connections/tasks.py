@@ -45,6 +45,7 @@ from imports import tasks as import_tasks
 from imports.services import UnreadableExport
 from tv.models import TvShow
 from tv.services import TmdbUnreachable, ensure_season
+from users.selectors_restrictions import is_held_back
 
 # Twice, and well apart. What makes reading an event fail is TMDB being out or
 # the database going away, and neither is over in ten seconds; what makes it fail
@@ -157,7 +158,7 @@ def name_title(self, connection_id, event_pk, tmdb_id):
     connection = (
         MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
     )
-    if connection is None:
+    if connection is None or is_held_back(connection.user_id):
         return
     item = links.item_holding(connection, event_pk)
     if item is None:
@@ -181,7 +182,7 @@ def open_season(show_pk, season_number):
 def cross_waiting(connection_id):
     """Look again for where the episodes waiting on a connection belong."""
     connection = MediaServerConnection.objects.filter(pk=connection_id).first()
-    if connection is None:
+    if connection is None or is_held_back(connection.user_id):
         return
     try:
         preparing.cross_what_waits(connection)
@@ -267,6 +268,17 @@ def pull_library(connection_id):
     if connection is None:
         # The member deleted the connection while this was queued, which is an
         # answer: the credential they armed went with the row.
+        return
+    if is_held_back(connection.user_id):
+        # Nothing is fetched for a member who may not act; the credential is wiped
+        # all the same, so that it is not left armed until they may.
+        services.finish_backfill(
+            connection,
+            error=_written_for(
+                connection,
+                _("Your account is held back by the moderators, so your library was not read."),
+            ),
+        )
         return
     reason = ""
     # Whether this run is the one that took the credential, and so the one whose

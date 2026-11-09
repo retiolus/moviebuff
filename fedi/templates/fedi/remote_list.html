@@ -26,6 +26,7 @@ page.
 {% endblock %}
 
 {% block content %}
+{% include 'fedi/components/limited_banner.html' with address=remote_list.remote_actor_id %}
 {% if remote_list.warning %}
 <details class="activity-spoiler"{% if shelf.asked or page_obj.number > 1 %} open{% endif %}>
   {% include 'moviebuff/partials/spoiler_summary.html' with warning=remote_list.warning %}
@@ -38,6 +39,7 @@ page.
     <span>{% blocktranslate count counter=shelf.holds %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}</span>
     <a href="{{ remote_list.href }}" rel="nofollow noopener" target="_blank">{% translate "Open the original list" %}</a>
     {% if post_url %}<a href="{{ post_url }}">{% translate "Replies and reactions" %}</a>{% endif %}
+    {% if user.is_authenticated %}<a href="{% url 'report_account' %}?post={{ remote_list.note_id|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">{% translate "Report…" %}</a>{% else %}<a href="{% url 'about_report' %}?url={{ remote_list.note_id|urlencode:'' }}">{% translate "Report…" %}</a>{% endif %}
   </p>
   {% if remote_list.description %}
   <div class="text-secondary mt-3 mb-0 list-description">{{ description|linebreaksbr }}</div>

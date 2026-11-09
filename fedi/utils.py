@@ -563,6 +563,11 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     except (requests.RequestException, ValueError, KeyError, RecursionError):
         document = {}
     cache.set(cache_key, document, MOVIEBUFF_HOST_TTL)
+    if document:
+        from fedi.models import server_of
+        from fedi.services.servers import software_read
+
+        software_read(server_of(f"https://{host}"), document)
     return document
 
 
@@ -761,6 +766,10 @@ def _follow_to_the_document(
             within=max(ends - time.monotonic(), 0),
         )
         if response.status_code not in REDIRECT_STATUSES:
+            if 200 <= response.status_code < 300:
+                from fedi.services.servers import fetched_from
+
+                fetched_from(url)
             return response, url
         # Read as latin-1 and written as UTF-8, the way `requests` reads one:
         # `http.client` hands every header back decoded the wrong way round.
@@ -1651,6 +1660,52 @@ def ap_time(moment: datetime) -> str:
     return moment.isoformat(timespec="microseconds")
 
 
+def _name_unknown(url: str) -> bool:
+    """Whether ``url``'s host is an https server's name that resolves to nothing."""
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or not host:
+        return False
+    try:
+        return not socket.getaddrinfo(host, parsed.port or 443, proto=socket.IPPROTO_TCP)
+    except socket.gaierror:
+        return True
+    except (UnicodeError, ValueError):
+        return False
+
+
+class DeliveryPaused(Exception):
+    """A delivery to a server deliveries are stopped for (:mod:`fedi.services.servers`)."""
+
+
+def _delivered(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
+    """POST a delivery, unless deliveries to its server are stopped, and count how it went.
+
+    An address refused before anything is dialled — a suspended server, a
+    private one — says nothing about whether that server answers, and is not
+    counted; a name that no longer resolves is the commonest way a server dies,
+    and is.
+    """
+    from fedi.services.servers import delivery_answered, delivery_paused
+
+    if delivery_paused(url):
+        raise DeliveryPaused(url)
+    try:
+        resp = _dialled_post(url, body=body, headers=headers)
+    except requests.exceptions.InvalidURL:
+        if _name_unknown(url):
+            delivery_answered(url, None)
+        raise
+    except requests.RequestException:
+        delivery_answered(url, None)
+        raise
+    delivery_answered(url, resp.status_code)
+    return resp
+
+
 def post_activity(actor, url: str, activity: dict):
     """Send ``activity`` to ``url`` signed as ``actor``.
 
@@ -1671,7 +1726,7 @@ def post_activity(actor, url: str, activity: dict):
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        resp = _dialled_post(url, body=body, headers=headers)
+        resp = _delivered(url, body=body, headers=headers)
         status = resp.status_code
     except Exception as exc:  # pragma: no cover - network errors
         resp = None
@@ -1706,7 +1761,7 @@ def post_as_it_was_signed(url: str, body: bytes, headers: dict):
     start = time.monotonic()
     error_class = error_msg = None
     try:
-        resp = _dialled_post(url, body=body, headers=headers)
+        resp = _delivered(url, body=body, headers=headers)
         status = resp.status_code
     except Exception as exc:  # pragma: no cover - network errors
         resp = None

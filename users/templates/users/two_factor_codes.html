@@ -1,0 +1,25 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% comment %}Backup codes, shown this once and never again: the page is not
+cached, and nothing on the site can show them a second time.{% endcomment %}
+
+{% block page_title %}{% translate "Your backup codes" %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'users/two_factor.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}{% translate "Backup codes" as here %}{% include 'users/components/two_factor_crumbs.html' %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% translate "Your backup codes" %}</h1>
+<p>{% translate "Each one signs you in once in place of a code from your app, if you lose your phone. Keep them somewhere safe — a password manager, or on paper." %}</p>
+<p class="text-danger">{% translate "They are shown only now. Leaving this page without them means making new ones." %}</p>
+<ul class="list-unstyled two-factor-codes mb-4">
+  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+</ul>
+<a class="btn btn-primary" href="{% url 'settings' %}?tab=security">{% translate "I have kept them" %}</a>
+</div>
+</div>
+{% endblock %}

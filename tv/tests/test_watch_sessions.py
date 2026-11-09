@@ -14,10 +14,10 @@ ActivityPub's Update is for.
 
 import threading
 from datetime import timedelta
-from unittest import mock, skipUnless
+from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, connection, connections, transaction
+from django.db import IntegrityError, connections, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -736,10 +736,6 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
         self.assertNotIn(self.episodes[1].pk, counted)
 
 
-@skipUnless(
-    connection.features.has_select_for_update,
-    "the hold this proves is a row lock, and SQLite has none",
-)
 class TicksLandingTogetherTests(TransactionTestCase):
     """Two workers, one series, the same instant — the case one connection cannot stage.
 

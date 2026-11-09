@@ -1,14 +1,23 @@
 import re
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm
 from django.contrib.auth.models import User
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediInstanceActor
 
-from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile
-from .selectors import waiting
+from .models import SIGN_UP_NOTE_MAX, SignUpRequest, UserProfile, get_or_create_profile
+from .selectors_sign_ups import blocked_email_domain, live_sign_ups, sign_up_standing
+from .two_factor import (
+    has_two_factor,
+    obstacle,
+    verify_second_factor,
+    why_refused,
+    within_tries,
+)
 
 # What a Gravatar name may be made of. The value is pasted straight into the
 # path of the address the picture is fetched from, so a slash or a pair of dots
@@ -80,6 +89,41 @@ class DefaultVisibilityForm(forms.ModelForm):
         fields = ("default_visibility",)
 
 
+# Names nobody signs up with: each would let an account pass for the server, its
+# staff or a mailbox people write to about it. Compared without case.
+RESERVED_USERNAMES = frozenset(
+    {
+        "abuse",
+        "admin",
+        "administrator",
+        "contact",
+        "help",
+        "hostmaster",
+        "info",
+        "legal",
+        "mod",
+        "moderation",
+        "moderator",
+        "moderators",
+        "mods",
+        "moviebuff",
+        "noreply",
+        "no-reply",
+        "official",
+        "owner",
+        "postmaster",
+        "privacy",
+        "root",
+        "security",
+        "staff",
+        "support",
+        "system",
+        "team",
+        "webmaster",
+    }
+)
+
+
 class RegisterForm(UserCreationForm):
     # Labelled here because the placeholder below is read off the label, and a
     # field declared without one has none yet: it said "None".
@@ -90,6 +134,10 @@ class RegisterForm(UserCreationForm):
         max_length=SIGN_UP_NOTE_MAX,
         required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    agree = forms.BooleanField(
+        label=_("I agree to this server's rules and terms of service."),
+        error_messages={"required": _("An account here comes with agreeing to them.")},
     )
 
     # Django's own, which reads the name through UsernameField: normalised to
@@ -104,9 +152,14 @@ class RegisterForm(UserCreationForm):
         # fedi.models.FediInstanceActor): a member holding it would be found as
         # the server, and the server as them — however it is spelled.
         spelled = (username or "").casefold()
+        if spelled in RESERVED_USERNAMES:
+            raise forms.ValidationError(
+                _("That name is kept for the server and its staff. Pick another one."),
+                code="reserved",
+            )
         # A name somebody has asked for and is waiting on is not free either.
         taken = spelled == FediInstanceActor.username() or (
-            username and SignUpRequest.objects.filter(username__iexact=username).exists()
+            username and live_sign_ups().filter(username__iexact=username).exists()
         )
         if username and taken:
             raise forms.ValidationError(
@@ -114,32 +167,61 @@ class RegisterForm(UserCreationForm):
             )
         return username
 
-    def __init__(self, *args, asks_why: bool = False, **kwargs):
-        """``asks_why`` on a server where a moderator accepts each account."""
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        if blocked_email_domain(email):
+            raise forms.ValidationError(
+                _("Accounts with an address from this provider are not taken here."),
+                code="blocked_domain",
+            )
+        return email
+
+    def __init__(self, *args, asks_why: bool = False, why_required: bool = False, **kwargs):
+        """``asks_why`` on a server where a moderator accepts each account; ``why_required``
+        when its moderators want an answer."""
         super().__init__(*args, **kwargs)
         if not asks_why:
             del self.fields["note"]
+        elif why_required:
+            self.fields["note"].required = True
         # Apply Bootstrap classes to widgets
-        for field in self.fields.values():
+        for name, field in self.fields.items():
+            if name == "agree":
+                field.widget.attrs["class"] = "form-check-input"
+                continue
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
             # Provide sensible placeholders
             if not field.widget.attrs.get("placeholder"):
                 field.widget.attrs["placeholder"] = field.label
 
+    def save(self, commit=True):
+        """Make the account, and keep when its owner agreed to the rules and terms."""
+        user = super().save(commit=commit)
+        if commit:
+            profile = get_or_create_profile(user)
+            profile.terms_accepted_at = timezone.now()
+            profile.save(update_fields=["terms_accepted_at"])
+        return user
+
 
 class LoginForm(AuthenticationForm):
+    # The sign-up these name and password are, when they are not an account yet.
+    sign_up = None
+
     def clean(self):
         try:
             return super().clean()
         except forms.ValidationError:
             # Only with the right password: a stranger typing the name learns
             # nothing they would not learn from a wrong one.
-            if waiting(self.cleaned_data.get("username"), self.cleaned_data.get("password")):
-                raise forms.ValidationError(
-                    _("Your account is waiting for a moderator to accept it."), code="waiting"
-                ) from None
-            raise
+            asked = sign_up_standing(
+                self.cleaned_data.get("username"), self.cleaned_data.get("password")
+            )
+            if asked is None:
+                raise
+            self.sign_up = asked
+            raise forms.ValidationError(_sign_up_said(asked), code="sign_up") from None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -149,3 +231,112 @@ class LoginForm(AuthenticationForm):
             field.widget.attrs["class"] = (css + " form-control").strip()
             if not field.widget.attrs.get("placeholder"):
                 field.widget.attrs["placeholder"] = field.label
+
+
+def _sign_up_said(asked: SignUpRequest) -> str:
+    """What the sign-in page tells the applicant of where their request stands."""
+    if asked.awaits_address:
+        return _("Confirm your e-mail address first, with the link we sent to it.")
+    if not asked.is_refused:
+        return _("Your account is waiting for a moderator to accept it.")
+    on = date_format(timezone.localtime(asked.refused_at), "DATE_FORMAT")
+    if asked.refusal_reason:
+        return _("A moderator turned your request down on %(date)s: %(reason)s") % {
+            "date": on,
+            "reason": asked.refusal_reason,
+        }
+    return _("A moderator turned your request down on %(date)s.") % {"date": on}
+
+
+def _code_field(label, *, inputmode: str = "text") -> forms.CharField:
+    return forms.CharField(
+        label=label,
+        max_length=32,
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "autocomplete": "one-time-code",
+                "inputmode": inputmode,
+                "autocapitalize": "off",
+                "spellcheck": "false",
+            }
+        ),
+    )
+
+
+def _password_field() -> forms.CharField:
+    return forms.CharField(
+        label=_("Your password"),
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={"class": "form-control", "autocomplete": "current-password"}
+        ),
+    )
+
+
+class SecondStepForm(forms.Form):
+    """The code asked for after the password, from the app or a backup code."""
+
+    code = _code_field(_("Code"))
+
+
+class PasswordCheckForm(forms.Form):
+    """The password again, before a change that a borrowed session should not make."""
+
+    password = _password_field()
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError(_("That is not your password."))
+        return password
+
+
+class ConfirmAppForm(PasswordCheckForm):
+    """The password, and the first code from the app, which proves it holds the secret.
+
+    The password because a session somebody else holds could otherwise turn the
+    second step on with an app of theirs, and lock the owner out of their account.
+    """
+
+    code = _code_field(_("Code from the app"), inputmode="numeric")
+
+
+class PasswordAndCodeForm(PasswordCheckForm):
+    """The password and a code, before the second step is changed or turned off.
+
+    The code because the password alone is what the second step is there to be
+    more than: a session opened with it must not be able to undo it.
+    """
+
+    code = _code_field(_("Code from the app, or a backup code"))
+
+
+class PasswordChangeWithCodeForm(PasswordChangeForm):
+    """Django's password change, asking for a code too when the second step is on.
+
+    Changing the password signs out every other session, so with the old
+    password alone a borrowed session could shut the owner out of their own
+    account, second step or not.
+    """
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        if has_two_factor(user):
+            self.fields["code"] = _code_field(_("Code from the app, or a backup code"))
+
+    def clean(self):
+        cleaned = super().clean()
+        if "code" not in self.fields or self.errors:
+            return cleaned
+        if not within_tries(self.user):
+            raise forms.ValidationError(_("Too many tries. Wait a few minutes and try again."))
+        code = cleaned.get("code", "")
+        in_the_way = obstacle(self.user, code)
+        if verify_second_factor(self.user, code) is None:
+            self.add_error("code", why_refused(in_the_way))
+        return cleaned

@@ -44,6 +44,7 @@ from .collections import collection_items
 from .host_budget import authority_of, budget_for
 from .readers import asked_as, member_it_is_for
 from .replies import keep_answer_in_thread
+from .spam import kept_back
 
 logger = logging.getLogger(__name__)
 
@@ -349,6 +350,12 @@ def _keep(answer: dict, under: str) -> bool:
     if not isinstance(author, str) or urlparse(author).hostname != urlparse(answer["id"]).hostname:
         # As everywhere else here: a post is published by the server serving it.
         log_evt("thread.answer.refused", object_id=answer.get("id") or "")
+        return False
+
+    if kept_back(author, answer["id"]):
+        # Held for the moderators, or turned away by them: the walk is not a
+        # way round their decision.
+        log_evt("thread.answer.held", object_id=answer["id"])
         return False
 
     writer = writer_of(author)

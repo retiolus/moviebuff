@@ -1,0 +1,30 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Confirm your address" %}{% endblock %}
+
+{% block content %}
+<section aria-labelledby="sent-title">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6 col-xl-5">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h1 id="sent-title" class="h4 mb-3">{% translate "Confirm your address" %}</h1>
+          {% if asked %}
+          <p>{% blocktranslate trimmed with address=asked.email %}We sent a link to <strong>{{ address }}</strong>. Follow it to confirm the address is yours.{% endblocktranslate %}</p>
+          <p class="small text-secondary">{% blocktranslate trimmed count hours=hours %}The link works for {{ hours }} hour. Nothing came? Look in your spam folder, or have it sent again.{% plural %}The link works for {{ hours }} hours. Nothing came? Look in your spam folder, or have it sent again.{% endblocktranslate %}</p>
+          <form method="post" action="{% url 'sign_up_send_again' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary">{% translate "Send the link again" %}</button>
+          </form>
+          {% else %}
+          <p class="mb-0">{% translate "No link is waiting to be confirmed from this browser. If you followed it already, sign in." %}</p>
+          {% endif %}
+          <hr class="my-4">
+          <p class="mb-0 small"><a href="{% url 'login' %}">{% translate "Log in" %}</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

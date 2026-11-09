@@ -1,0 +1,27 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+
+{% block page_title %}{% translate "Edit a rule" %}{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_rules' as rules_url %}{% translate "Rules" as rules_label %}
+{% translate "Edit" as here %}
+{% crumbs home_url home_label rules_url rules_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-10 col-lg-8">
+<h1 class="h4 mb-2">{% translate "Edit a rule" %}</h1>
+<p class="small text-secondary mb-4">{% translate "The About page and the sign-up form show the new wording at once." %}</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for field in form %}{% include 'moderation/components/field.html' %}{% endfor %}
+  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+  <a class="btn btn-link" href="{% url 'moderation_rules' %}">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

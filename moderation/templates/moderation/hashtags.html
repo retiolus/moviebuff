@@ -1,0 +1,61 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The hashtags whose pages show nothing here, and the ones the latest
+posts declare most. Hiding only silences a hashtag's own page, which says it is not
+listed; search still leads there. The posts stay wherever else they are read.{% endcomment %}
+
+{% block page_title %}{% translate "Hashtags" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Hashtags" %}</h2>
+<p class="small text-secondary">{% translate "A hidden hashtag's page shows no post and says the hashtag is not listed; searching for it leads to that page. The posts that carry it stay where else they are read." %}</p>
+<p class="small"><span class="badge text-bg-warning">{% translate "Careful" %}</span> {% translate "Every post of this server carries #movie, #tv, #watched or #rated: hiding one of them empties its page." %}</p>
+
+<form method="post" class="mb-4" novalidate>
+  {% csrf_token %}
+  {% include 'moderation/components/field.html' with field=form.name %}
+  <button class="btn btn-outline-danger" type="submit">{% translate "Hide this hashtag" %}</button>
+</form>
+
+<section aria-labelledby="hidden-title" class="mb-4">
+  <h3 class="h6" id="hidden-title">{% translate "Hidden" %}</h3>
+  {% if not hidden %}<p class="text-secondary">{% translate "No hashtag is hidden." %}</p>{% endif %}
+  <ul class="list-unstyled mod-servers">
+    {% for row in hidden %}
+    <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
+      <span class="fw-semibold text-break">#{{ row.key }}</span>
+      <time class="small text-secondary" datetime="{{ row.created_at|date:'c' }}">{{ row.created_at|date:"DATETIME_FORMAT" }}</time>
+      <form method="post" action="{% url 'moderation_hashtag_show' %}" class="ms-auto">
+        {% csrf_token %}
+        <input type="hidden" name="name" value="{{ row.key }}">
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Unhide" %}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section aria-labelledby="lately-title">
+  <h3 class="h6" id="lately-title">{% translate "Used lately" %}</h3>
+  <p class="small text-secondary">{% translate "The hashtags most often declared by the latest posts, from here and from other servers. Counted again every ten minutes." %}</p>
+  {% if not lately %}<p class="text-secondary">{% translate "No hashtag to show." %}</p>{% endif %}
+  <ul class="list-unstyled mod-servers">
+    {% for key, count in lately %}
+    <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
+      <span class="fw-semibold text-break">#{{ key }}</span>
+      <span class="small text-secondary">{% blocktranslate trimmed count counter=count %}{{ counter }} post{% plural %}{{ counter }} posts{% endblocktranslate %}</span>
+      <form method="post" class="ms-auto">
+        {% csrf_token %}
+        <input type="hidden" name="name" value="{{ key }}">
+        <button class="btn btn-sm btn-outline-danger" type="submit">{% translate "Hide" %}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+</div>
+{% endblock %}

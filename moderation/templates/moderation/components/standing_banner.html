@@ -1,0 +1,23 @@
+{% load i18n %}
+{% comment %}What the moderators decided about the signed-in member, at the top of every
+page until they have read it: the restriction that holds, or a decision not opened
+yet. A member who is leaving is reminded of the day, which is their own doing: the
+moderators are named only for a decision they have not read. Takes STANDING
+(moderation.context_processors). A link, so it works with scripting off.{% endcomment %}
+<div class="alert alert-warning d-flex align-items-start gap-2 mb-3" role="status">
+  <i class="bi bi-shield-exclamation mt-1" aria-hidden="true"></i>
+  <p class="mb-0">
+    {% if STANDING.restriction == "leaving" %}
+    {% if STANDING.ends_at %}{% blocktranslate with when=STANDING.ends_at|date:"DATE_FORMAT" %}Your account is being deleted on {{ when }}.{% endblocktranslate %}{% else %}{% translate "Your account is being deleted." %}{% endif %}
+    {% if request.resolver_match.url_name != "account_leaving" %}<a href="{% url 'account_leaving' %}">{% translate "Call it off, or see where it stands" %}</a>{% endif %}
+    {% if STANDING.unseen %}<br>{% translate "The moderators have a message for you." %}
+    <a href="{% url 'account_standing' %}">{% translate "Read what was decided" %}</a>{% endif %}
+    {% else %}
+    {% if STANDING.restriction == "suspended" %}{% translate "Your account is suspended." %}
+    {% elif STANDING.restriction == "frozen" %}{% translate "Your account is frozen." %}
+    {% elif STANDING.restriction == "limited" %}{% translate "Your account is limited." %}
+    {% else %}{% translate "The moderators have a message for you." %}{% endif %}
+    <a href="{% url 'account_standing' %}">{% translate "Read what was decided" %}</a>
+    {% endif %}
+  </p>
+</div>

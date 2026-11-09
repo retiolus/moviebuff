@@ -218,8 +218,9 @@ def unseen_by(
     """Narrow ``qs`` to rows naming, in none of ``fields``, an account kept from ``user``.
 
     Blocked or muted by them, or blocking them (:func:`fedi.models.out_of_sight`);
-    and, for anybody, an account on a server the moderators keep away
-    (:func:`fedi.models.off_the_blocked_domains`, whose ``widely`` this passes on).
+    and, for anybody, an account the moderators keep away, on its own or with its
+    server (:func:`fedi.models.off_the_blocked_domains`, whose ``widely`` this
+    passes on).
     """
     actor = actor_of(user)
     for field in fields:

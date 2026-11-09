@@ -1,0 +1,26 @@
+{% load i18n %}
+{% for report in reports %}
+<li class="mod-report{% if not report.is_open %} mod-report-closed{% endif %}">
+  {% if report.is_open %}
+  <input class="form-check-input mod-report-tick" type="checkbox" name="reports" value="{{ report.pk }}" id="tick-{{ report.pk }}" form="reports-bulk" aria-label="{% blocktranslate with number=report.pk %}Tick report #{{ number }}{% endblocktranslate %}">
+  {% endif %}
+  <div class="mod-report-body">
+    <div class="small text-secondary">
+      <a href="{% url 'moderation_report' report.pk %}">#{{ report.pk }}</a>
+      · <time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|date:"DATETIME_FORMAT" }}</time>
+      · {% include 'moderation/components/report_origin.html' %}
+      · <span class="badge text-bg-light">{{ report.get_category_display }}</span>
+      {% if not report.is_open %}· <span class="badge text-bg-secondary">{% if report.outcome %}{{ report.get_outcome_display }}{% else %}{% translate "Closed" %}{% endif %}</span>{% endif %}
+    </div>
+    <p class="mb-1">
+      <a class="fw-semibold" href="{% url 'moderation_report' report.pk %}">{{ report.account_shown.handle|default:report.account|default:_("an account no longer named") }}</a>
+      {% if report.copies %}<span class="small text-secondary">{% blocktranslate trimmed count counter=report.copies %}{{ counter }} post{% plural %}{{ counter }} posts{% endblocktranslate %}</span>{% endif %}
+    </p>
+    {% if report.comment %}<p class="small mb-1 mod-report-comment">{{ report.comment|truncatechars:240 }}</p>{% endif %}
+    {% if report.others_open %}
+    <a class="small" href="{% url 'moderation_reports' %}?account={{ report.account|urlencode }}">{% blocktranslate trimmed count counter=report.others_open %}{{ counter }} other open report on this account{% plural %}{{ counter }} other open reports on this account{% endblocktranslate %}</a>
+    {% endif %}
+  </div>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

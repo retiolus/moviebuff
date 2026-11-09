@@ -21,7 +21,7 @@ from fedi.services.addressing import addressed_in
 from fedi.utils import same_actor
 
 
-def _mentioned(obj: dict):
+def mentioned_in(obj: dict):
     """Yield every account a note names in a ``Mention`` tag."""
     tags = obj.get("tag")
     if isinstance(tags, dict):
@@ -37,7 +37,7 @@ def speaks_to(activity: dict, obj: dict, actor_id: str) -> bool:
     """Say whether a note both names ``actor_id`` and is addressed to them."""
     if not actor_id or not isinstance(obj, dict):
         return False
-    if not any(same_actor(href, actor_id) for href in _mentioned(obj)):
+    if not any(same_actor(href, actor_id) for href in mentioned_in(obj)):
         return False
     written = [*addressed_in(activity if isinstance(activity, dict) else {}), *addressed_in(obj)]
     return any(same_actor(address, actor_id) for address in written)

@@ -1,0 +1,107 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% comment %}
+Making a role, or changing one ranked below the reader's own. The permissions
+offered are those the reader holds; the ones a role carries beyond them are
+listed under the boxes and kept as they are. Below the form, who holds the
+role, and a field to give it to somebody.
+{% endcomment %}
+
+{% block page_title %}{% if role %}{{ role.name }}{% else %}{% translate "New role" %}{% endif %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_roles' as roles_url %}{% translate "Roles" as roles_label %}
+{% if role %}{% firstof role.name as here %}{% else %}{% translate "New role" as here %}{% endif %}
+{% crumbs home_url home_label roles_url roles_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-10 col-lg-8">
+<h1 class="h4 mb-3">{% if role %}{{ role.name }}{% else %}{% translate "New role" %}{% endif %}</h1>
+
+<form method="post" action="{% if role %}{% url 'moderation_role' role.pk %}{% else %}{% url 'moderation_role_new' %}{% endif %}" class="mb-5" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}</div>{% endif %}
+    {% comment %}The ids are the ones Django names in each input's
+    aria-describedby: `<id>_helptext` for the help, `<id>_error` for the errors.{% endcomment %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+        {{ form.name }}
+        {% if form.name.errors %}<div id="{{ form.name.auto_id }}_error">{% for error in form.name.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endif %}
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="{{ form.position.id_for_label }}">{{ form.position.label }}</label>
+        {{ form.position }}
+        <p class="form-text" id="{{ form.position.auto_id }}_helptext">{{ form.position.help_text }}</p>
+        {% if form.position.errors %}<div id="{{ form.position.auto_id }}_error">{% for error in form.position.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endif %}
+    </div>
+    <fieldset class="mb-3">
+        <legend class="form-label fs-6">{{ form.permissions.label }}</legend>
+        <p class="form-text">{% translate "Administrator grants every permission, including the ones added later." %}</p>
+        <div class="mod-permissions">
+        {% for box in form.permissions %}
+            <div class="form-check">
+                {{ box.tag }}
+                <label class="form-check-label" for="{{ box.id_for_label }}">{{ box.choice_label }}</label>
+            </div>
+        {% endfor %}
+        </div>
+        {% for error in form.permissions.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        {% if kept %}
+        <p class="form-text mt-2">{% translate "Also carries, and keeps, permissions your role doesn't hold:" %} {{ kept|join:", " }}</p>
+        {% endif %}
+    </fieldset>
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" type="submit">{% if role %}{% translate "Save" %}{% else %}{% translate "Make the role" %}{% endif %}</button>
+        <a class="btn btn-link" href="{% url 'moderation_roles' %}">{% translate "Back to the roles" %}</a>
+        {% if role and within_reach %}
+        <a class="btn btn-link text-danger ms-auto" href="{% url 'moderation_role_delete' role.pk %}">{% translate "Delete this role" %}</a>
+        {% endif %}
+    </div>
+</form>
+
+{% if role %}
+<section aria-labelledby="holders-title">
+    <h2 class="h5 mb-3" id="holders-title">{% translate "Who holds it" %}</h2>
+    <ul class="list-unstyled mod-holders">
+        {% for holder in holders %}
+        <li class="mod-holder">
+            <a href="{% url 'actor' holder.user.username %}">@{{ holder.user.username }}</a>
+            <span class="text-secondary small">{% if holder.granted_by %}{% blocktranslate trimmed with name=holder.granted_by.username when=holder.granted_at|date:"DATE_FORMAT" %}given by @{{ name }} on {{ when }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with when=holder.granted_at|date:"DATE_FORMAT" %}given on {{ when }}{% endblocktranslate %}{% endif %}</span>
+            {% if within_reach %}
+            <form method="post" action="{% url 'moderation_role_revoke' role.pk holder.user_id %}" class="ms-auto">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-danger" type="submit">{% translate "Take it away" %}<span class="visually-hidden"> {% blocktranslate trimmed with name=holder.user.username %}from @{{ name }}{% endblocktranslate %}</span></button>
+            </form>
+            {% endif %}
+        </li>
+        {% empty %}
+        <li class="text-secondary">{% translate "Nobody holds it yet." %}</li>
+        {% endfor %}
+    </ul>
+    {% if within_reach %}
+    <form method="post" action="{% url 'moderation_role_grant' role.pk %}" class="row g-2 align-items-start">
+        {% csrf_token %}
+        <div class="col-12 col-sm-8">
+            <label class="form-label" for="{{ grant_form.username.id_for_label }}">{% translate "Give it to" %}</label>
+            {{ grant_form.username }}
+            <p class="form-text mb-0" id="{{ grant_form.username.auto_id }}_helptext">{{ grant_form.username.help_text }}</p>
+            {% if grant_form.username.errors %}<div id="{{ grant_form.username.auto_id }}_error">{% for error in grant_form.username.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endif %}
+        </div>
+        <div class="col-12 col-sm-4 d-grid mod-grant-submit">
+            <button class="btn btn-outline-primary" type="submit">{% translate "Give the role" %}</button>
+        </div>
+    </form>
+    {% else %}
+    <p class="form-text">{% translate "This role grants permissions you don't hold: you can't give it, take it away or delete it." %}</p>
+    {% endif %}
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

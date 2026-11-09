@@ -1,0 +1,22 @@
+{% load i18n %}
+  {% for announcement in announcements %}
+  <li class="mod-announcement">
+    <div class="small text-secondary">
+      {% if announcement.is_over %}<span class="badge text-bg-secondary">{% translate "Over" %}</span>
+      {% elif announcement.starts_at > now %}<span class="badge text-bg-info">{% translate "To come" %}</span>
+      {% else %}<span class="badge text-bg-success">{% translate "Running" %}</span>{% endif %}
+      {{ announcement.starts_at|date:"DATETIME_FORMAT" }}{% if announcement.ends_at %} → {{ announcement.ends_at|date:"DATETIME_FORMAT" }}{% endif %}
+    </div>
+    <p class="mb-1">{{ announcement.text|urlize|linebreaksbr }}</p>
+    {% if not announcement.is_over %}
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_announcement' announcement.pk %}">{% translate "Edit" %}</a>
+      <form method="post" action="{% url 'moderation_announcement_end' announcement.pk %}">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-danger" type="submit">{% translate "End it now" %}</button>
+      </form>
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+  {% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

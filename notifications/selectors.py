@@ -24,16 +24,19 @@ from fedi.models import (
     FediDomainBlock,
     FediReply,
     addressed_on,
+    blocked_accounts,
     domain_blocks,
     out_of_sight,
 )
 from fedi.selectors import post_pages
+from fedi.services.accounts import removed_notes
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
 from moviebuff.visibility import readable
 from movies.models import Movie
 
 from .models import Notification
+from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
 
 # How many people a line names before it starts counting the rest. Three is
 # what fits beside a sentence on a phone.
@@ -76,6 +79,17 @@ FILTERS = (
         "icon": "bi-person-plus",
         "kinds": (Notification.FOLLOW, Notification.REQUEST, Notification.ACCEPT),
     },
+    {
+        "key": "moderators",
+        "label": gettext_lazy("From the moderators"),
+        "icon": "bi-shield-check",
+        "kinds": (
+            Notification.DECISION,
+            Notification.OUTCOME,
+            Notification.APPEAL,
+            Notification.EXPORT,
+        ),
+    },
 )
 
 KINDS_BY_FILTER = {entry["key"]: entry["kinds"] for entry in FILTERS}
@@ -91,6 +105,10 @@ ICONS = {
     Notification.BOOST: "bi-repeat",
     Notification.REPLY: "bi-chat-fill",
     Notification.MENTION: "bi-at",
+    Notification.DECISION: "bi-shield-exclamation",
+    Notification.OUTCOME: "bi-flag-fill",
+    Notification.APPEAL: "bi-megaphone-fill",
+    Notification.EXPORT: "bi-download",
 }
 
 
@@ -109,6 +127,7 @@ def heard_by(user):
 
     A mute, a block either way or a suspension made after a line was written
     takes it away as surely as one made before, which kept it from being written.
+    So does a moderator removing the answer or the mention a line is about.
     """
     rows = Notification.objects.filter(recipient=user)
     actor = actor_of(user)
@@ -123,7 +142,9 @@ def heard_by(user):
     ]
     if suspended:
         rows = rows.exclude(addressed_on(suspended, "actor_id"))
-    return rows
+    if accounts := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
+        rows = rows.exclude(actor_id__in=accounts)
+    return rows.exclude(ap_id__in=removed_notes())
 
 
 def group_stream(user, kinds=()):
@@ -281,7 +302,7 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
     an answer's line is drawn from the post its thread hangs from, which is
     somebody else's, and whoever stopped following them, or was removed as
     their follower, or stands across a block from them, is shown the line's
-    words and nothing of that post.
+    words and nothing of that post; so is everybody, once its author is suspended.
     """
     note_ids = {note_id for note_id in note_ids if note_id}
     if not note_ids:
@@ -294,6 +315,8 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    if suspended := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
+        ours = ours.exclude(actor__actor_id__in=suspended)
     held = {}
     for row in ours.order_by("created_at").values("object_id", "payload"):
         obj = (row["payload"] or {}).get("object")
@@ -375,7 +398,9 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
     is new, since a rule at the top of a list divides nothing.
     """
     piles = faces_for(user, [group["group_key"] for group in groups])
-    newest_rows = [pile[0] for pile in piles.values() if pile]
+    newest_rows = [
+        pile[0] for pile in piles.values() if pile and pile[0].kind not in TOLD_BY_THE_SERVER
+    ]
     previews = previews_for(newest_rows, user)
     lines = []
     for group in groups:
@@ -397,6 +422,8 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "preview": previews.get(newest.pk, dict(NO_PREVIEW)),
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,
+                "said": said_by_the_server(newest.kind, newest.subject_text),
+                "said_link": link_label(newest.kind) if newest.subject_url else "",
             }
         )
     seen = [line for line in lines if not line["unread"]]
@@ -415,6 +442,7 @@ PUSH_SWITCHES = (
     {"field": "push_on_accept", "label": gettext_lazy("Someone accepts my follow request")},
     {"field": "push_on_like", "label": gettext_lazy("Someone likes my post")},
     {"field": "push_on_boost", "label": gettext_lazy("Someone shares my post")},
+    {"field": "push_on_moderation", "label": gettext_lazy("What the moderators tell me")},
 )
 
 PUSH_SWITCH_FIELDS = tuple(entry["field"] for entry in PUSH_SWITCHES)

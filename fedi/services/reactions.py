@@ -73,6 +73,16 @@ def held_post(note_id: str) -> dict | None:
     return _holding(note_id)[1]
 
 
+def held_post_and_reach(note_id: str) -> tuple[dict | None, str]:
+    """Return a post this server holds and who it was written for, whoever may read it.
+
+    What a report keeps a copy of: the moderators read what was reported, even
+    a post kept to its author's followers.
+    """
+    row, obj = _holding(note_id)
+    return obj, (_reach(row) if row is not None else "")
+
+
 def known_post(note_id: str, *, reader: FediActor | None) -> dict | None:
     """Return a post this server holds and ``reader`` may read, or ``None``.
 

@@ -8,8 +8,9 @@ where it carries the reader's own list, which is taken down there, and, when
 it is theirs to take back, one of `delete_url` (with either
 `delete_field`/`delete_value` naming what goes, or `delete_by_address` where the
 address does) and `delete_href`, plus the `confirm` to ask first. `report_post`
-is the post's address: one the reader may take back is theirs, and the others
-are offered to report.
+is the post's address: one the reader may take back, or a card marked `mine`,
+is theirs, and the others are offered to report — signed in from the post's own
+report page, signed out from the public notice form.
 
 One menu for both, because there is one set of things to do: read it here,
 read it where it was written, copy the address, take it back. An answer used to
@@ -24,7 +25,7 @@ and `<details>` is the one control that does. The shape is `.menu-disclosure` in
 `app.css`, shared with the tracking card's state menu; `-up` is this one's own,
 because the control it hangs from is the last thing on a card.
 {% endcomment %}
-{% if report_post and user.is_authenticated and not delete_url and not delete_href %}{% firstof report_post as reportable %}{% endif %}
+{% if report_post and not delete_url and not delete_href and not menu.mine %}{% firstof report_post as reportable %}{% endif %}
 {% if menu.permalink or menu.origin_url or edit_url or list_href or delete_url or delete_href or reportable %}
 <details class="menu-disclosure menu-disclosure-up">
     {% translate "More" context "post menu" as more_label %}
@@ -72,7 +73,11 @@ because the control it hangs from is the last thing on a card.
         {% endif %}
         {% if reportable %}
             <div class="dropdown-divider"></div>
+            {% if user.is_authenticated %}
             <a class="dropdown-item" href="{% url 'report_account' %}?post={{ reportable|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
+            {% else %}
+            <a class="dropdown-item" href="{% url 'about_report' %}?url={{ reportable|urlencode:'' }}">
+            {% endif %}
                 <i class="bi bi-flag" aria-hidden="true"></i> {% translate "Report…" %}
             </a>
         {% endif %}

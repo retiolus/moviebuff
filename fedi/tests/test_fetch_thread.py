@@ -24,6 +24,7 @@ from fedi.models import (
     FediActivity,
     FediActor,
     FediFollowing,
+    FediInboxActivity,
     FediRemoteActivity,
     FediRemoteActor,
     FediReply,
@@ -149,6 +150,37 @@ class FetchThreadTests(TestCase):
 
                 self.assertEqual(self.kept(), {ANSWER})
                 self.assertEqual(read, {"asked": 2, "kept": 1})
+
+    def test_an_answer_the_moderators_hold_or_turned_away_is_not_walked_in(self):
+        turned_away = "https://mamot.example/notes/turned-away"
+        recipient = get_user_model().objects.create_user(username="member", password="pwd")
+        recipient.userprofile.fedi_enabled = True
+        recipient.userprofile.save()
+        for note_id, status in (
+            (ANSWER, FediInboxActivity.HELD),
+            (turned_away, FediInboxActivity.REJECTED),
+        ):
+            FediInboxActivity.objects.create(
+                actor=recipient.fediactor,
+                body="{}",
+                status=status,
+                held_reasons=["mentions"],
+                held_actor={"id": STRANGER},
+                held_note_id=note_id,
+                held_sender=STRANGER,
+            )
+
+        read = self.walk(
+            {f"{POST}/replies": [ANSWER, turned_away, DEEPER]},
+            {
+                ANSWER: note(ANSWER, author=STRANGER, answers=POST),
+                turned_away: note(turned_away, author=STRANGER, answers=POST),
+                DEEPER: note(DEEPER, author=STRANGER, answers=POST),
+            },
+        )
+
+        self.assertEqual(self.kept(), {DEEPER})
+        self.assertEqual(read["kept"], 1)
 
     def test_an_address_no_database_can_look_up_costs_only_itself(self):
         with self.assertLogs("fedi.services.threads", "ERROR"):

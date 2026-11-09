@@ -63,6 +63,7 @@ from fedi.selectors import (
     strip_replies,
     under_a_post_about_a_title,
 )
+from fedi.services.accounts import without_removed
 from fedi.services.addressing import recipients
 from fedi.services.blocks import reads_nothing_of, unseen_by
 from fedi.services.domains import is_suspended
@@ -91,7 +92,8 @@ from moviebuff.visibility import (
     readable,
 )
 from movies.models import Movie
-from users.models import get_or_create_profile
+from users.models import RegistrationMode, get_or_create_profile
+from users.selectors_sign_ups import registration_mode
 
 from .actors.document import actor_document, instance_actor_document
 from .answers import answered_id, answering
@@ -126,7 +128,9 @@ from .models import (
     FediRemoteState,
     FediReply,
     FediShare,
+    is_suspended_member,
 )
+from .services.hashtags import hidden_hashtags
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
 from .services.reactions import NotOpenToAll, known_post, put_reaction, take_reaction
@@ -203,11 +207,12 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def _local_stream(viewer, **narrowing):
+def _local_stream(viewer, *, widely=False, **narrowing):
     """This server's own posts, newest first, shaped for a feed to merge.
 
     ``viewer`` is who the feed is drawn for: nothing by an account kept from
-    them is in it (:func:`unseen_by`).
+    them is in it (:func:`unseen_by`). A feed of strangers is ``widely``, and
+    keeps out every member the moderators limited, as it does accounts elsewhere.
 
     ``at`` is what the streams a feed reads are put in order by, and each says
     it in its own terms: a post of ours was written the moment it was stored, a
@@ -232,7 +237,7 @@ def _local_stream(viewer, **narrowing):
         **narrowing,
     )
     return (
-        newest_per_note(unseen_by(posts, viewer, "actor__actor_id"))
+        newest_per_note(unseen_by(posts, viewer, "actor__actor_id", widely=widely))
         .order_by("-created_at")
         .values(
             "id",
@@ -256,11 +261,14 @@ def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowi
     ``authors`` is applied before, since an edit never changes who wrote a post.
     Given a ``reader``, only what they may read is kept (:func:`readable_posts`).
     Whatever the feed, nothing by an account kept from ``viewer`` is; a feed of
-    strangers is ``widely``, and keeps out every server the moderators limited.
+    strangers is ``widely``, and keeps out every server and account the
+    moderators limited. Never a post a moderator removed.
     """
     posts = unseen_by(
-        FediRemoteActivity.objects.filter(
-            type__in=["Create", "Update"], payload__object__type="Note"
+        without_removed(
+            FediRemoteActivity.objects.filter(
+                type__in=["Create", "Update"], payload__object__type="Note"
+            )
         ),
         viewer,
         "remote_actor__id",
@@ -486,7 +494,9 @@ def subscribed_timeline(request):
 
 def local_timeline(request):
     """Everything posted on this server, whoever wrote it."""
-    return _feed_response(request, (_local_stream(request.user, visibility="public"),), "local")
+    return _feed_response(
+        request, (_local_stream(request.user, visibility="public", widely=True),), "local"
+    )
 
 
 def network_timeline(request):
@@ -518,7 +528,9 @@ def network_timeline(request):
     return _feed_response(
         request,
         (
-            _local_stream(request.user, visibility="public").filter(about_a_title=True),
+            _local_stream(request.user, visibility="public", widely=True).filter(
+                about_a_title=True
+            ),
             _remote_stream(request.user, listed=True, about_a_title=True, widely=True),
         ),
         "network",
@@ -541,9 +553,13 @@ def tag_timeline(request, name):
         raise Http404
     if key != name:
         return redirect("tag_timeline", name=key, permanent=True)
+    if key in hidden_hashtags():
+        # The page still answers: a link to it in somebody's post is not broken,
+        # it only lists nothing here.
+        return _feed_response(request, (), "tag", tag=key, hidden=True)
     filed = {"hashtags__contains": f" {key} "}
     streams = (
-        _local_stream(request.user, visibility="public", **filed),
+        _local_stream(request.user, visibility="public", widely=True, **filed),
         _remote_stream(request.user, listed=True, about_a_title=True, widely=True, **filed),
     )
     return _feed_response(request, streams, "tag", tag=key)
@@ -577,6 +593,8 @@ def remote_profile(request, actor_host, username):
         if not walk_allowed:
             return too_many_looked_up(request)
         actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
+        if is_suspended(actor_id):
+            raise Http404
         defaults = actor_defaults(actor_id, actor_data)
         # The page has to print something under the avatar, and an account that
         # names itself nothing is still reachable by its handle.
@@ -611,10 +629,12 @@ def remote_profile(request, actor_host, username):
     # page is not that member.
     audiences = audiences_readable_by(request.user, remote_actor.id)
     notes = newest_per_note(
-        FediRemoteActivity.objects.filter(
-            remote_actor=remote_actor,
-            type__in=["Create", "Update"],
-            payload__object__type="Note",
+        without_removed(
+            FediRemoteActivity.objects.filter(
+                remote_actor=remote_actor,
+                type__in=["Create", "Update"],
+                payload__object__type="Note",
+            )
         )
     ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {}))
     # A peer's shelves are what their entries came to, so each tab counts the
@@ -1002,7 +1022,11 @@ def follow_remote(request, actor_host, username):
     never waits on the remote server.
     """
 
+    if is_suspended(f"https://{actor_host}/"):
+        raise Http404
     actor_id = _resolve_remote_actor(actor_host, username)
+    if is_suspended(actor_id):
+        raise Http404
     sent = create_following(request.user.fediactor, actor_id)
     panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
     if sent is None:
@@ -1123,7 +1147,7 @@ def _nodeinfo_document(version):
         # node legible to every other reader.
         "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
-        "openRegistrations": settings.REGISTRATION_MODE != "closed",
+        "openRegistrations": registration_mode() != RegistrationMode.CLOSED,
         "usage": {
             "users": {
                 "total": User.objects.count(),
@@ -1379,6 +1403,8 @@ def outbox(request, username):
     User = get_user_model()
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
+    if is_suspended_member(user):
+        raise Http404
     if not wants_activitypub(request):
         # An outbox is an address for other servers. A reader who lands on it
         # wants the account, and the account has one page — which used to draw
@@ -1478,8 +1504,8 @@ def _follow_collection_page(request, username, *, kind):
     profile = get_or_create_profile(user)
     is_owner = request.user.is_authenticated and request.user == user
     # A member who left the Fediverse keeps their own lists, and shows nobody else.
-    # Who asked to follow them is theirs alone to see.
-    if (not profile.fedi_enabled or kind == REQUESTS) and not is_owner:
+    # Who asked to follow them is theirs alone to see. A suspended one shows nothing.
+    if (not profile.fedi_enabled or kind == REQUESTS or is_suspended_member(user)) and not is_owner:
         raise Http404
 
     actor = getattr(user, "fediactor", None)
@@ -1597,6 +1623,8 @@ def shelf(request, username, shelf):
     if shelf_state is None:
         raise Http404("No such shelf")
     user = get_object_or_404(get_user_model(), username=username)
+    if is_suspended_member(user):
+        raise Http404
     profile = getattr(user, "userprofile", None)
     # A member who publishes nothing has no public standing either: the shelf is
     # served empty rather than made a way around their own setting. So does one
@@ -1632,7 +1660,7 @@ def followers(request, username):
         raise Http404 from None
 
     profile = get_or_create_profile(user)
-    if not profile.fedi_enabled:
+    if not profile.fedi_enabled or is_suspended_member(user):
         raise Http404
 
     actor = user.fediactor
@@ -1692,7 +1720,7 @@ def following(request, username):
         raise Http404 from None
 
     profile = get_or_create_profile(user)
-    if not profile.fedi_enabled:
+    if not profile.fedi_enabled or is_suspended_member(user):
         raise Http404
 
     actor = user.fediactor
@@ -2049,10 +2077,11 @@ def _reply_tree(note_id: str, viewer, *, reader) -> list:
     Flat in the database and a tree on the page: a reply names the one it
     answers, and the page has to nest them. A reply whose parent is missing —
     it was taken down, or never reached us — is shown at the root rather than
-    dropped, because it is still something somebody said about this post.
+    dropped, because it is still something somebody said about this post. One a
+    moderator removed is kept in its place and drawn as removed.
     """
     replies = list(
-        FediReply.objects.readable_by(reader)
+        FediReply.objects.readable_by(reader, removed_too=True)
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .select_related("parent_reply")
         .order_by("published", "id")
@@ -2215,6 +2244,7 @@ def remote_note(request, activity_id):
         {
             "card": card,
             "note_id": note_id,
+            "author_id": peer.id,
             "answered_card": answered_card,
         },
     )
@@ -2461,9 +2491,11 @@ def _inbox_refusal(request):
         # sender trying the newer one first falls back on a 401, and never on
         # a delivery taken and then dropped.
         return HttpResponse(status=401)
-    if is_suspended(key_id):
-        # Nothing from a server the moderators suspended is read, and a 4xx is
-        # what tells a sender not to try again.
+    # The key's fragment off, so a key named after its account (Mastodon's are)
+    # finds that account's own suspension too.
+    if is_suspended(key_id.split("#", 1)[0]):
+        # Nothing from a server or an account the moderators suspended is read,
+        # and a 4xx is what tells a sender not to try again.
         return HttpResponse(status=403)
     try:
         json.loads(request.body)

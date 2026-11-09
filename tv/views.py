@@ -12,6 +12,7 @@ catalogue search at :mod:`moviebuff.search`, shared with the movies.
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -68,6 +69,7 @@ from .selectors import (
 from .services import (
     asks_before_retracting,
     carry_completion_up,
+    carry_the_sweep,
     clear_progress,
     clear_watchlist,
     ensure_season,
@@ -779,9 +781,15 @@ def _episode_label(episode):
 def _log_viewing(request, subject, entry):
     """Create or correct one log entry through the log form."""
     if request.method == "POST":
+        # Read before the form binds: validating it writes the new day onto the row.
+        was = entry.watched_date if entry is not None and entry.pk else None
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
-            form.save()
+            # One write: a season moved without the episodes it carries is the
+            # correction undone by the next tick.
+            with transaction.atomic():
+                form.save()
+                carry_the_sweep(request.user, form.instance, was)
             if speaks_on_its_own(entry):
                 # Saying something about one episode, or to somebody else, takes
                 # it out of the run it was ticked in, so it can carry a note of

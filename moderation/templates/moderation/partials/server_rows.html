@@ -1,0 +1,16 @@
+{% load i18n moderation_servers %}
+{% for server in rows %}
+<li class="mod-server">
+  <div class="d-flex flex-wrap align-items-baseline gap-2">
+    <a class="fw-semibold" href="{% url 'moderation_server' server.host %}">{{ server.host }}</a>
+    {% server_badges server.host %}
+    {% if server.delivery_paused %}<span class="badge text-bg-dark">{% translate "Deliveries stopped" %}</span>{% elif server.failure_days %}<span class="badge text-bg-warning">{% blocktranslate trimmed count counter=server.failure_days|length %}Failing for {{ counter }} day{% plural %}Failing for {{ counter }} days{% endblocktranslate %}</span>{% endif %}
+  </div>
+  <p class="small text-secondary mb-0">
+    {% blocktranslate trimmed count counter=server.accounts %}{{ counter }} account known{% plural %}{{ counter }} accounts known{% endblocktranslate %}
+    {% if server.software %} · {{ server.software }} {{ server.version }}{% endif %}
+    {% if server.last_seen_at %} · {% blocktranslate with when=server.last_seen_at|timesince %}heard from {{ when }} ago{% endblocktranslate %}{% endif %}
+  </p>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

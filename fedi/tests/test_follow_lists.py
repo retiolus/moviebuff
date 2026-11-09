@@ -173,6 +173,9 @@ class FollowListTests(TestCase):
     def test_a_longer_list_does_not_cost_more_queries(self):
         self.client.force_login(self.alice)
         self._follows(CHARLIE)
+        # Once before counting, so that what a first page reads and then keeps
+        # (the running announcements) is not counted against the shorter list.
+        self.client.get(self.following_url)
         with CaptureQueriesContext(connection) as short:
             self.client.get(self.following_url)
         for index in range(8):

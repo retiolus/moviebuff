@@ -213,6 +213,19 @@ class ReadingAListTests(ListPagesTestCase):
         self.assertContains(response, "Breaking Bad")
         self.assertNotContains(response, reverse("list_edit", args=[lst.pk]))
 
+    def test_anybody_but_its_owner_is_offered_to_report_a_list(self):
+        lst = List.objects.create(owner=self.owner, title="Open", visibility=Visibility.PUBLIC)
+
+        visitor = self.client.get(lst.get_absolute_url())
+        self.client.force_login(self.stranger)
+        member_page = self.client.get(lst.get_absolute_url())
+        self.client.force_login(self.owner)
+        own = self.client.get(lst.get_absolute_url())
+
+        self.assertContains(visitor, f"{reverse('about_report')}?url=")
+        self.assertContains(member_page, f"{reverse('report_account')}?")
+        self.assertNotContains(own, "Report…")
+
     def test_a_list_that_is_not_public_asks_search_engines_not_to_index_it(self):
         self.client.force_login(self.owner)
         for visibility in (Visibility.UNLISTED, Visibility.FOLLOWERS, Visibility.PRIVATE):

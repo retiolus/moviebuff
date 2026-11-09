@@ -91,6 +91,23 @@ def publish_profile_update(user, *, profile=None) -> int:
     return delivered
 
 
+def announce_standing(user) -> int:
+    """Tell the account's followers it was suspended, or is back. Returns deliveries.
+
+    The document says which (:func:`fedi.actors.document.actor_document`): kept
+    short and marked ``suspended`` while it is, whole again once it is lifted, so
+    a peer hides the account and shows it again without waiting to refetch it.
+    Sent on the same terms as any change of profile — while the member publishes
+    at all, to followers they have — and let through the stand-down that holds
+    everything else of a suspended member's (:func:`fedi.tasks.deliver_activity`).
+    """
+    if getattr(user, "fediactor", None) is None:
+        return 0
+    delivered = publish_profile_update(user)
+    log_evt("profile.standing.announced", actor_id=user.fediactor.actor_id, deliveries=delivered)
+    return delivered
+
+
 # --- What a peer says about itself -------------------------------------------
 
 

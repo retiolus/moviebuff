@@ -1,0 +1,41 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}Mentions held back as likely spam, oldest first so that whoever waited
+longest is read first. A note delivered to several members is one line, its
+edits with it. Nothing here has been stored or shown to a member: releasing a note
+lets every delivery of it through as if it had never been held, rejecting it drops
+them. Several can be decided at once.{% endcomment %}
+
+{% block page_title %}{% translate "Held" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Held mentions" %}</h2>
+<p class="small text-secondary">
+  {% blocktranslate trimmed count counter=kept_days %}Mentions that look like spam wait here, unseen by the members, and are dropped after {{ counter }} day if nobody decides.{% plural %}Mentions that look like spam wait here, unseen by the members, and are dropped after {{ counter }} days if nobody decides.{% endblocktranslate %}
+  {% if may_change_settings %}<a href="{% url 'moderation_settings' %}#mention-filter">{% translate "Change the filter" %}</a>{% endif %}
+</p>
+<p class="small text-secondary">{% translate "Releasing a note lets it through to every member it was sent to, with every version of it, edits included. The newest version is the one shown." %}</p>
+{% if not groups %}
+<p class="text-secondary">{% translate "No mention is held." %}</p>
+{% else %}
+<form method="post" action="{% url 'moderation_held_decide' %}" id="held-bulk" class="mod-bulk mb-3">
+  {% csrf_token %}
+  <fieldset>
+    <legend class="form-label small mb-1">{% translate "Decide the ticked notes" %}</legend>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-primary" type="submit" name="action" value="release">{% translate "Release them" %}</button>
+      <button class="btn btn-outline-secondary" type="submit" name="action" value="reject">{% translate "Reject them" %}</button>
+      {% if may_suspend %}<button class="btn btn-outline-danger" type="submit" name="action" value="suspend">{% translate "Reject them and suspend their senders" %}</button>{% endif %}
+    </div>
+  </fieldset>
+</form>
+<ul class="list-unstyled mod-reports">
+  {% include 'moderation/partials/held_rows.html' %}
+</ul>
+{% endif %}
+</div>
+{% endblock %}

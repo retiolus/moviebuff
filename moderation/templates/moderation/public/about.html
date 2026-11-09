@@ -1,0 +1,81 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n moderation_text %}
+
+{% comment %}
+What anybody may read about this server: what it is, who to write to, its rules,
+and how moderation works here — which a host owes its users in plain words
+(DSA art. 14). Every part the staff left empty is left out, never drawn empty.
+{% endcomment %}
+
+{% block page_title %}{% translate "About this server" %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<h1 class="h3 mb-3">{% blocktranslate with host=request.get_host %}About {{ host }}{% endblocktranslate %}</h1>
+{% if info.description %}<div class="mb-4">{{ info.description|structured }}</div>{% endif %}
+
+{% if announcements %}
+<section class="mb-4" aria-labelledby="announcements-title">
+  <h2 class="h5" id="announcements-title">{% translate "Announcements" %}</h2>
+  {% for announcement in announcements %}<div class="mb-2">{{ announcement.text|urlize|linebreaksbr }}</div>{% endfor %}
+</section>
+{% endif %}
+
+<section class="mb-4" aria-labelledby="contact-title">
+  <h2 class="h5" id="contact-title">{% translate "Contact" %}</h2>
+  {% if info.contact_email or contact or info.authorities_email %}
+  <ul class="list-unstyled mb-0">
+    {% if info.contact_email %}<li>{% translate "Write to" %} <a href="mailto:{{ info.contact_email }}">{{ info.contact_email }}</a></li>{% endif %}
+    {% if contact %}<li>{% translate "On this server:" %} <a href="{% url 'actor' contact.username %}">@{{ contact.username }}</a></li>{% endif %}
+    {% if info.authorities_email %}<li>{% translate "Authorities:" %} <a href="mailto:{{ info.authorities_email }}">{{ info.authorities_email }}</a></li>{% endif %}
+  </ul>
+  {% else %}
+  <p class="text-secondary mb-0">{% translate "This server has not published a contact address yet." %}</p>
+  {% endif %}
+</section>
+
+<section class="mb-4" aria-labelledby="rules-title">
+  <h2 class="h5" id="rules-title">{% translate "Rules" %}</h2>
+  {% if rules %}
+  <ol class="mb-0">
+    {% for rule in rules %}
+    <li class="mb-2">{{ rule.text }}{% if rule.hint %}<div class="small text-secondary">{{ rule.hint|linebreaksbr }}</div>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="text-secondary mb-0">{% translate "This server has not published rules yet." %}</p>
+  {% endif %}
+</section>
+
+<section class="mb-4" aria-labelledby="moderation-title">
+  <h2 class="h5" id="moderation-title">{% translate "How moderation works here" %}</h2>
+  <p>{% translate "Anybody signed in can report an account or a post from its menu, saying what is wrong. Reports reach this server's moderators, who decide what to do by hand: no decision here is made by a machine." %}</p>
+  {% url 'about_report' as notice_url %}
+  <p>{% blocktranslate trimmed with url=notice_url %}Anybody, with an account here or not, can also <a href="{{ url }}">report content</a> they believe illegal or against the rules. They are given a private page where they read what was decided, and are told by e-mail too when this server sends e-mail.{% endblocktranslate %}</p>
+  <p>{% translate "A report about an account on another server can also be passed on to that server's moderators, without saying who reported it." %}</p>
+  {% if info.contact_email %}
+  <p class="mb-0">{% blocktranslate trimmed %}To contest a decision, write to the contact address above.{% endblocktranslate %}</p>
+  {% else %}
+  <p class="mb-0">{% translate "This server has not yet published an address where somebody can contest a decision." %}</p>
+  {% endif %}
+</section>
+
+<section class="mb-4" aria-labelledby="moderated-title">
+  <h2 class="h5" id="moderated-title">{% translate "Moderated servers" %}</h2>
+  {% if moderated %}
+  <p class="small text-secondary">{% translate "Suspended: nothing is exchanged with them. Limited: kept off the feeds of whoever does not follow their accounts, and a follow from them waits for an answer." %}</p>
+  <ul class="list-unstyled mb-0">
+    {% for domain_block in moderated %}
+    <li class="mb-2 text-break"><span class="fw-semibold">{{ domain_block.public_domain }}</span> · {% if domain_block.severity == "suspend" %}{% translate "Suspended" %}{% else %}{% translate "Limited" %}{% endif %}{% if domain_block.public_comment %}<div class="small">{{ domain_block.public_comment }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-secondary mb-0">{% translate "This server keeps no other server away." %}</p>
+  {% endif %}
+</section>
+
+{% include 'moderation/components/public_links.html' %}
+</div>
+</div>
+{% endblock %}

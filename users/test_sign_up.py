@@ -3,9 +3,10 @@
 from datetime import timedelta
 from unittest.mock import patch
 
+from celery.schedules import crontab
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -14,10 +15,10 @@ from django.utils import timezone, translation
 from fedi.models import FediActor
 from users.forms import RegisterForm
 from users.models import SIGN_UP_KEPT_FOR, SignUpRequest
-from users.selectors import waiting
+from users.selectors_sign_ups import sign_up_standing
 from users.services import NameTaken, accept, ask_to_join, expire_sign_ups
 from users.tasks import expire_unanswered_sign_ups
-from users.views import SIGN_UPS_PER_HOUR
+from users.views_sign_up import SIGN_UPS_PER_HOUR
 
 
 def sign_up(username):
@@ -27,6 +28,7 @@ def sign_up(username):
             "email": "x@example.org",
             "password1": "a long enough passphrase",
             "password2": "a long enough passphrase",
+            "agree": "on",
         }
     )
 
@@ -40,6 +42,27 @@ class SigningUpTests(TestCase):
 
                 self.assertFalse(form.is_valid())
                 self.assertIn("username", form.errors)
+
+    def test_a_name_kept_for_the_server_and_its_staff_is_refused(self):
+        for name in ("admin", "Moderator", "SUPPORT", "abuse"):
+            with self.subTest(name=name):
+                form = sign_up(name)
+
+                self.assertFalse(form.is_valid())
+                self.assertEqual(form.errors.as_data()["username"][0].code, "reserved")
+
+    def test_nobody_signs_up_without_agreeing_to_the_rules_and_terms(self):
+        form = RegisterForm(
+            data={
+                "username": "dora",
+                "email": "x@example.org",
+                "password1": "a long enough passphrase",
+                "password2": "a long enough passphrase",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("agree", form.errors)
 
     def test_a_taken_name_typed_in_other_characters_is_still_taken(self):
         get_user_model().objects.create_user(username="alice", password="pwd")
@@ -61,6 +84,7 @@ def asking(client, username="bob", **extra):
             "email": "bob@example.org",
             "password1": A_PASSPHRASE,
             "password2": A_PASSPHRASE,
+            "agree": "on",
             **extra,
         },
     )
@@ -73,7 +97,8 @@ class RegistrationModeTests(TestCase):
         response = asking(self.client)
 
         self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
-        self.assertTrue(get_user_model().objects.filter(username="bob").exists())
+        member = get_user_model().objects.get(username="bob")
+        self.assertIsNotNone(member.userprofile.terms_accepted_at)
 
     @override_settings(REGISTRATION_MODE="approval")
     def test_a_server_that_approves_makes_nothing_but_the_request(self):
@@ -115,10 +140,16 @@ class RegistrationModeTests(TestCase):
 
     def test_each_spelling_asked_for_at_once_is_told_it_is_waiting(self):
         ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
-        ask_to_join(username="Bob", email="c@example.org", raw_password="another long passphrase")
+        # As two spellings asked for at once could leave them, before names were held
+        # under a lock: rows of that time are still read.
+        SignUpRequest.objects.create(
+            username="Bob",
+            email="c@example.org",
+            password=make_password("another long passphrase"),
+        )
 
-        self.assertTrue(waiting("Bob", "another long passphrase"))
-        self.assertTrue(waiting("bob", A_PASSPHRASE))
+        self.assertEqual(sign_up_standing("Bob", "another long passphrase").email, "c@example.org")
+        self.assertEqual(sign_up_standing("bob", A_PASSPHRASE).email, "b@example.org")
 
     @override_settings(REGISTRATION_MODE="approval")
     def test_a_name_asked_for_by_another_request_meanwhile_is_said_to_be_taken(self):
@@ -126,7 +157,7 @@ class RegistrationModeTests(TestCase):
             ask_to_join(**asked)
             return ask_to_join(**asked)
 
-        with patch("users.views.ask_to_join", side_effect=raced):
+        with patch("users.views_sign_up.ask_to_join", side_effect=raced):
             response = asking(self.client)
 
         self.assertEqual(response.status_code, 200)
@@ -144,6 +175,16 @@ class RegistrationModeTests(TestCase):
             self.client.login(username="bob", password=A_PASSPHRASE), "the member cannot sign in"
         )
 
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_when_the_applicant_agreed_is_carried_to_the_account(self):
+        asking(self.client, note="Hello")
+        asked = SignUpRequest.objects.get()
+        self.assertIsNotNone(asked.terms_accepted_at)
+
+        member = get_user_model().objects.get(pk=accept(asked).pk)
+
+        self.assertEqual(member.userprofile.terms_accepted_at, asked.terms_accepted_at)
+
     def test_a_name_taken_since_is_not_made_twice(self):
         asked = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
         get_user_model().objects.create_user(username="Bob", password="pwd")
@@ -153,8 +194,8 @@ class RegistrationModeTests(TestCase):
         self.assertTrue(SignUpRequest.objects.exists())
 
     def test_a_name_nobody_waits_on_costs_a_sign_in_as_long_as_one_somebody_does(self):
-        with patch("users.selectors.make_password") as hashed:
-            self.assertFalse(waiting("nobody", "a guess"))
+        with patch("users.selectors_sign_ups.make_password") as hashed:
+            self.assertIsNone(sign_up_standing("nobody", "a guess"))
 
         hashed.assert_called_once_with("a guess")
 
@@ -174,21 +215,18 @@ class RegistrationModeTests(TestCase):
         ):
             accept(asked)
 
-    def test_a_moderator_who_may_only_read_requests_cannot_answer_them(self):
-        bob = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
-        carol = ask_to_join(username="carol", email="c@example.org", raw_password=A_PASSPHRASE)
-        reader = get_user_model().objects.create_user("reader", password="pwd", is_staff=True)
-        reader.user_permissions.add(Permission.objects.get(codename="view_signuprequest"))
-        self.client.force_login(reader)
+    def test_the_admin_shows_the_requests_and_answers_none(self):
+        asked = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
+        self.client.force_login(get_user_model().objects.create_superuser("root", password="pwd"))
         changelist = reverse("admin:users_signuprequest_changelist")
 
-        self.client.post(changelist, {"action": "accept_sign_ups", "_selected_action": [bob.pk]})
-        self.client.post(
-            changelist, {"action": "turn_down_sign_ups", "_selected_action": [carol.pk]}
-        )
+        page = self.client.get(changelist)
+        self.client.post(changelist, {"action": "delete_selected", "_selected_action": [asked.pk]})
 
-        self.assertFalse(get_user_model().objects.filter(username="bob").exists())
-        self.assertEqual(SignUpRequest.objects.count(), 2)
+        self.assertContains(page, "bob")
+        self.assertNotContains(page, "accept_sign_ups")
+        self.assertNotContains(page, asked.password)
+        self.assertTrue(SignUpRequest.objects.filter(pk=asked.pk).exists())
 
     def test_the_requests_are_named_in_the_moderator_s_language(self):
         with translation.override("fr"):
@@ -204,6 +242,16 @@ class RegistrationModeTests(TestCase):
         self.assertEqual(refused.status_code, 429)
         self.assertContains(refused, "Try again later", status_code=429)
         self.assertEqual(SignUpRequest.objects.count(), SIGN_UPS_PER_HOUR)
+
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_the_turn_of_the_hour_hands_no_fresh_allowance(self):
+        with patch("moviebuff.throttle.time.time", return_value=7190.0):
+            for number in range(SIGN_UPS_PER_HOUR):
+                self.assertEqual(asking(self.client, f"bob{number}").status_code, 302)
+        with patch("moviebuff.throttle.time.time", return_value=7210.0):
+            refused = asking(self.client, "just-past-the-hour")
+
+        self.assertEqual(refused.status_code, 429)
 
     def test_a_sign_up_nobody_answered_for_a_month_is_dropped_and_its_name_freed(self):
         old = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
@@ -221,24 +269,7 @@ class RegistrationModeTests(TestCase):
         scheduled = settings.CELERY_BEAT_SCHEDULE["expire-sign-ups"]
 
         self.assertEqual(scheduled["task"], expire_unanswered_sign_ups.name)
-        self.assertLessEqual(scheduled["schedule"], 24 * 3600)
-
-    def test_the_moderators_answer_from_the_admin(self):
-        ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
-        ask_to_join(username="carol", email="c@example.org", raw_password=A_PASSPHRASE)
-        root = get_user_model().objects.create_superuser("root", password="pwd")
-        self.client.force_login(root)
-        changelist = reverse("admin:users_signuprequest_changelist")
-        bob, carol = SignUpRequest.objects.order_by("username")
-
-        self.client.post(changelist, {"action": "accept_sign_ups", "_selected_action": [bob.pk]})
-        self.client.post(
-            changelist, {"action": "turn_down_sign_ups", "_selected_action": [carol.pk]}
-        )
-
-        self.assertTrue(get_user_model().objects.filter(username="bob").exists())
-        self.assertFalse(get_user_model().objects.filter(username="carol").exists())
-        self.assertFalse(SignUpRequest.objects.exists())
+        self.assertEqual(scheduled["schedule"], crontab(minute=37))
 
 
 class SignUpPageWordsTests(TestCase):

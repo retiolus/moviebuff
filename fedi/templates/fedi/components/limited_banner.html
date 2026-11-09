@@ -1,0 +1,9 @@
+{% load i18n fedi_servers %}{% comment %}Said above what a limited account, or an account on a limited server, wrote
+or listed, as Mastodon says it: the page stays open, and its reader knows why it
+reaches nobody else's feed. Takes `address`, the account's.{% endcomment %}{% if address|limited_by_moderators %}
+{% if address|account_limited %}
+<div class="alert alert-warning small" role="note">{% translate "This server's moderators limit this account: what it posts is kept off the feeds of whoever does not follow it." %}</div>
+{% else %}
+<div class="alert alert-warning small" role="note">{% translate "This server's moderators limit the server this comes from: what it posts is kept off the feeds of whoever does not follow its accounts." %}</div>
+{% endif %}
+{% endif %}

@@ -13,7 +13,7 @@ site, and are not repeated.
   is never built and the interface silently serves English, with no error.
 - **Redis**, which is not optional: MovieBuff refuses to start without
   `CELERY_BROKER_URL`.
-- **PostgreSQL** in production. SQLite is the development default.
+- **PostgreSQL**, the only database MovieBuff runs on.
 - A **TMDB API key** — the catalogue has no other source.
 
 ```bash
@@ -35,7 +35,8 @@ cp env/.env.prod .env
 Set at least `SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`,
 `STATIC_ROOT`, `TMDB_API_KEY`, `DOMAIN_NAME`, `ACTIVITYPUB_DOMAIN`,
 `DATABASE_URL` and `CELERY_BROKER_URL`; production refuses to start if either
-of the last two is missing, rather than fall back to SQLite or to no broker.
+of the last two is missing, rather than fall back to no broker. `DATABASE_URL`
+names a PostgreSQL database everywhere, and nothing starts without it.
 `env/.env.example` describes every variable. `env/.env.dev` is for a
 development machine and carries no `CELERY_BROKER_URL`: add one before running
 anything but the tests from it.
@@ -72,8 +73,9 @@ outside it or be rebuilt each time:
 - **`STATIC_ROOT`**, as an absolute path the proxy can keep pointing at: a
   relative one, like the `staticfiles` of `env/.env.prod`, follows the working
   directory, and `collectstatic` refills it either way;
-- **the file cache** production writes (`CACHE_DIR`, by default `cache/`) and
-  **the Jellyfin plugin repository** (`JELLYFIN_PLUGIN_DIR`, see §7);
+- **the file cache** production writes (`CACHE_DIR`, by default `cache/`),
+  **the Jellyfin plugin repository** (`JELLYFIN_PLUGIN_DIR`, see §7) and
+  **the archives members ask for** (`EXPORT_DIR`, see §8);
 - **beat's schedule file** (`-s`, see §4);
 - **`.env`**, which is read from the code directory only. Variables already in
   the environment win over it, so systemd's `EnvironmentFile=` can carry them
@@ -93,6 +95,22 @@ written from an older template still says `FEDI_SIGNED_FETCH_ENABLED=False`:
 remove the line. No account may be called after the server's own domain, which
 is the name its actor answers to in WebFinger.
 
+E-mail is optional. With `EMAIL_HOST` set, the server writes through that mail
+server, out of band from the Celery worker: the link that confirms a new
+account's address, the answer to a sign-up, and the receipt and the answer to a
+notice sent from `/about/report/`. With it empty nothing is sent, the log says
+`mail.not_configured`, the same words are read at the notice's private link and
+at the sign-in page, and sign-ups ask for no confirmation. One address is sent
+three confirmation links an hour and ten a day at most, however many sign-ups
+name it.
+Use port 587 with `EMAIL_USE_TLS=True`, or 465 with `EMAIL_USE_SSL=True` and
+`EMAIL_USE_TLS=False`; the server refuses to start with both on. The sender is
+`DEFAULT_FROM_EMAIL`, by default `noreply@` the host of `ACTIVITYPUB_DOMAIN`:
+give it an address the mail server is allowed to send as, with SPF and DKIM for
+that domain, or messages land in spam. A message the mail server does not take
+is tried four times over about an hour, then dropped with `mail.failed` in the
+log, which never holds the address.
+
 `DEV_SERVER_NOTICE=True` puts a warning on the landing page: the server runs
 the latest development code and its data may be reset at any time. Leave it
 unset on a server people rely on; it is off by default.
@@ -107,14 +125,7 @@ venv/bin/python manage.py collectstatic --noinput
 venv/bin/python manage.py compilemessages --ignore=venv
 ```
 
-Run `migrate` **first**: `createsuperuser` needs its tables. Separately, on
-PostgreSQL the project refuses to start while a `db.sqlite3` is still sitting
-in the code directory (§9 says what to do with one): `moviebuff/apps.py` checks
-at every start-up and raises `ImproperlyConfigured`, so a server switched to
-PostgreSQL before its rows were copied across does not come up on an empty
-database. The check exempts itself only for `migrate` and
-`migrate_sqlite_to_postgres`. An installation that never had SQLite has nothing
-to do.
+Run `migrate` **first**: `createsuperuser` needs its tables.
 
 `fetch_frontend_assets` downloads Bootstrap, Bootstrap Icons and htmx into
 `static/vendor/`, each checked against a pinned SHA-256, so nothing reaches the
@@ -148,7 +159,7 @@ its signature is verified. Stop it and the site keeps serving pages while
 federation stops dead, without an error anywhere: rows pile up in
 `fedi_fedidelivery` and `fedi_fediinboxactivity` and nothing is logged.
 
-**Run `celery beat` too.** Five things here are on a clock rather than on a
+**Run `celery beat` too.** Nine things here are on a clock rather than on a
 trigger, and one of them is the only thing standing behind an actor deletion:
 
 ```bash
@@ -161,20 +172,37 @@ directory, `After=redis-server.service` — or, on a single-node install, by add
 running no extra unit. Exactly one beat may run at a time: two of them tick the
 same schedule twice. Keep the `-s`, and keep its file out of a code directory
 that is replaced: without it beat writes `celerybeat-schedule` into the working
-directory. A beat that starts without its file starts each daily entry's clock
+directory. A beat that starts without its file starts each interval's clock
 again, so one that loses it at every restart, on a server restarted more often
-than once a day, never expires a sign-up.
+than its longest interval, never runs that entry.
 
 What it carries is the sweep in `fedi.tasks.sweep_farewells`, every ten minutes;
-once a day `users.tasks.expire_unanswered_sign_ups`, which drops the sign-ups no
-moderator answered in thirty days; and every night at 04:37 (`TIME_ZONE`)
+every hour, at 37 minutes past, `users.tasks.expire_unanswered_sign_ups`, which
+drops the sign-ups whose link ran out a day ago, those no moderator answered in
+thirty days, and those turned down thirty days ago; and every night at 04:37 (`TIME_ZONE`)
 `moviebuff.tasks.warm_calendar`, the release calendar's pass over 200 titles
-(§8); and every 30
+(§8); at 04:53 `moderation.tasks.anonymise_old_moderation_log`, which strips
+by whom and to whom from moderation log lines older than three years; at 05:07
+`moviebuff.tasks.clear_expired_sessions`, Django's `clearsessions`; at 05:13
+`moderation.tasks.age_old_reports`, which deletes the copies of reported posts
+six months after their report was closed and, three years after, who sent it,
+whom it was about and what was said; and every
+hour `users.tasks.forget_wrong_codes`, which deletes wrong two-step codes older
+than a day, and `moviebuff.tasks.forget_expired_cache_entries`, which deletes the
+file cache's expired entries, the per-address counters among them; and every 30
 seconds `lists.tasks.publish_quiet_lists`, which publishes each list that has
 been still for 50 seconds since it changed: without beat, no list is published;
 and every minute `fedi.tasks.read_peer_lists`, which hands a worker each list of
 another server's whose titles are owed: without beat, such a list is kept with
 none of the titles it names by reference, and none matched to a film or series.
+The **Health** tab of `/moderation/` (the `view_devops` permission) shows whether
+beat and the workers are keeping up. It reads the length of each queue straight
+from the broker with `LLEN` when `CELERY_BROKER_URL` is a Redis address (one
+second at most, and "unknown" for any other broker or one that does not answer), and
+learns when each task above last ran from the worker itself: every finished run
+is written to the cache under `health:task:<task name>`, with no expiry. A cleared
+cache, or a new `CACHE_DIR`, therefore loses that history until each task runs again,
+and a task is only called overdue once it has been seen to run.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a
@@ -447,11 +475,15 @@ curl -s https://<host>/jellyfin/MovieBuff_<version>.zip | md5sum
 
 ## 8. Maintenance
 
-The beat schedule holds five entries, the farewell sweep, the expiry of
-unanswered sign-ups, the release calendar's nightly pass, the publication of
-lists and the reading of other servers' lists, all in §4, and nothing else here runs on a timer of its own.
-Without beat, unanswered sign-ups are never dropped: each keeps its name taken
-and its applicant's address until a moderator answers it in the admin. The
+The beat schedule holds ten entries, the farewell sweep, the expiry of
+sign-ups, the release calendar's nightly pass, the moderation log's
+retention, the ageing of closed reports, the deletion of old wrong two-step codes, ended sessions and
+expired cache entries, the publication of lists and the reading of other
+servers' lists, all in §4, and nothing else here runs on a timer of its own.
+Without beat, sign-ups past their time are never deleted: each stops holding its
+name and leaves every page, but its applicant's address stays in the table until
+the task runs, by beat or by hand
+(`python manage.py shell -c "from users.services import expire_sign_ups; expire_sign_ups()"`). The
 farewell sweep can also be run by hand — after a worker was down, say, or to see
 what is waiting:
 
@@ -528,21 +560,25 @@ has a delivery row, and a row with deliveries is not one this looks for — so a
 repeat is a no-op rather than a second copy. `--actor alice` narrows it to one
 member, `--limit` caps the pass.
 
-## 9. Migrating an existing SQLite database to PostgreSQL
-
-Only for an installation that already ran on SQLite. Point `DATABASE_URL` at
-PostgreSQL, apply the migrations there, then transfer:
+**A member locked out by two-step sign-in.** Somebody who lost their phone and
+their backup codes cannot sign in, and nothing on the site can turn the second
+step off for them. Be sure who is asking first — the address they signed up with
+was never verified, so it proves nothing on its own — then:
 
 ```bash
-venv/bin/python manage.py migrate
-venv/bin/python manage.py migrate_sqlite_to_postgres
+venv/bin/python manage.py disable_two_factor <username>
 ```
 
-The second command applies any pending migration on the SQLite side first, then
-copies the rows across, declaring the `sqlite_source` alias for the length of its
-own run — that alias is not in the settings and cannot be used from anywhere
-else. It ends by renaming `db.sqlite3` to `db.bak` and printing `Backup at …`.
-That rename is what lets the project start: as long as `db.sqlite3` exists, it
-will not start on PostgreSQL. `db.bak` is a backup and nothing else — keep it
-until the PostgreSQL data has been checked, then move it out of the code
-directory or delete it.
+Their password alone signs them in again, and the moderation log records that it
+was done from the command line.
+
+**The archives members ask for.** "Export my data" (Settings › Account) builds a
+zip on a worker and keeps it under `EXPORT_DIR`, by default `var/exports/` in the
+code directory. Point it at a directory **outside** anything the proxy serves and
+outside a code directory replaced on upgrade, writable by the worker that builds
+the archive and by the web process that hands it over (it is the same account on
+most installs). A file is named `<user id>-<random token>.zip` and is only ever
+sent to its owner, by a view; the daily `users.tasks.forget_old_exports` deletes
+it, with its row, seven days after it was made, so beat has to run. A member's
+archive is also deleted with their account. The directory holds personal data:
+back it up nowhere, and give it the permissions of any other private file.

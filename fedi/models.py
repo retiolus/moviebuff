@@ -14,12 +14,14 @@ from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from fedi.audience import (
     AUDIENCES,
     DIRECT_AUDIENCE,
     FOLLOWERS_AUDIENCE,
     PUBLIC_AUDIENCE,
+    Visibility,
     addressees_of,
     audience_of,
     is_listed,
@@ -27,6 +29,7 @@ from fedi.audience import (
 )
 from fedi.hashtags import HASHTAGS_MAX, filed_under
 from fedi.utils_remote import _local_host
+from users.models import HIDDEN_RESTRICTIONS, Restriction
 
 
 def new_key_pair() -> tuple[str, str]:
@@ -175,6 +178,8 @@ class FediFollowing(models.Model):
     NO_SUCH_ACCOUNT = "no_such_account"
     SERVER_SILENT = "server_silent"
     SERVER_REFUSED = "server_refused"
+    # Deliveries to that server are stopped here (fedi.services.servers).
+    DELIVERY_STOPPED = "delivery_stopped"
 
     # A reason also has to carry whether anything further is going to happen
     # about it. The page promised "it will be retried" under every failure,
@@ -296,6 +301,11 @@ class FediActivity(models.Model):
     # The hashtags the note declares, which is what ``/tags/<word>`` reads.
     # See ``fedi.services.notes.filed_under`` for the spelling.
     hashtags = models.CharField(max_length=HASHTAGS_MAX, blank=True, default="", db_default="")
+    # Addressed narrower than the entry it carries only because its author was
+    # limited when it was written. An edit after the limit is lifted keeps it at
+    # its address, as an edit under the limit does; nothing records otherwise
+    # which of the two, the limit or the member, chose the narrower audience.
+    narrowed_by_limit = models.BooleanField(default=False, db_default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -482,16 +492,57 @@ class FediFarewell(models.Model):
         return f"Farewell for {self.actor_id} to {self.inbox}"
 
 
+class FediAddressedInbox(models.Model):
+    """An inbox known to hold something of one of our accounts, outside its followers'.
+
+    An answer to an account it named, a Like or a boost told to a post's author,
+    a follow, a block: each leaves something of the member's on a server that may
+    hold none of their followers. So does a Like, a boost or an answer one of
+    their posts received, since the reacting account's server fetched the post.
+    When the member is erased that server is owed the same farewell as the
+    others, and a farewell can only be signed for an inbox known before the key
+    goes — see :class:`FediFarewell`. So the address is remembered when it is
+    learnt, at the send or the reaction, rather than looked up at the erasure,
+    where it would cost a fetch per account at the moment the account is being
+    destroyed. Kept until the member goes, and shown nowhere: which servers a
+    member wrote to is theirs, and only their farewell reads it. A reacting
+    account's own inbox stays after that account is deleted: what it names is
+    where the farewell is owed, and its server may still hold the post.
+    """
+
+    actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="addressed_inboxes")
+    inbox = models.URLField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["actor", "inbox"], name="fedi_addressed_inbox_unique_per_actor"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.actor_id} posted to {self.inbox}"
+
+
 class FediInboxActivity(models.Model):
     """Inbound ActivityPub message awaiting processing."""
 
     RECEIVED = "received"
     PROCESSED = "processed"
     FAILED = "failed"
+    # Verified, then kept back for the moderators: a stranger's mention that looks
+    # like spam (``fedi.services.spam``). Nothing of it is stored or told until
+    # one of them releases it.
+    HELD = "held"
+    REJECTED = "rejected"
     STATUS_CHOICES = [
         (RECEIVED, "Received"),
         (PROCESSED, "Processed"),
         (FAILED, "Failed"),
+        (HELD, "Held"),
+        (REJECTED, "Rejected"),
     ]
 
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="inbox_activities")
@@ -502,8 +553,25 @@ class FediInboxActivity(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=RECEIVED)
     retry_count = models.PositiveIntegerField(default=0)
     last_error = models.TextField(blank=True)
+    # Why it was held, as codes (``mentions``, ``keyword``, ``new_account``), and
+    # the verified sender's actor document then, which releasing it needs.
+    held_reasons = models.JSONField(default=list, blank=True)
+    held_actor = models.JSONField(default=dict, blank=True)
+    # The note a held row is about and the verified sender, each spelled the one
+    # way, so that what is held of a note is found without reading any body: a
+    # body is whatever its sender wrote, and a wave of them is too many to read.
+    held_note_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_default="")
+    held_sender = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["status", "-created_at"]),
+            models.Index(
+                fields=["held_sender", "held_note_id", "status"], name="fedi_inbox_held_note_idx"
+            ),
+        ]
 
     def __str__(self):
         return f"{self.method} {self.path} ({self.status})"
@@ -1010,16 +1078,20 @@ class FediReplyQuerySet(models.QuerySet):
             | models.Q(parent_reply__author_actor_id__in=FediActor.objects.values("actor_id"))
         )
 
-    def readable_by(self, actor=None):
+    def readable_by(self, actor=None, *, removed_too=False):
         """The answers ``actor`` may read — everyone's, when there is no actor.
 
         Public answers to anyone. Beyond those, an account reads what it wrote,
         what names it, and what was written for the followers of an account it
         follows — and none of what an account it is kept from wrote
-        (:func:`out_of_sight`), nor what a server kept away sent
+        (:func:`out_of_sight`), nor what a server or an account kept away sent
         (:func:`off_the_blocked_domains`). Nobody reads, under a post, an answer
         from an account its author blocked (:func:`apart_from_the_thread`).
         ``actor`` is this server's :class:`FediActor` for the reader.
+
+        Nor an answer a moderator removed (:class:`FediRemovedPost`), unless
+        ``removed_too``: a thread keeps its place, drawn as removed, so the
+        answers under it keep theirs (:func:`fedi.selectors.strip_replies`).
         """
         readable = models.Q(audience=PUBLIC_AUDIENCE)
         if actor is not None:
@@ -1035,6 +1107,10 @@ class FediReplyQuerySet(models.QuerySet):
         else:
             readable_here = self.filter(readable)
         readable_here = readable_here.exclude(apart_from_the_thread())
+        if not removed_too:
+            readable_here = readable_here.exclude(
+                ap_id__in=FediRemovedPost.objects.values("note_id")
+            )
         blocked = off_the_blocked_domains(actor, "author_actor_id")
         return readable_here if blocked is None else readable_here.exclude(blocked)
 
@@ -1243,33 +1319,158 @@ class FediMute(models.Model):
 
 
 class FediDomainBlock(models.Model):
-    """A whole server this one stops dealing with, or keeps at a distance.
+    """A whole server this one stops dealing with, keeps at a distance, or hears no report from.
 
     Its subdomains go with it. Suspended, nothing comes in from it or goes out to
     it, and the follows across are cut. Limited, it is kept off the feeds of
     strangers: a member reads it only where they follow one of its accounts,
-    and a follow from it is a request for its member to answer.
+    and a follow from it is a request for its member to answer. With neither,
+    a block only carries what it refuses, its reports.
+    """
+
+    class Severity(models.TextChoices):
+        SUSPEND = "suspend", _("Suspend")
+        LIMIT = "limit", _("Limit")
+        NOOP = "noop", pgettext_lazy("domain block severity", "Neither")
+
+    domain = models.CharField(max_length=253, unique=True)
+    severity = models.CharField(max_length=10, choices=Severity.choices)
+    # For the moderators: nobody else is shown it.
+    reason = models.TextField(blank=True)
+    # What the About page says of it, for anybody to read.
+    public_comment = models.TextField(blank=True)
+    # The About page shows the name half hidden, so that naming a server one
+    # keeps away is not also pointing everybody to it.
+    obfuscate = models.BooleanField(default=False)
+    # Its Flags are dropped on arrival.
+    reject_reports = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["domain"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(severity="noop") | models.Q(reject_reports=True),
+                name="fedi_domain_block_does_something",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.domain} ({self.severity})"
+
+    @property
+    def public_domain(self) -> str:
+        """The name as the About page writes it: whole, or its middle hidden.
+
+        Mastodon's way, so that a reader comparing lists sees the same thing: a
+        quarter of the letters kept at each end, the dots kept everywhere.
+        """
+        if not self.obfuscate:
+            return self.domain
+        length = len(self.domain)
+        shown = length // 4
+        return "".join(
+            "*" if shown < i < length - shown and letter != "." else letter
+            for i, letter in enumerate(self.domain)
+        )
+
+
+class FediServer(models.Model):
+    """What this server knows of another one: when it was seen, what it runs, whether it answers.
+
+    One row per server name spelled as :func:`server_of` spells it. Deliveries
+    stop once it has failed on enough distinct days, and start again when it
+    answers one, or when it sends something here that checks out.
+    """
+
+    host = models.CharField(max_length=253, unique=True)
+    first_seen_at = models.DateTimeField(default=timezone.now)
+    # When it last sent something here that checked out, to the hour.
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    # What its NodeInfo says it runs, as last read.
+    software = models.CharField(max_length=64, blank=True)
+    version = models.CharField(max_length=64, blank=True)
+    software_read_at = models.DateTimeField(null=True, blank=True)
+    # The days, ``YYYY-MM-DD``, on which a delivery to it failed since the last
+    # one that went through.
+    failure_days = models.JSONField(default=list, blank=True)
+    delivery_paused_at = models.DateTimeField(null=True, blank=True)
+    # Paused by a moderator rather than by its failures: only a moderator lifts it.
+    paused_by_hand = models.BooleanField(default=False)
+    purged_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["host"]
+        indexes = [models.Index(fields=["delivery_paused_at"])]
+
+    def __str__(self) -> str:
+        return self.host
+
+    @property
+    def delivery_paused(self) -> bool:
+        return self.delivery_paused_at is not None
+
+
+class FediAccountBlock(models.Model):
+    """One account of another server this one stops dealing with, or keeps at a distance.
+
+    What a domain block does, for one account. Suspended, nothing comes in from
+    it or goes out to it, the follows across are cut without a word, and what it
+    posted is out of sight until a moderator purges it. Limited, it is kept off
+    the feeds of strangers, and a follow from it is a request for its member to
+    answer. Keyed by the account's address rather than its row here, which a
+    purge deletes and the next visit makes again.
     """
 
     class Severity(models.TextChoices):
         SUSPEND = "suspend", _("Suspend")
         LIMIT = "limit", _("Limit")
 
-    domain = models.CharField(max_length=253, unique=True)
+    # Without its trailing slash: :func:`fedi.utils.actor_spellings` finds both.
+    actor_id = models.URLField(max_length=500, unique=True)
+    # ``@name@host`` as it was known when blocked, for pages after a purge.
+    handle = models.CharField(max_length=255, blank=True)
     severity = models.CharField(max_length=10, choices=Severity.choices)
     # For the moderators: nobody else is shown it.
     reason = models.TextField(blank=True)
+    purged_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["domain"]
+        ordering = ["-updated_at", "-pk"]
 
     def __str__(self) -> str:
-        return f"{self.domain} ({self.severity})"
+        return f"{self.handle or self.actor_id} ({self.severity})"
+
+
+class FediRemovedPost(models.Model):
+    """A post or answer of another server's account, put out of sight by a moderator.
+
+    Kept beside the post rather than on its row, which a new delivery or a walk
+    of its thread writes again: whatever arrives, it stays out of sight until a
+    moderator restores it, or a purge of its author takes both. An answer leaves
+    its place in the thread, said to be removed, so the answers under it keep
+    theirs. Nothing is sent to its server.
+    """
+
+    # Spelled as ``FediRemoteActivity.object_id`` and ``FediReply.ap_id`` are.
+    note_id = models.CharField(max_length=NOTE_ID_MAX, unique=True)
+    author_id = models.URLField(max_length=500, db_index=True)
+    removed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-removed_at", "-pk"]
+
+    def __str__(self) -> str:
+        return self.note_id
 
 
 DOMAIN_BLOCKS_KEY = "fedi:domain-blocks"
 SERVERS_KEPT_KEY = "fedi:servers-kept"
+ACCOUNT_BLOCKS_KEY = "fedi:account-blocks"
+REPORTS_REFUSED_KEY = "fedi:reports-refused"
 # Forgetting the list on every change is what makes a block bite at once; this
 # bounds how long a copy read just before a change, and written back after it,
 # or a process the forgetting does not reach, can go on serving the old one.
@@ -1317,6 +1518,15 @@ def server_of(address: str) -> str:
     return host_name(host or "")
 
 
+def domains_kept_away() -> dict[str, str]:
+    """Map every domain a block keeps away to how far, as the table says now."""
+    return dict(
+        FediDomainBlock.objects.exclude(severity=FediDomainBlock.Severity.NOOP).values_list(
+            "domain", "severity"
+        )
+    )
+
+
 def domain_blocks() -> dict[str, str]:
     """Map every blocked domain to how far it is kept, read once and held in the cache.
 
@@ -1325,13 +1535,104 @@ def domain_blocks() -> dict[str, str]:
     """
     known = cache.get(DOMAIN_BLOCKS_KEY)
     if known is None:
-        known = dict(FediDomainBlock.objects.values_list("domain", "severity"))
+        known = domains_kept_away()
         cache.set(DOMAIN_BLOCKS_KEY, known, DOMAIN_BLOCKS_TTL)
     return known
 
 
+def domains_refusing_reports() -> frozenset[str]:
+    """The blocked domains whose reports are dropped, read once and held in the cache."""
+    known = cache.get(REPORTS_REFUSED_KEY)
+    if known is None:
+        known = frozenset(
+            FediDomainBlock.objects.filter(reject_reports=True).values_list("domain", flat=True)
+        )
+        cache.set(REPORTS_REFUSED_KEY, known, DOMAIN_BLOCKS_TTL)
+    return known
+
+
+def refuses_reports_from(host: str) -> bool:
+    """Whether a host's reports are dropped, through its own block or its parent domain's."""
+    host = host_name(host)
+    refused = domains_refusing_reports()
+    while host:
+        if host in refused:
+            return True
+        host = host.partition(".")[2]
+    return False
+
+
 def forget_domain_blocks() -> None:
-    cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY])
+    cache.delete_many([DOMAIN_BLOCKS_KEY, SERVERS_KEPT_KEY, REPORTS_REFUSED_KEY])
+
+
+def account_blocks() -> dict[str, str]:
+    """Map every blocked account's address, bare, to how far it is kept, held in the cache.
+
+    Asked wherever :func:`domain_blocks` is; whatever changes a block forgets it
+    (:func:`forget_account_blocks`).
+    """
+    known = cache.get(ACCOUNT_BLOCKS_KEY)
+    if known is None:
+        known = dict(FediAccountBlock.objects.values_list("actor_id", "severity"))
+        known.update(_members_kept_back())
+        cache.set(ACCOUNT_BLOCKS_KEY, known, DOMAIN_BLOCKS_TTL)
+    return known
+
+
+# A member of this server limited or suspended by its moderators is kept as an
+# account of another server would be (``users.models.Restriction``), and one
+# leaving at their own request as a suspended one; a frozen one still reads and
+# is read.
+_KEPT_AS = {
+    Restriction.LIMITED: FediAccountBlock.Severity.LIMIT,
+    **dict.fromkeys(HIDDEN_RESTRICTIONS, FediAccountBlock.Severity.SUSPEND),
+}
+
+
+def _members_kept_back() -> dict[str, str]:
+    # A limit whose time has passed no longer holds, though the hourly sweep has
+    # not lifted it yet (``users.selectors_restrictions.restriction_in_force``);
+    # the cache keeps it at most one more span. A suspension holds whatever the date.
+    in_force = models.Q(user__userprofile__restriction__in=HIDDEN_RESTRICTIONS) | (
+        models.Q(user__userprofile__restriction=Restriction.LIMITED)
+        & (
+            models.Q(user__userprofile__restriction_ends_at__isnull=True)
+            | models.Q(user__userprofile__restriction_ends_at__gt=timezone.now())
+        )
+    )
+    rows = FediActor.objects.filter(in_force).values_list(
+        "actor_id", "user__userprofile__restriction"
+    )
+    return {actor_id.rstrip("/"): _KEPT_AS[restriction] for actor_id, restriction in rows}
+
+
+def is_suspended_member(user) -> bool:
+    """Whether ``user``, a member of this server, is hidden as a suspended member is.
+
+    Suspended by its moderators, or leaving at their own request.
+    """
+    profile = getattr(user, "userprofile", None)
+    return getattr(profile, "restriction", "") in HIDDEN_RESTRICTIONS
+
+
+def forget_account_blocks() -> None:
+    cache.delete(ACCOUNT_BLOCKS_KEY)
+
+
+def account_block_of(address: str) -> str | None:
+    """Return how far the account at ``address`` is kept by a block on it alone, or ``None``."""
+    return account_blocks().get((address or "").rstrip("/"))
+
+
+def blocked_accounts(severity: str) -> list[str]:
+    """Every spelling of the addresses of the accounts kept that far, for a query's ``__in``."""
+    return [
+        spelling
+        for address, kept in account_blocks().items()
+        if kept == severity
+        for spelling in (address, f"{address}/")
+    ]
 
 
 def nearest_block(host: str, blocks: Mapping[str, str]) -> str | None:
@@ -1402,7 +1703,8 @@ def _spellings(domain: str) -> set[str]:
 
 
 # The column that names the server of the account at each address a page is
-# narrowed by. ``None`` for an account of this server, which no block reaches.
+# narrowed by. ``None`` for an account of this server, which no domain block
+# reaches: only its own limit or suspension does.
 SERVER_OF_ACCOUNT = {
     "remote_actor__id": "remote_actor__server",
     "booster__id": "booster__server",
@@ -1420,45 +1722,91 @@ def suspended_servers() -> list[str]:
 
 
 def off_the_blocked_domains(actor: FediActor | None, field: str, *, widely: bool = False):
-    """Match the rows whose ``field`` names an account a reader is not shown for its server.
+    """Match the rows whose ``field`` names an account a moderator's block keeps from a reader.
 
-    Anything on a suspended domain; on a limited one, anything by an account
-    ``actor`` does not follow, or everything when the page is a feed of
-    strangers (``widely``). ``None`` when nothing is blocked, so a page pays
-    nothing for a list that is empty. ``field`` is one of
+    Anything on a suspended domain, or by a suspended account; on a limited
+    domain, or by a limited account, anything by an account ``actor`` does not
+    follow, or everything when the page is a feed of strangers (``widely``).
+    A member of this server is kept the same way by their own limit or
+    suspension, never by a domain's. ``None`` when nothing is blocked, so a page
+    pays nothing for lists that are empty. ``field`` is one of
     :data:`SERVER_OF_ACCOUNT`, which says where the server's name is kept.
     """
     if field not in SERVER_OF_ACCOUNT:
         raise ValueError(f"No column names the server of {field!r}: add it to SERVER_OF_ACCOUNT.")
     server = SERVER_OF_ACCOUNT[field]
+    suspend, limit = FediDomainBlock.Severity.SUSPEND, FediDomainBlock.Severity.LIMIT
     kept = kept_servers() if server else {}
-    if not kept:
+    servers_gone = [name for name, severity in kept.items() if severity == suspend]
+    servers_far = [name for name, severity in kept.items() if severity == limit]
+    accounts_gone = blocked_accounts(suspend)
+    accounts_far = blocked_accounts(limit)
+    if not (servers_gone or servers_far or accounts_gone or accounts_far):
         return None
-    suspended = suspended_servers()
-    limited = [name for name, s in kept.items() if s == FediDomainBlock.Severity.LIMIT]
-    matched = models.Q(**{f"{server}__in": suspended})
-    if limited:
-        distant = models.Q(**{f"{server}__in": limited})
+    matched = models.Q(**{f"{field}__in": accounts_gone})
+    far = models.Q(**{f"{field}__in": accounts_far})
+    if server:
+        matched |= models.Q(**{f"{server}__in": servers_gone})
+        far |= models.Q(**{f"{server}__in": servers_far})
+    if servers_far or accounts_far:
         if actor is not None and not widely:
             followed = actor.following.filter(state=FediFollowing.ACCEPTED)
-            distant &= ~models.Q(**{f"{field}__in": followed.values("remote_actor_id")})
-        matched |= distant
+            far &= ~models.Q(**{f"{field}__in": followed.values("remote_actor_id")})
+        if actor is not None:
+            # A limited member of ours still reads what they wrote themselves.
+            far &= ~models.Q(**{field: actor.actor_id})
+        matched |= far
     return matched
 
 
-# How long the words of a report may run. A paragraph, which is what a
-# moderator reads; Mastodon holds its own to the same.
-REPORT_COMMENT_MAX = 1000
+# How long the words of a report may run once kept: what another server or a
+# notice from somebody without an account says about it, which Mastodon holds
+# to the same. A member's own report is held to a paragraph by its form.
+REPORT_COMMENT_MAX = 5000
+# How many posts one report may carry: as many as the form offers to tick.
+REPORT_POSTS_MAX = 20
+
+
+class ReportOrigin(models.TextChoices):
+    MEMBER = "member", pgettext_lazy("report origin", "A member here")
+    SERVER = "server", pgettext_lazy("report origin", "Another server")
+    NOTICE = "notice", pgettext_lazy("report origin", "The public form")
+
+
+class ReportCategory(models.TextChoices):
+    # Never sent on: a Flag carries none, and one received is "other".
+    SPAM = "spam", pgettext_lazy("report category", "Spam")
+    ILLEGAL = "illegal", pgettext_lazy("report category", "Illegal content")
+    VIOLATION = "violation", pgettext_lazy("report category", "Breaks a rule of this server")
+    OTHER = "other", pgettext_lazy("report category", "Something else")
+
+
+class ReportOutcome(models.TextChoices):
+    ACTION_TAKEN = "action_taken", pgettext_lazy("report outcome", "Action taken")
+    NO_VIOLATION = "no_violation", pgettext_lazy("report outcome", "No violation")
+
+
+class ForwardState(models.TextChoices):
+    NOT_ASKED = "", pgettext_lazy("report forward", "Not sent on")
+    PENDING = "pending", pgettext_lazy("report forward", "Being sent on")
+    SENT = "sent", pgettext_lazy("report forward", "Sent on")
+    FAILED = "failed", pgettext_lazy("report forward", "Could not be sent on")
 
 
 class FediReport(models.Model):
     """An account reported to this server's moderators, with the posts it is about.
 
-    Made by one of our members, or sent as a ``Flag`` by another server about
-    one of ours. A member's report may also go to the reported account's own
-    server, sent by this server's actor so that the member is never named there.
+    Made by one of our members, sent as a ``Flag`` by another server about one
+    of ours, or sent through the public form by somebody who may have no
+    account anywhere. A member's report may also go to the reported account's
+    own server, sent by this server's actor so that the member is never named
+    there. What the posts said when it was made is kept beside it
+    (:class:`FediReportedPost`), since the posts themselves may go.
     """
 
+    origin = models.CharField(
+        max_length=10, choices=ReportOrigin.choices, default=ReportOrigin.MEMBER
+    )
     # Ours, or empty for a report another server sent.
     reporter = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1468,14 +1816,35 @@ class FediReport(models.Model):
         related_name="reports_made",
     )
     # The account that sent the Flag, for a report from another server.
-    sent_by = models.URLField(blank=True)
-    account = models.URLField()
+    sent_by = models.URLField(max_length=NOTE_ID_MAX, blank=True)
+    # Empty once the report is old enough to be kept without whom it was about.
+    account = models.URLField(max_length=NOTE_ID_MAX, blank=True)
+    # What the account showed of itself when it was reported: its name, its
+    # handle, the words under its name and its picture.
+    account_copy = models.JSONField(default=dict, blank=True)
     posts = models.JSONField(default=list, blank=True)
+    category = models.CharField(
+        max_length=10, choices=ReportCategory.choices, default=ReportCategory.OTHER
+    )
+    # The server's rules a report says were broken, each as it read when cited:
+    # ``{"id", "text"}``. Rules are reworded, and what a decision cites is the
+    # wording that stood when the report was made.
+    rules = models.JSONField(default=list, blank=True)
     comment = models.TextField(max_length=REPORT_COMMENT_MAX, blank=True)
+    # Whether the words may go with the report to the account's server: only
+    # when whoever wrote them asked for it to go there. A moderator sending a
+    # report on later sends the account and the posts, never words written for
+    # this server's moderators alone.
+    comment_shared = models.BooleanField(default=False)
     # The Flag's id: minted here for ours, as received for another server's, so
     # the same Flag delivered twice is one report.
-    ap_id = models.URLField(unique=True)
-    forwarded = models.BooleanField(default=False)
+    ap_id = models.URLField(max_length=NOTE_ID_MAX, unique=True)
+    forward = models.CharField(
+        max_length=10, choices=ForwardState.choices, default=ForwardState.NOT_ASKED, blank=True
+    )
+    # When it was last sent on, so that one whose delivery never reported back
+    # may be sent again once every retry would have run.
+    forward_asked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     resolved_at = models.DateTimeField(null=True, blank=True)
     resolved_by = models.ForeignKey(
@@ -1485,13 +1854,89 @@ class FediReport(models.Model):
         blank=True,
         related_name="reports_resolved",
     )
+    # Empty for a report closed before closing asked how it ended.
+    outcome = models.CharField(max_length=20, choices=ReportOutcome.choices, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
-        indexes = [models.Index(fields=["resolved_at", "-created_at"])]
+        indexes = [
+            models.Index(fields=["resolved_at", "-created_at"]),
+            models.Index(fields=["account", "resolved_at"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(outcome="") | models.Q(resolved_at__isnull=False),
+                name="fedi_report_outcome_once_closed",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(category="violation") | models.Q(rules=[]),
+                name="fedi_report_rules_only_for_a_violation",
+            ),
+        ]
 
     def __str__(self) -> str:  # pragma: no cover - trivial
         return f"Report<{self.account}>"
+
+    @property
+    def is_open(self) -> bool:
+        return self.resolved_at is None
+
+    @property
+    def account_shown(self) -> dict:
+        """What the account showed of itself, every key there even when nothing was copied."""
+        shown = {"name": "", "handle": "", "summary": "", "summary_is_html": False, "avatar": ""}
+        return {**shown, "url": "", **(self.account_copy or {})}
+
+    @property
+    def sent_by_server(self) -> str:
+        return urlsplit(self.sent_by).hostname or ""
+
+
+class FediReportedPost(models.Model):
+    """One post a report is about, copied as it read when the report was made.
+
+    The post may be withdrawn, edited, pruned or kept to its author's followers
+    since; the moderators decide on what was reported. Kept while the report is
+    open and for a while after it closes, then deleted.
+    """
+
+    report = models.ForeignKey(FediReport, on_delete=models.CASCADE, related_name="snapshots")
+    # As its server minted it, which is the spelling it is looked up by there.
+    note_id = models.CharField(max_length=NOTE_ID_MAX)
+    url = models.URLField(max_length=NOTE_ID_MAX, blank=True)
+    published = models.DateTimeField(null=True, blank=True)
+    # The warning the author put over it, if any.
+    summary = models.TextField(blank=True)
+    # Sanitised the way a post is before it is drawn.
+    content = models.TextField(blank=True)
+    # What it carried, by address only: ``{"url", "type", "name"}``. Nothing is
+    # downloaded, so a picture the author's server takes down is gone here too.
+    media = models.JSONField(default=list, blank=True)
+    # Public, unlisted, followers or direct, in the words a card uses.
+    reach = models.CharField(max_length=10, blank=True)
+    in_reply_to = models.CharField(max_length=NOTE_ID_MAX, blank=True)
+    # Named by the report but not held here when it was made, so nothing was
+    # copied: a Flag may name a post this server never received.
+    missing = models.BooleanField(default=False)
+    taken_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["report", "note_id"], name="fedi_reported_post_once_per_report"
+            ),
+        ]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"ReportedPost<{self.note_id}>"
+
+    @property
+    def reach_label(self) -> str:
+        if self.reach == Visibility.DIRECT:
+            # A peer's direct post is for the accounts it names, not for its author alone.
+            return pgettext_lazy("who may read a post", "The accounts it names")
+        return dict(Visibility.choices).get(self.reach, "")
 
 
 def out_of_sight(actor: FediActor, field: str, *, muted_too: bool = True) -> models.Q:
@@ -1595,3 +2040,55 @@ class FediReaction(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.kind}<{self.ap_id}> → {self.object_id}"
+
+
+class FediHiddenHashtag(models.Model):
+    """A hashtag whose page shows nothing here, as Mastodon's "not listed" one.
+
+    The posts that carry it stay where else they are read; only the hashtag's own
+    page goes quiet, saying the hashtag is not listed. Search still leads to that
+    page. Keyed as :func:`fedi.hashtags.hashtag_key` spells it.
+    """
+
+    key = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self) -> str:
+        return f"#{self.key}"
+
+
+# What the moderators set the mention filter to, unless they changed it.
+SPAM_MIN_MENTIONS = 3
+SPAM_NEW_ACCOUNT_HOURS = 24
+SPAM_KEPT_DAYS = 14
+
+
+class FediSpamSettings(models.Model):
+    """How the moderators want strangers' mentions screened: one row, or none for the defaults.
+
+    A post that mentions members here, from an account none of them follows, is
+    held when it names many of them, carries a listed word, or comes from an
+    account this server never saw before the last day and carries a link.
+    """
+
+    enabled = models.BooleanField(default=True)
+    min_mentions = models.PositiveSmallIntegerField(default=SPAM_MIN_MENTIONS)
+    new_account_hours = models.PositiveSmallIntegerField(default=SPAM_NEW_ACCOUNT_HOURS)
+    # One word or phrase a line, matched without regard to case.
+    keywords = models.TextField(blank=True)
+    kept_days = models.PositiveSmallIntegerField(default=SPAM_KEPT_DAYS)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="fedi_spam_settings_is_one"),
+            models.CheckConstraint(
+                condition=models.Q(min_mentions__gte=1), name="fedi_spam_mentions_at_least_one"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Mention filter"

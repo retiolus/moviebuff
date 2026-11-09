@@ -370,9 +370,9 @@ keys of followers from before. It has to cover `(request-target)`, `host` and
 query and without. Anything short of that reads as an unsigned GET, answered with
 what anybody may read: a post kept from its reader is a 404 exactly like a post
 that does not exist, a public one is refused only to a verified signature from
-an account kept apart from its author (a block either way) or on a suspended
-server, and a post taken down answers `410` only to who could read it. That
-account's signed reads of the outbox, the shelves and the follow collections
+an account kept apart from its author (a block either way), suspended, or on a
+suspended server, and a post taken down answers `410` only to who could read
+it. That account's signed reads of the outbox, the shelves and the follow collections
 come back empty. A signature that only names such an account's key, without
 holding, is answered as an unsigned GET, headers included: refusing on the name
 would let anyone learn whom a member blocked by naming accounts until one was
@@ -426,6 +426,31 @@ and the tag pages, present on a title's page and in its thread.
   stopped following — until it has been refused three times, a day apart at
   least, over a week (`fedi.remote_state.count_refusal`); a `410` or a
   `Tombstone` says it is gone at once.
+- An account the moderators suspended on its own is read as one on a suspended
+  server: its deliveries are dropped once the signer is known (with a `403` at
+  the door when its key is named after it), nothing is fetched from it, stored
+  of it or sent to it — but a report this server passes on, which is for the
+  moderators of its server — and nothing it posted is shown. A limited one is
+  read as one on a limited server (`fedi.models.FediAccountBlock`).
+- A post or answer a moderator removed (`fedi.models.FediRemovedPost`) stays held
+  and out of sight: no feed, page, review or count reads it, a delivery or a walk
+  of its thread that brings it again changes nothing, and an answer keeps its
+  place in its thread, said to be removed. Its server is told nothing.
+- A `Create` or `Update` from an account nobody here follows that names a member
+  (a `Mention` tag and the addressing) or answers a post or answer held here is
+  screened once its signature checks out (`fedi.services.spam.held_for`). It is
+  held — the delivery kept, nothing of the note stored or told — when its
+  `Mention` tags name at least `min_mentions` accounts of this server, its
+  `name`, `summary` or `content` shows a listed word (case ignored, read as the
+  note displays it, entities and tags undone) or links to an address holding
+  one, or it links out from an account with no record here older than
+  `new_account_hours`. A link's class counts for nothing; a link does not lead
+  out when it goes to a mentioned account this server knows, to the
+  `https://server/@name` page of a mentioned account on a server this one knows,
+  or to a `Hashtag` tag's page on the sender's own server. Released, it runs the
+  inbox's own path with the actor document verified on arrival; an `Update` of a
+  held note is held with it, and a `Delete` from its author drops it. Its server
+  is told nothing either way.
 
 ## Verbs
 
@@ -440,7 +465,7 @@ Outgoing:
 | `Like`, `Announce`, `Undo` | a post is liked or boosted, or that like or boost is taken back (§7.12) |
 | `Update` of the actor | a profile is edited |
 | `Block` | a member blocks an account |
-| `Delete` of the actor | an account is erased — one activity naming the person, to every follower's inbox, never one withdrawal per post |
+| `Delete` of the actor | an account is erased — one activity naming the person, to every follower's inbox and every inbox the member posted to directly (an answer to a named account, a reaction told to its author, a follow, a block) or that liked, boosted or answered one of their posts, never to a suspended server, never one withdrawal per post |
 
 A delivery's signature has to cover `(request-target)`, `digest` and `date`, and
 a `host` it covers is ours, whatever the request says it was sent to. The key is
@@ -480,7 +505,9 @@ destroyed by the same cascade that makes the farewell necessary, and nothing
 posts to a peer inside a request cycle.
 
 So it is written and **signed before the deletion** — one request per inbox,
-stored whole, headers included — and posted once the deletion has committed,
+stored whole, headers included, for the followers' inboxes and for every inbox a
+direct send of the member's reached, remembered at that send because nothing
+may be fetched at the erasure — and posted once the deletion has committed,
 from rows that carry no foreign key to anything and therefore survive it. The
 signature is what bounds the retries: a peer checks the `Date` it was signed
 with, and there is no key left to sign a fresh one, so a farewell that has not
@@ -493,11 +520,21 @@ was told, and which never was, is the log line. The same reasoning sweeps the
 notification lines the member raised in other people's lists, which no cascade
 reaches — the column naming them there is an address, not a relation.
 
-Followers only, and those still waiting for an answer to a request to follow.
-The first are who the posts were delivered to; the second would otherwise see
-their request pending for good; and both are the only peers whose inbox is known
-here without going and asking for it at the exact moment the account is being
-destroyed. A shared inbox stands in for everybody behind it.
+Who is told: followers, and those still waiting for an answer to a request to
+follow — the first are who the posts were delivered to, the second would
+otherwise see their request pending for good — and every account the member
+wrote to directly: an answer to an account it named, a Like or a boost told to a
+post's author, a follow, a block — and every account that liked, boosted or
+answered one of the member's posts, whose server fetched the post to show it.
+Those inboxes are remembered at the send, or at the signed reaction from the
+document its signature was checked against (`FediAddressedInbox`, kept until the
+account goes and shown nowhere), since nothing may be fetched at the moment the
+account is being destroyed; a send or a reaction from before that left nothing
+to sign for. A shared inbox stands in for
+everybody behind it, taken only from the server the send went to, so a peer's
+document cannot point the farewell elsewhere. A send that finds the account
+already erased is not made. A suspended server is never told, and a follower the
+member turned away is not either.
 
 ## Reading a followed account
 
@@ -620,9 +657,9 @@ an account's history upside down.
 - **Takahē lowercases `to` before comparing it with the followers address it
   stored**, which keeps a username's case: a followers-only list, or entry, of an
   account whose username has a capital is shown to its owner alone on NeoDB.
-- **A withdrawal reaches followers and the accounts that reacted**, and no server
-  that holds a copy only because somebody there follows a booster or read the
-  author's outbox. A MovieBuff server asks after a list it holds that way once a
+- **A withdrawal reaches followers and the accounts that reacted**, and so does
+  an erased account's farewell, but neither reaches a server that holds a copy
+  only because somebody there follows a booster or read the author's outbox. A MovieBuff server asks after a list it holds that way once a
   day while it is shown; any other server keeps its copy as it was.
 - **With federation off for a member**, a narrowing or a deletion of a list sends
   nothing; copies already sent stay.
@@ -638,6 +675,7 @@ an account's history upside down.
 - **A limited server's lists open as its posts do on its accounts' pages**: the
   Lists tab and a list's page answer whoever the list is addressed to, followed
   or not, as a limited server's posts open by direct link. The limit keeps its
-  posts off the feeds and the tag pages, not off these two.
+  posts off the feeds and the tag pages, not off these two. A limited account is
+  read the same way.
 - Interoperability with a running NeoDB instance has been exercised by hand, not
   by a test suite.

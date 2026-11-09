@@ -45,11 +45,14 @@ from fedi.models import (
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteList,
+    FediRemovedPost,
     FediReply,
     FediShare,
+    blocked_accounts,
     out_of_sight,
     suspended_servers,
 )
+from fedi.services.accounts import SUSPEND, is_removed, without_removed
 from fedi.services.blocks import kept_apart, unseen_by
 from fedi.services.domains import is_suspended
 from fedi.spoilers import content_warning
@@ -287,6 +290,9 @@ def posts_held(
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    # Nobody reaches a suspended member, whatever of theirs a peer's post points at.
+    if suspended := blocked_accounts(SUSPEND):
+        ours = ours.exclude(actor__actor_id__in=suspended)
     for row in ours.order_by("created_at").values(
         "object_id",
         "payload",
@@ -409,6 +415,9 @@ FOLLOW_TROUBLE = {
     FediFollowing.NO_SUCH_ACCOUNT: _("Their server says it has no account by that name."),
     FediFollowing.SERVER_SILENT: _("Their server has not answered."),
     FediFollowing.SERVER_REFUSED: _("Their server would not take the request."),
+    FediFollowing.DELIVERY_STOPPED: _(
+        "This server's moderators have stopped deliveries to theirs for now."
+    ),
 }
 
 
@@ -574,13 +583,26 @@ def follow_counts(actor, *, include_pending: bool = False) -> dict:
     states = [FediFollowing.ACCEPTED]
     if include_pending:
         states.append(FediFollowing.PENDING)
+    following, followers = _without_the_suspended(actor)
     return {
-        FOLLOWING: actor.following.filter(state__in=states).count(),
-        FOLLOWERS: actor.followers.filter(state=FediFollower.ACCEPTED).count(),
-        REQUESTS: (
-            actor.followers.filter(state=FediFollower.PENDING).count() if include_pending else 0
-        ),
+        FOLLOWING: following.filter(state__in=states).count(),
+        FOLLOWERS: followers.filter(state=FediFollower.ACCEPTED).count(),
+        REQUESTS: followers.filter(state=FediFollower.PENDING).count() if include_pending else 0,
     }
+
+
+def _without_the_suspended(actor) -> tuple[QuerySet, QuerySet]:
+    """Return whom ``actor`` follows and who follows them, suspended accounts left out.
+
+    A follow is kept through the weeks before a suspended account goes, and no
+    page names the account meanwhile, the member's own included: there is
+    nothing of it left to open.
+    """
+    suspended = blocked_accounts(SUSPEND)
+    return (
+        actor.following.exclude(remote_actor_id__in=suspended),
+        actor.followers.exclude(remote_actor_id__in=suspended),
+    )
 
 
 def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict]:
@@ -593,19 +615,16 @@ def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict
     """
     if actor is None:
         return []
+    following, followers = _without_the_suspended(actor)
     if kind == FOLLOWING:
         states = [FediFollowing.ACCEPTED]
         if include_pending:
             states.append(FediFollowing.PENDING)
-        rows = list(actor.following.filter(state__in=states))
+        rows = list(following.filter(state__in=states))
     elif kind == REQUESTS:
-        rows = list(
-            actor.followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk")
-        )
+        rows = list(followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk"))
     else:
-        rows = list(
-            actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk")
-        )
+        rows = list(followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk"))
     return _describe(rows)
 
 
@@ -876,14 +895,21 @@ def strip_replies(replies, viewer_actor=None) -> None:
 
     Whose it is comes with it, because that is what decides whether it may be
     taken back — and it is read off the answer's own author rather than off
-    anything the page sends back later.
+    anything the page sends back later. So does whether a moderator removed it,
+    which a thread draws in its place instead of the answer.
     """
     if not replies:
         return
     tally = reactions_for([reply.ap_id for reply in replies], viewer_actor)
+    removed = set(
+        FediRemovedPost.objects.filter(note_id__in=[reply.ap_id for reply in replies]).values_list(
+            "note_id", flat=True
+        )
+    )
     reader = getattr(viewer_actor, "actor_id", "")
     pages = post_pages(reply.parent_note_id for reply in replies)
     for reply in replies:
+        reply.removed = reply.ap_id in removed
         reply.reactions = tally.get(reply.ap_id, {})
         reply.mine = bool(reader) and reply.author_actor_id == reader
         reply.author = reply_author(reply)
@@ -932,7 +958,12 @@ def flatten_thread(roots) -> list:
         # Named only where the indent ran out: above that the shape says it.
         reply.answers = answered if depth > THREAD_INDENT_MAX else ""
         flat.append(reply)
-        name = reply.author_display_name or reply.author_username
+        # A removed answer says nothing of itself, its author's name included.
+        name = (
+            ""
+            if getattr(reply, "removed", False)
+            else (reply.author_display_name or reply.author_username)
+        )
         stack.extend(
             (child, depth + 1, name) for child in reversed(getattr(reply, "child_nodes", []))
         )
@@ -1047,9 +1078,12 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
         (FediLike, "likes"),
         (FediShare, "shares"),
     )
+    # Nor a reaction of a suspended account: what it did is out of sight here.
+    gone = blocked_accounts(SUSPEND)
     for model, field in from_peers:
         counted = _tallied(
             model.objects.filter(parent_note_id__in=ids)
+            .exclude(actor_id__in=gone)
             .values("parent_note_id")
             .annotate(n=Count("id")),
             "parent_note_id",
@@ -1251,8 +1285,11 @@ def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemot
 
     What :func:`readable_posts` decides, for one post: written for everyone,
     for the followers of an account the reader follows, or naming the reader —
-    whatever its audience, since a post names whoever it was delivered to.
+    whatever its audience, since a post names whoever it was delivered to. Never
+    one a moderator removed.
     """
+    if is_removed(post.object_id):
+        return False
     audiences = audiences_readable_by(user, post.remote_actor_id)
     return bool(audiences) and (post.audience in audiences or may_read_direct(user, post.payload))
 
@@ -1270,11 +1307,14 @@ def readable_posts(
     before — or an edit that narrowed a post leaves the version it replaced
     standing in its place. ``user`` may be ``None``: nobody in particular. None
     by an account a block stands between ``user`` and, nor from a suspended
-    server, as :func:`may_read_post`.
+    server or account, nor one a moderator removed, as :func:`may_read_post`.
     """
     actor = actor_of(user)
     if suspended := suspended_servers():
         qs = qs.exclude(remote_actor__server__in=suspended)
+    if suspended := blocked_accounts(SUSPEND):
+        qs = qs.exclude(remote_actor_id__in=suspended)
+    qs = without_removed(qs, "note_id" if qs.model is FediRemoteList else "object_id")
     readable = Q(audience=PUBLIC_AUDIENCE)
     if actor is None:
         return qs.filter(readable)

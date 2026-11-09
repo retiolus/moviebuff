@@ -169,6 +169,10 @@ ordinary post — it travels, and it stays yours.
   not thirty. The count keeps up while a page is open, and — where the server
   has been given a key for it — a notification reaches a device with MovieBuff
   closed, encrypted to that browser and to nothing else.
+  What the moderators tell a member (a decision about their account, how a
+  report they sent ended, an appeal's answer, a finished data export) lands on
+  the same page under its own tab, with no one named, and has a push switch of
+  its own.
 - **Bring your history with you.** Letterboxd, MyAnimeList and Jellyfin exports
   are read into a proposal you review before anything is written, and an import
   fills gaps rather than overwriting what you already logged. A title matched
@@ -189,13 +193,94 @@ ordinary post — it travels, and it stays yours.
   and touching the lit entry of the bottom bar scrolls back to the top. Pages
   and tabs slide or fade on a touch screen only; with a mouse they open at once.
 - **English and French**, chosen per account.
-- **Sign-ups the server chooses.** `REGISTRATION_MODE` is `open`, `approval`
-  (the default: an applicant says why they want to join, and the account is made
-  only when a moderator accepts it in Django admin › Sign-up requests) or
-  `closed`; NodeInfo's `openRegistrations` says the same. One address sends five
-  sign-ups an hour at most (see `TRUSTED_PROXIES` in
-  [docs/deployment.md](docs/deployment.md), or every visitor is one address), and
-  a request nobody answers is dropped after thirty days, its name free again.
+- **Sign-ups the server chooses.** The staff set the mode under `/moderation/`
+  › Settings: `open`, `approval` (an applicant says why they want to join — the
+  staff may require it — and the account is made only when a moderator accepts
+  it under `/moderation/` › Sign-ups) or `closed`, with a message of their own on
+  the sign-up page. Until they do, `REGISTRATION_MODE` from the environment
+  decides, `approval` by default; nothing switches it on its own. NodeInfo's
+  `openRegistrations` follows the mode. On a server that sends e-mail, the
+  applicant first confirms their address through a link that works for a day,
+  sent again on demand; one address is sent three links an hour and ten a day
+  at most, however many sign-ups name it. A request whose link ran out no longer
+  holds its name and is deleted within the hour. A request that needed no
+  moderator still needs none at confirmation only if its invitation stands, or
+  sign-ups are still open, and its provider was not blocked meanwhile; otherwise
+  it waits for a moderator. Without e-mail, nothing is asked and nothing is held
+  up. A moderator accepts or turns down each request, or many at once, with a
+  reason for whoever is turned down: the applicant is written to, and told again
+  at the sign-in page for thirty days by giving their password, during which the
+  name stays held. A moderator may also delete a request in any state, writing
+  to nobody. A request nobody answers is dropped after thirty days, its name
+  free again. Signing up shows the rules and asks to agree
+  to them and to the terms, keeping when it was done; names that would pass for
+  the server or its staff (`admin`, `support`…) are refused, and so are
+  addresses from an e-mail provider the moderators blocked, with the domains
+  under it. One address sends five sign-ups an hour at most (see
+  `TRUSTED_PROXIES` in [docs/deployment.md](docs/deployment.md), or every
+  visitor is one address).
+- **Invitations.** Whoever holds a role with "Invite people" makes links at
+  `/moderation/invites/` that last from half an hour to forever and make from
+  one account to any number, at `/invite/<code>/`. An invitation makes the
+  account without a moderator, whatever the mode, closed included, and the
+  account keeps who invited it. Whoever answers sign-ups sees every invitation
+  and may withdraw any; an inviter withdraws their own. An inviter's open
+  invitations are withdrawn when a change of role takes the right to invite from
+  them, and deleted with their account.
+- **A moderation area with roles.** `/moderation/` opens for the staff only —
+  anyone else is answered `404` there — on what is waiting (open reports,
+  sign-up requests to answer), the moderation log and the roles. Roles are Mastodon's:
+  named, ranked, each granting permissions; whoever manages them changes only
+  the roles ranked below their own, and hands out only what they hold.
+  Superusers stand above every role. The log keeps who did what to whom for
+  three years, then only what was done and when.
+  A Figures tab sets what happened in the last 7, 30 or 90 days (new members,
+  entries, posts, reactions, reports, decisions, servers met) beside the
+  period before it, and a Health tab, for the staff who may see it, shows the
+  queues, when each task on a clock last ran, failing deliveries, backlogs,
+  pending migrations, configuration, disk and versions. A Held tab lists the
+  strangers' mentions the spam filter kept back, one line a note, to release,
+  reject, or reject and suspend the sender; its thresholds and listed words are
+  under Settings. A Hashtags tab hides a hashtag's page here or shows it again,
+  and lists the hashtags in use lately.
+- **What the server says about itself**, written by its staff from
+  `/moderation/` and read by anyone under `/about/`: a description, contact
+  addresses, the rules (numbered, retired rather than deleted), how moderation
+  works, terms of service, a privacy policy that can start from MovieBuff's
+  draft, and a legal notice naming the publisher and the host. Each is written
+  once, in the server's own language: the pages around them are translated,
+  what the staff writes is not. A part left empty is left out, never shown blank; a whole section with
+  nothing in it says so, and the staff's home lists what is still to set up. The
+  staff can also run announcements, shown at the top of every page until they
+  end or the reader closes them.
+- **Two-step sign-in**, for any member who wants it (Settings › Security): an
+  authenticator app scans a QR code, and ten single-use backup codes are shown
+  once. Signing in then asks for a code after the password, the admin's own
+  sign-in included; so do changing the password, making new backup codes and
+  turning it off. Turning it on signs the account out everywhere else, and a
+  lost phone is undone with `manage.py disable_two_factor`. Django admin keeps
+  a staff member off their own password, name, standing and deletion, which a
+  borrowed session would use to shut the owner out.
+- **Deleting one's account** (Settings › Security › Delete my account), with the
+  password, and a code when two-step sign-in is on. The account is hidden at once
+  exactly as a suspended one is, here and on other servers, and erased thirty days
+  later by the same hourly sweep, which sends its farewell `Delete`. Until then the
+  member, signing in, reaches only the page that calls it off, their standing, the
+  copy of their data and their security settings; calling it off puts the account
+  back and sends the whole actor document again. Only the member can call it off:
+  a moderator's lift does not, though whoever may erase accounts can erase it at
+  once. A member the moderators limit, freeze or suspend cannot delete their
+  account from here while that holds.
+- **Export my data** (Settings › Account), one archive a day, open to every
+  member, one who is leaving or whom the moderators froze or suspended included
+  (a suspended member reaches it from their standing page). A worker builds one zip and the
+  member is told in their notifications: readable JSON of what is theirs (account,
+  films, series, lists, follows, blocks, likes, replies, decisions about them and
+  their appeals), their outbox as other servers read it, Letterboxd CSV files for their
+  films, and a README. It is kept seven days under `EXPORT_DIR`, outside anything
+  served, fetched only by its owner, and deleted with the account. Never in it: the
+  password, sessions, two-step codes, private key, push subscriptions, a media server's
+  secrets, addresses, moderators' notes.
 - **Light or dark**, chosen per account or following the device, and every
   colour, corner and shadow read from one theme file another look can replace
   — see [docs/theming.md](docs/theming.md).
@@ -205,9 +290,10 @@ ordinary post — it travels, and it stays yours.
 WebFinger, actor documents, a signed inbox and outbox, followers and following
 collections, and delivery through a worker with retries. The verbs travel both
 ways: `Create` / `Update` / `Delete`, `Follow` / `Accept` / `Reject` / `Undo`,
-`Like`, `Announce`, `Block`, and replies. An account that is erased says so once,
-to every server following it — signed before it goes, since the key goes with
-it. Every fetch this server makes is signed, by its own actor at `/actor`
+`Like`, `Announce`, `Block`, and replies. An account that is erased says so once
+to every server following it, that it wrote to directly — an answer, a
+reaction, a follow, a block — or whose accounts liked, boosted or answered one
+of its posts, signed before it goes, since the key goes with it. Every fetch this server makes is signed, by its own actor at `/actor`
 (`acct:<domain>@<domain>`, whose `/actor/outbox` is always empty) unless it is
 made for one member, but for WebFinger, NodeInfo and a public list's titles,
 which are asked unsigned; a GET signed by an account a post is for reads it,
@@ -250,25 +336,119 @@ either gave the other on a list do not hold while the block lasts. Both lists ar
 the button that takes each back.
 
 A member can report an account, or one of its posts, from its page or the post's
-menu. The report lands in this server's queue (Django admin › Reports, marked
-resolved by a moderator), and for an account elsewhere a checkbox sends it on to
-that server as a `Flag` — signed by `/actor`, naming the account then the posts,
-carrying what the member wrote but never the member. A `Flag` another server
-sends about one of our accounts or posts, to an account's inbox or the shared
-one, lands in the same queue — and so does one about an answer written to one of
-ours from elsewhere, which Mastodon passes on to the server it answered.
+menu: what is wrong with it (spam, illegal content, a broken rule of this server
+with the rules it breaks, something else), which of the account's latest posts
+show it, and a few words. Anybody, signed in or not, can also send a notice from
+`/about/report/` — the addresses of what they report, why, their name and e-mail
+address unless it shows the sexual abuse of a child, and a statement of good
+faith, as the Digital Services Act asks (art. 16). They land at a private page
+that says it was received and, once decided, what was decided and how to
+contest it; with `EMAIL_HOST` set they are e-mailed both too.
 
-A moderator can keep a whole server away, its subdomains with it (Django admin ›
-Domain blocks). Suspended, its deliveries are refused with a `403` before
+Every report keeps a copy of the account and of the posts it names as they read
+when it was made, whatever they were written for, so a post withdrawn, pruned or
+kept to followers since is still read by the moderators. Reports are answered at
+`/moderation/reports/` by whoever handles them: a queue, open ones oldest first,
+narrowed by origin, category, server or account, closed several at once; on a
+report, its category and rules can change while it is open, notes are kept for
+the other moderators, and closing it asks how it ended — action taken or no
+violation — and may close every other open report on the account. Each step is
+in the moderation log. The copies go six months after a report is closed, who
+sent it and whom it was about three years after.
+
+For an account elsewhere, a checkbox on the member's form, or a moderator once
+later, sends the report on to that server as a `Flag` — signed by `/actor`,
+naming the account then the posts, never the member, nor the category or the
+rules, which no Flag carries. What the member wrote goes with it only when they
+ticked the box themselves; sent on by a moderator, it stays here. Whether that
+server took it is written on the report; one it never took may be sent again. A
+`Flag` another server sends about one of our accounts or posts, to an account's
+inbox or the shared one, lands in the same queue — and so does one about an
+answer written to one of ours from elsewhere, which Mastodon passes on to the
+server it answered.
+
+A moderator can keep a whole server away, its subdomains with it, from
+`/moderation/servers/`. Suspended, its deliveries are refused with a `403` before
 anything is kept, nothing is fetched from it or sent to it, the follows across
-are cut, and what it sent is shown nowhere. Limited, it is off the feed of every
-server and the tag pages, its accounts are read only by members who follow
-them, and a follow from it waits for the member to accept it.
+are cut, and what it sent is shown nowhere; a purge then forgets its accounts,
+their posts, reviews and lists, empties their answers, and keeps the reports and
+what our members decided about them. Limited, it is off the feed of every server
+and the tag pages, its posts reach a member's feed, answers and title pages only
+if they follow the account, a follow from it waits for the member to accept it,
+and its profile, post and list pages open with a banner saying so. A block may
+also refuse the server's reports, alone or beside either, carry a public comment,
+and have its name half hidden: the About page lists every suspended or limited
+server with its comment, NodeInfo nothing. One account of a server otherwise
+dealt with may be suspended or limited the same way, alone; and one post or
+answer may be removed: out of sight for everybody here, whatever arrives of it
+later, an answer keeping its place in its thread said to be removed, and nothing
+sent to its server.
+
+Members of this server are moderated from the same Accounts tab (the "This server"
+switch), by whoever may warn, limit, freeze and suspend accounts. Every sanction is
+a decision the member is told: a warning, a limit or a freeze (either may end on a
+day the moderator picks), a suspension (the account is erased thirty days later, or
+at once by whoever may erase accounts), lifting one of them, and removing one entry,
+which goes through its own app as if the member had deleted it for good, so its post
+is withdrawn on other servers. A decision carries an optional reason and the rules it
+cites as they read then, is kept on the member's record and in the log, and is
+e-mailed to them when the server sends mail. The member reads their restriction and
+their decisions at `/accounts/standing/` (the one page a suspended member can open),
+and a banner on every page points to it until they have read it. A report about a
+member offers the same decisions from its page, with the report's rules ticked,
+and removing the posts it names; the report is closed by the moderator, never by
+the decision. Nobody acts on themselves, a superuser or someone of their own rank
+or above.
+
+A member may appeal a decision once, within thirty days of it: a warning, a limit, a
+freeze, a suspension or a removal (not a lift), from the decision on
+`/accounts/standing/`, which a suspended member can do too. The appeals wait in the
+Appeals tab of `/moderation/` (own capability, counted on the Waiting page) for a
+moderator other than the one who decided, who may act on the member. Accepting
+marks the decision overturned and, if the restriction it set is still on the
+account, lifts it (a removed entry is not put back: the member may post it again);
+turning down keeps the decision. The member is told the answer by notification and
+by e-mail, the log keeps who answered, and the appeal is kept and erased with its
+decision.
+
+A limited member is kept here as a limited account of another server is: off the
+feeds and tag pages of whoever does not follow them, out of the rating figures, a
+follow from them waiting for the member to accept it; and what they write for
+everyone goes out unlisted, while their entries keep the visibility they chose. A
+suspended member is read by nobody here (feeds, reviews, ratings, answers, search,
+notifications, profile, lists, follow lists and counts, the accounts-you-follow block); their outbox, collections, shelves, notes and lists answer
+404, and their actor document is cut to what identifies the account and its key,
+with `"suspended": true` (`toot:suspended`, as Mastodon serves it). Suspending and
+lifting each send their followers an `Update` of that document; nothing else of
+theirs leaves but withdrawals and the `Reject` of a new Follow, and nothing sent
+to them is taken in but what settles a follow or takes something back. Their
+follows stand through the thirty days, and the account's farewell `Delete` still
+goes when it is erased. A frozen member changes nothing on the network side.
+
+Every server this one has met has a record there: when it was first and last
+heard from, what its NodeInfo says it runs, how much is held of it, the
+moderators' notes, and how deliveries to it fare. Deliveries stop once it has
+failed on seven distinct days, as Mastodon's do, and start again on their own as
+soon as one goes through or it sends something that checks out; a moderator may
+also stop and restart them by hand. A failure is no answer, a `5xx`, `401`,
+`408` or `429`: any other refusal says the server is there.
 
 An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declared
 in its `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent
 under it about a film or a series.
+A hashtag the moderators hid keeps its page, which lists nothing and says the
+hashtag is not listed on this server.
+
+A post or answer from an account nobody here follows, naming or answering
+members here, is screened before anything of it is kept or told: it is held when
+it names at least three members of this server, contains a word the moderators
+listed, or carries a link and comes from an account this server first met within
+the last day (the thresholds, the words and the switch are the moderators').
+Held, it is stored nowhere and raises no notification until a moderator either
+releases it — it is then taken in as if it had never been held — or rejects it. An edit
+waits with its note, a `Delete` from its author drops it, and held and rejected
+deliveries are forgotten after fourteen days, or as long as the moderators set.
 
 The feed of this server and the feed of every server are open to guests. A
 peer's post is on a public feed only when its author put it there — the public
@@ -312,8 +492,7 @@ does not run ([docs/deployment.md](docs/deployment.md), §4).
 ## Documentation
 
 - [Running a server](docs/deployment.md) — what is specific to MovieBuff:
-  configuration, moving from SQLite to PostgreSQL, the worker and its timer,
-  updating a live instance
+  configuration, the worker and its timer, updating a live instance
 - [Federation](docs/federation.md) — the wire format, the verbs, how two servers
   agree on which film they mean
 - [What it does, in detail](docs/features.md)
@@ -326,6 +505,11 @@ does not run ([docs/deployment.md](docs/deployment.md), §4).
 Development happens on [Codeberg](https://codeberg.org/retiolus/moviebuff) —
 issues and patches there. The codebase, its comments and the source strings are
 English; other languages live in `locale/`.
+
+The tests and a development server run on PostgreSQL, as production does:
+`make db` starts the one `env/.env.dev` names, in Docker and reachable from this
+machine only, and `make test` runs the suite against it (`make test TESTS=fedi`
+for one app).
 
 ## License
 

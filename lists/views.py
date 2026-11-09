@@ -69,7 +69,8 @@ def _linked(message: str, **parts: tuple[str, str]) -> SafeString:
 def _list_for(request, list_id, *, allowed=can_view) -> List:
     """Return the list if ``allowed`` lets the reader at it, else 404 or 403."""
     lst = get_object_or_404(
-        List.objects.select_related("owner").prefetch_related("members__user"), pk=list_id
+        List.objects.select_related("owner__userprofile").prefetch_related("members__user"),
+        pk=list_id,
     )
     if not can_view(lst, request.user):
         raise Http404

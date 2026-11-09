@@ -4,6 +4,7 @@ from django.db.models import Avg, Count, F, OuterRef, Subquery
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
+from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
@@ -69,14 +70,19 @@ def member_rating(movie):
     A member who logged the same movie three times counts once, with the rating
     they gave it most recently. Only grades anyone may read are counted: a
     figure everyone sees would otherwise give away, by difference, a grade kept
-    to followers or to oneself.
+    to followers or to oneself. None by a member the moderators keep away, as
+    in the peers' figure (:func:`federated_rating`).
     """
     latest_rated = _latest_entry_per(
         "user", movie=movie, rating__isnull=False, visibility__in=OPEN_VISIBILITIES
     )
-    stats = Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated).aggregate(
-        average=Avg("rating"), count=Count("rating")
+    graded = unseen_by(
+        Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated),
+        None,
+        "user__fediactor__actor_id",
+        widely=True,
     )
+    stats = graded.aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
 
 
@@ -119,11 +125,15 @@ def logged_entry(movie, user):
 def _latest_remote_per_actor(movie):
     """Return a subquery picking each peer account's most recent graded viewing."""
     return Subquery(
-        FediRemoteReview.objects.filter(
-            movie=movie,
-            rating__isnull=False,
-            remote_actor=OuterRef("remote_actor"),
-            audience=PUBLIC_AUDIENCE,
+        without_removed(
+            FediRemoteReview.objects.filter(
+                movie=movie,
+                rating__isnull=False,
+                remote_actor=OuterRef("remote_actor"),
+                audience=PUBLIC_AUDIENCE,
+            ),
+            "ap_id",
+            as_minted=True,
         )
         # A note without a published date sorts last rather than winning by
         # default, which is what a NULL does in a plain descending order.
@@ -140,11 +150,15 @@ def federated_reviews(movie, *, viewer):
     page already says it where it says ratings — in the peers' average. Public
     ones only: a film's page is read by anyone, and a review written for its
     author's followers reached this server for them. None by an account kept
-    from ``viewer``.
+    from ``viewer``, nor read off a post a moderator removed.
     """
     return (
         unseen_by(
-            FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE),
+            without_removed(
+                FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE),
+                "ap_id",
+                as_minted=True,
+            ),
             viewer,
             "remote_actor__id",
         )

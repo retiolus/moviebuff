@@ -2,16 +2,15 @@
 
 PostgreSQL stores a moment past 9999 in UTC that no Python datetime can be read
 back as: every page drawing the row would fail on it, for every visitor, and the
-ORM could not even load the row to delete it. SQLite refuses it on the way in.
-A well-formed but impossible date (``2026-02-30``) is no date either, never an
-error stopping the delivery or the outbox walk carrying it.
+ORM could not even load the row to delete it. A well-formed but impossible date
+(``2026-02-30``) is no date either, never an error stopping the delivery or the
+outbox walk carrying it.
 """
 
 import uuid
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -165,14 +164,7 @@ class PeerDatesTests(Peers):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class PagesUnderPeerDatesOnPostgresqlTests(Peers):
-    """PostgreSQL only: it is the database that would store what it cannot give back."""
-
-    def setUp(self):
-        if connection.vendor != "postgresql":
-            self.skipTest("PostgreSQL only")
-        super().setUp()
-
+class PagesUnderPeerDatesTests(Peers):
     def test_the_post_an_answer_past_year_9999_answers_still_draws(self):
         self.answer(published=PAST_ANY_DATABASE)
 

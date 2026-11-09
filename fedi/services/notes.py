@@ -21,9 +21,9 @@ from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.audience import Visibility, addressed_as, standing_for
-from fedi.models import FediActivity, FediFollower, FediLike, FediReply, FediShare
-from fedi.services.domains import is_suspended
+from fedi.audience import Visibility, addressed_as, narrower, standing_for
+from fedi.models import FediActivity, FediActor, FediFollower, FediLike, FediReply, FediShare
+from fedi.services.domains import is_suspended, published_as
 from fedi.utils import (
     AP_CONTEXT,
     absolute_url,
@@ -130,14 +130,51 @@ def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:
     server that did. So an entry whose visibility moved has its note withdrawn
     from whoever had it and a new one, at a new address, written for whoever
     may read it now. A note already taken down is written anew as well: its
-    address now names a deletion.
+    address now names a deletion. A note narrowed only by its author's limit
+    (:func:`published_as`) has not moved, nor one published before it, nor one
+    published under it once it is lifted (:func:`stands_in_place`).
     """
     act = row.activity
-    if act is None or (act.deleted_at is None and act.visibility == row.visibility):
+    if act is None:
+        return
+    if stands_in_place(act, getattr(user, "fediactor", None), row.visibility):
         return
     if act.deleted_at is None:
         withdraw_note(user, act, row.ap_object_id)
     forget_note(row)
+
+
+def stands_in_place(act: FediActivity, actor: FediActor | None, visibility: str) -> bool:
+    """Whether the note ``act`` is edited in place for an entry now at ``visibility``.
+
+    So it is while it stands addressed as the entry is, or as its author's limit
+    narrows that now, or as a limit narrowed it when it was written, lifted
+    since: the entry did not move, the limit did. A note the entry is then set
+    to the audience of is one its author chose, and widening the entry again
+    moves it.
+    """
+    if act.deleted_at is not None:
+        return False
+    reaching = {visibility, published_as(actor, visibility)}
+    if act.narrowed_by_limit:
+        reaching.add(narrower(visibility, Visibility.UNLISTED))
+    if act.visibility not in reaching:
+        return False
+    if act.narrowed_by_limit and act.visibility == visibility:
+        act.narrowed_by_limit = False
+        FediActivity.objects.filter(pk=act.pk).update(narrowed_by_limit=False)
+    return True
+
+
+def note_visibility(user: AbstractBaseUser, row: models.Model) -> str:
+    """Return the visibility ``row``'s note is addressed with, once :func:`start_over_if_moved` ran.
+
+    The one it was published with while it stands, since an edit never
+    re-addresses a note; for a new one, as far as its author may reach now.
+    """
+    if row.activity is not None:
+        return row.activity.visibility
+    return published_as(getattr(user, "fediactor", None), row.visibility)
 
 
 def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:

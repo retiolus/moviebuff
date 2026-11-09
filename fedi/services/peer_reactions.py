@@ -9,6 +9,8 @@ apart from the note's author.
 
 from fedi.models import FediLike, FediShare
 from fedi.services.blocks import kept_apart
+from fedi.services.domains import is_suspended
+from fedi.services.farewell import remember_reactor
 from fedi.services.replies import local_note_activity
 from fedi.utils import normalize_ap_id
 
@@ -22,16 +24,17 @@ def _reacted_note(activity: dict) -> str:
     return note_id if isinstance(note_id, str) else ""
 
 
-def record_reaction(activity: dict, actor_id: str) -> bool:
+def record_reaction(activity: dict, actor_id: str, *, reactor: dict | None = None) -> bool:
     """Store a Like or an Announce a peer put on a local note.
 
     Keyed on the activity id, so the same delivery twice leaves one row.
-    Returns whether anything was kept.
+    ``reactor`` is the actor document the signature was checked against, whose
+    server is then owed the author's farewell. Returns whether anything was kept.
     """
     model = PEER_REACTIONS.get(activity.get("type", ""))
     ap_id = activity.get("id")
     note_id = _reacted_note(activity)
-    if not model or not ap_id or not actor_id:
+    if not model or not ap_id or not actor_id or is_suspended(actor_id):
         return False
     held = local_note_activity(note_id)
     if held is None or kept_apart(held.actor, actor_id):
@@ -44,6 +47,8 @@ def record_reaction(activity: dict, actor_id: str) -> bool:
             "raw": activity,
         },
     )
+    if reactor:
+        remember_reactor(held.actor, reactor)
     return True
 
 

@@ -1,0 +1,18 @@
+{% load i18n %}
+{% for appeal in rows %}
+<li class="mod-report" id="appeal-{{ appeal.pk }}">
+  <div class="mod-report-body">
+    <p class="mb-1">
+      <a class="fw-semibold" href="{% url 'moderation_appeal' appeal.pk %}">{% blocktranslate with name=appeal.decision.username %}Appeal of @{{ name }}{% endblocktranslate %}</a>
+      <span class="badge text-bg-light">{{ appeal.decision.get_kind_display }}</span>
+      {% if appeal.state == "accepted" %}<span class="badge text-bg-success">{{ appeal.get_state_display }}</span>{% elif appeal.state == "rejected" %}<span class="badge text-bg-secondary">{{ appeal.get_state_display }}</span>{% endif %}
+    </p>
+    <p class="small text-secondary mb-1">
+      <time datetime="{{ appeal.created_at|date:'c' }}">{{ appeal.created_at|date:"DATETIME_FORMAT" }}</time>
+      {% if appeal.answered_at %}· {% blocktranslate with when=appeal.answered_at|date:"DATE_FORMAT" by=appeal.answered_by_label %}answered on {{ when }} by @{{ by }}{% endblocktranslate %}{% endif %}
+    </p>
+    <p class="small mb-0 text-break">{{ appeal.text|truncatechars:200 }}</p>
+  </div>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from fedi.list_cards import what_was_read
 from fedi.models import (
+    FediDomainBlock,
     FediFollowing,
     FediRemoteActor,
     FediRemoteList,
@@ -1238,6 +1239,22 @@ class APeersListsTitlesAreReadTests(TestCase):
         row = self.a_list_on_a_subdomain()
         with self.captureOnCommitCallbacks(execute=True):
             block_domain(domain="remote.example", severity=SUSPEND)
+        self.assertEqual(self.read(row).outcome, "suspended")
+
+        with self.captureOnCommitCallbacks(execute=True):
+            block_domain(domain="s1.remote.example", severity=LIMIT)
+
+        self.assertEqual(claim_due(now=timezone.now() + READ_DELAY), [row.pk])
+
+    def test_limiting_a_subdomain_a_block_of_no_severity_left_suspended_reads_what_is_owed(self):
+        row = self.a_list_on_a_subdomain()
+        with self.captureOnCommitCallbacks(execute=True):
+            block_domain(domain="remote.example", severity=SUSPEND)
+            block_domain(
+                domain="s1.remote.example",
+                severity=FediDomainBlock.Severity.NOOP,
+                reject_reports=True,
+            )
         self.assertEqual(self.read(row).outcome, "suspended")
 
         with self.captureOnCommitCallbacks(execute=True):

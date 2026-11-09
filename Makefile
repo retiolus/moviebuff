@@ -31,7 +31,7 @@ MAKEMESSAGES_FLAGS = --add-location=file --keep-pot --no-obsolete \
 	--ignore=docs --ignore=.venv --ignore=static/vendor --ignore=env \
 	--ignore=jellyfin-plugin
 
-.PHONY: messages compile-messages check-messages
+.PHONY: messages compile-messages check-messages db test
 
 ## Extract translatable strings into locale/*/LC_MESSAGES/django.po
 messages:
@@ -49,3 +49,22 @@ check-messages:
 		git --no-pager diff --stat -- locale; \
 		exit 1; \
 	}
+
+# The PostgreSQL env/.env.dev points at: the major version production runs,
+# reachable from this machine only. Its data outlives the container in the
+# moviebuff-pgdata volume; `docker rm -f moviebuff-pg && docker volume rm
+# moviebuff-pgdata` starts over. The readiness probe goes through TCP because
+# the image's first start serves its socket before it has created the database.
+DB_CONTAINER = moviebuff-pg
+
+## Start the local PostgreSQL (Docker), creating it on first use
+db:
+	@docker start $(DB_CONTAINER) >/dev/null 2>&1 || docker run -d --name $(DB_CONTAINER) \
+		-e POSTGRES_USER=moviebuff -e POSTGRES_PASSWORD=moviebuff -e POSTGRES_DB=moviebuff \
+		-p 127.0.0.1:5439:5432 -v moviebuff-pgdata:/var/lib/postgresql/data \
+		postgres:17-alpine >/dev/null
+	@until docker exec $(DB_CONTAINER) pg_isready -q -h 127.0.0.1 -U moviebuff; do sleep 1; done
+
+## Run the test suite, or only the labels in TESTS, against it
+test: db
+	$(LOAD_ENV) $(PYTHON) manage.py test $(TESTS)

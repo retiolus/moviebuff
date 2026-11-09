@@ -1,0 +1,133 @@
+{% load i18n %}
+{% comment %}One line of the log. Takes `line`, a ModerationAction carrying what
+moderation.views.log reads off it: `by_shown`, `target_shown` and `changes`.
+Names are what was copied at the time, so a line still reads after its author or
+its target is gone; once its retention has passed it has neither, and says so.{% endcomment %}
+<li class="mod-log-line">
+    <time class="mod-log-when text-secondary small" datetime="{{ line.created_at|date:'c' }}">{{ line.created_at|date:"DATETIME_FORMAT" }}</time>
+    <p class="mb-0">
+    {% with by=line.by_shown target=line.target_shown role=line.data.role %}
+    {% if line.kind == "role.created" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> made the role <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the role <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.deleted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> deleted the role <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.granted" and role %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> gave <strong>{{ target }}</strong> the role <strong>{{ role }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.granted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> gave <strong>{{ target }}</strong> a role.{% endblocktranslate %}
+    {% elif line.kind == "role.revoked" and role %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> took the role <strong>{{ role }}</strong> from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "role.revoked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> took a role from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.two_factor_off" and line.data.via %}
+        {% blocktranslate trimmed %}Two-step sign-in was turned off for <strong>{{ target }}</strong>, from the server's command line.{% endblocktranslate %}
+    {% elif line.kind == "account.two_factor_off" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned off two-step sign-in for <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.created" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> added the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> reworded the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.moved" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> moved the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "rule.retired" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> retired the rule <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "instance.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed what the About page says.{% endblocktranslate %}
+    {% elif line.kind == "announcement.published" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> published the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "announcement.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "announcement.ended" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> ended the announcement <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "report.closed" and line.outcome_shown %}
+        {% blocktranslate trimmed with outcome=line.outcome_shown %}<strong>{{ by }}</strong> closed a report on <strong>{{ target }}</strong>: {{ outcome }}.{% endblocktranslate %}
+    {% elif line.kind == "report.closed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> closed a report on <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "report.reopened" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> reopened a report on <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "report.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed what a report on <strong>{{ target }}</strong> is about.{% endblocktranslate %}
+    {% elif line.kind == "domain.blocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> blocked <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "domain.changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the block on <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "domain.unblocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> unblocked <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "domain.purged" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
+    {% elif line.kind == "server.delivery_stopped" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> stopped deliveries to <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "server.delivery_restarted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> restarted deliveries to <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.accepted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> accepted the sign-up of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.refused" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned down the sign-up of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.dropped" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> deleted the sign-up of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.settings_changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed how people sign up.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.email_domain_blocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> refused sign-ups from the e-mail provider <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "sign_up.email_domain_unblocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> took sign-ups from the e-mail provider <strong>{{ target }}</strong> again.{% endblocktranslate %}
+    {% elif line.kind == "invite.created" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> made an invitation.{% endblocktranslate %}
+    {% elif line.kind == "invite.revoked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> withdrew an invitation made by <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.limited" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> limited <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.suspended" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> suspended <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.unblocked" and line.data.automatic %}
+        {% blocktranslate trimmed %}The end date set by the moderators came: <strong>{{ target }}</strong> is let back.{% endblocktranslate %}
+    {% elif line.kind == "account.unblocked" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> let <strong>{{ target }}</strong> back.{% endblocktranslate %}
+    {% elif line.kind == "account.warned" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> warned <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.frozen" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> froze <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.erased" and line.data.leaving %}
+        {% blocktranslate trimmed %}The account of <strong>{{ target }}</strong> was erased at their own request.{% endblocktranslate %}
+    {% elif line.kind == "account.erased" and line.data.automatic %}
+        {% blocktranslate trimmed %}The end date set by the moderators came: the account of <strong>{{ target }}</strong> was erased.{% endblocktranslate %}
+    {% elif line.kind == "account.erased" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> erased the account of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "entry.removed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed an entry of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.purged" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
+    {% elif line.kind == "post.removed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed a post of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "post.restored" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> restored a post of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "appeal.accepted" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> accepted the appeal of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "appeal.rejected" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned down the appeal of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "mention.released" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> released a held mention from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "mention.rejected" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> rejected a held mention from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "mention.filter_changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the <strong>mention filter</strong>.{% endblocktranslate %}
+    {% elif line.kind == "hashtag.hidden" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> hid the hashtag <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "hashtag.shown" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> showed the hashtag <strong>{{ target }}</strong> again.{% endblocktranslate %}
+    {% elif line.kind == "report.forwarded" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
+    {% endif %}
+    {% endwith %}
+    {% if line.server_host and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_server' line.server_host %}">{% translate "Server page" %}</a>{% endif %}
+    {% if line.account_id and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_remote_account' %}?id={{ line.account_id|urlencode }}">{% translate "Account page" %}</a>{% endif %}
+    {% if line.report_id and may_open_reports %}<a class="small ms-1" href="{% url 'moderation_report' line.report_id %}">{% blocktranslate with number=line.report_id %}Report #{{ number }}{% endblocktranslate %}</a>{% endif %}
+    </p>
+    {% if line.changes %}
+    <ul class="small text-secondary mb-0 mod-log-changes">
+        {% for change in line.changes %}<li>{{ change }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+</li>

@@ -25,7 +25,11 @@ so the strip stays off and the page says what it holds instead.
 {% endcomment %}
 <h1 class="h4 mb-1">#{{ tag }}</h1>
 <p class="text-secondary small mb-4">
-  {% translate "Posts about films and series filed under this word, from this server and the ones it has heard from." %}
+  {% if hidden %}
+    {% translate "This hashtag is not listed on this server." %}
+  {% else %}
+    {% translate "Posts about films and series filed under this word, from this server and the ones it has heard from." %}
+  {% endif %}
 </p>
 {% else %}
 {% comment %}The strip below says which of the three is being read, so the name
@@ -88,7 +92,7 @@ a button that looks pressed, because what it says is a state.
 {% endif %}
 
 <div role="feed" data-infinite-list>
-{% if not activities %}
+{% if not activities and not hidden %}
   <p class="text-secondary">
     {% if scope == 'tag' %}
       {% translate "Nothing has been filed under this word yet." %}

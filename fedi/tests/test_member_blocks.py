@@ -297,8 +297,8 @@ class BlockingAPeerTests(TestCase):
 
         self.assertFalse(FediReply.objects.filter(ap_id=f"{BOB}/notes/nested").exists())
         self.assertTrue(FediReply.objects.filter(ap_id=f"{BOB}/notes/direct").exists())
-        self.assertEqual(
-            list(FediReply.objects.readable_by(None).values_list("ap_id", flat=True)),
+        self.assertCountEqual(
+            FediReply.objects.readable_by(None).values_list("ap_id", flat=True),
             [carols.ap_id, f"{BOB}/notes/direct"],
         )
 

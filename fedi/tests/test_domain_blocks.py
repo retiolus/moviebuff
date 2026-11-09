@@ -21,11 +21,14 @@ from fedi.models import (
     FediRemoteActor,
     FediRemoteReview,
     FediReply,
+    FediReport,
     domain_blocks,
     off_the_blocked_domains,
+    refuses_reports_from,
 )
 from fedi.selectors import audiences_readable_by, posts_held
 from fedi.services.domains import LIMIT, SUSPEND, block_domain, is_suspended, unblock_domain
+from fedi.services.reports import take_report
 from fedi.tasks import asks_first
 from fedi.tests.fakes import A_SIGNATURE, resolving_publicly
 from fedi.utils import checked_addresses
@@ -479,18 +482,51 @@ class DomainBlockTests(TestCase):
             with self.subTest(typed=typed):
                 self.assertFalse(DomainBlockForm({"domain": typed, "severity": SUSPEND}).is_valid())
 
-    def test_the_admin_goes_through_the_service(self):
-        FediFollowing.objects.create(actor=self.actor, remote_actor_id=BAD)
+    def test_the_admin_shows_blocks_and_changes_none(self):
+        block_domain(domain="bad.example", severity=SUSPEND)
         admin = get_user_model().objects.create_superuser("root", password="pwd")
         self.client.force_login(admin)
 
-        with self.captureOnCommitCallbacks(execute=True):
-            self.client.post(
-                reverse("admin:fedi_fedidomainblock_add"),
-                {"domain": "https://bad.example/", "severity": SUSPEND, "reason": "spam"},
-            )
+        listed = self.client.get(reverse("admin:fedi_fedidomainblock_changelist"))
+        added = self.client.get(reverse("admin:fedi_fedidomainblock_add"))
 
-        self.assertEqual(FediDomainBlock.objects.get().domain, "bad.example")
-        self.assertFalse(FediFollowing.objects.exists())
-        with resolving_publicly():
-            self.assertEqual(checked_addresses(BAD), [])
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(added.status_code, 403)
+
+    def test_a_block_that_only_refuses_reports_keeps_nothing_else_away(self):
+        block_domain(
+            domain="bad.example", severity=FediDomainBlock.Severity.NOOP, reject_reports=True
+        )
+
+        self.assertEqual(domain_blocks(), {})
+        self.assertFalse(is_suspended(BAD))
+        self.assertTrue(refuses_reports_from("social.bad.example"))
+        self.assertFalse(refuses_reports_from("fine.example"))
+
+    def test_a_flag_from_a_server_whose_reports_are_refused_is_dropped(self):
+        block_domain(domain="bad.example", severity=LIMIT, reject_reports=True)
+        member = a_member("ruth")
+
+        take = take_report(
+            {
+                "id": "https://bad.example/flags/1",
+                "type": "Flag",
+                "object": [member.fediactor.actor_id],
+            },
+            "https://bad.example/actor",
+        )
+
+        self.assertIsNone(take)
+        self.assertFalse(FediReport.objects.exists())
+
+    def test_a_name_hidden_on_the_about_page_keeps_its_ends_and_its_dots(self):
+        block = FediDomainBlock(domain="aamsterdam.tech", severity=SUSPEND, obfuscate=True)
+
+        self.assertEqual(block.public_domain, "aams******.*ech")
+        self.assertEqual(FediDomainBlock(domain="bad.example").public_domain, "bad.example")
+
+    def test_neither_suspending_nor_limiting_needs_the_reports_refused(self):
+        form = DomainBlockForm({"domain": "bad.example", "severity": "noop"})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("severity", form.errors)

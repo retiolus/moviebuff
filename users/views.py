@@ -6,8 +6,6 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import (
     Http404,
@@ -80,15 +78,14 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
-from moviebuff.throttle import client_address, within_budget
 from moviebuff.visibility import narrowed, visible_to
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
-from .forms import DefaultVisibilityForm, ProfileForm, RegisterForm
-from .models import Appearance, UserProfile, get_or_create_profile
-from .services import ask_to_join
+from .forms import DefaultVisibilityForm, ProfileForm
+from .models import HIDDEN_RESTRICTIONS, Appearance, UserProfile, get_or_create_profile
+from .views_two_factor import security_panel
 
 
 def home(request):
@@ -163,7 +160,7 @@ def search_profiles(request, query=None):
 
     # --- Local profiles ----------------------------------------------------
     if host is None or host.lower() == (local_domain or "").lower():
-        qs = User.objects.all()
+        qs = User.objects.exclude(userprofile__restriction__in=HIDDEN_RESTRICTIONS)
         if username:
             qs = qs.filter(username__icontains=username)
         for user in qs:
@@ -313,6 +310,9 @@ def search_profiles(request, query=None):
             actor_id = None
         except Http404:
             actor_id = None
+        # Found, but out of reach here: not kept, and not offered.
+        if actor_id and is_suspended(actor_id):
+            actor_id = None
         if actor_id:
             discovered_host = urlparse(actor_id).hostname or host
             FediRemoteActor.objects.update_or_create(
@@ -341,52 +341,6 @@ def search_profiles(request, query=None):
         "users/profile_search_results.html",
         {"results": results, "query": query, "unreachable": unreachable},
     )
-
-
-# Sign-ups one address may send in an hour: a household signing up together, and
-# far short of a script reserving every name worth having.
-SIGN_UPS_PER_HOUR = 5
-
-
-def register(request):
-    """Make an account, ask a moderator for one, or say that nobody can, per the server's mode."""
-    mode = settings.REGISTRATION_MODE
-    if mode == "closed":
-        return render(request, "users/register.html", {"closed": True})
-    approval = mode == "approval"
-    form = RegisterForm(request.POST or None, asks_why=approval)
-    if request.method == "POST" and form.is_valid():
-        if not within_budget(
-            "users:sign-up", client_address(request), SIGN_UPS_PER_HOUR, window=3600
-        ):
-            messages.error(
-                request, _("That is a lot of sign-ups from one place in an hour. Try again later.")
-            )
-            context = {"form": form, "approval": approval}
-            return render(request, "users/register.html", context, status=429)
-        if not approval:
-            form.save()
-            return redirect("login")
-        try:
-            with transaction.atomic():
-                ask_to_join(
-                    username=form.cleaned_data["username"],
-                    email=form.cleaned_data["email"],
-                    raw_password=form.cleaned_data["password1"],
-                    note=form.cleaned_data["note"],
-                )
-        except (ValidationError, IntegrityError) as err:
-            # Asked for by another request between the form's check and this one.
-            if isinstance(err, ValidationError) and "username" not in err.message_dict:
-                raise
-            form.add_error("username", User._meta.get_field("username").error_messages["unique"])
-            return render(request, "users/register.html", {"form": form, "approval": approval})
-        messages.success(
-            request,
-            _("Thank you. You can sign in as soon as a moderator accepts your account."),
-        )
-        return redirect("login")
-    return render(request, "users/register.html", {"form": form, "approval": approval})
 
 
 @login_required
@@ -569,6 +523,8 @@ def user_profile(request, username):
     if tab not in PROFILE_TABS:
         tab = "activity"
     is_owner = request.user.is_authenticated and request.user == user
+    if not is_owner and get_or_create_profile(user).restriction in HIDDEN_RESTRICTIONS:
+        raise Http404
     controls = account_controls(request.user, getattr(actor, "actor_id", ""))
     if (tab in OWNER_TABS and not is_owner) or controls["apart"]:
         tab = "activity"
@@ -779,6 +735,7 @@ SETTINGS_TABS = (
     "connections",
     "privacy",
     "blocks",
+    "security",
 )
 
 
@@ -1003,6 +960,8 @@ def settings_view(request):
         from fedi.views_blocks import panel
 
         context.update(panel(request.user))
+    elif tab == "security":
+        context.update(security_panel(request.user))
     return render(request, "users/settings.html", context)
 
 

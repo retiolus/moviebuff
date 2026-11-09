@@ -32,6 +32,7 @@ from django.urls import Resolver404, resolve, reverse
 
 from fedi.audience import OPEN_VISIBILITIES, Visibility, addressed_as
 from fedi.models import FediActivity
+from fedi.services.domains import published_as
 from fedi.services.tv import WIRE_STATES
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, normalize_ap_id
 
@@ -73,6 +74,7 @@ def publish_removal(user, *, item_url: str, wire_state: str, visibility: str):
     actor = getattr(user, "fediactor", None)
     if not actor or not item_url or not wire_state or visibility == Visibility.DIRECT:
         return None
+    visibility = published_as(actor, visibility)
     payload = remove_payload(actor, item_url=item_url, wire_state=wire_state, visibility=visibility)
     activity = FediActivity.objects.create(
         actor=actor,

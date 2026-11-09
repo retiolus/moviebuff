@@ -5,11 +5,27 @@ from django.templatetags.static import static
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
+from moderation.views import report_form, standing
 from moviebuff import plugin_release
 from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
 
 urlpatterns = [
+    # The admin's own sign-in asks for a password and nothing more, so it would
+    # be a way around the second step; it sends to the site's sign-in instead,
+    # carrying where to come back to.
+    path(
+        "admin/login/",
+        RedirectView.as_view(pattern_name="login", query_string=True),
+        name="admin_login_elsewhere",
+    ),
+    # Its password change asks for the old password alone, which is how a
+    # borrowed session would shut out the owner whatever the second step says.
+    path(
+        "admin/password_change/",
+        RedirectView.as_view(pattern_name="password_change"),
+        name="admin_password_change_elsewhere",
+    ),
     path("admin/", admin.site.urls),
     # One search across the whole catalogue — movies and series together, and
     # people behind the @ prefix. The movie- and show-only addresses that came
@@ -40,6 +56,21 @@ urlpatterns = [
     # typed into another machine and then left there for years: the shorter it
     # is, the fewer ways it is mistyped, and it must never move again.
     path("connections/", include("connections.urls")),
+    # Beside /admin/ rather than inside it: Django's admin is the operator's tool
+    # for this server's tables, this is the staff's for its people and peers.
+    path("moderation/", include("moderation.urls")),
+    # What anybody reads about this server, written by its staff from /moderation/.
+    path("about/", include("moderation.urls_public")),
+    # A member's report, where the account and post menus have always sent it.
+    path("accounts/report", report_form.report, name="report_account"),
+    # What the moderators decided about the member, and how far they keep them back:
+    # the one page a suspended member can open.
+    path("accounts/standing/", standing.account_standing, name="account_standing"),
+    path(
+        "accounts/standing/appeal/<int:decision_id>/",
+        standing.account_appeal,
+        name="account_appeal",
+    ),
     # The plugin's own repository, which is the address a Jellyfin administrator
     # adds once. Two files and no more: the manifest a server reads, and the
     # archive it names.
