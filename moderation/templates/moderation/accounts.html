@@ -1,8 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The accounts of other servers this one knows, with those it keeps away.
-Accounts of this server join this list later.{% endcomment %}
+{% comment %}The accounts of other servers this one knows, with those it keeps away.{% endcomment %}
 
 {% block page_title %}{% translate "Accounts" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
@@ -10,8 +9,10 @@ Accounts of this server join this list later.{% endcomment %}
 {% block content %}
 {% include 'moderation/components/sections.html' %}
 <div id="tab-panel">
+{% include 'moderation/components/accounts_scope.html' %}
 <h2 class="h5 mb-3">{% translate "Accounts of other servers" %}</h2>
 <form class="row g-2 align-items-end mb-3" method="get" action="{% url 'moderation_accounts' %}">
+  <input type="hidden" name="scope" value="remote">
   <div class="col-6 col-md-3">
     <label class="form-label" for="accounts-state">{% translate "Which" %}</label>
     <select class="form-select" id="accounts-state" name="state">

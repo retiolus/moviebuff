@@ -90,6 +90,8 @@ def _changes(line: ModerationAction) -> list[str]:
         ModerationAction.Kind.ACCOUNT_SUSPENDED,
     ):
         said.extend(_account_block_changes(data))
+    elif line.kind == ModerationAction.Kind.ENTRY_REMOVED and data.get("entry"):
+        said.append(_("Removed: %(what)s") % {"what": data["entry"].get("title", "")})
     elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":
         said.append(_("Its maker may no longer invite"))
     elif line.kind == ModerationAction.Kind.SIGN_UP_SETTINGS_CHANGED:
@@ -201,7 +203,7 @@ def shown(line: ModerationAction) -> ModerationAction:
     line.by_shown = f"@{line.by_label}" if line.by_label else nobody
     if not line.target_label:
         line.target_shown = nobody
-    elif line.kind in ABOUT_A_MEMBER:
+    elif line.kind in ABOUT_A_MEMBER or line.target_ref.startswith("user:"):
         line.target_shown = f"@{line.target_label}"
     else:
         line.target_shown = line.target_label

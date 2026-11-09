@@ -290,6 +290,9 @@ def posts_held(
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    # Nobody reaches a suspended member, whatever of theirs a peer's post points at.
+    if suspended := blocked_accounts(SUSPEND):
+        ours = ours.exclude(actor__actor_id__in=suspended)
     for row in ours.order_by("created_at").values(
         "object_id",
         "payload",
@@ -580,13 +583,26 @@ def follow_counts(actor, *, include_pending: bool = False) -> dict:
     states = [FediFollowing.ACCEPTED]
     if include_pending:
         states.append(FediFollowing.PENDING)
+    following, followers = _without_the_suspended(actor)
     return {
-        FOLLOWING: actor.following.filter(state__in=states).count(),
-        FOLLOWERS: actor.followers.filter(state=FediFollower.ACCEPTED).count(),
-        REQUESTS: (
-            actor.followers.filter(state=FediFollower.PENDING).count() if include_pending else 0
-        ),
+        FOLLOWING: following.filter(state__in=states).count(),
+        FOLLOWERS: followers.filter(state=FediFollower.ACCEPTED).count(),
+        REQUESTS: followers.filter(state=FediFollower.PENDING).count() if include_pending else 0,
     }
+
+
+def _without_the_suspended(actor) -> tuple[QuerySet, QuerySet]:
+    """Return whom ``actor`` follows and who follows them, suspended accounts left out.
+
+    A follow is kept through the weeks before a suspended account goes, and no
+    page names the account meanwhile, the member's own included: there is
+    nothing of it left to open.
+    """
+    suspended = blocked_accounts(SUSPEND)
+    return (
+        actor.following.exclude(remote_actor_id__in=suspended),
+        actor.followers.exclude(remote_actor_id__in=suspended),
+    )
 
 
 def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict]:
@@ -599,19 +615,16 @@ def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict
     """
     if actor is None:
         return []
+    following, followers = _without_the_suspended(actor)
     if kind == FOLLOWING:
         states = [FediFollowing.ACCEPTED]
         if include_pending:
             states.append(FediFollowing.PENDING)
-        rows = list(actor.following.filter(state__in=states))
+        rows = list(following.filter(state__in=states))
     elif kind == REQUESTS:
-        rows = list(
-            actor.followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk")
-        )
+        rows = list(followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk"))
     else:
-        rows = list(
-            actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk")
-        )
+        rows = list(followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk"))
     return _describe(rows)
 
 

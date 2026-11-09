@@ -31,6 +31,7 @@ from .models import (
     CONFIRM_WITHIN,
     REFUSAL_SHOWN_FOR,
     SIGN_UP_KEPT_FOR,
+    AccountOrigin,
     Invite,
     RegistrationMode,
     SignUpRequest,
@@ -40,6 +41,7 @@ from .selectors_sign_ups import (
     blocked_email_domain,
     link_hash,
     live_sign_ups,
+    maker_may_invite,
     registration_mode,
 )
 
@@ -70,6 +72,7 @@ def ask_to_join(
     language: str = "",
     needs_approval: bool = True,
     invite: Invite | None = None,
+    client_ip: str = "",
     may_send=lambda: True,
 ) -> SignUpRequest:
     """Keep a sign-up, and send its applicant the link that confirms their address.
@@ -79,13 +82,14 @@ def ask_to_join(
     request is sure to be kept: when it says no, the request waits for its
     address all the same, and its applicant has the link sent later. An
     invitation spends one of its uses here, held while it does so that two
-    sign-ups cannot share its last.
+    sign-ups cannot share its last. ``client_ip`` is the address the request came
+    from, carried to the account's origin (:func:`accept`) and shown nowhere.
     """
     with transaction.atomic():
         _hold_the_name(username)
         if invite is not None:
             invite = Invite.objects.select_for_update().get(pk=invite.pk)
-            if not invite.usable() or not invite.created_by.is_active:
+            if not invite.usable() or not maker_may_invite(invite):
                 raise InviteSpent(invite.pk)
             Invite.objects.filter(pk=invite.pk).update(uses=F("uses") + 1)
         asked = SignUpRequest(
@@ -97,6 +101,7 @@ def ask_to_join(
             language=language,
             needs_approval=needs_approval and invite is None,
             invite=invite,
+            client_ip=client_ip[:45],
         )
         token = _new_link(asked) if mail.can_send() else ""
         asked.full_clean()
@@ -213,7 +218,7 @@ def _still_let_through(asked: SignUpRequest) -> bool:
     if blocked_email_domain(asked.email):
         return False
     if asked.invite_id:
-        return asked.invite.revoked_at is None and asked.invite.created_by.is_active
+        return asked.invite.revoked_at is None and maker_may_invite(asked.invite)
     return registration_mode() == RegistrationMode.OPEN
 
 
@@ -258,6 +263,9 @@ def accept(asked: SignUpRequest) -> AbstractBaseUser | None:
         profile.terms_accepted_at = fresh.terms_accepted_at
         profile.invited_by = inviter
         profile.save(update_fields=["terms_accepted_at", "invited_by"])
+    # Only a sign-up leaves an origin: an account made in Django's admin or by
+    # createsuperuser has none, which is why that is not how members are made.
+    AccountOrigin.objects.create(user_id=member.pk, username=member.username, ip=fresh.client_ip)
     fresh.delete()
     log_evt("sign_up.accepted", username=member.username)
     return member

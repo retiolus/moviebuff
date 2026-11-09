@@ -1,0 +1,18 @@
+{% load i18n %}
+{% comment %}One decision about a member: what it was, when, why, which rules it cites and what
+it took away. Takes `decision` (with `entry_label` set by the view), `unread` (the
+ids the member has not read) and `staff` for the moderators' page, which also names
+who decided.{% endcomment %}
+<article class="mod-snapshot" id="decision-{{ decision.pk }}">
+  <p class="mb-1">
+    <span class="fw-semibold">{{ decision.get_kind_display }}</span>
+    {% if decision.pk in unread %}<span class="badge text-bg-primary">{% translate "New" %}</span>{% endif %}
+    <span class="small text-secondary">· <time datetime="{{ decision.created_at|date:'c' }}">{{ decision.created_at|date:"DATETIME_FORMAT" }}</time>{% if staff and decision.by_label %} · @{{ decision.by_label }}{% endif %}</span>
+  </p>
+  {% if decision.kind == "suspend" and decision.ends_at %}<p class="small mb-1">{% blocktranslate with when=decision.ends_at|date:"DATE_FORMAT" %}The account is erased on {{ when }}, unless the suspension is lifted before.{% endblocktranslate %}</p>
+  {% elif decision.ends_at %}<p class="small mb-1">{% blocktranslate with when=decision.ends_at|date:"DATE_FORMAT" %}Until {{ when }}.{% endblocktranslate %}</p>{% endif %}
+  {% if decision.entry %}<p class="small mb-1">{{ decision.entry_label }}: {% if decision.entry.url and staff %}<a href="{{ decision.entry.url }}">{{ decision.entry.title }}</a>{% else %}{{ decision.entry.title }}{% endif %}</p>{% endif %}
+  {% if decision.reason %}<blockquote class="mod-report-quote mb-1">{{ decision.reason|linebreaksbr }}</blockquote>{% endif %}
+  {% if decision.rules %}<ul class="small mb-1">{% for rule in decision.rules %}<li>{{ rule.text }}</li>{% endfor %}</ul>{% endif %}
+  {% if staff and decision.report_id %}<p class="small mb-0">{% blocktranslate with number=decision.report_id %}From report #{{ number }}{% endblocktranslate %}</p>{% endif %}
+</article>

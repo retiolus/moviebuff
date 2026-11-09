@@ -19,6 +19,7 @@ from .models import (
     SignUpRequest,
     SignUpSettings,
 )
+from .selectors_restrictions import is_held_back
 
 
 def sign_up_settings() -> SignUpSettings:
@@ -86,9 +87,20 @@ def usable_invite(code: str) -> Invite | None:
     if not code or len(code) > Invite._meta.get_field("code").max_length:
         return None
     invite = Invite.objects.select_related("created_by").filter(code=code).first()
-    if invite is None or not invite.usable() or not invite.created_by.is_active:
+    if invite is None or not invite.usable() or not maker_may_invite(invite):
         return None
     return invite
+
+
+def maker_may_invite(invite: Invite) -> bool:
+    """Whether the member who made ``invite`` can still vouch for the accounts it makes.
+
+    A member who is gone, or held back by the moderators, vouches for nobody: an
+    invitation skips the approval queue, which a member kept back for abuse
+    must not use to make fresh accounts.
+    """
+    maker = invite.created_by
+    return maker.is_active and not is_held_back(maker.pk)
 
 
 def live_sign_ups(now=None) -> QuerySet[SignUpRequest]:

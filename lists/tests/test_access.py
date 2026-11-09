@@ -2,6 +2,7 @@
 
 from django.contrib.auth.models import AnonymousUser, User
 from django.test import TestCase
+from django.urls import reverse
 
 from fedi.models import FediFollowing
 from fedi.services.blocks import block, unblock
@@ -17,6 +18,7 @@ from lists.selectors import (
     lists_shared_with,
 )
 from lists.services import ListError, member_share
+from users.models import Restriction
 
 
 def member(username):
@@ -139,3 +141,21 @@ class ListAccessTests(TestCase):
         self.assertIn("handle", form.errors)
         with self.assertRaises(ListError):
             member_share(lst=private, user=self.stranger, role=Role.VIEWER)
+
+    def test_a_suspended_owner_s_lists_are_read_and_edited_by_nobody_else(self):
+        self.owner.userprofile.restriction = Restriction.SUSPENDED
+        self.owner.userprofile.save(update_fields=["restriction"])
+        public = List.objects.select_related("owner__userprofile").get(
+            pk=self.lists[Visibility.PUBLIC].pk
+        )
+
+        for user in (self.follower, self.viewer, self.editor, AnonymousUser()):
+            with self.subTest(user=str(user)):
+                self.assertFalse(can_view(public, user))
+                self.assertFalse(lists_on_profile(self.owner, user).exists())
+        self.assertFalse(can_edit(public, self.editor))
+        self.assertFalse(lists_shared_with(self.viewer).exists())
+        self.assertFalse(lists_editable_by(self.editor).exists())
+        self.assertEqual(self.client.get(reverse("list_detail", args=[public.pk])).status_code, 404)
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(reverse("list_detail", args=[public.pk])).status_code, 404)

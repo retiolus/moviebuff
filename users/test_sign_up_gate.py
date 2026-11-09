@@ -17,12 +17,14 @@ from users.models import (
     REFUSAL_SHOWN_FOR,
     EmailDomainBlock,
     Invite,
+    Restriction,
     SignUpRequest,
     SignUpSettings,
 )
 from users.selectors_sign_ups import (
     blocked_email_domain,
     registration_mode,
+    usable_invite,
     waiting_for_moderators,
 )
 from users.services import (
@@ -34,6 +36,7 @@ from users.services import (
     expire_sign_ups,
     refuse,
 )
+from users.services_restrictions import restrict
 from users.views_sign_up import LINKS_PER_HOUR, LINKS_TO_AN_ADDRESS_PER_HOUR, PENDING
 
 A_PASSPHRASE = "a long enough passphrase"
@@ -318,6 +321,41 @@ class InvitationTests(TestCase):
                 self.assertNotContains(page, 'name="password1"')
         self.assertFalse(SignUpRequest.objects.exists())
         self.assertFalse(get_user_model().objects.exclude(username="inviter").exists())
+
+    @override_settings(REGISTRATION_MODE="closed")
+    def test_the_invitation_of_a_frozen_or_suspended_member_opens_nothing(self):
+        for restriction in (Restriction.FROZEN, Restriction.SUSPENDED):
+            with self.subTest(restriction=restriction):
+                maker = get_user_model().objects.create_user(f"maker-{restriction}", password="pwd")
+                invite = an_invite(maker, code=f"c-{restriction}")
+                restrict(maker, restriction=restriction)
+
+                page = self.client.get(reverse("register"), {"invite": invite.code})
+                with self.assertRaises(InviteSpent):
+                    ask_to_join(
+                        username="bob", email="b@example.org", raw_password="pw", invite=invite
+                    )
+
+                self.assertContains(page, "can no longer be used")
+
+    @override_settings(REGISTRATION_MODE="closed")
+    def test_a_limited_member_s_invitation_still_works(self):
+        invite = an_invite()
+        restrict(invite.created_by, restriction=Restriction.LIMITED)
+
+        self.assertEqual(usable_invite(invite.code), invite)
+
+    @MAILS
+    def test_an_inviter_held_back_before_the_address_is_confirmed_leaves_it_to_moderators(self):
+        invite = an_invite()
+        with self.captureOnCommitCallbacks(execute=True):
+            ask_to_join(username="bob", email="b@example.org", raw_password="pw", invite=invite)
+        restrict(invite.created_by, restriction=Restriction.SUSPENDED)
+
+        self.client.post(the_link())
+
+        self.assertFalse(get_user_model().objects.filter(username="bob").exists())
+        self.assertEqual(waiting_for_moderators().get().username, "bob")
 
     def test_two_sign_ups_cannot_share_an_invitation_s_last_use(self):
         invite = an_invite(max_uses=1)

@@ -11,7 +11,7 @@ from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, QuerySet
 from django.urls import Resolver404, resolve, reverse
 from django.utils.text import normalize_newlines
 
-from fedi.models import FediFollowing, out_of_sight
+from fedi.models import FediFollowing, is_suspended_member, out_of_sight
 from fedi.services.blocks import kept_apart
 from fedi.services.list_notes import ListedWork, ListHeader
 from fedi.utils import absolute_url
@@ -20,6 +20,8 @@ from moviebuff.visibility import follows
 from movies.models import Movie
 from tv.models import TvShow
 from tv.selectors import episode_totals
+from users.models import Restriction
+from users.selectors_restrictions import held_back_q
 
 from .models import (
     DESCRIPTION_MAX_LENGTH,
@@ -32,6 +34,10 @@ from .models import (
 )
 
 OWNER = "owner"
+
+# A suspended member is reached by nobody, through their lists as through their
+# profile: neither those who were shared one nor anyone else.
+SUSPENDED_OWNER = Q(owner__userprofile__restriction=Restriction.SUSPENDED)
 
 # How many posters a row of lists draws.
 PREVIEW_SIZE = 6
@@ -47,14 +53,15 @@ def role_of(lst: List, user) -> str | None:
     """Return ``"owner"``, ``"editor"``, ``"viewer"`` or ``None`` for ``user`` on ``lst``.
 
     A place given before a block between the two is not one any more, whoever
-    blocked whom; lifting the block gives it back.
+    blocked whom; lifting the block gives it back. Nor is one on the list of a
+    suspended owner.
     """
     if not user.is_authenticated:
         return None
     if lst.owner_id == user.pk:
         return OWNER
     member = _member(lst, user)
-    if member is None or blocked_between(user, lst.owner):
+    if member is None or blocked_between(user, lst.owner) or is_suspended_member(lst.owner):
         return None
     return member.role
 
@@ -84,7 +91,7 @@ def blocked_between(user, other) -> bool:
 
 def _given_a_place(user) -> Q:
     """The lists ``user`` is a member of, from an owner no block stands between them and."""
-    given = Q(members__user=user)
+    given = Q(members__user=user) & ~SUSPENDED_OWNER
     actor = getattr(user, "fediactor", None)
     if actor is None:
         return given
@@ -97,10 +104,13 @@ def can_view(lst: List, user) -> bool:
     Anyone reads an open list. A list for followers is read by the accounts that
     follow its owner, and a private one by nobody but its owner — and, for both,
     by whoever the owner shared it with, whatever they follow. None of them by
-    a member a block stands between them and the owner.
+    a member a block stands between them and the owner, and none of a suspended
+    owner's by anybody else.
     """
     if role_of(lst, user):
         return True
+    if is_suspended_member(lst.owner):
+        return False
     if user.is_authenticated and blocked_between(user, lst.owner):
         return False
     if lst.visibility in OPEN_VISIBILITIES:
@@ -122,7 +132,7 @@ def _readable_by(viewer) -> Q:
     """What a queryset of lists keeps for ``viewer`` — :func:`can_view` in SQL."""
     readable = Q(visibility__in=OPEN_VISIBILITIES)
     if not viewer.is_authenticated:
-        return readable
+        return readable & ~SUSPENDED_OWNER
     readable |= _given_a_place(viewer)
     actor = getattr(viewer, "fediactor", None)
     if actor is not None:
@@ -133,7 +143,7 @@ def _readable_by(viewer) -> Q:
         )
         readable |= Q(Exists(followed), visibility=Visibility.FOLLOWERS)
         readable &= ~out_of_sight(actor, "owner__fediactor__actor_id", muted_too=False)
-    return readable | Q(owner=viewer)
+    return (readable & ~SUSPENDED_OWNER) | Q(owner=viewer)
 
 
 def _preview_entries() -> Prefetch:
@@ -283,7 +293,8 @@ def lists_due(*, now: datetime, quiet: timedelta, limit: int | None = None) -> l
     """Return the ids of the lists whose post is behind them and that have been still for ``quiet``.
 
     Oldest change first, so a sweep cut at ``limit`` leaves the newest for the next one.
-    Only an active owner with an identity publishes; the others are left until they can.
+    Only an active owner with an identity publishes, and not one the moderators
+    froze or suspended; the others are left until they can.
     """
     due = (
         List.objects.filter(
@@ -291,6 +302,7 @@ def lists_due(*, now: datetime, quiet: timedelta, limit: int | None = None) -> l
             owner__fediactor__isnull=False,
             updated_at__lte=now - quiet,
         )
+        .exclude(held_back_q("owner__userprofile__"))
         .filter(Q(note_updated_at__isnull=True) | Q(updated_at__gt=F("note_updated_at")))
         .order_by("updated_at", "pk")
         .values_list("pk", flat=True)

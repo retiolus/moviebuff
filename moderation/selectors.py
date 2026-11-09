@@ -66,7 +66,9 @@ def waiting_for(user) -> list[dict]:
 LOG_GROUPS = {
     "roles": [kind for kind in ModerationAction.Kind.values if kind.startswith("role.")],
     "accounts": [
-        kind for kind in ModerationAction.Kind.values if kind.startswith(("account.", "post."))
+        kind
+        for kind in ModerationAction.Kind.values
+        if kind.startswith(("account.", "post.", "entry."))
     ],
     "reports": [kind for kind in ModerationAction.Kind.values if kind.startswith("report.")],
     "sign_ups": [
@@ -298,9 +300,12 @@ def snapshots_as_drawn(report: FediReport) -> list[FediReportedPost]:
 
 # What a moderator does about an account from a report's page, and says so in the line's data.
 ACTIONS_FROM_A_REPORT = (
+    ModerationAction.Kind.ACCOUNT_WARNED,
     ModerationAction.Kind.ACCOUNT_LIMITED,
+    ModerationAction.Kind.ACCOUNT_FROZEN,
     ModerationAction.Kind.ACCOUNT_SUSPENDED,
     ModerationAction.Kind.POST_REMOVED,
+    ModerationAction.Kind.ENTRY_REMOVED,
 )
 
 

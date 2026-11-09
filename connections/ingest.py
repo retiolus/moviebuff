@@ -50,6 +50,7 @@ from connectors.plugin_payload import (
     SEASON_ITEM,
 )
 from connectors.plugin_payload import read as read_payload
+from users.selectors_restrictions import is_held_back
 
 from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
 from .links import what_was_said, written_for
@@ -219,6 +220,15 @@ def process(event: InboxEvent) -> InboxEvent:
             _("This was not a media server webhook: nothing in it said what had happened."),
         )
     summary = _about(watch)
+    if is_held_back(event.connection.user_id):
+        # The hook has answered and stored the event; what a viewing writes is the
+        # member acting, which a frozen or suspended account may not do.
+        return _settle(
+            event,
+            InboxEvent.IGNORED,
+            summary,
+            _("Your account is held back by the moderators, so this was not written."),
+        )
     refused = _pair(event.connection, watch)
     if refused:
         return _settle(event, InboxEvent.IGNORED, summary, refused)

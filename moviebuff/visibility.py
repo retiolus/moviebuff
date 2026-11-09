@@ -27,6 +27,7 @@ from django.utils.translation import pgettext_lazy
 from fedi.audience import OPEN_VISIBILITIES, WIDEST_FIRST, Visibility, addressed
 from fedi.models import FediActivity, FediActor, FediFollower, FediFollowing
 from fedi.services.blocks import kept_apart
+from fedi.services.domains import is_suspended
 from fedi.utils import actor_spellings, same_actor
 from fedi.utils_actor import actor_of
 
@@ -106,12 +107,15 @@ def may_read_ours(viewer: AbstractBaseUser | AnonymousUser | None, activity: Fed
     The rule of :func:`visible_to`, plus the accounts a post names: an answer
     for the accounts it speaks to is theirs to read as well as its author's. A
     member a block stands between them and its author reads none of it, open
-    or not, as with a peer's (:func:`fedi.selectors.may_read_post`).
+    or not, as with a peer's (:func:`fedi.selectors.may_read_post`); nor does
+    anybody but its author, while the moderators suspend them.
     """
     owner = getattr(activity.actor, "user", None)
     signed_in = viewer is not None and viewer.is_authenticated
     if signed_in and owner is not None and viewer.pk == owner.pk:
         return True
+    if is_suspended(activity.actor.actor_id):
+        return False
     if signed_in and kept_apart(actor_of(viewer), activity.actor.actor_id):
         return False
     if activity.visibility in OPEN_VISIBILITIES:

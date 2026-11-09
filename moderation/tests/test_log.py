@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from moderation.models import Capability, ModerationAction
+from moderation.models import AccountDecision, Capability, DecisionKind, ModerationAction
 from moderation.services.log import anonymise_old_actions, record
 from moderation.services.roles import role_create, role_grant
 
@@ -185,6 +185,38 @@ class RetentionTests(TestCase):
         self.assertEqual(self.old.kind, ModerationAction.Kind.ROLE_GRANTED)
         self.recent.refresh_from_db()
         self.assertEqual(self.recent.target_label, "dave")
+
+    def test_old_decisions_keep_what_and_when_and_forget_the_rest(self):
+        member = a_member("carol")
+        old = AccountDecision.objects.create(
+            member=member,
+            username="carol",
+            kind=DecisionKind.SUSPEND,
+            reason="Spam.",
+            rules=[{"id": 1, "text": "Be kind"}],
+            entry={"kind": "film", "title": "Dune"},
+            by=self.boss,
+            by_label="boss",
+            ends_at=timezone.now(),
+        )
+        AccountDecision.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=3 * 365 + 1)
+        )
+        recent = AccountDecision.objects.create(
+            member=member, username="carol", kind=DecisionKind.WARN, reason="Careful."
+        )
+
+        anonymise_old_actions()
+
+        old.refresh_from_db()
+        self.assertEqual(
+            (old.member, old.username, old.by, old.by_label, old.reason, old.rules, old.entry),
+            (None, "", None, "", "", [], {}),
+        )
+        self.assertEqual((old.kind, old.ends_at is not None), (DecisionKind.SUSPEND, True))
+        recent.refresh_from_db()
+        self.assertEqual((recent.member, recent.reason), (member, "Careful."))
+        self.assertEqual(anonymise_old_actions(), 0)
 
     def test_a_line_already_stripped_is_not_counted_again(self):
         anonymise_old_actions()

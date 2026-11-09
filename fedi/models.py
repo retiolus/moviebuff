@@ -300,6 +300,11 @@ class FediActivity(models.Model):
     # The hashtags the note declares, which is what ``/tags/<word>`` reads.
     # See ``fedi.services.notes.filed_under`` for the spelling.
     hashtags = models.CharField(max_length=HASHTAGS_MAX, blank=True, default="", db_default="")
+    # Addressed narrower than the entry it carries only because its author was
+    # limited when it was written. An edit after the limit is lifted keeps it at
+    # its address, as an edit under the limit does; nothing records otherwise
+    # which of the two, the limit or the member, chose the narrower audience.
+    narrowed_by_limit = models.BooleanField(default=False, db_default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -1545,8 +1550,41 @@ def account_blocks() -> dict[str, str]:
     known = cache.get(ACCOUNT_BLOCKS_KEY)
     if known is None:
         known = dict(FediAccountBlock.objects.values_list("actor_id", "severity"))
+        known.update(_members_kept_back())
         cache.set(ACCOUNT_BLOCKS_KEY, known, DOMAIN_BLOCKS_TTL)
     return known
+
+
+# A member of this server limited or suspended by its moderators is kept as an
+# account of another server would be (``users.models.Restriction``); a frozen one
+# still reads and is read.
+_KEPT_AS = {
+    "limited": FediAccountBlock.Severity.LIMIT,
+    "suspended": FediAccountBlock.Severity.SUSPEND,
+}
+
+
+def _members_kept_back() -> dict[str, str]:
+    # A limit whose time has passed no longer holds, though the hourly sweep has
+    # not lifted it yet (``users.selectors_restrictions.restriction_in_force``);
+    # the cache keeps it at most one more span. A suspension holds whatever the date.
+    in_force = models.Q(user__userprofile__restriction="suspended") | (
+        models.Q(user__userprofile__restriction="limited")
+        & (
+            models.Q(user__userprofile__restriction_ends_at__isnull=True)
+            | models.Q(user__userprofile__restriction_ends_at__gt=timezone.now())
+        )
+    )
+    rows = FediActor.objects.filter(in_force).values_list(
+        "actor_id", "user__userprofile__restriction"
+    )
+    return {actor_id.rstrip("/"): _KEPT_AS[restriction] for actor_id, restriction in rows}
+
+
+def is_suspended_member(user) -> bool:
+    """Whether ``user``, a member of this server, is suspended by its moderators."""
+    profile = getattr(user, "userprofile", None)
+    return getattr(profile, "restriction", "") == "suspended"
 
 
 def forget_account_blocks() -> None:
@@ -1636,7 +1674,8 @@ def _spellings(domain: str) -> set[str]:
 
 
 # The column that names the server of the account at each address a page is
-# narrowed by. ``None`` for an account of this server, which no block reaches.
+# narrowed by. ``None`` for an account of this server, which no domain block
+# reaches: only its own limit or suspension does.
 SERVER_OF_ACCOUNT = {
     "remote_actor__id": "remote_actor__server",
     "booster__id": "booster__server",
@@ -1659,33 +1698,34 @@ def off_the_blocked_domains(actor: FediActor | None, field: str, *, widely: bool
     Anything on a suspended domain, or by a suspended account; on a limited
     domain, or by a limited account, anything by an account ``actor`` does not
     follow, or everything when the page is a feed of strangers (``widely``).
-    ``None`` when nothing is blocked, so a page pays nothing for lists that are
-    empty. ``field`` is one of :data:`SERVER_OF_ACCOUNT`, which says where the
-    server's name is kept.
+    A member of this server is kept the same way by their own limit or
+    suspension, never by a domain's. ``None`` when nothing is blocked, so a page
+    pays nothing for lists that are empty. ``field`` is one of
+    :data:`SERVER_OF_ACCOUNT`, which says where the server's name is kept.
     """
     if field not in SERVER_OF_ACCOUNT:
         raise ValueError(f"No column names the server of {field!r}: add it to SERVER_OF_ACCOUNT.")
     server = SERVER_OF_ACCOUNT[field]
-    if not server:
-        return None
     suspend, limit = FediDomainBlock.Severity.SUSPEND, FediDomainBlock.Severity.LIMIT
-    kept = kept_servers()
+    kept = kept_servers() if server else {}
     servers_gone = [name for name, severity in kept.items() if severity == suspend]
     servers_far = [name for name, severity in kept.items() if severity == limit]
     accounts_gone = blocked_accounts(suspend)
     accounts_far = blocked_accounts(limit)
     if not (servers_gone or servers_far or accounts_gone or accounts_far):
         return None
-    matched = models.Q(**{f"{server}__in": servers_gone}) | models.Q(
-        **{f"{field}__in": accounts_gone}
-    )
+    matched = models.Q(**{f"{field}__in": accounts_gone})
+    far = models.Q(**{f"{field}__in": accounts_far})
+    if server:
+        matched |= models.Q(**{f"{server}__in": servers_gone})
+        far |= models.Q(**{f"{server}__in": servers_far})
     if servers_far or accounts_far:
-        far = models.Q(**{f"{server}__in": servers_far}) | models.Q(
-            **{f"{field}__in": accounts_far}
-        )
         if actor is not None and not widely:
             followed = actor.following.filter(state=FediFollowing.ACCEPTED)
             far &= ~models.Q(**{f"{field}__in": followed.values("remote_actor_id")})
+        if actor is not None:
+            # A limited member of ours still reads what they wrote themselves.
+            far &= ~models.Q(**{field: actor.actor_id})
         matched |= far
     return matched
 

@@ -1,0 +1,21 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=decision.username server=server %}Hello {{ name }},{% endblocktranslate %}
+
+{% if kind == "warn" %}{% blocktranslate with server=server %}The moderators of {{ server }} are warning you. Nothing is restricted on your account.{% endblocktranslate %}
+{% elif kind == "limit" %}{% translate "Your account is limited: what you post stays off the feeds of people who do not follow you, here and on other servers." %}
+{% elif kind == "freeze" %}{% translate "Your account is frozen: you can read, but you cannot post, reply or send anything." %}
+{% elif kind == "suspend" %}{% blocktranslate with when=decision.ends_at|date:"DATE_FORMAT" %}Your account is suspended: you can only read why, and nobody can reach you. It will be erased on {{ when }} unless the moderators lift the suspension before.{% endblocktranslate %}
+{% elif kind == "lift" %}{% translate "Your account is no longer restricted." %}
+{% else %}{% blocktranslate with what=entry_label title=entry.title %}The moderators removed something you posted: {{ what }}, {{ title }}.{% endblocktranslate %}
+{% endif %}{% if decision.ends_at and kind != "suspend" %}{% blocktranslate with when=decision.ends_at|date:"DATE_FORMAT" %}This lasts until {{ when }}.{% endblocktranslate %}
+{% endif %}{% if decision.reason %}
+{% translate "What the moderators say:" %}
+{{ decision.reason }}
+{% endif %}{% if rules %}
+{% translate "The rules concerned:" %}
+{% for rule in rules %}- {{ rule.text }}
+{% endfor %}{% endif %}
+{% translate "You can read this and the earlier decisions about your account here:" %}
+{{ link }}
+{% if info.contact_email %}
+{% blocktranslate with address=info.contact_email %}If you disagree, you can write to {{ address }}.{% endblocktranslate %}
+{% endif %}{% endautoescape %}

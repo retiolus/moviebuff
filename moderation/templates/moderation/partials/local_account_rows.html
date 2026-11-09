@@ -1,0 +1,13 @@
+{% load i18n %}
+{% for member in rows %}
+<li class="mod-server">
+  <div class="d-flex flex-wrap align-items-baseline gap-2">
+    <a class="fw-semibold" href="{% url 'moderation_local_account' member.username %}">@{{ member.username }}</a>
+    {% with state=member.userprofile.restriction %}
+    {% if state == "suspended" %}<span class="badge text-bg-danger">{% translate "Suspended" %}</span>{% elif state == "frozen" %}<span class="badge text-bg-warning">{% translate "Frozen" %}</span>{% elif state == "limited" %}<span class="badge text-bg-warning">{% translate "Limited" %}</span>{% endif %}
+    {% endwith %}
+  </div>
+  <p class="small text-secondary mb-0">{% blocktranslate with when=member.date_joined|date:"DATE_FORMAT" %}Joined {{ when }}{% endblocktranslate %}</p>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

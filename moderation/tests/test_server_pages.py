@@ -214,6 +214,17 @@ class StructuredTextTests(TestCase):
         self.assertIn("<ul><li>Your account:", drawn)
         self.assertGreaterEqual(drawn.count("<h2"), 7)
 
+    def test_both_drafts_say_what_is_kept_about_a_sign_up_and_a_decision(self):
+        for language, address, decisions in (
+            ("en", "the address the request came from", "Decisions about a member"),
+            ("fr", "l'adresse d'où la demande est venue", "Les décisions prises au sujet"),
+        ):
+            with self.subTest(language=language):
+                draft = render_to_string(f"moderation/privacy_draft.{language}.txt")
+
+                self.assertIn(address, draft)
+                self.assertIn(decisions, draft)
+
     def test_nothing_typed_becomes_markup_but_links(self):
         drawn = structured("Title\n- <b>bold</b> https://example.org\n\n<script>x</script>")
 

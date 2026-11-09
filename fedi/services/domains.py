@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from fedi.audience import Visibility, narrower
 from fedi.models import (
     FediActor,
     FediDomainBlock,
@@ -51,6 +52,19 @@ def kept_away(address: str) -> str | None:
 
 def is_suspended(address: str) -> bool:
     return kept_away(address) == SUSPEND
+
+
+def published_as(actor: FediActor | None, visibility: str) -> str:
+    """Return the visibility a new post of ``actor``'s goes out with.
+
+    A member the moderators limited is kept off the timelines of whoever does
+    not follow them, on other servers as here: what they write for everyone is
+    sent unlisted, as Mastodon sends a limited account's. Their entries keep
+    what they chose, so nothing is left to put back when the limit is lifted.
+    """
+    if actor is None or account_block_of(actor.actor_id) != LIMIT:
+        return visibility
+    return narrower(visibility, Visibility.UNLISTED)
 
 
 def unheard_by(actor: FediActor | None, address: str) -> bool:

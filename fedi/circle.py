@@ -48,9 +48,10 @@ from fedi.models import (
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteReview,
+    blocked_accounts,
 )
 from fedi.selectors import newest_per_note
-from fedi.services.accounts import without_removed
+from fedi.services.accounts import SUSPEND, without_removed
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
 from moviebuff.visibility import FOR_A_FOLLOWER
@@ -109,11 +110,12 @@ def circle_on(subject, viewer):
     actor = _reading_as(viewer)
     if actor is None:
         return []
-    # A mute keeps the follow and takes the account out of what is read.
+    # A mute keeps the follow and takes the account out of what is read; so does
+    # a suspension, through the weeks before the account goes.
     follows = list(
-        actor.following.filter(state=FediFollowing.ACCEPTED).exclude(
-            remote_actor_id__in=actor.mutes.values("remote_actor_id")
-        )
+        actor.following.filter(state=FediFollowing.ACCEPTED)
+        .exclude(remote_actor_id__in=actor.mutes.values("remote_actor_id"))
+        .exclude(remote_actor_id__in=blocked_accounts(SUSPEND))
     )
     if not follows:
         return []

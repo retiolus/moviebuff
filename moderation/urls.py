@@ -6,6 +6,7 @@ from .views import (
     home,
     invites,
     log,
+    members,
     reports,
     roles,
     server,
@@ -49,6 +50,11 @@ urlpatterns = [
         "reports/<int:report_id>/account/",
         reports.moderation_report_account,
         name="moderation_report_account",
+    ),
+    path(
+        "reports/<int:report_id>/member/",
+        reports.moderation_report_member,
+        name="moderation_report_member",
     ),
     path("sign-ups/", sign_ups.moderation_sign_ups, name="moderation_sign_ups"),
     path(
@@ -141,6 +147,36 @@ urlpatterns = [
         "accounts/remote/note/",
         accounts.moderation_remote_account_note,
         name="moderation_remote_account_note",
+    ),
+    path(
+        "accounts/local/<str:username>/",
+        members.moderation_local_account,
+        name="moderation_local_account",
+    ),
+    path(
+        "accounts/local/<str:username>/decide/<slug:kind>/",
+        members.moderation_local_decide,
+        name="moderation_local_decide",
+    ),
+    path(
+        "accounts/local/<str:username>/remove/",
+        members.moderation_local_entry_remove,
+        name="moderation_local_entry_remove",
+    ),
+    path(
+        "accounts/local/<str:username>/two-factor/off/",
+        members.moderation_local_two_factor_off,
+        name="moderation_local_two_factor_off",
+    ),
+    path(
+        "accounts/local/<str:username>/erase/",
+        members.moderation_local_erase,
+        name="moderation_local_erase",
+    ),
+    path(
+        "accounts/local/<str:username>/note/",
+        members.moderation_local_note,
+        name="moderation_local_note",
     ),
     path("rules/", server.moderation_rules, name="moderation_rules"),
     path("rules/<int:rule_id>/", server.moderation_rule, name="moderation_rule"),

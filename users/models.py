@@ -58,6 +58,27 @@ class RegistrationMode(models.TextChoices):
     CLOSED = "closed", _("Closed: nobody can sign up, except with an invitation")
 
 
+class Restriction(models.TextChoices):
+    """How far the moderators keep a member back, short of erasing the account.
+
+    Limited, what they post stays off the feeds of whoever does not follow them,
+    here and on other servers; frozen, they read but write and send nothing;
+    suspended, they reach only the page that says so, nobody reaches them, and
+    the account is erased when :attr:`UserProfile.restriction_ends_at` comes.
+    """
+
+    LIMITED = "limited", _("Limited")
+    FROZEN = "frozen", _("Frozen")
+    SUSPENDED = "suspended", _("Suspended")
+
+
+# How long a suspended account is kept before it is erased: time for its member
+# to read why, and for a mistake to be undone.
+SUSPENSION_GRACE = timedelta(days=30)
+# How long the address an account was made from is kept, for a judge to ask for.
+ORIGIN_KEPT_FOR = timedelta(days=365)
+
+
 class SignUpRequest(models.Model):
     """An account asked for and not made yet.
 
@@ -94,6 +115,9 @@ class SignUpRequest(models.Model):
     email_confirmed_at = models.DateTimeField(_("address confirmed on"), null=True, blank=True)
     refused_at = models.DateTimeField(_("turned down on"), null=True, blank=True)
     refusal_reason = models.TextField(max_length=REFUSAL_REASON_MAX, blank=True)
+    # The address the request came from, carried to :class:`AccountOrigin` when the
+    # account is made, and shown nowhere.
+    client_ip = models.CharField(max_length=45, blank=True)
     created_at = models.DateTimeField(_("asked on"), auto_now_add=True)
 
     class Meta:
@@ -241,6 +265,10 @@ class UserProfile(models.Model):
         on_delete=models.SET_NULL,
         related_name="invited_profiles",
     )
+    # Set and lifted by the moderators only (moderation.services), never by the member.
+    restriction = models.CharField(max_length=10, choices=Restriction.choices, blank=True)
+    # When a limit or a freeze ends on its own, or when a suspended account is erased.
+    restriction_ends_at = models.DateTimeField(null=True, blank=True)
     # Empty means "whatever the browser asks for", which is what a member who has
     # never opened the setting gets. Storing the resolved language instead would
     # freeze today's header into a choice they never made. The choices are a
@@ -446,3 +474,25 @@ def get_or_create_profile(user):
     """Return ``UserProfile`` for ``user``, creating if necessary."""
     profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile
+
+
+class AccountOrigin(models.Model):
+    """Where an account was made from and when, kept a year for a judge to ask for.
+
+    French law has a host keep it (décret 2021-1362), and nothing else reads it:
+    no page shows it and no admin panel lists it; a superuser reads it from the
+    command line on a requisition (``manage.py account_origin``). Not tied to the
+    account by a key, so that erasing the account does not erase it before its
+    year is up.
+    """
+
+    user_id = models.PositiveIntegerField(db_index=True)
+    username = models.CharField(max_length=150)
+    ip = models.CharField(max_length=45, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self) -> str:
+        return f"Origin of {self.username}"

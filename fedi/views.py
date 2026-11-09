@@ -128,6 +128,7 @@ from .models import (
     FediRemoteState,
     FediReply,
     FediShare,
+    is_suspended_member,
 )
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
@@ -205,11 +206,12 @@ def _extract_delete_target_id(obj) -> str:
     return ""
 
 
-def _local_stream(viewer, **narrowing):
+def _local_stream(viewer, *, widely=False, **narrowing):
     """This server's own posts, newest first, shaped for a feed to merge.
 
     ``viewer`` is who the feed is drawn for: nothing by an account kept from
-    them is in it (:func:`unseen_by`).
+    them is in it (:func:`unseen_by`). A feed of strangers is ``widely``, and
+    keeps out every member the moderators limited, as it does accounts elsewhere.
 
     ``at`` is what the streams a feed reads are put in order by, and each says
     it in its own terms: a post of ours was written the moment it was stored, a
@@ -234,7 +236,7 @@ def _local_stream(viewer, **narrowing):
         **narrowing,
     )
     return (
-        newest_per_note(unseen_by(posts, viewer, "actor__actor_id"))
+        newest_per_note(unseen_by(posts, viewer, "actor__actor_id", widely=widely))
         .order_by("-created_at")
         .values(
             "id",
@@ -491,7 +493,9 @@ def subscribed_timeline(request):
 
 def local_timeline(request):
     """Everything posted on this server, whoever wrote it."""
-    return _feed_response(request, (_local_stream(request.user, visibility="public"),), "local")
+    return _feed_response(
+        request, (_local_stream(request.user, visibility="public", widely=True),), "local"
+    )
 
 
 def network_timeline(request):
@@ -523,7 +527,9 @@ def network_timeline(request):
     return _feed_response(
         request,
         (
-            _local_stream(request.user, visibility="public").filter(about_a_title=True),
+            _local_stream(request.user, visibility="public", widely=True).filter(
+                about_a_title=True
+            ),
             _remote_stream(request.user, listed=True, about_a_title=True, widely=True),
         ),
         "network",
@@ -548,7 +554,7 @@ def tag_timeline(request, name):
         return redirect("tag_timeline", name=key, permanent=True)
     filed = {"hashtags__contains": f" {key} "}
     streams = (
-        _local_stream(request.user, visibility="public", **filed),
+        _local_stream(request.user, visibility="public", widely=True, **filed),
         _remote_stream(request.user, listed=True, about_a_title=True, widely=True, **filed),
     )
     return _feed_response(request, streams, "tag", tag=key)
@@ -1392,6 +1398,8 @@ def outbox(request, username):
     User = get_user_model()
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
+    if is_suspended_member(user):
+        raise Http404
     if not wants_activitypub(request):
         # An outbox is an address for other servers. A reader who lands on it
         # wants the account, and the account has one page — which used to draw
@@ -1491,8 +1499,8 @@ def _follow_collection_page(request, username, *, kind):
     profile = get_or_create_profile(user)
     is_owner = request.user.is_authenticated and request.user == user
     # A member who left the Fediverse keeps their own lists, and shows nobody else.
-    # Who asked to follow them is theirs alone to see.
-    if (not profile.fedi_enabled or kind == REQUESTS) and not is_owner:
+    # Who asked to follow them is theirs alone to see. A suspended one shows nothing.
+    if (not profile.fedi_enabled or kind == REQUESTS or is_suspended_member(user)) and not is_owner:
         raise Http404
 
     actor = getattr(user, "fediactor", None)
@@ -1610,6 +1618,8 @@ def shelf(request, username, shelf):
     if shelf_state is None:
         raise Http404("No such shelf")
     user = get_object_or_404(get_user_model(), username=username)
+    if is_suspended_member(user):
+        raise Http404
     profile = getattr(user, "userprofile", None)
     # A member who publishes nothing has no public standing either: the shelf is
     # served empty rather than made a way around their own setting. So does one
@@ -1645,7 +1655,7 @@ def followers(request, username):
         raise Http404 from None
 
     profile = get_or_create_profile(user)
-    if not profile.fedi_enabled:
+    if not profile.fedi_enabled or is_suspended_member(user):
         raise Http404
 
     actor = user.fediactor
@@ -1705,7 +1715,7 @@ def following(request, username):
         raise Http404 from None
 
     profile = get_or_create_profile(user)
-    if not profile.fedi_enabled:
+    if not profile.fedi_enabled or is_suspended_member(user):
         raise Http404
 
     actor = user.fediactor

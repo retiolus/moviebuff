@@ -111,7 +111,7 @@ class CapabilitiesTests(TestCase):
 
 class WayInTests(TestCase):
     def test_a_role_whose_pages_do_not_exist_yet_is_shown_no_way_in(self):
-        mod = staff("mod", a_role("Accounts", 10, Capability.MANAGE_USERS))
+        mod = staff("mod", a_role("Erasers", 10, Capability.DELETE_USER_DATA))
         self.client.force_login(mod)
 
         page = self.client.get(reverse("actor", args=["mod"]))

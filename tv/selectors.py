@@ -698,7 +698,13 @@ def member_rating(subject):
     """
     return _average(
         _values_per_grader(
-            TvWatch.objects.filter(visibility__in=OPEN_VISIBILITIES),
+            # None by a member the moderators keep away, as in the peers' figure.
+            unseen_by(
+                TvWatch.objects.filter(visibility__in=OPEN_VISIBILITIES),
+                None,
+                "user__fediactor__actor_id",
+                widely=True,
+            ),
             subject,
             grader="user_id",
             recency=("watched_date", "pk"),

@@ -4,6 +4,7 @@ import re
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -47,6 +48,7 @@ from ..services.remote_accounts import (
 )
 from ..services.servers import PurgeRefused
 from .log import shown
+from .members import member_accounts
 
 PER_PAGE = 50
 SEARCH_MAX = 200
@@ -72,8 +74,18 @@ def _page_url(account, anchor: str = "") -> str:
     return f"{reverse('moderation_remote_account')}?{urlencode({'id': account.address})}{anchor}"
 
 
-@staff_required(Capability.MANAGE_FEDERATION)
+@staff_required(Capability.MANAGE_FEDERATION, Capability.MANAGE_USERS)
 def moderation_accounts(request):
+    """List the accounts of this server or of others, whichever the reader asks for and may open."""
+    scope = request.GET.get("scope", "")
+    if scope not in ("local", "remote"):
+        scope = "remote" if can(request.user, Capability.MANAGE_FEDERATION) else "local"
+    if scope == "local":
+        if not can(request.user, Capability.MANAGE_USERS):
+            raise PermissionDenied
+        return member_accounts(request)
+    if not can(request.user, Capability.MANAGE_FEDERATION):
+        raise PermissionDenied
     asked = request.GET
     state = asked.get("state", "") if asked.get("state", "") in ACCOUNT_STATES else ""
     # A NUL is no text anybody typed, and PostgreSQL refuses it in a query.
@@ -89,6 +101,9 @@ def moderation_accounts(request):
         "moderation/partials/account_rows.html",
         {
             "sections": sections_for(request.user, "accounts"),
+            "scope": "remote",
+            "may_local": can(request.user, Capability.MANAGE_USERS),
+            "may_remote": True,
             "rows": account_rows(page.object_list),
             "next_page_url": next_page_url,
             "state": state,

@@ -24,7 +24,7 @@ CATEGORY_HINTS = {
 }
 
 
-class _RuleChoice(forms.ModelMultipleChoiceField):
+class RuleChoice(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj):
         return obj.text
 
@@ -41,7 +41,7 @@ class _Categorised(forms.Form):
         choices=ReportCategory.choices,
         widget=forms.RadioSelect(attrs={"class": "form-check-input"}),
     )
-    rules = _RuleChoice(
+    rules = RuleChoice(
         label=_("Which rules does it break?"),
         queryset=active_rules().none(),
         required=False,

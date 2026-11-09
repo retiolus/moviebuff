@@ -286,7 +286,7 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
     an answer's line is drawn from the post its thread hangs from, which is
     somebody else's, and whoever stopped following them, or was removed as
     their follower, or stands across a block from them, is shown the line's
-    words and nothing of that post.
+    words and nothing of that post; so is everybody, once its author is suspended.
     """
     note_ids = {note_id for note_id in note_ids if note_id}
     if not note_ids:
@@ -299,6 +299,8 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    if suspended := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
+        ours = ours.exclude(actor__actor_id__in=suspended)
     held = {}
     for row in ours.order_by("created_at").values("object_id", "payload"):
         obj = (row["payload"] or {}).get("object")

@@ -1,0 +1,20 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% blocktranslate with name=member.username %}Erase @{{ name }}{% endblocktranslate %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3 text-break">{% blocktranslate with name=member.username %}Erase @{{ name }}{% endblocktranslate %}</h1>
+<p>{% blocktranslate trimmed with entries=figures.entries lists=figures.lists answers=figures.answers %}This erases the account now, with its {{ entries }} entries, {{ lists }} lists and {{ answers }} answers, and withdraws what it published on other servers.{% endblocktranslate %}</p>
+<p>{% translate "Kept for three years, with their lines in the moderation log: the decisions taken about it. After that only what was decided and when remains." %}</p>
+<p class="fw-semibold">{% translate "It cannot be undone." %}</p>
+<form method="post">
+  {% csrf_token %}
+  <button class="btn btn-danger" type="submit">{% translate "Erase now" %}</button>
+  <a class="btn btn-link" href="{% url 'moderation_local_account' member.username %}">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

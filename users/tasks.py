@@ -6,6 +6,7 @@ from celery import shared_task
 from django.contrib.auth import get_user_model
 
 from .services import expire_sign_ups
+from .services_endings import drop_old_origins
 from .two_factor import end_other_sessions, forget_old_wrong_codes
 
 
@@ -33,3 +34,9 @@ def end_other_sessions_again(user_id: int, keep: str | None) -> int:
 def forget_wrong_codes() -> int:
     """Delete wrong two-step codes past the day they count for."""
     return forget_old_wrong_codes()
+
+
+@shared_task
+def forget_old_origins() -> int:
+    """Delete the account origins kept past their year; see :func:`drop_old_origins`."""
+    return drop_old_origins()

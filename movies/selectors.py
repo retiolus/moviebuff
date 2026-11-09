@@ -70,14 +70,19 @@ def member_rating(movie):
     A member who logged the same movie three times counts once, with the rating
     they gave it most recently. Only grades anyone may read are counted: a
     figure everyone sees would otherwise give away, by difference, a grade kept
-    to followers or to oneself.
+    to followers or to oneself. None by a member the moderators keep away, as
+    in the peers' figure (:func:`federated_rating`).
     """
     latest_rated = _latest_entry_per(
         "user", movie=movie, rating__isnull=False, visibility__in=OPEN_VISIBILITIES
     )
-    stats = Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated).aggregate(
-        average=Avg("rating"), count=Count("rating")
+    graded = unseen_by(
+        Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated),
+        None,
+        "user__fediactor__actor_id",
+        widely=True,
     )
+    stats = graded.aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
 
 

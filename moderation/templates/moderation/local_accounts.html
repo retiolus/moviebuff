@@ -1,0 +1,36 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The members of this server, with those the moderators keep back.{% endcomment %}
+
+{% block page_title %}{% translate "Accounts" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+{% include 'moderation/components/accounts_scope.html' %}
+<h2 class="h5 mb-3">{% translate "Accounts of this server" %}</h2>
+<form class="row g-2 align-items-end mb-3" method="get" action="{% url 'moderation_accounts' %}">
+  <input type="hidden" name="scope" value="local">
+  <div class="col-6 col-md-4">
+    <label class="form-label" for="accounts-state">{% translate "Which" %}</label>
+    <select class="form-select" id="accounts-state" name="state">
+      <option value="">{% translate "All" %}</option>
+      <option value="limited"{% if state == "limited" %} selected{% endif %}>{% translate "Limited" %}</option>
+      <option value="frozen"{% if state == "frozen" %} selected{% endif %}>{% translate "Frozen" %}</option>
+      <option value="suspended"{% if state == "suspended" %} selected{% endif %}>{% translate "Suspended" %}</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-5">
+    <label class="form-label" for="accounts-words">{% translate "Name" %}</label>
+    <input class="form-control" id="accounts-words" name="q" value="{{ words }}" autocomplete="off">
+  </div>
+  <div class="col-12 col-md-3 d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
+</form>
+{% if not rows %}<p class="text-secondary">{% translate "No account matches." %}</p>{% endif %}
+<ul class="list-unstyled mod-servers">
+  {% include 'moderation/partials/local_account_rows.html' %}
+</ul>
+</div>
+{% endblock %}

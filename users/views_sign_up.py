@@ -104,6 +104,7 @@ def _ask(request, form, context, *, approval, invite):
                 language=translation.get_language() or "",
                 needs_approval=approval,
                 invite=invite,
+                client_ip=client_address(request),
                 may_send=lambda: may_write_to(form.cleaned_data["email"]),
             )
             member = settle(asked)

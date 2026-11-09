@@ -260,6 +260,10 @@ class ActionKind(models.TextChoices):
     ACCOUNT_PURGED = "account.purged", _("Account purged")
     POST_REMOVED = "post.removed", _("Post removed")
     POST_RESTORED = "post.restored", _("Post restored")
+    ACCOUNT_WARNED = "account.warned", _("Member warned")
+    ACCOUNT_FROZEN = "account.frozen", _("Account frozen")
+    ACCOUNT_ERASED = "account.erased", _("Account erased")
+    ENTRY_REMOVED = "entry.removed", _("Entry removed")
 
 
 class ModerationAction(models.Model):
@@ -417,3 +421,64 @@ class AccountNote(models.Model):
 
     def __str__(self):
         return f"Note on {self.actor_id} by {self.by_label}"
+
+
+class DecisionKind(models.TextChoices):
+    WARN = "warn", _("Warning")
+    LIMIT = "limit", _("Limited")
+    FREEZE = "freeze", _("Frozen")
+    SUSPEND = "suspend", _("Suspended")
+    LIFT = "lift", _("Restriction lifted")
+    REMOVE = "remove", _("Entry removed")
+
+
+# How long a moderator's reason to a member may run.
+DECISION_REASON_MAX = 2000
+
+
+class AccountDecision(models.Model):
+    """What the moderators decided about a member of this server, as the member is told it.
+
+    One row per decision, never changed but for when the member saw it and when
+    it was mailed: the restriction it sets lives on the member's profile
+    (``users.models.UserProfile.restriction``); this is the account of it. Copies
+    of the names keep it readable once the member or the moderator is gone.
+    """
+
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="moderation_decisions",
+    )
+    username = models.CharField(max_length=150)
+    kind = models.CharField(max_length=10, choices=DecisionKind.choices)
+    reason = models.TextField(max_length=DECISION_REASON_MAX, blank=True)
+    # The rules cited, as they read then: ``[{"id", "text"}]``.
+    rules = models.JSONField(default=list, blank=True)
+    # When a limit or freeze ends on its own; when a suspended account is erased.
+    ends_at = models.DateTimeField(null=True, blank=True)
+    # What a removal took away, as it read then: ``{"kind", "title", "url"}``.
+    entry = models.JSONField(default=dict, blank=True)
+    report = models.ForeignKey(
+        FediReport, null=True, blank=True, on_delete=models.SET_NULL, related_name="decisions"
+    )
+    by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="decisions_taken",
+    )
+    by_label = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    seen_at = models.DateTimeField(null=True, blank=True)
+    mailed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["member", "-created_at"])]
+
+    def __str__(self):
+        return f"{self.kind} for {self.username} on {self.created_at:%Y-%m-%d}"

@@ -17,6 +17,7 @@ from django.utils import timezone
 from fedi.backfill import backfilling
 from fedi.services.list_notes import withdraw_list_note, write_list_note
 from movies.models import Movie
+from users.selectors_restrictions import is_held_back
 
 from .models import List, ListEntry, ListMember, Role
 from .selectors import blocked_between, list_header, listed_works
@@ -300,7 +301,7 @@ def list_publish(*, list_id: int, now: datetime) -> str:
     if not settings.ACTIVITYPUB_ENABLED:
         return OFF
     owner = lst.owner
-    if not owner.is_active:
+    if not owner.is_active or is_held_back(owner.pk):
         return OFF
     if getattr(owner, "fediactor", None) is None:
         return NO_IDENTITY

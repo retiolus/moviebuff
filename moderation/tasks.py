@@ -21,6 +21,14 @@ def notice_mailed(sent, notice_pk, kind) -> None:
 
 
 @shared_task
+def decision_mailed(sent, decision_pk) -> None:
+    """Write on a decision that its member's mail server took the letter."""
+    from .services.local_accounts import mark_decision_mailed
+
+    mark_decision_mailed(decision_pk, sent=bool(sent))
+
+
+@shared_task
 def age_old_reports() -> dict:
     """Forget the copies of posts, then the names, of reports closed long enough ago."""
     return age_reports()
@@ -32,3 +40,19 @@ def purge_remote_account(actor_id: str) -> bool:
     from fedi.services.accounts import purge_account
 
     return purge_account(actor_id)
+
+
+@shared_task
+def end_due_restrictions() -> int:
+    """Clear the limits and freezes whose time has passed; see :func:`lift_due_restrictions`."""
+    from .services.local_endings import lift_due_restrictions
+
+    return lift_due_restrictions()
+
+
+@shared_task
+def erase_suspended_accounts() -> int:
+    """Erase the accounts whose suspension ran out; see :func:`erase_due_suspensions`."""
+    from .services.local_endings import erase_due_suspensions
+
+    return erase_due_suspensions()

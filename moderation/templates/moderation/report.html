@@ -40,6 +40,7 @@ told.{% endcomment %}
       <p class="small mb-0">
         {% if account_page %}<a href="{{ account_page }}">{% translate "Their page here" %}</a>{% endif %}
         {% if may_moderate %}{% if account_page %} · {% endif %}<a href="{% url 'moderation_remote_account' %}?id={{ report.account|urlencode }}">{% translate "Moderate this account" %}</a>{% endif %}
+        {% if local_member and may_open_members %}{% if account_page %} · {% endif %}<a href="{% url 'moderation_local_account' local_member.username %}">{% translate "Moderate this account" %}</a>{% endif %}
         {% if others_open %} · <a href="{% url 'moderation_reports' %}?account={{ report.account|urlencode }}">{% blocktranslate trimmed count counter=others_open %}{{ counter }} other open report{% plural %}{{ counter }} other open reports{% endblocktranslate %}</a>{% endif %}
       </p>
     </div>
@@ -134,6 +135,25 @@ told.{% endcomment %}
     <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="remove_posts">{% blocktranslate trimmed count counter=held_reported %}Remove the reported post held here{% plural %}Remove the {{ counter }} reported posts held here{% endblocktranslate %}</button>
   </form>
   {% endif %}
+</section>
+{% endif %}
+
+{% if may_decide %}
+<section class="mod-report-section" aria-labelledby="member-title">
+  <h2 class="h6" id="member-title">{% translate "What to do about the member" %}</h2>
+  <p class="small text-secondary">{% translate "The member is told what you write here, and the rules you tick, on their account page and by e-mail when this server sends any." %}</p>
+  <form method="post" action="{% url 'moderation_report_member' report.pk %}" novalidate>
+    {% csrf_token %}
+    {% include 'moderation/components/field.html' with field=member_form.reason %}
+    {% if member_form.rules %}{% include 'moderation/components/choices.html' with field=member_form.rules %}{% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="warn">{% translate "Warn" %}</button>
+      <button class="btn btn-sm btn-outline-warning" type="submit" name="action" value="limit">{% translate "Limit" %}</button>
+      <button class="btn btn-sm btn-outline-warning" type="submit" name="action" value="freeze">{% translate "Freeze" %}</button>
+      <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="suspend">{% translate "Suspend" %}</button>
+      {% if held_reported_member %}<button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="remove_posts">{% blocktranslate trimmed count counter=held_reported_member %}Remove the reported post{% plural %}Remove the {{ counter }} reported posts{% endblocktranslate %}</button>{% endif %}
+    </div>
+  </form>
 </section>
 {% endif %}
 

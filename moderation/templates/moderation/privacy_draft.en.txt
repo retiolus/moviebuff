@@ -7,7 +7,7 @@ This server is run by [name of the person or organisation], who can be reached a
 
 What is kept about you, why, and on what basis
 - Your account: your username, your email address, your password (only in a form that cannot be read back), what you write on your profile, your language, country and appearance settings, when you agreed to the rules and terms, and who invited you if you joined through an invitation. It is what lets you sign in and what others see of you. Basis: the contract you agreed to when you signed up.
-- A sign-up request, until the account is made: the username, e-mail address and password (in the same unreadable form) you chose, why you want to join if you said, the language you read the form in, when you confirmed your address, the invitation you came with, and, if a moderator turned it down, when and why. Basis: the steps you asked for before the contract.
+- A sign-up request, until the account is made: the username, e-mail address and password (in the same unreadable form) you chose, why you want to join if you said, the language you read the form in, when you confirmed your address, the invitation you came with, the address the request came from (kept with the request, one turned down included, until it is deleted, and carried to the record of the account's origin if an account is made), and, if a moderator turned it down, when and why. Basis: the steps you asked for before the contract.
 - What you record and share: viewings, grades, reviews, watchlists, lists, follows, likes, boosts, replies, and the notifications they raise, each with the visibility you chose. It is the service itself. Basis: the contract.
 - If you turn on two-step sign-in: the secret your authenticator app shares with this server, your unused backup codes, and the time of each wrong app code. Basis: the legitimate interest of keeping your account safe.
 - If you turn on notifications on a device: the address your browser's push service gave it, the keys that encrypt what is sent there, and the browser's description of itself. Basis: the contract.
@@ -33,9 +33,10 @@ How long it is kept
 - Wrong two-step codes: one day, deleted within the hour after.
 - Reports and notices: while open, all of it; the copies of the posts, six months after the report is closed; the rest, three years after it is closed, after which only where it came from, its category, its dates and how it ended remain.
 - The moderation log: three years, after which who did what to whom is erased and only what was done and when remains.
+- Decisions about a member, with the reason given: three years, after which only what was decided and when remains.
 - The service's own log, which names accounts and the posts acted on: [how long the system journal keeps it].
 - This server's web access logs: [how long, if the web server keeps them].
-This server keeps no IP address with your account. To limit abuse, it counts requests per address for at most an hour, in a counter the server deletes within the following hour.
+The address your account was made from, and when, is kept for one year in a separate record, shown nowhere and given only to a judge on requisition (basis: the legal obligation of a host, décret 2021-1362); it is kept even if you erase your account, and deleted a year after it was made. To limit abuse, this server also counts requests per address for at most an hour, in a counter the server deletes within the following hour.
 
 Cookies and storage on your device
 - A session cookie while you sign in and while you are signed in; a session ends two weeks after you sign in, or when you sign out, and ended sessions are deleted every night.

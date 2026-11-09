@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -29,7 +29,8 @@ from django.utils.html import escape
 
 from fedi.audience import Visibility, addressed_as
 from fedi.models import FediActivity
-from fedi.services.notes import note_collections, withdraw_note
+from fedi.services.domains import published_as
+from fedi.services.notes import note_collections, stands_in_place, withdraw_note
 from fedi.services.pieces import SHELF_ITEM_TYPE, SHELF_TYPE
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, ap_time, enqueue_fanout, wire_body
 
@@ -353,14 +354,19 @@ def write_list_note(
     """
     actor = owner.fediactor
     profile = owner.userprofile
-    if activity is not None and (
-        activity.deleted_at is not None or activity.visibility != header.visibility
-    ):
+    if activity is not None and not stands_in_place(activity, actor, header.visibility):
         if activity.deleted_at is None:
             withdraw_list_note(owner=owner, activity=activity, note_uuid=note_uuid)
         activity = None
     if activity is None:
         note_uuid = uuid4()
+    chosen = header.visibility
+    # Addressed as it was published while it stands, as an entry's note is
+    # (:func:`fedi.services.notes.note_visibility`).
+    header = replace(
+        header,
+        visibility=published_as(actor, chosen) if activity is None else activity.visibility,
+    )
     verb = CREATE if activity is None else UPDATE
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = list_activity(
@@ -375,7 +381,12 @@ def write_list_note(
     )
     if activity is None:
         act = FediActivity.objects.create(
-            actor=actor, ap_id=activity_id, type=verb, payload=payload, visibility=header.visibility
+            actor=actor,
+            ap_id=activity_id,
+            type=verb,
+            payload=payload,
+            visibility=header.visibility,
+            narrowed_by_limit=header.visibility != chosen,
         )
         # A list's post stands where the list was made, so no page brings it back
         # up. ``created_at`` is auto_now_add, which ignores a value given to create.

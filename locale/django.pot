@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-08 20:36+0100\n"
+"POT-Creation-Date: 2026-11-09 18:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,6 +129,10 @@ msgstr ""
 #: connections/ingest.py
 msgid ""
 "This was not a media server webhook: nothing in it said what had happened."
+msgstr ""
+
+#: connections/ingest.py
+msgid "Your account is held back by the moderators, so this was not written."
 msgstr ""
 
 #: connections/ingest.py
@@ -270,6 +274,11 @@ msgstr ""
 
 #: connections/tasks.py
 msgid "This server could not read it just now, so it is kept to be read again."
+msgstr ""
+
+#: connections/tasks.py
+msgid ""
+"Your account is held back by the moderators, so your library was not read."
 msgstr ""
 
 #: connections/tasks.py
@@ -974,10 +983,16 @@ msgid "This server is already blocked: change its block instead."
 msgstr ""
 
 #: fedi/models.py moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+#: moderation/templates/moderation/report.html
 msgid "Suspend"
 msgstr ""
 
 #: fedi/models.py moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+#: moderation/templates/moderation/report.html
 msgid "Limit"
 msgstr ""
 
@@ -1254,6 +1269,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: fedi/templates/fedi/feed.html
+#: moderation/templates/moderation/components/accounts_scope.html
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "This server"
 msgstr ""
@@ -1385,6 +1401,7 @@ msgid "A list by @%(name)s"
 msgstr ""
 
 #: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
+#: moderation/templates/moderation/local_account.html
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Lists"
 msgstr ""
@@ -1792,6 +1809,11 @@ msgid ""
 msgstr ""
 
 #: imports/tasks.py
+msgid ""
+"Your account is held back by the moderators, so nothing more was imported."
+msgstr ""
+
+#: imports/tasks.py
 msgid "This server could not start the job. Try again in a moment."
 msgstr ""
 
@@ -2118,6 +2140,7 @@ msgid "Who can see it"
 msgstr ""
 
 #: lists/forms.py moderation/forms.py
+#: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/report.html moviebuff/shelves.py
 msgid "Name"
 msgstr ""
@@ -2247,6 +2270,8 @@ msgstr ""
 #: moderation/templates/moderation/account_purge.html
 #: moderation/templates/moderation/account_unblock.html
 #: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/local_decide.html
+#: moderation/templates/moderation/local_erase.html
 #: moderation/templates/moderation/report_form.html
 #: moderation/templates/moderation/rule_form.html
 #: moderation/templates/moderation/server_block.html
@@ -2417,6 +2442,8 @@ msgstr ""
 
 #: lists/templates/lists/share.html
 #: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
 #: notifications/templates/notifications/settings_panel.html
 msgid "Remove"
 msgstr ""
@@ -2501,6 +2528,7 @@ msgstr ""
 #: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/components/sections.html
 #: moderation/templates/moderation/home.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/role_delete.html
 #: moderation/templates/moderation/role_form.html
@@ -2673,6 +2701,32 @@ msgstr ""
 msgid "Optional. Nobody else is shown it."
 msgstr ""
 
+#: moderation/forms_decisions.py
+msgid "What you tell them"
+msgstr ""
+
+#: moderation/forms_decisions.py
+msgid ""
+"Optional. They read it on their account page, and in an e-mail if the server "
+"can send."
+msgstr ""
+
+#: moderation/forms_decisions.py moderation/forms_reports.py
+msgid "Which rules does it break?"
+msgstr ""
+
+#: moderation/forms_decisions.py
+msgid "Until"
+msgstr ""
+
+#: moderation/forms_decisions.py
+msgid "Optional. Left empty, it lasts until a moderator lifts it."
+msgstr ""
+
+#: moderation/forms_decisions.py
+msgid "Pick a day after today."
+msgstr ""
+
 #: moderation/forms_reports.py
 msgid "Advertising, scams, or the same thing posted over and over."
 msgstr ""
@@ -2691,10 +2745,6 @@ msgstr ""
 
 #: moderation/forms_reports.py
 msgid "What is wrong with it?"
-msgstr ""
-
-#: moderation/forms_reports.py
-msgid "Which rules does it break?"
 msgstr ""
 
 #: moderation/forms_reports.py
@@ -3137,6 +3187,63 @@ msgstr ""
 msgid "Post restored"
 msgstr ""
 
+#: moderation/models.py
+msgid "Member warned"
+msgstr ""
+
+#: moderation/models.py
+msgid "Account frozen"
+msgstr ""
+
+#: moderation/models.py
+msgid "Account erased"
+msgstr ""
+
+#: moderation/models.py
+msgid "Entry removed"
+msgstr ""
+
+#: moderation/models.py
+msgid "Warning"
+msgstr ""
+
+#: moderation/models.py moderation/templates/moderation/account.html
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/components/block_badges.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/partials/account_rows.html
+#: moderation/templates/moderation/partials/local_account_rows.html
+#: moderation/templates/moderation/public/about.html
+#: moderation/templates/moderation/standing.html
+#: moderation/templatetags/moderation_servers.py users/models.py
+msgid "Limited"
+msgstr ""
+
+#: moderation/models.py moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/partials/local_account_rows.html
+#: moderation/templates/moderation/standing.html users/models.py
+msgid "Frozen"
+msgstr ""
+
+#: moderation/models.py moderation/templates/moderation/account.html
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/components/block_badges.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/partials/account_rows.html
+#: moderation/templates/moderation/partials/local_account_rows.html
+#: moderation/templates/moderation/public/about.html
+#: moderation/templates/moderation/standing.html
+#: moderation/templatetags/moderation_servers.py users/models.py
+msgid "Suspended"
+msgstr ""
+
+#: moderation/models.py
+msgid "Restriction lifted"
+msgstr ""
+
 #: moderation/sections.py
 #: moderation/templates/moderation/components/sign_ups_nav.html
 #: moderation/templates/moderation/home.html
@@ -3170,6 +3277,8 @@ msgstr ""
 #: moderation/sections.py moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
 #: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/log.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
@@ -3213,6 +3322,43 @@ msgstr ""
 #: users/templates/users/components/two_factor_crumbs.html
 #: users/templates/users/settings.html users/templates/users/user_profile.html
 msgid "Settings"
+msgstr ""
+
+#: moderation/selectors_members.py
+#: moderation/tests/test_accounts_local_entries.py
+msgid "Film viewing"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "Film on the watchlist"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "Series viewing"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "Series on the watchlist"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "Series standing"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "Episodes ticked in one sitting"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "List"
+msgstr ""
+
+#: moderation/selectors_members.py
+msgid "Answer"
+msgstr ""
+
+#: moderation/services/local_endings.py moderation/tests/test_local_endings.py
+msgid "The end date set by the moderators came."
 msgstr ""
 
 #: moderation/services/reports.py
@@ -3310,25 +3456,8 @@ msgid "This server holds no account of it any more."
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 msgid "How it is kept"
-msgstr ""
-
-#: moderation/templates/moderation/account.html
-#: moderation/templates/moderation/accounts.html
-#: moderation/templates/moderation/components/block_badges.html
-#: moderation/templates/moderation/partials/account_rows.html
-#: moderation/templates/moderation/public/about.html
-#: moderation/templatetags/moderation_servers.py
-msgid "Suspended"
-msgstr ""
-
-#: moderation/templates/moderation/account.html
-#: moderation/templates/moderation/accounts.html
-#: moderation/templates/moderation/components/block_badges.html
-#: moderation/templates/moderation/partials/account_rows.html
-#: moderation/templates/moderation/public/about.html
-#: moderation/templatetags/moderation_servers.py
-msgid "Limited"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
@@ -3390,6 +3519,7 @@ msgid "Reports about it"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 msgid "Open reports"
 msgstr ""
 
@@ -3410,12 +3540,14 @@ msgid "Removed"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/server.html
 msgid "Notes"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/partials/email_domain_rows.html
 #: moderation/templates/moderation/partials/invite_rows.html
 #: moderation/templates/moderation/server.html moderation/views/log.py
@@ -3424,6 +3556,7 @@ msgid "somebody"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/server.html
 #, python-format
@@ -3432,18 +3565,21 @@ msgstr ""
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/announcements.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/server.html
 msgid "None yet."
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/server.html
 msgid "Add the note"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/report.html
 #: moderation/templates/moderation/server.html
 msgid "What was done"
@@ -3479,6 +3615,7 @@ msgid ""
 msgstr ""
 
 #: moderation/templates/moderation/account_purge.html
+#: moderation/templates/moderation/local_erase.html
 #: moderation/templates/moderation/server_purge.html
 msgid "It cannot be undone."
 msgstr ""
@@ -3503,11 +3640,13 @@ msgid "Accounts of other servers"
 msgstr ""
 
 #: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/servers.html
 msgid "Which"
 msgstr ""
 
 #: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/reports.html
 #: moderation/templates/moderation/servers.html
 #: moviebuff/templates/moviebuff/search_results.html
@@ -3519,6 +3658,7 @@ msgid "Name or address"
 msgstr ""
 
 #: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/log.html
 #: moderation/templates/moderation/reports.html
 #: moderation/templates/moderation/servers.html
@@ -3527,6 +3667,7 @@ msgid "Show"
 msgstr ""
 
 #: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/local_accounts.html
 msgid "No account matches."
 msgstr ""
 
@@ -3575,6 +3716,15 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
+#: moderation/templates/moderation/components/accounts_scope.html
+msgid "Which accounts"
+msgstr ""
+
+#: moderation/templates/moderation/components/accounts_scope.html
+#: moviebuff/templates/moviebuff/components/rating_scopes.html
+msgid "Other servers"
+msgstr ""
+
 #: moderation/templates/moderation/components/announcements.html
 msgid "Close this announcement"
 msgstr ""
@@ -3586,6 +3736,26 @@ msgstr ""
 
 #: moderation/templates/moderation/components/block_badges.html
 msgid "Name hidden"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision.html
+msgid "New"
+msgstr ""
+
+#: moderation/templates/moderation/components/decision.html
+#, python-format
+msgid ""
+"The account is erased on %(when)s, unless the suspension is lifted before."
+msgstr ""
+
+#: moderation/templates/moderation/components/decision.html
+#, python-format
+msgid "Until %(when)s."
+msgstr ""
+
+#: moderation/templates/moderation/components/decision.html
+#, python-format
+msgid "From report #%(number)s"
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -3806,7 +3976,43 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
+msgid ""
+"The end date set by the moderators came: <strong>%(target)s</strong> is let "
+"back."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
 msgid "<strong>%(by)s</strong> let <strong>%(target)s</strong> back."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> warned <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> froze <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"The end date set by the moderators came: the account of <strong>%(target)s</"
+"strong> was erased."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> erased the account of <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> removed an entry of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -3893,6 +4099,27 @@ msgstr ""
 msgid "Blocked e-mail providers"
 msgstr ""
 
+#: moderation/templates/moderation/components/standing_banner.html
+#: users/middleware.py
+msgid "Your account is suspended."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "Your account is frozen."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "Your account is limited."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "The moderators have a message for you."
+msgstr ""
+
+#: moderation/templates/moderation/components/standing_banner.html
+msgid "Read what was decided"
+msgstr ""
+
 #: moderation/templates/moderation/email_domains.html
 msgid "Block this provider"
 msgstr ""
@@ -3965,6 +4192,217 @@ msgstr ""
 msgid "No invitation yet."
 msgstr ""
 
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/partials/local_account_rows.html
+#, python-format
+msgid "Joined %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Inactive"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Superuser"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Their page"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#, python-format
+msgid "erased on %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/partials/invite_rows.html
+#, python-format
+msgid "until %(when)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Not limited, not frozen, not suspended."
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+#: moderation/templates/moderation/report.html
+msgid "Warn"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+#: moderation/templates/moderation/report.html
+msgid "Freeze"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+msgid "Lift"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_erase.html
+msgid "Erase now"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Turn two-step sign-in off"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid ""
+"For a member who lost their phone and their backup codes, once you are sure "
+"who is asking."
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid ""
+"You cannot decide about this account: it is yours, a superuser's, or held by "
+"somebody of your rank or above."
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "What this server holds of them"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Entries"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Answers"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Followers on this server"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Followers on other servers"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Reports about them"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "What was decided"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/standing.html
+msgid "Nothing yet."
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Latest entries"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "taken back by the member, its post still stands"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "None."
+msgstr ""
+
+#: moderation/templates/moderation/local_accounts.html
+msgid "Accounts of this server"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid "Warn @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid "Limit @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid "Freeze @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid "Suspend @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid "Lift the restriction on @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid "Remove an entry of @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
+"Nothing is restricted: the member is told, and the warning stays on their "
+"record."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
+"What they post stays off the feeds of people who do not follow them, here "
+"and on other servers."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid "They can read, but cannot post, reply, react or follow."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
+msgid ""
+"They can only read why and sign out, and nobody can reach them. The account "
+"is erased in %(days)s days unless you lift the suspension before."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid "The account is no longer restricted."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
+"The entry is taken down as if they had deleted it for good: the post that "
+"told of it is withdrawn here and on other servers."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
+"They are told what you write below, on their account page and by e-mail when "
+"this server sends any."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid "This replaces the limit: lifting it later lifts everything."
+msgstr ""
+
+#: moderation/templates/moderation/local_erase.html
+#, python-format
+msgid "Erase @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_erase.html
+#, python-format
+msgid ""
+"This erases the account now, with its %(entries)s entries, %(lists)s lists "
+"and %(answers)s answers, and withdraws what it published on other servers."
+msgstr ""
+
+#: moderation/templates/moderation/local_erase.html
+msgid ""
+"Kept for three years, with their lines in the moderation log: the decisions "
+"taken about it. After that only what was decided and when remains."
+msgstr ""
+
 #: moderation/templates/moderation/log.html
 msgid "Moderation log"
 msgstr ""
@@ -4000,6 +4438,100 @@ msgstr ""
 
 #: moderation/templates/moderation/log.html
 msgid "Nothing has been done yet."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+#, python-format
+msgid "Hello %(name)s,"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+#, python-format
+msgid ""
+"The moderators of %(server)s are warning you. Nothing is restricted on your "
+"account."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+msgid ""
+"Your account is limited: what you post stays off the feeds of people who do "
+"not follow you, here and on other servers."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+msgid ""
+"Your account is frozen: you can read, but you cannot post, reply or send "
+"anything."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+#, python-format
+msgid ""
+"Your account is suspended: you can only read why, and nobody can reach you. "
+"It will be erased on %(when)s unless the moderators lift the suspension "
+"before."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+msgid "Your account is no longer restricted."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+#, python-format
+msgid "The moderators removed something you posted: %(what)s, %(title)s."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+#: moderation/templates/moderation/standing.html
+#, python-format
+msgid "This lasts until %(when)s."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+msgid "What the moderators say:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+msgid "The rules concerned:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+msgid "You can read this and the earlier decisions about your account here:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision.txt
+#, python-format
+msgid "If you disagree, you can write to %(address)s."
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision_subject.txt
+#, python-format
+msgid "A warning from the moderators of %(server)s"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision_subject.txt
+#, python-format
+msgid "Your account on %(server)s is limited"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision_subject.txt
+#, python-format
+msgid "Your account on %(server)s is frozen"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision_subject.txt
+#, python-format
+msgid "Your account on %(server)s is suspended"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision_subject.txt
+#, python-format
+msgid "Your account on %(server)s is no longer restricted"
+msgstr ""
+
+#: moderation/templates/moderation/mail/decision_subject.txt
+#, python-format
+msgid "The moderators of %(server)s removed something you posted"
 msgstr ""
 
 #: moderation/templates/moderation/mail/notice_decided.txt
@@ -4108,11 +4640,6 @@ msgstr ""
 #: moderation/templates/moderation/partials/invite_rows.html
 #, python-format
 msgid "Used: %(used)s, no limit"
-msgstr ""
-
-#: moderation/templates/moderation/partials/invite_rows.html
-#, python-format
-msgid "until %(when)s"
 msgstr ""
 
 #: moderation/templates/moderation/partials/invite_rows.html
@@ -4351,6 +4878,7 @@ msgid "What you reported"
 msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
+#: moderation/templates/moderation/standing.html
 msgid "Where it stands"
 msgstr ""
 
@@ -4516,6 +5044,23 @@ msgstr ""
 #, python-format
 msgid "Remove the reported post held here"
 msgid_plural "Remove the %(counter)s reported posts held here"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moderation/templates/moderation/report.html
+msgid "What to do about the member"
+msgstr ""
+
+#: moderation/templates/moderation/report.html
+msgid ""
+"The member is told what you write here, and the rules you tick, on their "
+"account page and by e-mail when this server sends any."
+msgstr ""
+
+#: moderation/templates/moderation/report.html
+#, python-format
+msgid "Remove the reported post"
+msgid_plural "Remove the %(counter)s reported posts"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5085,6 +5630,41 @@ msgstr ""
 msgid "This server sends no e-mail: applicants learn the answer by signing in."
 msgstr ""
 
+#: moderation/templates/moderation/standing.html
+msgid "Your account standing"
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid ""
+"You can read this page and sign out, nothing else. Nobody can reach your "
+"account."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+#, python-format
+msgid ""
+"Your account will be erased on %(when)s, unless the moderators lift the "
+"suspension before."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid "You can read, but you cannot post, reply, react or follow."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid ""
+"What you post stays off the feeds of people who do not follow you, here and "
+"on other servers."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid "Nothing restricts your account."
+msgstr ""
+
+#: moderation/templates/moderation/standing.html
+msgid "What the moderators decided"
+msgstr ""
+
 #: moderation/views/accounts.py
 #, python-format
 msgid "Saved: %(handle)s is kept away."
@@ -5133,8 +5713,8 @@ msgstr ""
 msgid "That post was not removed."
 msgstr ""
 
-#: moderation/views/accounts.py moderation/views/reports.py
-#: moderation/views/servers.py
+#: moderation/views/accounts.py moderation/views/members.py
+#: moderation/views/reports.py moderation/views/servers.py
 msgid "Note added."
 msgstr ""
 
@@ -5217,6 +5797,11 @@ msgid "Rules cited changed"
 msgstr ""
 
 #: moderation/views/log.py
+#, python-format
+msgid "Removed: %(what)s"
+msgstr ""
+
+#: moderation/views/log.py
 msgid "Its maker may no longer invite"
 msgstr ""
 
@@ -5286,6 +5871,63 @@ msgstr ""
 
 #: moderation/views/log.py
 msgid "Name shown in full on the About page"
+msgstr ""
+
+#: moderation/views/members.py
+msgid "The warning is recorded, and the member is told."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "The account is limited, and the member is told."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "The account is frozen, and the member is told."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "The account is suspended, and the member is told."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "The restriction is lifted, and the member is told."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Nothing changed: the account was already limited that way."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Nothing changed: the account was already frozen that way."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Nothing changed: the account is already suspended."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Nothing changed: the account was not restricted."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Removed, and the member is told which entry."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Two-step sign-in is turned off for this member."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Two-step sign-in was not on."
+msgstr ""
+
+#: moderation/views/members.py
+msgid "Only a suspended account can be erased."
+msgstr ""
+
+#: moderation/views/members.py
+#, python-format
+msgid "The account of %(name)s is erased, with what it posted."
 msgstr ""
 
 #: moderation/views/notices.py
@@ -5377,6 +6019,41 @@ msgstr ""
 
 #: moderation/views/reports.py
 msgid "Done: the account is kept away."
+msgstr ""
+
+#: moderation/views/reports.py
+msgid "The reason is too long, or a rule ticked is not one of the server's."
+msgstr ""
+
+#: moderation/views/reports.py
+msgid "Done: the member is warned."
+msgstr ""
+
+#: moderation/views/reports.py
+msgid "Done: the account is limited, and the member is told."
+msgstr ""
+
+#: moderation/views/reports.py
+msgid "Done: the account is frozen, and the member is told."
+msgstr ""
+
+#: moderation/views/reports.py
+msgid "Done: the account is suspended, and the member is told."
+msgstr ""
+
+#: moderation/views/reports.py
+#, python-format
+msgid "%(count)d entry is removed, and the member is told."
+msgid_plural "%(count)d entries are removed, and the member is told."
+msgstr[0] ""
+msgstr[1] ""
+
+#: moderation/views/reports.py
+msgid "None of the posts it names is an entry of theirs still standing here."
+msgstr ""
+
+#: moderation/views/reports.py
+msgid "Nothing changed: the account was already kept that way."
 msgstr ""
 
 #: moderation/views/roles.py
@@ -6078,10 +6755,6 @@ msgid "%(counter)s vote"
 msgid_plural "%(counter)s votes"
 msgstr[0] ""
 msgstr[1] ""
-
-#: moviebuff/templates/moviebuff/components/rating_scopes.html
-msgid "Other servers"
-msgstr ""
 
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
 #: users/templates/users/profile_search_results.html
@@ -7509,6 +8182,10 @@ msgstr ""
 
 #: users/forms.py users/views_two_factor.py
 msgid "Too many tries. Wait a few minutes and try again."
+msgstr ""
+
+#: users/middleware.py
+msgid "Your account is frozen: you can read, but not post, react or follow."
 msgstr ""
 
 #: users/models.py

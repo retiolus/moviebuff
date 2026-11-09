@@ -62,6 +62,7 @@ from .utils import (
     fetch_actor,
     holds,
     inbox_for,
+    is_actor_type,
     post_activity,
     post_as_it_was_signed,
     same_actor,
@@ -120,6 +121,57 @@ ANSWERS_AND_WITHDRAWALS = frozenset({"Accept", "Reject", *WITHDRAWALS})
 def _publishes(actor) -> bool:
     """Whether what ``actor``'s member does may leave this server at all."""
     return bool(settings.ACTIVITYPUB_ENABLED and get_or_create_profile(actor.user).fedi_enabled)
+
+
+# What still reaches a member the moderators suspended: a request to follow
+# them, to be turned away; whatever takes something back or answers a follow they
+# sent, which keeps the follows standing through the suspension true; and a
+# report, which is for the moderators.
+HEARD_WHILE_SUSPENDED = frozenset({"Follow", "Accept", "Reject", "Block", "Flag", *WITHDRAWALS})
+
+
+def heard_while_suspended(activity: dict) -> bool:
+    """Whether an activity for a suspended member of ours is still taken in.
+
+    An account elsewhere telling us its own profile changed is about that
+    account, and is taken in whoever it was delivered to.
+    """
+    if activity.get("type") in HEARD_WHILE_SUSPENDED:
+        return True
+    obj = activity.get("object")
+    return (
+        activity.get("type") == "Update"
+        and isinstance(obj, dict)
+        and is_actor_type(obj.get("type"))
+    )
+
+
+# What still leaves for a member the moderators suspended: taking back what they
+# sent, and turning away a request to follow them.
+SENT_WHILE_SUSPENDED = frozenset({"Reject", *WITHDRAWALS})
+
+
+def says_who_they_are(payload) -> bool:
+    """Whether ``payload`` is an ``Update`` of an account's own document, not of a post."""
+    if not isinstance(payload, dict):
+        return False
+    obj = payload.get("object")
+    return payload.get("type") == "Update" and isinstance(obj, dict) and obj.get("type") == "Person"
+
+
+def held_for_suspension(actor, payload) -> bool:
+    """Whether ``payload`` stays here for its author's suspension, or for its lifting.
+
+    Nothing of a suspended member's leaves but :data:`SENT_WHILE_SUSPENDED` and
+    their account's document — and that only while it says what stands, so one
+    marked ``suspended`` still queued once they are let go, or a profile edit
+    queued before they were suspended, is not sent behind the right one.
+    """
+    suspended = is_suspended(actor.actor_id)
+    if says_who_they_are(payload):
+        return bool(payload["object"].get("suspended")) != suspended
+    kind = payload.get("type") if isinstance(payload, dict) else ""
+    return suspended and kind not in SENT_WHILE_SUSPENDED
 
 
 def _calc_backoff(retry_count: int) -> int:
@@ -317,6 +369,17 @@ def process_inbox_activity(self, inbox_activity_id):
         log_evt("inbox.account.suspended", inbox_activity_id=rec.id, type=activity_type)
         return True
 
+    # Nothing reaches a member of ours the moderators suspended: a request to
+    # follow them is turned away below, the rest dropped here — save what takes
+    # something back, settles a follow they already have, or is for the moderators.
+    suspended_here = is_suspended(actor_url)
+    if suspended_here and not heard_while_suspended(activity):
+        rec.status = FediInboxActivity.PROCESSED
+        rec.last_error = ""
+        rec.save(update_fields=["status", "last_error"])
+        log_evt("inbox.recipient.suspended", inbox_activity_id=rec.id, type=activity_type)
+        return True
+
     try:
         if activity_type == "Accept":
             settled = 0
@@ -465,12 +528,26 @@ def process_inbox_activity(self, inbox_activity_id):
                 inbox_url = remote_actor.get("inbox") or ""
                 shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
                 target_inbox_url = inbox_url or shared_inbox
+            if (
+                suspended_here
+                and actor.followers.filter(
+                    remote_actor_id=remote_actor_id or "", state=FediFollower.ACCEPTED
+                ).exists()
+            ):
+                # Its server checking a follow it has: kept through the suspension,
+                # and left unanswered rather than turned into a refusal.
+                rec.status = FediInboxActivity.PROCESSED
+                rec.save(update_fields=["status"])
+                log_evt("inbox.follow.kept", inbox_activity_id=rec.id)
+                return True
             # A follow from an account our member blocked is refused the way any
-            # other unanswerable one is: their server waits on the answer.
+            # other unanswerable one is: their server waits on the answer. So is
+            # any new one while the moderators suspend our member.
             if (
                 not obj_id
                 or not same_host_path(obj_id, actor_url)
                 or kept_apart(actor, remote_actor_id or "")
+                or suspended_here
             ):
                 # ActivityPub §7.5 Follow Activity: MUST send Reject when follow cannot be accepted
                 if remote_actor_id and target_inbox_url:
@@ -729,6 +806,12 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             d.save(update_fields=["status", "last_error"])
             log_evt("delivery.skip.federation_off", follower_id=fol.id, activity_id=act.id)
             return False
+        if held_for_suspension(act.actor, act.payload):
+            d.status = FediDelivery.FAILED
+            d.last_error = "Its author is suspended"
+            d.save(update_fields=["status", "last_error"])
+            log_evt("delivery.skip.suspended", follower_id=fol.id, activity_id=act.id)
+            return False
         # Likewise a follower the member removed, or never let in: what was
         # queued for them before goes nowhere. The answer to their Follow is
         # the one thing still owed them, and taking back what they already hold.
@@ -883,7 +966,7 @@ def send_follow(self, following_id):
         return False
 
     target = following.remote_actor_id
-    if is_suspended(target):
+    if is_suspended(target) or is_suspended(following.actor.actor_id):
         log_evt("follow.send.suspended", following_id=following.id)
         return False
     log_evt("follow.send.attempt", following_id=following.id, remote_actor=target)
@@ -1033,6 +1116,9 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     # this server is for the moderators of the account's own server, and goes.
     if actor_id is not None and is_suspended(target_actor_id):
         log_evt("direct.send.suspended", ap_type=kind)
+        return False
+    if actor_id is not None and held_for_suspension(actor, payload):
+        log_evt("direct.send.author_suspended", ap_type=kind)
         return False
     log_evt("direct.send.attempt", ap_type=kind, remote_actor=target_actor_id)
     try:
@@ -1305,7 +1391,11 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
     except FediFollower.DoesNotExist:
         return 0
 
-    if fol.state != FediFollower.ACCEPTED or not _publishes(fol.actor):
+    if (
+        fol.state != FediFollower.ACCEPTED
+        or not _publishes(fol.actor)
+        or is_suspended(fol.actor.actor_id)
+    ):
         return 0
 
     # An edit rewrites a note's activity in place, so an entry that has been

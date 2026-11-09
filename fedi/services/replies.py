@@ -57,7 +57,7 @@ from ..utils import (
 )
 from ..utils_remote import account_name, display_name_in, is_local_iri, peer_link
 from .blocks import kept_apart
-from .domains import is_suspended
+from .domains import is_suspended, published_as
 from .farewell import remember_reactor
 from .notes import note_collections
 
@@ -404,6 +404,7 @@ def post_reply(
     visibility = visibility or cap
     if visibility not in up_to(cap):
         raise AnswerTooWide(parent_note_id)
+    visibility = published_as(actor, visibility)
     thread_author = author_of(post)
     # Whoever wrote the thing actually being answered, which stops being the
     # thread's owner as soon as an answer answers another answer. Addressing

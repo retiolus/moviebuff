@@ -17,8 +17,9 @@ from moviebuff.pagination import page_of, paged_render
 
 from ..access import can, staff_required
 from ..forms_accounts import AccountBlockForm
+from ..forms_decisions import DecisionForm
 from ..forms_reports import BulkCloseForm, CloseForm, NoteForm, RecategoriseForm
-from ..models import Capability
+from ..models import Capability, DecisionKind
 from ..sections import sections_for
 from ..selectors import (
     REPORT_PLACES,
@@ -30,6 +31,8 @@ from ..selectors import (
     snapshots_as_drawn,
 )
 from ..selectors_accounts import account_of, held_notes
+from ..selectors_members import entries_named, member_for_actor
+from ..services.local_accounts import may_act_on, member_decide, report_entries_remove
 from ..services.remote_accounts import account_block, report_posts_remove
 from ..services.reports import (
     report_close,
@@ -43,6 +46,13 @@ from .log import shown
 
 PER_PAGE = 30
 SEARCH_MAX = 200
+MEMBER_ACTIONS = (
+    DecisionKind.WARN,
+    DecisionKind.LIMIT,
+    DecisionKind.FREEZE,
+    DecisionKind.SUSPEND,
+    "remove_posts",
+)
 
 
 def _filters(request) -> dict:
@@ -121,6 +131,19 @@ def _category_form(report, data=None):
     return form
 
 
+# The report page holds this form beside the recategorise one, whose fields share its names.
+MEMBER_PREFIX = "member"
+
+
+def _member_form(report, data=None):
+    """The reason and the rules a decision about the reported member cites, the report's first."""
+    form = DecisionForm(data, kind=DecisionKind.WARN, prefix=MEMBER_PREFIX)
+    if "rules" in form.fields:
+        active = set(form.fields["rules"].queryset.values_list("pk", flat=True))
+        form.initial["rules"] = [rule["id"] for rule in report.rules if rule.get("id") in active]
+    return form
+
+
 def _report_page(request, report, *, close_form=None, note_form=None, category_form=None):
     who = described_account(report.account) if report.account else None
     lines = [shown(line) for line in report_history(report)]
@@ -128,6 +151,10 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
     copied = {snapshot.note_id for snapshot in snapshots}
     remote = bool(report.account) and not is_local_iri(report.account)
     held = account_of(report.account) if remote else None
+    local = bool(report.account) and not remote
+    member = member_for_actor(report.account) if local else None
+    # Whoever may open the account's page may decide about it, unless it is out of reach.
+    may_decide = member is not None and may_act_on(request.user, member)
     # Asked for by the redirect that follows an action taken from this page.
     acted = report.is_open and request.GET.get("acted") == "1"
     status = 400 if any(f is not None and f.errors for f in (close_form, note_form)) else 200
@@ -145,6 +172,11 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
             "may_moderate": remote and can(request.user, Capability.MANAGE_FEDERATION),
             "account_block": held.block if held else None,
             "held_reported": len(held_notes(held.address, report.posts)) if held else 0,
+            "local_member": member,
+            "may_decide": may_decide,
+            "may_open_members": can(request.user, Capability.MANAGE_USERS),
+            "member_form": _member_form(report) if may_decide else None,
+            "held_reported_member": len(entries_named(member, report.posts)) if may_decide else 0,
             "acted": acted,
             "may_open_servers": can(request.user, Capability.MANAGE_FEDERATION),
             "others_open": open_reports_on(report),
@@ -288,6 +320,62 @@ def moderation_report_account(request, report_id):
         raise Http404
     if done:
         messages.success(request, said)
+        return redirect(reverse("moderation_report", args=[report.pk]) + "?acted=1")
+    messages.info(request, nothing)
+    return redirect("moderation_report", report_id=report.pk)
+
+
+@staff_required(Capability.MANAGE_REPORTS)
+@require_POST
+def moderation_report_member(request, report_id):
+    """Decide about the reported member, or remove the entries the report names.
+
+    The report is left open: the page offers to close it as acted on.
+    """
+    report = _report(report_id)
+    member = member_for_actor(report.account) if report.account else None
+    if member is None or not is_local_iri(report.account):
+        raise Http404
+    action = request.POST.get("action", "")
+    if action not in MEMBER_ACTIONS:
+        raise Http404
+    kind = DecisionKind.REMOVE if action == "remove_posts" else action
+    form = DecisionForm(request.POST, kind=kind, prefix=MEMBER_PREFIX)
+    if not form.is_valid():
+        messages.error(
+            request, _("The reason is too long, or a rule ticked is not one of the server's.")
+        )
+        return redirect("moderation_report", report_id=report.pk)
+    said = {
+        "warn": _("Done: the member is warned."),
+        "limit": _("Done: the account is limited, and the member is told."),
+        "freeze": _("Done: the account is frozen, and the member is told."),
+        "suspend": _("Done: the account is suspended, and the member is told."),
+    }
+    reason, rules = form.cleaned_data["reason"], form.cleaned_data.get("rules", ())
+    if action == "remove_posts":
+        done = report_entries_remove(
+            by=request.user, user=member, report=report, reason=reason, rules=rules
+        )
+        said["remove_posts"] = ngettext(
+            "%(count)d entry is removed, and the member is told.",
+            "%(count)d entries are removed, and the member is told.",
+            done,
+        ) % {"count": done}
+        nothing = _("None of the posts it names is an entry of theirs still standing here.")
+    else:
+        done = member_decide(
+            by=request.user,
+            user=member,
+            kind=kind,
+            reason=reason,
+            rules=rules,
+            ends_at=form.ends_at,
+            report=report,
+        )
+        nothing = _("Nothing changed: the account was already kept that way.")
+    if done:
+        messages.success(request, said[action])
         return redirect(reverse("moderation_report", args=[report.pk]) + "?acted=1")
     messages.info(request, nothing)
     return redirect("moderation_report", report_id=report.pk)

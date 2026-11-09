@@ -12,6 +12,8 @@ from django.urls import reverse
 from fedi.models import FediAccountBlock, FediRemoteActor, blocked_accounts, suspended_servers
 from fedi.utils_remote import remote_profile_url
 
+from .models import Restriction
+
 # How short a search can be before it stops naming anyone in particular: two
 # letters match half the members of a server.
 NAME_MIN_LENGTH = 3
@@ -40,6 +42,7 @@ def accounts_named(words, *, limit=3) -> list[dict]:
     members = (
         get_user_model()
         .objects.filter(is_active=True, userprofile__fedi_discoverable=True)
+        .exclude(userprofile__restriction=Restriction.SUSPENDED)
         .filter(Q(username__icontains=words) | Q(userprofile__display_name__icontains=words))
         .select_related("userprofile")
         .order_by("username")[:limit]

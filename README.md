@@ -351,6 +351,36 @@ answer may be removed: out of sight for everybody here, whatever arrives of it
 later, an answer keeping its place in its thread said to be removed, and nothing
 sent to its server.
 
+Members of this server are moderated from the same Accounts tab (the "This server"
+switch), by whoever may warn, limit, freeze and suspend accounts. Every sanction is
+a decision the member is told: a warning, a limit or a freeze (either may end on a
+day the moderator picks), a suspension (the account is erased thirty days later, or
+at once by whoever may erase accounts), lifting one of them, and removing one entry,
+which goes through its own app as if the member had deleted it for good, so its post
+is withdrawn on other servers. A decision carries an optional reason and the rules it
+cites as they read then, is kept on the member's record and in the log, and is
+e-mailed to them when the server sends mail. The member reads their restriction and
+their decisions at `/accounts/standing/` (the one page a suspended member can open),
+and a banner on every page points to it until they have read it. A report about a
+member offers the same decisions from its page, with the report's rules ticked,
+and removing the posts it names; the report is closed by the moderator, never by
+the decision. Nobody acts on themselves, a superuser or someone of their own rank
+or above.
+
+A limited member is kept here as a limited account of another server is: off the
+feeds and tag pages of whoever does not follow them, out of the rating figures, a
+follow from them waiting for the member to accept it; and what they write for
+everyone goes out unlisted, while their entries keep the visibility they chose. A
+suspended member is read by nobody here (feeds, reviews, ratings, answers, search,
+notifications, profile, lists, follow lists and counts, the accounts-you-follow block); their outbox, collections, shelves, notes and lists answer
+404, and their actor document is cut to what identifies the account and its key,
+with `"suspended": true` (`toot:suspended`, as Mastodon serves it). Suspending and
+lifting each send their followers an `Update` of that document; nothing else of
+theirs leaves but withdrawals and the `Reject` of a new Follow, and nothing sent
+to them is taken in but what settles a follow or takes something back. Their
+follows stand through the thirty days, and the account's farewell `Delete` still
+goes when it is erased. A frozen member changes nothing on the network side.
+
 Every server this one has met has a record there: when it was first and last
 heard from, what its NodeInfo says it runs, how much is held of it, the
 moderators' notes, and how deliveries to it fare. Deliveries stop once it has

@@ -18,6 +18,7 @@ from fedi.audience import OPEN_VISIBILITIES
 from fedi.keys import claimed_signer, signer_of
 from fedi.models import FediActor
 from fedi.services.blocks import reads_nothing_of
+from fedi.services.domains import is_suspended
 from moviebuff.throttle import WINDOW, client_address, within_budget
 from moviebuff.visibility import may_fetch_ours
 
@@ -124,8 +125,11 @@ def reader_for(
 
     What is open takes no signer, so nothing is spent. It is refused only to an
     account kept from its author, signing as itself — see :func:`refused`.
-    Anybody else asking for what is closed is answered as though it did not exist.
+    Anybody else asking for what is closed is answered as though it did not exist,
+    and everybody asking for anything of a suspended member's.
     """
+    if is_suspended(actor.actor_id):
+        raise Http404
     if visibility in OPEN_VISIBILITIES:
         if refused(request, actor):
             raise ReaderRefused
@@ -141,6 +145,8 @@ def reader_given(
     For a view that reads the signature before it knows what is asked for, so
     that what it answers a reader past the budget says nothing about the thing.
     """
+    if is_suspended(actor.actor_id):
+        raise Http404
     if visibility in OPEN_VISIBILITIES:
         if reads_nothing_of(actor, signer):
             raise ReaderRefused

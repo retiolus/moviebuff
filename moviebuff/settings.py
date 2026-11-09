@@ -185,6 +185,9 @@ MIDDLEWARE = [
     # choice can outrank the browser's header.
     "users.middleware.UserLanguageMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    # After the messages, since a refusal tells the member why; it reads what the
+    # language middleware above already fetched from the profile.
+    "users.middleware.MemberRestrictionMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "moviebuff.middleware.CorrelationIdMiddleware",
     "moviebuff.middleware.RequestLoggingMiddleware",
@@ -544,6 +547,22 @@ CELERY_BEAT_SCHEDULE = {
     "expire-sign-ups": {
         "task": "users.tasks.expire_unanswered_sign_ups",
         "schedule": crontab(minute=37),
+    },
+    # Hourly, so that a limit or a freeze is cleared within the hour of its end;
+    # it is already not enforced from that moment.
+    "end-due-restrictions": {
+        "task": "moderation.tasks.end_due_restrictions",
+        "schedule": crontab(minute=23),
+    },
+    # Hourly: a suspended account goes within the hour of the end of its grace.
+    "erase-suspended-accounts": {
+        "task": "moderation.tasks.erase_suspended_accounts",
+        "schedule": crontab(minute=41),
+    },
+    # Daily: the address an account was made from is kept for a year, no longer.
+    "forget-old-origins": {
+        "task": "users.tasks.forget_old_origins",
+        "schedule": crontab(hour=5, minute=31),
     },
     "warm-calendar": {
         "task": "moviebuff.tasks.warm_calendar",

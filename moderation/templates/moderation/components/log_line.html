@@ -81,8 +81,20 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> limited <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "account.suspended" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> suspended <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.unblocked" and line.data.automatic %}
+        {% blocktranslate trimmed %}The end date set by the moderators came: <strong>{{ target }}</strong> is let back.{% endblocktranslate %}
     {% elif line.kind == "account.unblocked" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> let <strong>{{ target }}</strong> back.{% endblocktranslate %}
+    {% elif line.kind == "account.warned" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> warned <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.frozen" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> froze <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "account.erased" and line.data.automatic %}
+        {% blocktranslate trimmed %}The end date set by the moderators came: the account of <strong>{{ target }}</strong> was erased.{% endblocktranslate %}
+    {% elif line.kind == "account.erased" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> erased the account of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "entry.removed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed an entry of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "account.purged" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
     {% elif line.kind == "post.removed" %}
