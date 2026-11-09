@@ -241,10 +241,15 @@ User=moviebuff
 WorkingDirectory=/home/moviebuff/moviebuff
 ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff worker -l info --concurrency 1 --prefetch-multiplier 1 -Q peer-reads -n peer-reads@%%h
 Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=60
 
 [Install]
 WantedBy=multi-user.target
 ```
+
+`KillMode=mixed` and `TimeoutStopSec=60`, as on `moviebuff-worker`: a stop lets the
+read under way finish, for a minute at most, instead of killing it mid-read.
 
 No `-B` on it, even where the main worker has it: one beat only. In this order, on
 a server already running the release that brings the setting:
