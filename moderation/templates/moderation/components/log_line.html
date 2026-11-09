@@ -107,6 +107,16 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> accepted the appeal of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "appeal.rejected" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> turned down the appeal of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "mention.released" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> released a held mention from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "mention.rejected" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> rejected a held mention from <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "mention.filter_changed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> changed the <strong>mention filter</strong>.{% endblocktranslate %}
+    {% elif line.kind == "hashtag.hidden" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> hid the hashtag <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "hashtag.shown" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> showed the hashtag <strong>{{ target }}</strong> again.{% endblocktranslate %}
     {% elif line.kind == "report.forwarded" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> sent a report on <strong>{{ target }}</strong> on to its server.{% endblocktranslate %}
     {% endif %}

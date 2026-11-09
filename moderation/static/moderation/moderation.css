@@ -189,3 +189,24 @@
     height: 1px;
     overflow: hidden;
 }
+
+.mod-figures th[scope="row"] {
+    font-weight: normal;
+}
+
+.mod-figures td,
+.mod-health-table td {
+    font-variant-numeric: tabular-nums;
+}
+
+.mod-change-up {
+    color: var(--mb-success, inherit);
+}
+
+.mod-change-down {
+    color: var(--mb-danger, inherit);
+}
+
+.mod-health-section {
+    margin-bottom: 1.5rem;
+}

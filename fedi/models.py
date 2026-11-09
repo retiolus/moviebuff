@@ -532,10 +532,17 @@ class FediInboxActivity(models.Model):
     RECEIVED = "received"
     PROCESSED = "processed"
     FAILED = "failed"
+    # Verified, then kept back for the moderators: a stranger's mention that looks
+    # like spam (``fedi.services.spam``). Nothing of it is stored or told until
+    # one of them releases it.
+    HELD = "held"
+    REJECTED = "rejected"
     STATUS_CHOICES = [
         (RECEIVED, "Received"),
         (PROCESSED, "Processed"),
         (FAILED, "Failed"),
+        (HELD, "Held"),
+        (REJECTED, "Rejected"),
     ]
 
     actor = models.ForeignKey(FediActor, on_delete=models.CASCADE, related_name="inbox_activities")
@@ -546,8 +553,25 @@ class FediInboxActivity(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=RECEIVED)
     retry_count = models.PositiveIntegerField(default=0)
     last_error = models.TextField(blank=True)
+    # Why it was held, as codes (``mentions``, ``keyword``, ``new_account``), and
+    # the verified sender's actor document then, which releasing it needs.
+    held_reasons = models.JSONField(default=list, blank=True)
+    held_actor = models.JSONField(default=dict, blank=True)
+    # The note a held row is about and the verified sender, each spelled the one
+    # way, so that what is held of a note is found without reading any body: a
+    # body is whatever its sender wrote, and a wave of them is too many to read.
+    held_note_id = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_default="")
+    held_sender = models.CharField(max_length=NOTE_ID_MAX, blank=True, default="", db_default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["status", "-created_at"]),
+            models.Index(
+                fields=["held_sender", "held_note_id", "status"], name="fedi_inbox_held_note_idx"
+            ),
+        ]
 
     def __str__(self):
         return f"{self.method} {self.path} ({self.status})"
@@ -2016,3 +2040,55 @@ class FediReaction(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"{self.kind}<{self.ap_id}> → {self.object_id}"
+
+
+class FediHiddenHashtag(models.Model):
+    """A hashtag whose page shows nothing here, as Mastodon's "not listed" one.
+
+    The posts that carry it stay where else they are read; only the hashtag's own
+    page goes quiet, saying the hashtag is not listed. Search still leads to that
+    page. Keyed as :func:`fedi.hashtags.hashtag_key` spells it.
+    """
+
+    key = models.CharField(max_length=100, unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["key"]
+
+    def __str__(self) -> str:
+        return f"#{self.key}"
+
+
+# What the moderators set the mention filter to, unless they changed it.
+SPAM_MIN_MENTIONS = 3
+SPAM_NEW_ACCOUNT_HOURS = 24
+SPAM_KEPT_DAYS = 14
+
+
+class FediSpamSettings(models.Model):
+    """How the moderators want strangers' mentions screened: one row, or none for the defaults.
+
+    A post that mentions members here, from an account none of them follows, is
+    held when it names many of them, carries a listed word, or comes from an
+    account this server never saw before the last day and carries a link.
+    """
+
+    enabled = models.BooleanField(default=True)
+    min_mentions = models.PositiveSmallIntegerField(default=SPAM_MIN_MENTIONS)
+    new_account_hours = models.PositiveSmallIntegerField(default=SPAM_NEW_ACCOUNT_HOURS)
+    # One word or phrase a line, matched without regard to case.
+    keywords = models.TextField(blank=True)
+    kept_days = models.PositiveSmallIntegerField(default=SPAM_KEPT_DAYS)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="fedi_spam_settings_is_one"),
+            models.CheckConstraint(
+                condition=models.Q(min_mentions__gte=1), name="fedi_spam_mentions_at_least_one"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Mention filter"

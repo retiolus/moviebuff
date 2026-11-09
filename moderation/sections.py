@@ -9,7 +9,9 @@ from .models import Capability
 
 SECTIONS = [
     ("home", _("Waiting"), "moderation_home", "bi-inbox", Capability.VIEW_DASHBOARD),
+    ("figures", _("Figures"), "moderation_figures", "bi-graph-up", Capability.VIEW_DASHBOARD),
     ("reports", _("Reports"), "moderation_reports", "bi-flag", Capability.MANAGE_REPORTS),
+    ("held", _("Held"), "moderation_held", "bi-shield-exclamation", Capability.MANAGE_REPORTS),
     ("appeals", _("Appeals"), "moderation_appeals", "bi-chat-left-text", Capability.MANAGE_APPEALS),
     (
         "sign_ups",
@@ -33,6 +35,7 @@ SECTIONS = [
         "bi-people",
         (Capability.MANAGE_FEDERATION, Capability.MANAGE_USERS),
     ),
+    ("hashtags", _("Hashtags"), "moderation_hashtags", "bi-hash", Capability.MANAGE_TAXONOMIES),
     (
         "log",
         pgettext_lazy("moderation", "Log"),
@@ -57,6 +60,7 @@ SECTIONS = [
         Capability.MANAGE_ANNOUNCEMENTS,
     ),
     ("settings", _("Settings"), "moderation_settings", "bi-sliders", Capability.MANAGE_SETTINGS),
+    ("health", _("Health"), "moderation_health", "bi-heart-pulse", Capability.VIEW_DEVOPS),
 ]
 
 

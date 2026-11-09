@@ -611,4 +611,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "fedi.tasks.read_peer_lists",
         "schedule": 60,
     },
+    # Daily: a mention held or turned away is kept as long as the moderators set, no longer.
+    "forget-held-mentions": {
+        "task": "fedi.tasks.forget_held_mentions",
+        "schedule": crontab(hour=5, minute=3),
+    },
 }

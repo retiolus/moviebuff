@@ -234,6 +234,15 @@ ordinary post — it travels, and it stays yours.
   the roles ranked below their own, and hands out only what they hold.
   Superusers stand above every role. The log keeps who did what to whom for
   three years, then only what was done and when.
+  A Figures tab sets what happened in the last 7, 30 or 90 days (new members,
+  entries, posts, reactions, reports, decisions, servers met) beside the
+  period before it, and a Health tab, for the staff who may see it, shows the
+  queues, when each task on a clock last ran, failing deliveries, backlogs,
+  pending migrations, configuration, disk and versions. A Held tab lists the
+  strangers' mentions the spam filter kept back, one line a note, to release,
+  reject, or reject and suspend the sender; its thresholds and listed words are
+  under Settings. A Hashtags tab hides a hashtag's page here or shows it again,
+  and lists the hashtags in use lately.
 - **What the server says about itself**, written by its staff from
   `/moderation/` and read by anyone under `/about/`: a description, contact
   addresses, the rules (numbered, retired rather than deleted), how moderation
@@ -428,6 +437,18 @@ An entry's note ends on hashtags (`#Movie`, `#TV`, `#Watched`, `#Rated`), declar
 in its `tag` array and linked to `/tags/<word>` here. That page lists what is
 filed under the word: this server's public posts, and what other servers sent
 under it about a film or a series.
+A hashtag the moderators hid keeps its page, which lists nothing and says the
+hashtag is not listed on this server.
+
+A post or answer from an account nobody here follows, naming or answering
+members here, is screened before anything of it is kept or told: it is held when
+it names at least three members of this server, contains a word the moderators
+listed, or carries a link and comes from an account this server first met within
+the last day (the thresholds, the words and the switch are the moderators').
+Held, it is stored nowhere and raises no notification until a moderator either
+releases it — it is then taken in as if it had never been held — or rejects it. An edit
+waits with its note, a `Delete` from its author drops it, and held and rejected
+deliveries are forgotten after fourteen days, or as long as the moderators set.
 
 The feed of this server and the feed of every server are open to guests. A
 peer's post is on a public feed only when its author put it there — the public

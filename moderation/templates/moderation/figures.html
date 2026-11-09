@@ -1,0 +1,82 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}What happened on this server in a period, each figure beside the one for the
+period of the same length before it.{% endcomment %}
+
+{% block page_title %}{% translate "Figures" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Figures" %}</h2>
+<ul class="nav nav-pills mb-3" aria-label="{% translate 'Period' %}">
+  {% for period in periods %}
+  <li class="nav-item">
+    <a class="nav-link{% if period == days %} active{% endif %}" href="{% url 'moderation_figures' %}?days={{ period }}"{% if period == days %} aria-current="page"{% endif %}>
+      {% blocktranslate trimmed %}{{ period }} days{% endblocktranslate %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+<p class="small text-secondary">
+  {% blocktranslate trimmed %}The last {{ days }} days, against the {{ days }} days before them.{% endblocktranslate %}
+</p>
+<div class="table-responsive">
+<table class="table mod-figures">
+  <thead>
+    <tr>
+      <th scope="col">{% translate "Figure" %}</th>
+      <th scope="col" class="text-end">{% translate "Now" %}</th>
+      <th scope="col" class="text-end">{% translate "Before" %}</th>
+      <th scope="col">{% translate "Change" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for label, figure in rows %}
+    <tr>
+      <th scope="row">{{ label }}</th>
+      <td class="text-end">{{ figure.current }}</td>
+      <td class="text-end">{{ figure.previous }}</td>
+      <td>{% include 'moderation/components/figure_change.html' with change=figure.difference %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h3 class="h6 mt-4">{% translate "Decisions about members" %}</h3>
+<div class="table-responsive">
+<table class="table mod-figures">
+  <thead>
+    <tr>
+      <th scope="col">{% translate "Decision" %}</th>
+      <th scope="col" class="text-end">{% translate "Now" %}</th>
+      <th scope="col" class="text-end">{% translate "Before" %}</th>
+      <th scope="col">{% translate "Change" %}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for label, figure in decisions %}
+    <tr>
+      <th scope="row">{{ label }}</th>
+      <td class="text-end">{{ figure.current }}</td>
+      <td class="text-end">{{ figure.previous }}</td>
+      <td>{% include 'moderation/components/figure_change.html' with change=figure.difference %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<ul class="small text-secondary">
+  <li>{% translate "Entries are counted from the day they were written down: older ones carry no such date and are left out." %}</li>
+  <li>{% translate "Entries counts what members logged here: imports and media-server syncs are left out, and marking a season or a series as watched counts once, not once per episode." %}</li>
+  <li>{% translate "Members who signed in counts each member once, at their latest sign-in, so the earlier period only holds those who have not been back since." %}</li>
+  <li>{% translate "Sign-up requests counts those still on file: a request is deleted once it is accepted or expires." %}</li>
+  <li>{% translate "Posts received counts the posts of other servers' accounts, by the day they were published." %}</li>
+  <li>{% translate "These figures are kept for ten minutes." %}</li>
+</ul>
+</div>
+{% endblock %}

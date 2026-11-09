@@ -12,9 +12,11 @@ from users.models import RegistrationMode
 
 from ..access import can, staff_required
 from ..forms import InstanceForm
+from ..forms_spam import SpamSettingsForm
 from ..models import Capability, DecisionKind, ModerationAction
 from ..sections import sections_for
 from ..selectors import LOG_GROUPS, log_lines
+from ..selectors_spam import REASON_WORDS
 
 LINES_PER_PAGE = 50
 
@@ -105,6 +107,13 @@ def _changes(line: ModerationAction) -> list[str]:
         said.extend(_sign_up_changes(data))
     elif line.kind == ModerationAction.Kind.INVITE_CREATED:
         said.extend(_invite_terms(data))
+    elif line.kind in (
+        ModerationAction.Kind.MENTION_RELEASED,
+        ModerationAction.Kind.MENTION_REJECTED,
+    ):
+        said.extend(_held_changes(data))
+    elif line.kind == ModerationAction.Kind.SPAM_SETTINGS_CHANGED:
+        said.extend(_spam_settings_changes(data))
     elif line.kind == ModerationAction.Kind.INSTANCE_CHANGED and data.get("fields"):
         labels = InstanceForm.base_fields
         said.append(
@@ -114,6 +123,38 @@ def _changes(line: ModerationAction) -> list[str]:
                     str(labels[name].label) if name in labels else name for name in data["fields"]
                 )
             }
+        )
+    return said
+
+
+def _held_changes(data: dict) -> list[str]:
+    said = []
+    reasons = [REASON_WORDS.get(code, code) for code in data.get("reasons") or []]
+    if reasons:
+        said.append(_("Held because: %(list)s") % {"list": ", ".join(str(r) for r in reasons)})
+    rows = data.get("rows")
+    if isinstance(rows, int) and rows > 1:
+        said.append(ngettext("%(count)d delivery", "%(count)d deliveries", rows) % {"count": rows})
+    return said
+
+
+def _spam_settings_changes(data: dict) -> list[str]:
+    labels = SpamSettingsForm.base_fields
+    said = []
+    if data.get("fields"):
+        said.append(
+            _("Changed: %(list)s")
+            % {
+                "list": ", ".join(
+                    str(labels[name].label) if name in labels else name for name in data["fields"]
+                )
+            }
+        )
+    if isinstance(data.get("keyword_lines"), int):
+        count = data["keyword_lines"]
+        said.append(
+            ngettext("%(count)d listed word or phrase", "%(count)d listed words or phrases", count)
+            % {"count": count}
         )
     return said
 

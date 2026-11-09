@@ -22,6 +22,8 @@ arrives: this page is where it is seen.
         <span class="mod-waiting-label">
             {% if queue.key == "reports" %}
                 {% blocktranslate trimmed count counter=queue.count %}open report{% plural %}open reports{% endblocktranslate %}
+            {% elif queue.key == "held" %}
+                {% blocktranslate trimmed count counter=queue.count %}held mention{% plural %}held mentions{% endblocktranslate %}
             {% elif queue.key == "appeals" %}
                 {% blocktranslate trimmed count counter=queue.count %}appeal to answer{% plural %}appeals to answer{% endblocktranslate %}
             {% elif queue.key == "sign_ups" %}
@@ -30,6 +32,8 @@ arrives: this page is where it is seen.
         </span>
         {% if queue.key == "reports" %}
             <a class="mod-waiting-link" href="{% url 'moderation_reports' %}">{% translate "Open" %}</a>
+        {% elif queue.key == "held" %}
+            <a class="mod-waiting-link" href="{% url 'moderation_held' %}">{% translate "Open" %}</a>
         {% elif queue.key == "appeals" %}
             <a class="mod-waiting-link" href="{% url 'moderation_appeals' %}">{% translate "Open" %}</a>
         {% elif queue.key == "sign_ups" %}

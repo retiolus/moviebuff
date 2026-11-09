@@ -1,13 +1,21 @@
 import os
 
 from celery import Celery
+from celery.signals import task_failure, task_postrun
 from django.conf import settings
+
+from .task_runs import on_task_failure, on_task_postrun
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "moviebuff.settings")
 
 app = Celery("moviebuff")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
+
+# The failure signal comes first and the post-run one, which carries the final state,
+# has the last word: both say the same thing for a task that failed.
+task_failure.connect(on_task_failure)
+task_postrun.connect(on_task_postrun)
 
 # What reads from a peer on this server's own initiative, however slowly that peer
 # answers. Not the inbox or a delivery, which read a key or an inbox as part of their

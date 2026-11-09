@@ -53,6 +53,14 @@ from .services.remote_sync import delivered_blind, forget_remote_object, record_
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
 from .services.servers import delivery_paused, heard_from
+from .services.spam import (
+    drop_held,
+    forget_old_held,
+    held_for,
+    hold,
+    released,
+    rows_of_the_note,
+)
 from .services.standings import absorb_removal
 from .utils import (
     AP_CONTEXT,
@@ -270,6 +278,80 @@ def start_reading(follower: FediFollower) -> None:
     _queue(backfill_posts, follower.id)
 
 
+def take_post(
+    actor: FediActor, activity: dict, signed_actor: dict, *, released: bool = False
+) -> dict:
+    """Take in a post, an edit of one, or its deletion, from another server.
+
+    The inbox runs this once a delivery is verified and not held, and a held one
+    runs it when a moderator lets it through (``released``), with the actor
+    document its signature was verified against then. Returns what the log says
+    of it.
+    """
+    actor_url = actor.actor_id
+    activity_type = activity.get("type", "")
+    remote_actor_id = activity.get("actor")
+    if isinstance(remote_actor_id, dict):
+        remote_actor_id = remote_actor_id.get("id")
+    obj = activity.get("object")
+    obj_id = obj.get("id") if isinstance(obj, dict) else obj
+
+    # An answer to one of our notes is addressed to us, whoever wrote
+    # it, so it is taken before the question of who follows whom.
+    answered = False
+    if activity_type in ("Create", "Update") and isinstance(obj, dict):
+        # A note let through may have been fetched along its thread while it
+        # was held, and nobody was told then.
+        tell = released and activity_type == "Create"
+        answered = (
+            ingest_reply(carrying_addressing(activity, obj), author=signed_actor, tell=tell)
+            is not None
+        )
+    elif activity_type == "Delete":
+        answered = forget_reply(obj_id or "", author_actor_id=remote_actor_id or "")
+        # An answer takes its own lines down as it goes (see
+        # ``forget_reply``). This is for the other thing a Delete can be
+        # about here — a note that only named somebody — and it is
+        # narrowed to what the sender themselves raised, because a
+        # signature says who sent the Delete and nothing about what they
+        # are entitled to take down.
+        notify.forget_event(obj_id or "", by=remote_actor_id or "")
+        notify.forget_post(obj_id or "", by=remote_actor_id or "")
+        # The post itself goes whether or not anybody here still
+        # follows its author: one read off an outbox, or kept while a
+        # follow held, is still theirs to withdraw, and everything
+        # this takes down is narrowed to what the sender wrote. An
+        # answer is both a line in a thread and a post in the feed.
+        forget_remote_object(remote_actor_id or "", obj_id or "")
+
+    # Somebody talking to a member from a server nobody here follows.
+    # None of the note is kept — see fedi.services.mentions for why.
+    named = False
+    if activity_type in ("Create", "Update") and not answered and isinstance(obj, dict):
+        named = speaks_to(activity, obj, actor_url) and (
+            notify.mentioned(actor.user, notify.remote_brief(signed_actor), obj) is not None
+        )
+
+    # A post, on the other hand, is only kept when somebody here
+    # follows its author. Anything else is an open invitation to fill
+    # the database with strangers' posts.
+    followed = (
+        bool(remote_actor_id)
+        and FediFollowing.objects.filter(
+            remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
+        ).exists()
+    )
+    if followed and activity_type in ("Create", "Update") and not answered:
+        record_remote_activity(remote_actor_id, activity)
+    return {
+        "type": activity_type,
+        "remote_actor_id": remote_actor_id,
+        "followed": followed,
+        "reply": answered,
+        "mention": named,
+    }
+
+
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
 def process_inbox_activity(self, inbox_activity_id):
     """Process an inbound ActivityPub message.
@@ -287,6 +369,11 @@ def process_inbox_activity(self, inbox_activity_id):
     except FediInboxActivity.DoesNotExist:
         log_evt("inbox.process.missing", inbox_activity_id=inbox_activity_id)
         return False
+    if rec.status in (FediInboxActivity.HELD, FediInboxActivity.REJECTED) or released(rec):
+        # Its moderator decides, or decided: a copy of this task the broker
+        # handed back must not hold it again, nor take it in past them.
+        log_evt("inbox.process.decided", inbox_activity_id=rec.id, status=rec.status)
+        return True
 
     body_bytes = rec.body.encode()
     # HTTP header names are case-insensitive, and draft-cavage-12 lists the
@@ -668,62 +755,28 @@ def process_inbox_activity(self, inbox_activity_id):
             return True
 
         if activity_type in ("Create", "Update", "Delete"):
-            # An answer to one of our notes is addressed to us, whoever wrote
-            # it, so it is taken before the question of who follows whom.
-            answered = False
-            if activity_type in ("Create", "Update") and isinstance(obj, dict):
-                answered = (
-                    ingest_reply(carrying_addressing(activity, obj), author=signed_actor)
-                    is not None
-                )
-            elif activity_type == "Delete":
-                answered = forget_reply(obj_id or "", author_actor_id=remote_actor_id or "")
-                # An answer takes its own lines down as it goes (see
-                # ``forget_reply``). This is for the other thing a Delete can be
-                # about here — a note that only named somebody — and it is
-                # narrowed to what the sender themselves raised, because a
-                # signature says who sent the Delete and nothing about what they
-                # are entitled to take down.
-                notify.forget_event(obj_id or "", by=remote_actor_id or "")
-                notify.forget_post(obj_id or "", by=remote_actor_id or "")
-                # The post itself goes whether or not anybody here still
-                # follows its author: one read off an outbox, or kept while a
-                # follow held, is still theirs to withdraw, and everything
-                # this takes down is narrowed to what the sender wrote. An
-                # answer is both a line in a thread and a post in the feed.
-                forget_remote_object(remote_actor_id or "", obj_id or "")
-
-            # Somebody talking to a member from a server nobody here follows.
-            # None of the note is kept — see fedi.services.mentions for why.
-            named = False
-            if activity_type in ("Create", "Update") and not answered and isinstance(obj, dict):
-                named = speaks_to(activity, obj, actor_url) and (
-                    notify.mentioned(actor.user, notify.remote_brief(signed_actor), obj) is not None
-                )
-
-            # A post, on the other hand, is only kept when somebody here
-            # follows its author. Anything else is an open invitation to fill
-            # the database with strangers' posts.
-            followed = (
-                bool(remote_actor_id)
-                and FediFollowing.objects.filter(
-                    remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
-                ).exists()
-            )
-            if followed and activity_type in ("Create", "Update") and not answered:
-                record_remote_activity(remote_actor_id, activity)
+            if activity_type == "Delete":
+                drop_held(remote_actor_id or "", obj_id or "")
+            elif isinstance(obj, dict):
+                # Decided before anything of the note is stored or told: held,
+                # it is nothing yet, and a moderator letting it through runs
+                # what follows as if it had never been held.
+                reasons = held_for(activity, obj, recipient=actor_url, sender=remote_actor_id or "")
+                if reasons:
+                    hold(rec, reasons, signed_actor, obj.get("id"))
+                    log_evt(
+                        "inbox.object.held",
+                        inbox_activity_id=rec.id,
+                        type=activity_type,
+                        remote_actor_id=remote_actor_id,
+                        reasons=",".join(reasons),
+                    )
+                    return True
+            taken = take_post(actor, activity, signed_actor)
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
-            log_evt(
-                "inbox.object.processed",
-                inbox_activity_id=rec.id,
-                type=activity_type,
-                remote_actor_id=remote_actor_id,
-                followed=followed,
-                reply=answered,
-                mention=named,
-            )
+            log_evt("inbox.object.processed", inbox_activity_id=rec.id, **taken)
             return True
 
         # Unknown types are acknowledged without processing
@@ -754,6 +807,76 @@ def process_inbox_activity(self, inbox_activity_id):
             next_backoff_s=next_backoff_s,
         )
         raise self.retry(exc=exc, countdown=next_backoff_s) from exc
+
+
+def _take_released(rec: FediInboxActivity) -> None:
+    """Take in one delivery a moderator let through, as the inbox would have taken it.
+
+    What the inbox would have dropped by now is dropped instead: the sender or
+    the member it reached may have been suspended while it waited.
+    """
+    activity = json.loads(rec.body)
+    sender = (rec.held_actor or {}).get("id") or ""
+    actor = rec.actor
+    kept_out = is_suspended(sender) or (
+        is_suspended(actor.actor_id) and not heard_while_suspended(activity)
+    )
+    taken = {}
+    if not kept_out:
+        if activity.get("type") in ("Create", "Update"):
+            activity = delivered_blind(activity, actor.actor_id)
+        taken = take_post(actor, activity, rec.held_actor, released=True)
+    rec.status = FediInboxActivity.PROCESSED
+    rec.last_error = ""
+    rec.save(update_fields=["status", "last_error", "updated_at"])
+    log_evt("inbox.released.processed", inbox_activity_id=rec.id, kept_out=kept_out, **taken)
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+def take_released(self, inbox_activity_id) -> bool:
+    """Take in a held delivery a moderator released (``fedi.services.spam.release_held``).
+
+    Any earlier delivery of the same note to the same member, released too and
+    not taken in yet, goes first: an edit taken before the note it edits would
+    be taken as the note, and the note then as an edit nobody is told about.
+    Run twice, the second run finds nothing left to take.
+    """
+    try:
+        with transaction.atomic():
+            rec = (
+                FediInboxActivity.objects.select_for_update(of=("self",))
+                .select_related("actor", "actor__user")
+                .filter(pk=inbox_activity_id)
+                .first()
+            )
+            if rec is None or not released(rec):
+                return False
+            before = rows_of_the_note(
+                rec.held_sender,
+                rec.held_note_id,
+                [FediInboxActivity.RECEIVED],
+                actor=rec.actor,
+                created_at__lte=rec.created_at,
+            ).exclude(pk=rec.pk)
+            for earlier in (
+                FediInboxActivity.objects.select_for_update(of=("self",))
+                .filter(pk__in=before.values("pk"))
+                .select_related("actor", "actor__user")
+                .order_by("created_at", "pk")
+            ):
+                if released(earlier):
+                    _take_released(earlier)
+            _take_released(rec)
+        return True
+    except Exception as exc:
+        log_evt("inbox.released.exception", inbox_activity_id=inbox_activity_id, error=str(exc))
+        raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def forget_held_mentions() -> int:
+    """Delete the held and rejected deliveries older than the moderators keep them."""
+    return forget_old_held()
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, time_limit=SEND_TIME_LIMIT, **KILLED_MEANS_UNDONE)

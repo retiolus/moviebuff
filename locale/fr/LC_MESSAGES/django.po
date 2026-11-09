@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 20:01+0100\n"
+"POT-Creation-Date: 2026-11-09 21:21+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -281,7 +281,8 @@ msgstr "Ignoré"
 msgid "Unresolved"
 msgstr "Introuvable"
 
-#: connections/models.py users/templates/users/data_export.html
+#: connections/models.py moderation/templates/moderation/health.html
+#: users/templates/users/data_export.html
 msgid "Failed"
 msgstr "Échec"
 
@@ -1420,6 +1421,10 @@ msgstr "Tous les serveurs"
 #: moviebuff/templates/moviebuff/components/circle.html
 msgid "Accounts you follow"
 msgstr "Comptes que vous suivez"
+
+#: fedi/templates/fedi/feed.html
+msgid "This hashtag is not listed on this server."
+msgstr "Ce hashtag n'est pas listé sur ce serveur."
 
 #: fedi/templates/fedi/feed.html
 msgid ""
@@ -2658,7 +2663,9 @@ msgstr "Personnes sur cette liste"
 msgid "What @%(name)s can do"
 msgstr "Ce que @%(name)s peut faire"
 
-#: lists/templates/lists/share.html moderation/templates/moderation/server.html
+#: lists/templates/lists/share.html
+#: moderation/templates/moderation/figures.html
+#: moderation/templates/moderation/server.html
 #: moderation/templates/moderation/sign_ups.html
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 #: moviebuff/templates/moviebuff/components/language_switcher.html
@@ -3238,6 +3245,95 @@ msgstr ""
 msgid "As the server's configuration says (%(mode)s)"
 msgstr "Selon la configuration du serveur (%(mode)s)"
 
+#: moderation/forms_spam.py
+msgid "Tick at least one note."
+msgstr "Cochez au moins une note."
+
+#: moderation/forms_spam.py
+#, python-format
+msgid "Decide at most %(count)d notes at once."
+msgstr "Tranchez au plus %(count)d notes à la fois."
+
+#: moderation/forms_spam.py
+msgid "Hold mentions that look like spam"
+msgstr "Mettre en attente les mentions qui ressemblent à du spam"
+
+#: moderation/forms_spam.py
+msgid ""
+"Only a stranger's post that mentions members here is looked at: nothing is "
+"stored or shown to the members until a moderator releases it."
+msgstr ""
+"Seule la publication d'un inconnu qui mentionne des membres d'ici est "
+"examinée : rien n'est enregistré ni montré aux membres tant qu'un modérateur "
+"ne l'a pas libérée."
+
+#: moderation/forms_spam.py
+msgid "Members mentioned at once"
+msgstr "Membres mentionnés à la fois"
+
+#: moderation/forms_spam.py
+msgid "A post that mentions at least this many members here is held."
+msgstr ""
+"Une publication qui mentionne au moins ce nombre de membres d'ici est mise "
+"en attente."
+
+#: moderation/forms_spam.py
+msgid "Hours an account counts as new"
+msgstr "Heures pendant lesquelles un compte est nouveau"
+
+#: moderation/forms_spam.py
+msgid ""
+"A post with a link, from an account this server saw less long ago, is held."
+msgstr ""
+"Une publication avec un lien, venue d'un compte que ce serveur a rencontré "
+"il y a moins longtemps, est mise en attente."
+
+#: moderation/forms_spam.py
+msgid "Listed words"
+msgstr "Mots listés"
+
+#: moderation/forms_spam.py
+msgid ""
+"One word or phrase a line, matched without regard to case. A post that "
+"contains one is held."
+msgstr ""
+"Un mot ou une expression par ligne, sans tenir compte de la casse. Une "
+"publication qui en contient un est mise en attente."
+
+#: moderation/forms_spam.py
+msgid "Days a held post is kept"
+msgstr "Jours de conservation d'une publication en attente"
+
+#: moderation/forms_spam.py
+msgid "Past them, what nobody released is dropped."
+msgstr "Passé ce délai, ce que personne n'a libéré est supprimé."
+
+#: moderation/forms_spam.py
+#, python-format
+msgid "List at most %(count)d words or phrases."
+msgstr "Listez au plus %(count)d mots ou expressions."
+
+#: moderation/forms_spam.py
+#, python-format
+msgid "A word or phrase is at most %(count)d characters."
+msgstr "Un mot ou une expression fait au plus %(count)d caractères."
+
+#: moderation/forms_spam.py
+msgid "Hashtag"
+msgstr "Hashtag"
+
+#: moderation/forms_spam.py
+msgid "With or without the #. Capitals and accents are ignored."
+msgstr "Avec ou sans le #. Les majuscules et les accents sont ignorés."
+
+#: moderation/forms_spam.py moderation/views/hashtags.py
+msgid "That is not a hashtag."
+msgstr "Ce n'est pas un hashtag."
+
+#: moderation/forms_spam.py
+msgid "That hashtag is too long."
+msgstr "Ce hashtag est trop long."
+
 #: moderation/models.py
 msgid "Administrator"
 msgstr "Administrateur"
@@ -3489,6 +3585,26 @@ msgid "Appeal turned down"
 msgstr "Recours rejeté"
 
 #: moderation/models.py
+msgid "Hashtag hidden"
+msgstr "Hashtag masqué"
+
+#: moderation/models.py
+msgid "Hashtag shown again"
+msgstr "Hashtag réaffiché"
+
+#: moderation/models.py
+msgid "Held mention released"
+msgstr "Mention en attente libérée"
+
+#: moderation/models.py
+msgid "Held mention rejected"
+msgstr "Mention en attente rejetée"
+
+#: moderation/models.py
+msgid "Mention filter changed"
+msgstr "Filtre des mentions modifié"
+
+#: moderation/models.py moderation/templates/moderation/health.html
 msgid "Warning"
 msgstr "Avertissement"
 
@@ -3546,9 +3662,14 @@ msgstr "Refusé"
 
 #: moderation/sections.py moderation/templates/moderation/appeals.html
 #: moderation/templates/moderation/components/sign_ups_nav.html
+#: moderation/templates/moderation/health.html
 #: moderation/templates/moderation/home.html
 msgid "Waiting"
 msgstr "À traiter"
+
+#: moderation/sections.py moderation/templates/moderation/figures.html
+msgid "Figures"
+msgstr "Chiffres"
 
 #: moderation/sections.py moderation/templates/moderation/log.html
 #: moderation/templates/moderation/report.html
@@ -3556,8 +3677,12 @@ msgstr "À traiter"
 msgid "Reports"
 msgstr "Signalements"
 
+#: moderation/sections.py moderation/templates/moderation/held.html
+msgid "Held"
+msgstr "En attente"
+
 #: moderation/sections.py moderation/templates/moderation/appeal.html
-#: moderation/templates/moderation/appeals.html
+#: moderation/templates/moderation/appeals.html moderation/views/figures.py
 msgid "Appeals"
 msgstr "Recours"
 
@@ -3588,6 +3713,10 @@ msgstr "Serveurs"
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
 msgstr "Comptes"
+
+#: moderation/sections.py moderation/templates/moderation/hashtags.html
+msgid "Hashtags"
+msgstr "Hashtags"
 
 #: moderation/sections.py moderation/templates/moderation/log.html
 msgctxt "moderation"
@@ -3630,6 +3759,10 @@ msgstr "Annonces"
 msgid "Settings"
 msgstr "Paramètres"
 
+#: moderation/sections.py moderation/templates/moderation/health.html
+msgid "Health"
+msgstr "Santé"
+
 #: moderation/selectors_members.py
 #: moderation/tests/test_accounts_local_entries.py
 msgid "Film viewing"
@@ -3662,6 +3795,18 @@ msgstr "Liste"
 #: moderation/selectors_members.py moderation/templates/moderation/appeal.html
 msgid "Answer"
 msgstr "Réponse"
+
+#: moderation/selectors_spam.py
+msgid "mentions many members here"
+msgstr "mentionne beaucoup de membres d'ici"
+
+#: moderation/selectors_spam.py
+msgid "contains a listed word"
+msgstr "contient un mot listé"
+
+#: moderation/selectors_spam.py
+msgid "an account new here, with a link"
+msgstr "un compte nouveau ici, avec un lien"
 
 #: moderation/services/appeals.py notifications/told.py
 msgid "Your appeal was accepted."
@@ -4215,6 +4360,18 @@ msgstr "Vous pouvez faire un recours une seule fois, jusqu'au %(when)s."
 msgid "Send the appeal"
 msgstr "Envoyer le recours"
 
+#: moderation/templates/moderation/components/figure_change.html
+msgid "up"
+msgstr "en hausse"
+
+#: moderation/templates/moderation/components/figure_change.html
+msgid "down"
+msgstr "en baisse"
+
+#: moderation/templates/moderation/components/figure_change.html
+msgid "unchanged"
+msgstr "inchangé"
+
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
 msgid "<strong>%(by)s</strong> made the role <strong>%(target)s</strong>."
@@ -4558,6 +4715,43 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
 msgid ""
+"<strong>%(by)s</strong> released a held mention from <strong>%(target)s</"
+"strong>."
+msgstr ""
+"<strong>%(by)s</strong> a libéré une mention en attente de "
+"<strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> rejected a held mention from <strong>%(target)s</"
+"strong>."
+msgstr ""
+"<strong>%(by)s</strong> a rejeté une mention en attente de "
+"<strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> changed the <strong>mention filter</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a modifié le <strong>filtre des mentions</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> hid the hashtag <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a masqué le hashtag <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
+"<strong>%(by)s</strong> showed the hashtag <strong>%(target)s</strong> again."
+msgstr ""
+"<strong>%(by)s</strong> a réaffiché le hashtag <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid ""
 "<strong>%(by)s</strong> sent a report on <strong>%(target)s</strong> on to "
 "its server."
 msgstr ""
@@ -4674,11 +4868,520 @@ msgstr "Bloquer ce fournisseur"
 msgid "No e-mail provider is blocked."
 msgstr "Aucun fournisseur d'e-mail n'est bloqué."
 
+#: moderation/templates/moderation/figures.html
+msgid "Period"
+msgstr "Période"
+
+#: moderation/templates/moderation/figures.html
+#, python-format
+msgid "%(period)s days"
+msgstr "%(period)s jours"
+
+#: moderation/templates/moderation/figures.html
+#, python-format
+msgid "The last %(days)s days, against the %(days)s days before them."
+msgstr ""
+"Les %(days)s derniers jours, comparés aux %(days)s jours qui les précèdent."
+
+#: moderation/templates/moderation/figures.html
+msgid "Figure"
+msgstr "Chiffre"
+
+#: moderation/templates/moderation/figures.html
+msgid "Now"
+msgstr "Maintenant"
+
+#: moderation/templates/moderation/figures.html
+msgid "Before"
+msgstr "Avant"
+
+#: moderation/templates/moderation/figures.html
+msgid "Decisions about members"
+msgstr "Décisions sur les membres"
+
+#: moderation/templates/moderation/figures.html
+msgid "Decision"
+msgstr "Décision"
+
+#: moderation/templates/moderation/figures.html
+msgid ""
+"Entries are counted from the day they were written down: older ones carry no "
+"such date and are left out."
+msgstr ""
+"Les entrées sont comptées à partir du jour où elles ont été consignées : les "
+"plus anciennes n'ont pas cette date et sont écartées."
+
+#: moderation/templates/moderation/figures.html
+msgid ""
+"Entries counts what members logged here: imports and media-server syncs are "
+"left out, and marking a season or a series as watched counts once, not once "
+"per episode."
+msgstr ""
+"Entrées compte ce que les membres ont enregistré ici : les imports et les "
+"synchronisations de serveurs multimédias sont exclus, et marquer une saison "
+"ou une série comme vue compte une fois, pas une fois par épisode."
+
+#: moderation/templates/moderation/figures.html
+msgid ""
+"Members who signed in counts each member once, at their latest sign-in, so "
+"the earlier period only holds those who have not been back since."
+msgstr ""
+"Membres connectés compte chaque membre une seule fois, à sa dernière "
+"connexion : la période précédente ne contient donc que ceux qui ne sont pas "
+"revenus depuis."
+
+#: moderation/templates/moderation/figures.html
+msgid ""
+"Sign-up requests counts those still on file: a request is deleted once it is "
+"accepted or expires."
+msgstr ""
+"Demandes d'inscription compte celles encore en dossier : une demande est "
+"supprimée une fois acceptée ou expirée."
+
+#: moderation/templates/moderation/figures.html
+msgid ""
+"Posts received counts the posts of other servers' accounts, by the day they "
+"were published."
+msgstr ""
+"Publications reçues compte les publications des comptes d'autres serveurs, "
+"selon le jour de leur parution."
+
+#: moderation/templates/moderation/figures.html
+msgid "These figures are kept for ten minutes."
+msgstr "Ces chiffres sont conservés dix minutes."
+
+#: moderation/templates/moderation/hashtags.html
+msgid ""
+"A hidden hashtag's page shows no post and says the hashtag is not listed; "
+"searching for it leads to that page. The posts that carry it stay where else "
+"they are read."
+msgstr ""
+"La page d'un hashtag masqué n'affiche aucune publication et indique que le "
+"hashtag n'est pas listé ; une recherche de ce hashtag mène à cette page. Les "
+"publications qui le portent restent visibles partout ailleurs où elles sont "
+"lues."
+
+#: moderation/templates/moderation/hashtags.html
+msgid "Careful"
+msgstr "Attention"
+
+#: moderation/templates/moderation/hashtags.html
+msgid ""
+"Every post of this server carries #movie, #tv, #watched or #rated: hiding "
+"one of them empties its page."
+msgstr ""
+"Toutes les publications de ce serveur portent #movie, #tv, #watched ou "
+"#rated : en masquer un vide sa page."
+
+#: moderation/templates/moderation/hashtags.html
+msgid "Hide this hashtag"
+msgstr "Masquer ce hashtag"
+
+#: moderation/templates/moderation/hashtags.html
+msgid "Hidden"
+msgstr "Masqués"
+
+#: moderation/templates/moderation/hashtags.html
+msgid "No hashtag is hidden."
+msgstr "Aucun hashtag n'est masqué."
+
+#: moderation/templates/moderation/hashtags.html
+msgid "Unhide"
+msgstr "Réafficher"
+
+#: moderation/templates/moderation/hashtags.html
+msgid "Used lately"
+msgstr "Utilisés récemment"
+
+#: moderation/templates/moderation/hashtags.html
+msgid ""
+"The hashtags most often declared by the latest posts, from here and from "
+"other servers. Counted again every ten minutes."
+msgstr ""
+"Les hashtags les plus souvent déclarés par les dernières publications, d'ici "
+"et d'autres serveurs. Recomptés toutes les dix minutes."
+
+#: moderation/templates/moderation/hashtags.html
+msgid "No hashtag to show."
+msgstr "Aucun hashtag à afficher."
+
+#: moderation/templates/moderation/hashtags.html
+#: moderation/templates/moderation/partials/report_rows.html
+#, python-format
+msgid "%(counter)s post"
+msgid_plural "%(counter)s posts"
+msgstr[0] "%(counter)s publication"
+msgstr[1] "%(counter)s publications"
+
+#: moderation/templates/moderation/hashtags.html
+#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
+msgid "Hide"
+msgstr "Masquer"
+
+#: moderation/templates/moderation/health.html
+msgid "Read from the server, and kept for a minute."
+msgstr "Lu depuis le serveur, et conservé une minute."
+
+#: moderation/templates/moderation/health.html
+msgid "Queues"
+msgstr "Files"
+
+#: moderation/templates/moderation/health.html
+msgid "Could not be read."
+msgstr "Lecture impossible."
+
+#: moderation/templates/moderation/health.html
+msgid "Queue"
+msgstr "File"
+
+#: moderation/templates/moderation/health.html
+msgid "unknown"
+msgstr "inconnu"
+
+#: moderation/templates/moderation/health.html
+msgid "The broker is not Redis, so its queues cannot be counted from here."
+msgstr ""
+"Le broker n'est pas Redis : ses files ne peuvent pas être comptées d'ici."
+
+#: moderation/templates/moderation/health.html
+msgid "The broker did not answer."
+msgstr "Le broker n'a pas répondu."
+
+#: moderation/templates/moderation/health.html
+msgid "Tasks on a clock"
+msgstr "Tâches planifiées"
+
+#: moderation/templates/moderation/health.html
+msgid "Task"
+msgstr "Tâche"
+
+#: moderation/templates/moderation/health.html
+msgid "Runs every"
+msgstr "S'exécute toutes les"
+
+#: moderation/templates/moderation/health.html
+msgid "Last run"
+msgstr "Dernière exécution"
+
+#: moderation/templates/moderation/health.html
+msgid "State"
+msgstr "État"
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "%(ago)s ago"
+msgstr "il y a %(ago)s"
+
+#: moderation/templates/moderation/health.html
+msgid "No run recorded yet"
+msgstr "Aucune exécution enregistrée"
+
+#: moderation/templates/moderation/health.html
+msgid "Last run failed"
+msgstr "Dernière exécution en échec"
+
+#: moderation/templates/moderation/health.html
+msgid "Overdue"
+msgstr "En retard"
+
+#: moderation/templates/moderation/health.html
+msgid "On time"
+msgstr "À l'heure"
+
+#: moderation/templates/moderation/health.html
+msgid ""
+"A run is remembered in the cache: a cleared cache forgets them until each "
+"task runs again."
+msgstr ""
+"Une exécution est mémorisée dans le cache : un cache vidé les oublie jusqu'à "
+"ce que chaque tâche tourne de nouveau."
+
+#: moderation/templates/moderation/health.html
+msgid "Deliveries to other servers"
+msgstr "Livraisons vers d'autres serveurs"
+
+#: moderation/templates/moderation/health.html
+msgid "Queued for over an hour"
+msgstr "En file depuis plus d'une heure"
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "Among the last %(window)s deliveries."
+msgstr "Parmi les %(window)s dernières livraisons."
+
+#: moderation/templates/moderation/health.html
+msgid "Paused servers could not be read."
+msgstr "Les serveurs en pause n'ont pas pu être lus."
+
+#: moderation/templates/moderation/health.html
+msgid "Servers whose deliveries are paused"
+msgstr "Serveurs dont les livraisons sont en pause"
+
+#: moderation/templates/moderation/health.html
+msgid "paused by a moderator"
+msgstr "mises en pause par un modérateur"
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "%(shown)s shown of %(total)s."
+msgstr "%(shown)s affichés sur %(total)s."
+
+#: moderation/templates/moderation/health.html
+#: moderation/templates/moderation/local_account.html
+msgid "None."
+msgstr "Aucune."
+
+#: moderation/templates/moderation/health.html
+msgid "Backlogs"
+msgstr "En attente"
+
+#: moderation/templates/moderation/health.html
+msgid "Inbox, received over 5 minutes ago and not handled"
+msgstr ""
+"Boîte de réception, éléments reçus il y a plus de 5 minutes et non traités"
+
+#: moderation/templates/moderation/health.html
+msgid "Mentions held for the moderators"
+msgstr "Mentions en attente pour les modérateurs"
+
+#: moderation/templates/moderation/health.html
+msgid "Farewells not posted yet"
+msgstr "Adieux pas encore publiés"
+
+#: moderation/templates/moderation/health.html
+msgid "Farewells nobody is carrying any more"
+msgstr "Adieux que plus personne ne prend en charge"
+
+#: moderation/templates/moderation/health.html
+msgid "Remote records due to be read again"
+msgstr "Fiches distantes à relire"
+
+#: moderation/templates/moderation/health.html
+msgid "Database"
+msgstr "Base de données"
+
+#: moderation/templates/moderation/health.html
+msgid "Size"
+msgstr "Taille"
+
+#: moderation/templates/moderation/health.html
+msgid "Migrations could not be read."
+msgstr "Les migrations n'ont pas pu être lues."
+
+#: moderation/templates/moderation/health.html
+msgid "Migrations waiting to be applied"
+msgstr "Migrations en attente d'application"
+
+#: moderation/templates/moderation/health.html
+msgid "Every migration is applied."
+msgstr "Toutes les migrations sont appliquées."
+
+#: moderation/templates/moderation/health.html
+msgid "Configuration"
+msgstr "Configuration"
+
+#: moderation/templates/moderation/health.html
+msgid "OK"
+msgstr "OK"
+
+#: moderation/templates/moderation/health.html
+msgid "To fix"
+msgstr "À corriger"
+
+#: moderation/templates/moderation/health.html
+msgid "Not applicable"
+msgstr "Sans objet"
+
+#: moderation/templates/moderation/health.html
+msgid "The server sends e-mail."
+msgstr "Le serveur envoie des e-mails."
+
+#: moderation/templates/moderation/health.html
+msgid "EMAIL_HOST is not set: the server sends no e-mail."
+msgstr "EMAIL_HOST n'est pas défini : le serveur n'envoie aucun e-mail."
+
+#: moderation/templates/moderation/health.html
+msgid "Web Push has its keys."
+msgstr "Web Push a ses clés."
+
+#: moderation/templates/moderation/health.html
+msgid ""
+"WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY are not both set: Web Push is off."
+msgstr ""
+"WEBPUSH_PUBLIC_KEY et WEBPUSH_PRIVATE_KEY ne sont pas toutes deux définies : "
+"Web Push est désactivé."
+
+#: moderation/templates/moderation/health.html
+msgid "TRUSTED_PROXIES is set."
+msgstr "TRUSTED_PROXIES est défini."
+
+#: moderation/templates/moderation/health.html
+msgid ""
+"TRUSTED_PROXIES is empty: every rate limit counts the proxy's address, not "
+"the visitor's."
+msgstr ""
+"TRUSTED_PROXIES est vide : chaque limite de débit compte l'adresse du proxy, "
+"pas celle du visiteur."
+
+#: moderation/templates/moderation/health.html
+msgid "TRUSTED_PROXIES is empty, which only matters in production."
+msgstr "TRUSTED_PROXIES est vide, ce qui ne compte qu'en production."
+
+#: moderation/templates/moderation/health.html
+msgid "Reads from other servers are signed."
+msgstr "Les lectures auprès d'autres serveurs sont signées."
+
+#: moderation/templates/moderation/health.html
+msgid ""
+"FEDI_SIGNED_FETCH_ENABLED is off: reads from other servers are not signed."
+msgstr ""
+"FEDI_SIGNED_FETCH_ENABLED est désactivé : les lectures auprès d'autres "
+"serveurs ne sont pas signées."
+
+#: moderation/templates/moderation/health.html
+msgid "Federation is on."
+msgstr "La fédération est activée."
+
+#: moderation/templates/moderation/health.html
+msgid "ACTIVITYPUB_ENABLED is off: this server does not federate."
+msgstr "ACTIVITYPUB_ENABLED est désactivé : ce serveur ne fédère pas."
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "The exports directory, %(path)s, can be written to."
+msgstr "Le dossier d'exports, %(path)s, est accessible en écriture."
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "The exports directory, %(path)s, does not exist."
+msgstr "Le dossier d'exports, %(path)s, n'existe pas."
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "The exports directory, %(path)s, cannot be written to."
+msgstr "Le dossier d'exports, %(path)s, n'est pas accessible en écriture."
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "The cache directory, %(path)s, can be written to."
+msgstr "Le dossier du cache, %(path)s, est accessible en écriture."
+
+#: moderation/templates/moderation/health.html
+msgid "The cache is not kept in files here."
+msgstr "Le cache n'est pas conservé dans des fichiers ici."
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "The cache directory, %(path)s, does not exist."
+msgstr "Le dossier du cache, %(path)s, n'existe pas."
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "The cache directory, %(path)s, cannot be written to."
+msgstr "Le dossier du cache, %(path)s, n'est pas accessible en écriture."
+
+#: moderation/templates/moderation/health.html
+msgid "Django's deployment checks"
+msgstr "Vérifications de déploiement de Django"
+
+#: moderation/templates/moderation/health.html
+msgid "Error"
+msgstr "Erreur"
+
+#: moderation/templates/moderation/health.html
+msgid "No warning."
+msgstr "Aucun avertissement."
+
+#: moderation/templates/moderation/health.html
+msgid "Disk space"
+msgstr "Espace disque"
+
+#: moderation/templates/moderation/health.html
+msgid "Exports"
+msgstr "Exports"
+
+#: moderation/templates/moderation/health.html
+msgid "Cache"
+msgstr "Cache"
+
+#: moderation/templates/moderation/health.html
+#, python-format
+msgid "%(free)s free of %(total)s"
+msgstr "%(free)s libres sur %(total)s"
+
+#: moderation/templates/moderation/health.html
+msgid "Low"
+msgstr "Faible"
+
+#: moderation/templates/moderation/health.html
+msgid "Versions"
+msgstr "Versions"
+
+#: moderation/templates/moderation/held.html
+msgid "Held mentions"
+msgstr "Mentions en attente"
+
+#: moderation/templates/moderation/held.html
+#, python-format
+msgid ""
+"Mentions that look like spam wait here, unseen by the members, and are "
+"dropped after %(counter)s day if nobody decides."
+msgid_plural ""
+"Mentions that look like spam wait here, unseen by the members, and are "
+"dropped after %(counter)s days if nobody decides."
+msgstr[0] ""
+"Les mentions qui ressemblent à du spam attendent ici, sans que les membres "
+"les voient, et sont supprimées au bout de %(counter)s jour si personne ne "
+"tranche."
+msgstr[1] ""
+"Les mentions qui ressemblent à du spam attendent ici, sans que les membres "
+"les voient, et sont supprimées au bout de %(counter)s jours si personne ne "
+"tranche."
+
+#: moderation/templates/moderation/held.html
+msgid "Change the filter"
+msgstr "Modifier le filtre"
+
+#: moderation/templates/moderation/held.html
+msgid ""
+"Releasing a note lets it through to every member it was sent to, with every "
+"version of it, edits included. The newest version is the one shown."
+msgstr ""
+"Libérer une publication la laisse passer vers chaque membre à qui elle a été "
+"envoyée, dans toutes ses versions, modifications comprises. C'est la version "
+"la plus récente qui est affichée."
+
+#: moderation/templates/moderation/held.html
+msgid "No mention is held."
+msgstr "Aucune mention n'est en attente."
+
+#: moderation/templates/moderation/held.html
+msgid "Decide the ticked notes"
+msgstr "Trancher les notes cochées"
+
+#: moderation/templates/moderation/held.html
+msgid "Release them"
+msgstr "Les libérer"
+
+#: moderation/templates/moderation/held.html
+msgid "Reject them"
+msgstr "Les rejeter"
+
+#: moderation/templates/moderation/held.html
+msgid "Reject them and suspend their senders"
+msgstr "Les rejeter et suspendre leurs expéditeurs"
+
 #: moderation/templates/moderation/home.html
 msgid "open report"
 msgid_plural "open reports"
 msgstr[0] "signalement ouvert"
 msgstr[1] "signalements ouverts"
+
+#: moderation/templates/moderation/home.html
+msgid "held mention"
+msgid_plural "held mentions"
+msgstr[0] "mention en attente"
+msgstr[1] "mentions en attente"
 
 #: moderation/templates/moderation/home.html
 msgid "appeal to answer"
@@ -4875,10 +5578,6 @@ msgstr "Dernières entrées"
 msgid "taken back by the member, its post still stands"
 msgstr "reprise par le membre, son message reste en ligne"
 
-#: moderation/templates/moderation/local_account.html
-msgid "None."
-msgstr "Aucune."
-
 #: moderation/templates/moderation/local_accounts.html
 msgid "Accounts of this server"
 msgstr "Comptes de ce serveur"
@@ -5011,6 +5710,10 @@ msgstr "Inscriptions et invitations"
 #: moderation/templates/moderation/log.html
 msgid "Rules, About page and announcements"
 msgstr "Règles, page À propos et annonces"
+
+#: moderation/templates/moderation/log.html
+msgid "Held mentions and hashtags"
+msgstr "Mentions et hashtags en attente"
 
 #: moderation/templates/moderation/log.html
 msgid "By"
@@ -5265,6 +5968,57 @@ msgstr "réponse donnée le %(when)s par @%(by)s"
 msgid "by %(by)s, %(when)s"
 msgstr "par %(by)s, %(when)s"
 
+#: moderation/templates/moderation/partials/held_rows.html
+#, python-format
+msgid "Tick the note of %(sender)s"
+msgstr "Cochez la note de %(sender)s"
+
+#: moderation/templates/moderation/partials/held_rows.html
+msgid "an unnamed account"
+msgstr "un compte sans nom"
+
+#: moderation/templates/moderation/partials/held_rows.html
+#, python-format
+msgid "addressed to %(counter)s member"
+msgid_plural "addressed to %(counter)s members"
+msgstr[0] "adressée à %(counter)s membre"
+msgstr[1] "adressée à %(counter)s membres"
+
+#: moderation/templates/moderation/partials/held_rows.html
+#, python-format
+msgid ""
+"%(counter)s version: the newest is shown, and releasing lets every one of "
+"them through."
+msgid_plural ""
+"%(counter)s versions: the newest is shown, and releasing lets every one of "
+"them through."
+msgstr[0] ""
+"%(counter)s version : la plus récente est affichée, et libérer les laisse "
+"toutes passer."
+msgstr[1] ""
+"%(counter)s versions : la plus récente est affichée, et libérer les laisse "
+"toutes passer."
+
+#: moderation/templates/moderation/partials/held_rows.html
+msgid "No text."
+msgstr "Aucun texte."
+
+#: moderation/templates/moderation/partials/held_rows.html
+msgid "Links in the note"
+msgstr "Liens dans la note"
+
+#: moderation/templates/moderation/partials/held_rows.html
+msgid "Release"
+msgstr "Libérer"
+
+#: moderation/templates/moderation/partials/held_rows.html
+msgid "Reject"
+msgstr "Rejeter"
+
+#: moderation/templates/moderation/partials/held_rows.html
+msgid "Reject and suspend the sender"
+msgstr "Rejeter et suspendre l'expéditeur"
+
 #: moderation/templates/moderation/partials/invite_rows.html
 msgid "Invitation link"
 msgstr "Lien d'invitation"
@@ -5319,13 +6073,6 @@ msgstr "Clos"
 #: moderation/templates/moderation/partials/report_rows.html
 msgid "an account no longer named"
 msgstr "un compte qui n'est plus nommé"
-
-#: moderation/templates/moderation/partials/report_rows.html
-#, python-format
-msgid "%(counter)s post"
-msgid_plural "%(counter)s posts"
-msgstr[0] "%(counter)s publication"
-msgstr[1] "%(counter)s publications"
 
 #: moderation/templates/moderation/partials/report_rows.html
 #, python-format
@@ -6302,6 +7049,21 @@ msgstr "Nom ou logiciel"
 msgid "No server matches."
 msgstr "Aucun serveur ne correspond."
 
+#: moderation/templates/moderation/settings.html
+msgid "Mention filter"
+msgstr "Filtre des mentions"
+
+#: moderation/templates/moderation/settings.html
+msgid ""
+"A post from another server that mentions members here is held for the "
+"moderators, under Held, when it looks like spam. Posts from accounts a "
+"member follows are never held."
+msgstr ""
+"Une publication d'un autre serveur qui mentionne des membres d'ici est mise "
+"en attente pour les modérateurs, sous En attente, quand elle ressemble à du "
+"spam. Les publications des comptes qu'un membre suit ne sont jamais mises en "
+"attente."
+
 #: moderation/templates/moderation/sign_ups.html
 msgid "Sign-ups are open: accounts are made without a moderator."
 msgstr ""
@@ -6433,6 +7195,13 @@ msgstr "Rien ne restreint votre compte."
 msgid "What the moderators decided"
 msgstr "Ce que les modérateurs ont décidé"
 
+#: moderation/templatetags/moderation_health.py
+#, python-format
+msgid "%(count)d second"
+msgid_plural "%(count)d seconds"
+msgstr[0] "%(count)d seconde"
+msgstr[1] "%(count)d secondes"
+
 #: moderation/views/accounts.py
 #, python-format
 msgid "Saved: %(handle)s is kept away."
@@ -6521,6 +7290,103 @@ msgstr ""
 msgid "The appeal is accepted, and the member is told."
 msgstr "Le recours est accepté, et le membre en est informé."
 
+#: moderation/views/figures.py
+msgid "New members"
+msgstr "Nouveaux membres"
+
+#: moderation/views/figures.py
+msgid "Members who signed in"
+msgstr "Membres connectés"
+
+#: moderation/views/figures.py
+msgid "Sign-up requests"
+msgstr "Demandes d'inscription"
+
+#: moderation/views/figures.py
+msgid "Entries logged"
+msgstr "Entrées consignées"
+
+#: moderation/views/figures.py
+msgid "Lists created"
+msgstr "Listes créées"
+
+#: moderation/views/figures.py
+msgid "Posts sent"
+msgstr "Publications envoyées"
+
+#: moderation/views/figures.py
+msgid "Posts received from other servers"
+msgstr "Publications reçues d'autres serveurs"
+
+#: moderation/views/figures.py
+msgid "Reactions given"
+msgstr "Réactions données"
+
+#: moderation/views/figures.py
+msgid "Reactions received"
+msgstr "Réactions reçues"
+
+#: moderation/views/figures.py
+msgid "Reports opened"
+msgstr "Signalements ouverts"
+
+#: moderation/views/figures.py
+msgid "Reports closed"
+msgstr "Signalements clos"
+
+#: moderation/views/figures.py
+msgid "Servers met for the first time"
+msgstr "Serveurs rencontrés pour la première fois"
+
+#: moderation/views/figures.py
+msgid "Accounts of other servers met for the first time"
+msgstr "Comptes d'autres serveurs rencontrés pour la première fois"
+
+#: moderation/views/hashtags.py
+#, python-format
+msgid "#%(name)s is hidden now."
+msgstr "#%(name)s est désormais masqué."
+
+#: moderation/views/hashtags.py
+#, python-format
+msgid "#%(name)s was hidden already."
+msgstr "#%(name)s était déjà masqué."
+
+#: moderation/views/hashtags.py
+#, python-format
+msgid "#%(name)s is shown again."
+msgstr "#%(name)s est de nouveau affiché."
+
+#: moderation/views/hashtags.py
+#, python-format
+msgid "#%(name)s was not hidden."
+msgstr "#%(name)s n'était pas masqué."
+
+#: moderation/views/held.py
+#, python-format
+msgid "%(count)d note released."
+msgid_plural "%(count)d notes released."
+msgstr[0] "%(count)d note libérée."
+msgstr[1] "%(count)d notes libérées."
+
+#: moderation/views/held.py
+#, python-format
+msgid "%(count)d note rejected."
+msgid_plural "%(count)d notes rejected."
+msgstr[0] "%(count)d note rejetée."
+msgstr[1] "%(count)d notes rejetées."
+
+#: moderation/views/held.py
+#, python-format
+msgid "%(count)d account suspended."
+msgid_plural "%(count)d accounts suspended."
+msgstr[0] "%(count)d compte suspendu."
+msgstr[1] "%(count)d comptes suspendus."
+
+#: moderation/views/held.py
+msgid "Those notes were decided already."
+msgstr "Ces notes ont déjà fait l'objet d'une décision."
+
 #: moderation/views/invites.py
 msgid "Invitation made. Copy its link and hand it out."
 msgstr "Invitation créée. Copiez son lien et transmettez-le."
@@ -6605,6 +7471,25 @@ msgstr "Son auteur ne peut plus inviter"
 #, python-format
 msgid "Changed: %(list)s"
 msgstr "Modifié : %(list)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Held because: %(list)s"
+msgstr "En attente car : %(list)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "%(count)d delivery"
+msgid_plural "%(count)d deliveries"
+msgstr[0] "%(count)d livraison"
+msgstr[1] "%(count)d livraisons"
+
+#: moderation/views/log.py
+#, python-format
+msgid "%(count)d listed word or phrase"
+msgid_plural "%(count)d listed words or phrases"
+msgstr[0] "%(count)d mot ou expression listé"
+msgstr[1] "%(count)d mots ou expressions listés"
 
 #: moderation/views/log.py
 #, python-format
@@ -8163,10 +9048,6 @@ msgstr "Ce message en dit peut-être trop"
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Spoiler — you have not started this series"
 msgstr "Spoiler — vous n'avez pas commencé cette série"
-
-#: moviebuff/templates/moviebuff/partials/spoiler_summary.html
-msgid "Hide"
-msgstr "Masquer"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html

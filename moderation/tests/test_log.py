@@ -151,6 +151,49 @@ class EveryKindReadsTests(TestCase):
         self.assertContains(page, "Changed: Contact address, Terms of service")
 
 
+class HeldGroupTests(TestCase):
+    def setUp(self):
+        self.reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
+        self.client.force_login(self.reader)
+        for kind in (
+            ModerationAction.Kind.MENTION_RELEASED,
+            ModerationAction.Kind.HASHTAG_HIDDEN,
+            ModerationAction.Kind.REPORT_CLOSED,
+            ModerationAction.Kind.RULE_CHANGED,
+        ):
+            record(by=self.reader, kind=kind, target_label=kind.value)
+
+    def kinds(self, group):
+        page = self.client.get(reverse("moderation_log"), {"group": group})
+        return sorted(line.kind for line in page.context["lines"])
+
+    def test_held_mentions_and_hashtags_have_a_group_of_their_own(self):
+        self.assertEqual(self.kinds("held"), ["hashtag.hidden", "mention.released"])
+
+    def test_the_older_groups_keep_their_meaning(self):
+        self.assertEqual(self.kinds("reports"), ["report.closed"])
+        self.assertEqual(self.kinds("server"), ["rule.changed"])
+
+    def test_the_filter_offers_the_group(self):
+        page = self.client.get(reverse("moderation_log"))
+
+        self.assertContains(
+            page, '<option value="held">Held mentions and hashtags</option>', html=True
+        )
+
+    def test_a_held_line_says_how_many_deliveries_it_covered(self):
+        record(
+            by=self.reader,
+            kind=ModerationAction.Kind.MENTION_REJECTED,
+            target_label="spam",
+            data={"rows": 3},
+        )
+
+        self.assertContains(
+            self.client.get(reverse("moderation_log"), {"group": "held"}), "3 deliveries"
+        )
+
+
 class RetentionTests(TestCase):
     def setUp(self):
         self.boss = a_role_manager()

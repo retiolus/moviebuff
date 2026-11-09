@@ -169,6 +169,12 @@ def _thread_of(in_reply_to: str):
     return None, "", None, 0
 
 
+def answers_here(obj: dict) -> bool:
+    """Whether a note answers a note of ours, or an answer this server keeps under one."""
+    in_reply_to = address_in(obj.get("inReplyTo")) if isinstance(obj, dict) else ""
+    return bool(in_reply_to) and bool(_thread_of(in_reply_to)[1])
+
+
 def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
     """Whether a block stands between ``author_id`` and whoever they would answer here.
 
@@ -193,12 +199,13 @@ def _not_theirs(ap_id: str, author_id: str, obj: dict) -> bool:
     return True
 
 
-def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
+def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | None:
     """Store a reply to one of our notes. Returns ``None`` when it is not one.
 
     ``author`` is the actor document the signature was checked against, so the
     name and avatar shown under the reply are the ones its own server serves,
-    not something the payload claimed.
+    not something the payload claimed. ``tell`` tells whoever it answers even
+    when the answer was stored already, which nobody is told twice about.
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
@@ -256,7 +263,7 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
         depth=depth,
         new=created,
     )
-    if created:
+    if created or tell:
         # An edit is the same answer moved, and nobody is told twice that they
         # were answered because the words changed.
         from notifications import services as notify

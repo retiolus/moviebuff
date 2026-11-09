@@ -10,6 +10,8 @@ from .harness import a_member, a_role, a_superuser, staff
 
 READ_PAGES = [
     ("moderation_home", [], Capability.VIEW_DASHBOARD),
+    ("moderation_figures", [], Capability.VIEW_DASHBOARD),
+    ("moderation_health", [], Capability.VIEW_DEVOPS),
     ("moderation_log", [], Capability.VIEW_AUDIT_LOG),
     ("moderation_roles", [], Capability.MANAGE_ROLES),
     ("moderation_role_new", [], Capability.MANAGE_ROLES),

@@ -44,6 +44,7 @@ from .models import (
     StaffMember,
 )
 from .selectors_appeals import pending_appeal_count
+from .selectors_spam import held_note_count
 
 
 def waiting_for(user) -> list[dict]:
@@ -58,6 +59,8 @@ def waiting_for(user) -> list[dict]:
         waiting.append(
             {"key": "reports", "count": FediReport.objects.filter(resolved_at__isnull=True).count()}
         )
+    if Capability.MANAGE_REPORTS in held:
+        waiting.append({"key": "held", "count": held_note_count()})
     if Capability.MANAGE_APPEALS in held:
         waiting.append({"key": "appeals", "count": pending_appeal_count()})
     if Capability.MANAGE_SIGN_UPS in held:
@@ -84,6 +87,9 @@ LOG_GROUPS = {
         kind
         for kind in ModerationAction.Kind.values
         if kind.startswith(("rule.", "instance.", "announcement."))
+    ],
+    "held": [
+        kind for kind in ModerationAction.Kind.values if kind.startswith(("mention.", "hashtag."))
     ],
 }
 

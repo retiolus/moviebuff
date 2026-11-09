@@ -191,6 +191,14 @@ been still for 50 seconds since it changed: without beat, no list is published;
 and every minute `fedi.tasks.read_peer_lists`, which hands a worker each list of
 another server's whose titles are owed: without beat, such a list is kept with
 none of the titles it names by reference, and none matched to a film or series.
+The **Health** tab of `/moderation/` (the `view_devops` permission) shows whether
+beat and the workers are keeping up. It reads the length of each queue straight
+from the broker with `LLEN` when `CELERY_BROKER_URL` is a Redis address (one
+second at most, and "unknown" for any other broker or one that does not answer), and
+learns when each task above last ran from the worker itself: every finished run
+is written to the cache under `health:task:<task name>`, with no expiry. A cleared
+cache, or a new `CACHE_DIR`, therefore loses that history until each task runs again,
+and a task is only called overdue once it has been seen to run.
 When a member is erased, the `Delete` that tells other servers is signed in
 advance and queued once, because the key that signs it is destroyed with the
 account — and a queued task is a message a broker can lose. Without beat, a

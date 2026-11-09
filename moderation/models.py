@@ -267,6 +267,11 @@ class ActionKind(models.TextChoices):
     ENTRY_REMOVED = "entry.removed", _("Entry removed")
     APPEAL_ACCEPTED = "appeal.accepted", _("Appeal accepted")
     APPEAL_REJECTED = "appeal.rejected", _("Appeal turned down")
+    HASHTAG_HIDDEN = "hashtag.hidden", _("Hashtag hidden")
+    HASHTAG_SHOWN = "hashtag.shown", _("Hashtag shown again")
+    MENTION_RELEASED = "mention.released", _("Held mention released")
+    MENTION_REJECTED = "mention.rejected", _("Held mention rejected")
+    SPAM_SETTINGS_CHANGED = "mention.filter_changed", _("Mention filter changed")
 
 
 class ModerationAction(models.Model):

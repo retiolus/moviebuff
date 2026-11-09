@@ -130,6 +130,7 @@ from .models import (
     FediShare,
     is_suspended_member,
 )
+from .services.hashtags import hidden_hashtags
 from .services.movies import ensure_movie_from_note
 from .services.notes import note_document
 from .services.reactions import NotOpenToAll, known_post, put_reaction, take_reaction
@@ -552,6 +553,10 @@ def tag_timeline(request, name):
         raise Http404
     if key != name:
         return redirect("tag_timeline", name=key, permanent=True)
+    if key in hidden_hashtags():
+        # The page still answers: a link to it in somebody's post is not broken,
+        # it only lists nothing here.
+        return _feed_response(request, (), "tag", tag=key, hidden=True)
     filed = {"hashtags__contains": f" {key} "}
     streams = (
         _local_stream(request.user, visibility="public", widely=True, **filed),

@@ -36,7 +36,7 @@ class WaitingTests(TestCase):
         page = self.client.get(reverse("moderation_home"))
 
         counted = {queue["key"]: queue["count"] for queue in page.context["waiting"]}
-        self.assertEqual(counted, {"reports": 3, "appeals": 0, "sign_ups": 1})
+        self.assertEqual(counted, {"reports": 3, "held": 0, "appeals": 0, "sign_ups": 1})
         self.assertContains(page, "open reports")
 
     def test_a_queue_the_role_does_not_handle_is_not_counted(self):
@@ -47,7 +47,7 @@ class WaitingTests(TestCase):
 
         page = self.client.get(reverse("moderation_home"))
 
-        self.assertEqual([queue["key"] for queue in page.context["waiting"]], ["reports"])
+        self.assertEqual([queue["key"] for queue in page.context["waiting"]], ["reports", "held"])
         self.assertNotContains(page, "sign-up request")
 
     def test_the_way_to_a_queue_is_offered_to_whoever_can_open_it(self):

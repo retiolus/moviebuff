@@ -436,6 +436,21 @@ and the tag pages, present on a title's page and in its thread.
   and out of sight: no feed, page, review or count reads it, a delivery or a walk
   of its thread that brings it again changes nothing, and an answer keeps its
   place in its thread, said to be removed. Its server is told nothing.
+- A `Create` or `Update` from an account nobody here follows that names a member
+  (a `Mention` tag and the addressing) or answers a post or answer held here is
+  screened once its signature checks out (`fedi.services.spam.held_for`). It is
+  held — the delivery kept, nothing of the note stored or told — when its
+  `Mention` tags name at least `min_mentions` accounts of this server, its
+  `name`, `summary` or `content` shows a listed word (case ignored, read as the
+  note displays it, entities and tags undone) or links to an address holding
+  one, or it links out from an account with no record here older than
+  `new_account_hours`. A link's class counts for nothing; a link does not lead
+  out when it goes to a mentioned account this server knows, to the
+  `https://server/@name` page of a mentioned account on a server this one knows,
+  or to a `Hashtag` tag's page on the sender's own server. Released, it runs the
+  inbox's own path with the actor document verified on arrival; an `Update` of a
+  held note is held with it, and a `Delete` from its author drops it. Its server
+  is told nothing either way.
 
 ## Verbs
 

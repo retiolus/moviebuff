@@ -35,6 +35,8 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "fedi.tasks.send_to_actor",
     "fedi.tasks.deliver_farewell",
     "fedi.tasks.sweep_farewells",
+    # A held delivery a moderator let through, taken in as the inbox would.
+    "fedi.tasks.take_released",
     # A member's own media server, or TMDB, or the member's push service.
     "connections.tasks.cross_waiting",
     "connections.tasks.name_title",
@@ -47,6 +49,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moviebuff.tasks.warm_calendar_for",
     "notifications.tasks.deliver_push",
     # Nobody else's server.
+    "fedi.tasks.forget_held_mentions",
     "fedi.tasks.purge_suspended_domain",
     "fedi.tasks.report_not_passed_on",
     "fedi.tasks.report_passed_on",
