@@ -29,7 +29,7 @@ anything first.
                 none of this happens and the field is the form it always was.{% endcomment %}
                 <input id="navbar-search" class="form-control border-start-0 ps-0" type="search" name="q"
                        value="{{ request.GET.q|default:'' }}"
-                       placeholder="{% translate 'a movie or series, or @someone' %}"
+                       placeholder="{% translate 'a title, a person, or @account' %}"
                        aria-describedby="navbar-search-hint"
                        autocomplete="off"
                        aria-controls="search-suggestions"
@@ -39,7 +39,7 @@ anything first.
                        hx-sync="this:replace">
             </div>
             <div id="search-suggestions" class="app-search-suggestions" aria-live="polite"></div>
-            <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a movie or series title, or a handle beginning with @ to find people." %}</span>
+            <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a movie or series title, the name of someone who acted in or made one, or a handle beginning with @ to find an account." %}</span>
         </form>
 
         {% if user.is_authenticated %}

@@ -1,7 +1,7 @@
 import datetime
 
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import get_language
@@ -10,11 +10,17 @@ from django.utils.translation import gettext as _
 from fedi.services.tv import episode_code
 from fedi.utils import absolute_url
 from moviebuff.ratings import person_links
-from moviebuff.search import may_search
+from moviebuff.search import may_search, out_of_budget
 from moviebuff.throttle import client_address
 
 from .crafts import department_label
-from .filmography import cached_page, read_page, sections_of, seen_by
+from .filmography import (
+    cached_page,
+    person_from_tmdb,
+    read_page,
+    sections_of,
+    seen_by,
+)
 from .models import Person
 from .selectors import SUBJECTS, credits_of
 
@@ -75,6 +81,23 @@ def _date(page, key):
         return datetime.date.fromisoformat((page or {}).get(key) or "")
     except ValueError:
         return None
+
+
+def person_tmdb_redirect(request, tmdb_id):
+    """Take a TMDB person to their page here, giving them one the first time.
+
+    The id is the client's to choose, so a person nobody here has opened costs a
+    call to TMDB counted against the search's budget, as a film's does
+    (:func:`movies.views.handle_tmdb_redirect`); one already here costs nothing.
+    """
+    person = Person.objects.filter(tmdb_id=tmdb_id).first()
+    if person is None:
+        if response := out_of_budget(request):
+            return response
+        person = person_from_tmdb(tmdb_id, _language())
+    if person is None:
+        raise Http404(_("That person could not be found."))
+    return redirect(person)
 
 
 def subject_credits(request, kind, subject_id):

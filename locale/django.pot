@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-08 17:55+0100\n"
+"POT-Creation-Date: 2026-11-09 19:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2505,12 +2505,13 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "a movie or series, or @someone"
+msgid "a title, a person, or @account"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid ""
-"Type a movie or series title, or a handle beginning with @ to find people."
+"Type a movie or series title, the name of someone who acted in or made one, "
+"or a handle beginning with @ to find an account."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -2608,6 +2609,11 @@ msgstr[1] ""
 msgid "Nobody has rated this yet."
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/search_person_row.html
+#, python-format
+msgid "Known for %(titles)s"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 msgctxt "search result shelf"
 msgid "Watched"
@@ -2634,6 +2640,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 msgid "Suggestions"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_suggestions.html
+msgid "Person"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
@@ -3068,10 +3078,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
-"Type a movie or series title. To look for people instead, begin with @ — "
-"<code>@alice</code> on this server, <code>@alice@example.social</code> "
-"anywhere else. Paste a link to open the post, the film or the series it "
-"names."
+"Type a movie or series title, or the name of someone who acted in or made "
+"one. To look for accounts instead, begin with @ — <code>@alice</code> on "
+"this server, <code>@alice@example.social</code> anywhere else. Paste a link "
+"to open the post, the film or the series it names."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -3100,6 +3110,11 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 #, python-format
+msgid "No title called “%(query)s”"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+#, python-format
 msgid "Nothing found for “%(query)s”"
 msgstr ""
 
@@ -3116,11 +3131,20 @@ msgid "Movies"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
+msgctxt "film people"
+msgid "People"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Look for every account instead"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Look for everyone in film instead"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -3133,7 +3157,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
-"Check the spelling, or try the original title. To look for people, begin "
+"Check the spelling, or try the original title. To look for accounts, begin "
 "with @."
 msgstr ""
 
@@ -3979,6 +4003,10 @@ msgid "Show all (%(counter)s)"
 msgid_plural "Show all (%(counter)s)"
 msgstr[0] ""
 msgstr[1] ""
+
+#: people/views.py
+msgid "That person could not be found."
+msgstr ""
 
 #: tv/forms.py
 msgid "This review contains spoilers"

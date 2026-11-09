@@ -29,6 +29,10 @@ from connectors.tmdb_connector import TMDbConnector
 # The kinds a catalogue search keeps; TMDB's blended search also finds people.
 KEPT_KINDS = ("movie", "tv")
 
+# The people who make films and series, asked of their own endpoint: a search
+# narrowed to them, and the few whose name the words are, shown above titles.
+PEOPLE = "person"
+
 # How deep a search is read. TMDB serves twenty hits a page; past a hundred, a
 # reader is not looking for a title but scanning a list, and a better word is
 # the quicker way to what they want.
@@ -163,7 +167,8 @@ def _streams(query, kind) -> list[_Stream]:
     endpoints = (kind,) if kind else KEPT_KINDS
     typed = _Stream(endpoints, query)
     words, year = split_year(query)
-    if year is None:
+    # Nobody is looked up by the year they worked in.
+    if year is None or kind == PEOPLE:
         return [typed]
     return [_Stream(endpoints, words, year), typed]
 
@@ -200,7 +205,7 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
                 if page >= min(answer["total_pages"], MAX_TMDB_PAGES):
                     open_endpoints.remove(endpoint)
             # Sorted is stable: hits as popular as each other keep TMDB's order.
-            for hit in sorted(this_round, key=_popularity, reverse=True):
+            for hit in sorted(this_round, key=popularity, reverse=True):
                 key = (hit["media_type"], hit.get("id"))
                 if key not in seen:
                     seen.add(key)
@@ -255,11 +260,11 @@ def rank(hits, query, held=frozenset()) -> list:
     window = list(hits[:RANKED_WINDOW])
     if not words or not window:
         return list(hits)
-    floor = RAISED_POPULARITY_SHARE * max(_popularity(hit) for hit in window)
+    floor = RAISED_POPULARITY_SHARE * max(popularity(hit) for hit in window)
 
     def standing(hit):
         names = _names(hit)
-        weighty = _popularity(hit) >= floor
+        weighty = popularity(hit) >= floor
         return (
             not (weighty and words in names),
             (hit.get("media_type"), hit.get("id")) not in held,
@@ -268,7 +273,19 @@ def rank(hits, query, held=frozenset()) -> list:
     return sorted(window, key=standing) + list(hits[RANKED_WINDOW:])
 
 
-def _popularity(hit) -> float:
+def names_the_person(hit, query) -> bool:
+    """Whether every word typed begins a word of the person's name.
+
+    TMDB answers a name with whoever it finds anything about, and "dune" is
+    somebody's nickname: a person shown above the titles has to be who the
+    words plainly name, "brad pi" being Brad Pitt typed halfway.
+    """
+    words = _plain(query).split()
+    names = " ".join(_names(hit)).split()
+    return bool(words) and all(any(name.startswith(word) for name in names) for word in words)
+
+
+def popularity(hit) -> float:
     try:
         return float(hit.get("popularity") or 0)
     except (TypeError, ValueError):

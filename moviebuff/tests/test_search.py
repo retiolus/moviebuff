@@ -274,10 +274,15 @@ class SearchFilterTests(TestCase):
         return [call.args[0] for call in instance.search_page.call_args_list]
 
     def test_the_default_asks_films_and_series_apart(self):
-        """Not the blended endpoint: it answers with people too, and they crowd out titles."""
+        """Not the blended endpoint: its people crowd out titles. They are asked apart too."""
         instance = self.connector()
         self.client.get(self.url, {"q": "dune"})
-        self.assertEqual(self.endpoints(instance), ["movie", "tv"])
+        self.assertEqual(self.endpoints(instance), ["movie", "tv", "person"])
+
+    def test_the_people_filter_asks_only_for_people(self):
+        instance = self.connector()
+        self.client.get(self.url, {"q": "dune", "type": "person"})
+        self.assertEqual(self.endpoints(instance), ["person"])
 
     def test_the_movies_filter_asks_only_for_movies(self):
         instance = self.connector()
@@ -292,7 +297,7 @@ class SearchFilterTests(TestCase):
     def test_an_unknown_filter_falls_back_to_unified(self):
         instance = self.connector()
         self.client.get(self.url, {"q": "dune", "type": "bogus"})
-        self.assertEqual(self.endpoints(instance), ["movie", "tv"])
+        self.assertEqual(self.endpoints(instance), ["movie", "tv", "person"])
 
     def test_the_narrowed_hits_carry_their_kind(self):
         instance = self.connector()
@@ -414,4 +419,4 @@ class SearchByLinkTests(TestCase):
 
         self.assertContains(response, "Nothing found")
         asked = [call.args[:2] for call in connector.return_value.search_page.call_args_list]
-        self.assertEqual(asked, [("movie", "S.W.A.T."), ("tv", "S.W.A.T.")])
+        self.assertEqual(asked, [("movie", "S.W.A.T."), ("tv", "S.W.A.T."), ("person", "S.W.A.T.")])

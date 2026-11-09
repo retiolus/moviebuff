@@ -37,6 +37,7 @@ from moviebuff.throttle import client_address, within_budget
 from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
+from people.crafts import department_label
 from tv.models import TvShow
 from users.selectors import accounts_named
 
@@ -47,7 +48,15 @@ RESULTS_PER_PAGE = 10
 # default: a title is looked for wherever it might be before it is looked for in
 # one place. A narrowed search asks TMDB the kind's own endpoint, which returns a
 # fuller list of that one kind than the blended one does.
-_FILTERS = ("movie", "tv")
+_FILTERS = ("movie", "tv", catalogue_search.PEOPLE)
+
+# How many people an unnarrowed search names above its titles, and the field
+# among its suggestions: the ones the words plainly name, not a second list.
+PEOPLE_SHOWN = 3
+PEOPLE_SUGGESTED = 2
+
+# How many of the titles a person is known for their row names.
+KNOWN_FOR = 3
 
 # How many searches one client may put to TMDB in a minute. A search for words
 # nobody here has looked for before costs a call for the list and one more for
@@ -101,6 +110,8 @@ def _card(result):
     settled here, once, and everything downstream reads a single shape.
     """
     kind = result.get("media_type")
+    if kind == catalogue_search.PEOPLE:
+        return _person_card(result)
     if kind == "tv":
         title = result.get("name", "")
         original = result.get("original_name", "")
@@ -120,6 +131,23 @@ def _card(result):
         # Filled in for the movies on the shown page only; a show has neither.
         "directors": [],
         "alternative_titles": [],
+    }
+
+
+def _person_card(result):
+    """Normalise one TMDB person into the row a search draws for them."""
+    known_for = [
+        work.get("title") or work.get("name")
+        for work in result.get("known_for") or []
+        if isinstance(work, dict) and (work.get("title") or work.get("name"))
+    ]
+    return {
+        "kind": catalogue_search.PEOPLE,
+        "tmdb_id": result.get("id"),
+        "title": result.get("name", ""),
+        "poster_url_thumb": tmdb_poster_url(result.get("profile_path"), size="w185"),
+        "department": department_label(result.get("known_for_department") or ""),
+        "known_for": known_for[:KNOWN_FOR],
     }
 
 
@@ -174,7 +202,8 @@ def search(request):
             {"query": query, "active_type": kind or "all", "asked_for_a_link": True},
         )
 
-    found = _find(request, query, kind)
+    spend = catalogue_search.budget_of(lambda: may_search(client_address(request)))
+    found = _find(request, query, kind, spend)
     hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))
     results = [_card(hit) for hit in hits]
     page_obj, next_page_url = page_of(request, results, RESULTS_PER_PAGE)
@@ -205,6 +234,7 @@ def search(request):
             "result_count": len(results),
             "result_count_is_exact": not found.more,
             "accounts": _accounts(request, query, kind, page_obj.number),
+            "people": _people(request, query, kind, page_obj.number, spend),
         },
     )
 
@@ -221,14 +251,51 @@ def _accounts(request, query, kind, number) -> list:
     return accounts_named(query)
 
 
-def _find(request, query, kind) -> catalogue_search.Found:
+def _people(request, query, kind, number, spend) -> list:
+    """Name the people the words are, above the first screenful of titles.
+
+    Somebody typing an actor's name was shown the films with that name in their
+    title. Only on the first page of an unnarrowed search, as the accounts are.
+    """
+    if kind or number != 1 or wants_page_fragment(request):
+        return []
+    return _people_named(query, spend, PEOPLE_SHOWN)
+
+
+def _people_named(query, spend, limit) -> list:
+    """Return who the words plainly name, past the namesakes nobody means.
+
+    "brad pitt" is also an extra in one short; the bar is the one that keeps an
+    obscure film from going ahead of the one everybody means by its title. Words
+    ending on a year are a title looked for by when it came out, and nobody's name.
+    """
+    if catalogue_search.split_year(query)[1] is not None:
+        return []
+    try:
+        answer = catalogue_search.tmdb_page(
+            catalogue_search.PEOPLE, query, 1, language=get_language(), spend=spend
+        )
+    except (catalogue_search.OutOfBudget, requests.RequestException, ValueError):
+        return []
+    named = [hit for hit in answer["results"] if catalogue_search.names_the_person(hit, query)]
+    if not named:
+        return []
+    floor = catalogue_search.RAISED_POPULARITY_SHARE * max(map(catalogue_search.popularity, named))
+    return [
+        _card({**hit, "media_type": catalogue_search.PEOPLE})
+        for hit in named
+        if catalogue_search.popularity(hit) >= floor
+    ][:limit]
+
+
+def _find(request, query, kind, spend) -> catalogue_search.Found:
     """Read the search as far as the screenful asked for, and say what stopped it.
 
     Films and series are asked apart and merged, or only the kind the reader
     narrowed the search to. Only a page nobody has asked for lately costs a search from this
-    client's budget, and a search that reads several pages costs one.
+    client's budget, and a search that reads several pages costs one — the people
+    above the titles included, which is why ``spend`` is the caller's.
     """
-    spend = catalogue_search.budget_of(lambda: may_search(client_address(request)))
     try:
         found = catalogue_search.find(
             query,
@@ -304,7 +371,7 @@ def suggest(request):
     empty list is all a pause needs.
     """
     query = " ".join((request.GET.get("q") or "").split())
-    hits = []
+    suggestions = []
     if len(query) >= SUGGEST_MIN_LENGTH and not query.startswith(("@", "#", "http://", "https://")):
         spend = catalogue_search.budget_of(
             lambda: within_budget("search:suggest", client_address(request), SUGGEST_RATELIMIT)
@@ -316,10 +383,14 @@ def suggest(request):
         except (requests.RequestException, ValueError):
             found = catalogue_search.Found()
         hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))[:SUGGESTIONS]
+        people = _people_named(query, spend, PEOPLE_SUGGESTED)
+        # Whoever the words name comes first: "brad pi" is somebody, before it is
+        # any film with those letters in it.
+        suggestions = people + [_card(hit) for hit in hits][: SUGGESTIONS - len(people)]
     response = render(
         request,
         "moviebuff/components/search_suggestions.html",
-        {"suggestions": [_card(hit) for hit in hits], "query": query},
+        {"suggestions": suggestions, "query": query},
     )
     patch_vary_headers(response, ["Accept-Language", "Cookie"])
     return response

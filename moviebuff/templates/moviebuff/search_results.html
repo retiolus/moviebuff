@@ -17,11 +17,11 @@ the heading here counts what came back rather than repeating them.
     <form class="input-group mb-2" method="get" action="{% url 'search' %}" role="search">
         <label class="visually-hidden" for="search-q">{% translate "Search" %}</label>
         <input id="search-q" type="search" name="q" class="form-control" autofocus
-               placeholder="{% translate 'a movie or series, or @someone' %}">
+               placeholder="{% translate 'a title, a person, or @account' %}">
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
     </form>
     <p class="text-secondary small">
-        {% blocktranslate %}Type a movie or series title. To look for people instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the film or the series it names.{% endblocktranslate %}
+        {% blocktranslate %}Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the film or the series it names.{% endblocktranslate %}
     </p>
     <p class="text-secondary small">
         {% blocktranslate %}Begin with # to read what is filed under a word — <code>#movie</code>, <code>#watched</code>.{% endblocktranslate %}
@@ -37,6 +37,8 @@ the heading here counts what came back rather than repeating them.
             {% blocktranslate count counter=result_count %}{{ counter }} result{% plural %}{{ counter }} results{% endblocktranslate %}
         {% elif asked_for_a_link %}
             {% translate "Nothing here answers that link" %}
+        {% elif people %}
+            {% blocktranslate %}No title called “{{ query }}”{% endblocktranslate %}
         {% else %}
             {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
         {% endif %}
@@ -53,6 +55,8 @@ the heading here counts what came back rather than repeating them.
            href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=movie">{% translate "Movies" %}</a>
         <a class="btn {% if active_type == 'tv' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
            href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=tv">{% translate "Series" %}</a>
+        <a class="btn {% if active_type == 'person' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+           href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=person">{% translate "People" context "film people" %}</a>
     </div>
     {% endif %}
 </div>
@@ -76,6 +80,18 @@ to the full account search.{% endcomment %}
     <a class="small" href="{% url 'search' %}?q=@{{ query|urlencode }}">{% translate "Look for every account instead" %}</a>
 </section>
 {% endif %}
+{% if people %}
+{% comment %}The people the words plainly name, for a reader who typed an actor
+or a director: above the titles, which would only be the films with that name in
+them, and closed by the way to everyone the search finds.{% endcomment %}
+<section class="mb-4" aria-labelledby="search-people">
+    <h2 id="search-people" class="h6 text-secondary mb-2">{% translate "People" context "film people" %}</h2>
+    <ul class="list-unstyled mb-1 border-top">
+        {% for card in people %}{% include 'moviebuff/components/search_person_row.html' with heading_level=3 %}{% endfor %}
+    </ul>
+    <a class="small" href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=person">{% translate "Look for everyone in film instead" %}</a>
+</section>
+{% endif %}
 {% if page_obj.paginator.count %}
 <ul id="search-grid" class="list-unstyled mb-0 border-top" data-infinite-list>
     {% include 'moviebuff/components/search_result_rows.html' %}
@@ -84,9 +100,9 @@ to the full account search.{% endcomment %}
 <p class="text-secondary">
     {% blocktranslate %}A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a film or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name.{% endblocktranslate %}
 </p>
-{% else %}
+{% elif not people %}
 <p class="text-secondary">
-    {% blocktranslate %}Check the spelling, or try the original title. To look for people, begin with @.{% endblocktranslate %}
+    {% blocktranslate %}Check the spelling, or try the original title. To look for accounts, begin with @.{% endblocktranslate %}
 </p>
 {% endif %}
 {% endif %}

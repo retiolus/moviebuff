@@ -1153,8 +1153,11 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     overflow: hidden;
 }
 
+/* Safari never gives the focus to a link it is tapped or clicked on: the field
+   loses it first, and a list hidden on that alone is gone before the tap lands.
+   Under the finger or the pointer, it stays. */
 .app-search-suggestions:empty,
-.app-navbar-search:not(:focus-within) .app-search-suggestions {
+.app-navbar-search:not(:focus-within) .app-search-suggestions:not(:hover) {
     display: none;
 }
 
@@ -1484,6 +1487,17 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     /* An anchor jumped to from its address stops short of the tab bar, the same
        way `scroll-padding-top` keeps it clear of the bar at the top. */
     html { scroll-padding-bottom: calc(var(--app-tabbar-clearance) + 1rem); }
+}
+
+/* A person found by a search is a face, not a poster. */
+.search-result-portrait {
+    width: 3.5rem;
+    height: 3.5rem;
+    overflow: hidden;
+    border-radius: 50%;
+    background-color: var(--mb-surface-hover);
+    color: var(--mb-ink-faint);
+    font-size: 1.5rem;
 }
 
 /* The other names of a movie explain why it turned up in the results; nobody is
@@ -2181,6 +2195,20 @@ html,
    which only reaches the window while the root leaves it alone: the root has
    to take it itself. */
 html:has(> body.modal-open) { overflow: hidden; }
+
+/* iOS zooms the whole page onto any field typed into whose text is under 16px,
+   and leaves it zoomed: the installed app suddenly reads as a web page. Every
+   small field (Bootstrap's -sm, the bar's search) is brought up to 16px on a
+   touch screen rather than the viewport forbidding zoom, which would also take
+   pinch-zoom away from those who need it. :root outranks Bootstrap's
+   .input-group-sm > .form-control. */
+@media (pointer: coarse) {
+    :root :is(input:not([type=checkbox], [type=radio], [type=range], [type=color],
+        [type=file], [type=submit], [type=button], [type=reset], [type=image]),
+        select, textarea) {
+        font-size: max(1rem, 16px);
+    }
+}
 
 .app-navbar { view-transition-name: app-navbar; }
 .app-tabbar { view-transition-name: app-tabbar; }

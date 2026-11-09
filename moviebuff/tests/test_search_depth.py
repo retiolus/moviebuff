@@ -130,7 +130,8 @@ class SearchDepthTests(TestCase):
         self.get()
 
         endpoints = {call.args[0] for call in self.connector.search_page.call_args_list}
-        self.assertEqual(endpoints, {"movie", "tv"})
+        self.assertNotIn("multi", endpoints)
+        self.assertLessEqual({"movie", "tv"}, endpoints)
 
     def test_a_short_answer_is_counted_exactly(self):
         self.total_pages = 1

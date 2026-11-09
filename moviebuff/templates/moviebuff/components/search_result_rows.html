@@ -1,11 +1,15 @@
 {% load i18n %}
 {% comment %}
-One row per catalogue hit, movie or series alike. Each carries the kind it is,
+One row per catalogue hit, movie or series alike, or a person when the search
+was narrowed to people. Each carries the kind it is,
 so the row can say which and send the reader to the right page: a movie to the
 movie redirect, a show to the TV one. Both take the TMDB id the card holds,
 ingesting the title into the local catalogue the first time it is opened.
 {% endcomment %}
 {% for card in page_obj %}
+    {% if card.kind == 'person' %}
+        {% include 'moviebuff/components/search_person_row.html' %}
+    {% else %}
     {% if card.kind == 'tv' %}
         {% url 'tv_tmdb_redirect' card.tmdb_id as card_url %}
     {% else %}
@@ -61,5 +65,6 @@ ingesting the title into the local catalogue the first time it is opened.
             {% endif %}
         </div>
     </li>
+    {% endif %}
 {% endfor %}
 {% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag="li" %}

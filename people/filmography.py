@@ -21,6 +21,7 @@ from moviebuff.shelves import WATCHED, WATCHING, shelves_on
 from movies.utils import tmdb_poster_url
 
 from .crafts import department_label, department_rank, job_label
+from .models import Person
 
 PAGE_TTL = 24 * 60 * 60
 PAGE_CACHE_KEY = "people:page:v1:{tmdb_id}:{language}"
@@ -81,6 +82,23 @@ def read_page(person, language, *, connector=None):
         return None
     _update_person(person, data)
     return _keep(person.tmdb_id, language, data)
+
+
+def person_from_tmdb(tmdb_id, language, *, connector=None):
+    """Read the person TMDB numbers ``tmdb_id`` and return their row, made the first time.
+
+    How somebody found by a search, and never credited on anything here yet,
+    gets a page. Their page is read in the same call and kept, so the page this
+    leads to costs nothing more. ``None`` when TMDB cannot say who that is.
+    """
+    data = _ask(tmdb_id, language, connector)
+    name = _text(data.get("name"))[:255] if data else ""
+    if not name:
+        return None
+    person, _created = Person.objects.get_or_create(tmdb_id=tmdb_id, defaults={"name": name})
+    _update_person(person, data)
+    _keep(tmdb_id, language, data)
+    return person
 
 
 def _ask(tmdb_id, language, connector):

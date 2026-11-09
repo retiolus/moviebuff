@@ -10,10 +10,10 @@ Empty when there is nothing to suggest, which is what hides the list.
 <ul class="list-unstyled mb-0" aria-label="{% translate 'Suggestions' %}">
     {% for card in suggestions %}
     <li>
-        <a class="app-suggestion" href="{% if card.kind == 'tv' %}{% url 'tv_tmdb_redirect' card.tmdb_id %}{% else %}{% url 'handle_movie_redirect' card.tmdb_id %}{% endif %}">
+        <a class="app-suggestion" href="{% if card.kind == 'person' %}{% url 'person_tmdb' card.tmdb_id %}{% elif card.kind == 'tv' %}{% url 'tv_tmdb_redirect' card.tmdb_id %}{% else %}{% url 'handle_movie_redirect' card.tmdb_id %}{% endif %}">
             <span class="app-suggestion-title">{{ card.title }}</span>
             {% if card.year %}<span class="text-secondary">{{ card.year }}</span>{% endif %}
-            <span class="app-suggestion-kind text-secondary">{% if card.kind == 'tv' %}{% translate "Series" %}{% else %}{% translate "Movie" %}{% endif %}</span>
+            <span class="app-suggestion-kind text-secondary">{% if card.kind == 'person' %}{{ card.department|default:_("Person") }}{% elif card.kind == 'tv' %}{% translate "Series" %}{% else %}{% translate "Movie" %}{% endif %}</span>
         </a>
     </li>
     {% endfor %}
