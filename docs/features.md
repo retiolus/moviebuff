@@ -26,7 +26,8 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 
 - **One box for everything**, suggesting titles as you type, in your language.
 - Add a year ("dune 2021") to narrow it; each result says whether you have watched it or mean to.
-- Keep results to films or to series.
+- **Find people** too: actors, directors, writers, in a filter of their own.
+- Keep results to films, series or people.
 - Type `@name` to find accounts here or on other servers, `#word` to open a hashtag.
 - Paste a link to a post, an account or a title, and it opens here.
 
@@ -38,6 +39,13 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Outside scores** from Rotten Tomatoes, IMDb, Metacritic, Trakt and TMDB.
 - **Details**: status, release dates, runtime, budget and takings, language, countries, studios or networks.
 - **Where to watch**: the streaming services that carry it in your country, by subscription or for free.
+- **Cast and crew**: who directed or created it, the cast as portraits, the crew by department, and a full credits page; on seasons and episodes too.
+
+## People
+
+- **A page for everyone credited**: portrait, biography, birth and death, and what they are known for.
+- **Their filmography**, sorted and filtered like a shelf, by role, decade, genre, films or series.
+- Each title shows whether you have watched it, and the character they played.
 
 ## Shelves and calendar
 

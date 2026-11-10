@@ -13,6 +13,12 @@ does by now is described in [docs/features.md](docs/features.md).
 
 ### Added
 
+- Cast and crew on every film, series, season and episode, and a page for each
+  person with their biography and a filmography sorted and filtered like a shelf.
+- The search finds actors, directors and writers as well as titles.
+- Genres are named in the reader's language.
+- Catalogue servers such as NeoDB are told a title's directors, writers and
+  lead actors.
 - Every page says which version of MovieBuff serves it, in its footer beside a
   link to the source code, and NodeInfo says it to other servers: the release,
   or how many commits past it and which one.
@@ -22,3 +28,5 @@ does by now is described in [docs/features.md](docs/features.md).
 - `MOVIEBUFF_VERSION` is no longer read: the version comes from Git. Delete the
   line from `.env`. A server installed from a release archive rather than a
   clone reads it from `moviebuff/VERSION`, which the archive fills in.
+- Titles already held get their cast and crew the first time their page is
+  opened after a day: there is nothing to run.

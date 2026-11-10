@@ -19,6 +19,8 @@ Running at [moviebuff.social](https://moviebuff.social).
   half-star grade and a review; watch it again and it is logged again.
 - **Films and series in one place**, seasons and episodes included, catalogued
   from TMDB. One search, one profile, one set of shelves.
+- **Cast and crew** on every title, and a page for each person with their
+  filmography.
 - **Series without spoilers.** What people say past the episode you reached is
   folded until you open it.
 - **One search box** for titles, people, accounts on any server, hashtags and
