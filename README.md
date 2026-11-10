@@ -177,10 +177,11 @@ ordinary post — it travels, and it stays yours.
   its own.
 - **Bring your history with you.** Letterboxd, MyAnimeList and Jellyfin exports
   are read into a proposal you review before anything is written, and an import
-  fills gaps rather than overwriting what you already logged. Filling in the
-  past by hand is treated like an import: a viewing more than thirty days old,
-  or not dated to the day, is published on your page and in your outbox but not
-  delivered to your followers' timelines. A title matched
+  fills gaps rather than overwriting what you already logged. A row that gives
+  no day leaves the viewing undated rather than dated to the day of the import.
+  Filling in the past by hand is treated the same way: a viewing more than thirty
+  days old, or not dated to the day, is published on your page and in your
+  outbox but not delivered to your followers' timelines. A title matched
   only on another server's word is offered unticked.
 - **Wire up your media server.** A Jellyfin plugin of our own — it lives in
   `jellyfin-plugin/` and is served by the site — reports what you watch there as

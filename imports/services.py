@@ -21,13 +21,10 @@ and nobody's feed is flooded with a decade of viewings. See that module.
 
 from __future__ import annotations
 
-import datetime
-
 import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
@@ -37,6 +34,7 @@ from imports.matching import Matcher
 from imports.models import ImportItem, ImportJob
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST, Entry, source
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.viewing_dates import Precision, start_of
 from moviebuff.visibility import default_for
 from movies.models import Watched, Watchlist
 from movies.selectors import logged_entry
@@ -405,7 +403,7 @@ def _write_movie(user, item, movie, source_key):
         Watched.objects.create(
             user=user,
             movie=movie,
-            watched_date=_moment(item.watched_date),
+            **_dated(item.watched_date),
             rating=item.rating,
             review=(item.review or "")[:MOVIE_REVIEW_LIMIT],
             source=source_key,
@@ -468,7 +466,7 @@ def _write_tv(user, item, subject):
         # so the progress reads what happened rather than nothing at all.
         seen = _watched_under(subject, item)
         if seen:
-            ticked = tick_episodes(user, seen, _moment(item.watched_date))
+            ticked = tick_episodes(user, seen, **_dated(item.watched_date))
             if ticked:
                 done.append(_ticked_off(len(ticked)))
     # A standing the member set by hand is theirs. A list saying "dropped" about
@@ -482,7 +480,7 @@ def _write_tv(user, item, subject):
 def _write_watched(user, item, subject):
     """Write a row saying these were watched: a viewing, if it is about all of it."""
     seen = _watched_under(subject, item)
-    watched_date = _moment(item.watched_date)
+    dated = _dated(item.watched_date)
     if isinstance(subject, TvSeason):
         if not seen and (item.episode_numbers or item.episode_offset or not item.shelf):
             # It named episodes this season does not hold, or only said how far it got,
@@ -490,11 +488,15 @@ def _write_watched(user, item, subject):
             # nothing to tick as taking their word for the whole season.
             return ""
         if seen:
-            ticked = tick_episodes(user, seen, watched_date)
+            ticked = tick_episodes(user, seen, **dated)
             if _finished(user, subject):
                 # The viewing speaks for all of it, whichever row got here last.
                 seen = list(subject.episodes.filter(pk__in=_ticks_in(user, subject)))
-                watched_date = last_episode_seen(user, subject)
+                last = last_episode_seen(user, subject)
+                dated = {
+                    "watched_date": last,
+                    "watched_precision": Precision.DAY if last else Precision.UNKNOWN,
+                }
             elif item.rating is None and not item.review:
                 # Watched all of itself is not all of a season TMDB files several of a
                 # source's under, and the note a viewing raises would say "Season 1" to
@@ -505,7 +507,7 @@ def _write_watched(user, item, subject):
         user,
         subject,
         episodes_watched=seen,
-        watched_date=watched_date,
+        **dated,
         rating=item.rating,
         review=(item.review or "")[:TV_REVIEW_LIMIT],
         fill_only=True,
@@ -617,19 +619,16 @@ def _episodes_under(subject, count, offset=0):
 # --- Shared -----------------------------------------------------------------
 
 
-def _moment(day):
-    """Turn the day a source gave into the instant a viewing is stored at.
+def _dated(day) -> dict:
+    """Turn the day a source gave into the date a viewing is stored with.
 
     A source that gave no day — which is most of a MyAnimeList list, where 194 of
-    206 entries carry none — leaves the viewing dated now. It is the only honest
-    stand-in: the member did watch it, we are only being told today.
+    206 entries carry none — leaves the viewing undated: the member did watch it,
+    and nobody knows when.
     """
     if day is None:
-        return timezone.now()
-    return timezone.make_aware(
-        datetime.datetime.combine(day, datetime.time.min),
-        timezone.get_current_timezone(),
-    )
+        return {"watched_date": None, "watched_precision": Precision.UNKNOWN}
+    return {"watched_date": start_of(day, Precision.DAY), "watched_precision": Precision.DAY}
 
 
 def _mark(job, state):
