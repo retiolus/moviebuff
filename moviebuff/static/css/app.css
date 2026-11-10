@@ -1236,8 +1236,11 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     overflow: hidden;
 }
 
+/* Safari never gives the focus to a link it is tapped or clicked on: the field
+   loses it first, and a list hidden on that alone is gone before the tap lands.
+   Under the finger or the pointer, it stays. */
 .app-search-suggestions:empty,
-.app-navbar-search:not(:focus-within) .app-search-suggestions {
+.app-navbar-search:not(:focus-within) .app-search-suggestions:not(:hover) {
     display: none;
 }
 
