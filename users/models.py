@@ -353,6 +353,7 @@ class UserProfile(models.Model):
     push_on_boost = models.BooleanField(default=False)
     push_on_accept = models.BooleanField(default=False)
     push_on_moderation = models.BooleanField(default=True)
+    push_on_unplaced = models.BooleanField(default=True)
 
     def __str__(self):
         return f"Profile of {self.user}"

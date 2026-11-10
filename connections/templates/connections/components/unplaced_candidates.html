@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}What a search of TMDB found under the name a title arrived with, each a
+button that names it. Takes `row`, `group` and `item`, the title the answer is
+filed under.{% endcomment %}
+{% if group.candidates %}
+<ul class="list-unstyled mb-2">
+  {% for candidate in group.candidates %}
+  <li class="d-flex align-items-center gap-2 py-1">
+    {% if candidate.poster_url %}<img src="{{ candidate.poster_url }}" alt="{% blocktranslate with title=candidate.title %}Poster of {{ title }}{% endblocktranslate %}" width="46" height="69" loading="lazy" class="rounded">{% endif %}
+    <span class="flex-grow-1">{{ candidate.title }}{% if candidate.year %} ({{ candidate.year }}){% endif %}</span>
+    <form method="post" action="{% url 'unplaced_name' row.connection.pk item.event.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="tmdb_id" value="{{ candidate.tmdb_id }}">
+      <button type="submit" class="btn btn-sm btn-primary">{% translate "This one" %}<span class="visually-hidden">: {{ candidate.title }}</span></button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-09 16:59+0100\n"
+"POT-Creation-Date: 2026-11-10 15:41+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -320,8 +320,25 @@ msgstr ""
 "Quelque chose s'est mal passé ici pendant la lecture de votre bibliothèque."
 
 #: connections/templates/connections/components/connection.html
+#: connections/templates/connections/to_sort.html
 msgid "Something this server could not read"
 msgstr "Quelque chose que ce serveur n'a pas pu lire"
+
+#: connections/templates/connections/components/connection.html
+#, python-format
+msgid "%(total)s title your server sent is waiting for you to say what it is."
+msgid_plural ""
+"%(total)s titles your server sent are waiting for you to say what they are."
+msgstr[0] ""
+"%(total)s titre envoyé par votre serveur attend que vous disiez ce que c'est."
+msgstr[1] ""
+"%(total)s titres envoyés par votre serveur attendent que vous disiez ce que "
+"c'est."
+
+#: connections/templates/connections/components/connection.html
+#: notifications/told.py
+msgid "Sort them"
+msgstr "Les trier"
 
 #: connections/templates/connections/components/connection.html
 msgid "Type this into your media server, under Settings and then MovieBuff:"
@@ -520,6 +537,14 @@ msgid "Fetch my library"
 msgstr "Récupérer ma bibliothèque"
 
 #: connections/templates/connections/components/connection.html
+msgid "What you have linked"
+msgstr "Ce que vous avez relié"
+
+#: connections/templates/connections/components/connection.html
+msgid "Forget"
+msgstr "Oublier"
+
+#: connections/templates/connections/components/connection.html
 msgid "Lately"
 msgstr "Ces derniers temps"
 
@@ -595,17 +620,17 @@ msgstr ""
 "au fil de vos visionnages."
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Arrived, and nowhere to put it"
-msgstr "Arrivé, et rien où le mettre"
+#, python-format
+msgid "Seen on %(server)s"
+msgstr "Vu sur %(server)s"
 
 #: connections/templates/connections/components/unplaced.html
-msgid ""
-"Your server reported these and nothing here could place them. Say what each "
-"one is: nothing is added to your account until you confirm."
-msgstr ""
-"Votre serveur a signalé ces titres et rien ici n'a permis de les placer. "
-"Dites ce qu'est chacun : rien n'est ajouté à votre compte tant que vous "
-"n'avez pas confirmé."
+msgid "Will be logged here"
+msgstr "Sera noté ici"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Not found here yet"
+msgstr "Pas encore trouvé ici"
 
 #: connections/templates/connections/components/unplaced.html
 #, python-format
@@ -613,45 +638,42 @@ msgid "Season %(number)s on your server"
 msgstr "Saison %(number)s sur votre serveur"
 
 #: connections/templates/connections/components/unplaced.html
-#, python-format
-msgid "Your server says %(year)s."
-msgstr "Votre serveur indique %(year)s."
+msgid "Is it one of these films?"
+msgstr "Est-ce l'un de ces films ?"
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Is it one of these?"
-msgstr "Est-ce l'un de ceux-ci ?"
+msgid "Pick the film"
+msgstr "Choisir le film"
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Is it one of these series?"
-msgstr "Est-ce l'une de ces séries ?"
+msgid "Don't add it"
+msgstr "Ne pas l'ajouter"
 
 #: connections/templates/connections/components/unplaced.html
-#: connections/templates/connections/unplaced_choose.html
-#: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
-#, python-format
-msgid "Poster of %(title)s"
-msgstr "Affiche de %(title)s"
+msgid "Nothing here matches this series yet. Is it one of these?"
+msgstr ""
+"Rien ici ne correspond encore à cette série. Est-ce l'une de celles-ci ?"
 
 #: connections/templates/connections/components/unplaced.html
-#: connections/templates/connections/unplaced_choose.html
-msgid "This one"
-msgstr "Celui-ci"
+msgid "Nothing here matches this series yet."
+msgstr "Rien ici ne correspond encore à cette série."
 
 #: connections/templates/connections/components/unplaced.html
-#: connections/templates/connections/unplaced_choose.html
-#, python-format
-msgid "Confirm"
-msgid_plural "Confirm these %(total)s"
-msgstr[0] "Confirmer"
-msgstr[1] "Confirmer ces %(total)s"
+msgctxt "one episode"
+msgid "Yes, that's it"
+msgstr "Oui, c'est ça"
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Choose another"
-msgstr "Choisir autre chose"
+msgid "Pick the series"
+msgstr "Choisir la série"
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Set aside"
-msgstr "Mettre de côté"
+msgid "Pick another episode"
+msgstr "Choisir un autre épisode"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Pick the episode"
+msgstr "Choisir l'épisode"
 
 #: connections/templates/connections/components/unplaced.html
 #, python-format
@@ -675,6 +697,13 @@ msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
 #, python-format
+msgid "Yes, that's it"
+msgid_plural "Yes to all %(total)s"
+msgstr[0] "Oui, c'est ça"
+msgstr[1] "Oui pour les %(total)s"
+
+#: connections/templates/connections/components/unplaced.html
+#, python-format
 msgid "%(total)s more is waiting, and will come up as you answer these."
 msgid_plural ""
 "%(total)s more are waiting, and will come up as you answer these."
@@ -683,21 +712,63 @@ msgstr[0] ""
 msgstr[1] ""
 "%(total)s autres sont en attente et viendront à mesure que vous répondrez."
 
-#: connections/templates/connections/components/unplaced.html
-msgid "What you have linked"
-msgstr "Ce que vous avez relié"
+#: connections/templates/connections/components/unplaced_candidates.html
+#: connections/templates/connections/unplaced_choose.html
+#: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
+#, python-format
+msgid "Poster of %(title)s"
+msgstr "Affiche de %(title)s"
 
-#: connections/templates/connections/components/unplaced.html
-msgid "Forget"
-msgstr "Oublier"
+#: connections/templates/connections/components/unplaced_candidates.html
+#: connections/templates/connections/unplaced_choose.html
+msgid "This one"
+msgstr "Celui-ci"
+
+#: connections/templates/connections/to_sort.html
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid "Titles to sort"
+msgstr "Titres à trier"
+
+#: connections/templates/connections/to_sort.html moderation/sections.py
+#: moderation/templates/moderation/settings.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: users/templates/registration/password_change_form.html
+#: users/templates/users/components/two_factor_crumbs.html
+#: users/templates/users/data_export.html users/templates/users/settings.html
+#: users/templates/users/user_profile.html
+msgid "Settings"
+msgstr "Paramètres"
+
+#: connections/templates/connections/to_sort.html
+#: users/templates/users/settings.html
+msgid "Connections"
+msgstr "Connexions"
+
+#: connections/templates/connections/to_sort.html
+msgid ""
+"Your server saw you watch these, and nothing in this catalogue matched them "
+"for certain. For each one, say what should be logged here: nothing is added "
+"to your account until you answer."
+msgstr ""
+"Votre serveur vous a vu regarder ces titres, et rien dans ce catalogue n'y "
+"correspondait à coup sûr. Pour chacun, dites ce qui doit être noté ici : "
+"rien n'est ajouté à votre compte tant que vous n'avez pas répondu."
+
+#: connections/templates/connections/to_sort.html
+msgid ""
+"“Don't add it” takes a title off this list and writes nothing to your "
+"account. If your server reports it again, it comes back here."
+msgstr ""
+"« Ne pas l'ajouter » retire un titre de cette liste sans rien écrire sur "
+"votre compte. Si votre serveur le signale à nouveau, il revient ici."
 
 #: connections/templates/connections/unplaced_choose.html
 msgid "Say what this is"
 msgstr "Dire ce que c'est"
 
 #: connections/templates/connections/unplaced_choose.html
-msgid "Back to Connections"
-msgstr "Retour aux connexions"
+msgid "Back to titles to sort"
+msgstr "Retour aux titres à trier"
 
 #: connections/templates/connections/unplaced_choose.html
 #, python-format
@@ -723,6 +794,10 @@ msgstr "Épisodes spéciaux"
 #: connections/templates/connections/unplaced_choose.html
 msgid "Which episode is it?"
 msgstr "Quel épisode est-ce ?"
+
+#: connections/templates/connections/unplaced_choose.html
+msgid "Confirm"
+msgstr "Confirmer"
 
 #: connections/templates/connections/unplaced_choose.html
 msgid ""
@@ -3749,15 +3824,6 @@ msgstr "Ce serveur"
 #: moderation/templates/moderation/public/about.html
 msgid "Announcements"
 msgstr "Annonces"
-
-#: moderation/sections.py moderation/templates/moderation/settings.html
-#: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/registration/password_change_form.html
-#: users/templates/users/components/two_factor_crumbs.html
-#: users/templates/users/data_export.html users/templates/users/settings.html
-#: users/templates/users/user_profile.html
-msgid "Settings"
-msgstr "Paramètres"
 
 #: moderation/sections.py moderation/templates/moderation/health.html
 msgid "Health"
@@ -8446,6 +8512,13 @@ msgstr ""
 "pour trouver des gens."
 
 #: moviebuff/templates/moviebuff/components/nav.html
+#, python-format
+msgid "Your account, %(total)s title to sort"
+msgid_plural "Your account, %(total)s titles to sort"
+msgstr[0] "Votre compte, %(total)s titre à trier"
+msgstr[1] "Votre compte, %(total)s titres à trier"
+
+#: moviebuff/templates/moviebuff/components/nav.html
 msgid "Your account"
 msgstr "Votre compte"
 
@@ -9582,6 +9655,10 @@ msgstr "Quelqu'un partage ma publication"
 msgid "What the moderators tell me"
 msgstr "Ce que me disent les modérateurs"
 
+#: notifications/selectors.py
+msgid "My media server sent titles to sort"
+msgstr "Mon serveur multimédia a envoyé des titres à trier"
+
 #: notifications/templates/notifications/page.html
 msgid "Filter notifications"
 msgstr "Filtrer les notifications"
@@ -9811,6 +9888,20 @@ msgstr "Votre recours a reçu une réponse."
 #: notifications/told.py
 msgid "Your data export is ready to download."
 msgstr "L'export de vos données est prêt à être téléchargé."
+
+#: notifications/told.py
+#, python-format
+msgid "%(server)s sent titles nothing here could place. Say what they are."
+msgstr ""
+"%(server)s a envoyé des titres que rien ici n'a pu ranger. Dites ce que "
+"c'est."
+
+#: notifications/told.py
+msgid ""
+"Your media server sent titles nothing here could place. Say what they are."
+msgstr ""
+"Votre serveur multimédia a envoyé des titres que rien ici n'a pu ranger. "
+"Dites ce que c'est."
 
 #: notifications/told.py
 msgid "Read why"
@@ -10945,8 +11036,10 @@ msgid "Import"
 msgstr "Importer"
 
 #: users/templates/users/settings.html
-msgid "Connections"
-msgstr "Connexions"
+msgid "title to sort"
+msgid_plural "titles to sort"
+msgstr[0] "titre à trier"
+msgstr[1] "titres à trier"
 
 #: users/templates/users/settings.html
 msgid "Privacy"

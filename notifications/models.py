@@ -42,6 +42,8 @@ class Notification(models.Model):
     OUTCOME = "outcome"
     APPEAL = "appeal"
     EXPORT = "export"
+    # Raised by the member's own media server, which sent what nothing here could place.
+    UNPLACED = "unplaced"
     KIND_CHOICES = [
         (FOLLOW, "Follow"),
         (REQUEST, "Follow request"),
@@ -54,6 +56,7 @@ class Notification(models.Model):
         (OUTCOME, "Report outcome"),
         (APPEAL, "Appeal answered"),
         (EXPORT, "Export ready"),
+        (UNPLACED, "Titles to sort"),
     ]
 
     recipient = models.ForeignKey(

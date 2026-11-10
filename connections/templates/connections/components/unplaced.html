@@ -1,57 +1,68 @@
 {% load i18n %}
-{% comment %}What a server reported that nothing here could place, drawn from
-`connections.unplaced.read_unplaced`. Plain forms, one per answer: nothing here is
-written until a member presses one of them.{% endcomment %}
-{% with unplaced=row.unplaced %}
-{% if unplaced.groups or unplaced.others %}
-<h3 class="h6 border-top pt-3 mt-4">{% translate "Arrived, and nowhere to put it" %}</h3>
-<p class="small text-body-secondary">{% translate "Your server reported these and nothing here could place them. Say what each one is: nothing is added to your account until you confirm." %}</p>
+{% comment %}What one server reported that nothing here could place, drawn from
+`connections.unplaced.read_unplaced` for the page that lists it. Takes `row`, with
+`connection`, `service` and `unplaced`. Plain forms, one per answer: nothing here is
+written until a member presses one of them.
+
+Each title says two things side by side, because the whole question is the gap
+between them: what the server saw, and what would be logged here. Every button
+answers the second line and names what it does to it.{% endcomment %}
+{% with unplaced=row.unplaced server=row.service.name %}
+{% blocktranslate asvar seen_label %}Seen on {{ server }}{% endblocktranslate %}
+{% translate "Will be logged here" as logged_label %}
+{% translate "Not found here yet" as not_found %}
 {% for group in unplaced.groups %}
 <section class="border-bottom py-3 small">
-  <h4 class="h6 mb-2">{{ group.title|default:unnamed_event }}{% if group.season_number is not None %} · {% blocktranslate with number=group.season_number %}Season {{ number }} on your server{% endblocktranslate %}{% endif %}</h4>
+  <h3 class="h6 mb-2">{{ group.title|default:unnamed_event }}{% if group.season_number is not None %} · {% blocktranslate with number=group.season_number %}Season {{ number }} on your server{% endblocktranslate %}{% endif %}</h3>
 
+  {% if group.is_film %}
+  {% with item=group.items.0 %}
+  <dl class="row mb-2">
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{ seen_label }}</dt>
+    <dd class="col-sm-8 mb-1">{{ item.watch.title|default:unnamed_event }}{% if item.watch.year %} ({{ item.watch.year }}){% endif %} · {{ item.seen_at|date:"DATE_FORMAT" }}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{ logged_label }}</dt>
+    <dd class="col-sm-8 mb-1">{% if group.candidates %}{% translate "Is it one of these films?" %}{% else %}{{ not_found }}{% endif %}</dd>
+  </dl>
+  {% include "connections/components/unplaced_candidates.html" %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'unplaced_choose' row.connection.pk item.event.pk %}">{% translate "Pick the film" %}</a>
+    <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk item.event.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Don't add it" %}</button>
+    </form>
+  </div>
+  {% endwith %}
+
+  {% else %}
   {% if group.can_be_named %}
-    {% with item=group.items.0 %}
-    {% if group.is_film and item.watch.year %}<p class="mb-2">{% blocktranslate with year=item.watch.year %}Your server says {{ year }}.{% endblocktranslate %}</p>{% endif %}
-    {% if group.candidates %}
-    <p class="mb-2">{% if group.is_film %}{% translate "Is it one of these?" %}{% else %}{% translate "Is it one of these series?" %}{% endif %}</p>
-    <ul class="list-unstyled mb-2">
-      {% for candidate in group.candidates %}
-      <li class="d-flex align-items-center gap-2 py-1">
-        {% if candidate.poster_url %}<img src="{{ candidate.poster_url }}" alt="{% blocktranslate with title=candidate.title %}Poster of {{ title }}{% endblocktranslate %}" width="46" height="69" loading="lazy" class="rounded">{% endif %}
-        <span class="flex-grow-1">{{ candidate.title }}{% if candidate.year %} ({{ candidate.year }}){% endif %}</span>
-        <form method="post" action="{% url 'unplaced_name' row.connection.pk item.event.pk %}">
-          {% csrf_token %}
-          <input type="hidden" name="tmdb_id" value="{{ candidate.tmdb_id }}">
-          <button type="submit" class="btn btn-sm btn-primary">{% translate "This one" %}<span class="visually-hidden">: {{ candidate.title }}</span></button>
-        </form>
-      </li>
-      {% endfor %}
-    </ul>
-    {% endif %}
-    {% endwith %}
+  {% with item=group.items.0 %}
+  <p class="mb-2">{% if group.candidates %}{% translate "Nothing here matches this series yet. Is it one of these?" %}{% else %}{% translate "Nothing here matches this series yet." %}{% endif %}</p>
+  {% include "connections/components/unplaced_candidates.html" %}
+  {% endwith %}
   {% endif %}
-
-  {% if not group.is_film %}
   <ul class="list-unstyled mb-2">
     {% for item in group.items %}
-    <li class="d-flex flex-wrap align-items-center gap-2 py-1">
-      <span class="flex-grow-1">
-        <strong>{{ item.code }}</strong>{% if item.watch.title %} <span class="text-body-secondary">{{ item.watch.title }}</span>{% endif %}
-        {% if item.proposal %}→ <strong>{{ item.proposal_code }}</strong>{% if item.proposal.display_name %} {{ item.proposal.display_name }}{% endif %}{% endif %}
-      </span>
-      {% if item.proposal and group.proposed|length > 1 %}
-      <form method="post" action="{% url 'unplaced_confirm' row.connection.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="pair" value="{{ item.pair }}">
-        <button type="submit" class="btn btn-sm btn-outline-primary">{% translate "Confirm" %}<span class="visually-hidden"> {{ item.code }}</span></button>
-      </form>
-      {% endif %}
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'unplaced_choose' row.connection.pk item.event.pk %}">{% translate "Choose another" %}<span class="visually-hidden"> {{ item.code }}</span></a>
-      <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk item.event.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Set aside" %}<span class="visually-hidden"> {{ item.code }}</span></button>
-      </form>
+    <li class="border-top py-2">
+      <dl class="row mb-1">
+        <dt class="col-sm-4 fw-normal text-body-secondary">{{ seen_label }}</dt>
+        <dd class="col-sm-8 mb-1"><strong>{{ item.code }}</strong>{% if item.watch.title %} <span class="text-body-secondary">{{ item.watch.title }}</span>{% endif %} · {{ item.seen_at|date:"DATE_FORMAT" }}</dd>
+        <dt class="col-sm-4 fw-normal text-body-secondary">{{ logged_label }}</dt>
+        <dd class="col-sm-8 mb-1">{% if item.proposal %}<strong>{{ item.proposal_code }}</strong>{% if item.proposal.display_name %} {{ item.proposal.display_name }}{% endif %}{% else %}{{ not_found }}{% endif %}</dd>
+      </dl>
+      <div class="d-flex flex-wrap gap-2">
+        {% if item.proposal and group.proposed|length > 1 %}
+        <form method="post" action="{% url 'unplaced_confirm' row.connection.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="pair" value="{{ item.pair }}">
+          <button type="submit" class="btn btn-sm btn-outline-primary">{% translate "Yes, that's it" context "one episode" %}<span class="visually-hidden"> {{ item.code }}</span></button>
+        </form>
+        {% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'unplaced_choose' row.connection.pk item.event.pk %}">{% if group.show is None %}{% translate "Pick the series" %}{% elif item.proposal %}{% translate "Pick another episode" %}{% else %}{% translate "Pick the episode" %}{% endif %}<span class="visually-hidden"> {{ item.code }}</span></a>
+        <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk item.event.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Don't add it" %}<span class="visually-hidden"> {{ item.code }}</span></button>
+        </form>
+      </div>
     </li>
     {% endfor %}
   </ul>
@@ -69,20 +80,10 @@ written until a member presses one of them.{% endcomment %}
     </div>
     {% endif %}
     <button type="submit" class="btn btn-sm btn-primary">
-      {% blocktranslate count total=group.proposed|length %}Confirm{% plural %}Confirm these {{ total }}{% endblocktranslate %}
+      {% blocktranslate count total=group.proposed|length %}Yes, that's it{% plural %}Yes to all {{ total }}{% endblocktranslate %}
     </button>
   </form>
   {% endif %}
-  {% else %}
-  {% with item=group.items.0 %}
-  <div class="d-flex flex-wrap gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="{% url 'unplaced_choose' row.connection.pk item.event.pk %}">{% translate "Choose another" %}</a>
-    <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk item.event.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Set aside" %}</button>
-    </form>
-  </div>
-  {% endwith %}
   {% endif %}
 </section>
 {% endfor %}
@@ -92,33 +93,17 @@ written until a member presses one of them.{% endcomment %}
 {% endif %}
 
 {% for event in unplaced.others %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2 small">
-  <span>
-    <span class="d-block">{{ event.summary|default:unnamed_event }}</span>
-    <span class="text-body-secondary">{% if event.outcome %}{{ event.outcome }} · {% endif %}{{ event.created_at|date:"DATETIME_FORMAT" }}</span>
-  </span>
+<div class="border-bottom py-2 small">
+  <dl class="row mb-1">
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{ seen_label }}</dt>
+    <dd class="col-sm-8 mb-1">{{ event.summary|default:unnamed_event }} · {{ event.created_at|date:"DATE_FORMAT" }}</dd>
+    <dt class="col-sm-4 fw-normal text-body-secondary">{{ logged_label }}</dt>
+    <dd class="col-sm-8 mb-1">{{ event.outcome|default:not_found }}</dd>
+  </dl>
   <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk event.pk %}">
     {% csrf_token %}
-    <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Set aside" %}</button>
+    <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Don't add it" %}</button>
   </form>
 </div>
 {% endfor %}
-{% endif %}
-
-{% if row.links %}
-<details class="small mt-3">
-  <summary>{% translate "What you have linked" %}</summary>
-  <ul class="list-unstyled mt-2 mb-0">
-    {% for link in row.links %}
-    <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2">
-      <span>{{ link.title }}{% if link.detail %} <span class="text-body-secondary">{{ link.detail }}</span>{% endif %}</span>
-      <form method="post" action="{% url 'link_forget' row.connection.pk link.pk %}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Forget" %}<span class="visually-hidden">: {{ link.title }}</span></button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-</details>
-{% endif %}
 {% endwith %}

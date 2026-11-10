@@ -45,6 +45,7 @@ SWITCH_FOR = {
     Notification.OUTCOME: "push_on_moderation",
     Notification.APPEAL: "push_on_moderation",
     Notification.EXPORT: "push_on_moderation",
+    Notification.UNPLACED: "push_on_unplaced",
 }
 
 

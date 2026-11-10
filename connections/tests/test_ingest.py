@@ -29,6 +29,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from connections import ingest, services
@@ -37,6 +38,7 @@ from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
 from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL
 from movies.models import Movie, Watched
+from notifications.models import Notification
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 
 THEIR_ACCOUNT = "b3e1f0a24c5d4e6f8091a2b3c4d5e6f7"
@@ -524,6 +526,55 @@ class UnresolvedTests(IngestTestCase):
         self.assertIn("A Film Nobody Numbered", event.summary)
         self.assertIn("1999", event.summary)
         self.assertFalse(Watched.objects.exists())
+
+
+class QueueOpenedTests(IngestTestCase):
+    """The member told once that something waits on them, and not once per title."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = patch("connections.preparing.catalogue_search.find", return_value=Found())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def unknown(self, title, event="watched"):
+        return self.arrive(an_event(event, a_film(tmdb=None, title=title)))
+
+    def told(self):
+        return Notification.objects.filter(recipient=self.user, kind=Notification.UNPLACED)
+
+    def test_the_first_title_to_wait_tells_the_member_where_to_sort_it(self):
+        self.unknown("A Film Nobody Numbered")
+
+        row = self.told().get()
+        self.assertEqual(row.subject_url, reverse("unplaced_list"))
+        self.assertEqual(row.subject_text, "Jellyfin")
+
+    def test_more_while_the_list_is_open_tell_nothing_more(self):
+        self.unknown("One")
+        self.unknown("Two")
+
+        self.assertEqual(self.told().count(), 1)
+
+    def test_the_list_emptied_and_filled_again_tells_again(self):
+        first = self.unknown("One")
+        InboxEvent.objects.filter(pk=first.pk).update(status=InboxEvent.IGNORED)
+
+        self.unknown("Two")
+
+        self.assertEqual(self.told().count(), 2)
+
+    def test_what_nobody_is_asked_about_tells_nothing(self):
+        self.unknown("Only Rated", event="rated")
+
+        self.assertFalse(self.told().exists())
+
+    def test_what_nobody_is_asked_about_does_not_keep_the_list_from_opening(self):
+        self.unknown("Only Rated", event="rated")
+
+        self.unknown("Watched")
+
+        self.assertEqual(self.told().count(), 1)
 
 
 class GradeTests(IngestTestCase):

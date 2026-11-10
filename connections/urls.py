@@ -27,6 +27,8 @@ urlpatterns = [
     # for one and giving up on it are two things a member does.
     path("<int:pk>/bind/", views.connection_bind, name="connection_bind"),
     path("<int:pk>/bind/drop/", views.connection_drop_code, name="connection_drop_code"),
+    # Every server's at once: what a member is sent to sort is one list, wherever it came from.
+    path("to-sort/", unplaced_views.unplaced_list, name="unplaced_list"),
     path("<int:pk>/unplaced/confirm/", unplaced_views.unplaced_confirm, name="unplaced_confirm"),
     path(
         "<int:pk>/unplaced/<int:event_pk>/choose/",

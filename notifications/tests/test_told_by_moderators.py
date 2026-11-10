@@ -55,6 +55,16 @@ SENTENCES = [
     (Notification.APPEAL, "accepted", "Your appeal was accepted."),
     (Notification.APPEAL, "rejected", "Your appeal was turned down."),
     (Notification.EXPORT, "", "Your data export is ready to download."),
+    (
+        Notification.UNPLACED,
+        "Jellyfin",
+        "Jellyfin sent titles nothing here could place. Say what they are.",
+    ),
+    (
+        Notification.UNPLACED,
+        "",
+        "Your media server sent titles nothing here could place. Say what they are.",
+    ),
 ]
 
 
@@ -204,3 +214,26 @@ class PushedForModerationTests(TestCase):
 
         self.alice.userprofile.refresh_from_db()
         self.assertFalse(self.alice.userprofile.push_on_moderation)
+
+
+class PushedForTitlesToSortTests(TestCase):
+    def setUp(self):
+        self.alice = a_member("alice")
+
+    def test_its_own_switch_on_by_default_governs_it(self):
+        tell_member(self.alice, kind=Notification.UNPLACED, key="k", url="/connections/to-sort/")
+        self.assertTrue(wanted(Notification.objects.get()))
+
+        profile = self.alice.userprofile
+        profile.push_on_unplaced = False
+        profile.save()
+
+        self.assertFalse(wanted(Notification.objects.get()))
+
+    def test_it_is_not_filed_with_the_moderators(self):
+        self.client.login(username="alice", password="pwd")
+        tell_member(self.alice, kind=Notification.UNPLACED, key="k", url="/connections/to-sort/")
+
+        shown = self.client.get(reverse("notifications"), {"kind": "moderators"})
+
+        self.assertNotContains(shown, "sent titles nothing here could place")

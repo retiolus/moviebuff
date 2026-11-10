@@ -218,6 +218,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "moviebuff.context_processors.navigation",
                 "moderation.context_processors.moderation",
+                "connections.context_processors.to_sort",
                 "moviebuff.context_processors.csp_nonce",
             ],
         },

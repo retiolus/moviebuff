@@ -183,7 +183,10 @@ ordinary post — it travels, and it stays yours.
   account with a short code. Afterwards, film, series, season and episode pages
   offer that member — and nobody else — a link that opens the title on their own
   server; the looking-up happens there, in their own session, so this server is
-  never told what their library holds.
+  never told what their library holds. A title nothing here can place waits at
+  `/connections/to-sort/` for the member to say what it is: a notification says
+  so once when that list opens (pushed unless switched off), and a dot on the
+  account menu and a count on Settings › Connections stay while anything waits.
 - **Scores from elsewhere.** Rotten Tomatoes, IMDb, Metacritic, Trakt and TMDB
   sit beside the members' own average, fetched from account-free endpoints, out
   of the page render.

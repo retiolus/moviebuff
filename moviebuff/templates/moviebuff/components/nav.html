@@ -44,12 +44,16 @@ anything first.
 
         {% if user.is_authenticated %}
         <div class="dropdown order-lg-3">
-            <button class="btn btn-link p-0 border-0 lh-1 rounded-circle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% translate 'Your account' %}">
+            {% comment %}A dot on the face when something waits on the member that no
+            other entry of the bar holds: what their own server sent and nothing
+            here could place. The number and the way to it are in the menu.{% endcomment %}
+            <button class="btn btn-link p-0 border-0 lh-1 rounded-circle position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% if TO_SORT %}{% blocktranslate count total=TO_SORT %}Your account, {{ total }} title to sort{% plural %}Your account, {{ total }} titles to sort{% endblocktranslate %}{% else %}{% translate 'Your account' %}{% endif %}">
                 {% if user.userprofile.avatar_url %}
                 <img class="rounded-circle app-avatar" src="{{ user.userprofile.avatar_url }}" alt="" width="32" height="32">
                 {% else %}
                 <i class="bi bi-person-circle fs-4 text-body-secondary" aria-hidden="true"></i>
                 {% endif %}
+                {% if TO_SORT %}<span class="app-account-dot" aria-hidden="true"></span>{% endif %}
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
                 {% comment %}Who you are, not where to go: the bar already
@@ -58,6 +62,7 @@ anything first.
                 own name.{% endcomment %}
                 <li><span class="dropdown-header fw-semibold">@{{ user.username }}</span></li>
                 <li><hr class="dropdown-divider"></li>
+                {% if TO_SORT %}<li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'unplaced_list' %}"><span class="flex-grow-1">{% translate "Titles to sort" %}</span><span class="badge rounded-pill text-bg-danger">{{ TO_SORT }}</span></a></li>{% endif %}
                 <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
                 {% if MODERATION %}<li><a class="dropdown-item" href="{% url 'moderation_home' %}">{% translate "Moderation" %}</a></li>{% endif %}
                 <li>

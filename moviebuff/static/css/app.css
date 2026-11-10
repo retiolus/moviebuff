@@ -1556,6 +1556,19 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     vertical-align: 1px;
 }
 
+/* Something waits on the member behind the account menu: a dot on the face,
+   with the count kept for the menu it opens. */
+.app-account-dot {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--mb-surface);
+    border-radius: 50%;
+    background-color: var(--mb-danger);
+}
+
 .app-tabbar-label {
     font-size: 0.6875rem;
     line-height: 1;

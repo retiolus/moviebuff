@@ -38,6 +38,7 @@ server never asked for is news; a past it went out and asked for is not.
 
 from __future__ import annotations
 
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -50,13 +51,16 @@ from connectors.plugin_payload import (
     SEASON_ITEM,
 )
 from connectors.plugin_payload import read as read_payload
+from notifications.models import Notification
+from notifications.services import tell_member
 from users.selectors_restrictions import is_held_back
 
 from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
+from .known_services import service_named
 from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
 from .preparing import prepare
-from .unplaced import named_by_link
+from .unplaced import named_by_link, titles_waiting
 
 # Far more than any of these payloads runs to, and far less than anything that
 # would hurt. The cap exists so that whoever is posting to the hook does not get
@@ -249,7 +253,7 @@ def process(event: InboxEvent) -> InboxEvent:
         subject, unplaceable = subject_of(watch)
     if subject is None:
         prepare(event, watch)
-        return _settle(event, InboxEvent.UNRESOLVED, summary, unplaceable)
+        return _hold(event, summary, unplaceable)
     status, outcome = act(event.connection.user, action, subject, watch, event.created_at)
     return _settle(event, status, summary, outcome)
 
@@ -273,6 +277,40 @@ def _settle(event, status, summary, outcome) -> InboxEvent:
         connection.last_event_at = event.created_at
         connection.save(update_fields=["last_event_at", "updated_at"])
     return event
+
+
+def _hold(event, summary, unplaceable) -> InboxEvent:
+    """Leave an event for the member to place, and tell them if it opens their list.
+
+    Told only when the list was empty before: a binge of twelve unknown episodes is
+    one thing to do, not twelve rings, and what arrives while the list stands open
+    is on the page the first notification leads to. Two events read at the same
+    moment can both find it empty, which rings twice and does no other harm.
+
+    The bodies held are read only when some are held, and the list counted after
+    only when it was empty: what is held may be nothing the member is asked about,
+    a rating alone or a viewing since taken back.
+    """
+    connection = event.connection
+    was_waiting = (
+        connection.events.filter(status=InboxEvent.UNRESOLVED).exists()
+        and titles_waiting(connection) > 0
+    )
+    _settle(event, InboxEvent.UNRESOLVED, summary, unplaceable)
+    if not was_waiting and titles_waiting(connection):
+        _tell_the_queue_opened(event)
+    return event
+
+
+def _tell_the_queue_opened(event) -> None:
+    connection = event.connection
+    tell_member(
+        connection.user,
+        kind=Notification.UNPLACED,
+        key=f"unplaced:{connection.pk}:{event.pk}",
+        url=reverse("unplaced_list"),
+        detail=str(service_named(connection.service).name),
+    )
 
 
 def _about(watch) -> str:

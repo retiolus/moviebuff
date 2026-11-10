@@ -1,4 +1,4 @@
-"""The panel's questions and the page for answering one by hand."""
+"""The list of titles to sort, what points to it, and the page for answering one by hand."""
 
 import datetime
 from unittest.mock import patch
@@ -62,20 +62,23 @@ class PageCase(TestCase):
             summary="Stranded",
         )
 
+    def to_sort(self):
+        return self.client.get(reverse("unplaced_list"))
+
     def panel(self):
         return self.client.get(reverse("settings"), {"tab": "connections"})
 
 
-class PanelTests(PageCase):
+class ListTests(PageCase):
     def test_something_waiting_has_it_looked_up_again_behind_the_page(self):
         self.stranded()
 
-        self.panel()
+        self.to_sort()
 
         self.queue_crossing.assert_called_once_with(self.connection)
 
     def test_nothing_waiting_asks_for_nothing(self):
-        self.panel()
+        self.to_sort()
 
         self.queue_crossing.assert_not_called()
 
@@ -83,18 +86,39 @@ class PanelTests(PageCase):
         quick_watch(self.user, self.episodes[1095])
         self.stranded()
 
-        response = self.panel()
+        response = self.to_sort()
 
         self.assertContains(response, "S22E08")
         self.assertContains(response, "S22E1096")
         self.assertContains(response, "The Name of 1096")
         self.assertEqual(TvWatch.objects.count(), 1)
 
+    def test_each_title_says_what_was_seen_and_what_would_be_logged(self):
+        quick_watch(self.user, self.episodes[1095])
+        self.stranded()
+
+        response = self.to_sort()
+
+        self.assertContains(response, "Seen on Jellyfin")
+        self.assertContains(response, "Will be logged here")
+        self.assertContains(response, "Pick another episode")
+        self.assertContains(response, "t add it")
+        self.assertContains(response, "Yes, that")
+
+    def test_a_title_with_no_suggestion_says_nothing_matched_yet(self):
+        self.stranded()
+
+        response = self.to_sort()
+
+        self.assertContains(response, "Not found here yet")
+        self.assertContains(response, "Pick the episode")
+        self.assertNotContains(response, "Pick another episode")
+
     def test_the_whole_season_box_is_offered_when_one_numbering_fits(self):
         quick_watch(self.user, self.episodes[1095])
         self.stranded()
 
-        self.assertContains(self.panel(), 'name="whole_season"')
+        self.assertContains(self.to_sort(), 'name="whole_season"')
 
     def test_several_offer_one_button_each_and_one_for_all(self):
         quick_watch(self.user, self.episodes[1095])
@@ -105,12 +129,12 @@ class PanelTests(PageCase):
             f'value="{second.pk}:{self.episodes[1097].pk}"',
         )
 
-        response = self.panel()
+        response = self.to_sort()
 
         for pair in pairs:
             # Its own form and the form for all of them.
             self.assertContains(response, pair, count=2)
-        self.assertContains(response, "Confirm these 2")
+        self.assertContains(response, "Yes to all 2")
 
     def test_numberings_that_do_not_line_up_offer_no_whole_season(self):
         for source, target in ((8, 1090), (12, 1100)):
@@ -125,7 +149,7 @@ class PanelTests(PageCase):
         self.stranded(s22(7))
         self.stranded(s22(13))
 
-        self.assertNotContains(self.panel(), 'name="whole_season"')
+        self.assertNotContains(self.to_sort(), 'name="whole_season"')
 
     def test_every_form_in_the_section_carries_a_token(self):
         quick_watch(self.user, self.episodes[1095])
@@ -137,8 +161,8 @@ class PanelTests(PageCase):
         )
         TitleLink.objects.create(connection=self.connection, key="k", episode=self.episodes[1100])
 
-        page = self.panel().content.decode()
-        section = page[page.index("Arrived, and nowhere") : page.index("Lately")]
+        page = self.to_sort().content.decode()
+        section = page[page.index("<main") : page.index("</main>")]
 
         self.assertGreater(section.count("<form"), 3)
         self.assertEqual(section.count("<form"), section.count("csrfmiddlewaretoken"))
@@ -148,7 +172,7 @@ class PanelTests(PageCase):
         for number in range(1, unplaced.ITEMS_SHOWN + 2):
             self.stranded(s22(number))
 
-        self.assertContains(self.panel(), "1 more episode of this season is waiting")
+        self.assertContains(self.to_sort(), "1 more episode of this season is waiting")
 
     def test_a_series_with_no_number_offers_series_to_name(self):
         event = self.stranded(
@@ -162,9 +186,9 @@ class PanelTests(PageCase):
             candidates=[{"tmdb_id": 95396, "title": "Severance", "year": "2022", "poster_path": ""}]
         )
 
-        response = self.panel()
+        response = self.to_sort()
 
-        self.assertContains(response, "Is it one of these series?")
+        self.assertContains(response, "Nothing here matches this series yet. Is it one of these?")
         self.assertContains(response, 'value="95396"')
 
     def test_a_known_series_is_not_offered_series_to_name(self):
@@ -173,12 +197,14 @@ class PanelTests(PageCase):
             candidates=[{"tmdb_id": 1, "title": "Wrong", "year": "", "poster_path": ""}]
         )
 
-        self.assertNotContains(self.panel(), "Is it one of these series?")
+        self.assertNotContains(
+            self.to_sort(), "Nothing here matches this series yet. Is it one of these?"
+        )
 
     def test_no_box_without_a_suggestion(self):
         self.stranded()
 
-        response = self.panel()
+        response = self.to_sort()
 
         self.assertNotContains(response, 'name="whole_season"')
         self.assertContains(
@@ -199,7 +225,7 @@ class PanelTests(PageCase):
             ]
         )
 
-        response = self.panel()
+        response = self.to_sort()
 
         self.assertContains(response, "&lt;b&gt;The&lt;/b&gt; Matrix")
         self.assertNotContains(response, "<b>The</b> Matrix")
@@ -253,8 +279,90 @@ class PanelTests(PageCase):
         )
 
         self.assertContains(
-            self.panel(), reverse("unplaced_set_aside", args=[self.connection.pk, event.pk])
+            self.to_sort(), reverse("unplaced_set_aside", args=[self.connection.pk, event.pk])
         )
+
+
+class WhereTheListIsTests(PageCase):
+    def test_a_member_with_no_server_has_no_such_page(self):
+        self.connection.delete()
+
+        self.assertEqual(self.to_sort().status_code, 404)
+
+    def test_nothing_waiting_sends_the_member_to_the_panel(self):
+        self.assertRedirects(
+            self.to_sort(), f"{reverse('settings')}?tab=connections", fetch_redirect_response=False
+        )
+
+    def test_what_waits_for_another_member_is_not_shown(self):
+        other = get_user_model().objects.create_user("other", password="pass-for-tests")
+        theirs = MediaServerConnection.objects.create(
+            user=other, remote_user_id="f" * 32, remote_user_name="Other"
+        )
+        self.stranded(connection=theirs)
+
+        self.assertEqual(self.to_sort().status_code, 302)
+
+    def test_the_panel_counts_what_waits_and_asks_nothing_itself(self):
+        self.stranded()
+
+        response = self.panel()
+
+        self.assertContains(response, "1 title your server sent is waiting")
+        self.assertContains(response, reverse("unplaced_list"))
+        self.assertNotContains(response, reverse("unplaced_confirm", args=[self.connection.pk]))
+        self.queue_crossing.assert_not_called()
+
+    def test_nothing_waiting_puts_nothing_on_the_panel(self):
+        self.assertNotContains(self.panel(), reverse("unplaced_list"))
+
+    def test_an_answer_comes_back_to_the_list_and_the_last_one_to_the_panel(self):
+        first = self.stranded()
+        self.stranded(s22(9))
+
+        response = self.client.post(
+            reverse("unplaced_set_aside", args=[self.connection.pk, first.pk])
+        )
+        self.assertRedirects(response, reverse("unplaced_list"))
+
+        last = InboxEvent.objects.get(status=InboxEvent.UNRESOLVED)
+        response = self.client.post(
+            reverse("unplaced_set_aside", args=[self.connection.pk, last.pk]), follow=True
+        )
+        self.assertRedirects(response, f"{reverse('settings')}?tab=connections")
+        self.assertContains(response, "Set aside.")
+
+
+class WaitingCountTests(PageCase):
+    def test_only_what_is_asked_about_is_counted(self):
+        self.stranded()
+        self.stranded(s22(9))
+        # Taken back since: nothing to ask about it.
+        self.stranded(s22(10))
+        self.stranded(s22(10, kind="marked_unwatched"))
+
+        self.assertEqual(unplaced.titles_waiting_for(self.user), 2)
+
+    def test_a_member_with_nothing_waiting_costs_one_query(self):
+        with self.assertNumQueries(1):
+            self.assertEqual(unplaced.titles_waiting_for(self.user), 0)
+
+    def test_the_account_menu_and_the_tab_carry_the_count(self):
+        self.stranded()
+        self.stranded(s22(9))
+
+        page = self.panel().content.decode()
+
+        self.assertIn("app-account-dot", page)
+        self.assertIn("Your account, 2 titles to sort", page)
+        self.assertIn(f'href="{reverse("unplaced_list")}"', page)
+        self.assertIn('2<span class="visually-hidden"> titles to sort</span>', page)
+
+    def test_nothing_waiting_draws_no_dot_and_no_entry(self):
+        page = self.client.get(reverse("settings")).content.decode()
+
+        self.assertNotIn("app-account-dot", page)
+        self.assertNotIn(reverse("unplaced_list"), page)
 
 
 class ConfirmViewTests(PageCase):

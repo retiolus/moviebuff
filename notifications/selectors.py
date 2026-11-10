@@ -109,6 +109,7 @@ ICONS = {
     Notification.OUTCOME: "bi-flag-fill",
     Notification.APPEAL: "bi-megaphone-fill",
     Notification.EXPORT: "bi-download",
+    Notification.UNPLACED: "bi-inbox-fill",
 }
 
 
@@ -443,6 +444,7 @@ PUSH_SWITCHES = (
     {"field": "push_on_like", "label": gettext_lazy("Someone likes my post")},
     {"field": "push_on_boost", "label": gettext_lazy("Someone shares my post")},
     {"field": "push_on_moderation", "label": gettext_lazy("What the moderators tell me")},
+    {"field": "push_on_unplaced", "label": gettext_lazy("My media server sent titles to sort")},
 )
 
 PUSH_SWITCH_FIELDS = tuple(entry["field"] for entry in PUSH_SWITCHES)

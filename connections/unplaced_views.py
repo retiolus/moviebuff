@@ -1,9 +1,12 @@
 """A member saying what their server reported, when nothing here could place it.
 
 Thin the way the panel's views are, and for the same reasons: whose connection this
-is, what was sent, then a service, then back to the panel. The one thing beyond that
-is :func:`unplaced_choose`, the page for when a suggestion is wrong. It asks TMDB
-during the request the way the site's own search does, under the same budget.
+is, what was sent, then a service, then back to the list. The list has a page of its
+own rather than a section at the foot of the panel, because it is where a notification
+and the account menu send a member, and an answer brings the next question up in the
+same place. :func:`unplaced_choose` is the page for when a suggestion is wrong. It
+asks TMDB during the request the way the site's own search does, under the same
+budget.
 """
 
 from __future__ import annotations
@@ -12,12 +15,13 @@ import requests
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
-from connections import links, preparing, tasks, unplaced
+from connections import known_services, links, preparing, selectors, tasks, unplaced
 from connections.forms import ConfirmEpisodesForm, FindTitleForm, NameTitleForm
 from connections.views import _own, _panel
 from fedi.services.tv import episode_code
@@ -31,6 +35,40 @@ from tv.services import released_episodes_under
 SEARCH_HITS = 10
 
 
+def _to_sort():
+    return redirect(reverse("unplaced_list"))
+
+
+@login_required
+@require_GET
+def unplaced_list(request):
+    """Ask a member about what their servers sent that nothing here could place.
+
+    Only there while something waits: a member with no server has no such page,
+    and one with nothing left is sent to the panel, which is also where the last
+    answer lands with the message saying what it did.
+    """
+    connections = selectors.connections_of(request.user)
+    if not connections:
+        raise Http404
+    rows = []
+    for connection in connections:
+        waiting = unplaced.read_unplaced(connection)
+        if waiting.groups:
+            tasks.queue_crossing(connection)
+        if waiting.groups or waiting.others:
+            rows.append(
+                {
+                    "connection": connection,
+                    "service": known_services.service_named(connection.service),
+                    "unplaced": waiting,
+                }
+            )
+    if not rows:
+        return _panel()
+    return render(request, "connections/to_sort.html", {"rows": rows})
+
+
 @login_required
 @require_POST
 def unplaced_confirm(request, pk):
@@ -39,7 +77,7 @@ def unplaced_confirm(request, pk):
     form = ConfirmEpisodesForm(request.POST)
     if not form.is_valid():
         messages.error(request, _("That choice could not be read. Nothing was changed."))
-        return _panel()
+        return _to_sort()
     try:
         landed = links.confirm_episodes(
             connection=connection,
@@ -48,7 +86,7 @@ def unplaced_confirm(request, pk):
         )
     except links.Refused as refusal:
         messages.error(request, str(refusal))
-        return _panel()
+        return _to_sort()
     if not landed.linked:
         messages.info(request, _("That was no longer waiting. Nothing was changed."))
     elif landed.withdrawn and not landed.logged:
@@ -76,7 +114,7 @@ def unplaced_confirm(request, pk):
             request,
             _("These do not follow one numbering, so the rest of the season will keep asking you."),
         )
-    return _panel()
+    return _to_sort()
 
 
 @login_required
@@ -87,11 +125,11 @@ def unplaced_name(request, pk, event_pk):
     item = links.item_holding(connection, event_pk)
     if item is None or not item.still_watched:
         messages.info(request, _("That was no longer waiting. Nothing was changed."))
-        return _panel()
+        return _to_sort()
     form = NameTitleForm(request.POST)
     if not form.is_valid():
         messages.error(request, _("That choice could not be read. Nothing was changed."))
-        return _panel()
+        return _to_sort()
     # Each of these has the worker ask TMDB about a number the client chose.
     if not may_search(client_address(request)):
         messages.error(request, _("That is a lot in one minute. Wait a moment and try again."))
@@ -101,7 +139,7 @@ def unplaced_name(request, pk, event_pk):
         messages.success(request, _("Noted. It will be on your account in a moment."))
     else:
         messages.success(request, _("Noted. Its episodes will be offered to you here in a moment."))
-    return _panel()
+    return _to_sort()
 
 
 @login_required
@@ -112,7 +150,7 @@ def unplaced_set_aside(request, pk, event_pk):
         messages.success(request, _("Set aside. Nothing was added to your account."))
     else:
         messages.info(request, _("That was no longer waiting. Nothing was changed."))
-    return _panel()
+    return _to_sort()
 
 
 @login_required

@@ -21,6 +21,17 @@ from `row.service.setup_template`.
 <section class="border-top pt-3 mt-4">
 <h2 class="h5">{{ row.service.name }}</h2>
 
+{% comment %}First, before anything about setting the server up: it is the one
+thing on this card that waits on the member, and the list itself is a page of its
+own that a notification and the account menu lead to as well.{% endcomment %}
+{% if row.waiting %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 small">
+  <i class="bi bi-inbox-fill" aria-hidden="true"></i>
+  <span class="flex-grow-1">{% blocktranslate count total=row.waiting %}{{ total }} title your server sent is waiting for you to say what it is.{% plural %}{{ total }} titles your server sent are waiting for you to say what they are.{% endblocktranslate %}</span>
+  <a class="btn btn-sm btn-primary" href="{% url 'unplaced_list' %}">{% translate "Sort them" %}</a>
+</div>
+{% endif %}
+
 {% comment %}The code road first, because it is the only one that asks nothing of
 the member's server: no address, no key, and — the part that matters most — no
 way in from here. A media server on a home network can post outward all day and
@@ -221,7 +232,22 @@ needs a dashboard most members cannot open.{% endcomment %}
 {% endif %}
 {% endif %}
 
-{% include "connections/components/unplaced.html" %}
+{% if row.links %}
+<details class="small mt-3">
+  <summary>{% translate "What you have linked" %}</summary>
+  <ul class="list-unstyled mt-2 mb-0">
+    {% for link in row.links %}
+    <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2">
+      <span>{{ link.title }}{% if link.detail %} <span class="text-body-secondary">{{ link.detail }}</span>{% endif %}</span>
+      <form method="post" action="{% url 'link_forget' row.connection.pk link.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Forget" %}<span class="visually-hidden">: {{ link.title }}</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 
 {% if row.recent_events %}
 <h3 class="h6 border-top pt-3 mt-4">{% translate "Lately" %}</h3>

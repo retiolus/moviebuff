@@ -39,12 +39,17 @@ APPEAL_OTHER = _("Your appeal was answered.")
 
 EXPORT_READY = _("Your data export is ready to download.")
 
+# The detail is the name of the kind of server, which no language translates.
+UNPLACED_FROM = _("%(server)s sent titles nothing here could place. Say what they are.")
+UNPLACED = _("Your media server sent titles nothing here could place. Say what they are.")
+
 # Kinds no other account is behind: the server tells the member itself.
 TOLD_BY_THE_SERVER = (
     Notification.DECISION,
     Notification.OUTCOME,
     Notification.APPEAL,
     Notification.EXPORT,
+    Notification.UNPLACED,
 )
 
 
@@ -58,6 +63,8 @@ def said_by_the_server(kind: str, detail: str) -> str:
         return str(APPEALS.get(detail, APPEAL_OTHER))
     if kind == Notification.EXPORT:
         return str(EXPORT_READY)
+    if kind == Notification.UNPLACED:
+        return str(UNPLACED_FROM % {"server": detail}) if detail else str(UNPLACED)
     return ""
 
 
@@ -69,4 +76,6 @@ def link_label(kind: str) -> str:
         return str(_("See your account"))
     if kind == Notification.EXPORT:
         return str(_("Download"))
+    if kind == Notification.UNPLACED:
+        return str(_("Sort them"))
     return ""

@@ -134,6 +134,11 @@ class Item:
         return self.viewings[-1][1] if self.viewings else read(self.event.body)
 
     @property
+    def seen_at(self):
+        """When the server said it was watched, as the member would recognise the evening."""
+        return self.viewings[-1][0].created_at if self.viewings else self.event.created_at
+
+    @property
     def code(self) -> str:
         watch = self.watch
         return "" if watch.is_movie else episode_code(watch.season_number, watch.episode_number)
@@ -248,6 +253,23 @@ def read_unplaced(connection: MediaServerConnection) -> Unplaced:
         more_groups=max(len(waiting) - GROUPS_SHOWN, 0),
         others=others[:GROUPS_SHOWN],
     )
+
+
+def titles_waiting(connection: MediaServerConnection) -> int:
+    """Count what the panel would ask a member about, titles and unreadable events alike."""
+    items, others = held_items(connection)
+    return sum(1 for item in items.values() if item.still_watched) + len(others)
+
+
+def titles_waiting_for(user) -> int:
+    """Count what a member is asked about across every server they connected.
+
+    Drawn in the bar on every page, so a member with nothing waiting costs one
+    indexed query and nothing is read out of a body.
+    """
+    if not InboxEvent.objects.filter(connection__user=user, status=InboxEvent.UNRESOLVED).exists():
+        return 0
+    return sum(titles_waiting(connection) for connection in user.server_connections.all())
 
 
 def _season_group(connection, series, season_number, members) -> Group:
