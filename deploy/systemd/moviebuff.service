@@ -1,0 +1,14 @@
+[Unit]
+Description=MovieBuff web server
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+# A TCP address, not a unix socket: the rate limits count the address nginx
+# forwards, and over a socket there is none.
+ExecStart=/home/moviebuff/moviebuff/venv/bin/gunicorn moviebuff.wsgi:application --bind 127.0.0.1:8000 --workers 3
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

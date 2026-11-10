@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('movies', '0033_who_may_read_a_film_mark'),
-        ('tv', '0032_tvseason_credits_read'),
+        ('tv', '0033_tvseason_credits_read'),
     ]
 
     operations = [

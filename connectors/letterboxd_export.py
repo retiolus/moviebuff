@@ -63,7 +63,6 @@ class LetterboxdRow:
     name: str
     year: int | None
     uri: str
-    date: str = ""
     watched_date: str = ""
     rating: str = ""
     review: str = ""
@@ -131,7 +130,6 @@ def _row(entry, origin) -> LetterboxdRow:
         name=(entry.get("Name") or "").strip(),
         year=_year(entry.get("Year")),
         uri=(entry.get("Letterboxd URI") or "").strip(),
-        date=(entry.get("Date") or "").strip(),
         watched_date=(entry.get("Watched Date") or "").strip(),
         rating=(entry.get("Rating") or "").strip(),
         review=(entry.get("Review") or "").strip(),

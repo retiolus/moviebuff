@@ -1,0 +1,1 @@
+{% load i18n %}{% if iso %}<time{% if css_class %} class="{{ css_class }}"{% endif %} datetime="{{ iso }}">{{ spelled }}</time>{% else %}<span{% if css_class %} class="{{ css_class }}"{% endif %}>{% translate "date unknown" %}</span>{% endif %}

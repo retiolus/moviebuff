@@ -17,14 +17,10 @@ class AbsoluteUrlTests(SimpleTestCase):
     def test_absolute_url_join(self):
         self.assertEqual(absolute_url("/foo"), "https://example.com/foo")
 
-    @override_settings(ACTIVITYPUB_DOMAIN="http://example.com")
-    def test_absolute_url_rejects_http_scheme(self):
-        with self.assertRaises(ImproperlyConfigured):
-            absolute_url("/foo")
-
-    @override_settings(ACTIVITYPUB_DOMAIN="example.com")
-    def test_absolute_url_requires_scheme(self):
+    def test_absolute_url_requires_the_https_scheme(self):
         # A bare host parses as a path with no netloc, so nothing can be
         # assumed about the scheme a peer should dial.
-        with self.assertRaises(ImproperlyConfigured):
-            absolute_url("/foo")
+        for domain in ("http://example.com", "example.com"):
+            with self.subTest(domain=domain), override_settings(ACTIVITYPUB_DOMAIN=domain):
+                with self.assertRaises(ImproperlyConfigured):
+                    absolute_url("/foo")

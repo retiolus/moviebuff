@@ -215,7 +215,7 @@ is kept for a minute, so a refresh within it shows the same numbers.{% endcommen
   {% else %}
   {% with versions=report.versions.value %}
   <dl class="row mb-0">
-    <dt class="col-5 col-md-4 fw-normal">MovieBuff</dt><dd class="col-7 col-md-8">{{ versions.moviebuff }}</dd>
+    <dt class="col-5 col-md-4 fw-normal">MovieBuff</dt><dd class="col-7 col-md-8">{% if versions.moviebuff.url %}<a href="{{ versions.moviebuff.url }}">{{ versions.moviebuff }}</a>{% else %}{{ versions.moviebuff }}{% endif %}</dd>
     <dt class="col-5 col-md-4 fw-normal">Django</dt><dd class="col-7 col-md-8">{{ versions.django }}</dd>
     <dt class="col-5 col-md-4 fw-normal">Python</dt><dd class="col-7 col-md-8">{{ versions.python }}</dd>
     <dt class="col-5 col-md-4 fw-normal">PostgreSQL</dt><dd class="col-7 col-md-8">{{ versions.postgresql }}</dd>

@@ -1,11 +1,9 @@
 """Forms for logging a TV viewing and setting a shelf state."""
 
-import datetime
-
 from django import forms
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.viewing_dates import ViewingDateForm
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 
 from .models import TvProgress, TvWatch
@@ -15,18 +13,13 @@ from .models import TvProgress, TvWatch
 RATING_CHOICES = [(f"{half / 2:.1f}", f"{half / 2:.1f}") for half in range(1, 11)]
 
 
-class TvWatchForm(forms.ModelForm):
+class TvWatchForm(ViewingDateForm, forms.ModelForm):
     """The one log per subject, edited in place — the movie log at any TV level.
 
     The subject (show, season or episode) is set on the instance by the view;
     the form only carries what a member fills in.
     """
 
-    watched_date = forms.DateField(
-        label=_("Watched on"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
-        input_formats=["%Y-%m-%d"],
-    )
     rating = forms.TypedChoiceField(
         label=_("Rating"),
         choices=RATING_CHOICES,
@@ -53,17 +46,13 @@ class TvWatchForm(forms.ModelForm):
 
     class Meta:
         model = TvWatch
-        fields = ["watched_date", "rating", "review", "spoiler", "visibility"]
+        fields = ["rating", "review", "spoiler", "visibility"]
 
     def clean_visibility(self):
         return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # A ModelForm seeds self.initial from the instance and prefers it over a
-        # field's own initial, so the date box is filled here, in local time.
-        watched_at = timezone.localtime(self.instance.watched_date) if self.instance.pk else None
-        self.initial["watched_date"] = watched_at.date() if watched_at else timezone.localdate()
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
         if self.instance.pk and self.instance.rating is not None:
@@ -73,24 +62,13 @@ class TvWatchForm(forms.ModelForm):
             self.initial["rating"] = f"{half_star:.1f}"
 
     def clean(self):
-        # The model keeps an aware datetime but nothing shows the time, so the
-        # form asks only for a day. Editing keeps the time it was stored with
-        # rather than dragging it to midnight.
         cleaned = super().clean()
-        watched_on = cleaned.get("watched_date")
-        if watched_on:
-            at = (
-                timezone.localtime(self.instance.watched_date).time()
-                if self.instance.pk
-                else datetime.time()
-            )
-            cleaned["watched_date"] = timezone.make_aware(datetime.datetime.combine(watched_on, at))
         # A warning over no words would fold nothing, and say so to every server.
         cleaned["spoiler"] = bool(cleaned.get("spoiler") and cleaned.get("review"))
         return cleaned
 
 
-class TvMarkWatchedForm(forms.Form):
+class TvMarkWatchedForm(ViewingDateForm):
     """Date, grade and review for a viewing spread across a subject's episodes.
 
     The movie log form carried up to a show or a season: the same three fields the
@@ -101,11 +79,6 @@ class TvMarkWatchedForm(forms.Form):
     the subject has.
     """
 
-    watched_date = forms.DateField(
-        label=_("Watched on"),
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
-        input_formats=["%Y-%m-%d"],
-    )
     rating = forms.TypedChoiceField(
         label=_("Rating"),
         choices=RATING_CHOICES,
@@ -129,17 +102,6 @@ class TvMarkWatchedForm(forms.Form):
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
     visibility = visibility_form_field()
-
-    def clean(self):
-        # The subject stores an aware datetime but nothing shows the time; a viewing
-        # logged today is dated to the start of the day, in local time.
-        cleaned = super().clean()
-        day = cleaned.get("watched_date")
-        if day:
-            cleaned["watched_date"] = timezone.make_aware(
-                datetime.datetime.combine(day, datetime.time())
-            )
-        return cleaned
 
 
 class TvProgressForm(forms.Form):

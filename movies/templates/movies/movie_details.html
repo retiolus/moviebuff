@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n lists_tags people_tags static movie_tags trail %}
+{% load i18n lists_tags people_tags static movie_tags trail viewing_dates %}
 
 {% block page_title %}{{ movie.display_title }}{% endblock %}
 
@@ -74,6 +74,7 @@
             {% endif %}
           </ul>
 
+          {% include 'moviebuff/components/where_to_watch.html' %}
           {% include 'moviebuff/components/more_at.html' %}
 
           {% include 'people/components/credits.html' %}
@@ -153,8 +154,8 @@
                 {% if last_watched %}
                   <dl class="small mb-0">
                     <div class="d-flex justify-content-between gap-2">
-                      <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% else %}{% translate "Watched on" %}{% endif %}</dt>
-                      <dd class="mb-0">{{ last_watched.watched_date|date:"DATE_FORMAT" }}</dd>
+                      <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% elif last_watched.watched_precision == "day" %}{% translate "Watched on" %}{% else %}{% translate "Watched" context "one viewing" %}{% endif %}</dt>
+                      <dd class="mb-0">{% viewing_time last_watched.watched_date last_watched.watched_precision %}</dd>
                     </div>
                     {% if diary|length > 1 %}
                       <div class="d-flex justify-content-between gap-2 mt-1">

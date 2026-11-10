@@ -25,12 +25,11 @@ class LocalMovieIdTests(SimpleTestCase):
         self.assertIsNone(local_movie_id("https://peer.example/movies/details/12/"))
 
     def test_ignores_a_url_that_is_not_a_movie_page(self):
-        self.assertIsNone(local_movie_id("https://example.com/notes/12"))
-
-    def test_ignores_a_path_that_only_contains_a_movie_url(self):
         # Anchored on purpose: a note id that happens to embed the pattern is
-        # not a movie page.
-        self.assertIsNone(local_movie_id("https://example.com/x/movies/details/12/"))
+        # not a movie page either.
+        for url in ("https://example.com/notes/12", "https://example.com/x/movies/details/12/"):
+            with self.subTest(url=url):
+                self.assertIsNone(local_movie_id(url))
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")

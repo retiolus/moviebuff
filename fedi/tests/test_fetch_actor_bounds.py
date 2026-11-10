@@ -31,23 +31,19 @@ class FetchActorBoundsTests(TestCase):
 
             self.assertEqual(fetch_actor(PEER)["inbox"], f"{PEER}/inbox")
 
-    def test_our_own_network_is_never_dialled(self):
-        with self.resolving_to("127.0.0.1"), patch("fedi.utils.dialling.get") as get:
-            with self.assertRaises(HttpSignatureError):
-                fetch_actor(PEER)
+    def test_an_address_that_is_not_public_is_never_dialled(self):
+        # Our own network, and the address a cloud host answers its own
+        # credentials on.
+        for address in ("127.0.0.1", "169.254.169.254"):
+            with (
+                self.subTest(address=address),
+                self.resolving_to(address),
+                patch("fedi.utils.dialling.get") as get,
+            ):
+                with self.assertRaises(HttpSignatureError):
+                    fetch_actor(PEER)
 
-            get.assert_not_called()
-
-    def test_a_link_local_address_is_never_dialled(self):
-        # The address a cloud host answers its own credentials on.
-        with (
-            self.resolving_to("169.254.169.254"),
-            patch("fedi.utils.dialling.get") as get,
-        ):
-            with self.assertRaises(HttpSignatureError):
-                fetch_actor(PEER)
-
-            get.assert_not_called()
+                get.assert_not_called()
 
     def test_plain_http_is_never_dialled(self):
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:

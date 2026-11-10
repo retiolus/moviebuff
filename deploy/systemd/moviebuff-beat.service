@@ -1,0 +1,14 @@
+[Unit]
+Description=MovieBuff clock: the tasks in CELERY_BEAT_SCHEDULE
+After=network.target redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+# Exactly one beat per server. The schedule file stays outside the code
+# directory: a beat that loses it restarts every interval's clock.
+ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff beat -l info -s /home/moviebuff/celerybeat-schedule
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

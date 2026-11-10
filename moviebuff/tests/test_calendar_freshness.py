@@ -214,15 +214,10 @@ class QueueWarmSurvivesABrokerOutageTests(TestCase):
         cls.user = User.objects.create_user(username="alice", password="pw")
         cache.clear()
 
-    def test_a_broker_that_is_down_costs_a_pass_and_not_the_page(self):
+    def test_a_broker_that_is_down_costs_neither_the_page_nor_the_next_pass(self):
         # Nothing runs on a worker here: without ATOMIC_REQUESTS the callback
         # fires inline, still inside the request, so an unguarded .delay would
         # raise out of a page whose only crime was being opened.
-        with patch("moviebuff.tasks.warm_calendar_for.delay", side_effect=OSError("no broker")):
-            with self.captureOnCommitCallbacks(execute=True):
-                queue_warm(self.user)
-
-    def test_a_pass_that_was_never_queued_is_not_suppressed_for_half_an_hour(self):
         with patch("moviebuff.tasks.warm_calendar_for.delay", side_effect=OSError("no broker")):
             with self.captureOnCommitCallbacks(execute=True):
                 queue_warm(self.user)

@@ -1,4 +1,4 @@
-{% load i18n movie_tags %}
+{% load i18n movie_tags viewing_dates %}
 {% comment %}Every gesture the reader made about a title, oldest first, each with
 what it published and the way to take it back.
 
@@ -32,7 +32,7 @@ one control that still opens with scripting off.
         <p class="mb-1 d-flex align-items-center gap-2 flex-wrap">
           {% include 'moviebuff/partials/state_badge.html' with state=row.state %}
           {% if row.label %}<a href="{{ row.url }}" class="fw-semibold">{{ row.label }}</a>{% endif %}
-          <time class="text-secondary" datetime="{{ row.when|date:'c' }}">{{ row.when|date:"DATE_FORMAT" }}</time>
+          {% viewing_time row.when row.precision "text-secondary" %}
           {% if row.rating is not None %}{% stars row.rating %}{% endif %}
           {% comment %}A gesture the member has since taken back. It stays here
           and nowhere else: the shelf above stopped counting it, and the post it

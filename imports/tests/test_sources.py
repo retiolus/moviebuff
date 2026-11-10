@@ -87,6 +87,15 @@ class LetterboxdSourceTests(SimpleTestCase):
 
         self.assertEqual(entries[0].watched_date.isoformat(), "2019-12-01")
 
+    def test_a_film_only_ticked_is_not_dated_by_the_day_it_was_ticked(self):
+        entries = source("letterboxd").entries(
+            letterboxd_archive(
+                **{"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,x\n"}
+            )
+        )
+
+        self.assertIsNone(entries[0].watched_date)
+
     def test_a_review_outranks_a_bare_grade_of_the_same_film(self):
         entries = source("letterboxd").entries(
             letterboxd_archive(

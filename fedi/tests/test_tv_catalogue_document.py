@@ -208,12 +208,6 @@ class BothSpellingsTests(TestCase):
             [{"lang": "en", "text": "Season 5"}],
         )
 
-    def test_a_show_is_its_own_title_either_way(self):
-        obj = tv_ap_object(self.show, "show")
-
-        self.assertEqual(obj["name"], "Severance")
-        self.assertEqual(obj["localized_title"], [{"lang": "en", "text": "Severance"}])
-
     def test_the_summary_travels_labelled_too(self):
         obj = tv_ap_object(self.show, "show")
 

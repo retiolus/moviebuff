@@ -1,0 +1,166 @@
+"""A viewing's date at the precision the member gave it: stored, spelled, judged."""
+
+import datetime
+
+from django.core.exceptions import ValidationError
+from django.template import Context, Template
+from django.test import SimpleTestCase, override_settings
+from django.utils import timezone, translation
+
+from moviebuff.viewing_dates import (
+    Precision,
+    ViewingDateForm,
+    is_catch_up,
+    last_moment_of,
+    on_the_wire,
+    read_date,
+    recency,
+    spelled,
+    start_of,
+)
+
+
+def at(day: str) -> datetime.datetime:
+    return start_of(datetime.date.fromisoformat(day), Precision.DAY)
+
+
+class StoringTests(SimpleTestCase):
+    def test_a_month_or_a_year_is_kept_as_its_first_day(self):
+        day = datetime.date(2015, 3, 12)
+
+        self.assertEqual(
+            timezone.localdate(start_of(day, Precision.MONTH)), datetime.date(2015, 3, 1)
+        )
+        self.assertEqual(
+            timezone.localdate(start_of(day, Precision.YEAR)), datetime.date(2015, 1, 1)
+        )
+
+    def test_a_month_speaks_for_its_last_day_and_never_for_tomorrow(self):
+        self.assertEqual(
+            timezone.localdate(last_moment_of(at("2015-02-01"), Precision.MONTH)),
+            datetime.date(2015, 2, 28),
+        )
+        this_year = start_of(timezone.localdate(), Precision.YEAR)
+        self.assertLessEqual(last_moment_of(this_year, Precision.YEAR), timezone.now())
+
+    def test_an_undated_viewing_sorts_as_the_oldest(self):
+        self.assertLess(recency(None), recency(at("1900-01-01")))
+
+
+class NewsOrRecordTests(SimpleTestCase):
+    def test_a_recent_day_is_news(self):
+        self.assertFalse(is_catch_up(timezone.now() - datetime.timedelta(days=29), Precision.DAY))
+
+    def test_a_day_past_thirty_days_is_a_record(self):
+        self.assertTrue(is_catch_up(timezone.now() - datetime.timedelta(days=31), Precision.DAY))
+
+    def test_a_rough_or_missing_date_is_a_record_however_recent(self):
+        self.assertTrue(is_catch_up(timezone.now(), Precision.MONTH))
+        self.assertTrue(is_catch_up(timezone.now(), Precision.YEAR))
+        self.assertTrue(is_catch_up(None, Precision.UNKNOWN))
+
+
+class SpellingTests(SimpleTestCase):
+    def test_the_note_says_no_more_than_was_given(self):
+        moment = at("2015-03-12")
+
+        self.assertEqual(on_the_wire(moment, Precision.DAY), "on 2015-03-12")
+        self.assertEqual(on_the_wire(at("2015-03-01"), Precision.MONTH), "in March 2015")
+        self.assertEqual(on_the_wire(at("2015-01-01"), Precision.YEAR), "in 2015")
+        self.assertEqual(on_the_wire(None, Precision.UNKNOWN), "")
+
+    def test_the_page_spells_it_in_the_readers_language(self):
+        with translation.override("fr"):
+            self.assertEqual(spelled(at("2015-03-01"), Precision.MONTH).lower(), "mars 2015")
+            self.assertEqual(spelled(at("2015-01-01"), Precision.YEAR), "2015")
+
+    def test_the_time_element_is_given_a_month_or_a_year(self):
+        template = Template(
+            "{% load viewing_dates %}{% viewing_time when precision %}|{{ when|viewing_iso:p }}"
+        )
+
+        rendered = template.render(
+            Context({"when": at("2015-03-01"), "precision": "month", "p": "month"})
+        )
+        self.assertIn('datetime="2015-03"', rendered)
+        self.assertTrue(rendered.endswith("|2015-03"))
+
+    @override_settings(LANGUAGE_CODE="en")
+    def test_an_undated_viewing_says_so_instead_of_a_blank(self):
+        template = Template("{% load viewing_dates %}{% viewing_time when precision %}")
+
+        rendered = template.render(Context({"when": None, "precision": "unknown"}))
+        self.assertIn("date unknown", rendered)
+        self.assertNotIn("<time", rendered)
+
+
+class ReadingATypedDateTests(SimpleTestCase):
+    def test_as_much_as_was_typed_and_no_more(self):
+        for typed, expected in (
+            ("2015-03-12", (datetime.date(2015, 3, 12), Precision.DAY)),
+            ("Nov. 10, 2015", (datetime.date(2015, 11, 10), Precision.DAY)),
+            ("November 10, 2015", (datetime.date(2015, 11, 10), Precision.DAY)),
+            ("March 2015", (datetime.date(2015, 3, 1), Precision.MONTH)),
+            ("2015-03", (datetime.date(2015, 3, 1), Precision.MONTH)),
+            ("2015", (datetime.date(2015, 1, 1), Precision.YEAR)),
+            ("  ", (None, Precision.UNKNOWN)),
+        ):
+            with self.subTest(typed=typed), translation.override("en"):
+                self.assertEqual(read_date(typed), expected)
+
+    def test_the_readers_own_language_is_read(self):
+        with translation.override("fr"):
+            self.assertEqual(read_date("12/03/2015"), (datetime.date(2015, 3, 12), Precision.DAY))
+            self.assertEqual(
+                read_date("10 février 2015"), (datetime.date(2015, 2, 10), Precision.DAY)
+            )
+            self.assertEqual(read_date("fév. 2015"), (datetime.date(2015, 2, 1), Precision.MONTH))
+            self.assertEqual(read_date("03/2015"), (datetime.date(2015, 3, 1), Precision.MONTH))
+
+    def test_what_cannot_be_a_date_is_refused(self):
+        for typed in ("yesterday", "12 2015", "March", "30 February 2015", "2999"):
+            with self.subTest(typed=typed), translation.override("en"):
+                with self.assertRaises(ValidationError):
+                    read_date(typed)
+
+
+class ViewingDateFormTests(SimpleTestCase):
+    def test_the_box_writes_the_date_and_how_precise_it_is(self):
+        form = ViewingDateForm(data={"watched_date": "March 2015"})
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["watched_precision"], Precision.MONTH)
+        self.assertEqual(
+            timezone.localdate(form.cleaned_data["watched_date"]), datetime.date(2015, 3, 1)
+        )
+
+    def test_an_empty_box_is_a_viewing_nobody_dated(self):
+        form = ViewingDateForm(data={"watched_date": ""})
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertIsNone(form.cleaned_data["watched_date"])
+        self.assertEqual(form.cleaned_data["watched_precision"], Precision.UNKNOWN)
+
+    def test_an_unreadable_date_is_an_error_beside_the_box(self):
+        form = ViewingDateForm(data={"watched_date": "a while ago"})
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("watched_date", form.errors)
+
+    @override_settings(LANGUAGE_CODE="en")
+    def test_a_new_viewing_is_offered_today(self):
+        with translation.override("en"):
+            form = ViewingDateForm()
+
+        self.assertEqual(read_date(form.initial["watched_date"])[0], timezone.localdate())
+
+    def test_reopening_a_viewing_offers_only_what_it_holds(self):
+        def reopened(moment, precision):
+            with translation.override("en"):
+                return ViewingDateForm(
+                    initial={"watched_date": moment, "watched_precision": precision}
+                ).initial["watched_date"]
+
+        self.assertEqual(reopened(None, Precision.UNKNOWN), "")
+        self.assertEqual(reopened(at("2015-01-01"), Precision.YEAR), "2015")
+        self.assertEqual(reopened(at("2015-03-01"), Precision.MONTH), "March 2015")

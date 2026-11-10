@@ -53,6 +53,8 @@ def episode(stands):
 
 class TvNoteActionTests(SimpleTestCase):
     def test_a_show_meant_to_be_watched_is_a_watchlist_entry(self):
+        # "Want to watch …" holds neither of the words a film's note is read
+        # for, which is how every wished-for show came to be filed as neither.
         self.assertEqual(note_action(show_entry("wishlist", verb="Want to watch")), WATCHLIST)
 
     def test_a_show_watched_through_is_a_viewing(self):
@@ -69,11 +71,6 @@ class TvNoteActionTests(SimpleTestCase):
 
     def test_an_entry_whose_standing_says_nothing_we_know_is_only_a_note(self):
         self.assertEqual(note_action(show_entry("abandoned", verb="Gave up on")), NOTE)
-
-    def test_the_sentence_no_longer_decides_what_a_tv_entry_records(self):
-        # "Want to watch …" holds neither of the words a film's note is read
-        # for, which is how every wished-for show came to be filed as neither.
-        self.assertEqual(note_action(show_entry("wishlist", verb="Want to watch")), WATCHLIST)
 
     def test_a_film_is_still_read_the_way_it_always_was(self):
         obj = {

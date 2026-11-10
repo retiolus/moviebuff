@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 20:25+0100\n"
+"POT-Creation-Date: 2026-11-10 22:48+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8590,6 +8590,10 @@ msgstr ""
 "General Public License version 3."
 
 #: moviebuff/templates/moviebuff/components/footer.html
+msgid "Source code"
+msgstr "Code source"
+
+#: moviebuff/templates/moviebuff/components/footer.html
 #: moviebuff/templates/moviebuff/pwa/prompts.html
 msgid "Install the app"
 msgstr "Installer l'application"
@@ -8832,6 +8836,14 @@ msgstr "Ordre décroissant. Inverser l'ordre."
 msgid "Reading upwards. Turn the order around."
 msgstr "Ordre croissant. Inverser l'ordre."
 
+#: moviebuff/templates/moviebuff/components/viewing_date_fields.html
+msgid "Pick a day"
+msgstr "Choisir un jour"
+
+#: moviebuff/templates/moviebuff/components/viewing_time.html
+msgid "date unknown"
+msgstr "date inconnue"
+
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html movies/views.py
 #: tv/views.py
 msgid "Take it off your watchlist"
@@ -8844,6 +8856,38 @@ msgstr "Ajouter à revoir"
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
 msgstr "Ajouter à la liste à voir"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Where to watch"
+msgstr "Où regarder"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "Open on your %(name)s, in a new tab"
+msgstr "Ouvrir sur votre %(name)s, dans un nouvel onglet"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "Open on your %(name)s"
+msgstr "Ouvrir sur votre %(name)s"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "%(name)s, free"
+msgstr "%(name)s, gratuit"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "%(name)s, with a subscription"
+msgstr "%(name)s, avec abonnement"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Data by JustWatch"
+msgstr "Données JustWatch"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Opens the list on TMDB, in a new tab"
+msgstr "Ouvre la liste sur TMDB, dans un nouvel onglet"
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 #, python-format
@@ -9098,6 +9142,11 @@ msgstr "<a href=\"%(url)s\">%(name)s</a> a partagé"
 #, python-format
 msgid "watched %(day)s"
 msgstr "vu le %(day)s"
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "watched in %(day)s"
+msgstr "vu en %(day)s"
 
 #: moviebuff/templates/moviebuff/partials/activity_list.html
 msgid "Still reading this list from its server."
@@ -9528,6 +9577,42 @@ msgctxt "the date an old post carries, this year"
 msgid "M j"
 msgstr "j b"
 
+#: moviebuff/viewing_dates.py
+msgid "On a day"
+msgstr "Un jour précis"
+
+#: moviebuff/viewing_dates.py
+msgid "In a month"
+msgstr "Un mois"
+
+#: moviebuff/viewing_dates.py
+msgid "In a year"
+msgstr "Une année"
+
+#: moviebuff/viewing_dates.py
+msgid "I don't remember"
+msgstr "Je ne sais plus"
+
+#: moviebuff/viewing_dates.py
+msgid "Write it like 12 March 2015, March 2015 or 2015, or leave it empty."
+msgstr "Écrivez-la comme 12 mars 2015, mars 2015 ou 2015, ou laissez vide."
+
+#: moviebuff/viewing_dates.py
+msgid "That year is out of range."
+msgstr "Cette année n'est pas possible."
+
+#: moviebuff/viewing_dates.py
+msgid "That month has no such day."
+msgstr "Ce jour n'existe pas dans ce mois."
+
+#: moviebuff/viewing_dates.py movies/templates/movies/movie_details.html
+msgid "Watched on"
+msgstr "Vu le"
+
+#: moviebuff/viewing_dates.py
+msgid "A date, “March 2015”, “2015”, or nothing if you don't remember."
+msgstr "Une date, « mars 2015 », « 2015 », ou rien si vous ne savez plus."
+
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr "Consigné ici"
@@ -9540,10 +9625,6 @@ msgstr ""
 "« Moi seul » la garde sur vos propres pages et ne l'envoie à aucun autre "
 "serveur. La changer plus tard retire la publication puis la publie de "
 "nouveau."
-
-#: movies/forms.py movies/templates/movies/movie_details.html tv/forms.py
-msgid "Watched on"
-msgstr "Vu le"
 
 #: movies/forms.py tv/forms.py users/templates/users/home.html
 msgid "Review"
@@ -9680,6 +9761,12 @@ msgstr "Retirer des vus"
 #: movies/templates/movies/movie_details.html
 msgid "Last watched"
 msgstr "Dernière fois"
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/episode_row.html
+msgctxt "one viewing"
+msgid "Watched"
+msgstr "Vu"
 
 #: movies/templates/movies/movie_details.html
 msgid "Viewings"
@@ -10479,6 +10566,11 @@ msgstr "Épisode %(number)s"
 #, python-format
 msgid "Watched %(date)s"
 msgstr "Vu le %(date)s"
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Watched in %(date)s"
+msgstr "Vu en %(date)s"
 
 #: tv/templates/tv/components/episode_row.html
 #, python-format

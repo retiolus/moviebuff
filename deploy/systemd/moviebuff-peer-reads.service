@@ -1,0 +1,15 @@
+[Unit]
+Description=MovieBuff worker for reads from other servers
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+# %%h is how systemd hands Celery its own %h (the host name).
+ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff worker -l info --concurrency 1 --prefetch-multiplier 1 -Q peer-reads -n peer-reads@%%h
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

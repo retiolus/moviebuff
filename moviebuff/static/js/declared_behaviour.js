@@ -13,6 +13,9 @@
  *                           and the switch named by data-reset-toggle turned off.
  *   data-modal-body         on the body of a modal HTMX fills: the modal opens
  *                           once it has.
+ *   data-date-picker        around a typed date and a hidden native date input:
+ *                           the calendar is shown, and the day picked in it is
+ *                           written into the box in the reader's language.
  *
  * And the messages the server drew as toasts are set going, so they leave on
  * their own.
@@ -56,7 +59,45 @@
         }
     });
 
+    function offerCalendars(root) {
+        root.querySelectorAll('[data-date-picker] [hidden]').forEach(function (button) {
+            button.hidden = false;
+        });
+    }
+
+    var spelled = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    });
+
+    document.addEventListener('change', function (event) {
+        var picker = event.target;
+        var group = picker.closest && picker.closest('[data-date-picker]');
+        if (!group || picker.type !== 'date' || !picker.valueAsDate) {
+            return;
+        }
+        var box = group.querySelector('input:not([type=date])');
+        box.value = spelled.format(picker.valueAsDate);
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    /* A click on the text part of a native date input opens nothing on a
+       desktop browser; asking it to is what makes the whole button a calendar. */
+    document.addEventListener('click', function (event) {
+        var picker = event.target;
+        if (picker.classList && picker.classList.contains('date-picker-native')
+                && typeof picker.showPicker === 'function') {
+            try {
+                picker.showPicker();
+            } catch (error) {
+                /* Already open, or refused outside a gesture: the native click stands. */
+            }
+        }
+    });
+
+    offerCalendars(document);
+
     document.addEventListener('htmx:afterSwap', function (event) {
+        offerCalendars(event.target);
         if (event.target.hasAttribute('data-modal-body')) {
             window.bootstrap.Modal.getOrCreateInstance(event.target.closest('.modal')).show();
         }

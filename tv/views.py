@@ -40,6 +40,7 @@ from moviebuff.pagination import (
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.throttle import client_address
+from moviebuff.viewing_dates import written_as
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
@@ -85,7 +86,9 @@ from .services import (
     set_progress,
     set_watched,
     set_watchlist,
+    show_external_ids,
     show_more_at,
+    show_where_to_watch,
     speaks_on_its_own,
     stated_at,
     tv_rating_strip,
@@ -176,6 +179,7 @@ def tv_show(request, show_id):
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
     circle = _circle(request, show)
+    ids = show_external_ids(show)
     return render(
         request,
         "tv/show_detail.html",
@@ -197,7 +201,8 @@ def tv_show(request, show_id):
             **circle,
             **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
-            "more_at": show_more_at(show, request.user),
+            "more_at": show_more_at(show, ids),
+            "where_to_watch": show_where_to_watch(show, ids, request.user),
             "facts": show_facts(show),
             **tv_rating_strip(show, "show"),
             **_mark_context(request.user, show, state, watched, total),
@@ -527,17 +532,21 @@ def tv_mark_watched(request, level, subject_id):
         form = TvMarkWatchedForm(request.POST)
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
-            set_watched(
-                request.user,
-                subject,
-                episodes_watched=watched,
-                episodes_unwatched=unwatched,
-                watched_date=form.cleaned_data["watched_date"],
-                rating=form.cleaned_data["rating"],
-                review=form.cleaned_data["review"],
-                spoiler=form.cleaned_data["spoiler"],
-                visibility=form.cleaned_data["visibility"],
-            )
+            dated = (form.cleaned_data["watched_date"], form.cleaned_data["watched_precision"])
+            held = logged_watch(subject, request.user)
+            with written_as(*dated, published=held.activity if held is not None else None):
+                set_watched(
+                    request.user,
+                    subject,
+                    episodes_watched=watched,
+                    episodes_unwatched=unwatched,
+                    watched_date=form.cleaned_data["watched_date"],
+                    watched_precision=form.cleaned_data["watched_precision"],
+                    rating=form.cleaned_data["rating"],
+                    review=form.cleaned_data["review"],
+                    spoiler=form.cleaned_data["spoiler"],
+                    visibility=form.cleaned_data["visibility"],
+                )
             # What the standing came to, not what the button was called: a
             # member who cleared most of the boxes was told "Marked as watched"
             # over a season the count had left part way through.
@@ -767,9 +776,10 @@ def _mark_initial(user, subject):
     """Prefill the mark form from the member's existing viewing of the subject."""
     entry = logged_watch(subject, user)
     if entry is None:
-        return {"watched_date": timezone.localdate(), "visibility": default_for(user)}
+        return {"visibility": default_for(user)}
     initial = {
-        "watched_date": timezone.localtime(entry.watched_date).date(),
+        "watched_date": entry.watched_date,
+        "watched_precision": entry.watched_precision,
         "review": entry.review,
         "spoiler": entry.spoiler,
         "visibility": entry.visibility,
@@ -789,12 +799,23 @@ def _log_viewing(request, subject, entry):
     """Create or correct one log entry through the log form."""
     if request.method == "POST":
         # Read before the form binds: validating it writes the new day onto the row.
-        was = entry.watched_date if entry is not None and entry.pk else None
+        was = (
+            (entry.watched_date, entry.watched_precision)
+            if entry is not None and entry.pk
+            else None
+        )
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
             # One write: a season moved without the episodes it carries is the
             # correction undone by the next tick.
-            with transaction.atomic():
+            with (
+                transaction.atomic(),
+                written_as(
+                    form.instance.watched_date,
+                    form.instance.watched_precision,
+                    published=form.instance.activity,
+                ),
+            ):
                 form.save()
                 carry_the_sweep(request.user, form.instance, was)
             if speaks_on_its_own(entry):
@@ -988,6 +1009,7 @@ def _review_row(entry, strips, own=False):
         "user": entry.user,
         "avatar_url": getattr(profile, "avatar_url", "") or "",
         "watched_date": entry.watched_date,
+        "watched_precision": entry.watched_precision,
         "rating": entry.rating,
         "review": entry.review,
         # The author's own word that it gives the episode away, which folds it
