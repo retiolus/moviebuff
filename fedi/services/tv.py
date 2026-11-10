@@ -16,6 +16,7 @@ from fedi.audience import audience_of
 from fedi.services.credits import credit_names
 from fedi.services.movies import rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
+    TV_CATEGORY,
     TVEPISODE_TYPE,
     TVSEASON_TYPE,
     TVSHOW_TYPE,
@@ -384,11 +385,13 @@ def tv_ap_object(subject, level) -> dict:
                 "director": "moviebuff:director",
                 "playwright": "moviebuff:playwright",
                 "actor": "moviebuff:actor",
+                "category": "moviebuff:category",
             },
         ],
         "id": subject_url,
         "url": subject_url,
         "type": LEVEL_TYPES[level],
+        "category": TV_CATEGORY,
         "name": tv_subject_label(subject, level),
         "external_resources": external,
     }

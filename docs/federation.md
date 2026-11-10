@@ -218,7 +218,7 @@ ways instead, cheapest first.
 
    ```json
    { "id": "https://moviebuff.example/movies/details/123/", "type": "Movie",
-     "name": "Stalker", "release_date": "1979-05-13",
+     "category": "movie", "name": "Stalker", "release_date": "1979-05-13",
      "imdb": "tt0079944", "tmdb_id": 1398,
      "cover_image_url": "https://image.tmdb.org/t/p/w500/poster.jpg",
      "image": { "type": "Image", "url": "https://image.tmdb.org/t/p/w500/poster.jpg" },
@@ -240,6 +240,11 @@ ways instead, cheapest first.
    none. An episode names nobody, since NeoDB copies no people onto one. A peer
    fills only the fields it holds nothing in yet, so these complete a record it
    could not match elsewhere and never overwrite one it could.
+
+   `category` is NeoDB's word for the shelf a work sits on, `movie` for a film and
+   `tv` for a series, a season or an episode: NeoDB takes a document without one
+   for something other than a catalogue's item and refuses it, so an entry about
+   it is filed against nothing.
 3. **Pairings already known**, ours and the peer's. Each new one is kept, so
    agreements between two servers accumulate into one identity across all of them.
 
