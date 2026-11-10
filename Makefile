@@ -65,6 +65,13 @@ db:
 		postgres:17-alpine >/dev/null
 	@until docker exec $(DB_CONTAINER) pg_isready -q -h 127.0.0.1 -U moviebuff; do sleep 1; done
 
-## Run the test suite, or only the labels in TESTS, against it
+# The tests marked slow are left out unless SLOW is set, as a release wants. The
+# database is kept between runs; one left behind by a run stopped halfway through
+# a test that walks the migrations no longer migrates, and `make test KEEPDB=`
+# builds it afresh.
+KEEPDB ?= --keepdb
+TEST_FLAGS = --parallel auto $(KEEPDB) $(if $(SLOW),,--exclude-tag slow)
+
+## Run the test suite, or only the labels in TESTS, against it. SLOW=1 adds the slow ones.
 test: db
-	$(LOAD_ENV) $(PYTHON) manage.py test $(TESTS)
+	$(LOAD_ENV) $(PYTHON) manage.py test --noinput $(TEST_FLAGS) $(TESTS)

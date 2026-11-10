@@ -527,6 +527,8 @@ TEST_RUNNER = "moviebuff.test_runner.NoNetworkRunner"
 if DJANGO_ENV == "test":
     CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="memory://")
     CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="cache+memory://")
+    # The default hasher is slow on purpose, and every member a test creates pays for it.
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 else:
     CELERY_BROKER_URL = env("CELERY_BROKER_URL")
     CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=None)
