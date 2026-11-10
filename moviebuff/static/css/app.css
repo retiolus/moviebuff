@@ -1878,6 +1878,42 @@ a.rating-badge:focus-visible {
    above would otherwise out-rank .source-icon--wide and stretch them tall. */
 .more-at-link .source-icon--wide { height: 1.18em; }
 
+/* "Where to watch", the row above "More at": the reader's own server, then the
+   services' square logos, at the size a thumb can hit on a phone. */
+.where-to-watch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.where-to-watch-link {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
+    text-decoration: none;
+}
+
+.where-to-watch-link .source-icon { height: 1.75rem; }
+
+.where-to-watch-logo {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.4rem;
+    box-shadow: 0 0 0 1px var(--mb-border);
+}
+
+/* A row refreshed before logos were kept has only the name to show. */
+.where-to-watch-name {
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--mb-border);
+    border-radius: 0.4rem;
+    color: var(--mb-ink);
+}
+
+.where-to-watch-credit { font-size: 0.75rem; }
+
 /* The facts panel: what a title is, as a flat record. Label on the left, what
    it says on the right, a hairline between rows. It is a description list drawn
    as two columns, because that is what it is. */

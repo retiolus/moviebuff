@@ -1,0 +1,37 @@
+{% load i18n %}
+{% comment %}
+The "Where to watch" row, above "More at" on a film or series page. Reads
+`where_to_watch` from context, built in moviebuff.where_to_watch: the reader's
+own media server first when they have one, then the services TMDB lists for
+their country. Every logo leads to TMDB's watch page for that country, which
+holds the links into each service; TMDB has the list from JustWatch and asks
+for that name beside it.
+{% endcomment %}
+{% if where_to_watch %}
+<div class="where-to-watch small">
+  <span class="where-to-watch-label text-secondary">{% translate "Where to watch" %}</span>
+  {% with own=where_to_watch.own %}
+    {% if own %}
+      <a class="where-to-watch-link where-to-watch-own" href="{{ own.url }}" target="_blank" rel="noopener noreferrer"
+         aria-label="{% blocktranslate with name=own.name %}Open on your {{ name }}, in a new tab{% endblocktranslate %}"
+         title="{% blocktranslate with name=own.name %}Open on your {{ name }}{% endblocktranslate %}">
+        {% include 'moviebuff/components/source_icon.html' with source=own.source %}
+      </a>
+    {% endif %}
+  {% endwith %}
+  {% for offer in where_to_watch.offers %}
+    {% if offer.free %}{% blocktranslate with name=offer.name asvar said %}{{ name }}, free{% endblocktranslate %}{% else %}{% blocktranslate with name=offer.name asvar said %}{{ name }}, with a subscription{% endblocktranslate %}{% endif %}
+    <a class="where-to-watch-link" href="{{ where_to_watch.page }}" target="_blank" rel="noopener noreferrer" title="{{ said }}" aria-describedby="where-to-watch-tmdb">
+      {% if offer.logo_url %}
+        <img class="where-to-watch-logo" src="{{ offer.logo_url }}" alt="{{ said }}" width="28" height="28" loading="lazy">
+      {% else %}
+        <span class="visually-hidden">{{ said }}</span><span class="where-to-watch-name" aria-hidden="true">{{ offer.name }}</span>
+      {% endif %}
+    </a>
+  {% endfor %}
+  {% if where_to_watch.offers %}
+    <span class="where-to-watch-credit text-secondary">{% translate "Data by JustWatch" %}</span>
+    <span id="where-to-watch-tmdb" class="visually-hidden">{% translate "Opens the list on TMDB, in a new tab" %}</span>
+  {% endif %}
+</div>
+{% endif %}

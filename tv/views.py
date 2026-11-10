@@ -86,7 +86,9 @@ from .services import (
     set_progress,
     set_watched,
     set_watchlist,
+    show_external_ids,
     show_more_at,
+    show_where_to_watch,
     speaks_on_its_own,
     stated_at,
     tv_rating_strip,
@@ -177,6 +179,7 @@ def tv_show(request, show_id):
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
     circle = _circle(request, show)
+    ids = show_external_ids(show)
     return render(
         request,
         "tv/show_detail.html",
@@ -198,7 +201,8 @@ def tv_show(request, show_id):
             **circle,
             **_ratings(show),
             "ratings_url": reverse("tv_ratings", args=["show", show.id]),
-            "more_at": show_more_at(show, request.user),
+            "more_at": show_more_at(show, ids),
+            "where_to_watch": show_where_to_watch(show, ids, request.user),
             "facts": show_facts(show),
             **tv_rating_strip(show, "show"),
             **_mark_context(request.user, show, state, watched, total),

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 16:53+0100\n"
+"POT-Creation-Date: 2026-11-10 22:05+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8700,6 +8700,38 @@ msgstr "Ajouter à revoir"
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
 msgstr "Ajouter à la liste à voir"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Where to watch"
+msgstr "Où regarder"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "Open on your %(name)s, in a new tab"
+msgstr "Ouvrir sur votre %(name)s, dans un nouvel onglet"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "Open on your %(name)s"
+msgstr "Ouvrir sur votre %(name)s"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "%(name)s, free"
+msgstr "%(name)s, gratuit"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "%(name)s, with a subscription"
+msgstr "%(name)s, avec abonnement"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Data by JustWatch"
+msgstr "Données JustWatch"
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Opens the list on TMDB, in a new tab"
+msgstr "Ouvre la liste sur TMDB, dans un nouvel onglet"
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 #, python-format

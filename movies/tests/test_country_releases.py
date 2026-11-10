@@ -49,17 +49,32 @@ PAYLOAD = {
         "results": {
             "FR": {
                 "flatrate": [
-                    {"provider_name": "Netflix"},
-                    {"provider_name": "Max"},
-                    {"provider_name": "Canal+"},
-                    {"provider_name": "Paramount+"},
+                    {"provider_name": "Max", "logo_path": "/max.png", "display_priority": 2},
+                    {
+                        "provider_name": "Netflix",
+                        "logo_path": "/netflix.png",
+                        "display_priority": 1,
+                    },
+                    {
+                        "provider_name": "Netflix basic with Ads",
+                        "logo_path": "/netflix-ads.png",
+                        "display_priority": 3,
+                    },
                 ],
-                "rent": [{"provider_name": "Apple TV"}],
+                "free": [{"provider_name": "arte.tv", "logo_path": "/arte.png"}],
+                "rent": [{"provider_name": "Apple TV", "logo_path": "/apple.png"}],
             },
             "JP": {"rent": [{"provider_name": "Amazon Video"}]},
         }
     },
 }
+
+# What a refresh files for France out of the payload above.
+FRANCE = [
+    {"name": "Netflix", "logo": "/netflix.png", "free": False},
+    {"name": "Max", "logo": "/max.png", "free": False},
+    {"name": "arte.tv", "logo": "/arte.png", "free": True},
+]
 
 
 def a_connector(payload=None):
@@ -120,17 +135,153 @@ class ReadingTheReleaseListTests(SimpleTestCase):
         self.assertEqual(digital, datetime.date(2008, 12, 1))
         self.assertEqual(physical, datetime.date(2000, 11, 21))
 
-    def test_a_subscription_is_named_and_a_shop_is_not(self):
+    def test_a_subscription_and_a_free_service_are_named_and_a_shop_is_not(self):
         found = tmdb_providers(PAYLOAD, {"FR", "JP"})
 
         # Rent is a shop: a film is for sale everywhere the week it leaves
-        # cinemas, which says nothing about where to watch it.
-        self.assertEqual(found, {"FR": ["Netflix", "Max", "Canal+"]})
+        # cinemas, which says nothing about where to watch it. Subscriptions
+        # lead in TMDB's order, and a service's cheaper plan is the service.
+        self.assertEqual(found, {"FR": FRANCE})
+
+    def test_a_plan_ranked_before_its_service_is_named_by_the_service(self):
+        payload = {
+            "watch/providers": {
+                "results": {
+                    "FR": {
+                        "flatrate": [
+                            {"provider_name": "Netflix basic with Ads", "display_priority": 1},
+                            {"provider_name": "Netflix", "display_priority": 2},
+                        ],
+                    }
+                }
+            }
+        }
+
+        self.assertEqual(
+            tmdb_providers(payload, {"FR"}),
+            {"FR": [{"name": "Netflix", "logo": "", "free": False}]},
+        )
+
+    def test_a_service_resold_by_another_is_named_once_by_its_own_listing(self):
+        cases = [
+            (
+                ["Anime Digital Network Amazon Channel", "Animation Digital Network"],
+                ["Animation Digital Network"],
+            ),
+            (["HBO Max Amazon Channel", "Max Apple TV Channel"], ["HBO Max Amazon Channel"]),
+            (["France TV Amazon Channel", "france.tv"], ["france.tv"]),
+            # A reseller that is the one way in to its service is that way in.
+            (["Netflix", "MUBI Amazon Channel"], ["Netflix", "MUBI Amazon Channel"]),
+        ]
+        for names, shown in cases:
+            with self.subTest(names=names):
+                self.assertEqual(self._offered(flatrate=names), shown)
+
+    def test_a_service_and_its_plus_are_two_services(self):
+        self.assertEqual(self._offered(flatrate=["AMC+", "AMC"]), ["AMC+", "AMC"])
+
+    def test_the_own_listing_without_a_logo_keeps_the_reseller_s(self):
+        offered = tmdb_providers(
+            {
+                "watch/providers": {
+                    "results": {
+                        "FR": {
+                            "flatrate": [
+                                {"provider_name": "MUBI Amazon Channel", "logo_path": "/m.png"},
+                                {"provider_name": "MUBI"},
+                            ]
+                        }
+                    }
+                }
+            },
+            {"FR"},
+        )
+
+        self.assertEqual(offered, {"FR": [{"name": "MUBI", "logo": "/m.png", "free": False}]})
+
+    def test_a_long_list_of_subscriptions_leaves_room_for_what_is_free(self):
+        entries = [{"provider_name": f"Service {n}"} for n in range(10)]
+        payload = {
+            "watch/providers": {
+                "results": {"US": {"flatrate": entries, "free": [{"provider_name": "Tubi TV"}]}}
+            }
+        }
+
+        offered = [offer["name"] for offer in tmdb_providers(payload, {"US"})["US"]]
+
+        self.assertEqual(offered, [f"Service {n}" for n in range(6)] + ["Tubi TV"])
+
+    def test_several_plans_ranked_before_their_service_fold_into_it(self):
+        offered = self._offered(
+            flatrate=["Netflix basic with Ads", "Netflix Standard with Ads", "Netflix", "Max"]
+        )
+
+        self.assertEqual(offered, ["Netflix", "Max"])
+
+    def test_a_service_carrying_the_title_for_free_is_free_whatever_plan_came_first(self):
+        payload = {
+            "watch/providers": {
+                "results": {
+                    "FR": {
+                        "flatrate": [{"provider_name": "M6+ Max"}],
+                        "ads": [{"provider_name": "M6+"}],
+                    }
+                }
+            }
+        }
+
+        self.assertEqual(
+            tmdb_providers(payload, {"FR"}), {"FR": [{"name": "M6+", "logo": "", "free": True}]}
+        )
+
+    def test_entries_tmdb_did_not_rank_go_last(self):
+        offered = self._offered(
+            flatrate=[
+                {"provider_name": "Unranked"},
+                {"provider_name": "Netflix", "display_priority": 9},
+            ]
+        )
+
+        self.assertEqual(offered, ["Netflix", "Unranked"])
+
+    def test_a_payload_of_the_wrong_shape_degrades_to_nothing_rather_than_an_error(self):
+        country = {
+            "flatrate": [
+                {"provider_name": 5, "logo_path": "/x.png"},
+                {"provider_name": "Netflix", "logo_path": 7, "display_priority": "1"},
+                "Max",
+                {"provider_name": "arte.tv", "display_priority": 2},
+            ],
+            "free": {"provider_name": "Pluto TV"},
+        }
+        for payload in (
+            {"watch/providers": {"results": {"FR": country}}},
+            {"watch/providers": {"results": ["FR"]}},
+            {"watch/providers": ["results"]},
+            {"watch/providers": {"results": {"FR": ["flatrate"]}}},
+        ):
+            with self.subTest(payload=payload):
+                tmdb_providers(payload, {"FR"})
+
+        self.assertEqual(
+            tmdb_providers({"watch/providers": {"results": {"FR": country}}}, {"FR"}),
+            {
+                "FR": [
+                    {"name": "arte.tv", "logo": "", "free": False},
+                    {"name": "Netflix", "logo": "", "free": False},
+                ]
+            },
+        )
+
+    def _offered(self, *, flatrate):
+        entries = [{"provider_name": e} if isinstance(e, str) else e for e in flatrate]
+        payload = {"watch/providers": {"results": {"FR": {"flatrate": entries}}}}
+        return [offer["name"] for offer in tmdb_providers(payload, {"FR"})["FR"]]
 
     def test_a_payload_naming_the_section_without_the_slash_is_read_too(self):
         found = tmdb_providers({"watch_providers": PAYLOAD["watch/providers"]}, {"FR"})
 
-        self.assertEqual(found, {"FR": ["Netflix", "Max", "Canal+"]})
+        self.assertEqual(found, {"FR": FRANCE})
 
     def test_a_film_nobody_streams_carries_no_platform(self):
         self.assertEqual(tmdb_providers({}, {"FR"}), {})
@@ -208,7 +359,7 @@ class StoringWhatARefreshFindsTests(TestCase):
             refresh_movie(self.movie, connector=a_connector())
 
         self.movie.refresh_from_db()
-        self.assertEqual(self.movie.watch_providers, {"FR": ["Netflix", "Max", "Canal+"]})
+        self.assertEqual(self.movie.watch_providers, {"FR": FRANCE})
 
     def test_a_forced_refresh_asks_about_a_film_the_page_would_call_fresh(self, _served):
         connector = a_connector()
