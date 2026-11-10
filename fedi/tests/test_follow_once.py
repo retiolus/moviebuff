@@ -14,11 +14,12 @@ from fedi.models import FediFollowing
     ROOT_URLCONF="moviebuff.urls",
 )
 class OneFollowingPerTargetTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.target = "https://remote.example/users/bob"
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.target = "https://remote.example/users/bob"
 
     def test_the_pair_cannot_have_a_second_row(self):
         FediFollowing.objects.create(actor=self.actor, remote_actor_id=self.target)

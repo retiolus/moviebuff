@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from notifications.models import Notification
@@ -17,9 +17,10 @@ CAROL = "https://third.example/users/carol"
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class GroupingTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
 
     def like(self, actor_id, *, ap_id, note=None):
         return reacted(
@@ -101,7 +102,7 @@ class GroupingTests(TestCase):
         self.assertEqual(unread_count(self.alice), 0)
 
 
-class WhoDidItTests(TestCase):
+class WhoDidItTests(SimpleTestCase):
     def face(self, name):
         return Notification(actor_name=name, actor_handle=f"@{name}")
 

@@ -1,0 +1,55 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}Who asked to join: the requests to answer, oldest first, so that whoever
+waited longest is answered first, or those turned down while their applicants
+are still told why. Several can be answered at once.{% endcomment %}
+
+{% block page_title %}{% translate "Sign-ups" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Sign-ups" %}</h2>
+<p class="small text-secondary">
+  {% if mode == "open" %}{% translate "Sign-ups are open: accounts are made without a moderator." %}
+  {% elif mode == "approval" %}{% translate "Sign-ups are on approval: a moderator accepts each account." %}
+  {% else %}{% translate "Sign-ups are closed: only an invitation makes an account." %}{% endif %}
+  {% if may_change_settings %}<a href="{% url 'moderation_settings' %}">{% translate "Change" %}</a>{% endif %}
+</p>
+{% include 'moderation/components/sign_ups_nav.html' with view=state %}
+
+{% if state == "waiting" and awaiting_address %}<p class="small text-secondary">{% blocktranslate trimmed count counter=awaiting_address %}{{ counter }} more request waits for its applicant to confirm their address.{% plural %}{{ counter }} more requests wait for their applicants to confirm their addresses.{% endblocktranslate %} <a href="{% url 'moderation_sign_ups' %}?state=unconfirmed">{% translate "See them" %}</a></p>{% endif %}
+{% if state == "unconfirmed" %}<p class="small text-secondary">{% translate "Each becomes an account, or a request to answer here, once its applicant follows the link; if not, it is dropped a day after the last link." %}</p>{% endif %}
+{% if not rows %}
+<p class="text-secondary">{% if state == "waiting" %}{% translate "No request is waiting." %}{% elif state == "unconfirmed" %}{% translate "No request is waiting for its address." %}{% else %}{% translate "No request was turned down in the last thirty days." %}{% endif %}</p>
+{% else %}
+<form method="post" action="{% url 'moderation_sign_ups_answer' %}" id="sign-ups-bulk" class="mod-bulk mb-3">
+  {% csrf_token %}
+  <input type="hidden" name="state" value="{{ state }}">
+  <fieldset>
+    <legend class="form-label small mb-1">{% translate "Answer the ticked requests" %}</legend>
+    {% if state == "waiting" %}
+    <div class="mb-2">
+      <label class="form-label small" for="bulk-reason">{{ answer_form.reason.label }}</label>
+      <textarea class="form-control" id="bulk-reason" name="reason" rows="2" maxlength="{{ answer_form.fields.reason.max_length }}" aria-describedby="bulk-reason-help"></textarea>
+      <div class="form-text" id="bulk-reason-help">{{ answer_form.reason.help_text }}</div>
+    </div>
+    {% endif %}
+    <div class="d-flex flex-wrap gap-2">
+      {% if state == "waiting" %}
+      <button class="btn btn-outline-primary" type="submit" name="action" value="accept">{% translate "Accept them" %}</button>
+      <button class="btn btn-outline-danger" type="submit" name="action" value="refuse">{% translate "Turn them down" %}</button>
+      {% endif %}
+      <button class="btn btn-outline-secondary" type="submit" name="action" value="drop">{% translate "Delete them, writing to nobody" %}</button>
+    </div>
+  </fieldset>
+</form>
+{% endif %}
+{% if not mails %}<p class="small text-secondary">{% translate "This server sends no e-mail: applicants learn the answer by signing in." %}</p>{% endif %}
+<ul class="list-unstyled mod-reports">
+  {% include 'moderation/partials/sign_up_rows.html' %}
+</ul>
+</div>
+{% endblock %}

@@ -272,7 +272,7 @@ def shown_as(visibility: str, note: dict | None, *, ours: bool) -> str:
     naming nobody was delivered to its reader blind: a message, not a note to self.
     """
     note = note or {}
-    named = addressed({"object": note}) - {note.get("attributedTo")}
+    named = addressed({"object": note}) - _addresses(note.get("attributedTo"))
     if ours and visibility == Visibility.DIRECT and not named:
         return ONLY_ME
     return (visibility or "").lower()

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import SimpleTestCase, TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -26,6 +26,7 @@ from moviebuff.testing import put_the_schema_back
 SOMEWHERE_IN_THE_PAST = [("movies", "0019_movie_genres")]
 
 
+@tag("slow")
 class PuttingTheSchemaBackTests(TransactionTestCase):
     def tearDown(self):
         put_the_schema_back()

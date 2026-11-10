@@ -26,11 +26,11 @@ other shape to switch to.{% endcomment %}
     `aria-current` stays off rather than claiming the wrong one, the shape that
     is not drawn being display:none and so offered to nobody.{% endcomment %}
     <a class="btn btn-outline-secondary cal-shape-link-month"
-       href="?tab=calendar{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+       href="?tab=calendar{{ calendar.carried }}">
         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% translate "Month" %}
     </a>
     <a class="btn btn-outline-secondary cal-shape-link-agenda{% if calendar.view == 'agenda' %} active{% endif %}"
-       href="?tab=calendar&amp;view=agenda{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}"
+       href="?tab=calendar&amp;view=agenda{{ calendar.carried }}"
        {% if calendar.view == 'agenda' %}aria-current="page"{% endif %}>
         <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Agenda" %}
     </a>
@@ -47,6 +47,7 @@ other shape to switch to.{% endcomment %}
     {% if calendar.shows_month %}
     <input type="hidden" name="month" value="{{ calendar.month|date:'Y-m' }}">
     {% endif %}
+    {% include 'moviebuff/components/kind_choice.html' with kind=calendar.kind %}
     {% comment %}"Watching" is not among them: a calendar of what is coming that
     left out the series somebody is in the middle of would be answering a
     different question. These two widen it.{% endcomment %}

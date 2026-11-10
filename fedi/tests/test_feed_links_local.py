@@ -1,6 +1,7 @@
 import uuid
 from unittest.mock import MagicMock, patch
 
+import requests
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -23,23 +24,24 @@ class FeedLinksLocalTests(TestCase):
     send a click to that page and not off to the server that published it.
     """
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.viewer = User.objects.create_user(username="alice", password="pwd")
-        p = self.viewer.userprofile
+        cls.viewer = User.objects.create_user(username="alice", password="pwd")
+        p = cls.viewer.userprofile
         p.fedi_enabled = True
         p.save()
-        self.actor = self.viewer.fediactor
+        cls.actor = cls.viewer.fediactor
 
-        self.remote = FediRemoteActor.objects.create(
+        cls.remote = FediRemoteActor.objects.create(
             id="https://remote/actors/bob",
             username="bob",
             host="remote",
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor,
-            remote_actor_id=self.remote.id,
+            actor=cls.actor,
+            remote_actor_id=cls.remote.id,
             state=FediFollowing.ACCEPTED,
         )
 
@@ -60,6 +62,7 @@ class FeedLinksLocalTests(TestCase):
     def test_movie_card_links_local_page(self, MockConn):
         inst = MagicMock()
         inst.get_movie_details.return_value = {
+            "id": 999,
             "title": "Something",
             "overview": "plot",
             "release_date": "2020-05-01",
@@ -91,10 +94,10 @@ class FeedLinksLocalTests(TestCase):
         self.assertNotIn("remote/movies/details/42", html)
 
     @patch("fedi.services.movies.TMDbConnector")
-    def test_untitled_movie_still_links_local(self, MockConn):
-        # TMDB unreachable when the entry arrives: the movie is created with no
-        # title, and the peer's name must carry the local link.
-        MockConn.side_effect = Exception("offline")
+    def test_a_film_tmdb_cannot_vouch_for_is_not_catalogued_and_the_post_still_shows(
+        self, MockConn
+    ):
+        MockConn.return_value.get_movie_details.side_effect = requests.ConnectionError("offline")
         self._ingest(
             {
                 "id": "https://remote/notes/m2",
@@ -114,11 +117,8 @@ class FeedLinksLocalTests(TestCase):
                 "review": "great",
             }
         )
-        movie = Movie.objects.get(tmdb_id=999)
-        self.assertEqual(movie.title, "")
-        html = self._feed_html()
-        self.assertIn(f'href="/movies/details/{movie.id}/"', html)
-        self.assertIn("Something (2020)", html)
+        self.assertFalse(Movie.objects.exists())
+        self.assertIn("great", self._feed_html())
 
     @patch("tv.services.TMDbConnector")
     @patch("fedi.services.movies.TMDbConnector")

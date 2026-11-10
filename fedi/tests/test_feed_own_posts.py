@@ -6,6 +6,7 @@ remembers the answer.
 """
 
 import uuid
+from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -23,12 +24,13 @@ PEER = "https://peer.example/actors/bob"
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedOwnPostsTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
@@ -37,8 +39,10 @@ class FeedOwnPostsTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.write("a post of my own")
         self.peer_writes("a post of theirs")
         self.client.force_login(self.user)
@@ -131,6 +135,23 @@ class FeedOwnPostsTests(TestCase):
 
         self.assertIn("a post of my own", before)
         self.assertIn("a post of my own", after)
+
+    def test_the_reader_is_offered_to_report_their_peers_posts_and_not_their_own(self):
+        """Their own post can only be refused as a report, so it is not offered."""
+        own = self.write("another post of my own")
+        theirs = FediRemoteActivity.objects.get(type="Create")
+
+        def reporting(act):
+            note_id = act.payload["object"]["id"]
+            return f"{reverse('report_account')}?post={quote(note_id, safe='')}"
+
+        self.switch(True)
+        for feed in ("subscribed_timeline", "local_timeline"):
+            with self.subTest(feed):
+                html = self.client.get(reverse(feed)).content.decode()
+                self.assertIn("another post of my own", html)
+                self.assertNotIn(reporting(own), html)
+        self.assertIn(reporting(theirs), self.feed())
 
     def test_an_imported_history_stays_out_of_the_feed(self):
         """The same rule the rest of the feed follows: a record is not news."""

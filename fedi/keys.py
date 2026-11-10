@@ -87,6 +87,18 @@ def stored_key(key_id: str) -> FediRemoteKey | None:
     return FediRemoteKey.objects.filter(key_id=key_id).first() if key_id else None
 
 
+def claimed_signer(request: HttpRequest) -> str | None:
+    """Return the owner of the key a request's signature names, unchecked, if it is held.
+
+    A first look and never a verdict: anybody may name any key. It tells whether
+    checking the signature could change the answer, so that a read whose answer
+    it could not change is spared the check.
+    """
+    key_id = parse_signature_header(request.headers.get("Signature", "")).get("keyId", "")
+    key = stored_key(key_id) if key_id else None
+    return key.owner if key else None
+
+
 def signer_of(request: HttpRequest) -> str | None:
     """Return the account that signed a GET, or ``None`` for nobody in particular.
 

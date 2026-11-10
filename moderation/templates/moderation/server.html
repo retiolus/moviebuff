@@ -1,0 +1,106 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% comment %}One server: what this one holds of it, how it is blocked, whether
+deliveries to it get through, the moderators' notes and what was done about it.{% endcomment %}
+
+{% block page_title %}{{ host }}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_servers' as servers_url %}{% translate "Servers" as servers_label %}
+{% crumbs home_url home_label servers_url servers_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=host %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-9">
+<h1 class="h4 mb-1 text-break">{{ host }}</h1>
+<p class="small text-secondary mb-3">
+  {% if server.software %}{{ server.software }} {{ server.version }} · {% endif %}
+  {% if server %}{% blocktranslate with when=server.first_seen_at|date:"DATE_FORMAT" %}known since {{ when }}{% endblocktranslate %}{% endif %}
+  {% if server.last_seen_at %} · {% blocktranslate with when=server.last_seen_at|timesince %}heard from {{ when }} ago{% endblocktranslate %}{% endif %}
+  {% if server.purged_at %} · {% blocktranslate with when=server.purged_at|date:"DATE_FORMAT" %}purged on {{ when }}{% endblocktranslate %}{% endif %}
+</p>
+
+<section class="mod-report-section" aria-labelledby="held-title">
+  <h2 class="h6" id="held-title">{% translate "What this server holds of it" %}</h2>
+  <dl class="row small mb-0 mod-figures">
+    <dt class="col-8 col-sm-5">{% translate "Accounts known" %}</dt><dd class="col-4 col-sm-7">{% if figures.accounts %}<a href="{% url 'moderation_accounts' %}?server={{ host|urlencode }}">{{ figures.accounts }}</a>{% else %}{{ figures.accounts }}{% endif %}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Followed by members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.followed_by_members }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Following members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.following_members }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Posts held" %}</dt><dd class="col-4 col-sm-7">{{ figures.posts }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Answers held" %}</dt><dd class="col-4 col-sm-7">{{ figures.answers }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Reports about its accounts" %}</dt><dd class="col-4 col-sm-7">{% if figures.reports_about and may_open_reports %}<a href="{% url 'moderation_reports' %}?state=all&amp;server={{ host|urlencode }}">{{ figures.reports_about }}</a>{% else %}{{ figures.reports_about }}{% endif %}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Reports it sent" %}</dt><dd class="col-4 col-sm-7">{% if figures.reports_from and may_open_reports %}<a href="{% url 'moderation_reports' %}?state=all&amp;from={{ host|urlencode }}">{{ figures.reports_from }}</a>{% else %}{{ figures.reports_from }}{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="mod-report-section" aria-labelledby="block-title">
+  <h2 class="h6" id="block-title">{% translate "Block" %}</h2>
+  {% for domain_block in covering %}
+  <div class="mb-3">
+  <p class="mb-1">{% include 'moderation/components/block_badges.html' %}{% if domain_block.domain != host %} <span class="small">{% blocktranslate with domain=domain_block.domain %}through the block on {{ domain }}{% endblocktranslate %}</span>{% endif %}{% if domain_block.severity != "noop" and domain_block != severe %} <span class="small text-secondary">{% translate "(a nearer block applies)" %}</span>{% endif %}</p>
+  {% if domain_block.public_comment %}<p class="small mb-1">{% translate "Public comment:" %} {{ domain_block.public_comment }}</p>{% endif %}
+  {% if domain_block.reason %}<p class="small text-secondary mb-2">{{ domain_block.reason|linebreaksbr }}</p>{% endif %}
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_server_block' domain_block.domain %}">{% translate "Change" %}</a>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_server_unblock' domain_block.domain %}">{% translate "Unblock" %}…</a>
+    {% if domain_block.severity == "suspend" %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_server_purge' domain_block.domain %}">{% translate "Purge" %}…</a>{% endif %}
+  </div>
+  </div>
+  {% empty %}
+  <p class="small text-secondary mb-2">{% translate "Not blocked." %}</p>
+  {% endfor %}
+  {% if not own_block %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_server_new_block' %}?domain={{ host|urlencode }}">{% translate "Block this server" %}</a>{% endif %}
+</section>
+
+{% if server or covering %}
+<section class="mod-report-section" aria-labelledby="delivery-title">
+  <h2 class="h6" id="delivery-title">{% translate "Deliveries" %}</h2>
+  {% if server.delivery_paused %}
+  <p class="small mb-2">{% if server.paused_by_hand %}{% blocktranslate with when=server.delivery_paused_at|date:"DATETIME_FORMAT" %}Stopped by a moderator on {{ when }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with when=server.delivery_paused_at|date:"DATETIME_FORMAT" %}Stopped on {{ when }}, after failing on seven different days. They start again on their own once it sends something here.{% endblocktranslate %}{% endif %}</p>
+  {% elif server.failure_days %}
+  <p class="small mb-2">{% blocktranslate trimmed count counter=server.failure_days|length %}Deliveries failed on {{ counter }} day since the last one that got through.{% plural %}Deliveries failed on {{ counter }} days since the last one that got through.{% endblocktranslate %} {% translate "They stop after seven." %}</p>
+  {% else %}
+  <p class="small text-secondary mb-2">{% translate "No delivery has failed since the last one that got through." %}</p>
+  {% endif %}
+  <form method="post" action="{% url 'moderation_server_delivery' host %}">
+    {% csrf_token %}
+    {% if server.delivery_paused %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="restart">{% translate "Restart deliveries" %}</button>
+    {% else %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="stop">{% translate "Stop deliveries" %}</button>
+    {% endif %}
+  </form>
+</section>
+
+<section class="mod-report-section" aria-labelledby="notes-title" id="notes">
+  <h2 class="h6" id="notes-title">{% translate "Notes" %}</h2>
+  {% for note in notes %}
+  <div class="mod-report-note">
+    <p class="small text-secondary mb-0">{% blocktranslate trimmed with by=note.by_label|default:_("somebody") when=note.created_at|date:"DATETIME_FORMAT" %}{{ by }}, {{ when }}{% endblocktranslate %}</p>
+    <p class="mb-0">{{ note.text|linebreaksbr }}</p>
+  </div>
+  {% empty %}
+  <p class="small text-secondary">{% translate "None yet." %}</p>
+  {% endfor %}
+  <form method="post" action="{% url 'moderation_server_note' host %}" class="mt-2" novalidate>
+    {% csrf_token %}
+    {% include 'moderation/components/field.html' with field=note_form.text %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Add the note" %}</button>
+  </form>
+</section>
+{% endif %}
+
+{% if history %}
+<section class="mod-report-section" aria-labelledby="history-title">
+  <h2 class="h6" id="history-title">{% translate "What was done" %}</h2>
+  <ul class="list-unstyled mod-log">{% for line in history %}{% include 'moderation/components/log_line.html' %}{% endfor %}</ul>
+</section>
+{% endif %}
+</div>
+</div>
+{% endblock %}

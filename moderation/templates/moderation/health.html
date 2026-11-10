@@ -1,0 +1,228 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n moderation_health %}
+
+{% comment %}Whether this server's machinery is running, read from where it can be read.
+One reading that fails says so on its own section and leaves the others; the whole page
+is kept for a minute, so a refresh within it shows the same numbers.{% endcomment %}
+
+{% block page_title %}{% translate "Health" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-1">{% translate "Health" %}</h2>
+<p class="small text-secondary mb-4">{% translate "Read from the server, and kept for a minute." %}</p>
+
+<section class="mod-health-section" aria-labelledby="health-queues">
+  <h3 class="h6" id="health-queues">{% translate "Queues" %}</h3>
+  {% if not report.queues.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% else %}
+  {% with queues=report.queues.value %}
+  <table class="table table-sm mod-health-table">
+    <thead><tr><th scope="col">{% translate "Queue" %}</th><th scope="col" class="text-end">{% translate "Waiting" %}</th></tr></thead>
+    <tbody>
+      {% for queue in queues.queues %}
+      <tr>
+        <th scope="row"><code>{{ queue.name }}</code></th>
+        <td class="text-end">{% if queue.length is None %}{% translate "unknown" %}{% else %}{{ queue.length }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if queues.reason == "not_redis" %}
+  <p class="small text-secondary">{% translate "The broker is not Redis, so its queues cannot be counted from here." %}</p>
+  {% elif queues.reason == "unreachable" %}
+  <p class="small text-warning-emphasis">{% translate "The broker did not answer." %}</p>
+  {% endif %}
+  {% endwith %}
+  {% endif %}
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-tasks">
+  <h3 class="h6" id="health-tasks">{% translate "Tasks on a clock" %}</h3>
+  {% if not report.beat_tasks.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% else %}
+  <div class="table-responsive">
+  <table class="table table-sm mod-health-table">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Task" %}</th>
+        <th scope="col">{% translate "Runs every" %}</th>
+        <th scope="col">{% translate "Last run" %}</th>
+        <th scope="col">{% translate "State" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for task in report.beat_tasks.value %}
+      <tr>
+        <th scope="row"><code>{{ task.name }}</code></th>
+        <td>{{ task.interval|duration }}</td>
+        <td>{% if task.last_at %}{% blocktranslate trimmed with ago=task.last_at|timesince %}{{ ago }} ago{% endblocktranslate %}{% else %}&ndash;{% endif %}</td>
+        <td>
+          {% if task.last_at is None %}<span class="text-secondary">{% translate "No run recorded yet" %}</span>
+          {% elif not task.last_ok %}<span class="badge text-bg-danger">{% translate "Last run failed" %}</span>
+          {% elif task.overdue %}<span class="badge text-bg-warning">{% translate "Overdue" %}</span>
+          {% else %}<span class="badge text-bg-success">{% translate "On time" %}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small text-secondary">{% translate "A run is remembered in the cache: a cleared cache forgets them until each task runs again." %}</p>
+  {% endif %}
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-deliveries">
+  <h3 class="h6" id="health-deliveries">{% translate "Deliveries to other servers" %}</h3>
+  {% if not report.deliveries.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% else %}
+  {% with deliveries=report.deliveries.value %}
+  <dl class="row mb-1">
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Failed" %}</dt>
+    <dd class="col-4 col-md-8">{% include 'moderation/components/capped_count.html' with count=deliveries.failed %}</dd>
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Queued for over an hour" %}</dt>
+    <dd class="col-4 col-md-8">{% include 'moderation/components/capped_count.html' with count=deliveries.stuck %}</dd>
+  </dl>
+  <p class="small text-secondary">{% blocktranslate trimmed with window=deliveries.window %}Among the last {{ window }} deliveries.{% endblocktranslate %}</p>
+  {% endwith %}
+  {% endif %}
+  {% if not report.paused_servers.readable %}
+  <p class="text-secondary">{% translate "Paused servers could not be read." %}</p>
+  {% else %}
+  {% with paused=report.paused_servers.value %}
+  <h4 class="h6 mt-3">{% translate "Servers whose deliveries are paused" %}</h4>
+  {% if paused.servers %}
+  <ul class="list-unstyled">
+    {% for server in paused.servers %}
+    <li>
+      <a href="{% url 'moderation_server' server.host %}">{{ server.host }}</a>
+      <span class="text-secondary">&middot; {% blocktranslate trimmed with ago=server.since|timesince %}{{ ago }} ago{% endblocktranslate %}{% if server.by_hand %} &middot; {% translate "paused by a moderator" %}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if paused.count > paused.servers|length %}
+  <p class="small text-secondary">{% blocktranslate trimmed with shown=paused.servers|length total=paused.count %}{{ shown }} shown of {{ total }}.{% endblocktranslate %}</p>
+  {% endif %}
+  {% else %}
+  <p class="text-secondary">{% translate "None." %}</p>
+  {% endif %}
+  {% endwith %}
+  {% endif %}
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-backlogs">
+  <h3 class="h6" id="health-backlogs">{% translate "Backlogs" %}</h3>
+  <dl class="row mb-1">
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Inbox, received over 5 minutes ago and not handled" %}</dt>
+    <dd class="col-4 col-md-8">{% if report.inbox.readable %}{% include 'moderation/components/capped_count.html' with count=report.inbox.value.backlog %}{% else %}<span class="text-secondary">{% translate "Could not be read." %}</span>{% endif %}</dd>
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Mentions held for the moderators" %}</dt>
+    <dd class="col-4 col-md-8">{% if report.inbox.readable %}{% include 'moderation/components/capped_count.html' with count=report.inbox.value.held %}{% else %}<span class="text-secondary">{% translate "Could not be read." %}</span>{% endif %}</dd>
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Farewells not posted yet" %}</dt>
+    <dd class="col-4 col-md-8">{% if report.farewells.readable %}{% include 'moderation/components/capped_count.html' with count=report.farewells.value.pending %}{% else %}<span class="text-secondary">{% translate "Could not be read." %}</span>{% endif %}</dd>
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Farewells nobody is carrying any more" %}</dt>
+    <dd class="col-4 col-md-8">{% if report.farewells.readable %}{% include 'moderation/components/capped_count.html' with count=report.farewells.value.stranded %}{% else %}<span class="text-secondary">{% translate "Could not be read." %}</span>{% endif %}</dd>
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Remote records due to be read again" %}</dt>
+    <dd class="col-4 col-md-8">{% if report.remote_states_due.readable %}{% include 'moderation/components/capped_count.html' with count=report.remote_states_due.value %}{% else %}<span class="text-secondary">{% translate "Could not be read." %}</span>{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-database">
+  <h3 class="h6" id="health-database">{% translate "Database" %}</h3>
+  <dl class="row mb-1">
+    <dt class="col-8 col-md-4 fw-normal">{% translate "Size" %}</dt>
+    <dd class="col-4 col-md-8">{% if report.database_size.readable %}{{ report.database_size.value|filesizeformat }}{% else %}<span class="text-secondary">{% translate "Could not be read." %}</span>{% endif %}</dd>
+  </dl>
+  {% if not report.pending_migrations.readable %}
+  <p class="text-secondary">{% translate "Migrations could not be read." %}</p>
+  {% elif report.pending_migrations.value %}
+  <p class="mb-1"><span class="badge text-bg-warning">{% translate "Migrations waiting to be applied" %}</span></p>
+  <ul>
+    {% for migration in report.pending_migrations.value %}<li><code>{{ migration }}</code></li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-secondary">{% translate "Every migration is applied." %}</p>
+  {% endif %}
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-configuration">
+  <h3 class="h6" id="health-configuration">{% translate "Configuration" %}</h3>
+  {% if not report.configuration.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% else %}
+  <ul class="list-unstyled">
+    {% for item in report.configuration.value %}
+    <li>
+      {% if item.state == "ok" %}<span class="badge text-bg-success">{% translate "OK" %}</span>
+      {% elif item.state == "warn" %}<span class="badge text-bg-warning">{% translate "To fix" %}</span>
+      {% else %}<span class="badge text-bg-secondary">{% translate "Not applicable" %}</span>{% endif %}
+      {% if item.key == "email" %}{% if item.state == "ok" %}{% translate "The server sends e-mail." %}{% else %}{% translate "EMAIL_HOST is not set: the server sends no e-mail." %}{% endif %}
+      {% elif item.key == "web_push" %}{% if item.state == "ok" %}{% translate "Web Push has its keys." %}{% else %}{% translate "WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY are not both set: Web Push is off." %}{% endif %}
+      {% elif item.key == "trusted_proxies" %}{% if item.state == "ok" %}{% translate "TRUSTED_PROXIES is set." %}{% elif item.state == "warn" %}{% translate "TRUSTED_PROXIES is empty: every rate limit counts the proxy's address, not the visitor's." %}{% else %}{% translate "TRUSTED_PROXIES is empty, which only matters in production." %}{% endif %}
+      {% elif item.key == "signed_fetch" %}{% if item.state == "ok" %}{% translate "Reads from other servers are signed." %}{% else %}{% translate "FEDI_SIGNED_FETCH_ENABLED is off: reads from other servers are not signed." %}{% endif %}
+      {% elif item.key == "activitypub" %}{% if item.state == "ok" %}{% translate "Federation is on." %}{% else %}{% translate "ACTIVITYPUB_ENABLED is off: this server does not federate." %}{% endif %}
+      {% elif item.key == "export_dir" %}{% if item.state == "ok" %}{% blocktranslate trimmed with path=item.path %}The exports directory, {{ path }}, can be written to.{% endblocktranslate %}{% elif item.problem == "missing" %}{% blocktranslate trimmed with path=item.path %}The exports directory, {{ path }}, does not exist.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with path=item.path %}The exports directory, {{ path }}, cannot be written to.{% endblocktranslate %}{% endif %}
+      {% elif item.key == "cache_dir" %}{% if item.state == "ok" %}{% blocktranslate trimmed with path=item.path %}The cache directory, {{ path }}, can be written to.{% endblocktranslate %}{% elif item.state == "na" %}{% translate "The cache is not kept in files here." %}{% elif item.problem == "missing" %}{% blocktranslate trimmed with path=item.path %}The cache directory, {{ path }}, does not exist.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with path=item.path %}The cache directory, {{ path }}, cannot be written to.{% endblocktranslate %}{% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <h4 class="h6 mt-3">{% translate "Django's deployment checks" %}</h4>
+  {% if not report.system_checks.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% elif report.system_checks.value %}
+  <ul class="list-unstyled">
+    {% for issue in report.system_checks.value %}
+    <li>
+      {% if issue.error %}<span class="badge text-bg-danger">{% translate "Error" %}</span>{% else %}<span class="badge text-bg-warning">{% translate "Warning" %}</span>{% endif %}
+      <code>{{ issue.id }}</code> {{ issue.message }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-secondary">{% translate "No warning." %}</p>
+  {% endif %}
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-disk">
+  <h3 class="h6" id="health-disk">{% translate "Disk space" %}</h3>
+  {% if not report.disks.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% else %}
+  <ul class="list-unstyled">
+    {% for disk in report.disks.value %}
+    <li>
+      {% if disk.key == "export_dir" %}{% translate "Exports" %}{% else %}{% translate "Cache" %}{% endif %}
+      <code>{{ disk.path }}</code>:
+      {% blocktranslate trimmed with free=disk.free|filesizeformat total=disk.total|filesizeformat %}{{ free }} free of {{ total }}{% endblocktranslate %}
+      {% if disk.low %}<span class="badge text-bg-warning">{% translate "Low" %}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="mod-health-section" aria-labelledby="health-versions">
+  <h3 class="h6" id="health-versions">{% translate "Versions" %}</h3>
+  {% if not report.versions.readable %}
+  <p class="text-secondary">{% translate "Could not be read." %}</p>
+  {% else %}
+  {% with versions=report.versions.value %}
+  <dl class="row mb-0">
+    <dt class="col-5 col-md-4 fw-normal">MovieBuff</dt><dd class="col-7 col-md-8">{{ versions.moviebuff }}</dd>
+    <dt class="col-5 col-md-4 fw-normal">Django</dt><dd class="col-7 col-md-8">{{ versions.django }}</dd>
+    <dt class="col-5 col-md-4 fw-normal">Python</dt><dd class="col-7 col-md-8">{{ versions.python }}</dd>
+    <dt class="col-5 col-md-4 fw-normal">PostgreSQL</dt><dd class="col-7 col-md-8">{{ versions.postgresql }}</dd>
+    <dt class="col-5 col-md-4 fw-normal">Celery</dt><dd class="col-7 col-md-8">{{ versions.celery }}</dd>
+  </dl>
+  {% endwith %}
+  {% endif %}
+</section>
+</div>
+{% endblock %}

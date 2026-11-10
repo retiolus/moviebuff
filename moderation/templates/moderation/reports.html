@@ -1,0 +1,86 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The reports: open ones oldest first, so that whoever waited longest is
+read first. Narrowed by where they came from, what they are about and whose
+account; several can be closed at once with the same outcome.{% endcomment %}
+
+{% block page_title %}{% translate "Reports" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Reports" %}</h2>
+<form class="row g-2 align-items-end mb-3" method="get" action="{% url 'moderation_reports' %}">
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="reports-state">{% translate "Status" %}</label>
+    <select class="form-select" id="reports-state" name="state">
+      <option value="open"{% if filters.state == "open" %} selected{% endif %}>{% translate "Open" %}</option>
+      <option value="closed"{% if filters.state == "closed" %} selected{% endif %}>{% translate "Closed" %}</option>
+      <option value="all"{% if filters.state == "all" %} selected{% endif %}>{% translate "All" %}</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="reports-origin">{% translate "From" %}</label>
+    <select class="form-select" id="reports-origin" name="origin">
+      <option value="">{% translate "Anywhere" %}</option>
+      {% for value, label in origins %}<option value="{{ value }}"{% if filters.origin == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="reports-category">{% translate "About" %}</label>
+    <select class="form-select" id="reports-category" name="category">
+      <option value="">{% translate "Anything" %}</option>
+      {% for value, label in categories %}<option value="{{ value }}"{% if filters.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="reports-place">{% translate "Account" %}</label>
+    <select class="form-select" id="reports-place" name="place">
+      <option value="">{% translate "Any" %}</option>
+      <option value="here"{% if filters.place == "here" %} selected{% endif %}>{% translate "On this server" %}</option>
+      <option value="elsewhere"{% if filters.place == "elsewhere" %} selected{% endif %}>{% translate "On other servers" %}</option>
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="reports-server">{% translate "Server" %}</label>
+    <input class="form-control" id="reports-server" name="server" value="{{ filters.server }}" placeholder="example.social" autocomplete="off">
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="reports-words">{% translate "Words" %}</label>
+    <input class="form-control" id="reports-words" name="q" value="{{ filters.words }}" autocomplete="off">
+  </div>
+  {% if filters.account %}<input type="hidden" name="account" value="{{ filters.account }}">{% endif %}
+  {% if filters.sender %}<input type="hidden" name="from" value="{{ filters.sender }}">{% endif %}
+  <div class="col-12 d-flex gap-2">
+    <button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button>
+    {% if filters.account %}<a class="btn btn-link" href="{% url 'moderation_reports' %}">{% blocktranslate with account=filters.account %}Every account, not only {{ account }}{% endblocktranslate %}</a>{% endif %}
+    {% if filters.sender %}<a class="btn btn-link" href="{% url 'moderation_reports' %}">{% blocktranslate with server=filters.sender %}Only reports sent from {{ server }}: show them all{% endblocktranslate %}</a>{% endif %}
+  </div>
+</form>
+
+{% if not reports %}
+<p class="text-secondary">{% if filters.state == "open" %}{% translate "No report is waiting." %}{% else %}{% translate "No report matches." %}{% endif %}</p>
+{% else %}
+<form method="post" action="{% url 'moderation_reports_close' %}" id="reports-bulk">
+  {% csrf_token %}
+  <input type="hidden" name="back" value="{{ request.get_full_path }}">
+  {% if filters.state != "closed" %}
+  <fieldset class="mod-bulk d-flex flex-wrap align-items-end gap-2 mb-3">
+    <legend class="form-label small mb-1">{% translate "Close the ticked reports" %}</legend>
+    <label class="visually-hidden" for="bulk-outcome">{% translate "How did they end?" %}</label>
+    <select class="form-select w-auto" id="bulk-outcome" name="outcome" required>
+      <option value="" selected disabled>{% translate "How did they end?" %}</option>
+      {% for value, label in outcomes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-outline-primary" type="submit">{% translate "Close them" %}</button>
+  </fieldset>
+  {% endif %}
+  <ul class="list-unstyled mod-reports">
+    {% include 'moderation/partials/report_rows.html' %}
+  </ul>
+</form>
+{% endif %}
+</div>
+{% endblock %}

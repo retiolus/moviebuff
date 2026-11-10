@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %}The lists of the sign-ups tab. Takes `view`: waiting, unconfirmed, refused or domains.{% endcomment %}
+<ul class="nav nav-pills mb-3">
+  <li class="nav-item"><a class="nav-link{% if view == "waiting" %} active" aria-current="page{% endif %}" href="{% url 'moderation_sign_ups' %}">{% translate "Waiting" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if view == "unconfirmed" %} active" aria-current="page{% endif %}" href="{% url 'moderation_sign_ups' %}?state=unconfirmed">{% translate "Address not confirmed" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if view == "refused" %} active" aria-current="page{% endif %}" href="{% url 'moderation_sign_ups' %}?state=refused">{% translate "Turned down" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if view == "domains" %} active" aria-current="page{% endif %}" href="{% url 'moderation_email_domains' %}">{% translate "Blocked e-mail providers" %}</a></li>
+</ul>

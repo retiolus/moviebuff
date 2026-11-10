@@ -1,7 +1,7 @@
 """How long a film runs, written the way the reader's language writes it."""
 
 from django.template import Context, Template
-from django.test import TestCase
+from django.test import SimpleTestCase
 from django.utils import translation
 
 TEMPLATE = Template("{% load movie_tags %}{% runtime minutes %}")
@@ -12,7 +12,7 @@ def rendered(minutes, language="en"):
         return TEMPLATE.render(Context({"minutes": minutes})).strip()
 
 
-class RuntimeTests(TestCase):
+class RuntimeTests(SimpleTestCase):
     def test_a_length_is_read_as_hours_and_minutes(self):
         self.assertEqual(rendered(166), "2h 46m")
 

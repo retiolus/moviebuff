@@ -1,0 +1,24 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The e-mail providers nobody may sign up with, the domains under each included.{% endcomment %}
+
+{% block page_title %}{% translate "Blocked e-mail providers" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<h2 class="h5 mb-3">{% translate "Sign-ups" %}</h2>
+{% include 'moderation/components/sign_ups_nav.html' with view="domains" %}
+<form method="post" class="mb-4" novalidate>
+  {% csrf_token %}
+  {% include 'moderation/components/field.html' with field=form.domain %}
+  <button class="btn btn-outline-danger" type="submit">{% translate "Block this provider" %}</button>
+</form>
+{% if not rows %}<p class="text-secondary">{% translate "No e-mail provider is blocked." %}</p>{% endif %}
+<ul class="list-unstyled mod-servers">
+  {% include 'moderation/partials/email_domain_rows.html' %}
+</ul>
+</div>
+{% endblock %}

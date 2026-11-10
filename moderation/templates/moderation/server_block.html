@@ -1,0 +1,41 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% block page_title %}{% if domain_block %}{% blocktranslate with domain=domain_block.domain %}Block on {{ domain }}{% endblocktranslate %}{% else %}{% translate "Block a server" %}{% endif %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_servers' as servers_url %}{% translate "Servers" as servers_label %}
+{% if domain_block %}{% translate "Change the block" as here %}{% else %}{% translate "Block a server" as here %}{% endif %}
+{% crumbs home_url home_label servers_url servers_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-10 col-lg-8">
+<h1 class="h4 mb-3">{% if domain_block %}{% blocktranslate with domain=domain_block.domain %}Block on {{ domain }}{% endblocktranslate %}{% else %}{% translate "Block a server" %}{% endif %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+  {% include 'moderation/components/field.html' with field=form.domain %}
+  {% if form.already_blocked %}<p class="small"><a href="{% url 'moderation_server_block' form.already_blocked.domain %}">{% blocktranslate with domain=form.already_blocked.domain %}Change the block on {{ domain }}{% endblocktranslate %}</a></p>{% endif %}
+  {% include 'moderation/components/choices.html' with field=form.severity %}
+  <div class="form-check mb-3">
+    {{ form.reject_reports }}
+    <label class="form-check-label" for="{{ form.reject_reports.id_for_label }}">{{ form.reject_reports.label }}</label>
+    <p class="form-text mt-0" id="{{ form.reject_reports.auto_id }}_helptext">{{ form.reject_reports.help_text }}</p>
+  </div>
+  {% include 'moderation/components/field.html' with field=form.public_comment %}
+  <div class="form-check mb-3">
+    {{ form.obfuscate }}
+    <label class="form-check-label" for="{{ form.obfuscate.id_for_label }}">{{ form.obfuscate.label }}</label>
+  </div>
+  {% include 'moderation/components/field.html' with field=form.reason %}
+  <button class="btn btn-danger" type="submit">{% translate "Save the block" %}</button>
+  <a class="btn btn-link" href="{% if domain_block %}{% url 'moderation_server' domain_block.domain %}{% else %}{% url 'moderation_servers' %}{% endif %}">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

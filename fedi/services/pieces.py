@@ -23,9 +23,14 @@ travels in and cannot end up saying something the note does not.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from typing import NamedTuple
 
+from django.core.exceptions import SuspiciousOperation
 from django.utils.html import strip_tags
+
+from fedi.utils_remote import markup_within_reach
 
 # The catalogue types a peer reads out of ``tag``. Exactly one may appear on a
 # note: at two, NeoDB cannot tell which work the note is about and drops the
@@ -90,6 +95,14 @@ RATING_WORST = 0.5
 RATING_UNSCALED_WORST = 0
 
 
+def as_int(value) -> int | None:
+    """Read a whole number out of whatever a peer sent, or nothing."""
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def listed(carried) -> list[dict]:
     """Return what a peer sent as a list, whether it sent one or a list of them.
 
@@ -106,15 +119,30 @@ def listed(carried) -> list[dict]:
     return [item for item in carried if isinstance(item, dict)]
 
 
+def external_urls(data: dict) -> list[str]:
+    """Return the addresses a catalogue object lists for the same title."""
+    return [
+        resource["url"]
+        for resource in listed(data.get("external_resources"))
+        if isinstance(resource.get("url"), str)
+    ]
+
+
 def tags_in(note: dict) -> list[dict]:
     """Return the tags a note carries."""
     return listed(note.get("tag"))
 
 
+def type_of(item: dict) -> str:
+    """Return the type a peer's object says it is; one that is not a word is none."""
+    kind = item.get("type")
+    return kind if isinstance(kind, str) else ""
+
+
 def catalogue_tag(note: dict) -> dict:
     """Return the one catalogue entry a note's ``tag`` names, if it names one."""
     for tag in tags_in(note):
-        if tag.get("type") not in CATALOGUE_TYPES:
+        if type_of(tag) not in CATALOGUE_TYPES:
             continue
         if isinstance(tag.get("href"), str) and tag["href"]:
             return tag
@@ -230,6 +258,96 @@ def pieces_in(note: dict) -> list[dict]:
     return listed(note.get("relatedWith"))
 
 
+# A list travels the way NeoDB carries a collection: as a ``Shelf`` among a
+# note's pieces. NeoDB sends its own shelves (watched, wished for…) as the same
+# type, told apart by the ``shelfType`` they alone carry.
+SHELF_TYPE = "Shelf"
+SHELF_ITEM_TYPE = "ShelfItem"
+SHELF_KIND_FIELD = "shelfType"
+
+
+# What a list's name is held to here, as ``FediRemoteList.name``.
+LIST_NAME_MAX = 255
+
+# Control characters but tab and newline, C1 included: PostgreSQL refuses NUL in
+# text, and the rest have no business in a name or a note. With them the marks
+# that only steer the text around them: zero-width space, word joiner and BOM,
+# and the bidi embeddings, overrides and isolates, which turn a name around.
+# Joiners stay: emoji sequences and Persian and Indic words are spelled with them.
+_HIDDEN = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]")
+
+_UNSEEN = frozenset({"Cc", "Cf", "Zs", "Zl", "Zp"})
+# What draws as nothing whatever its category says: Unicode's
+# Default_Ignorable_Code_Point (Hangul fillers, variation selectors, tags…)
+# and the blank Braille cell, inclusive ranges.
+_UNDRAWN = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x2800, 0x2800),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+
+
+def plain_text(value, limit: int) -> str:
+    """Return ``value`` as plain text this server may store and draw, cut to ``limit``.
+
+    A text that would draw as nothing is ``""``, so that whatever stands in for a
+    missing one (a list's address for its name) is drawn instead of an empty link.
+    """
+    if not isinstance(value, str):
+        return ""
+    value = value.replace("\r\n", "\n").replace("\r", "\n")
+    value = _HIDDEN.sub("", value).strip()[:limit]
+    return value if any(_drawn(char) for char in value) else ""
+
+
+def _drawn(char: str) -> bool:
+    point = ord(char)
+    if any(first <= point <= last for first, last in _UNDRAWN):
+        return False
+    return unicodedata.category(char) not in _UNSEEN
+
+
+def list_name(envelope: dict) -> str:
+    """Return the name a list's envelope gives it, as it is kept and drawn here."""
+    return plain_text(envelope.get("name"), LIST_NAME_MAX)
+
+
+def list_envelope_in(note: dict) -> dict:
+    """Return the list a note carries — NeoDB's ``Shelf`` without a ``shelfType`` — or ``{}``.
+
+    NeoDB's own dispatch rule, and what this server sends. Never read off the
+    note's type: a list rides in an ordinary ``Note``, whatever its title says.
+    """
+    for piece in pieces_in(note):
+        if (
+            piece.get("type") == SHELF_TYPE
+            and SHELF_KIND_FIELD not in piece
+            and isinstance(piece.get("id"), str)
+        ):
+            return piece
+    return {}
+
+
+# A card reads a note's mark several times over, and a megabyte of note holds tens of
+# thousands of pieces. A note says what it has to say in a handful.
+MARK_PIECES_MAX = 32
+
+
 def mark_in(note: dict) -> Mark:
     """Return the mark a note's pieces make, or an empty one when they make none.
 
@@ -238,7 +356,7 @@ def mark_in(note: dict) -> Mark:
     """
     status, rating, work = "", None, ""
     texts: dict[str, str] = {}
-    for piece in pieces_in(note):
+    for piece in pieces_in(note)[:MARK_PIECES_MAX]:
         piece_type = piece.get("type")
         if piece_type == STATUS_TYPE and not status:
             declared = piece.get("status")
@@ -246,8 +364,8 @@ def mark_in(note: dict) -> Mark:
                 status = declared
         elif piece_type == RATING_TYPE and rating is None:
             rating = _graded(piece)
-        elif piece_type in TEXT_TYPES:
-            texts.setdefault(piece_type, _written(piece))
+        elif piece_type in TEXT_TYPES and piece_type not in texts:
+            texts[piece_type] = _written(piece)
         if not work:
             regarding = piece.get("withRegardTo")
             work = regarding if isinstance(regarding, str) else ""
@@ -287,6 +405,21 @@ def _number(value) -> float | None:
         return None
 
 
+def markup_stripped(markup: str) -> str:
+    """Return a peer's markup with its tags off, or nothing when Django refuses it.
+
+    Django refuses markup nested deep enough to cost it the time to strip, with
+    an exception answered as a 400 for the whole page drawing it. Below that depth
+    it strips again and again, seconds a call over a megabyte, and a card asks
+    several times. A number in an attribute past what Python will read as one raises
+    too, and takes the page down the same way.
+    """
+    try:
+        return strip_tags(markup_within_reach(markup))
+    except (SuspiciousOperation, ValueError):
+        return ""
+
+
 def _written(piece: dict) -> str:
     """Return what a piece says, as the plain text this server keeps it as.
 
@@ -295,4 +428,4 @@ def _written(piece: dict) -> str:
     being shown raw by a second escaping.
     """
     content = piece.get("content")
-    return strip_tags(content).strip() if isinstance(content, str) else ""
+    return markup_stripped(content).strip() if isinstance(content, str) else ""

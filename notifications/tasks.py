@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from connectors import webpush
 from moviebuff.logs import log_evt
+from users.models import HIDDEN_RESTRICTIONS
 
 from .models import Notification, PushDevice
 from .push import payload_for
@@ -39,6 +40,12 @@ SWITCH_FOR = {
     Notification.BOOST: "push_on_boost",
     Notification.REPLY: "push_on_reply",
     Notification.MENTION: "push_on_mention",
+    # One switch for everything the server says about the member's account.
+    Notification.DECISION: "push_on_moderation",
+    Notification.OUTCOME: "push_on_moderation",
+    Notification.APPEAL: "push_on_moderation",
+    Notification.EXPORT: "push_on_moderation",
+    Notification.UNPLACED: "push_on_unplaced",
 }
 
 
@@ -52,6 +59,12 @@ def wanted(row: Notification) -> bool:
         return False
     profile = getattr(row.recipient, "userprofile", None)
     return bool(profile and getattr(profile, switch, False))
+
+
+def _suspended(row: Notification) -> bool:
+    """Say whether the notification is for a member nobody may reach."""
+    profile = getattr(row.recipient, "userprofile", None)
+    return profile is not None and profile.restriction in HIDDEN_RESTRICTIONS
 
 
 def wake_devices(notification_id: int) -> int:
@@ -68,7 +81,7 @@ def wake_devices(notification_id: int) -> int:
         .select_related("recipient", "recipient__userprofile")
         .first()
     )
-    if row is None or not wanted(row):
+    if row is None or _suspended(row) or not wanted(row):
         return 0
     devices = list(PushDevice.objects.filter(user=row.recipient_id).values_list("pk", flat=True))
     for device_id in devices:
@@ -100,7 +113,7 @@ def deliver_push(self, notification_id, device_id):
     # Either may have gone between the queueing and the running — a notification
     # is dropped when the post it is about is deleted, and a device is dropped
     # the first time its service says so.
-    if row is None or device is None:
+    if row is None or device is None or _suspended(row):
         return False
 
     try:

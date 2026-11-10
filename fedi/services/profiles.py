@@ -28,6 +28,7 @@ from fedi.utils import (
     same_actor,
     save_activity,
 )
+from fedi.utils_remote import display_name_in, peer_link
 from moviebuff.logs import log_evt
 
 # The parts of a profile another server keeps its own copy of. Changing one of
@@ -90,6 +91,23 @@ def publish_profile_update(user, *, profile=None) -> int:
     return delivered
 
 
+def announce_standing(user) -> int:
+    """Tell the account's followers it was suspended, or is back. Returns deliveries.
+
+    The document says which (:func:`fedi.actors.document.actor_document`): kept
+    short and marked ``suspended`` while it is, whole again once it is lifted, so
+    a peer hides the account and shows it again without waiting to refetch it.
+    Sent on the same terms as any change of profile — while the member publishes
+    at all, to followers they have — and let through the stand-down that holds
+    everything else of a suspended member's (:func:`fedi.tasks.deliver_activity`).
+    """
+    if getattr(user, "fediactor", None) is None:
+        return 0
+    delivered = publish_profile_update(user)
+    log_evt("profile.standing.announced", actor_id=user.fediactor.actor_id, deliveries=delivered)
+    return delivered
+
+
 # --- What a peer says about itself -------------------------------------------
 
 
@@ -101,16 +119,10 @@ def icon_url(document: dict) -> str:
     reader that only knows the first shows no picture for the other two.
     """
     icon = document.get("icon")
-    if isinstance(icon, dict):
-        return icon.get("url") or ""
-    if isinstance(icon, str):
-        return icon
-    if isinstance(icon, list):
-        for entry in icon:
-            if isinstance(entry, dict) and entry.get("url"):
-                return entry["url"]
-            if isinstance(entry, str) and entry:
-                return entry
+    for entry in icon if isinstance(icon, list) else [icon]:
+        address = peer_link(entry.get("url") if isinstance(entry, dict) else entry)
+        if address:
+            return address
     return ""
 
 
@@ -135,7 +147,7 @@ def refresh_follower_records(actor_id: str, document: dict) -> int:
     delivery.
     """
     values = {
-        "display_name": document.get("name") or document.get("preferredUsername") or "",
+        "display_name": display_name_in(document),
         "avatar_url": icon_url(document),
         "inbox": document.get("inbox") or "",
         "shared_inbox": (document.get("endpoints") or {}).get("sharedInbox", "")

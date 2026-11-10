@@ -7,6 +7,9 @@ counter — a fixed window of one minute, an allowance, a refusal once it is
 spent — and differs only in what it counts per and in how much it allows. Those
 two differences are arguments; the counting is not, and it lives here so that
 no endpoint has to hold an opinion of its own about how a minute is measured.
+A budget counted in a few dozen an hour at most is the exception: a fixed window
+of an hour lets it through twice around the hour's edge, so it is counted over
+the hour before now by :func:`within_rolling_budget`.
 
 What is counted per is the caller's to name, because the callers do not agree
 and should not. The federated inbox, the rating strips, the catalogue search and
@@ -186,4 +189,24 @@ def within_budget(namespace: str, subject, budget: int, *, window: int = WINDOW)
     if spent >= budget:
         return False
     cache.set(key, spent + 1, window)
+    return True
+
+
+def within_rolling_budget(namespace: str, subject, budget: int, *, window: int) -> bool:
+    """Whether ``subject`` has spent fewer than ``budget`` in the last ``window`` seconds.
+
+    For a budget of a few dozen an hour at most, where the fixed window of
+    :func:`within_budget` is too coarse: it lets the whole budget through on each
+    side of the hour's edge, twice what was meant in a couple of minutes. Each spend is remembered
+    by its time instead, so the count is of the hour before now, whenever now is.
+    Only fit for small budgets — the times are kept, not a figure.
+    """
+    if not subject:
+        return True
+    key = f"{namespace}:{subject}"
+    now = time.time()
+    recent = [spent for spent in cache.get(key, []) if spent > now - window]
+    if len(recent) >= budget:
+        return False
+    cache.set(key, [*recent, now], window)
     return True

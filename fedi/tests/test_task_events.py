@@ -18,22 +18,23 @@ from fedi.tasks import deliver_activity, process_inbox_activity
 class DeliverActivityLogTests(TestCase):
     """Outbound delivery should log start and result (ActivityPub §6.11)."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.remote_inbox = "https://remote.example/inbox"
-        self.follower = FediFollower.objects.create(
-            actor=self.actor,
+        cls.actor = cls.user.fediactor
+        cls.remote_inbox = "https://remote.example/inbox"
+        cls.follower = FediFollower.objects.create(
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
-            inbox=self.remote_inbox,
+            inbox=cls.remote_inbox,
             state=FediFollower.ACCEPTED,
         )
-        self.activity = FediActivity.objects.create(
-            actor=self.actor,
+        cls.activity = FediActivity.objects.create(
+            actor=cls.actor,
             ap_id="https://example.com/activities/1",
             type="Create",
             payload={"type": "Create", "object": {"type": "Note", "id": "n1"}},
@@ -57,24 +58,25 @@ class DeliverActivityLogTests(TestCase):
 class ProcessInboxActivityLogTests(TestCase):
     """Inbound Follow processing must log steps (ActivityPub §6.2.1)."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.remote_actor = "https://remote.example/users/bob"
-        self.remote_inbox = "https://remote.example/inbox"
+        cls.actor = cls.user.fediactor
+        cls.remote_actor = "https://remote.example/users/bob"
+        cls.remote_inbox = "https://remote.example/inbox"
         follow = {
             "@context": "https://www.w3.org/ns/activitystreams",
             "id": "https://remote.example/follow/1",
             "type": "Follow",
-            "actor": self.remote_actor,
-            "object": self.actor.actor_id,
+            "actor": cls.remote_actor,
+            "object": cls.actor.actor_id,
         }
-        self.rec = FediInboxActivity.objects.create(
-            actor=self.actor,
+        cls.rec = FediInboxActivity.objects.create(
+            actor=cls.actor,
             body=json.dumps(follow),
             headers={},
             method="POST",

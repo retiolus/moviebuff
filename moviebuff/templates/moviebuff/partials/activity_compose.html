@@ -23,7 +23,7 @@ still refuses it, but the reader hears about it before the round trip.
 {% endcomment %}
 <form class="activity-say" method="post" action="{% url 'reply_post' %}"
       hx-post="{% url 'reply_post' %}" hx-target="{{ target }}" hx-swap="outerHTML"
-      hx-on::after-request="if(event.detail.successful){this.reset();document.getElementById('{{ toggle_id }}').checked=false}">
+      data-reset-on-success data-reset-toggle="{{ toggle_id }}">
     {% csrf_token %}
     <input type="hidden" name="note_id" value="{{ note_id }}">
     {% if parent_reply %}<input type="hidden" name="parent_reply" value="{{ parent_reply }}">{% endif %}

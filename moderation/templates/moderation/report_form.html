@@ -1,0 +1,78 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% block page_title %}{% blocktranslate with handle=who.handle %}Report {{ handle }}{% endblocktranslate %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% comment %}What is wrong, which of the account's recent posts show it, a few words
+for the moderators, and whether the report goes on to the account's own server
+too. Only an account kept elsewhere has one to go to, and what goes there is
+signed by this server: the member is never named.
+
+Reads form (moderation.forms_reports.MemberReportForm), who
+(fedi.selectors.described_account), offered, category_hints and next.
+{% endcomment %}
+
+{% block content %}
+<div class="container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-9 col-lg-7">
+      <section aria-labelledby="report-title">
+        <h1 id="report-title" class="h4 mb-3">{% blocktranslate with handle=who.handle %}Report {{ handle }}{% endblocktranslate %}</h1>
+        <p>{% translate "The moderators of this server will read what you send. The account is not told who reported it." %}</p>
+        <form method="post" action="{% url 'report_account' %}" novalidate>
+          {% csrf_token %}
+          {{ form.account }}{{ form.post }}
+          <input type="hidden" name="next" value="{{ next }}">
+          {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+          {% include 'moderation/components/choices.html' with field=form.category hints=category_hints %}
+          {% if form.rules.field.queryset %}
+          {% include 'moderation/components/choices.html' with field=form.rules %}
+          {% endif %}
+
+          <fieldset class="mb-3">
+            <legend class="form-label fs-6">{{ form.posts.label }}</legend>
+            {% if offered %}
+            <p class="form-text mt-0">{% translate "Tick the posts that show what is wrong. The moderators keep a copy of each as it reads now." %}</p>
+            <ul class="list-unstyled mod-report-offered">
+              {% for post in offered %}
+              <li class="form-check">
+                <input class="form-check-input" type="checkbox" name="{{ form.posts.html_name }}" value="{{ post.note_id }}" id="post-{{ forloop.counter }}"{% if post.note_id in form.posts.value %} checked{% endif %}>
+                <label class="form-check-label" for="post-{{ forloop.counter }}">
+                  {% if post.published %}<span class="small text-secondary d-block">{{ post.published|date:"DATETIME_FORMAT" }}</span>{% endif %}
+                  {% if post.summary %}<span class="small fw-semibold d-block">{% blocktranslate with warning=post.summary %}Warning: {{ warning }}{% endblocktranslate %}</span>{% endif %}
+                  <span class="d-block">{{ post.excerpt|default:_("A post with no words") }}</span>
+                </label>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="form-text mt-0">{% translate "You can read none of this account's posts here: the report is about the account." %}</p>
+            {% endif %}
+            {% for error in form.posts.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </fieldset>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.comment.id_for_label }}">{{ form.comment.label }}</label>
+            <textarea class="form-control{% if form.comment.errors %} is-invalid{% endif %}" id="{{ form.comment.id_for_label }}" name="{{ form.comment.html_name }}" rows="4" maxlength="{{ form.fields.comment.max_length }}" aria-describedby="report-comment-help">{{ form.comment.value|default:"" }}</textarea>
+            {% for error in form.comment.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            <p class="form-text" id="report-comment-help">{{ form.comment.help_text }}</p>
+          </div>
+          {% if not who.is_local %}
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="{{ form.forward.id_for_label }}" name="{{ form.forward.html_name }}" aria-describedby="report-forward-help"{% if form.forward.value %} checked{% endif %}>
+            <label class="form-check-label" for="{{ form.forward.id_for_label }}">{% blocktranslate with host=who.host %}Send it to {{ host }} too{% endblocktranslate %}</label>
+            <p class="form-text" id="report-forward-help">{% translate "Its moderators are the ones who can act on the account itself. They are sent the report and what you wrote, but not who you are." %}</p>
+          </div>
+          {% endif %}
+          <div class="d-grid gap-2 mb-3">
+            <button type="submit" class="btn btn-danger"><i class="bi bi-flag me-1" aria-hidden="true"></i>{% translate "Send the report" %}</button>
+          </div>
+        </form>
+        <a class="btn btn-link p-0" href="{{ next }}">{% translate "Cancel" %}</a>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

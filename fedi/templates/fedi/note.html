@@ -19,7 +19,7 @@ the same thing drawn the same way — see `activity_replies.html`.
 {% block page_title %}{% if card.headline %}{{ card.headline }}{% else %}{% translate "Activity" %}{% endif %}{% endblock %}
 
 {% block head_extra %}
-{% if not card.origin_url %}<link rel="alternate" type="application/activity+json" href="{{ note_id }}">{% endif %}
+{% if card.author.is_local and not card.origin_url %}<link rel="alternate" type="application/activity+json" href="{{ note_id }}">{% endif %}
 {% comment %}Whoever holds the original holds the version worth indexing; ours
 is a copy, and says so.{% endcomment %}
 {% if card.origin_url %}<link rel="canonical" href="{{ card.origin_url }}">{% endif %}
@@ -39,6 +39,7 @@ empty for it, which drops it rather than sending the trail off-site.{% endcommen
 {% endblock %}
 
 {% block content %}
+{% include 'fedi/components/limited_banner.html' with address=author_id|default:note_id %}
 {% if request.user.is_authenticated and owner and request.user == owner and note_id %}
   {% url 'delete_activity' owner.username as delete_url %}
 {% endif %}

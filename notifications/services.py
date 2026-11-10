@@ -8,6 +8,10 @@ roads. A like from another server comes through the inbox; a like from the desk
 next door never leaves the process. Filing them at the inbox alone would have
 told a member about half of what happens to them.
 
+Most come from what another account does; the moderators' decisions, a closed
+report, an appeal's answer and a finished export are told by the server itself
+(:func:`tell_member`), with no actor behind them.
+
 Nothing here fetches anything. What a row needs of whoever acted is copied out
 of the actor document the caller already has in hand, so a notification never
 costs a request — least of all inside one.
@@ -28,13 +32,16 @@ from fedi.cards import local_author, note_movie, remote_author
 from fedi.models import FediActor, FediReply
 from fedi.services.blocks import kept_from
 from fedi.services.domains import is_suspended, unheard_by
+from fedi.services.pieces import list_envelope_in
 from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.tv import tv_reference
 from fedi.utils import same_actor
+from fedi.utils_remote import account_name
 from moviebuff.logs import log_evt
 
 from .models import GROUP_WINDOW_HOURS, Notification
+from .told import TOLD_BY_THE_SERVER
 
 GROUP_WINDOW = timedelta(hours=GROUP_WINDOW_HOURS)
 
@@ -86,12 +93,17 @@ def remote_brief(document: dict) -> dict:
     # and one that writes a number where a name goes must not be able to stop
     # an inbox worker part-way through a delivery.
     actor_id = _text(document.get("id"))
-    username = _text(document.get("preferredUsername"))
+    name = _text(document.get("name"), limit=255) or _text(
+        document.get("preferredUsername"), limit=255
+    )
     return {
+        # An account whose name no address here can hold has no handle and no page,
+        # and the line about it still says who it was.
+        "name": name,
         **remote_author(
             actor_id,
-            username,
-            display_name=_text(document.get("name"), limit=255) or username,
+            _text(account_name(document)),
+            display_name=name,
             avatar=icon_url(document),
         ),
         "actor_id": actor_id,
@@ -131,11 +143,16 @@ def subject_of(obj: dict) -> tuple[str, str]:
     Read off the note's own ``tag``, which every entry this server publishes
     carries, so naming what was liked never turns into a catalogue lookup — and
     never into a fetch, since a like is put on a post from inside a request.
+
+    A post carrying a list is named by the list rather than by a piece of its sentence.
     """
     obj = obj if isinstance(obj, dict) else {}
     name, _ = note_movie(obj)
     if not name:
         _, name = tv_reference(obj)
+    if not name:
+        listed_as = list_envelope_in(obj).get("name")
+        name = listed_as if isinstance(listed_as, str) else ""
     if not name:
         name = excerpt(obj.get("content"))
     return name[:200], (obj.get("id") or "")
@@ -384,6 +401,39 @@ def mentioned(user, actor: dict, note: dict) -> Notification | None:
         subject_url=(origin if isinstance(origin, str) and origin else note_id),
         subject_text=excerpt(note.get("content")),
     )
+
+
+# --- What the moderators tell a member ----------------------------------------
+
+
+def tell_member(recipient, *, kind: str, key: str, url: str, detail: str = "") -> bool:
+    """Tell a member of this server something the server itself has to say.
+
+    ``key`` names the event once and for all (``decision:12``): told twice, it
+    is one notification. ``detail`` is a short code the line is drawn from in
+    the reader's language when it is read, never words fixed in the language of
+    whoever caused it. Each event is a pile of its own. Returns whether a row
+    was made.
+    """
+    if kind not in TOLD_BY_THE_SERVER:
+        raise ValueError(kind)
+    now = timezone.now()
+    row, made = Notification.objects.get_or_create(
+        recipient=recipient,
+        ap_id=f"moviebuff:{key}",
+        defaults={
+            "kind": kind,
+            "object_id": f"moviebuff:{key}",
+            "subject_url": url,
+            "subject_text": detail[:200],
+            "group_key": f"{kind}:{key}:{uuid4().hex}",
+            "group_opened_at": now,
+        },
+    )
+    if made:
+        log_evt("notification.told", kind=kind)
+        _wake_devices(row.pk)
+    return made
 
 
 # --- Taking one back ---------------------------------------------------------

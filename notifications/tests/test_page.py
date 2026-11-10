@@ -18,11 +18,12 @@ CAROL = "https://third.example/users/carol"
     ROOT_URLCONF="moviebuff.urls",
 )
 class NotificationPageTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.bob = remote_brief(a_peer(BOB))
-        self.carol = remote_brief(a_peer(CAROL, username="carol", name="Carol"))
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = remote_brief(a_peer(BOB))
+        cls.carol = remote_brief(a_peer(CAROL, username="carol", name="Carol"))
 
     def a_like(self, actor=None, ap_id="https://peer.example/likes/1"):
         return reacted("Like", self.note, actor or self.bob, ap_id=ap_id)
@@ -132,10 +133,11 @@ class NotificationPageTests(TestCase):
 class PollingTests(TestCase):
     """What a page open in front of somebody asks for, and what comes back."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.bob = remote_brief(a_peer(BOB))
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = remote_brief(a_peer(BOB))
 
     def a_like(self, ap_id="https://peer.example/likes/1"):
         reacted("Like", self.note, self.bob, ap_id=ap_id)

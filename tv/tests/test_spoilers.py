@@ -15,18 +15,19 @@ from tv.spoilers import positions
 
 
 class PositionsTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
         aired = timezone.localdate() - timedelta(days=30)
-        self.seasons = {}
+        cls.seasons = {}
         for number, held in ((0, 2), (1, 3), (2, 3), (3, 3)):
             season = TvSeason.objects.create(
-                show=self.show, season_number=number, episode_count=held
+                show=cls.show, season_number=number, episode_count=held
             )
             for n in range(1, held + 1):
                 TvEpisode.objects.create(season=season, episode_number=n, air_date=aired)
-            self.seasons[number] = season
+            cls.seasons[number] = season
 
     def episode(self, season, number):
         return self.seasons[season].episodes.get(episode_number=number)
@@ -122,17 +123,20 @@ class PositionsTests(TestCase):
 class SubjectPageSpoilerTests(TestCase):
     """The reviews on an episode's own page are folded for a reader not there yet."""
 
-    def setUp(self):
-        self.reader = get_user_model().objects.create_user("alice", password="pwd")
-        self.writer = get_user_model().objects.create_user("bob", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=10)
-        self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.ninth = TvEpisode.objects.create(season=self.season, episode_number=9)
+    @classmethod
+    def setUpTestData(cls):
+        cls.reader = get_user_model().objects.create_user("alice", password="pwd")
+        cls.writer = get_user_model().objects.create_user("bob", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=10)
+        cls.first = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        cls.ninth = TvEpisode.objects.create(season=cls.season, episode_number=9)
         TvWatch.objects.create(
-            user=self.writer, episode=self.ninth, watched_date=timezone.now(), review="Ned!"
+            user=cls.writer, episode=cls.ninth, watched_date=timezone.now(), review="Ned!"
         )
-        self.client.login(username="alice", password="pwd")
+
+    def setUp(self):
+        self.client.force_login(self.reader)
 
     def page(self):
         return self.client.get(self.ninth.get_absolute_url())
@@ -159,12 +163,15 @@ class SubjectPageSpoilerTests(TestCase):
 class ReviewMarkedAsSpoilerTests(TestCase):
     """An author can say their own review gives the episode away."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def mark(self, **fields):
         return self.client.post(
@@ -205,12 +212,13 @@ class ReviewMarkedAsSpoilerTests(TestCase):
 class SpoilerOnTheWireTests(TestCase):
     """A review its author marked as a spoiler travels under a content warning."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(
-            season=self.season, episode_number=9, name="Ozymandias"
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season, episode_number=9, name="Ozymandias"
         )
 
     def note(self):
@@ -247,8 +255,7 @@ class SpoilerOnTheWireTests(TestCase):
 
     def test_other_readers_see_it_folded_on_the_episode_page(self):
         set_watched(self.user, self.episode, review="Walt!", spoiler=True)
-        get_user_model().objects.create_user("bob", password="pwd")
-        self.client.login(username="bob", password="pwd")
+        self.client.force_login(get_user_model().objects.create_user("bob", password="pwd"))
 
         response = self.client.get(self.episode.get_absolute_url())
 
@@ -256,7 +263,7 @@ class SpoilerOnTheWireTests(TestCase):
 
     def test_the_author_reads_their_own_review_open(self):
         set_watched(self.user, self.episode, review="Walt!", spoiler=True)
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
 
         response = self.client.get(self.episode.get_absolute_url())
 

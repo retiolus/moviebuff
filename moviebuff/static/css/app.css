@@ -894,12 +894,119 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     .activity-poster { width: 6rem; }
 }
 
+/* A list's first titles, side by side: six share the card's width on a phone,
+   and stop growing once each is as wide as a film card's poster there. */
+.activity-list-posters {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+    max-width: 29.5rem;
+    margin: 0;
+}
+
+.activity-list-posters a {
+    overflow: hidden;
+    border-radius: 0.4rem;
+    box-shadow: var(--mb-shadow-sm);
+    background-color: var(--mb-surface-hover);
+}
+
 /* Rounded to the same hand as the card, and lifted just enough to read as a
    thing sitting on the card rather than a hole cut into it. */
 .activity-poster img,
 .activity-poster .ratio > a > div {
     border-radius: 0.6rem;
     box-shadow: var(--mb-shadow-sm);
+}
+
+/* A list read in order: one row per work, its place, its poster, what it is,
+   what its editors said about it, and — for them — the ways to move it. */
+.list-entries {
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.list-entry {
+    display: grid;
+    grid-template-columns: 1.75rem 3rem minmax(0, 1fr) auto;
+    grid-template-areas: "rank poster what acts";
+    align-items: start;
+    column-gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+/* Anchored to after an edit, so the row that moved is found again. */
+.list-entry:target {
+    background-color: var(--mb-accent-tint);
+}
+
+.list-entry-rank {
+    grid-area: rank;
+    padding-top: 0.2rem;
+    color: var(--mb-ink-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.list-entry-poster {
+    grid-area: poster;
+    display: block;
+    width: 3rem;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--mb-radius-sm);
+    background-color: var(--mb-surface-sunken);
+    object-fit: cover;
+}
+
+.list-entry-what {
+    grid-area: what;
+    min-width: 0;
+}
+
+.list-entry-title {
+    overflow-wrap: anywhere;
+}
+
+.list-entry-note {
+    margin: 0.35rem 0 0;
+    white-space: pre-line;
+}
+
+/* What a peer's author folded in a list's note or description, shown on asking.
+   The line is a control and looks like one. */
+details.spoiler > summary {
+    width: fit-content;
+    color: var(--mb-link);
+    cursor: pointer;
+}
+details.spoiler > summary:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+}
+
+.list-entry-acts {
+    grid-area: acts;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.list-entry-acts form {
+    margin: 0;
+}
+
+/* On a phone the controls go under what the row says rather than squeezing it. */
+@container (max-width: 30rem) {
+    .list-entry {
+        grid-template-areas:
+            "rank poster what"
+            ". . acts";
+        grid-template-columns: 1.75rem 3rem minmax(0, 1fr);
+        row-gap: 0.5rem;
+    }
 }
 
 /* The small capitals over a section of a page — "Reviews", "Details", "Your
@@ -1206,6 +1313,14 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 .app-avatar { object-fit: cover; }
 
+/* The icon standing in for an account with no picture, at the picture's size. */
+.app-avatar-blank-lg { font-size: 4rem; line-height: 1; }
+.app-avatar-blank-md { font-size: 3rem; line-height: 1; }
+
+.app-narrow { max-width: 42rem; }
+
+.text-pre-line { white-space: pre-line; }
+
 /* Hidden until a keyboard reaches it, and then over everything, including the
    fixed bar it is offering to skip. */
 .app-skip-link {
@@ -1293,6 +1408,8 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 /* The two views sit apart from the settings that only apply to one of them. */
 .shelf-bar-views { flex: 0 0 auto; }
+/* Three words that make one choice: wrapping them would break the control in two. */
+.shelf-controls-kinds { flex: 0 0 auto; }
 
 /* How a shelf is read, above the shelf. One row of controls that wraps onto a
    second rather than shrinking past what a thumb can hit, and that never grows
@@ -1466,6 +1583,19 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     line-height: 1.125rem;
     text-align: center;
     vertical-align: 1px;
+}
+
+/* Something waits on the member behind the account menu: a dot on the face,
+   with the count kept for the menu it opens. */
+.app-account-dot {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--mb-surface);
+    border-radius: 50%;
+    background-color: var(--mb-danger);
 }
 
 .app-tabbar-label {

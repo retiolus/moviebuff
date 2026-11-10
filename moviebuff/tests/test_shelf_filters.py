@@ -174,3 +174,89 @@ class NarrowedPageTests(TestCase):
         body = self.page("genre=Crime")
 
         self.assertIn("genre=Crime", body)
+
+
+class KindTests(TestCase):
+    """Films or series: offered to a shelf that holds both, and only to one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        movie = Movie.objects.create(
+            title="Zodiac",
+            tmdb_poster_path="/z.jpg",
+            release_date=date(2007, 3, 2),
+            genres=["Crime"],
+        )
+        Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
+
+    def add_a_series(self):
+        show = TvShow.objects.create(
+            tmdb_id=1,
+            title="Severance",
+            tmdb_poster_path="/s.jpg",
+            first_air_date=date(2022, 2, 18),
+            genres=["Mystery"],
+        )
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
+
+    def read(self, query=""):
+        request = RequestFactory().get(f"/?{query}")
+        request.user = self.user
+        return read_shelf(request, WATCHED, watched_cards(self.user))
+
+    def page(self, query=""):
+        return self.client.get(
+            reverse("actor", args=["alice"]) + f"?tab=watched&{query}"
+        ).content.decode()
+
+    def test_a_kind_leaves_only_that_kind(self):
+        self.add_a_series()
+
+        for kind, title in (("movie", "Zodiac"), ("tv", "Severance")):
+            with self.subTest(kind=kind):
+                cards, how = self.read(f"kind={kind}")
+
+                self.assertEqual(_titles(cards), [title])
+                self.assertEqual(how["kind"], kind)
+                self.assertTrue(how["narrowed"])
+
+    def test_the_decades_and_genres_offered_are_those_of_the_kind_kept(self):
+        self.add_a_series()
+
+        _cards, how = self.read("kind=movie")
+
+        self.assertEqual(how["decades"], [2000])
+        self.assertEqual(how["genres"], ["Crime"])
+
+    def test_a_shelf_still_counts_both_kinds_when_kept_to_one(self):
+        self.add_a_series()
+
+        _cards, how = self.read("kind=tv")
+
+        self.assertEqual(how["holds"], 2)
+
+    def test_a_kind_nobody_minted_is_answered_with_the_shelf(self):
+        self.add_a_series()
+
+        cards, how = self.read("kind=podcast")
+
+        self.assertEqual(len(cards), 2)
+        self.assertEqual(how["kind"], "")
+        self.assertFalse(how["narrowed"])
+
+    def test_a_shelf_of_one_kind_is_not_kept_to_the_other(self):
+        cards, how = self.read("kind=tv")
+
+        self.assertEqual(_titles(cards), ["Zodiac"])
+        self.assertFalse(how["mixed"])
+        self.assertFalse(how["narrowed"])
+
+    def test_the_controls_offer_the_kinds_only_to_a_shelf_holding_both(self):
+        self.assertNotIn('name="kind"', self.page())
+
+        self.add_a_series()
+        body = self.page("kind=tv")
+
+        self.assertIn('name="kind"', body)
+        self.assertRegex(body, r'value="tv" id="shelf-kind-tv"\s+autocomplete="off" checked')

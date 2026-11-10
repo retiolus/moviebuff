@@ -19,21 +19,24 @@ from movies.models import Movie
     ROOT_URLCONF="moviebuff.urls",
 )
 class SubscribedTimelineHTMLTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
 
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
             overview="Test",
             release_date="2020-01-01",
             tmdb_poster_path="https://img.example/movie.jpg",
         )
+
+    def setUp(self):
 
         self._create_local_actor("bob", followed=True, content="hello from bob")
         self._create_local_actor("eve", followed=False, content="hello from eve")
@@ -100,7 +103,7 @@ class SubscribedTimelineHTMLTests(TestCase):
             )
 
     def test_subscribed_timeline_html(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.get("/subscribed")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "hello from bob")
@@ -136,7 +139,7 @@ class SubscribedTimelineHTMLTests(TestCase):
             remote_actor_id=remote_actor.id,
             state=FediFollowing.ACCEPTED,
         )
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.get("/subscribed")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Rated 4.0 out of 5")
@@ -162,11 +165,11 @@ class NoIdentityTests(TestCase):
         self.assertIsNone(getattr(self.user, "fediactor", None))
 
     def test_the_feed_opens_and_says_it_is_empty(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.get(reverse("subscribed_timeline"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "have not posted anything")
 
     def test_the_page_that_opens_the_app_is_the_one_that_opens(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         self.assertRedirects(self.client.get(reverse("home")), reverse("subscribed_timeline"))

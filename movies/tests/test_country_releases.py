@@ -3,7 +3,7 @@
 import datetime
 from unittest.mock import Mock, patch
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from moviebuff.countries import forget_served_countries
 from movies.models import Movie, MovieRelease
@@ -68,7 +68,7 @@ def a_connector(payload=None):
     return connector
 
 
-class ReadingTheReleaseListTests(TestCase):
+class ReadingTheReleaseListTests(SimpleTestCase):
     def test_only_the_countries_asked_for_come_back(self):
         found = country_releases(PAYLOAD["release_dates"], {"FR"})
 

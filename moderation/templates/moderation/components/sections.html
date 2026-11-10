@@ -1,0 +1,16 @@
+{% load i18n %}
+{% comment %}The heading and the strip of tabs every page of the area opens with.
+Takes `sections` (moderation.sections.sections_for). Links, not a widget: each
+tab is a page with its own address, opened in place by js/touch_navigation.js
+the way every other strip on the site is.{% endcomment %}
+<h1 class="h4 mb-3" id="tab-heading">{% translate "Moderation" %}</h1>
+<ul class="nav app-tabs mb-4" id="tab-strip" aria-label="{% translate 'Moderation' %}">
+    {% for section in sections %}
+    <li class="nav-item">
+        <a class="nav-link{% if section.current %} active{% endif %}" href="{{ section.url }}"
+           {% if section.current %}aria-current="page"{% endif %}>
+            <i class="bi {{ section.icon }} me-1" aria-hidden="true"></i>{{ section.label }}
+        </a>
+    </li>
+    {% endfor %}
+</ul>

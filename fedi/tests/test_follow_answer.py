@@ -16,16 +16,17 @@ from fedi.tests.fakes import A_SIGNATURE, actor_response, resolving_publicly
     ROOT_URLCONF="moviebuff.urls",
 )
 class FollowAnswerTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor_id = self.user.fediactor.actor_id
-        self.remote_actor = "https://remote.example/users/bob"
+        cls.actor_id = cls.user.fediactor.actor_id
+        cls.remote_actor = "https://remote.example/users/bob"
 
     def answer_to(self, follow, of_type="Accept"):
         """Run a Follow through the inbox and return the answer it produced."""

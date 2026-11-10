@@ -113,13 +113,20 @@ class ServiceWorkerTests(SimpleTestCase):
 
     def test_worker_never_caches_private_pages(self):
         config = self._config()
-        for path in ("/admin/", reverse("login"), reverse("logout"), reverse("settings")):
+        for path in (
+            "/admin/",
+            reverse("login"),
+            reverse("logout"),
+            reverse("settings"),
+            reverse("moderation_home"),
+        ):
             self.assertIn(path, config["neverCache"])
 
     def test_worker_drops_cached_pages_when_the_session_changes(self):
         config = self._config()
         self.assertIn(reverse("login"), config["sessionBoundary"])
         self.assertIn(reverse("logout"), config["sessionBoundary"])
+        self.assertIn(reverse("login_verify"), config["sessionBoundary"])
 
     def test_worker_keeps_pages_across_releases(self):
         config = self._config()
@@ -139,7 +146,7 @@ class OfflinePageTests(SimpleTestCase):
         response = self.client.get(reverse("offline"))
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
-        self.assertIn("<style>", body)
+        self.assertIn("<style nonce=", body)
         # It must not depend on the shell it replaces.
         self.assertNotIn("bootstrap.min.css", body)
 

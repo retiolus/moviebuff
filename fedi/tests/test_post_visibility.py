@@ -103,12 +103,15 @@ def follow(reader, author):
 class AnEntryKeptToAFewTests(TestCase):
     """Alice logs films; Dave follows her; Carol does not."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.dave = a_member("dave")
+        cls.carol = a_member("carol")
+        follow(cls.dave, cls.alice)
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
+
     def setUp(self):
-        self.alice = a_member("alice")
-        self.dave = a_member("dave")
-        self.carol = a_member("carol")
-        follow(self.dave, self.alice)
-        self.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
         delivery = patch("fedi.tasks.deliver_activity.delay")
         delivery.start()
         self.addCleanup(delivery.stop)
@@ -345,14 +348,15 @@ class AnEntryKeptToAFewTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AnAnswerReachesNoWiderTests(TestCase):
-    def setUp(self):
-        self.dave = a_member("dave")
+    @classmethod
+    def setUpTestData(cls):
+        cls.dave = a_member("dave")
 
         FediRemoteActor.objects.create(id=BOB, username="bob", host="peer.example")
         FediFollowing.objects.create(
-            actor=self.dave.fediactor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
+            actor=cls.dave.fediactor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )
-        self.post = FediRemoteActivity.objects.create(
+        cls.post = FediRemoteActivity.objects.create(
             remote_actor_id=BOB,
             ap_id=f"{BOB}/act/1",
             type="Create",
@@ -369,6 +373,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
                 },
             },
         )
+
+    def setUp(self):
         sending = patch("fedi.tasks.send_to_actor.delay")
         self.sent = sending.start()
         self.addCleanup(sending.stop)

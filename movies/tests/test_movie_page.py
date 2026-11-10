@@ -4,7 +4,7 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.template.defaultfilters import floatformat
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -19,8 +19,9 @@ from movies.tests.test_logging import complete_movie
 
 
 class MemberRatingTests(TestCase):
-    def setUp(self):
-        self.movie = complete_movie()
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
 
     def rate(self, username, rating):
         user = User.objects.create_user(username, password="pass-for-tests")
@@ -43,10 +44,11 @@ class MemberRatingTests(TestCase):
 
 
 class MovieReviewsTests(TestCase):
-    def setUp(self):
-        self.movie = complete_movie()
-        self.author = User.objects.create_user("author", password="pass-for-tests")
-        self.reader = User.objects.create_user("reader", password="pass-for-tests")
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.author = User.objects.create_user("author", password="pass-for-tests")
+        cls.reader = User.objects.create_user("reader", password="pass-for-tests")
 
     def test_a_log_without_a_review_is_not_a_review(self):
         Watched.objects.create(
@@ -68,10 +70,11 @@ class MovieReviewsTests(TestCase):
 
 
 class MoviePageTests(TestCase):
-    def setUp(self):
-        self.movie = complete_movie()
-        self.user = User.objects.create_user("viewer", password="pass-for-tests")
-        self.url = reverse("movie_details", args=[self.movie.id])
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+        cls.url = reverse("movie_details", args=[cls.movie.id])
 
     def test_a_visitor_is_invited_to_log_in_rather_than_to_log(self):
         response = self.client.get(self.url)
@@ -182,6 +185,20 @@ class MoviePageTests(TestCase):
         self.assertNotContains(response, reverse("edit_watched", args=[entry.id]))
         self.assertNotContains(response, reverse("remove_watched", args=[entry.id]))
 
+    def test_another_member_s_review_offers_to_report_it(self):
+        other = User.objects.create_user("other", password="pass-for-tests")
+        ensure_activitypub_identity(other)
+        entry = Watched.objects.create(
+            user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs."
+        )
+        entry.refresh_from_db()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertTrue(entry.ap_object_id)
+        self.assertContains(response, f"{reverse('report_account')}?post=")
+
     def test_a_peer_s_review_is_kept_apart_from_the_members(self):
         # Two kinds of row read as one kind here and as two on a series' page.
         # A review written elsewhere carries a handle, is answerable elsewhere and
@@ -252,12 +269,15 @@ class MoviePageTests(TestCase):
 
 
 class MovieDetailsWatchedTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="user", password="pass")
+        ensure_activitypub_identity(cls.user, expose=True)
+        cls.actor = cls.user.fediactor
+        cls.movie = complete_movie(tmdb_id=1, title="Test Movie", runtime="0")
+
     def setUp(self):
-        self.user = User.objects.create_user(username="user", password="pass")
-        ensure_activitypub_identity(self.user, expose=True)
-        self.actor = self.user.fediactor
-        self.movie = complete_movie(tmdb_id=1, title="Test Movie", runtime="0")
-        self.client.login(username="user", password="pass")
+        self.client.force_login(self.user)
 
     def card(self):
         body = self.client.get(reverse("movie_details", args=[self.movie.id])).content.decode()
@@ -346,10 +366,11 @@ class MovieDetailsWatchedTests(TestCase):
 class MovieHistoryTests(TestCase):
     """What the reader did to a movie, in the order they did it."""
 
-    def setUp(self):
-        self.movie = complete_movie()
-        self.user = User.objects.create_user("keeper", password="pass-for-tests")
-        self.url = reverse("movie_details", args=[self.movie.id])
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("keeper", password="pass-for-tests")
+        cls.url = reverse("movie_details", args=[cls.movie.id])
 
     def _watch(self, days_ago, **kwargs):
         return Watched.objects.create(
@@ -416,7 +437,7 @@ class MovieHistoryTests(TestCase):
         self.assertNotContains(self.client.get(self.url), "History")
 
 
-class StarsTests(TestCase):
+class StarsTests(SimpleTestCase):
     def test_no_rating_draws_no_star(self):
         self.assertEqual(stars(None)["icons"], [])
 
@@ -447,11 +468,14 @@ class StarsTests(TestCase):
 class TheBlockOfAccountsYouFollowTests(TestCase):
     """What the film's page says about the people the reader follows."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.url = reverse("movie_details", args=[cls.movie.id])
+
     def setUp(self):
-        self.movie = complete_movie()
-        self.url = reverse("movie_details", args=[self.movie.id])
         self.reader = self._member("alice")
-        self.client.login(username="alice", password="pass-for-tests")
+        self.client.force_login(self.reader)
 
     def _member(self, username):
         user = User.objects.create_user(username, password="pass-for-tests")
@@ -569,10 +593,11 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 class ReviewsArriveAScreenfulAtATimeTests(TestCase):
     """The film's page held every review ever written about it."""
 
-    def setUp(self):
-        self.movie = complete_movie()
-        self.url = reverse("movie_details", args=[self.movie.id])
-        self.rest = reverse("movie_reviews", args=[self.movie.id])
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.url = reverse("movie_details", args=[cls.movie.id])
+        cls.rest = reverse("movie_reviews", args=[cls.movie.id])
 
     def _reviews(self, count):
         for n in range(count):

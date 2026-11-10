@@ -26,17 +26,20 @@ from tv.services import (
 
 
 class TrackingCardTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(
             tmdb_id=1, title="Show", first_air_date=timezone.localdate()
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
         for number in (1, 2, 3):
             TvEpisode.objects.create(
-                season=self.season, episode_number=number, air_date=timezone.localdate()
+                season=cls.season, episode_number=number, air_date=timezone.localdate()
             )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def card(self):
         return self.client.get(self.show.get_absolute_url()).content.decode()
@@ -112,13 +115,16 @@ class TrackingCardTests(TestCase):
 class RetractionTests(TestCase):
     """What a shelf asks before it lets go of something that was published."""
 
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(
             tmdb_id=1, title="Show", first_air_date=timezone.localdate()
         )
-        TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def age_out(self, entry, note="https://example.com/notes/1"):
         """Make a row old enough, and published enough, to be worth asking about."""
@@ -194,19 +200,22 @@ class CountedStandingTests(TestCase):
     offering a press that could not move anything, however often it was pressed.
     """
 
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(
             tmdb_id=1, title="Show", first_air_date=timezone.localdate()
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
             TvEpisode.objects.create(
-                season=self.season, episode_number=number, air_date=timezone.localdate()
+                season=cls.season, episode_number=number, air_date=timezone.localdate()
             )
             for number in (1, 2, 3)
         ]
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def card(self):
         return self.client.get(self.show.get_absolute_url()).content.decode()

@@ -36,6 +36,8 @@ class ShelfViewSwitchTests(TestCase):
     def test_the_activity_view_offers_the_way_back_to_the_posters(self):
         body = self.page("tab=watched&view=activity")
 
+        # The tab strip links to the shelf too, so the switch itself is looked for.
+        self.assertIn("shelf-bar-views", body)
         self.assertIn('href="?tab=watched"', body)
 
     def test_the_activity_view_leaves_out_the_orderings_that_do_not_apply(self):
@@ -53,9 +55,12 @@ class ShelfViewSwitchTests(TestCase):
 class ShelfActivityTests(TestCase):
     """The entries shown are the ones that put something on the shelf being read."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
         self.note("watched a film", "watched")
         self.note("wished for a film", "watchlist")
 

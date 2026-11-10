@@ -25,12 +25,13 @@ PEER = "https://remote.example/users/bob"
     ROOT_URLCONF="moviebuff.urls",
 )
 class ResendWithdrawalsTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.follower = FediFollower.objects.create(
-            actor=self.actor,
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.follower = FediFollower.objects.create(
+            actor=cls.actor,
             remote_actor_id=PEER,
             inbox=f"{PEER}/inbox",
             state=FediFollower.ACCEPTED,

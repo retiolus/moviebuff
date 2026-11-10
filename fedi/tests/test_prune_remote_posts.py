@@ -34,18 +34,19 @@ STRANGER = "https://third.example/users/carol"
 
 
 class PruneTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         user = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = user.fediactor
-        self.friend = FediRemoteActor.objects.create(id=FRIEND, username="bob", host="peer.example")
-        self.stranger = FediRemoteActor.objects.create(
+        cls.actor = user.fediactor
+        cls.friend = FediRemoteActor.objects.create(id=FRIEND, username="bob", host="peer.example")
+        cls.stranger = FediRemoteActor.objects.create(
             id=STRANGER, username="carol", host="third.example"
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=FRIEND, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=FRIEND, state=FediFollowing.ACCEPTED
         )
 
     def post(self, author, *, in_reply_to=None, days_ago=200, slash=""):
@@ -109,6 +110,25 @@ class PruneTests(TestCase):
         note_id = self.post(self.friend)
 
         self.assertNotIn(note_id, orphans())
+
+    def test_a_strangers_row_naming_a_followed_post_does_not_take_it_down(self):
+        note_id = f"https://peer.example/notes/{uuid.uuid4()}"
+        for author, act in ((self.stranger, "third.example"), (self.friend, "peer.example")):
+            FediRemoteActivity.objects.create(
+                remote_actor=author,
+                ap_id=f"https://{act}/act/{uuid.uuid4()}",
+                type="Create",
+                payload={"type": "Create", "object": {"id": note_id, "type": "Note"}},
+            )
+        FediRemoteReview.objects.create(
+            ap_id=note_id, remote_actor=self.friend, movie=complete_movie()
+        )
+        FediRemoteActivity.objects.update(created_at=timezone.now() - timedelta(days=200))
+
+        prune(orphans())
+
+        self.assertTrue(FediRemoteActivity.objects.filter(remote_actor=self.friend).exists())
+        self.assertTrue(FediRemoteReview.objects.exists())
 
     def test_a_post_by_somebody_we_asked_to_follow_stays(self):
         FediFollowing.objects.create(

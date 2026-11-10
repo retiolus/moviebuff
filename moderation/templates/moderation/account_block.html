@@ -1,0 +1,29 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% block page_title %}{% blocktranslate %}Keep {{ handle }} away{% endblocktranslate %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_accounts' as accounts_url %}{% translate "Accounts" as accounts_label %}
+{% translate "Limit or suspend" as here %}
+{% crumbs home_url home_label accounts_url accounts_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-10 col-lg-8">
+<h1 class="h4 mb-3 text-break">{% blocktranslate %}Keep {{ handle }} away{% endblocktranslate %}</h1>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+  {% include 'moderation/components/choices.html' with field=form.severity %}
+  {% include 'moderation/components/field.html' with field=form.reason %}
+  <button class="btn btn-danger" type="submit">{% translate "Save" %}</button>
+  <a class="btn btn-link" href="{% url 'moderation_remote_account' %}?id={{ account.address|urlencode }}">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

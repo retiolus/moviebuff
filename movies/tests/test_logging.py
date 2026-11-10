@@ -33,10 +33,13 @@ def complete_movie(**overrides):
 
 
 class LogMovieTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+        cls.url = reverse("add_to_watched", args=[cls.movie.id])
+
     def setUp(self):
-        self.movie = complete_movie()
-        self.user = User.objects.create_user("viewer", password="pass-for-tests")
-        self.url = reverse("add_to_watched", args=[self.movie.id])
         self.client.force_login(self.user)
 
     def payload(self, **overrides):
@@ -121,17 +124,20 @@ class LogMovieTests(TestCase):
 
 
 class EditViewingTests(TestCase):
-    def setUp(self):
-        self.movie = complete_movie()
-        self.user = User.objects.create_user("viewer", password="pass-for-tests")
-        self.entry = Watched.objects.create(
-            user=self.user,
-            movie=self.movie,
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+        cls.entry = Watched.objects.create(
+            user=cls.user,
+            movie=cls.movie,
             watched_date=timezone.now(),
             rating=4.0,
             review="Worth a second look.",
         )
-        self.url = reverse("edit_watched", args=[self.entry.id])
+        cls.url = reverse("edit_watched", args=[cls.entry.id])
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def payload(self, **overrides):
@@ -165,15 +171,18 @@ class EditViewingTests(TestCase):
 class LoggedDateTests(TestCase):
     """The date box must round-trip a log without moving it."""
 
-    def setUp(self):
-        self.movie = complete_movie()
-        self.user = User.objects.create_user("viewer", password="pass-for-tests")
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
         # 22:30 UTC is half past midnight the next day in Paris.
-        self.watched_at = datetime.datetime(2026, 8, 10, 22, 30, tzinfo=datetime.UTC)
-        self.entry = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=self.watched_at
+        cls.watched_at = datetime.datetime(2026, 8, 10, 22, 30, tzinfo=datetime.UTC)
+        cls.entry = Watched.objects.create(
+            user=cls.user, movie=cls.movie, watched_date=cls.watched_at
         )
-        self.url = reverse("edit_watched", args=[self.entry.id])
+        cls.url = reverse("edit_watched", args=[cls.entry.id])
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def rendered_date(self, **extra):
@@ -199,13 +208,14 @@ class LoggedDateTests(TestCase):
 
 
 class RemoveViewingTests(TestCase):
-    def setUp(self):
-        self.movie = complete_movie()
-        self.user = User.objects.create_user("viewer", password="pass-for-tests")
-        self.entry = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+        cls.entry = Watched.objects.create(
+            user=cls.user, movie=cls.movie, watched_date=timezone.now()
         )
-        self.url = reverse("remove_watched", args=[self.entry.id])
+        cls.url = reverse("remove_watched", args=[cls.entry.id])
 
     def test_removing_a_viewing_needs_a_post(self):
         self.client.force_login(self.user)

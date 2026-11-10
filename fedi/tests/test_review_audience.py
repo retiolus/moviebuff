@@ -17,12 +17,13 @@ BOB = "https://peer.example/users/bob"
 
 
 class ReviewAudienceTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="peer.example", is_moviebuff=True
         )
-        self.movie = Movie.objects.create(tmdb_id=1, title="Gladiator", overview="")
-        self.counter = 0
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Gladiator", overview="")
+        cls.counter = 0
 
     def review(self, *, to, rating=4.0, text="Loved it"):
         self.counter += 1

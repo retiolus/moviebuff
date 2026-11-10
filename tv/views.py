@@ -12,8 +12,9 @@ catalogue search at :mod:`moviebuff.search`, shared with the movies.
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -27,6 +28,7 @@ from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.utils_actor import actor_of
+from fedi.utils_remote import peer_link, remote_profile_url
 from fedi.views import acting_actor
 from moviebuff.facts import show_facts
 from moviebuff.pagination import (
@@ -67,6 +69,7 @@ from .selectors import (
 from .services import (
     asks_before_retracting,
     carry_completion_up,
+    carry_the_sweep,
     clear_progress,
     clear_watchlist,
     ensure_season,
@@ -154,6 +157,10 @@ def tv_show(request, show_id):
     # refresh, so its request never sets off a TMDB call.
     if _wants_ap(request):
         return _ap_document(show, "show")
+    # A HEAD only asks whether the address stands (NeoDB sends one before reading a
+    # title it was handed): answered from the row, never with a TMDB refresh.
+    if request.method == "HEAD":
+        return HttpResponse()
     if show.tmdb_id:
         show = ensure_show(show.tmdb_id) or show
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
@@ -602,12 +609,15 @@ def tv_unmark_watched(request, level, subject_id):
         )
     forget = bool(request.POST.get("forget"))
     unmark_watched(request.user, subject, forget=forget)
-    messages.success(
-        request,
-        _("Taken off, and the post deleted.")
-        if forget
-        else _("Taken off. Your post stays where it was published."),
-    )
+    if forget:
+        said = _("Taken off, and the post deleted.")
+    elif asks_about_the_post:
+        said = _("Taken off. Your post stays where it was published.")
+    else:
+        # A slip takes its post down, and a tick in an evening's run has no post of
+        # its own to promise anything about.
+        said = _("Taken off.")
+    messages.success(request, said)
     return _back_from(request, subject)
 
 
@@ -778,9 +788,15 @@ def _episode_label(episode):
 def _log_viewing(request, subject, entry):
     """Create or correct one log entry through the log form."""
     if request.method == "POST":
+        # Read before the form binds: validating it writes the new day onto the row.
+        was = entry.watched_date if entry is not None and entry.pk else None
         form = TvWatchForm(request.POST, instance=entry)
         if form.is_valid():
-            form.save()
+            # One write: a season moved without the episodes it carries is the
+            # correction undone by the next tick.
+            with transaction.atomic():
+                form.save()
+                carry_the_sweep(request.user, form.instance, was)
             if speaks_on_its_own(entry):
                 # Saying something about one episode, or to somebody else, takes
                 # it out of the run it was ticked in, so it can carry a note of
@@ -1091,10 +1107,11 @@ def _remote_reviews(request, subject, circle):
     for review in reviews:
         actor = review.remote_actor
         host, username = actor.host, actor.username
-        if host and username:
-            profile_url = reverse("remote_profile", args=[host, username])
-        else:
-            profile_url = actor.profile_url or actor.id
+        profile_url = (
+            (remote_profile_url(host, username) if host and username else "")
+            or peer_link(actor.profile_url)
+            or peer_link(actor.id)
+        )
         rows.append(
             {
                 # The IRI as well as the handle: a page that leads with the
@@ -1103,9 +1120,9 @@ def _remote_reviews(request, subject, circle):
                 "actor_id": actor.id,
                 "display_name": actor.display_name or username,
                 "handle": f"@{username}@{host}" if host else f"@{username}",
-                "avatar_url": actor.avatar_url,
+                "avatar_url": peer_link(actor.avatar_url),
                 "profile_url": profile_url,
-                "origin_url": review.url or review.ap_id,
+                "origin_url": peer_link(review.url) or peer_link(review.ap_id),
                 "rating": review.rating,
                 "review": review.review,
                 "date": review.published,

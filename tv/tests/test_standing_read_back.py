@@ -32,17 +32,18 @@ step = import_module("tv.migrations.0022_read_the_series_standing_back")
 
 
 class TheStandingIsReadOffOneActivityTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
         )
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.entry = FediRemoteTvReview.objects.create(
-            ap_id=NOTE_ID, remote_actor=self.peer, episode=self.episode, watch_state="complete"
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        cls.entry = FediRemoteTvReview.objects.create(
+            ap_id=NOTE_ID, remote_actor=cls.peer, episode=cls.episode, watch_state="complete"
         )
-        self.counter = 0
+        cls.counter = 0
 
     def activity(self, stands=None, *, type="Create"):
         """Store one more activity carrying the same note, newest last."""

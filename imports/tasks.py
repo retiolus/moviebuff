@@ -20,6 +20,7 @@ from django.utils.translation import gettext_lazy as _
 
 from imports import services
 from imports.models import ImportJob
+from users.selectors_restrictions import is_held_back
 
 # One retry, well after the first attempt. What makes a scan fail is TMDB or the
 # correspondence table being unreachable, and neither is over in ten seconds.
@@ -50,6 +51,11 @@ def _run(task, job_id, step, batch, again):
     job = ImportJob.objects.filter(pk=job_id).first()
     if job is None:
         # The member deleted the import while it was queued, which is an answer.
+        return
+    if is_held_back(job.user_id):
+        # Writing the import is the member acting, which a frozen or suspended
+        # account may not. Left failed, not retried: lifted, the member starts again.
+        fail(job, _("Your account is held back by the moderators, so nothing more was imported."))
         return
     try:
         left = step(job, limit=batch)

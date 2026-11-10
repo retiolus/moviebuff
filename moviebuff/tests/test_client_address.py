@@ -8,14 +8,14 @@ is a statement about one of those two sentences.
 import ast
 from pathlib import Path
 
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from moviebuff.throttle import client_address
 
 LOOPBACK = ["127.0.0.1", "::1"]
 
 
-class ClientAddressTests(TestCase):
+class ClientAddressTests(SimpleTestCase):
     """What :func:`moviebuff.throttle.client_address` answers, and from what."""
 
     def setUp(self):
@@ -154,7 +154,7 @@ class ClientAddressTests(TestCase):
         self.assertEqual(self.asking(remote="", forwarded="203.0.113.7"), "")
 
 
-class NobodyReadsTheSocketDirectlyTests(TestCase):
+class NobodyReadsTheSocketDirectlyTests(SimpleTestCase):
     """The six sites go through the helper, and no seventh one grows back.
 
     Read off the source rather than by importing: the point is that the spelling

@@ -15,9 +15,10 @@ from imports.models import ImportJob
 
 
 class QueueTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.job = ImportJob.objects.create(user=self.user, source="letterboxd", total=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.job = ImportJob.objects.create(user=cls.user, source="letterboxd", total=1)
 
     def test_a_queued_job_is_left_alone(self):
         with patch.object(tasks.scan_import, "delay") as delay:

@@ -54,6 +54,10 @@
 .notif-line-follow .notif-mark,
 .notif-line-request .notif-mark,
 .notif-line-accept .notif-mark { color: var(--mb-accent); }
+.notif-line-decision .notif-mark,
+.notif-line-outcome .notif-mark,
+.notif-line-appeal .notif-mark,
+.notif-line-export .notif-mark { color: var(--mb-accent); }
 
 .notif-what {
     /* A flex child sizes to its content, so a long name would push the moment

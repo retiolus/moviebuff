@@ -46,8 +46,11 @@ def a_connector(show=None, season=None):
 
 
 class RefreshSeasonEpisodesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+
     def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
         # Already read with its translations and credits, so a page would call
         # it current.
         self.season = TvSeason.objects.create(

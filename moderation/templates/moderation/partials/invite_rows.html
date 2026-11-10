@@ -1,0 +1,27 @@
+{% load i18n %}
+{% for invite in rows %}
+<li class="py-2 border-bottom" id="invite-{{ invite.pk }}">
+  {% with usable=invite.usable %}
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% if usable %}
+    <label class="visually-hidden" for="invite-link-{{ invite.pk }}">{% translate "Invitation link" %}</label>
+    <input class="form-control form-control-sm w-auto flex-grow-1" id="invite-link-{{ invite.pk }}" value="{{ invite.link }}" readonly>
+    {% else %}
+    <span class="badge text-bg-secondary">{% if invite.revoked_at %}{% translate "Withdrawn" %}{% elif invite.max_uses and invite.uses >= invite.max_uses %}{% translate "Used up" %}{% else %}{% translate "Expired" %}{% endif %}</span>
+    {% endif %}
+    {% if usable and invite.may_withdraw %}
+    <form method="post" action="{% url 'moderation_invite_withdraw' invite.pk %}">
+      {% csrf_token %}
+      <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Withdraw" %}</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="small text-secondary mb-0 mt-1">
+    {% blocktranslate trimmed with by=invite.created_by_label|default:_("somebody") when=invite.created_at|date:"DATETIME_FORMAT" %}Made by {{ by }}, {{ when }}{% endblocktranslate %}
+    · {% if invite.max_uses %}{% blocktranslate trimmed with used=invite.uses limit=invite.max_uses %}Used: {{ used }} / {{ limit }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with used=invite.uses %}Used: {{ used }}, no limit{% endblocktranslate %}{% endif %}
+    · {% if invite.expires_at %}{% blocktranslate trimmed with when=invite.expires_at|date:"DATETIME_FORMAT" %}until {{ when }}{% endblocktranslate %}{% else %}{% translate "never expires" %}{% endif %}
+  </p>
+  {% endwith %}
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

@@ -30,7 +30,7 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
         {% if prof.avatar_url %}
         <img src="{{ prof.avatar_url }}" alt="" class="rounded-circle app-avatar flex-shrink-0" width="48" height="48">
         {% else %}
-        <i class="bi bi-person-circle text-body-secondary flex-shrink-0" style="font-size:3rem;line-height:1" aria-hidden="true"></i>
+        <i class="bi bi-person-circle text-body-secondary flex-shrink-0 app-avatar-blank-md" aria-hidden="true"></i>
         {% endif %}
         <div class="min-w-0">
             <a class="link-body-emphasis fw-semibold" href="{{ prof.url }}">{{ prof.display_name }}</a>

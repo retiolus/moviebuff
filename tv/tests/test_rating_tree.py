@@ -27,9 +27,12 @@ EARLIER = NOW - timedelta(days=30)
 
 
 class TreeShapeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
         self.short = self._season(1, 1)
         self.long = self._season(2, 9)
 
@@ -101,14 +104,15 @@ class TreeShapeTests(TestCase):
 class OneGraderOneVoteTests(TestCase):
     """Somebody who graded forty episodes counts once, not forty times."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.a = User.objects.create_user("a", password="pwd")
-        self.b = User.objects.create_user("b", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=2, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in range(1, 5)
+        cls.a = User.objects.create_user("a", password="pwd")
+        cls.b = User.objects.create_user("b", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=2, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in range(1, 5)
         ]
 
     def watch(self, user, subject, rating, when=NOW):
@@ -134,15 +138,16 @@ class OneGraderOneVoteTests(TestCase):
 class PeersAreFoldedTheSameWayTests(TestCase):
     """The Fediverse line is the same statistic taken of another population."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=3, title="Show")
-        self.short = TvSeason.objects.create(show=self.show, season_number=1)
-        self.long = TvSeason.objects.create(show=self.show, season_number=2)
-        self.one = TvEpisode.objects.create(season=self.short, episode_number=1)
-        self.many = [
-            TvEpisode.objects.create(season=self.long, episode_number=n) for n in range(1, 10)
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=3, title="Show")
+        cls.short = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.long = TvSeason.objects.create(show=cls.show, season_number=2)
+        cls.one = TvEpisode.objects.create(season=cls.short, episode_number=1)
+        cls.many = [
+            TvEpisode.objects.create(season=cls.long, episode_number=n) for n in range(1, 10)
         ]
-        self.actor = FediRemoteActor.objects.create(
+        cls.actor = FediRemoteActor.objects.create(
             id="https://eggplant.place/users/jonas", username="jonas", host="eggplant.place"
         )
 
@@ -176,14 +181,15 @@ class PeersAreFoldedTheSameWayTests(TestCase):
 class ShelfGridReadsTheSameTreeTests(TestCase):
     """A shelf card and a series page must not disagree about the same grade."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=4, title="Show")
-        self.short = TvSeason.objects.create(show=self.show, season_number=1)
-        self.long = TvSeason.objects.create(show=self.show, season_number=2)
-        TvEpisode.objects.create(season=self.short, episode_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=4, title="Show")
+        cls.short = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.long = TvSeason.objects.create(show=cls.show, season_number=2)
+        TvEpisode.objects.create(season=cls.short, episode_number=1)
         for n in range(1, 10):
-            TvEpisode.objects.create(season=self.long, episode_number=n)
+            TvEpisode.objects.create(season=cls.long, episode_number=n)
 
     def test_the_card_and_the_page_agree(self):
         TvWatch.objects.create(
@@ -212,13 +218,14 @@ class YourRatingIsTheSameFoldTests(TestCase):
     beside it, both said 4.0.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=7, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=7, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
         for n in (1, 2, 3):
-            episode = TvEpisode.objects.create(season=self.season, episode_number=n)
-            TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW, rating=4.0)
+            episode = TvEpisode.objects.create(season=cls.season, episode_number=n)
+            TvWatch.objects.create(user=cls.user, episode=episode, watched_date=NOW, rating=4.0)
 
     def test_the_card_the_shelf_and_the_panel_agree(self):
         from tv.selectors import own_rating
@@ -248,11 +255,12 @@ class APeersCardAndPageAgreeTests(TestCase):
     of its episodes 5 had a card reading 5 next to a page reading 2.
     """
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=8, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=8, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        cls.actor = FediRemoteActor.objects.create(
             id="https://eggplant.place/users/jonas", username="jonas", host="eggplant.place"
         )
 

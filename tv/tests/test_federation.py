@@ -68,15 +68,16 @@ class StandingVerbTests(SimpleTestCase):
     TIME_ZONE="Europe/Paris",
 )
 class TvEntryFederationTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(
             tmdb_id=1396, title="Breaking Bad", tmdb_poster_path="/bb.jpg"
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.e1 = TvEpisode.objects.create(season=self.season, episode_number=1, name="Pilot")
-        self.e2 = TvEpisode.objects.create(
-            season=self.season, episode_number=2, name="Cat's in the Bag..."
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.e1 = TvEpisode.objects.create(season=cls.season, episode_number=1, name="Pilot")
+        cls.e2 = TvEpisode.objects.create(
+            season=cls.season, episode_number=2, name="Cat's in the Bag..."
         )
 
     def activities(self):
@@ -350,9 +351,10 @@ class TvEntryFederationTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TvFanoutGateTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("bob", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("bob", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
 
     def test_fanout_runs_when_the_switch_is_on(self):
         with (
@@ -384,9 +386,10 @@ class TvFanoutGateTests(TestCase):
 class TvCardRenderingTests(TestCase):
     """A TV entry is drawn as its own card, not left to print its raw sentence."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(
             tmdb_id=1396, title="Breaking Bad", tmdb_poster_path="/bb.jpg"
         )
 
@@ -437,10 +440,11 @@ class TvApServingTests(TestCase):
 
     AP = "application/activity+json"
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
 
     def test_a_show_is_served_as_a_tvshow_and_sets_off_no_tmdb_call(self):
         with patch("tv.views.ensure_show") as ensure:
@@ -478,9 +482,10 @@ class TvApServingTests(TestCase):
 class TvRemoteIngestionTests(TestCase):
     """A peer's TV entry is filed under the local subject; a film's is left alone."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.actor = FediRemoteActor.objects.create(
             id="https://peer.example/actors/bob", username="bob", host="peer.example"
         )
 
@@ -569,8 +574,34 @@ class TvRemoteIngestionTests(TestCase):
 
     def test_a_delete_forgets_the_entry(self):
         upsert_remote_tv_review(self.actor, self._tv_note())
-        forget_remote_tv_review("https://peer.example/notes/1")
+        forget_remote_tv_review(self.actor.id, "https://peer.example/notes/1")
         self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_an_edit_from_the_author_spelled_with_a_slash_replaces_the_entry(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+        slashed = FediRemoteActor.objects.create(
+            id=f"{self.actor.id}/", username="bob", host="peer.example"
+        )
+
+        upsert_remote_tv_review(slashed, self._tv_note(review="Changed"))
+
+        self.assertEqual(FediRemoteTvReview.objects.get().review, "Changed")
+
+    def test_a_delete_spelling_its_author_with_a_slash_forgets_the_entry(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+
+        forget_remote_tv_review(f"{self.actor.id}/", "https://peer.example/notes/1")
+
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_a_delete_from_another_account_leaves_the_entry(self):
+        upsert_remote_tv_review(self.actor, self._tv_note())
+
+        forget_remote_tv_review(
+            "https://peer.example/actors/mallory", "https://peer.example/notes/1"
+        )
+
+        self.assertTrue(FediRemoteTvReview.objects.exists())
 
     def test_storing_a_remote_activity_files_its_tv_entry(self):
         payload = {
@@ -603,10 +634,11 @@ class TvRemoteIngestionTests(TestCase):
 class ShelfCollectionTests(TestCase):
     """The other half of an entry's federation: where somebody stands, in one fetch."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.other = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.other = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
 
     def shelf(self, name):
         response = self.client.get(
@@ -647,9 +679,10 @@ class ShelfCollectionTests(TestCase):
 class ShelfRemovalIngestionTests(TestCase):
     """What a peer's Remove does here: moves their standing, keeps their words."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.actor = FediRemoteActor.objects.create(
             id="https://peer.example/actors/bob", username="bob", host="peer.example"
         )
 
@@ -721,13 +754,16 @@ class AnEpisodeNoteSaysWhereTheSeriesStandsTests(TestCase):
     anything. Counted where the note is raised, all three say it.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.e1 = TvEpisode.objects.create(season=cls.season, episode_number=1, name="Pilot")
+        cls.e2 = TvEpisode.objects.create(season=cls.season, episode_number=2, name="Cat")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.e1 = TvEpisode.objects.create(season=self.season, episode_number=1, name="Pilot")
-        self.e2 = TvEpisode.objects.create(season=self.season, episode_number=2, name="Cat")
 
     def log(self, episode, **over):
         """Fill the log form on an episode, the way the page posts it."""

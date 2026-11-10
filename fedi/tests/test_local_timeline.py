@@ -13,13 +13,14 @@ from movies.models import Movie
     ROOT_URLCONF="moviebuff.urls",
 )
 class LocalTimelineTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
@@ -38,13 +39,13 @@ class LocalTimelineTests(TestCase):
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"https://example.com/activity/{uuid.uuid4()}",
             "type": "Create",
-            "actor": self.actor.actor_id,
+            "actor": cls.actor.actor_id,
             "object": obj,
         }
         FediActivity.objects.create(
-            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
+            actor=cls.actor, ap_id=payload["id"], type="Create", payload=payload
         )
-        self.note_id = note_id
+        cls.note_id = note_id
 
     def test_local_timeline_html(self):
         response = self.client.get("/local")

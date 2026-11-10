@@ -33,14 +33,15 @@ def gladiator():
     ROOT_URLCONF="moviebuff.urls",
 )
 class TagTimelineTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example"
         )
 

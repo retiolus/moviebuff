@@ -21,8 +21,9 @@ MONONOKE = AnimeMapping(kind=MOVIE, tmdb_id=128, ids={"mal": "164", "anidb": "7"
 
 
 class MovieBackfillTests(TestCase):
-    def setUp(self):
-        self.film = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.film = Movie.objects.create(
             tmdb_id=128, title="Princess Mononoke", overview="", tmdb_poster_path=""
         )
 
@@ -93,8 +94,9 @@ class MovieBackfillTests(TestCase):
 
 
 class SeriesBackfillTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=26209, title="Cowboy Bebop")
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=26209, title="Cowboy Bebop")
 
     def test_a_series_the_mapping_names_once_is_filed_against_the_series(self):
         apply_mappings([AnimeMapping(kind=TV, tmdb_id=26209, ids={"mal": "290"})])

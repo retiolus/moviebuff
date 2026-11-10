@@ -21,35 +21,38 @@ DAVE = "https://other.example/users/dave"
     ROOT_URLCONF="moviebuff.urls",
 )
 class ReplyAddressingTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(
             id=CAROL, username="carol", host="remote.example", display_name="Carol"
         )
         FediRemoteActor.objects.create(
             id=DAVE, username="dave", host="other.example", display_name="Dave"
         )
-        self.note_id = absolute_url("/notes/11111111-1111-1111-1111-111111111111")
+        cls.note_id = absolute_url("/notes/11111111-1111-1111-1111-111111111111")
         # A post of Carol's that reached this server, which is what a member
         # here would be answering.
-        self.thread = FediActivity.objects.create(
-            actor=self.actor,
+        cls.thread = FediActivity.objects.create(
+            actor=cls.actor,
             ap_id=absolute_url("/activities/22222222-2222-2222-2222-222222222222"),
             type="Create",
             payload={
                 "type": "Create",
                 "object": {
-                    "id": self.note_id,
+                    "id": cls.note_id,
                     "type": "Note",
                     "attributedTo": CAROL,
                     "content": "Watched Heat.",
                 },
             },
         )
+
+    def setUp(self):
         self.sent = patch("fedi.tasks.send_to_actor.delay").start()
         patch("fedi.tasks.deliver_activity.delay").start()
         self.addCleanup(patch.stopall)

@@ -22,7 +22,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
   {% if profile_user.userprofile.avatar_url %}
   <img class="rounded-circle app-avatar" src="{{ profile_user.userprofile.avatar_url }}" alt="" width="64" height="64">
   {% else %}
-  <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
+  <i class="bi bi-person-circle text-body-secondary app-avatar-blank-lg" aria-hidden="true"></i>
   {% endif %}
   <div class="me-auto min-w-0">
     {% comment %}The name a member chose leads, and the handle stays under it:
@@ -38,7 +38,12 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
     </p>
   </div>
   {% if is_owner %}
-    <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
+      {% comment %}Here as well as in the account menu, which opens only with
+      script: this is the way in for a moderator browsing without it.{% endcomment %}
+      {% if MODERATION %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_home' %}"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>{% translate "Moderation" %}</a>{% endif %}
+    </div>
   {% else %}
     {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
     {% include 'fedi/components/account_controls.html' %}
@@ -48,7 +53,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
 {% if profile_user.userprofile.summary or profile_user.userprofile.website %}
 <div class="mb-3">
   {% if profile_user.userprofile.summary %}
-  <p class="mb-1" style="white-space:pre-line">{{ profile_user.userprofile.summary }}</p>
+  <p class="mb-1 text-pre-line">{{ profile_user.userprofile.summary }}</p>
   {% endif %}
   {% if profile_user.userprofile.website %}
   {# rel=me is what lets the site at the other end vouch for this one. #}
@@ -116,16 +121,16 @@ page nobody is reading.{% endcomment %}
 <div class="cal-shape-month">
   <nav class="d-flex align-items-center gap-2 mb-3" aria-label="{% translate 'Which month' %}">
     <a class="btn btn-sm btn-outline-secondary" rel="prev"
-       href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}&amp;month={{ calendar.previous_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+       href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}&amp;month={{ calendar.previous_month|date:'Y-m' }}{{ calendar.carried }}">
       <i class="bi bi-chevron-left" aria-hidden="true"></i>
       <span class="visually-hidden">{% translate "The month before" %}</span>
     </a>
     <h2 class="h6 mb-0 me-auto">{{ calendar.month|date:"F Y"|capfirst }}</h2>
     {% if not calendar.on_this_month %}
-    <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">{% translate "Today" %}</a>
+    <a class="btn btn-sm btn-outline-secondary" href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}{{ calendar.carried }}">{% translate "Today" %}</a>
     {% endif %}
     <a class="btn btn-sm btn-outline-secondary" rel="next"
-       href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}&amp;month={{ calendar.next_month|date:'Y-m' }}{% for scope in calendar.scopes %}&amp;scope={{ scope }}{% endfor %}">
+       href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}&amp;month={{ calendar.next_month|date:'Y-m' }}{{ calendar.carried }}">
       <i class="bi bi-chevron-right" aria-hidden="true"></i>
       <span class="visually-hidden">{% translate "The month after" %}</span>
     </a>

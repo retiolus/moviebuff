@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import calendar as stdlib_calendar
 import datetime
+from urllib.parse import urlencode
 
 from django.urls import reverse
 from django.utils.formats import get_format
@@ -31,7 +32,7 @@ from fedi.services.tv import episode_code
 from moviebuff.countries import country_name
 from moviebuff.facts import flag
 from moviebuff.pagination import page_of
-from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
+from moviebuff.shelves import MOVIE, SERIES, WATCHED, WATCHING, WATCHLIST, asked_kind
 from movies.models import MovieRelease, Watchlist
 from movies.selectors import films_dated_in, releases_between, watched_movies
 from tv.selectors import (
@@ -118,7 +119,9 @@ def reading(request, today):
     view = AGENDA if asked_view == AGENDA else AUTO
     asked = set(request.GET.getlist("scope"))
     scopes = tuple(scope for scope in SCOPES if scope in asked)
+    kind = asked_kind(request)
     month = _asked_month(request.GET.get("month", ""), today)
+    carried = [("scope", scope) for scope in scopes] + ([("kind", kind)] if kind else [])
     return {
         "view": view,
         # Which shapes this reading draws. Both under AUTO, so a template asks
@@ -128,6 +131,11 @@ def reading(request, today):
         "scopes": scopes,
         "shows_watched": WATCHED in scopes,
         "shows_watchlist": WATCHLIST in scopes,
+        "kind": kind,
+        # What every link that walks or reshapes the calendar takes along, so
+        # that neither quietly changes what it covers. Appended to an address
+        # that already names the tab.
+        "carried": f"&{urlencode(carried)}" if carried else "",
         "today": today,
         "month": month,
         "previous_month": _shift_month(month, -1),
@@ -218,11 +226,12 @@ def entries(user, *, how, country):
     """Every release on ``user``'s shelves inside the window, in order.
 
     Ten queries whatever the shelves hold: the shelves themselves, then one
-    query for the films' dates and one for the episodes.
+    query for the films' dates and one for the episodes. Fewer when the reading
+    keeps one kind: the other kind's shelves are not read at all.
     """
     start, end = window(how)
-    films, film_shelf = _films(user, how)
-    shows, show_shelf = _shows(user, how)
+    films, film_shelf = _films(user, how) if how["kind"] != SERIES else ({}, {})
+    shows, show_shelf = _shows(user, how) if how["kind"] != MOVIE else ({}, {})
     found = _film_entries(films, film_shelf, how, country=country, start=start, end=end)
     found += _episode_entries(user, shows, show_shelf, start=start, end=end)
     found.sort(key=lambda entry: (entry["day"], entry["title"].casefold(), entry["release"]))
@@ -317,7 +326,7 @@ def _film_entry(movie, shelf, kind, day, *, country):
     return {
         "key": f"movie-{movie.id}-{kind}",
         "day": day,
-        "kind": "movie",
+        "kind": MOVIE,
         "release": kind,
         "icon": icon,
         "note": note,
@@ -378,7 +387,7 @@ def _episode_entry(show, shelf, day, *, key, detail, name):
     return {
         "key": key,
         "day": day,
-        "kind": "tv",
+        "kind": SERIES,
         "release": BROADCAST,
         "icon": icon,
         "note": note,

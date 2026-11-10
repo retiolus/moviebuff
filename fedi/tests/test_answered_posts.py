@@ -6,15 +6,24 @@ common one — following somebody is not following everybody they talk to — an
 is what sends a task off to fetch the one post the reference is about.
 """
 
+import time
 import uuid
 from unittest.mock import patch
+from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from fedi.answers import ANCESTORS_MAX, absorb_answered_note, answering, chase_answered_note
-from fedi.audience import AS_PUBLIC
+from fedi.answers import (
+    ANCESTORS_MAX,
+    CHASED_PER_SITE,
+    CHASED_S,
+    absorb_answered_note,
+    answering,
+    chase_answered_note,
+)
+from fedi.audience import AS_PUBLIC, UNLISTED
 from fedi.models import (
     FediActivity,
     FediFollowing,
@@ -22,7 +31,9 @@ from fedi.models import (
     FediRemoteActor,
     FediReply,
 )
+from fedi.services.host_budget import NAMED_BUDGET
 from fedi.services.remote_sync import record_remote_activity
+from fedi.tests.fakes import resolving_publicly, streamed_answer
 
 PEER = "https://peer.example/actors/bob"
 PEER_HOST = "peer.example"
@@ -44,15 +55,16 @@ def gladiator_tag():
     ROOT_URLCONF="moviebuff.urls",
 )
 class AnsweredPostTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         # Nobody follows themselves, and it is the reader's own answers this
         # feed has to be able to show.
         profile.feed_shows_own_posts = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
@@ -61,8 +73,10 @@ class AnsweredPostTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     # --- what the tests write -------------------------------------------------
@@ -150,7 +164,7 @@ class AnsweredPostTests(TestCase):
         """A peer's page passes a generator, and the second walk found it empty."""
         written = self.answer_note(self.own_answer(self.peer_post(tag=gladiator_tag())))
 
-        said = answering((note for note in [written]), reader=None)
+        said = answering((note for note in [written]), reader=self.user)
 
         self.assertEqual(next(iter(said.values()))["title"], "Gladiator (2000)")
 
@@ -220,7 +234,7 @@ class AnsweredPostTests(TestCase):
         )
 
         answer = self.answer_note(self.own_answer(under.ap_id))
-        said = next(iter(answering([answer], reader=None).values()))
+        said = next(iter(answering([answer], reader=self.user).values()))
 
         self.assertEqual(said["author"]["name"], "Someone")
         # Straight to the words answered, not to the top of the thread.
@@ -232,6 +246,20 @@ class AnsweredPostTests(TestCase):
         self.own_answer(self.peer_post())
 
         self.assertNotIn("activity-poster", self.feed())
+
+    def test_an_unlisted_post_of_ours_is_named_only_to_a_signed_in_reader(self):
+        """An answer to it may be mirrored on a page anybody, a search engine too, can open."""
+        answered = self.own_post("<p>Gladiator</p>", tag=gladiator_tag())
+        FediActivity.objects.filter(object_id=answered).update(visibility=UNLISTED)
+        answer = self.answer_note(self.own_answer(answered))
+
+        anyone = next(iter(answering([answer], reader=None).values()))
+        member = next(iter(answering([answer], reader=self.user).values()))
+
+        self.assertEqual(anyone["title"], "")
+        self.assertEqual(anyone["author"]["name"], "alice")
+        self.assertEqual(anyone["href"], answered)
+        self.assertEqual(member["title"], "Gladiator (2000)")
 
     def answer_note(self, note_id):
         """Read back the note an answer was stored as."""
@@ -246,7 +274,8 @@ class AnsweredPostTests(TestCase):
 class ChaseAnsweredPostTests(TestCase):
     """Going to get the one post a reply is about, when we do not hold it."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host=PEER_HOST, is_moviebuff=True
         )
@@ -261,10 +290,11 @@ class ChaseAnsweredPostTests(TestCase):
         }
 
     def test_an_answer_about_a_post_we_lack_sends_somebody_to_get_it(self):
+        answer = self.answer()
         with patch("fedi.tasks._queue") as queued:
-            chase_answered_note(self.answer())
+            chase_answered_note(answer)
 
-        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1))
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1, answer["id"]))
 
     def test_nothing_is_fetched_for_a_post_already_here(self):
         FediRemoteActivity.objects.create(
@@ -297,7 +327,112 @@ class ChaseAnsweredPostTests(TestCase):
                 },
             )
 
-        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1))
+        self.assertEqual(queued.call_args.args[1:], (STRANGER_NOTE, 1, PEER))
+
+    def test_the_same_post_is_asked_for_once_in_a_while(self):
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(self.answer())
+            chase_answered_note(self.answer())
+
+        queued.assert_called_once()
+        with (
+            patch("time.time", return_value=time.time() + CHASED_S + 1),
+            patch("fedi.tasks._queue") as queued,
+        ):
+            chase_answered_note(self.answer())
+
+        queued.assert_called_once()
+
+    def test_a_post_asked_for_lately_spends_nothing_of_the_share(self):
+        with patch("fedi.tasks._queue") as queued:
+            for _ in range(CHASED_PER_SITE + 5):
+                chase_answered_note(self.answer())
+            chase_answered_note(self.answer_on(1, target_host="mamot.example"))
+
+        self.assertEqual(queued.call_count, 2)
+
+    def answer_on(self, n, *, target_host):
+        return self.answer(in_reply_to=f"https://{target_host}/notes/{n}")
+
+    def test_one_senders_notes_set_off_a_share_of_workers(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE + 5):
+                chase_answered_note(self.answer_on(n, target_host=f"host{n}.example"))
+
+        self.assertEqual(queued.call_count, CHASED_PER_SITE)
+
+    def test_a_site_s_answers_lose_no_chase_for_what_others_name_on_it(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE):
+                chase_answered_note(self.answer_on(n, target_host="a.victim.example"))
+            queued.reset_mock()
+            honest = {
+                **self.answer_on(9000, target_host="victim.example"),
+                "id": "https://victim.example/notes/answer",
+            }
+            chase_answered_note(honest)
+
+        queued.assert_called_once()
+
+    def test_names_below_one_site_answer_from_one_share(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE + 5):
+                note = self.answer_on(n, target_host="elsewhere.example")
+                note["id"] = f"https://a{n}.sender.example/notes/1"
+                chase_answered_note(note)
+
+        self.assertEqual(queued.call_count, CHASED_PER_SITE)
+
+    def test_a_note_says_who_named_the_post_when_its_id_does_not(self):
+        with patch("fedi.tasks._queue") as queued:
+            for n in range(CHASED_PER_SITE + 5):
+                note = self.answer_on(n, target_host="elsewhere.example")
+                del note["id"]
+                chase_answered_note(note, named_from=PEER)
+
+        self.assertEqual(queued.call_count, CHASED_PER_SITE)
+
+    def test_past_the_share_a_post_can_be_asked_for_later(self):
+        with patch("fedi.tasks._queue"):
+            for n in range(CHASED_PER_SITE):
+                chase_answered_note(self.answer_on(n, target_host="other.example"))
+        late = self.answer_on(0, target_host="another.example")
+        with patch("fedi.tasks._queue") as queued:
+            chase_answered_note(late)
+        queued.assert_not_called()
+
+        with (
+            patch("time.time", return_value=time.time() + CHASED_S),
+            patch("fedi.tasks._queue") as queued,
+        ):
+            chase_answered_note(late)
+
+        queued.assert_called_once()
+
+    def test_an_address_with_no_reading_is_no_failure(self):
+        note = self.answer(in_reply_to="https://[")
+        with patch("fedi.tasks._queue"):
+            chase_answered_note(note)
+
+    def test_a_read_past_the_budget_dials_nothing_and_keeps_nothing(self):
+        host = urlparse(STRANGER_NOTE).hostname
+        while NAMED_BUDGET.consume(host)[0]:
+            pass
+
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as dial:
+            self.assertFalse(absorb_answered_note(STRANGER_NOTE, 1, "https://peer.example/notes/1"))
+
+        dial.assert_not_called()
+        self.assertFalse(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
+
+    def test_a_server_that_fails_leaves_the_next_post_of_its_unasked_for_a_while(self):
+        answer = streamed_answer(b"{}")
+        answer.status_code = 503
+        with resolving_publicly(), patch("fedi.utils.dialling.get", return_value=answer) as dial:
+            self.assertFalse(absorb_answered_note(STRANGER_NOTE))
+            self.assertFalse(absorb_answered_note(f"{STRANGER_NOTE}-2"))
+
+        dial.assert_called_once()
 
     # --- keeping what came back ----------------------------------------------
 
@@ -370,7 +505,7 @@ class ChaseAnsweredPostTests(TestCase):
         with patch("fedi.tasks._queue") as queued:
             self.absorb(chatter)
 
-        self.assertEqual(queued.call_args.args[1:], (top, 2))
+        self.assertEqual(queued.call_args.args[1:], (top, 2, STRANGER_NOTE))
 
     def test_the_walk_up_a_thread_stops_at_its_bound(self):
         """Past that it is somebody else's server paying for a thread of any depth."""
@@ -391,13 +526,14 @@ class ChaseAnsweredPostTests(TestCase):
 class AnswerUnderItsPostTests(TestCase):
     """A followed account's answer, under the post it answers as well as in the feed."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
             display_name="Bob",
@@ -406,8 +542,10 @@ class AnswerUnderItsPostTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def stranger_post(self):
@@ -500,6 +638,34 @@ class AnswerUnderItsPostTests(TestCase):
 
         self.assertEqual(FediReply.objects.count(), 1)
 
+    def test_an_answer_naming_another_accounts_answer_leaves_it_as_it_was(self):
+        answered = self.stranger_post()
+        self.peer_answers(answered)
+        carol = "https://peer.example/users/carol"
+        theirs = FediReply.objects.get()
+        theirs.author_actor_id = carol
+        theirs.save()
+
+        record_remote_activity(
+            PEER,
+            {
+                "id": "https://peer.example/act/taken",
+                "type": "Create",
+                "actor": PEER,
+                "object": {
+                    "id": theirs.ap_id,
+                    "type": "Note",
+                    "attributedTo": PEER,
+                    "inReplyTo": answered,
+                    "content": "<p>mine now</p>",
+                },
+            },
+        )
+
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.author_actor_id, carol)
+        self.assertIn("OUI !", theirs.content_html)
+
     def test_nobody_is_told_about_a_conversation_that_is_not_theirs(self):
         from notifications.models import Notification
 
@@ -525,13 +691,14 @@ class AnswerUnderItsPostTests(TestCase):
 class PeerPagesAreReadHereTests(TestCase):
     """A peer's account, their answers, and the way into a post — all on this server."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
             display_name="Bob",
@@ -540,9 +707,9 @@ class PeerPagesAreReadHereTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
-        self.post = FediRemoteActivity.objects.create(
+        cls.post = FediRemoteActivity.objects.create(
             remote_actor_id=PEER,
             ap_id=f"https://peer.example/act/{uuid.uuid4()}",
             type="Create",
@@ -558,6 +725,8 @@ class PeerPagesAreReadHereTests(TestCase):
                 },
             },
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def peer_answer(self):

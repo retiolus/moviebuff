@@ -32,8 +32,15 @@ def note_iri():
     return f"https://example.com/notes/{uuid4()}"
 
 
-def a_post(user, *, note_id=None, title="Dune (2021)", content="Watched Dune (2021)."):
-    """Publish a note the way a viewing does, and return its IRI."""
+def a_post(
+    user,
+    *,
+    note_id=None,
+    title="Dune (2021)",
+    content="Watched Dune (2021).",
+    visibility="public",
+):
+    """Publish a note the way a viewing does, for ``visibility``, and return its IRI."""
     note_id = note_id or note_iri()
     activity_id = f"https://example.com/activities/{uuid4()}"
     payload = {
@@ -41,7 +48,7 @@ def a_post(user, *, note_id=None, title="Dune (2021)", content="Watched Dune (20
         "id": activity_id,
         "type": "Create",
         "actor": user.fediactor.actor_id,
-        "to": [PUBLIC],
+        "to": [PUBLIC] if visibility == "public" else [user.fediactor.followers_url],
         "object": {
             "id": note_id,
             "type": "Note",
@@ -57,7 +64,7 @@ def a_post(user, *, note_id=None, title="Dune (2021)", content="Watched Dune (20
         ap_id=activity_id,
         type="Create",
         payload=payload,
-        visibility="public",
+        visibility=visibility,
     )
     return note_id
 

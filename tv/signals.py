@@ -39,6 +39,7 @@ from fedi.services.notes import (
     forget_note,
     hashtag_tags,
     note_collections,
+    note_visibility,
     start_over_if_moved,
     withdraw_note,
 )
@@ -128,7 +129,8 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
 
     start_over_if_moved(user, row)
 
-    addressing = addressed_as(row.visibility, actor.followers_url)
+    visibility = note_visibility(user, row)
+    addressing = addressed_as(visibility, actor.followers_url)
     note_id = _note_id(row)
     subject_url = absolute_url(subject.get_absolute_url())
     now = timezone.now().isoformat()
@@ -226,7 +228,8 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
             ap_id=activity_id,
             type=activity_type,
             payload=payload,
-            visibility=row.visibility,
+            visibility=visibility,
+            narrowed_by_limit=visibility != row.visibility,
         )
         row.activity = act
         type(row).objects.filter(pk=row.pk).update(activity=act)
@@ -664,3 +667,7 @@ def _watch_deleted(sender, instance, origin=None, **kwargs):
 
         session_id, episode_id = instance.session_id, instance.episode_id
         transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id))
+    elif instance.episode_id:
+        from .services import withdraw_run_emptied_by
+
+        transaction.on_commit(lambda: withdraw_run_emptied_by(instance))

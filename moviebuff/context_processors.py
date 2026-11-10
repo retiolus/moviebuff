@@ -12,3 +12,12 @@ def navigation(request):
     left undone until a template actually asks for it.
     """
     return {"PRIMARY_NAV": SimpleLazyObject(lambda: items_for(request))}
+
+
+def csp_nonce(request):
+    """Hand templates the nonce their inline scripts and styles need to run.
+
+    Named as Django 6.0's own context processor names it, so that moving to the
+    framework's policy changes settings and not templates.
+    """
+    return {"csp_nonce": getattr(request, "csp_nonce", "")}

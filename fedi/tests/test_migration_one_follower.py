@@ -8,7 +8,7 @@ peer received a post is the one record that stops it being sent a second time.
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 from django.utils import timezone
 
 from moviebuff.testing import put_the_schema_back
@@ -19,6 +19,7 @@ AFTER = [("fedi", "0045_one_follower_per_actor")]
 PEER = "https://remote.example/users/bob"
 
 
+@tag("slow")
 class OneFollowerPerActorTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)

@@ -1,0 +1,61 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}What the server says about itself, all on one form: the About page,
+the contact addresses, the legal notice, the terms and the privacy policy. Any
+part left empty is left off the public pages, or they say nothing was published.
+The privacy policy can start from MovieBuff's draft, which says what the
+software keeps; it is put in the form, never saved without a look.{% endcomment %}
+
+{% block page_title %}{% translate "This server" context "moderation" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<form method="post" action="{% url 'moderation_about' %}" class="col-lg-9" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <fieldset class="mb-4">
+    <legend class="h5">{% translate "About page" %}</legend>
+    <p class="small"><a href="{% url 'about' %}">{% translate "See the page" %}</a></p>
+    {% include 'moderation/components/field.html' with field=form.description %}
+  </fieldset>
+  <fieldset class="mb-4">
+    <legend class="h5">{% translate "Contact" %}</legend>
+    {% include 'moderation/components/field.html' with field=form.contact_email %}
+    {% include 'moderation/components/field.html' with field=form.authorities_email %}
+    {% include 'moderation/components/field.html' with field=form.contact_username %}
+  </fieldset>
+  <fieldset class="mb-4">
+    <legend class="h5">{% translate "Legal notice" %}</legend>
+    <p class="small"><a href="{% url 'about_legal' %}">{% translate "See the page" %}</a></p>
+    {% include 'moderation/components/field.html' with field=form.publisher %}
+    {% include 'moderation/components/field.html' with field=form.publication_director %}
+    {% include 'moderation/components/field.html' with field=form.host %}
+  </fieldset>
+  <fieldset class="mb-4">
+    <legend class="h5">{% translate "Terms of service" %}</legend>
+    <p class="small">
+      <a href="{% url 'about_terms' %}">{% translate "See the page" %}</a>
+      {% if info.terms_updated_on %}· {% blocktranslate with when=info.terms_updated_on|date:"DATE_FORMAT" %}Last updated on {{ when }}.{% endblocktranslate %}{% endif %}
+    </p>
+    {% include 'moderation/components/field.html' with field=form.terms %}
+  </fieldset>
+  <fieldset class="mb-4">
+    <legend class="h5">{% translate "Privacy policy" %}</legend>
+    <p class="small">
+      <a href="{% url 'about_privacy' %}">{% translate "See the page" %}</a>
+      {% if info.privacy_updated_on %}· {% blocktranslate with when=info.privacy_updated_on|date:"DATE_FORMAT" %}Last updated on {{ when }}.{% endblocktranslate %}{% endif %}
+    </p>
+    {% if drafting %}
+    <div class="alert alert-warning">{% translate "MovieBuff's draft is in the boxes below, not saved. Fill in what is between brackets, read it through, then save." %}</div>
+    {% else %}
+    <p><a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_about' %}?privacy=draft">{% translate "Start from MovieBuff's draft" %}</a></p>
+    {% endif %}
+    {% include 'moderation/components/field.html' with field=form.privacy %}
+  </fieldset>
+  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+</form>
+</div>
+{% endblock %}

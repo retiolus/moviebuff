@@ -44,10 +44,11 @@ def peer_answer(note_id, said="Loved it too"):
 class ReplyReactionTests(TestCase):
     NOTE = "https://example.com/notes/1"
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = FediActor.objects.get(user=self.user)
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = FediActor.objects.get(user=cls.user)
         FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=True
         )
@@ -92,7 +93,7 @@ class ReplyReactionTests(TestCase):
     def test_the_thread_under_a_card_offers_the_heart(self):
         answer = peer_answer(self.NOTE)
         strip_replies([answer], self.actor)
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         # Straight at the endpoint the control posts to, which is the same one
         # a post's own heart uses.
         response = self.client.post("/posts/like", {"note_id": answer.ap_id, "next": "/local"})

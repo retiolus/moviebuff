@@ -32,7 +32,23 @@ EXTENSION_TERMS = {
     "discoverable": "toot:discoverable",
     "indexable": "toot:indexable",
     "manuallyApprovesFollowers": "as:manuallyApprovesFollowers",
+    "suspended": "toot:suspended",
 }
+
+# What the document of a member the moderators suspended keeps: enough for a peer
+# to know the account, check what it signed, and say it is suspended, as
+# Mastodon serves one. Nothing the member wrote about themselves.
+SUSPENDED_KEEPS = (
+    "@context",
+    "id",
+    "type",
+    "preferredUsername",
+    "inbox",
+    "outbox",
+    "followers",
+    "following",
+    "publicKey",
+)
 
 
 def summary_html(text: str) -> str:
@@ -78,8 +94,13 @@ def _attachment(profile) -> list:
 
 
 def actor_document(user, *, profile=None, actor=None) -> dict:
-    """Return the ActivityStreams ``Person`` that stands for ``user``."""
-    from users.models import get_or_create_profile
+    """Return the ActivityStreams ``Person`` that stands for ``user``.
+
+    Kept to what :data:`SUSPENDED_KEEPS` names, and saying ``suspended``, while
+    the moderators suspend them, or while they are leaving at their own request:
+    to a peer, an account on its way out is one to hide all the same.
+    """
+    from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
     profile = profile if profile is not None else get_or_create_profile(user)
     actor = actor if actor is not None else user.fediactor
@@ -128,6 +149,11 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
         # Non-standard extension to advertise the software name as a fallback.
         "mb:software": "moviebuff",
     }
+    if profile.restriction in HIDDEN_RESTRICTIONS:
+        return {
+            **{name: document[name] for name in SUSPENDED_KEEPS},
+            "suspended": True,
+        }
     if profile.avatar_url:
         # ActivityStreams 2.0 Vocabulary §2.3 allows Actors to expose an
         # ``icon`` image representing the user.

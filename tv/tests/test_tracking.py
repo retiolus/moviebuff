@@ -17,17 +17,20 @@ from tv.services import quick_watch, set_progress, set_watchlist
 
 
 class ProgressActionTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
         # Three episodes, so that ticking one is genuinely partway through. A
         # one-episode season would finish on the first tick and hide every rule
         # about a run under way.
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        TvEpisode.objects.create(season=self.season, episode_number=2)
-        TvEpisode.objects.create(season=self.season, episode_number=3)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        TvEpisode.objects.create(season=cls.season, episode_number=2)
+        TvEpisode.objects.create(season=cls.season, episode_number=3)
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_setting_a_progress_state_records_it(self):
         response = self.client.post(
@@ -128,12 +131,15 @@ class ProgressActionTests(TestCase):
 
 
 class WatchlistActionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+
     def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def test_adding_to_the_watchlist_records_the_intention(self):
         # The route carries no field at all: an intention has no state to pick.
@@ -182,12 +188,15 @@ class WatchlistActionTests(TestCase):
 
 
 class LogActionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+
     def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def test_the_log_form_page_renders(self):
         response = self.client.get(reverse("tv_log", args=["episode", self.episode.id]))

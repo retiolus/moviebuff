@@ -60,14 +60,17 @@ class WhatComesNextTests(SimpleTestCase):
 class ScrollingAListTests(TestCase):
     """A grid of posters: the watchlist on a member's own page."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.client.force_login(self.user)
-        self.url = reverse("actor", args=["alice"]) + "?tab=watchlist"
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.url = reverse("actor", args=["alice"]) + "?tab=watchlist"
         for index in range(20):
             movie = Movie.objects.create(title=f"Movie {index}", overview="", tmdb_poster_path="")
-            Watchlist.objects.create(user=self.user, movie=movie)
+            Watchlist.objects.create(user=cls.user, movie=movie)
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def scroll(self, url):
         """Ask the way a reader reaching the bottom of the list asks."""
@@ -123,20 +126,21 @@ class ScrollingAListTests(TestCase):
 class ScrollingAFeedTests(TestCase):
     """The other two shapes a list comes in: a feed of posts, and a list of accounts."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.feed_url = reverse("actor", args=["alice"]) + "?tab=activity"
+        cls.actor = cls.user.fediactor
+        cls.feed_url = reverse("actor", args=["alice"]) + "?tab=activity"
         for index in range(25):
             note_id = f"https://example.com/notes/{uuid.uuid4()}"
             payload = {
                 "id": f"https://example.com/activity/{uuid.uuid4()}",
                 "type": "Create",
-                "actor": self.actor.actor_id,
+                "actor": cls.actor.actor_id,
                 "object": {
                     "id": note_id,
                     "type": "Note",
@@ -144,14 +148,14 @@ class ScrollingAFeedTests(TestCase):
                 },
             }
             FediActivity.objects.create(
-                actor=self.actor,
+                actor=cls.actor,
                 ap_id=payload["id"],
                 type="Create",
                 visibility="public",
                 payload=payload,
             )
             FediFollower.objects.create(
-                actor=self.actor,
+                actor=cls.actor,
                 remote_actor_id=f"https://remote.example/users/fan{index}",
                 state=FediFollower.ACCEPTED,
             )

@@ -1,0 +1,29 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Confirm your address" %}{% endblock %}
+
+{% block content %}
+<section aria-labelledby="confirm-title">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6 col-xl-5">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h1 id="confirm-title" class="h4 mb-3">{% translate "Confirm your address" %}</h1>
+          {% if works %}
+          <p>{% translate "One click, and the address this link came to is confirmed as yours." %}</p>
+          <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary">{% translate "Confirm my address" %}</button>
+          </form>
+          {% else %}
+          <p class="mb-0">{% translate "This link does not work: it ran out, a newer one replaced it, or it was used already. Sign in to have a new one sent, or sign up again." %}</p>
+          {% endif %}
+          <hr class="my-4">
+          <p class="mb-0 small"><a href="{% url 'login' %}">{% translate "Log in" %}</a> · <a href="{% url 'register' %}">{% translate "Create one" %}</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

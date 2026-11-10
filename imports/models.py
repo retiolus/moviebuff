@@ -204,6 +204,26 @@ class ImportItem(models.Model):
         return self.state in (self.DOUBTFUL, self.UNMATCHED)
 
     @property
+    def spans(self) -> list[dict]:
+        """Which stretch of its season a row starting part-way through lands on.
+
+        Three of a media server's seasons can land on one of TMDB's, and the season's
+        name alone would then say the same thing on all three rows.
+        """
+        if not self.season_id or not self.episode_offset:
+            return []
+        numbers = self.episode_numbers or range(1, self.episodes_watched + 1)
+        if not numbers:
+            return []
+        return [
+            {
+                "season_number": self.season.season_number,
+                "first": min(numbers) + self.episode_offset,
+                "last": max(numbers) + self.episode_offset,
+            }
+        ]
+
+    @property
     def is_partial(self) -> bool:
         """Whether the source says the member stopped part-way through.
 

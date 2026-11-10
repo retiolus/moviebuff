@@ -24,21 +24,28 @@ post is fetched for no other reason than to let the line above a reply name it.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable
 from urllib.parse import urlparse
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 
 from moviebuff.logs import log_evt
+from moviebuff.throttle import within_budget
 
+from .audience import PUBLIC_AUDIENCE
 from .cards import local_author, note_movie, remote_author
 from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
 from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
-from .services.pieces import tags_in
+from .services.domains import is_suspended
+from .services.host_budget import site_at
+from .services.pieces import list_envelope_in, list_name, tags_in
 from .services.tv import is_tv_note, tv_reference
-from .utils import fetch_actor, fetch_ap_object, normalize_ap_id
+from .spoilers import content_warning
+from .utils import PeerUnavailable, address_in, fetch_actor, fetch_ap_object, normalize_ap_id
 from .utils_actor import actor_of
 from .utils_remote import is_local_iri
 
@@ -51,22 +58,31 @@ CARRIES_A_POST = ("Create", "Update")
 # is walked this far and no further. See :func:`absorb_answered_note`.
 ANCESTORS_MAX = 5
 
+# How long a post asked for is not asked for again, and how many one site's answers
+# may have asked for in that time.
+CHASED_S = 60 * 60
+CHASED_PER_SITE = 60
+
 
 def answered_id(obj: dict) -> str:
     """Return the address of the post a note answers, or "" when it answers none."""
     value = obj.get("inReplyTo")
     if isinstance(value, dict):
         value = value.get("id")
-    return normalize_ap_id(value) if isinstance(value, str) and value else ""
+    return address_in(value)
 
 
 def note_title(obj: dict) -> str:
-    """Return the title a note names in its ``tag``, film or show alike.
+    """Return the title a note names in its ``tag``, film or show alike, or the list it carries.
 
     The name the note itself spells, not one looked up: a reference is one line
     above a card, and resolving a subject to write it would cost a query per
     post on the page for a handful of words the note is already carrying.
     """
+    envelope = list_envelope_in(obj)
+    if envelope:
+        # A list's name is its author's words, covered by a warning they put over it.
+        return "" if content_warning(obj) else list_name(envelope)
     if is_tv_note(obj):
         return tv_reference(obj)[1]
     return note_movie(obj)[0]
@@ -116,16 +132,20 @@ def answering(
         ),
         reader=reader,
     )
+    signed_in = bool(getattr(reader, "is_authenticated", False))
     return {
-        note_id: _reference(obj, target, answers.get(target), posts)
+        note_id: _reference(obj, target, answers.get(target), posts, signed_in=signed_in)
         for obj in objs
         if (note_id := obj.get("id")) and (target := wanted.get(note_id))
     }
 
 
-def _reference(obj: dict, target: str, answer, posts: dict) -> dict:
+def _reference(obj: dict, target: str, answer, posts: dict, *, signed_in: bool) -> dict:
     """Return what a card prints above a reply: who was answered, and where."""
     post = posts.get(answer.parent_note_id if answer else target)
+    # A page anybody may open is one a search engine may index, and there a
+    # post its author kept out of search lends the line no title.
+    titled = post and (signed_in or post["visibility"] == PUBLIC_AUDIENCE)
     if answer is not None:
         author = _answer_author(answer)
         # Straight to the words that were answered rather than to the top of a
@@ -138,7 +158,7 @@ def _reference(obj: dict, target: str, answer, posts: dict) -> dict:
         "author": author,
         # Only where the post is held: a title is what a note says it is about,
         # and a note this server has never seen says nothing.
-        "title": note_title(post["note"]) if post else "",
+        "title": note_title(post["note"]) if titled else "",
         "href": f"{post['href']}{anchor}" if post else _elsewhere(target),
         # What is left when there is neither: the reader still learns that the
         # conversation is happening, and on which server.
@@ -209,34 +229,48 @@ def held(note_id: str) -> bool:
     )
 
 
-def chase_answered_note(obj: dict, *, height: int = 1) -> bool:
+def chase_answered_note(obj: dict, *, height: int = 1, named_from: str = "") -> bool:
     """Ask for the post a note answers, when this server does not hold it.
 
     Out of band, always. This is called where a note is stored — inside a task
     on the inbox path, inside an outbox walk on the other — and neither is a
     place to dial another server and wait for it.
 
-    Asked every time the post is still missing rather than only the first time
-    the reply is stored: a reply that arrived before this server could fetch
-    what it answers would otherwise stay contextless for good, and the check
-    above costs nothing once the post is in.
+    Asked whenever the post is still missing rather than only the first time the
+    reply is stored: a reply that arrived before this server could fetch what it
+    answers would otherwise stay contextless for good, and the check above costs
+    nothing once the post is in. Not more than once an hour, though, nor past a site's
+    share: a page of an outbox holds thousands of notes, each of which can answer
+    something, and every one would otherwise be a place in a worker's queue.
 
     ``height`` is how far above the answer that came in the post asked for sits:
     1 for the post it answers, 2 for the one that post answers, and so on.
     """
     target = answered_id(obj)
+    named_from = named_from or address_in(obj.get("id"))
     # One of ours would already be here, and a post nobody can be sure of is
     # not worth a request: see :func:`absorb_answered_note`.
-    if not target or is_local_iri(target) or held(target):
+    if not target or is_local_iri(target) or held(target) or not _may_chase(named_from, target):
         return False
 
     from .tasks import _queue, fetch_answered_note_task
 
-    _queue(fetch_answered_note_task, target, height)
+    _queue(fetch_answered_note_task, target, height, named_from)
     return True
 
 
-def absorb_answered_note(note_id: str, height: int = 1) -> bool:
+def _may_chase(named_from: str, target: str) -> bool:
+    """Whether a worker may go after that post: not lately, and within its sender's share."""
+    key = "fedi:chased:" + hashlib.sha1(target.encode()).hexdigest()
+    if cache.get(key) is not None:
+        return False
+    if not within_budget("fedi:chased", site_at(named_from), CHASED_PER_SITE, window=CHASED_S):
+        log_evt("answer.post.not_chased", object_id=target)
+        return False
+    return cache.add(key, 1, CHASED_S)
+
+
+def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") -> bool:
     """Fetch the post a reply answers and keep it, so the reply can name it.
 
     Kept the way any other peer's post is, under the account that wrote it, so
@@ -252,13 +286,22 @@ def absorb_answered_note(note_id: str, height: int = 1) -> bool:
     already holds, and in any case ``ANCESTORS_MAX`` posts up — past that it is
     somebody else's server paying for a conversation of unknown depth, and a
     film that far up is no longer what the answer is about.
+
+    ``named_from`` is the post that set the walk off, all the way up, or a stranger
+    naming one post of a site would spend that site's own share on what is above it.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id or is_local_iri(note_id) or held(note_id):
         return False
 
-    note = note_in(fetch_ap_object(note_id))
-    if note is None or normalize_ap_id(note.get("id") or "") != note_id:
+    try:
+        document = fetch_ap_object(note_id, raise_unavailable=True, named_from=named_from)
+    except PeerUnavailable as exc:
+        # Asked again the next time something answers it.
+        log_evt("answer.post.put_off", object_id=note_id, reason=str(exc))
+        return False
+    note = note_in(document)
+    if note is None or address_in(note.get("id")) != note_id:
         # A document that is not the post we asked for. A walk to it stays on
         # the host it was asked of, so this is that server answering for
         # something else rather than another one answering in its place.
@@ -282,7 +325,7 @@ def absorb_answered_note(note_id: str, height: int = 1) -> bool:
     row = record_remote_activity(author, note, chase_answers=False)
     log_evt("answer.post.stored", object_id=note_id, remote_actor=author, stored=row is not None)
     if row is not None and not row.about_a_title and height < ANCESTORS_MAX:
-        chase_answered_note(note, height=height + 1)
+        chase_answered_note(note, height=height + 1, named_from=named_from or note_id)
     return row is not None
 
 
@@ -308,8 +351,12 @@ def writer_of(actor_id: str):
 
     A thread is mostly strangers, so this is reached for accounts nobody here
     follows. It keeps a profile and nothing else: knowing who wrote the words
-    under a post is not following them.
+    under a post is not following them. None for a suspended account, whose words
+    are not kept here at all.
     """
+    if is_suspended(actor_id):
+        log_evt("answer.post.writer.suspended", remote_actor=actor_id)
+        return None
     known = FediRemoteActor.objects.filter(id=actor_id).first()
     if known is not None:
         return known

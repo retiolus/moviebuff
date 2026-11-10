@@ -28,13 +28,16 @@ from tv.services import quick_watch, set_progress, set_watched, tick_episodes
     ROOT_URLCONF="moviebuff.urls",
 )
 class ASeriesEntryTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice", default_visibility="direct")
-        self.show = TvShow.objects.create(tmdb_id=10, title="Severance")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice", default_visibility="direct")
+        cls.show = TvShow.objects.create(tmdb_id=10, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2)
         ]
+
+    def setUp(self):
         delivery = patch("fedi.tasks.deliver_activity.delay")
         delivery.start()
         self.addCleanup(delivery.stop)

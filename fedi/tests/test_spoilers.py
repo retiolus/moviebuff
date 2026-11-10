@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.template.loader import render_to_string
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 
@@ -40,16 +40,17 @@ def episode_note(episode_number, *, review="The twist at the end!", spans=None):
     ROOT_URLCONF="moviebuff.urls",
 )
 class SpoilerGuardTests(TestCase):
-    def setUp(self):
-        self.reader = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.reader = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(
             tmdb_id=95396, title="Severance", first_air_date="2022-02-18"
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=9)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=9)
         aired = timezone.localdate() - timedelta(days=30)
         for n in range(1, 10):
             TvEpisode.objects.create(
-                season=self.season, episode_number=n, name=f"Chapter {n}", air_date=aired
+                season=cls.season, episode_number=n, name=f"Chapter {n}", air_date=aired
             )
 
     def reach(self, number):
@@ -227,7 +228,7 @@ class SpoilerGuardTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class ContentWarningTests(TestCase):
+class ContentWarningTests(SimpleTestCase):
     """A peer's content warning folds their words here as it does at home."""
 
     def note(self, **extra):
@@ -289,20 +290,23 @@ class ContentWarningTests(TestCase):
 class SpoilerGuardOnThePagesTests(TestCase):
     """The pages that draw cards go through the guard."""
 
-    def setUp(self):
-        self.reader = get_user_model().objects.create_user("alice", password="pwd")
+    @classmethod
+    def setUpTestData(cls):
+        cls.reader = get_user_model().objects.create_user("alice", password="pwd")
         writer = get_user_model().objects.create_user("bob", password="pwd")
         show = TvShow.objects.create(tmdb_id=95396, title="Severance")
         season = TvSeason.objects.create(show=show, season_number=1, episode_count=9)
         aired = timezone.localdate() - timedelta(days=30)
         first = TvEpisode.objects.create(season=season, episode_number=1, air_date=aired)
         ninth = TvEpisode.objects.create(season=season, episode_number=9, air_date=aired)
-        quick_watch(self.reader, first)
+        quick_watch(cls.reader, first)
         set_watched(writer, ninth, review="The end of the season!")
-        self.note_id = TvWatch.objects.get(user=writer, episode=ninth).activity.payload["object"][
+        cls.note_id = TvWatch.objects.get(user=writer, episode=ninth).activity.payload["object"][
             "id"
         ]
-        self.client.login(username="alice", password="pwd")
+
+    def setUp(self):
+        self.client.force_login(self.reader)
 
     def test_the_local_feed_folds_it(self):
         response = self.client.get(reverse("local_timeline"))

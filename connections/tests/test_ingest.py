@@ -29,12 +29,16 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from connections import ingest, services
 from connections.models import InboxEvent, MediaServerConnection
+from fedi.models import FediActivity
+from moviebuff.catalogue_search import Found
 from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL
 from movies.models import Movie, Watched
+from notifications.models import Notification
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 
 THEIR_ACCOUNT = "b3e1f0a24c5d4e6f8091a2b3c4d5e6f7"
@@ -78,7 +82,11 @@ def no_tmdb(case):
     ``except`` guarding it — turning a path that went looking for a title into a
     title that simply was not found. Raising instead keeps the two apart.
     """
-    for reader in ("movies.services.TMDbConnector", "tv.services.TMDbConnector"):
+    for reader in (
+        "movies.services.TMDbConnector",
+        "tv.services.TMDbConnector",
+        "moviebuff.catalogue_search.TMDbConnector",
+    ):
         patcher = patch(reader, side_effect=AssertionError("a test reached for TMDB"))
         patcher.start()
         case.addCleanup(patcher.stop)
@@ -173,8 +181,11 @@ class IngestTestCase(TestCase):
 class PairingTests(TestCase):
     """Which account on the far side this connection speaks for."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
         self.movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
         no_tmdb(self)
@@ -300,6 +311,21 @@ class EpisodeTests(IngestTestCase):
         )
         self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
         self.second = TvEpisode.objects.create(season=self.season, episode_number=2)
+
+    @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+    def test_episodes_marked_then_unmarked_at_once_leave_no_post_behind(self):
+        for number in (1, 2):
+            self.arrive(an_event("marked_watched", an_episode(number=number), series=A_SERIES))
+        self.assertTrue(FediActivity.objects.filter(actor__user=self.user).exists())
+
+        for number in (1, 2):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.arrive(
+                    an_event("marked_unwatched", an_episode(number=number), series=A_SERIES)
+                )
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+        self.assertEqual(FediActivity.objects.get(actor__user=self.user).type, "Delete")
 
     def test_an_episode_scrobble_is_logged_with_where_it_came_from(self):
         event = self.arrive(an_event("watched", an_episode(), series=A_SERIES))
@@ -494,12 +520,64 @@ class UnresolvedTests(IngestTestCase):
         # Its own state rather than a failure, because it is the one outcome a
         # member can act on — and the row has to name the title, or there is
         # nothing in the panel to act on it by.
-        event = self.arrive(an_event("watched", a_film(tmdb=None, title="A Film Nobody Numbered")))
+        with patch("connections.preparing.catalogue_search.find", return_value=Found()):
+            event = self.arrive(
+                an_event("watched", a_film(tmdb=None, title="A Film Nobody Numbered"))
+            )
 
         self.assertEqual(event.status, InboxEvent.UNRESOLVED)
         self.assertIn("A Film Nobody Numbered", event.summary)
         self.assertIn("1999", event.summary)
         self.assertFalse(Watched.objects.exists())
+
+
+class QueueOpenedTests(IngestTestCase):
+    """The member told once that something waits on them, and not once per title."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = patch("connections.preparing.catalogue_search.find", return_value=Found())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def unknown(self, title, event="watched"):
+        return self.arrive(an_event(event, a_film(tmdb=None, title=title)))
+
+    def told(self):
+        return Notification.objects.filter(recipient=self.user, kind=Notification.UNPLACED)
+
+    def test_the_first_title_to_wait_tells_the_member_where_to_sort_it(self):
+        self.unknown("A Film Nobody Numbered")
+
+        row = self.told().get()
+        self.assertEqual(row.subject_url, reverse("unplaced_list"))
+        self.assertEqual(row.subject_text, "Jellyfin")
+
+    def test_more_while_the_list_is_open_tell_nothing_more(self):
+        self.unknown("One")
+        self.unknown("Two")
+
+        self.assertEqual(self.told().count(), 1)
+
+    def test_the_list_emptied_and_filled_again_tells_again(self):
+        first = self.unknown("One")
+        InboxEvent.objects.filter(pk=first.pk).update(status=InboxEvent.IGNORED)
+
+        self.unknown("Two")
+
+        self.assertEqual(self.told().count(), 2)
+
+    def test_what_nobody_is_asked_about_tells_nothing(self):
+        self.unknown("Only Rated", event="rated")
+
+        self.assertFalse(self.told().exists())
+
+    def test_what_nobody_is_asked_about_does_not_keep_the_list_from_opening(self):
+        self.unknown("Only Rated", event="rated")
+
+        self.unknown("Watched")
+
+        self.assertEqual(self.told().count(), 1)
 
 
 class GradeTests(IngestTestCase):
@@ -540,8 +618,11 @@ class BackfillTests(TestCase):
     exists in a library and nowhere else.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
         no_tmdb(self)
 

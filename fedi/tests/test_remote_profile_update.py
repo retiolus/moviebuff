@@ -53,9 +53,10 @@ def bob_document(**changes) -> dict:
     ROOT_URLCONF="moviebuff.urls",
 )
 class AbsorbActorUpdateTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.known = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.known = FediRemoteActor.objects.create(
             id=BOB,
             username="bob",
             display_name="Bob",
@@ -161,10 +162,11 @@ class AbsorbActorUpdateTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ForgetRemoteActorTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.remote = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.remote = FediRemoteActor.objects.create(
             id=BOB, username="bob", display_name="Bob", host="remote.example"
         )
 
@@ -225,17 +227,18 @@ class ForgetRemoteActorTests(TestCase):
 class InboxRoutesProfileChangesTests(TestCase):
     """The whole way in: delivered, signature-checked, and acted on."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.remote = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.remote = FediRemoteActor.objects.create(
             id=BOB, username="bob", display_name="Bob", host="remote.example"
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )
 
     def deliver(self, activity):

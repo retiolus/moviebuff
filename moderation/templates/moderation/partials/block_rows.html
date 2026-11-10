@@ -1,0 +1,12 @@
+{% load i18n %}
+{% for domain_block in rows %}
+<li class="mod-server">
+  <div class="d-flex flex-wrap align-items-baseline gap-2">
+    <a class="fw-semibold" href="{% url 'moderation_server' domain_block.domain %}">{{ domain_block.domain }}</a>
+    {% include 'moderation/components/block_badges.html' %}
+  </div>
+  {% if domain_block.public_comment %}<p class="small mb-0">{{ domain_block.public_comment }}</p>{% endif %}
+  {% if domain_block.reason %}<p class="small text-secondary mb-0">{{ domain_block.reason|truncatechars:200 }}</p>{% endif %}
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

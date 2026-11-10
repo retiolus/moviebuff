@@ -26,12 +26,13 @@ from movies.models import Movie
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedBoostTests(TestCase):
-    def setUp(self):
-        self.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.viewer.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.viewer.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.viewer.fediactor
+        cls.actor = cls.viewer.fediactor
         FediRemoteActor.objects.create(
             id=BOB,
             username="bob",
@@ -39,6 +40,8 @@ class FeedBoostTests(TestCase):
             host="peer.example",
             is_moviebuff=True,
         )
+
+    def setUp(self):
         self.follow(BOB)
         Movie.objects.create(
             tmdb_id=98,

@@ -3,7 +3,7 @@
 import json
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from connectors.webpush import Sent
@@ -30,12 +30,13 @@ CONFIGURED = {
 
 @override_settings(**CONFIGURED)
 class WhoIsToldTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.bob = remote_brief(a_peer(BOB))
-        self.device = PushDevice.objects.create(
-            user=self.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = remote_brief(a_peer(BOB))
+        cls.device = PushDevice.objects.create(
+            user=cls.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
         )
 
     def a_like(self, ap_id="https://peer.example/likes/1"):
@@ -107,17 +108,18 @@ class WhoIsToldTests(TestCase):
 
 @override_settings(**CONFIGURED)
 class DeliveryTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        profile = self.alice.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        profile = cls.alice.userprofile
         profile.push_on_like = True
         profile.save()
-        self.row = reacted(
-            "Like", self.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
+        cls.row = reacted(
+            "Like", cls.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
         )
-        self.device = PushDevice.objects.create(
-            user=self.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
+        cls.device = PushDevice.objects.create(
+            user=cls.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
         )
 
     def send(self, answer):
@@ -174,11 +176,12 @@ class DeliveryTests(TestCase):
 
 @override_settings(**CONFIGURED)
 class PayloadTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.row = reacted(
-            "Like", self.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.row = reacted(
+            "Like", cls.note, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/1"
         )
 
     def test_the_words_are_the_ones_the_page_says(self):
@@ -223,7 +226,7 @@ class PayloadTests(TestCase):
         self.assertTrue(body["url"].endswith(reverse("follow_requests", args=["alice"])))
 
 
-class UnknownKindTests(TestCase):
+class UnknownKindTests(SimpleTestCase):
     def test_a_kind_nothing_maps_pushes_to_nobody(self):
         row = Notification(kind="something-else")
 

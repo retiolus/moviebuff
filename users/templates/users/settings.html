@@ -12,9 +12,10 @@
   <li class="nav-item"><a class="nav-link{% if tab == 'federation' %} active{% endif %}" href="?tab=federation"{% if tab == 'federation' %} aria-current="page"{% endif %}>{% translate "Federation" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'notifications' %} active{% endif %}" href="?tab=notifications"{% if tab == 'notifications' %} aria-current="page"{% endif %}>{% translate "Notifications" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'import' %} active{% endif %}" href="?tab=import"{% if tab == 'import' %} aria-current="page"{% endif %}>{% translate "Import" %}</a></li>
-  <li class="nav-item"><a class="nav-link{% if tab == 'connections' %} active{% endif %}" href="?tab=connections"{% if tab == 'connections' %} aria-current="page"{% endif %}>{% translate "Connections" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'connections' %} active{% endif %}" href="?tab=connections"{% if tab == 'connections' %} aria-current="page"{% endif %}>{% translate "Connections" %}{% if TO_SORT %} <span class="badge rounded-pill text-bg-danger">{{ TO_SORT }}<span class="visually-hidden"> {% blocktranslate count total=TO_SORT %}title to sort{% plural %}titles to sort{% endblocktranslate %}</span></span>{% endif %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'privacy' %} active{% endif %}" href="?tab=privacy"{% if tab == 'privacy' %} aria-current="page"{% endif %}>{% translate "Privacy" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if tab == 'blocks' %} active{% endif %}" href="?tab=blocks"{% if tab == 'blocks' %} aria-current="page"{% endif %}>{% translate "Blocked and muted" %}</a></li>
+  <li class="nav-item"><a class="nav-link{% if tab == 'security' %} active{% endif %}" href="?tab=security"{% if tab == 'security' %} aria-current="page"{% endif %}>{% translate "Security" %}</a></li>
 </ul>
 
 <div class="col-lg-7" id="tab-panel">
@@ -97,6 +98,12 @@
   </div>
 </form>
 
+<section class="border-top pt-3 mt-4" aria-labelledby="export-title">
+  <h2 class="h6" id="export-title">{% translate "Your data" %}</h2>
+  <p class="text-body-secondary small">{% translate "Get a copy of what is yours here: your films, series and lists, who you follow, what you posted, and your films for Letterboxd." %}</p>
+  <a class="btn btn-outline-secondary" href="{% url 'data_export' %}">{% translate "Export my data" %}</a>
+</section>
+
 {% elif tab == 'federation' %}
 {% url 'settings' as settings_url %}
 <form method="post">
@@ -148,6 +155,9 @@
       <input class="form-check-input" type="checkbox" id="id_fedi_rating_review" name="fedi_rating_review" {% if profile.fedi_rating_review %}checked{% endif %}>
       <label class="form-check-label" for="id_fedi_rating_review">{% translate "My ratings and reviews" %}</label>
     </div>
+    {% if profile.fedi_enabled %}
+    <p class="text-body-secondary small mb-0">{% translate "Your lists go by their own visibility: a public, unlisted or followers-only list is sent to your followers' servers; a private one stays here." %}</p>
+    {% endif %}
   </fieldset>
 
   {# The warning said what was being sent out even while nothing was. #}
@@ -174,6 +184,9 @@
 
 {% elif tab == 'blocks' %}
 {% include 'fedi/components/kept_apart_panel.html' %}
+
+{% elif tab == 'security' %}
+{% include 'users/components/security_panel.html' %}
 
 {% else %}
 {% url 'settings' as settings_url %}

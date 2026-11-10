@@ -1,0 +1,32 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+
+{% comment %}What a member's servers sent that nothing here could place, every server
+on one page: where a notification and the account menu lead, and where each answer
+comes back to with the next question up. Takes `rows`, never empty — see
+`connections.unplaced_views.unplaced_list`.{% endcomment %}
+
+{% block page_title %}{% translate "Titles to sort" %}{% endblock %}
+
+{% block breadcrumb %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}
+{% translate "Connections" as connections_label %}
+{% crumbs settings_url settings_label settings_url|add:'?tab=connections' connections_label as ancestors %}
+{% translate "Titles to sort" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+{% translate "Something this server could not read" as unnamed_event %}
+<div class="app-narrow">
+<h1 class="h4">{% translate "Titles to sort" %}</h1>
+<p class="text-body-secondary">{% translate "Your server saw you watch these, and nothing in this catalogue matched them for certain. For each one, say what should be logged here: nothing is added to your account until you answer." %}</p>
+{% for row in rows %}
+<section class="mt-4">
+  <h2 class="h5">{{ row.service.name }}</h2>
+  {% include "connections/components/unplaced.html" %}
+</section>
+{% endfor %}
+<p class="small text-body-secondary mt-3">{% translate "“Don't add it” takes a title off this list and writes nothing to your account. If your server reports it again, it comes back here." %}</p>
+</div>
+{% endblock %}

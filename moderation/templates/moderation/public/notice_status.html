@@ -1,0 +1,39 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% comment %}Where whoever sent a notice reads that it came and what was decided,
+at an address only they were given. What the Digital Services Act asks a server
+to tell them (art. 16(4) and 16(5)), whether or not it can send e-mail.{% endcomment %}
+
+{% block page_title %}{% blocktranslate with number=report.pk %}Notice #{{ number }}{% endblocktranslate %}{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<h1 class="h3 mb-2">{% blocktranslate with number=report.pk %}Notice #{{ number }}{% endblocktranslate %}</h1>
+<p class="small text-secondary">{% blocktranslate trimmed with when=notice.created_at|date:"DATETIME_FORMAT" %}Received on {{ when }}.{% endblocktranslate %}</p>
+<div class="alert alert-info">{% translate "Keep this page's address: it is the only way back to it, and it is yours alone." %}</div>
+
+<h2 class="h5">{% translate "What you reported" %}</h2>
+<ul class="small">{% for location in notice.locations %}<li class="text-break">{{ location }}</li>{% endfor %}</ul>
+<p class="small mb-4">{{ report.get_category_display }}</p>
+
+<h2 class="h5">{% translate "Where it stands" %}</h2>
+{% if report.is_open %}
+<p>{% translate "The moderators have received it and have not decided yet. This page will say what they decide." %}</p>
+{% else %}
+<p class="small text-secondary mb-1">{% blocktranslate trimmed with when=report.resolved_at|date:"DATETIME_FORMAT" %}Decided on {{ when }}.{% endblocktranslate %}</p>
+<p>{{ outcome }}</p>
+<p class="small">{% translate "The decision was taken by a person, without automated means." %}</p>
+{% endif %}
+
+<h2 class="h5">{% translate "If you disagree" %}</h2>
+{% if info.contact_email %}
+<p>{% blocktranslate trimmed with address=info.contact_email %}You can ask for it to be looked at again by writing to <a href="mailto:{{ address }}">{{ address }}</a> with this page's number.{% endblocktranslate %}</p>
+{% endif %}
+<p>{% translate "You can also bring the matter before a court, or report illegal content to the authorities of your country." %}</p>
+{% include 'moderation/components/public_links.html' %}
+</div>
+</div>
+{% endblock %}

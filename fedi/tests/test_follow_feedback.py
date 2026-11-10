@@ -20,17 +20,20 @@ REMOTE_ID = "https://remote.example/users/charlie"
     ROOT_URLCONF="moviebuff.urls",
 )
 class FollowRequestTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user(username="alice", password="pwd")
-        profile = self.alice.userprofile
+        cls.alice = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.alice.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.alice.fediactor
+        cls.actor = cls.alice.fediactor
         FediRemoteActor.objects.create(id=REMOTE_ID, username="charlie", host="remote.example")
+        cls.follow_url = reverse("follow_remote", args=["remote.example", "charlie"])
+        cls.state_url = reverse("follow_state_remote", args=["remote.example", "charlie"])
+
+    def setUp(self):
         self.client.force_login(self.alice)
-        self.follow_url = reverse("follow_remote", args=["remote.example", "charlie"])
-        self.state_url = reverse("follow_state_remote", args=["remote.example", "charlie"])
 
     def _follow(self, **kwargs):
         return self.client.post(self.follow_url, **kwargs)

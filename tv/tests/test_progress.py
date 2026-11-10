@@ -19,12 +19,13 @@ EARLIER = NOW - datetime.timedelta(days=1)
 
 
 class ProgressTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=number)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=number)
             for number in range(1, 5)
         ]
 
@@ -83,12 +84,13 @@ class ProgressTests(TestCase):
 
 
 class RatingTests(TestCase):
-    def setUp(self):
-        self.a = User.objects.create_user("a", password="pass-for-tests")
-        self.b = User.objects.create_user("b", password="pass-for-tests")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = User.objects.create_user("a", password="pass-for-tests")
+        cls.b = User.objects.create_user("b", password="pass-for-tests")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
 
     def test_member_rating_averages_the_latest_grade_per_member(self):
         TvWatch.objects.create(user=self.a, episode=self.episode, watched_date=NOW, rating=4.0)

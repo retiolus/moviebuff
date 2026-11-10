@@ -1,6 +1,9 @@
 """Each of the six moments, by both roads: a peer's delivery and a member's tap."""
 
+from unittest.mock import patch
+
 from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from fedi.actors.services import create_following
 from fedi.models import FediFollowing, FediReply
@@ -21,10 +24,11 @@ BOB = "https://peer.example/users/bob"
 class LocalMomentsTests(TestCase):
     """Two accounts on this server. Nothing between them ever reaches the wire."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bea = a_member("bea")
-        self.note = a_post(self.alice)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bea = a_member("bea")
+        cls.note = a_post(cls.alice)
 
     def test_a_member_liking_another_members_post_tells_them(self):
         put_reaction(self.bea.fediactor, "Like", self.note)
@@ -96,10 +100,11 @@ class LocalMomentsTests(TestCase):
 class InboundMomentsTests(TestCase):
     """A peer's server, speaking through the inbox."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.bob = a_peer(BOB)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = a_peer(BOB)
 
     def test_a_peers_like_on_our_post_tells_us(self):
         deliver(
@@ -136,8 +141,6 @@ class InboundMomentsTests(TestCase):
         self.assertFalse(Notification.objects.exists())
 
     def test_a_peer_following_us_tells_us(self):
-        from unittest.mock import patch
-
         with patch("fedi.tasks.fetch_actor", return_value=self.bob):
             deliver(
                 {
@@ -154,6 +157,38 @@ class InboundMomentsTests(TestCase):
         row = Notification.objects.get()
         self.assertEqual(row.kind, Notification.FOLLOW)
         self.assertEqual(row.actor_name, "Bob")
+
+    def a_follow_from(self, document):
+        with patch("fedi.tasks.fetch_actor", return_value=document):
+            deliver(
+                {
+                    "@context": [AS2],
+                    "id": "https://peer.example/follows/1",
+                    "type": "Follow",
+                    "actor": BOB,
+                    "object": self.alice.fediactor.actor_id,
+                },
+                to="alice",
+                signed_by=document,
+            )
+
+    def test_a_follow_from_a_name_no_address_can_hold_leaves_the_page_up(self):
+        self.a_follow_from(a_peer(BOB, username="a/b", name="Mallory"))
+
+        row = Notification.objects.get()
+        self.assertEqual((row.actor_name, row.actor_handle, row.actor_url), ("Mallory", "", ""))
+        self.client.force_login(self.alice)
+        response = self.client.get(reverse("notifications"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mallory")
+        self.assertNotContains(response, "follow-panel")
+        self.alice.userprofile.refresh_from_db()
+        self.assertIsNotNone(self.alice.userprofile.notifications_seen_at)
+
+    def test_a_follow_from_a_name_no_address_can_hold_and_no_other_still_names_one(self):
+        self.a_follow_from(a_peer(BOB, username="a/b", name=""))
+
+        self.assertEqual(Notification.objects.get().actor_name, "a/b")
 
     def test_an_accept_of_our_request_tells_us(self):
         FediFollowing.objects.create(

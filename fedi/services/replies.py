@@ -2,8 +2,9 @@
 
 A reply belongs under the note it answers, and it comes from accounts nobody
 here follows: answering someone is not asking to be followed by them. So it is
-stored on its own terms, keyed on the note it hangs from, and the only thing
-asked of the sender is the signature every inbox delivery has to carry anyway.
+stored on its own terms, keyed on the note it hangs from, and all that is
+asked of the sender is the signature every inbox delivery has to carry anyway,
+and that the answer be theirs: minted on their server, under their name.
 
 Two ways in, because there are two ways an answer reaches this server. One is
 addressed to us — somebody answering a note of ours, whoever they are, checked
@@ -17,13 +18,11 @@ reached for an account somebody follows.
 
 from __future__ import annotations
 
-from datetime import UTC
 from urllib.parse import urlparse
 from uuid import uuid4
 
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from django.utils.html import escape
 
 from moviebuff.logs import log_evt
@@ -48,12 +47,18 @@ from ..models import (
 from ..utils import (
     AP_CONTEXT,
     absolute_url,
+    address_in,
     ap_actor,
     normalize_ap_id,
+    peer_moment,
+    same_actor,
     sanitize_remote_html,
+    written_by,
 )
-from ..utils_remote import is_local_iri
+from ..utils_remote import account_name, display_name_in, is_local_iri, peer_link
 from .blocks import kept_apart
+from .domains import is_suspended, published_as
+from .farewell import remember_reactor
 from .notes import note_collections
 
 
@@ -85,13 +90,12 @@ def actor_brief(actor: dict) -> dict:
     took part in it.
     """
     icon = actor.get("icon")
-    username = actor.get("preferredUsername", "")
     return {
         "author_actor_id": actor.get("id", ""),
-        "author_display_name": actor.get("name", "") or username,
-        "author_username": username,
-        "author_avatar_url": icon.get("url", "") if isinstance(icon, dict) else "",
-        "author_profile_url": actor.get("url") or actor.get("id", ""),
+        "author_display_name": display_name_in(actor),
+        "author_username": account_name(actor),
+        "author_avatar_url": peer_link(icon.get("url")) if isinstance(icon, dict) else "",
+        "author_profile_url": peer_link(actor.get("url")) or peer_link(actor.get("id")),
     }
 
 
@@ -146,13 +150,8 @@ def addressed_by(note: dict) -> list:
 
 
 def _published_at(value):
-    """Return when the sender says this was written, in a timezone we can store."""
-    published = parse_datetime(value or "")
-    if published is None:
-        return timezone.now()
-    if published.tzinfo is None:
-        return published.replace(tzinfo=UTC)
-    return published
+    """Return when the sender says this was written, or now when no database could keep that."""
+    return peer_moment(value) or timezone.now()
 
 
 def _thread_of(in_reply_to: str):
@@ -170,6 +169,12 @@ def _thread_of(in_reply_to: str):
     return None, "", None, 0
 
 
+def answers_here(obj: dict) -> bool:
+    """Whether a note answers a note of ours, or an answer this server keeps under one."""
+    in_reply_to = address_in(obj.get("inReplyTo")) if isinstance(obj, dict) else ""
+    return bool(in_reply_to) and bool(_thread_of(in_reply_to)[1])
+
+
 def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
     """Whether a block stands between ``author_id`` and whoever they would answer here.
 
@@ -181,16 +186,32 @@ def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
     return any(kept_apart(actor, author_id) for actor in answered)
 
 
-def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
+def _not_theirs(ap_id: str, author_id: str, obj: dict) -> bool:
+    """Whether an answer is not its sender's to store, or to edit, under that address.
+
+    Asked of every answer whoever sent it: one addressed to us needs no follow,
+    so the address it gives is all a stranger's server has to write.
+    """
+    held = FediReply.objects.filter(ap_id=ap_id).values_list("author_actor_id", flat=True).first()
+    if written_by(author_id, obj) and (held is None or same_actor(held, author_id)):
+        return False
+    log_evt("reply.refused.not_theirs", object_id=ap_id, remote_actor=author_id)
+    return True
+
+
+def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | None:
     """Store a reply to one of our notes. Returns ``None`` when it is not one.
 
     ``author`` is the actor document the signature was checked against, so the
     name and avatar shown under the reply are the ones its own server serves,
-    not something the payload claimed.
+    not something the payload claimed. ``tell`` tells whoever it answers even
+    when the answer was stored already, which nobody is told twice about.
     """
-    ap_id = normalize_ap_id(obj.get("id") or "")
-    in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
-    if not ap_id or not in_reply_to:
+    ap_id = address_in(obj.get("id"))
+    in_reply_to = address_in(obj.get("inReplyTo"))
+    if not ap_id or not in_reply_to or is_suspended(author.get("id") or ""):
+        return None
+    if _not_theirs(ap_id, author.get("id") or "", obj):
         return None
 
     parent, parent_note_id, parent_reply, depth = _thread_of(in_reply_to)
@@ -216,6 +237,8 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
             **actor_brief(author),
         },
     )
+    if parent is not None:
+        remember_reactor(parent.actor, author)
     if not created:
         # An edit, or the same delivery twice. Either way the text above is
         # already the current one; what is recorded here is that it moved.
@@ -240,7 +263,7 @@ def ingest_reply(obj: dict, *, author: dict) -> FediReply | None:
         depth=depth,
         new=created,
     )
-    if created:
+    if created or tell:
         # An edit is the same answer moved, and nobody is told twice that they
         # were answered because the words changed.
         from notifications import services as notify
@@ -267,8 +290,8 @@ def _peer_brief(remote_actor) -> dict:
         "author_actor_id": remote_actor.id,
         "author_display_name": remote_actor.display_name or remote_actor.username,
         "author_username": remote_actor.username,
-        "author_avatar_url": remote_actor.avatar_url or "",
-        "author_profile_url": remote_actor.profile_url or remote_actor.id,
+        "author_avatar_url": peer_link(remote_actor.avatar_url),
+        "author_profile_url": peer_link(remote_actor.profile_url) or peer_link(remote_actor.id),
     }
 
 
@@ -289,9 +312,11 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     notification for a member here, and raising one would subscribe them to
     every exchange the people they follow have.
     """
-    ap_id = normalize_ap_id(obj.get("id") or "")
-    in_reply_to = normalize_ap_id(obj.get("inReplyTo") or "")
-    if not ap_id or not in_reply_to:
+    ap_id = address_in(obj.get("id"))
+    in_reply_to = address_in(obj.get("inReplyTo"))
+    if not ap_id or not in_reply_to or is_suspended(remote_actor.id):
+        return None
+    if _not_theirs(ap_id, remote_actor.id, obj):
         return None
 
     above = FediReply.objects.filter(ap_id=in_reply_to).first()
@@ -386,6 +411,7 @@ def post_reply(
     visibility = visibility or cap
     if visibility not in up_to(cap):
         raise AnswerTooWide(parent_note_id)
+    visibility = published_as(actor, visibility)
     thread_author = author_of(post)
     # Whoever wrote the thing actually being answered, which stops being the
     # thread's owner as soon as an answer answers another answer. Addressing

@@ -35,6 +35,8 @@ with an address that says which one it is.{% endcomment %}
 <form class="shelf-controls" method="get">
     {% if shelf.tab %}<input type="hidden" name="tab" value="{{ shelf.tab }}">{% endif %}
 
+    {% if shelf.mixed %}{% include 'moviebuff/components/kind_choice.html' with kind=shelf.kind %}{% endif %}
+
     {% if shelf.decades %}
     <span class="shelf-controls-pair">
         <label class="shelf-controls-label" for="shelf-decade">{% translate "Decade" %}</label>

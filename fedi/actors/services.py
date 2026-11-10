@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import transaction
 
 from fedi.models import FediActor, FediDelivery, FediFollower, FediFollowing
-from fedi.services.domains import kept_away
+from fedi.services.domains import is_suspended, kept_away
 from fedi.tasks import answer_follow, asks_first, send_follow, send_undo_follow, start_reading
 from notifications import services as notify
 
@@ -32,11 +32,12 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
     *Following*).
 
     Returns ``None`` when a block stands between the two, either way: their
-    server has already said it will carry nothing between them, or ours has.
+    server has already said it will carry nothing between them, or ours has —
+    and when the moderators suspended that account or its server.
     """
     from fedi.services.blocks import kept_apart
 
-    if kept_apart(actor, target_actor_id):
+    if is_suspended(target_actor_id) or kept_apart(actor, target_actor_id):
         return None
 
     if _is_local(target_actor_id):

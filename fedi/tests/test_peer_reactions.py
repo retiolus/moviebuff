@@ -20,13 +20,14 @@ NOTE_ID = f"https://example.com/notes/{NOTE_UUID}"
     ROOT_URLCONF="moviebuff.urls",
 )
 class PeerReactionTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.remote_actor = "https://remote.example/users/bob"
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.remote_actor = "https://remote.example/users/bob"
         FediActivity.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             ap_id="https://example.com/activities/1b0a9c8d-7e6f-4a5b-8c9d-0e1f2a3b4c5d",
             type="Create",
             payload={"type": "Create", "object": {"id": NOTE_ID, "type": "Note"}},

@@ -10,13 +10,16 @@ from tv.services import set_watched
 
 
 class MarkWatchedViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.e1 = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        cls.e2 = TvEpisode.objects.create(season=cls.season, episode_number=2)
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.e1 = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.e2 = TvEpisode.objects.create(season=self.season, episode_number=2)
 
     def _mark_season(self, episodes):
         return self.client.post(
@@ -86,12 +89,15 @@ class MarkWatchedViewTests(TestCase):
 class DetailPageControlsTests(TestCase):
     """The detail pages carry the watched dialog and its picker for a member."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=1)
+        TvEpisode.objects.create(season=cls.season, episode_number=1)
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
-        TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def test_show_page_offers_the_dialog_and_lists_its_seasons(self):
         response = self.client.get(self.show.get_absolute_url())

@@ -59,15 +59,16 @@ class RatingScopesTests(SimpleTestCase):
 
 @override_settings(ROOT_URLCONF="moviebuff.urls")
 class RatingScopesOnAFilmTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             title="Gladiator",
             # Anything missing sends the page to TMDB, and tests do no network.
             last_updated=int(time.time()),
         )
-        self.alice = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = FediRemoteActor.objects.create(
+        cls.alice = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = FediRemoteActor.objects.create(
             id="https://peer.example/users/bob", username="bob", host="peer.example"
         )
 
@@ -102,9 +103,10 @@ class RatingScopesOnAFilmTests(TestCase):
 class RatingScopesOnASeriesTests(TestCase):
     """The same line, drawn from the fold a series grades are read through."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        self.alice = get_user_model().objects.create_user(username="alice", password="pwd")
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.alice = get_user_model().objects.create_user(username="alice", password="pwd")
 
     def test_the_show_page_carries_the_three_figures(self):
         TvWatch.objects.create(user=self.alice, show=self.show, rating=4.0, watched_date=WHEN)

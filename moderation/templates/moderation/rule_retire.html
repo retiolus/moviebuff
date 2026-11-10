@@ -1,0 +1,27 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+
+{% block page_title %}{% translate "Retire this rule?" %}{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_rules' as rules_url %}{% translate "Rules" as rules_label %}
+{% translate "Retire" as here %}
+{% crumbs home_url home_label rules_url rules_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% translate "Retire this rule?" %}</h1>
+<blockquote class="border-start ps-3 mb-3">{{ rule.text }}</blockquote>
+<p class="text-secondary">{% translate "It leaves the About page and the sign-up form. It is kept, retired, so that the moderation log still says what it was." %}</p>
+<form method="post" class="d-grid gap-2 mb-3">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-danger">{% translate "Retire the rule" %}</button>
+</form>
+<a class="btn btn-link p-0" href="{% url 'moderation_rules' %}">{% translate "Keep it" %}</a>
+</div>
+</div>
+{% endblock %}

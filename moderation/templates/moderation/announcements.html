@@ -1,0 +1,29 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}Announcements, newest first, each saying whether it is running, still
+to come or over; and a form to publish one. A running one shows at the top of
+every page until its end, or until a reader closes it.{% endcomment %}
+
+{% block page_title %}{% translate "Announcements" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+{% include 'moderation/components/sections.html' %}
+<div id="tab-panel">
+<section class="mb-4" aria-labelledby="new-announcement-title">
+  <h2 class="h5" id="new-announcement-title">{% translate "Publish an announcement" %}</h2>
+  <form method="post" action="{% url 'moderation_announcements' %}" class="col-lg-9" novalidate>
+    {% csrf_token %}
+    {% for field in form %}{% include 'moderation/components/field.html' %}{% endfor %}
+    <button class="btn btn-primary" type="submit">{% translate "Publish" %}</button>
+  </form>
+</section>
+
+<h2 class="h5">{% translate "All announcements" %}</h2>
+{% if not announcements %}<p class="text-secondary">{% translate "None yet." %}</p>{% endif %}
+<ul class="list-unstyled mod-announcement-list">
+  {% include 'moderation/partials/announcement_rows.html' %}
+</ul>
+</div>
+{% endblock %}

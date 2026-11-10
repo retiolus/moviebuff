@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with server=server %}Somebody, probably you, asked for an account on {{ server }} with this address.{% endblocktranslate %}
+
+{% translate "Follow this link to confirm the address is yours:" %}
+{{ link }}
+
+{% blocktranslate count hours=hours %}It works for {{ hours }} hour.{% plural %}It works for {{ hours }} hours.{% endblocktranslate %} {% translate "If you did not ask for it, do nothing: the request is dropped once the link runs out." %}
+{% endautoescape %}

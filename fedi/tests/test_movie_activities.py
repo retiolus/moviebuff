@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -21,14 +20,14 @@ from movies.models import Movie, Watched, Watchlist
     TIME_ZONE="Europe/Paris",
 )
 class MovieActivityTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             imdb_id="tt123",
             title="The Movie",
@@ -102,15 +101,17 @@ class MovieActivityTests(TestCase):
         self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_watched_logged_creates_activity(self):
-        watched = Watched.objects.create(
+        # Half past midnight here is still the day before in UTC: the note
+        # names the member's day, not the instant's UTC date.
+        Watched.objects.create(
             user=self.user,
             movie=self.movie,
-            watched_date=timezone.now(),
+            watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
         )
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("Watched", obj["content"])
-        self.assertIn(str(watched.watched_date.date()), obj["content"])
+        self.assertIn("on 2026-10-04.", obj["content"])
         attachment = obj["attachment"][0]
         self.assertEqual(attachment["url"], self.movie.poster_url_card)
         self.assertEqual(attachment["type"], "Document")
@@ -362,11 +363,11 @@ class DeleteIsNotAPublicationTests(TestCase):
     off announced every film they shelved and could never unannounce one.
     """
 
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.movie = Movie.objects.create(tmdb_id=1, title="The Movie")
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.movie = Movie.objects.create(tmdb_id=1, title="The Movie")
 
     def shelve(self):
         entry = Watchlist.objects.create(user=self.user, movie=self.movie)

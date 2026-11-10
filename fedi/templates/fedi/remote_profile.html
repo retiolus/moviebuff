@@ -18,11 +18,12 @@ opposite orders, with the counts on this page only.
 {% endblock %}
 
 {% block content %}
+{% include 'fedi/components/limited_banner.html' with address=remote_actor.id %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    {% if remote_actor.avatar_url %}
-    <img src="{{ remote_actor.avatar_url }}" alt="" class="rounded-circle app-avatar" width="64" height="64">
+    {% if avatar_link %}
+    <img src="{{ avatar_link }}" alt="" class="rounded-circle app-avatar" width="64" height="64">
     {% else %}
-    <i class="bi bi-person-circle text-body-secondary" style="font-size:4rem;line-height:1" aria-hidden="true"></i>
+    <i class="bi bi-person-circle text-body-secondary app-avatar-blank-lg" aria-hidden="true"></i>
     {% endif %}
     <div class="me-auto min-w-0">
       <h1 class="h3 mb-1">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
@@ -42,8 +43,8 @@ opposite orders, with the counts on this page only.
 {% if not remote_actor.publishes_entries %}
   <div class="alert alert-light border" role="note">
     {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows what this account said here about films and series: its posts naming one, and its answers in conversations about one. The rest stays on its server. You can still follow it, and it will receive what you post.{% endblocktranslate %}
-    {% if remote_actor.profile_url %}
-      <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
+    {% if profile_link %}
+      <a href="{{ profile_link }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
   </div>
 {% elif not remote_actor.is_moviebuff %}
@@ -57,8 +58,8 @@ opposite orders, with the counts on this page only.
     something this server can ask for. The counts are what reached us, and
     saying so beats letting three stand for the eighteen on their own site.{% endcomment %}
     {% translate "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more." %}
-    {% if remote_actor.profile_url %}
-      <a href="{{ remote_actor.profile_url }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
+    {% if profile_link %}
+      <a href="{{ profile_link }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
   </div>
 {% endif %}
@@ -76,11 +77,25 @@ opposite orders, with the counts on this page only.
 {% comment %}Both passed by name: the include carries the page's whole context,
 so a tab left out by an undefined variable is one that appears the day somebody
 adds a variable of that name.{% endcomment %}
-{% include 'moviebuff/components/profile_tabs.html' with show_lists=False show_calendar=False %}
+{% include 'moviebuff/components/profile_tabs.html' with show_lists=show_lists show_calendar=False %}
 
 <div id="tab-panel">
 
-{% if shelf.view == 'posters' %}
+{% if active_tab == 'lists' %}
+<div data-infinite-list>
+  {% if not page_obj.object_list %}
+  <p class="text-secondary py-3">
+    {% if never_synced %}
+      {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+    {% else %}
+      {% translate "This account has no lists we can see." %}
+    {% endif %}
+  </p>
+  {% endif %}
+  {% include 'fedi/components/remote_list_rows.html' %}
+</div>
+
+{% elif shelf.view == 'posters' %}
 {% comment %}A peer's shelves are drawn by the same include a member's are: one
 grid of posters, whoever's account it is. What is behind them differs — rows
 here, entries that reached us there — and nothing about that is the reader's

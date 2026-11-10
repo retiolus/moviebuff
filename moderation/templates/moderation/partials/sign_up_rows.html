@@ -1,0 +1,41 @@
+{% load i18n %}
+{% for asked in rows %}
+<li class="mod-report" id="sign-up-{{ asked.pk }}">
+  <input class="form-check-input mod-report-tick" type="checkbox" name="ids" value="{{ asked.pk }}" id="tick-{{ asked.pk }}" form="sign-ups-bulk" aria-label="{% blocktranslate with name=asked.username %}Tick the request of {{ name }}{% endblocktranslate %}">
+  <div class="mod-report-body">
+    <p class="mb-1"><span class="fw-semibold">{{ asked.username }}</span> <span class="small text-secondary text-break">{{ asked.email }}</span></p>
+    <div class="small text-secondary mb-1">
+      <time datetime="{{ asked.created_at|date:'c' }}">{{ asked.created_at|date:"DATETIME_FORMAT" }}</time>
+      {% if asked.awaits_address %}· {% translate "address not confirmed yet" %}{% elif asked.email_confirmed_at %}· {% translate "address confirmed" %}{% else %}· {% translate "address not checked" %}{% endif %}
+      {% if asked.invite_id %}· {% blocktranslate with name=asked.invite.created_by_label %}invited by {{ name }}{% endblocktranslate %}{% endif %}
+      {% if asked.language %}· {{ asked.language }}{% endif %}
+    </div>
+    {% if asked.address_in_use %}<p class="small mb-1"><span class="badge text-bg-warning">{% translate "A member already uses this address" %}</span></p>{% endif %}
+    {% if asked.blocked_by %}<p class="small mb-1"><span class="badge text-bg-warning">{% blocktranslate with domain=asked.blocked_by %}Its provider, {{ domain }}, was blocked after it asked{% endblocktranslate %}</span></p>{% endif %}
+    {% if asked.note %}<p class="small mb-1 mod-report-comment">{{ asked.note|linebreaksbr }}</p>{% endif %}
+    {% if asked.is_refused %}
+    <p class="small mb-0">{% blocktranslate with when=asked.refused_at|date:"DATE_FORMAT" %}Turned down on {{ when }}.{% endblocktranslate %}{% if asked.refusal_reason %} {{ asked.refusal_reason }}{% endif %}</p>
+    {% endif %}
+    {% if not asked.is_refused and not asked.awaits_address %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <form method="post" action="{% url 'moderation_sign_ups_answer' %}">
+        {% csrf_token %}
+        <input type="hidden" name="ids" value="{{ asked.pk }}">
+        <button class="btn btn-sm btn-outline-primary" type="submit" name="action" value="accept">{% translate "Accept" %}</button>
+      </form>
+      <details>
+        <summary class="btn btn-sm btn-outline-danger">{% translate "Turn down" %}…</summary>
+        <form method="post" action="{% url 'moderation_sign_ups_answer' %}" class="mt-2">
+          {% csrf_token %}
+          <input type="hidden" name="ids" value="{{ asked.pk }}">
+          <label class="form-label small" for="reason-{{ asked.pk }}">{% translate "Why, for the applicant" %}</label>
+          <textarea class="form-control mb-2" id="reason-{{ asked.pk }}" name="reason" rows="2" maxlength="1000"></textarea>
+          <button class="btn btn-sm btn-danger" type="submit" name="action" value="refuse">{% translate "Turn down" %}</button>
+        </form>
+      </details>
+    </div>
+    {% endif %}
+  </div>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

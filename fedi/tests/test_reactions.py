@@ -13,6 +13,7 @@ from fedi.models import (
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
+    account_blocks,
 )
 from fedi.selectors import reactions_for
 from fedi.services.reactions import put_reaction, take_reaction
@@ -28,23 +29,24 @@ REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
     CELERY_TASK_ALWAYS_EAGER=False,
 )
 class ReactionTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = FediActor.objects.get(user=self.user)
-        self.peer = FediRemoteActor.objects.create(
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = FediActor.objects.get(user=cls.user)
+        cls.peer = FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=True
         )
-        self.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
+        cls.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
         FediRemoteActivity.objects.create(
-            remote_actor=self.peer,
+            remote_actor=cls.peer,
             ap_id=f"https://{REMOTE_HOST}/act/{uuid.uuid4()}",
             type="Create",
             payload={
                 "type": "Create",
                 "actor": REMOTE_ACTOR_ID,
                 "object": {
-                    "id": self.note_id,
+                    "id": cls.note_id,
                     "type": "Note",
                     "content": "hi",
                     "attributedTo": REMOTE_ACTOR_ID,
@@ -116,11 +118,12 @@ class ReactionTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ReactionCountTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = FediActor.objects.get(user=self.user)
-        self.note_id = "https://example.com/notes/abc"
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = FediActor.objects.get(user=cls.user)
+        cls.note_id = "https://example.com/notes/abc"
 
     def test_a_count_adds_what_peers_left_to_what_this_server_did(self):
         FediLike.objects.create(
@@ -155,6 +158,9 @@ class ReactionCountTests(TestCase):
 
     def test_a_page_of_posts_is_counted_in_a_fixed_number_of_queries(self):
         ids = [f"https://example.com/notes/{n}" for n in range(20)]
+        # The accounts the moderators keep away are read from the cache, which a
+        # server serving pages has warm.
+        account_blocks()
         # Three of the seven say who each post was written for: ours, a peer's,
         # an answer.
         with self.assertNumQueries(7):
@@ -167,22 +173,23 @@ class ReactionCountTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ReactionViewTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.peer = FediRemoteActor.objects.create(
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.peer = FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=True
         )
-        self.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
+        cls.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
         FediRemoteActivity.objects.create(
-            remote_actor=self.peer,
+            remote_actor=cls.peer,
             ap_id=f"https://{REMOTE_HOST}/act/{uuid.uuid4()}",
             type="Create",
             payload={
                 "type": "Create",
                 "actor": REMOTE_ACTOR_ID,
                 "object": {
-                    "id": self.note_id,
+                    "id": cls.note_id,
                     "type": "Note",
                     "content": "hi",
                     "attributedTo": REMOTE_ACTOR_ID,
@@ -194,7 +201,7 @@ class ReactionViewTests(TestCase):
         return self.client.post(reverse("like_post"), {"note_id": self.note_id, **extra})
 
     def test_a_like_toggles_and_answers_with_the_new_count(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 reverse("like_post"),
@@ -214,7 +221,7 @@ class ReactionViewTests(TestCase):
         self.assertEqual(FediReaction.objects.count(), 0)
 
     def test_without_script_the_reader_is_put_back_where_they_were(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.like(next="/local")
         self.assertRedirects(response, "/local", fetch_redirect_response=False)
@@ -225,7 +232,7 @@ class ReactionViewTests(TestCase):
         self.assertFalse(FediReaction.objects.exists())
 
     def test_a_post_this_server_never_saw_is_not_liked_on_request(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.post(
             reverse("like_post"), {"note_id": "https://elsewhere.example/notes/1"}
         )

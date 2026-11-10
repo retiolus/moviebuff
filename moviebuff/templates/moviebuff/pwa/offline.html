@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#f8f9fa">
     <title>{% translate "Offline" %} · MovieBuff</title>
     {# Styles are inlined: this page has to render when nothing else loaded. #}
-    <style>
+    <style nonce="{{ csp_nonce }}">
         body {
             margin: 0;
             min-height: 100vh;
@@ -57,7 +57,7 @@
         </section>
     </main>
     {# Only a service worker ever serves this page, so scripting is available. #}
-    <script>
+    <script nonce="{{ csp_nonce }}">
         document.getElementById('retry').addEventListener('click', function () {
             window.location.reload();
         });

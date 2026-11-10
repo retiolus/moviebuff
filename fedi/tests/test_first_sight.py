@@ -5,15 +5,14 @@ is stored as an ``Update`` from its second tick onward. Offered under that verb
 to a server holding no copy, it is discarded in silence — Takahe looks the post
 up with ``create=False`` and swallows the ``DoesNotExist``. So every surface that
 shows a note to somebody who has not got it says ``Create``: the outbox anyone
-may walk, and the catch-up a new follower is sent. ``Update`` stays for the live
-delivery that has a copy to correct.
+may walk, and the catch-up a follower whose server has none is sent. ``Update``
+stays for a delivery to a server that has a copy to correct.
 """
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediFollower
@@ -21,18 +20,41 @@ from fedi.services.notes import as_first_sight
 from movies.models import Movie, Watched
 
 
-class AsFirstSightTests(TestCase):
+class AsFirstSightTests(SimpleTestCase):
     def test_an_edit_of_a_note_reads_as_a_create(self):
         payload = {"type": "Update", "object": {"type": "Note", "id": "n1"}, "actor": "a"}
 
         self.assertEqual(as_first_sight(payload)["type"], "Create")
 
-    def test_the_object_is_carried_over_untouched(self):
-        obj = {"type": "Note", "id": "n1", "updated": "2026-09-17T20:55:57+00:00"}
-        out = as_first_sight({"type": "Update", "object": obj, "actor": "a"})
+    def test_a_post_offered_as_new_carries_no_updated_on_the_note_or_the_activity(self):
+        piece = {"type": "Rating", "updated": "2026-09-17T20:55:57+00:00"}
+        obj = {
+            "type": "Note",
+            "id": "n1",
+            "published": "2026-09-01T10:00:00+00:00",
+            "updated": "2026-09-17T20:55:57+00:00",
+            "relatedWith": [piece],
+        }
+        payload = {
+            "type": "Update",
+            "object": obj,
+            "actor": "a",
+            "published": "2026-09-01T10:00:00+00:00",
+            "updated": "2026-09-17T20:55:57+00:00",
+        }
 
-        self.assertEqual(out["object"], obj)
+        out = as_first_sight(payload)
+
+        self.assertNotIn("updated", out)
+        self.assertNotIn("updated", out["object"])
+        self.assertEqual(out["published"], "2026-09-01T10:00:00+00:00")
+        self.assertEqual(out["object"]["published"], "2026-09-01T10:00:00+00:00")
+        self.assertEqual(out["object"]["relatedWith"], [piece])
         self.assertEqual(out["actor"], "a")
+        # The stored row is what the live delivery still sends as the edit.
+        self.assertEqual(payload["type"], "Update")
+        self.assertIn("updated", payload)
+        self.assertIn("updated", obj)
 
     def test_a_create_is_handed_back_as_it_stands(self):
         payload = {"type": "Create", "object": {"type": "Note"}}
@@ -55,14 +77,14 @@ class AsFirstSightTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class CatchUpReachesEditedEntriesTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.movie = Movie.objects.create(tmdb_id=1, title="Her", release_date="2013-12-18")
+        cls.actor = cls.user.fediactor
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Her", release_date="2013-12-18")
 
     def _follower(self):
         return FediFollower.objects.create(
@@ -89,12 +111,11 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         from fedi import tasks
 
         fol = self._follower()
-        with patch.object(tasks.deliver_activity, "delay") as delay:
+        with patch.object(tasks.deliver_activity, "apply_async") as queued:
             tasks.backfill_posts(fol.id)
 
-        sent = [c.args[0] for c in delay.call_args_list]
+        sent = [c.kwargs["args"][0] for c in queued.mock_calls]
         self.assertIn(act.id, sent)
-        self.assertTrue(all(c.kwargs.get("first_sight") for c in delay.call_args_list))
 
     def test_the_catch_up_shows_it_under_the_verb_a_stranger_can_read(self):
         watched = Watched.objects.create(
@@ -106,6 +127,32 @@ class CatchUpReachesEditedEntriesTests(TestCase):
 
         self.assertEqual(as_first_sight(act.payload)["type"], "Create")
         self.assertEqual(act.payload["type"], "Update")  # the row itself is untouched
+
+    def test_the_outbox_and_the_catch_up_offer_an_edited_entry_unedited(self):
+        watched = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now()
+        )
+        watched.rating = 4.0
+        watched.save()
+        act = FediActivity.objects.filter(actor=self.actor).order_by("-id").first()
+        self.assertIn("updated", act.payload["object"])
+
+        from fedi import tasks
+
+        fol = self._follower()
+        with patch.object(tasks, "post_activity", return_value=Mock(status_code=202)) as sent:
+            tasks.deliver_activity(act.id, fol.id)
+        caught_up = sent.call_args.args[2]
+
+        resp = self.client.get(
+            "/users/alice/outbox?page=1", HTTP_ACCEPT="application/activity+json"
+        )
+        walked = next(i for i in resp.json()["orderedItems"] if i["id"] == act.ap_id)
+
+        for offered in (caught_up, walked):
+            self.assertEqual(offered["type"], "Create")
+            self.assertNotIn("updated", offered)
+            self.assertNotIn("updated", offered["object"])
 
     def test_the_outbox_offers_it_the_same_way(self):
         # The outbox is the other half: a peer that discovers this account later

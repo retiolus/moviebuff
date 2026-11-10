@@ -10,8 +10,7 @@ import uuid
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediActor, FediReply
@@ -29,7 +28,7 @@ class Node:
         self.child_nodes = list(children)
 
 
-class FlattenThreadTests(TestCase):
+class FlattenThreadTests(SimpleTestCase):
     def test_a_thread_is_walked_depth_first(self):
         # An answer is followed by what was said back to it, which is the order
         # the conversation happened in.
@@ -54,15 +53,17 @@ class FlattenThreadTests(TestCase):
     CELERY_TASK_ALWAYS_EAGER=False,
 )
 class ThreadPageTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = FediActor.objects.get(user=self.user)
-        self.note_uuid = uuid.uuid4()
+        cls.actor = FediActor.objects.get(user=cls.user)
+        cls.note_uuid = uuid.uuid4()
+
+    def setUp(self):
         self.note_id = self.post(self.note_uuid, "Watched it")
         self.page = f"/notes/{self.note_uuid}"
 
@@ -109,7 +110,7 @@ class ThreadPageTests(TestCase):
 
     def test_an_answer_carries_the_same_controls_a_post_does(self):
         answered = self.answer("ca se voit")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.get(self.page)
         # Like and boost both post the answer's own address, and the menu
         # offers what a post's menu offers.
@@ -180,7 +181,7 @@ class ThreadPageTests(TestCase):
     # --- sending one ----------------------------------------------------------
 
     def test_a_scripted_send_answers_with_the_thread_and_the_count(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 "/posts/reply",
@@ -195,7 +196,7 @@ class ThreadPageTests(TestCase):
     def test_a_scripted_send_from_a_feed_answers_with_the_preview(self):
         for n in range(4):
             self.answer(f"said {n}", minutes_ago=60 - n)
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 "/posts/reply",
@@ -209,7 +210,7 @@ class ThreadPageTests(TestCase):
     def test_a_scripted_send_deep_in_a_long_thread_shows_what_was_written(self):
         for n in range(THREAD_PAGE_SIZE + 2):
             self.answer(f"said {n}", minutes_ago=200 - n)
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 "/posts/reply",
@@ -220,7 +221,7 @@ class ThreadPageTests(TestCase):
 
     def test_liking_an_answer_answers_with_the_answer_s_own_strip(self):
         answered = self.answer("ca se voit")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 "/posts/like",

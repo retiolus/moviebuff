@@ -34,14 +34,18 @@ import logging
 
 from celery import shared_task
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
-from connections import ingest, services
+from connections import ingest, links, preparing, services
 from connections.models import InboxEvent, MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
+from tv.models import TvShow
+from tv.services import TmdbUnreachable, ensure_season
+from users.selectors_restrictions import is_held_back
 
 # Twice, and well apart. What makes reading an event fail is TMDB being out or
 # the database going away, and neither is over in ten seconds; what makes it fail
@@ -60,6 +64,9 @@ RETRY_DELAY = 300
 # viewing nobody here ever heard about, or a row left armed and saying "fetching"
 # with nothing fetching. Neither is this server's to lose that way.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
+
+# TMDB's editors do not publish a numbering often enough to ask more than this.
+CROSSING_EVERY = 24 * 60 * 60
 
 logger = logging.getLogger(__name__)
 
@@ -145,6 +152,92 @@ def queue_event(event) -> bool:
     return True
 
 
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+def name_title(self, connection_id, event_pk, tmdb_id):
+    """Keep the film or series a member named, which may mean fetching it from TMDB."""
+    connection = (
+        MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
+    )
+    if connection is None or is_held_back(connection.user_id):
+        return
+    item = links.item_holding(connection, event_pk)
+    if item is None:
+        return
+    name = links.link_film if item.watch.is_movie else links.link_series
+    try:
+        name(connection=connection, event_pk=event_pk, tmdb_id=tmdb_id)
+    except TmdbUnreachable as error:
+        raise self.retry(exc=error, countdown=RETRY_DELAY) from error
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def open_season(show_pk, season_number):
+    """Bring in a season a member is choosing from and nobody has read yet."""
+    show = TvShow.objects.filter(pk=show_pk).first()
+    if show is not None:
+        ensure_season(show, season_number)
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def cross_waiting(connection_id):
+    """Look again for where the episodes waiting on a connection belong."""
+    connection = MediaServerConnection.objects.filter(pk=connection_id).first()
+    if connection is None or is_held_back(connection.user_id):
+        return
+    try:
+        preparing.cross_what_waits(connection)
+    except TmdbUnreachable as error:
+        logger.warning(
+            "Could not look up what waits on connection %s: %s",
+            connection.pk,
+            type(error).__name__,
+        )
+        _forget_the_crossing_asked_for(connection.pk)
+
+
+def queue_crossing(connection) -> None:
+    """Ask for that once a day at most, however often the panel is looked at.
+
+    Called while a page is drawn, so nothing that goes wrong here may reach it.
+    """
+    try:
+        if cache.add(_crossing_asked_for(connection.pk), 1, CROSSING_EVERY):
+            cross_waiting.delay(connection.pk)
+    except Exception as error:  # noqa: BLE001 - whatever the cache or the broker raises when out
+        logger.warning("A crossing could not be queued: %s", type(error).__name__, exc_info=True)
+        _forget_the_crossing_asked_for(connection.pk)
+
+
+def _crossing_asked_for(connection_id) -> str:
+    return f"connections:crossing:{connection_id}"
+
+
+def _forget_the_crossing_asked_for(connection_id) -> None:
+    """Let the next look at the panel ask again, since this one came to nothing."""
+    try:
+        cache.delete(_crossing_asked_for(connection_id))
+    except Exception as error:  # noqa: BLE001 - whatever the cache raises when out
+        logger.warning("A crossing was left marked: %s", type(error).__name__, exc_info=True)
+
+
+def queue_opening(show, season_number) -> None:
+    """Ask for a season to be read. A page saying "not yet" is fine if this fails."""
+    try:
+        open_season.delay(show.pk, season_number)
+    except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
+        logger.warning("A season could not be queued: %s", type(error).__name__, exc_info=True)
+
+
+def queue_naming(connection, event_pk, tmdb_id) -> bool:
+    """Hand a member's answer to the worker. Says whether it got there."""
+    try:
+        name_title.delay(connection.pk, event_pk, tmdb_id)
+    except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
+        logger.warning("A title could not be queued: %s", type(error).__name__, exc_info=True)
+        return False
+    return True
+
+
 @shared_task(**KILLED_MEANS_UNDONE)
 def pull_library(connection_id):
     """Fetch one member's library, file it as an import, and leave nothing armed.
@@ -175,6 +268,17 @@ def pull_library(connection_id):
     if connection is None:
         # The member deleted the connection while this was queued, which is an
         # answer: the credential they armed went with the row.
+        return
+    if is_held_back(connection.user_id):
+        # Nothing is fetched for a member who may not act; the credential is wiped
+        # all the same, so that it is not left armed until they may.
+        services.finish_backfill(
+            connection,
+            error=_written_for(
+                connection,
+                _("Your account is held back by the moderators, so your library was not read."),
+            ),
+        )
         return
     reason = ""
     # Whether this run is the one that took the credential, and so the one whose

@@ -1,0 +1,48 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}What the moderators decided about the signed-in member, and how far their
+account is kept back now. Reachable by a suspended member: it is the one page they
+can read.{% endcomment %}
+
+{% block page_title %}{% translate "Your account standing" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<h1 class="h4 mb-3">{% translate "Your account standing" %}</h1>
+
+<section class="mod-report-section" aria-labelledby="now-title">
+  <h2 class="h6" id="now-title">{% translate "Where it stands" %}</h2>
+  {% if restriction == "suspended" %}
+  <p class="mb-1"><span class="badge text-bg-danger">{% translate "Suspended" %}</span></p>
+  <p>{% translate "You can read this page, take a copy of your data and sign out, nothing else. Nobody can reach your account." %}</p>
+  {% if ends_at %}<p class="fw-semibold">{% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}Your account will be erased on {{ when }}, unless the moderators lift the suspension before.{% endblocktranslate %}</p>{% endif %}
+  {% url 'data_export' as export_url %}{% if export_url %}<p><a href="{{ export_url }}">{% translate "Take a copy of your data" %}</a></p>{% endif %}
+  {% elif restriction == "leaving" %}
+  <p class="mb-1"><span class="badge text-bg-danger">{% translate "Leaving" %}</span></p>
+  <p>{% translate "You asked for your account to be erased. Nobody can reach it meanwhile." %}{% if ends_at %} {% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}It will be erased on {{ when }}, unless you call it off before.{% endblocktranslate %}{% endif %}</p>
+  {% if leaving_url %}<p><a href="{{ leaving_url }}">{% translate "Call it off, or see where it stands" %}</a></p>{% endif %}
+  {% elif restriction == "frozen" %}
+  <p class="mb-1"><span class="badge text-bg-warning">{% translate "Frozen" %}</span></p>
+  <p>{% translate "You can read, but you cannot post, reply, react or follow." %}</p>
+  {% if ends_at %}<p>{% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}This lasts until {{ when }}.{% endblocktranslate %}</p>{% endif %}
+  {% elif restriction == "limited" %}
+  <p class="mb-1"><span class="badge text-bg-warning">{% translate "Limited" %}</span></p>
+  <p>{% translate "What you post stays off the feeds of people who do not follow you, here and on other servers." %}</p>
+  {% if ends_at %}<p>{% blocktranslate with when=ends_at|date:"DATE_FORMAT" %}This lasts until {{ when }}.{% endblocktranslate %}</p>{% endif %}
+  {% else %}
+  <p class="mb-0">{% translate "Nothing restricts your account." %}</p>
+  {% endif %}
+</section>
+
+<section class="mod-report-section" aria-labelledby="decisions-title">
+  <h2 class="h6" id="decisions-title">{% translate "What the moderators decided" %}</h2>
+  {% for decision in decisions %}{% include 'moderation/components/decision.html' %}{% empty %}
+  <p class="small text-secondary mb-0">{% translate "Nothing yet." %}</p>
+  {% endfor %}
+</section>
+</div>
+</div>
+{% endblock %}

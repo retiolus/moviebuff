@@ -163,6 +163,7 @@ def service_worker(request):
             reverse("register"),
             reverse("settings"),
             reverse("password_change"),
+            reverse("moderation_home"),
             "/.well-known/",
             "/nodeinfo/",
             "/inbox",
@@ -170,7 +171,7 @@ def service_worker(request):
         ],
         # Crossing one of these empties the page cache: what it holds belonged to
         # the session that just ended, or to nobody yet.
-        "sessionBoundary": [reverse("login"), reverse("logout")],
+        "sessionBoundary": [reverse("login"), reverse("login_verify"), reverse("logout")],
         # A page that never lands in the cache under its own address, and what
         # to show in its place. "/" only ever answers a signed-in reader with a
         # redirect to the feed.

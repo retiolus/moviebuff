@@ -65,17 +65,6 @@ def by_secret(secret: str) -> MediaServerConnection | None:
     return MediaServerConnection.objects.filter(secret=secret).select_related("user").first()
 
 
-def unresolved_events(connection, limit=10) -> list[InboxEvent]:
-    """Return the events this server understood and could not place.
-
-    These are the only ones a member can act on: something was watched, and this
-    catalogue holds nothing to attach it to. Shown apart from the rest of the
-    history for that reason — a list where the actionable rows are mixed in with
-    a week of successes is a list nobody reads.
-    """
-    return list(connection.events.filter(status=InboxEvent.UNRESOLVED)[:limit])
-
-
 def recent_events(connection, limit=10) -> list[InboxEvent]:
     """Return the last events this connection sent, whatever came of them.
 

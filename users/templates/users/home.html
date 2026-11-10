@@ -70,7 +70,7 @@
     </div>
   </div>
 
-  <!-- Disclaimer -->
+  {% if dev_server_notice %}
   <div class="alert alert-warning" role="alert">
     <h2 class="h6 mb-2">{% trans "Disclaimer" %}</h2>
     <p class="mb-1 small">
@@ -81,5 +81,6 @@
       <a href="https://codeberg.org/retiolus/moviebuff" target="_blank" rel="noopener">{% trans "Codeberg repository" %}</a>.
     </p>
   </div>
+  {% endif %}
 </section>
 {% endblock %}

@@ -55,5 +55,6 @@ talking, and the card lets them talk rather than inventing a verb for them.
         {% else %}{% translate "is watching a series" context "what somebody did" as said %}{% endif %}
     {% elif card.state == 'watchlist' %}{% translate "added a series" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a series" context "what somebody did" as said %}{% endif %}
+{% elif card.kind == 'list' %}{% translate "created a list" context "what somebody did" as said %}
 {% endif %}
 {% if said %}<span class="activity-verb">{{ said }}</span>{% endif %}

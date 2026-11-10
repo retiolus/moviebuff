@@ -184,11 +184,11 @@ def _reference(watch, stamped) -> str:
 
 def _log(user, subject, watch, stamped):
     if isinstance(subject, Movie):
-        return _log_film(user, subject, watch, stamped)
+        return log_film(user, subject, watch, stamped)
     return _log_subject(user, subject, watch, stamped)
 
 
-def _log_film(user, movie, watch, stamped):
+def log_film(user, movie, watch, stamped, *, visibility=None):
     """Write the viewing, and let the constraint answer for an event seen before."""
     reference = _reference(watch, stamped)
     try:
@@ -200,7 +200,7 @@ def _log_film(user, movie, watch, stamped):
                 rating=watch.rating,
                 source=SOURCE_JELLYFIN,
                 source_ref=reference,
-                visibility=default_for(user),
+                visibility=visibility or default_for(user),
             )
     except IntegrityError:
         # The database has answered: something of ours already carries this name.

@@ -9,7 +9,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from .models import FediRemoteState
-from .utils import normalize_ap_id
+from .utils import holds_unstorable_text, normalize_ap_id
 
 
 def get_or_create(iri: str, kind: str) -> FediRemoteState:
@@ -21,14 +21,23 @@ def get_or_create(iri: str, kind: str) -> FediRemoteState:
     return state
 
 
+def _keepable(validator: str | None, field: str) -> bool:
+    """Whether a peer's header fits the column it would be asked back from."""
+    return (
+        validator is not None
+        and len(validator) <= FediRemoteState._meta.get_field(field).max_length
+        and not holds_unstorable_text(validator)
+    )
+
+
 def set_validators(
     state: FediRemoteState, *, etag: str | None = None, last_modified: str | None = None
 ) -> None:
     changed = False
-    if etag is not None and state.etag != etag:
+    if _keepable(etag, "etag") and state.etag != etag:
         state.etag = etag
         changed = True
-    if last_modified is not None and state.last_modified != last_modified:
+    if _keepable(last_modified, "last_modified") and state.last_modified != last_modified:
         state.last_modified = last_modified
         changed = True
     if changed:
@@ -106,13 +115,16 @@ def count_refusal(state: FediRemoteState, *, now: datetime | None = None) -> boo
 
 BACKOFF_BASE = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", 60)
 BACKOFF_MAX = getattr(settings, "FEDI_REMOTE_BACKOFF_MAX", 3600)
+# The furthest off a read can be put, whatever a peer's Retry-After says.
+BACKOFF_ASKED_MAX = 24 * 60 * 60
 
 
-def mark_error(state: FediRemoteState, *, now=None, backoff_seconds: int | None = None) -> None:
-    """Record an error and schedule a retry with exponential backoff.
+def mark_error(state: FediRemoteState, *, now=None, backoff_seconds: int | None = None) -> int:
+    """Record an error, schedule a retry with exponential backoff, and return the delay.
 
     If ``backoff_seconds`` is provided, it overrides the computed backoff
-    (used for ``Retry-After`` handling). Otherwise the delay follows an
+    (used for ``Retry-After`` handling), up to ``BACKOFF_ASKED_MAX``; one that
+    is not ahead of now is not obeyed. Otherwise the delay follows an
     exponential strategy: ``base * 2^error_count`` capped at ``max``.
     """
 
@@ -121,12 +133,12 @@ def mark_error(state: FediRemoteState, *, now=None, backoff_seconds: int | None 
     state.error_count = (state.error_count or 0) + 1
     base = getattr(settings, "FEDI_REMOTE_BACKOFF_BASE", BACKOFF_BASE)
     max_backoff = getattr(settings, "FEDI_REMOTE_BACKOFF_MAX", BACKOFF_MAX)
-    if backoff_seconds is None:
+    if backoff_seconds is None or backoff_seconds <= 0:
         delay = base * (2**state.error_count)
         if max_backoff:
             delay = min(delay, max_backoff)
     else:
-        delay = backoff_seconds
+        delay = min(backoff_seconds, BACKOFF_ASKED_MAX)
     state.next_retry_at = now + timedelta(seconds=delay)
     state.save(update_fields=["last_checked_at", "error_count", "next_retry_at", "updated_at"])
     return delay

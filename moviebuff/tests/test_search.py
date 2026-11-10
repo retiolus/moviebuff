@@ -90,9 +90,9 @@ def answer(results):
 class SearchResultsTests(TestCase):
     """A result carries what it takes to tell a title apart, and which kind it is."""
 
-    def setUp(self):
-        cache.clear()
-        self.url = reverse("search")
+    @classmethod
+    def setUpTestData(cls):
+        cls.url = reverse("search")
 
     def search(self, params=None, details=None, side_effect=None, multi=None, **meta):
         with (
@@ -258,9 +258,9 @@ class SearchResultsTests(TestCase):
 class SearchFilterTests(TestCase):
     """Unified by default; a kind can be asked for, and then only that kind's endpoint."""
 
-    def setUp(self):
-        cache.clear()
-        self.url = reverse("search")
+    @classmethod
+    def setUpTestData(cls):
+        cls.url = reverse("search")
 
     def connector(self):
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
@@ -323,12 +323,12 @@ class SearchUnavailableTests(TestCase):
 class SearchByLinkTests(TestCase):
     """A link in the search box is something to open, not a title to look for."""
 
-    def setUp(self):
-        cache.clear()
-        self.url = reverse("search")
+    @classmethod
+    def setUpTestData(cls):
+        cls.url = reverse("search")
         user = get_user_model().objects.create_user("alice", password="pass-for-tests")
         ensure_activitypub_identity(user, expose=True)
-        self.actor = user.fediactor
+        cls.actor = user.fediactor
 
     def ask(self, query):
         with patch("moviebuff.catalogue_search.TMDbConnector") as connector:

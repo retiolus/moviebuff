@@ -10,32 +10,33 @@ from fedi.models import FediFollower, FediFollowing
     ROOT_URLCONF="moviebuff.urls",
 )
 class FollowersTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediFollower.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
             inbox="https://remote.example/users/bob/inbox",
             state=FediFollower.ACCEPTED,
         )
         FediFollower.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/carol",
             inbox="https://remote.example/users/carol/inbox",
             state=FediFollower.ACCEPTED,
         )
         FediFollowing.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/dave",
             state=FediFollowing.ACCEPTED,
         )
         FediFollowing.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/erin",
             state=FediFollowing.ACCEPTED,
         )

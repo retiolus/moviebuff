@@ -8,6 +8,8 @@ collected.
 
 from __future__ import annotations
 
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, F, Max, Window
 from django.db.models.functions import RowNumber
 from django.utils.html import format_html
@@ -16,20 +18,25 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 
 from fedi.cards import build_card
+from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
     FediDomainBlock,
     FediReply,
     addressed_on,
+    blocked_accounts,
     domain_blocks,
     out_of_sight,
 )
 from fedi.selectors import post_pages
+from fedi.services.accounts import removed_notes
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
+from moviebuff.visibility import readable
 from movies.models import Movie
 
 from .models import Notification
+from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
 
 # How many people a line names before it starts counting the rest. Three is
 # what fits beside a sentence on a phone.
@@ -72,6 +79,17 @@ FILTERS = (
         "icon": "bi-person-plus",
         "kinds": (Notification.FOLLOW, Notification.REQUEST, Notification.ACCEPT),
     },
+    {
+        "key": "moderators",
+        "label": gettext_lazy("From the moderators"),
+        "icon": "bi-shield-check",
+        "kinds": (
+            Notification.DECISION,
+            Notification.OUTCOME,
+            Notification.APPEAL,
+            Notification.EXPORT,
+        ),
+    },
 )
 
 KINDS_BY_FILTER = {entry["key"]: entry["kinds"] for entry in FILTERS}
@@ -87,6 +105,11 @@ ICONS = {
     Notification.BOOST: "bi-repeat",
     Notification.REPLY: "bi-chat-fill",
     Notification.MENTION: "bi-at",
+    Notification.DECISION: "bi-shield-exclamation",
+    Notification.OUTCOME: "bi-flag-fill",
+    Notification.APPEAL: "bi-megaphone-fill",
+    Notification.EXPORT: "bi-download",
+    Notification.UNPLACED: "bi-inbox-fill",
 }
 
 
@@ -105,6 +128,7 @@ def heard_by(user):
 
     A mute, a block either way or a suspension made after a line was written
     takes it away as surely as one made before, which kept it from being written.
+    So does a moderator removing the answer or the mention a line is about.
     """
     rows = Notification.objects.filter(recipient=user)
     actor = actor_of(user)
@@ -119,7 +143,9 @@ def heard_by(user):
     ]
     if suspended:
         rows = rows.exclude(addressed_on(suspended, "actor_id"))
-    return rows
+    if accounts := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
+        rows = rows.exclude(actor_id__in=accounts)
+    return rows.exclude(ap_id__in=removed_notes())
 
 
 def group_stream(user, kinds=()):
@@ -266,24 +292,34 @@ def _about(rows) -> dict[str, str]:
     }
 
 
-def _posts(note_ids) -> dict[str, dict]:
-    """Return the note behind each of those addresses, for the posts we hold.
+def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict[str, dict]:
+    """Return the note behind each address, for the posts we hold that ``reader`` may read.
 
     Only ours. A mention is about a peer's post that this server keeps no copy
     of, on purpose — see :func:`notifications.services.mentioned` — so there is
     nothing to draw and the line says so by showing only the words.
+
+    Read under the rule :func:`fedi.selectors.posts_held` applies to our posts:
+    an answer's line is drawn from the post its thread hangs from, which is
+    somebody else's, and whoever stopped following them, or was removed as
+    their follower, or stands across a block from them, is shown the line's
+    words and nothing of that post; so is everybody, once its author is suspended.
     """
     note_ids = {note_id for note_id in note_ids if note_id}
     if not note_ids:
         return {}
+    ours = FediActivity.objects.filter(
+        readable(reader, owner="actor__user"),
+        object_id__in=note_ids,
+        type__in=("Create", "Update"),
+        deleted_at__isnull=True,
+    )
+    if (actor := actor_of(reader)) is not None:
+        ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    if suspended := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
+        ours = ours.exclude(actor__actor_id__in=suspended)
     held = {}
-    for row in (
-        FediActivity.objects.filter(
-            object_id__in=note_ids, type__in=("Create", "Update"), deleted_at__isnull=True
-        )
-        .order_by("created_at")
-        .values("object_id", "payload")
-    ):
+    for row in ours.order_by("created_at").values("object_id", "payload"):
         obj = (row["payload"] or {}).get("object")
         if isinstance(obj, dict):
             held[row["object_id"]] = obj
@@ -303,21 +339,25 @@ def _movies(objs) -> dict[int, Movie]:
     return {note_id: rows[mid] for note_id, mid in wanted.items() if mid in rows}
 
 
-def previews_for(rows) -> dict[int, dict]:
+def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[int, dict]:
     """Return what each pile is about — the poster, the title, and where it leads.
 
     A page that said "Asulf517 liked your post" and stopped there was asking the
     reader which post, of the four hundred they have written. The answer is on
     the post itself, so this goes and gets it: the same card the feed draws,
-    cut down to the three things that identify a film at a glance.
+    cut down to the three things that identify a film, or a list, at a glance.
 
     Everything is read for the whole page at once — the posts, the movies under
     them, and the pages they are opened on — because a screenful is thirty
     lines and this used to be nothing at all.
+
+    Only what ``reader`` may still read is drawn (see :func:`_posts`). A like
+    or a boost is on their own post, which they may always read.
     """
     about = _about(rows)
-    objs = _posts(about.values())
+    objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
+    lists = list_previews(("", obj) for obj in objs.values())
     pages = post_pages(objs)
     previews = {}
     for row in rows:
@@ -329,7 +369,7 @@ def previews_for(rows) -> dict[int, dict]:
         if obj is None:
             previews[row.pk] = {**NO_PREVIEW, "words": words, "href": row.subject_url}
             continue
-        card = build_card(obj, movie=movies.get(note_id))
+        card = build_card(obj, movie=movies.get(note_id), list_preview=lists.get(("", note_id)))
         previews[row.pk] = {
             "poster": card["poster"],
             "title": card["title"],
@@ -359,8 +399,10 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
     is new, since a rule at the top of a list divides nothing.
     """
     piles = faces_for(user, [group["group_key"] for group in groups])
-    newest_rows = [pile[0] for pile in piles.values() if pile]
-    previews = previews_for(newest_rows)
+    newest_rows = [
+        pile[0] for pile in piles.values() if pile and pile[0].kind not in TOLD_BY_THE_SERVER
+    ]
+    previews = previews_for(newest_rows, user)
     lines = []
     for group in groups:
         faces = piles.get(group["group_key"], [])
@@ -381,6 +423,8 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "preview": previews.get(newest.pk, dict(NO_PREVIEW)),
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,
+                "said": said_by_the_server(newest.kind, newest.subject_text),
+                "said_link": link_label(newest.kind) if newest.subject_url else "",
             }
         )
     seen = [line for line in lines if not line["unread"]]
@@ -399,6 +443,8 @@ PUSH_SWITCHES = (
     {"field": "push_on_accept", "label": gettext_lazy("Someone accepts my follow request")},
     {"field": "push_on_like", "label": gettext_lazy("Someone likes my post")},
     {"field": "push_on_boost", "label": gettext_lazy("Someone shares my post")},
+    {"field": "push_on_moderation", "label": gettext_lazy("What the moderators tell me")},
+    {"field": "push_on_unplaced", "label": gettext_lazy("My media server sent titles to sort")},
 )
 
 PUSH_SWITCH_FIELDS = tuple(entry["field"] for entry in PUSH_SWITCHES)

@@ -1,0 +1,6 @@
+{% load i18n trail %}{% comment %}The trail of every two-step sign-in page:
+Settings, then its Security panel. Takes `here`.{% endcomment %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}
+{% translate "Security" as security_label %}
+{% crumbs settings_url settings_label settings_url|add:'?tab=security' security_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}

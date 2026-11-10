@@ -33,10 +33,11 @@ from tv.services import has_aired
 class HasAiredTests(TestCase):
     """The one predicate the pages and the views both read."""
 
-    def setUp(self):
-        self.today = timezone.localdate()
-        self.show = TvShow.objects.create(tmdb_id=1, title="Severance")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.today = timezone.localdate()
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def _episode(self, air_date):
         return TvEpisode.objects.create(
@@ -78,28 +79,31 @@ class HasAiredTests(TestCase):
 class TheViewsRefuseTests(TestCase):
     """A POST that arrives anyway is turned away, and nothing is written."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.client.force_login(self.user)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
         today = timezone.localdate()
-        self.show = TvShow.objects.create(
+        cls.show = TvShow.objects.create(
             tmdb_id=1, title="Severance", first_air_date=today - timedelta(days=900)
         )
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, air_date=today - timedelta(days=900)
+        cls.season = TvSeason.objects.create(
+            show=cls.show, season_number=1, air_date=today - timedelta(days=900)
         )
-        self.aired = TvEpisode.objects.create(
-            season=self.season,
+        cls.aired = TvEpisode.objects.create(
+            season=cls.season,
             episode_number=1,
             tmdb_episode_id=10,
             air_date=today - timedelta(days=800),
         )
-        self.unaired = TvEpisode.objects.create(
-            season=self.season,
+        cls.unaired = TvEpisode.objects.create(
+            season=cls.season,
             episode_number=49,
             tmdb_episode_id=49,
             air_date=today + timedelta(days=42),
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_a_one_tap_tick_on_an_unaired_episode_writes_nothing(self):
         response = self.client.post(
@@ -155,28 +159,31 @@ class TheViewsRefuseTests(TestCase):
 class ThePagesOfferNothingTests(TestCase):
     """The buttons are gone before anybody has to be refused."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("bob", password="pwd")
-        self.client.force_login(self.user)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("bob", password="pwd")
         today = timezone.localdate()
-        self.show = TvShow.objects.create(
+        cls.show = TvShow.objects.create(
             tmdb_id=1396, title="Severance", first_air_date=today - timedelta(days=900)
         )
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, air_date=today - timedelta(days=900), episode_count=2
+        cls.season = TvSeason.objects.create(
+            show=cls.show, season_number=1, air_date=today - timedelta(days=900), episode_count=2
         )
-        self.aired = TvEpisode.objects.create(
-            season=self.season,
+        cls.aired = TvEpisode.objects.create(
+            season=cls.season,
             episode_number=1,
             tmdb_episode_id=10,
             air_date=today - timedelta(days=800),
         )
-        self.unaired = TvEpisode.objects.create(
-            season=self.season,
+        cls.unaired = TvEpisode.objects.create(
+            season=cls.season,
             episode_number=49,
             tmdb_episode_id=49,
             air_date=today + timedelta(days=42),
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_a_season_page_draws_no_tick_beside_an_episode_still_to_come(self):
         body = self.client.get(self.season.get_absolute_url()).content.decode()
@@ -213,23 +220,26 @@ class ADateMovedBackTests(TestCase):
     cleared pile, and saving the season would take the member's viewing with it.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("carol", password="pwd")
-        self.client.force_login(self.user)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("carol", password="pwd")
         today = timezone.localdate()
-        self.show = TvShow.objects.create(
+        cls.show = TvShow.objects.create(
             tmdb_id=1, title="Andor", first_air_date=today - timedelta(days=900)
         )
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, air_date=today - timedelta(days=900)
+        cls.season = TvSeason.objects.create(
+            show=cls.show, season_number=1, air_date=today - timedelta(days=900)
         )
-        self.slipped = TvEpisode.objects.create(
-            season=self.season,
+        cls.slipped = TvEpisode.objects.create(
+            season=cls.season,
             episode_number=1,
             tmdb_episode_id=10,
             air_date=today + timedelta(days=7),
         )
-        TvWatch.objects.create(user=self.user, episode=self.slipped, watched_date=timezone.now())
+        TvWatch.objects.create(user=cls.user, episode=cls.slipped, watched_date=timezone.now())
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_saving_the_season_picker_does_not_delete_the_viewing(self):
         self.client.post(
@@ -257,14 +267,17 @@ class ADateMovedBackTests(TestCase):
 class StandingsNeedARunUnderWayTests(TestCase):
     """ "Watching" and "Dropped" both describe a run, which needs something out."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("dave", password="pwd")
-        self.client.force_login(self.user)
-        self.coming = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("dave", password="pwd")
+        cls.coming = TvShow.objects.create(
             tmdb_id=7,
             title="The Hunger Games: Sunrise on the Reaping",
             first_air_date=timezone.localdate() + timedelta(days=120),
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_starting_a_series_that_has_not_premiered_is_refused(self):
         from tv.models import TvProgress

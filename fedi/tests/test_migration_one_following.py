@@ -8,7 +8,7 @@ on sending posts to somebody who left.
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -16,6 +16,7 @@ BEFORE = [("fedi", "0042_one_delivery_per_follower")]
 AFTER = [("fedi", "0043_one_following_per_target")]
 
 
+@tag("slow")
 class OneFollowingPerTargetTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)

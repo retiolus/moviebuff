@@ -4,13 +4,24 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor
+from fedi.services.host_budget import HostBudget
 from fedi.services.remote_sync import sync_is_due, sync_remote_actor
-from fedi.tasks import process_inbox_activity
-from fedi.tests.fakes import A_SIGNATURE
+from fedi.tasks import (
+    MAX_SYNC_CHAIN,
+    OUTBOX_STRETCH_TIME_LIMIT,
+    POST_READ_TIME_LIMIT,
+    fetch_answered_note_task,
+    fetch_thread_task,
+    file_held_entry_task,
+    process_inbox_activity,
+    sync_remote_actor_task,
+)
+from fedi.tests.fakes import A_PUBLIC_ADDRESS, A_SIGNATURE, streamed_answer
 from fedi.views import inbox
 
 ACTOR_ID = "https://remote.example/users/bob"
@@ -270,6 +281,113 @@ class OutboxBackfillTests(TestCase):
         self.assertEqual(actor.outbox_cursor, "page=2")
         self.assertFalse(result["more"])
 
+    def walked_for_real(self, documents, *, room):
+        """Sync through the real walk, each document a page, its budget ``room`` requests."""
+
+        def get(url, **_kwargs):
+            self.asked.append(url)
+            return streamed_answer(json.dumps(documents[url]).encode())
+
+        self.asked = []
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with (
+            patch("fedi.services.remote_sync.fetch_actor", return_value=ACTOR_DOC),
+            patch("fedi.services.remote_sync.is_moviebuff_actor", return_value=True),
+            patch("fedi.services.remote_sync.is_catalogue_actor", return_value=False),
+            patch("fedi.services.remote_sync.HOST_BUDGET", HostBudget(room, 3600)),
+            patch("fedi.services.collections.signed_get", side_effect=get),
+            patch("fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]),
+        ):
+            return sync_remote_actor(ACTOR_ID)
+
+    def outbox_pages(self, count):
+        outbox = ACTOR_DOC["outbox"]
+        documents = {outbox: {"id": outbox, "type": "OrderedCollection", "first": f"{outbox}?p=1"}}
+        for n in range(1, count + 1):
+            documents[f"{outbox}?p={n}"] = {
+                "id": f"{outbox}?p={n}",
+                "type": "OrderedCollectionPage",
+                "orderedItems": [note_activity(n)],
+                **({"next": f"{outbox}?p={n + 1}"} if n < count else {}),
+            }
+        return documents
+
+    def test_an_outbox_walk_makes_no_more_requests_than_its_hosts_budget_holds(self):
+        result = self.walked_for_real(self.outbox_pages(30), room=4)
+
+        self.assertEqual(len(self.asked), 4)
+        self.assertEqual(result["stored"], 3)
+        self.assertTrue(result["more"])
+        self.assertEqual(result["retry_in"], 3600)
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertFalse(actor.outbox_complete)
+        self.assertTrue(actor.outbox_cursor.endswith("?p=4"))
+
+    def test_a_walk_its_budget_stopped_at_once_says_nothing_of_the_outbox(self):
+        result = self.walked_for_real(self.outbox_pages(3), room=0)
+
+        self.assertEqual(self.asked, [])
+        self.assertTrue(result["more"])
+        actor = FediRemoteActor.objects.get(id=ACTOR_ID)
+        self.assertFalse(actor.outbox_complete)
+        self.assertEqual(actor.outbox_cursor, "")
+
+    def test_a_walk_stopped_by_its_budget_goes_on_where_it_stopped_once_there_is_room(self):
+        documents = self.outbox_pages(3)
+        self.walked_for_real(documents, room=2)
+
+        result = self.walked_for_real(documents, room=50)
+
+        self.assertNotIn("retry_in", result)
+        self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
+        self.assertEqual(FediRemoteActivity.objects.count(), 3)
+
+    def test_the_next_stretch_of_a_walk_its_budget_stopped_waits_for_room(self):
+        with (
+            patch(
+                "fedi.services.remote_sync.sync_remote_actor",
+                return_value={"more": True, "retry_in": 300},
+            ),
+            patch.object(sync_remote_actor_task, "apply_async") as later,
+            patch.object(sync_remote_actor_task, "delay") as now,
+        ):
+            sync_remote_actor_task.apply(args=(ACTOR_ID, 3))
+
+        later.assert_called_once_with(args=(ACTOR_ID, 4), countdown=300)
+        now.assert_not_called()
+
+    def test_a_walk_its_budget_keeps_stopping_ends_with_the_chain(self):
+        with (
+            patch(
+                "fedi.services.remote_sync.sync_remote_actor",
+                return_value={"more": True, "retry_in": 300},
+            ),
+            patch.object(sync_remote_actor_task, "apply_async") as later,
+        ):
+            sync_remote_actor_task.apply(args=(ACTOR_ID, MAX_SYNC_CHAIN))
+
+        later.assert_not_called()
+
+    def test_a_walk_stopped_partway_is_not_set_off_again_by_the_next_page_drawn(self):
+        pages = [([note_activity(1)], "page=2"), ([note_activity(2)], "")]
+
+        with self.assertRaises(RuntimeError):
+            self._sync_pages(pages, dies_after=1)
+
+        self.assertFalse(sync_is_due(FediRemoteActor.objects.get(id=ACTOR_ID)))
+
+    def test_no_task_reading_a_peer_can_hold_its_worker_for_long(self):
+        for task, limit in (
+            (sync_remote_actor_task, OUTBOX_STRETCH_TIME_LIMIT),
+            (fetch_thread_task, POST_READ_TIME_LIMIT),
+            (fetch_answered_note_task, POST_READ_TIME_LIMIT),
+            (file_held_entry_task, POST_READ_TIME_LIMIT),
+        ):
+            with self.subTest(task=task.name):
+                self.assertEqual(task.time_limit, limit)
+                self.assertLessEqual(limit, 10 * 60)
+
     def test_it_survives_an_unreachable_actor(self):
         with patch("fedi.services.remote_sync.fetch_actor", side_effect=OSError("boom")):
             result = sync_remote_actor(ACTOR_ID)
@@ -327,13 +445,14 @@ class SyncScheduleTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AcceptBackfillTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
 
     def _deliver(self, activity):
         req = RequestFactory().post(

@@ -60,9 +60,10 @@ def a_connector():
 
 
 class WhatIsDueTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.movie = Movie.objects.create(
             tmdb_id=1, title="Dune: Part Three", overview="", release_date=TODAY
         )
 
@@ -130,12 +131,13 @@ class WhatIsDueTests(TestCase):
 
 
 class WarmingTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.movie = Movie.objects.create(
             tmdb_id=1, title="Dune: Part Three", overview="", release_date=TODAY
         )
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        Watchlist.objects.create(user=cls.user, movie=cls.movie)
 
     def test_a_film_nobody_opened_is_refreshed(self):
         connector = a_connector()
@@ -207,8 +209,9 @@ class WarmingTests(TestCase):
 class QueueWarmSurvivesABrokerOutageTests(TestCase):
     """A calendar a few hours stale beats a page that will not open."""
 
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
         cache.clear()
 
     def test_a_broker_that_is_down_costs_a_pass_and_not_the_page(self):

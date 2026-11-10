@@ -51,19 +51,20 @@ FOLLOWERS = f"{PEER}/followers"
 class HeldForItsReadersTests(TestCase):
     """Alice and Dave follow bob; Carol follows nobody."""
 
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
-        self.alice = a_member("alice")
-        self.dave = a_member("dave")
-        self.carol = a_member("carol")
-        for reader in (self.alice, self.dave):
+        cls.alice = a_member("alice")
+        cls.dave = a_member("dave")
+        cls.carol = a_member("carol")
+        for reader in (cls.alice, cls.dave):
             FediFollowing.objects.create(
                 actor=reader.fediactor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
             )
-        self.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
-        self.counter = 0
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
+        cls.counter = 0
 
     def note(self, *, to, cc=(), number=None, **extra):
         number = number or self.counter
@@ -418,22 +419,23 @@ class HeldForItsReadersTests(TestCase):
 class AnswersToOurNotesTests(TestCase):
     """Alice wrote a note here; bob answers it from another server."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user("alice", password="pwd")
-        self.carol = User.objects.create_user("carol", password="pwd")
-        self.note_uuid = uuid.uuid4()
-        self.note_id = f"https://example.com/notes/{self.note_uuid}"
+        cls.alice = User.objects.create_user("alice", password="pwd")
+        cls.carol = User.objects.create_user("carol", password="pwd")
+        cls.note_uuid = uuid.uuid4()
+        cls.note_id = f"https://example.com/notes/{cls.note_uuid}"
         FediActivity.objects.create(
-            actor=self.alice.fediactor,
+            actor=cls.alice.fediactor,
             ap_id=f"https://example.com/activities/{uuid.uuid4()}",
             type="Create",
             payload={
                 "type": "Create",
-                "object": {"id": self.note_id, "type": "Note", "content": "Watched."},
+                "object": {"id": cls.note_id, "type": "Note", "content": "Watched."},
             },
         )
-        self.counter = 0
+        cls.counter = 0
 
     def answer(self, *, to):
         self.counter += 1

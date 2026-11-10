@@ -32,7 +32,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from connections import ingest, known_services, selectors, services, tasks
+from connections import ingest, known_services, selectors, services, tasks, unplaced
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
 from connectors.jellyfin_connector import UnreachableServer
@@ -189,7 +189,8 @@ def _row(connection, *, pull_form=None, pair_form=None, browse_form=None) -> dic
         "pull_form": pull_form,
         "pair_form": pair_form,
         "browse_form": browse_form,
-        "unresolved_events": selectors.unresolved_events(connection, limit=EVENTS_SHOWN),
+        "waiting": unplaced.titles_waiting(connection),
+        "links": unplaced.link_rows(connection),
         "recent_events": selectors.recent_events(connection, limit=EVENTS_SHOWN),
     }
 

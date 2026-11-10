@@ -1,8 +1,7 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from .forms import DomainBlockForm
 from .models import (
     FediActivity,
     FediActor,
@@ -15,29 +14,74 @@ from .models import (
     FediRemoteState,
     FediReply,
     FediReport,
+    FediServer,
     FediShare,
 )
 
 
+class ViewOnlyAdmin(admin.ModelAdmin):
+    """Rows shown here and changed only by the service that owns them.
+
+    Deleting is refused on this panel's own pages only. The admin asks every
+    panel a cascade reaches whether it may delete, so a blanket refusal here
+    would also refuse deleting a user — the one deletion that does tell peers,
+    by a farewell signed before the cascade takes the key.
+    """
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        match = getattr(request, "resolver_match", None)
+        own_page = f"{self.opts.app_label}_{self.opts.model_name}_"
+        if match is None or (match.url_name or "").startswith(own_page):
+            return False
+        return super().has_delete_permission(request, obj)
+
+
+class ToldToPeersAdmin(ViewOnlyAdmin):
+    """Rows other servers hold a copy of, shown here and never changed here.
+
+    What a peer believes about these — that a follow stands, that a post says
+    what it says, that an account exists under this key — changes only when an
+    activity tells it so. A row edited or deleted in the admin tells it nothing:
+    the follow it still counts, the post it still serves and the answers it
+    still threads are the ones that were, and a cascade from here takes rows
+    with it that no peer ever hears about. The services that change them send
+    the activity that goes with the change.
+    """
+
+
 @admin.register(FediActor)
-class FediActorAdmin(admin.ModelAdmin):
+class FediActorAdmin(ToldToPeersAdmin):
+    """A member's actor; an account is erased by deleting its user.
+
+    That is where the farewell is signed, before the cascade takes the key —
+    deleting the actor itself would leave the account behind, and the next save
+    of its profile would mint a new key under the same address.
+    """
+
     list_display = ("user", "actor_id", "discoverable", "created_at")
+    exclude = ("private_key_pem",)
 
 
 @admin.register(FediFollower)
-class FediFollowerAdmin(admin.ModelAdmin):
+class FediFollowerAdmin(ToldToPeersAdmin):
     list_display = ("actor", "remote_actor_id", "state", "created_at")
     list_filter = ("state",)
 
 
 @admin.register(FediFollowing)
-class FediFollowingAdmin(admin.ModelAdmin):
+class FediFollowingAdmin(ToldToPeersAdmin):
     list_display = ("actor", "remote_actor_id", "state", "created_at")
     list_filter = ("state",)
 
 
 @admin.register(FediActivity)
-class FediActivityAdmin(admin.ModelAdmin):
+class FediActivityAdmin(ToldToPeersAdmin):
     list_display = ("actor", "ap_id", "type", "created_at")
 
 
@@ -91,7 +135,7 @@ class FediFarewellAdmin(admin.ModelAdmin):
 
 
 @admin.register(FediReply)
-class FediReplyAdmin(admin.ModelAdmin):
+class FediReplyAdmin(ToldToPeersAdmin):
     list_display = (
         "parent_note_id",
         "ap_id",
@@ -118,11 +162,11 @@ class FediShareAdmin(admin.ModelAdmin):
 
 
 class HasErrorsFilter(admin.SimpleListFilter):
-    title = "errors"
+    title = _("errors")
     parameter_name = "has_errors"
 
     def lookups(self, request, model_admin):
-        return (("yes", "With errors"), ("no", "No errors"))
+        return (("yes", _("With errors")), ("no", _("No errors")))
 
     def queryset(self, request, queryset):
         if self.value() == "yes":
@@ -134,16 +178,25 @@ class HasErrorsFilter(admin.SimpleListFilter):
 
 @admin.action(description=_("Refresh now"))
 def refresh_now(modeladmin, request, queryset):
-    from fedi.services.refresher import refresh_actor, refresh_reply
+    from fedi.swr import revalidate_now
 
-    count = 0
-    for state in queryset:
-        if state.kind == FediRemoteState.ACTOR:
-            refresh_actor(state.ap_id)
-        else:
-            refresh_reply(state.ap_id)
-        count += 1
-    modeladmin.message_user(request, f"{count} états rafraîchis")
+    picked = list(queryset.values_list("pk", flat=True))
+    if not revalidate_now(picked):
+        modeladmin.message_user(
+            request,
+            _("Nothing was asked for: the task queue did not answer. Try again in a moment."),
+            level=messages.ERROR,
+        )
+        return
+    modeladmin.message_user(
+        request,
+        ngettext(
+            "%(count)d copy asked to be read again.",
+            "%(count)d copies asked to be read again.",
+            len(picked),
+        )
+        % {"count": len(picked)},
+    )
 
 
 @admin.register(FediRemoteState)
@@ -176,75 +229,36 @@ class StillOpenFilter(admin.SimpleListFilter):
         return queryset
 
 
-@admin.action(description=_("Mark as resolved"), permissions=["change"])
-def mark_resolved(modeladmin, request, queryset):
-    from fedi.services.reports import resolve
-
-    count = resolve(queryset, by=request.user)
-    modeladmin.message_user(
-        request,
-        ngettext("%(count)d report resolved.", "%(count)d reports resolved.", count)
-        % {"count": count},
-    )
-
-
 @admin.register(FediReport)
-class FediReportAdmin(admin.ModelAdmin):
-    """The moderators' queue: what members here and other servers reported.
+class FediReportAdmin(ViewOnlyAdmin):
+    """What members here, other servers and the public form reported, to read.
 
-    Read-only but for the one decision a moderator records here, that a report
-    was dealt with. What is done about the account is done where it lives.
+    Reports are answered in the moderation area, where closing one is logged,
+    its outcome recorded and whoever sent a notice told; nothing here changes one.
     """
 
-    list_display = ("created_at", "account", "reporter", "sent_by", "forwarded", "resolved_at")
-    list_filter = (StillOpenFilter, "forwarded")
+    list_display = ("created_at", "origin", "category", "account", "forward", "resolved_at")
+    list_filter = (StillOpenFilter, "origin", "category", "forward")
     search_fields = ("account", "comment", "sent_by", "reporter__username")
-    readonly_fields = (
-        "reporter",
-        "sent_by",
-        "account",
-        "posts",
-        "comment",
-        "ap_id",
-        "forwarded",
-        "created_at",
-        "resolved_at",
-        "resolved_by",
-    )
-    actions = [mark_resolved]
-
-    def has_add_permission(self, request):
-        return False
 
 
 @admin.register(FediDomainBlock)
-class FediDomainBlockAdmin(admin.ModelAdmin):
-    """Servers suspended or limited.
+class FediDomainBlockAdmin(ViewOnlyAdmin):
+    """Servers suspended, limited or refused reports from, to read.
 
-    Saving and deleting go through the service, which cuts the follows a
-    suspension ends and has every reader read the new list at once.
+    Blocked and changed in the moderation area, where each change is logged and
+    the follows a suspension ends are cut; nothing here changes one.
     """
 
-    form = DomainBlockForm
-    list_display = ("domain", "severity", "created_at")
-    list_filter = ("severity",)
-    search_fields = ("domain", "reason")
+    list_display = ("domain", "severity", "reject_reports", "obfuscate", "created_at")
+    list_filter = ("severity", "reject_reports")
+    search_fields = ("domain", "reason", "public_comment")
 
-    def save_model(self, request, obj, form, change):
-        from fedi.services.domains import block_domain, unblock_domain
 
-        if change and "domain" in form.changed_data:
-            unblock_domain(form.initial["domain"])
-        saved = block_domain(domain=obj.domain, severity=obj.severity, reason=obj.reason)
-        obj.pk = saved.pk
+@admin.register(FediServer)
+class FediServerAdmin(ViewOnlyAdmin):
+    """Other servers as this one knows them, to read."""
 
-    def delete_model(self, request, obj):
-        from fedi.services.domains import unblock_domain
-
-        unblock_domain(obj.domain)
-
-    def delete_queryset(self, request, queryset):
-        from fedi.services.domains import unblock_domain
-
-        for block in queryset:
-            unblock_domain(block.domain)
+    list_display = ("host", "software", "version", "last_seen_at", "delivery_paused_at")
+    list_filter = ("paused_by_hand",)
+    search_fields = ("host", "software")

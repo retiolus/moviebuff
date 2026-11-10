@@ -36,6 +36,8 @@ from tv.selectors import episode_totals, remote_ratings
 from .audience import PUBLIC_AUDIENCE
 from .models import FediRemoteActivity
 from .selectors import newest_per_note
+from .services.accounts import without_removed
+from .services.pieces import as_int, list_envelope_in
 from .utils_remote import local_movie, local_movie_id, local_movie_id_in
 
 
@@ -46,18 +48,27 @@ def title_named_by(obj):
     reason to invent a catalogue row. Identity first — the ``movie`` and ``tv``
     extensions a MovieBuff note carries — and failing that the address the note
     links back to, which is all an older note about one of our films ever had.
+
+    A post carrying a list is about none of the titles it holds, and its
+    description is free to link one of ours.
     """
-    identity = obj.get("tv")
-    if isinstance(identity, dict) and identity.get("tmdb_id") is not None:
-        return None, TvShow.objects.filter(tmdb_id=identity["tmdb_id"]).first()
-    named = obj.get("movie")
-    if isinstance(named, dict) and named.get("tmdb_id") is not None:
-        return Movie.objects.filter(tmdb_id=named["tmdb_id"]).first(), None
+    if list_envelope_in(obj):
+        return None, None
+    show_id = _tmdb_id_in(obj.get("tv"))
+    if show_id is not None:
+        return None, TvShow.objects.filter(tmdb_id=show_id).first()
+    movie_id = _tmdb_id_in(obj.get("movie"))
+    if movie_id is not None:
+        return Movie.objects.filter(tmdb_id=movie_id).first(), None
     ours = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
     # Through ``local_movie``, so that an entry stored against a film since merged
     # into another finds the survivor when it is stored again rather than losing
     # its title — this runs on every save, and an edit is a save.
     return local_movie(ours), None
+
+
+def _tmdb_id_in(extension) -> int | None:
+    return as_int(extension.get("tmdb_id")) if isinstance(extension, dict) else None
 
 
 def peer_shelves(remote_actor, audiences=(PUBLIC_AUDIENCE,)):
@@ -89,10 +100,12 @@ def _entries(remote_actor, audiences):
     """Return one row per entry the peer posted about a title this server holds."""
     rows = (
         newest_per_note(
-            FediRemoteActivity.objects.filter(
-                remote_actor=remote_actor,
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
+            without_removed(
+                FediRemoteActivity.objects.filter(
+                    remote_actor=remote_actor,
+                    type__in=["Create", "Update"],
+                    payload__object__type="Note",
+                )
             )
         )
         .filter(audience__in=audiences, action__in=[WATCHED, WATCHING, WATCHLIST])

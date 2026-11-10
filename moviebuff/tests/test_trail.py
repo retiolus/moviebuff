@@ -87,8 +87,9 @@ class CrumbsTagTests(SimpleTestCase):
 
 
 class MovieTrailTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="x", tmdb_poster_path=""
         )
 
@@ -98,8 +99,9 @@ class MovieTrailTests(TestCase):
         self.assertEqual(trail_of(response), [("Search", reverse("search")), ("Gladiator", None)])
 
     def test_a_form_opened_from_a_film_keeps_the_film_and_what_is_above_it(self):
-        get_user_model().objects.create_user(username="ana", password="pw-for-a-test")
-        self.client.login(username="ana", password="pw-for-a-test")
+        self.client.force_login(
+            get_user_model().objects.create_user(username="ana", password="pw-for-a-test")
+        )
 
         response = self.client.get(reverse("add_to_watched", args=[self.movie.id]))
 
@@ -114,15 +116,16 @@ class MovieTrailTests(TestCase):
 
 
 class TvTrailTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=1399, title="Game of Thrones", overview="Nine noble families."
         )
-        self.season = TvSeason.objects.create(
-            show=self.show, season_number=1, name="Season 1", episode_count=1
+        cls.season = TvSeason.objects.create(
+            show=cls.show, season_number=1, name="Season 1", episode_count=1
         )
-        self.episode = TvEpisode.objects.create(
-            season=self.season,
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season,
             episode_number=1,
             name="Winter Is Coming",
             tmdb_episode_id=63056,
@@ -182,8 +185,9 @@ class TvTrailTests(TestCase):
                 self.assertNotIn("{#", self.client.get(url).content.decode())
 
     def test_a_form_opened_from_an_episode_keeps_the_whole_way_back(self):
-        get_user_model().objects.create_user(username="ana", password="pw-for-a-test")
-        self.client.login(username="ana", password="pw-for-a-test")
+        self.client.force_login(
+            get_user_model().objects.create_user(username="ana", password="pw-for-a-test")
+        )
 
         response = self.client.get(reverse("tv_log", args=["episode", self.episode.id]))
 
@@ -203,15 +207,16 @@ class PermalinkTrailTests(TestCase):
 
     NOTE_ID = "https://example.com/notes/11111111-2222-3333-4444-555555555555"
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pw-for-a-test")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pw-for-a-test")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="x", tmdb_poster_path=""
         )
-        self.movie_url = reverse("movie_details", args=[self.movie.id])
+        cls.movie_url = reverse("movie_details", args=[cls.movie.id])
 
     def a_note(self, content):
         FediActivity.objects.create(

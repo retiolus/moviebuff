@@ -188,6 +188,51 @@ class BoostIngestionTests(TestCase):
         self.assertIsNone(self.take())
         self.assertFalse(FediBoost.objects.exists())
 
+    def test_a_boost_of_a_followed_author_spelled_with_a_slash_is_dropped(self):
+        # Takahē writes an account with a slash on the end, and its Accept,
+        # and so the follow, spell it so.
+        FediFollowing.objects.create(
+            actor=self.actor, remote_actor_id=f"{CAROL}/", state=FediFollowing.ACCEPTED
+        )
+
+        self.assertIsNone(self.take(note=carol_note(attributedTo=f"{CAROL}/")))
+        self.assertFalse(FediRemoteActivity.objects.exists())
+
+    def test_a_boosted_post_is_filed_under_its_author_as_their_server_spells_them(self):
+        boost = self.take(
+            note=carol_note(attributedTo=f"{CAROL}/"),
+            actor_doc={**carol_actor(), "id": f"{CAROL}/"},
+        )
+
+        self.assertEqual(boost.activity.remote_actor_id, f"{CAROL}/")
+        self.assertEqual(FediRemoteReview.objects.get().remote_actor_id, f"{CAROL}/")
+
+    def test_a_boosted_post_is_filed_under_the_account_already_held_in_the_other_spelling(self):
+        FediRemoteActor.objects.create(id=f"{CAROL}/", username="carol", host="third.example")
+
+        boost = self.take()
+
+        self.assertEqual(boost.activity.remote_actor_id, f"{CAROL}/")
+        self.assertEqual(FediRemoteActor.objects.filter(username="carol").count(), 1)
+
+    def test_a_boost_of_a_followed_author_held_in_the_other_spelling_is_dropped(self):
+        FediRemoteActor.objects.create(id=CAROL, username="carol", host="third.example")
+        FediFollowing.objects.create(
+            actor=self.actor, remote_actor_id=f"{CAROL}/", state=FediFollowing.ACCEPTED
+        )
+
+        self.assertIsNone(self.take(note=carol_note(attributedTo=f"{CAROL}/")))
+        self.assertFalse(FediRemoteActivity.objects.exists())
+
+    def test_a_boosted_post_goes_under_the_spelling_its_author_writes_when_both_are_held(self):
+        for spelling in (CAROL, f"{CAROL}/"):
+            FediRemoteActor.objects.create(id=spelling, username="carol", host="third.example")
+
+        boost = self.take(note=carol_note(attributedTo=f"{CAROL}/"))
+
+        self.assertEqual(boost.activity.remote_actor_id, f"{CAROL}/")
+        self.assertEqual(FediRemoteReview.objects.get().remote_actor_id, f"{CAROL}/")
+
     def test_a_boost_of_one_of_our_own_posts_is_not_stored_as_one(self):
         local = "https://example.com/notes/1"
 

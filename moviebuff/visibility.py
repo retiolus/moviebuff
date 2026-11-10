@@ -14,6 +14,8 @@ gather many members' entries — a title, a feed — filter with :func:`readable
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from django import forms
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
@@ -25,6 +27,7 @@ from django.utils.translation import pgettext_lazy
 from fedi.audience import OPEN_VISIBILITIES, WIDEST_FIRST, Visibility, addressed
 from fedi.models import FediActivity, FediActor, FediFollower, FediFollowing
 from fedi.services.blocks import kept_apart
+from fedi.services.domains import is_suspended
 from fedi.utils import actor_spellings, same_actor
 from fedi.utils_actor import actor_of
 
@@ -104,12 +107,15 @@ def may_read_ours(viewer: AbstractBaseUser | AnonymousUser | None, activity: Fed
     The rule of :func:`visible_to`, plus the accounts a post names: an answer
     for the accounts it speaks to is theirs to read as well as its author's. A
     member a block stands between them and its author reads none of it, open
-    or not, as with a peer's (:func:`fedi.selectors.may_read_post`).
+    or not, as with a peer's (:func:`fedi.selectors.may_read_post`); nor does
+    anybody but its author, while the moderators suspend them.
     """
     owner = getattr(activity.actor, "user", None)
     signed_in = viewer is not None and viewer.is_authenticated
     if signed_in and owner is not None and viewer.pk == owner.pk:
         return True
+    if is_suspended(activity.actor.actor_id):
+        return False
     if signed_in and kept_apart(actor_of(viewer), activity.actor.actor_id):
         return False
     if activity.visibility in OPEN_VISIBILITIES:
@@ -122,22 +128,24 @@ def may_read_ours(viewer: AbstractBaseUser | AnonymousUser | None, activity: Fed
     return actor is not None and actor.actor_id in addressed(activity.payload)
 
 
-def may_fetch_ours(signer: str | None, activity: FediActivity) -> bool:
-    """Whether the account that signed a request from another server may read a post of ours.
+def may_fetch_ours(
+    signer: str | None, *, actor: FediActor, visibility: str, named: Iterable[str] = ()
+) -> bool:
+    """Whether the account that signed a request from another server may read something of ours.
 
     The same degrees, asked of an account elsewhere: anyone for what is open, an
-    accepted follower of its author for what is for followers, and whoever it
-    names for what names them. Asked of the account that signed and never of its
-    server: a server signing as itself follows nobody, and one follower there is
-    not everybody there.
+    accepted follower of ``actor`` for what is for followers, and whoever is
+    ``named`` for what names them. Asked of the account that signed and never of
+    its server: a server signing as itself follows nobody, and one follower there
+    is not everybody there.
     """
-    if activity.visibility in OPEN_VISIBILITIES:
+    if visibility in OPEN_VISIBILITIES:
         return True
     if not signer:
         return False
-    if activity.visibility == Visibility.FOLLOWERS and follows_from_afar(signer, activity.actor):
+    if visibility == Visibility.FOLLOWERS and follows_from_afar(signer, actor):
         return True
-    return any(same_actor(signer, name) for name in addressed(activity.payload))
+    return any(same_actor(signer, name) for name in named)
 
 
 def follows_from_afar(signer: str, actor: FediActor) -> bool:

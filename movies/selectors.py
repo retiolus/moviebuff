@@ -4,7 +4,9 @@ from django.db.models import Avg, Count, F, OuterRef, Subquery
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
+from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
+from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.visibility import readable
 
@@ -19,12 +21,13 @@ from .models import (
 )
 
 
-def resolve_movie(provider, value):
+def resolve_movie(provider, value, *, believe_peers: bool = True):
     """Return the film an external reference names, or ``None``.
 
     The movie half of :func:`tv.selectors.resolve_subject`, and the same rule:
     the canonical anchors are matched on the row itself, every other id is read
-    from :class:`~movies.models.MovieExternalId`.
+    from :class:`~movies.models.MovieExternalId`. ``believe_peers`` off leaves
+    out an id only another server paired, first claim standing.
 
     Pure database work — it never reaches the network. A caller that first has to
     fetch and catalogue an unknown film does that off the request cycle and calls
@@ -45,11 +48,10 @@ def resolve_movie(provider, value):
         # read, so constraining it needs its own cleanup. ``.first()`` under the
         # model's ordering is a deterministic tie-break until then.
         return Movie.objects.filter(imdb_id=value).first()
-    external = (
-        MovieExternalId.objects.filter(provider=provider, value=value)
-        .select_related("movie")
-        .first()
-    )
+    externals = MovieExternalId.objects.filter(provider=provider, value=value)
+    if not believe_peers:
+        externals = externals.exclude(source=SOURCE_PEER)
+    external = externals.select_related("movie").first()
     return external.movie if external is not None else None
 
 
@@ -68,14 +70,19 @@ def member_rating(movie):
     A member who logged the same movie three times counts once, with the rating
     they gave it most recently. Only grades anyone may read are counted: a
     figure everyone sees would otherwise give away, by difference, a grade kept
-    to followers or to oneself.
+    to followers or to oneself. None by a member the moderators keep away, as
+    in the peers' figure (:func:`federated_rating`).
     """
     latest_rated = _latest_entry_per(
         "user", movie=movie, rating__isnull=False, visibility__in=OPEN_VISIBILITIES
     )
-    stats = Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated).aggregate(
-        average=Avg("rating"), count=Count("rating")
+    graded = unseen_by(
+        Watched.objects.filter(movie=movie, rating__isnull=False, pk=latest_rated),
+        None,
+        "user__fediactor__actor_id",
+        widely=True,
     )
+    stats = graded.aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
 
 
@@ -118,11 +125,15 @@ def logged_entry(movie, user):
 def _latest_remote_per_actor(movie):
     """Return a subquery picking each peer account's most recent graded viewing."""
     return Subquery(
-        FediRemoteReview.objects.filter(
-            movie=movie,
-            rating__isnull=False,
-            remote_actor=OuterRef("remote_actor"),
-            audience=PUBLIC_AUDIENCE,
+        without_removed(
+            FediRemoteReview.objects.filter(
+                movie=movie,
+                rating__isnull=False,
+                remote_actor=OuterRef("remote_actor"),
+                audience=PUBLIC_AUDIENCE,
+            ),
+            "ap_id",
+            as_minted=True,
         )
         # A note without a published date sorts last rather than winning by
         # default, which is what a NULL does in a plain descending order.
@@ -139,11 +150,15 @@ def federated_reviews(movie, *, viewer):
     page already says it where it says ratings — in the peers' average. Public
     ones only: a film's page is read by anyone, and a review written for its
     author's followers reached this server for them. None by an account kept
-    from ``viewer``.
+    from ``viewer``, nor read off a post a moderator removed.
     """
     return (
         unseen_by(
-            FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE),
+            without_removed(
+                FediRemoteReview.objects.filter(movie=movie, audience=PUBLIC_AUDIENCE),
+                "ap_id",
+                as_minted=True,
+            ),
             viewer,
             "remote_actor__id",
         )

@@ -22,23 +22,24 @@ REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
     CELERY_TASK_ALWAYS_EAGER=False,
 )
 class PostReplyTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = FediActor.objects.get(user=self.user)
-        self.peer = FediRemoteActor.objects.create(
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = FediActor.objects.get(user=cls.user)
+        cls.peer = FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=True
         )
-        self.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
-        self.row = FediRemoteActivity.objects.create(
-            remote_actor=self.peer,
+        cls.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
+        cls.row = FediRemoteActivity.objects.create(
+            remote_actor=cls.peer,
             ap_id=f"https://{REMOTE_HOST}/act/{uuid.uuid4()}",
             type="Create",
             payload={
                 "type": "Create",
                 "actor": REMOTE_ACTOR_ID,
                 "object": {
-                    "id": self.note_id,
+                    "id": cls.note_id,
                     "type": "Note",
                     "content": "hi",
                     "attributedTo": REMOTE_ACTOR_ID,
@@ -91,22 +92,23 @@ class PostReplyTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ReplyViewTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.peer = FediRemoteActor.objects.create(
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.peer = FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=True
         )
-        self.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
-        self.row = FediRemoteActivity.objects.create(
-            remote_actor=self.peer,
+        cls.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
+        cls.row = FediRemoteActivity.objects.create(
+            remote_actor=cls.peer,
             ap_id=f"https://{REMOTE_HOST}/act/{uuid.uuid4()}",
             type="Create",
             payload={
                 "type": "Create",
                 "actor": REMOTE_ACTOR_ID,
                 "object": {
-                    "id": self.note_id,
+                    "id": cls.note_id,
                     "type": "Note",
                     "content": "hi",
                     "attributedTo": REMOTE_ACTOR_ID,
@@ -114,17 +116,17 @@ class ReplyViewTests(TestCase):
                 },
             },
         )
-        self.page = reverse("remote_note", args=[self.row.id])
+        cls.page = reverse("remote_note", args=[cls.row.id])
 
     def test_a_post_offers_a_box_to_whoever_may_use_it(self):
         self.assertContains(self.client.get(self.page), "Sign in to reply")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.get(self.page)
         self.assertContains(response, "Say something back")
         self.assertContains(response, reverse("reply_post"))
 
     def test_sending_one_puts_the_reader_back_on_the_words_they_wrote(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 reverse("reply_post"),
@@ -136,7 +138,7 @@ class ReplyViewTests(TestCase):
         self.assertContains(self.client.get(self.page), "good film")
 
     def test_an_empty_one_is_refused_and_said_so(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.post(
             reverse("reply_post"),
             {"note_id": self.note_id, "content": "  "},

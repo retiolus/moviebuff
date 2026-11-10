@@ -15,7 +15,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, Exists, F, Max, Q, QuerySet, Window
 from django.db.models.functions import RowNumber
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
@@ -44,17 +44,21 @@ from fedi.models import (
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
+    FediRemoteList,
+    FediRemovedPost,
     FediReply,
     FediShare,
+    blocked_accounts,
     out_of_sight,
     suspended_servers,
 )
+from fedi.services.accounts import SUSPEND, is_removed, without_removed
 from fedi.services.blocks import kept_apart, unseen_by
 from fedi.services.domains import is_suspended
 from fedi.spoilers import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
-from fedi.utils_remote import address_spellings, is_local_iri
+from fedi.utils_remote import address_spellings, is_local_iri, peer_link, remote_profile_url
 from moviebuff.visibility import may_read_ours, readable
 
 # How long a pending request keeps refreshing itself before the page gives up
@@ -226,7 +230,9 @@ def posts_held(
     """Return what this server holds about each of those posts that ``reader`` may read.
 
     ``note`` is the post as its author wrote it, ``author`` how a card names
-    them, and ``href`` the page this server opens it on. Read for a whole page
+    them, ``href`` the page this server opens it on, ``by`` the peer who sent
+    it, ``""`` for one of ours, and ``visibility`` who it is for, in the four
+    degrees a card is labelled with. Read for a whole page
     of notes at once, and shared with whoever else needs to point at a post —
     an answer, for one, has no page of its own and is read at an anchor on the
     page of what it answers.
@@ -259,6 +265,8 @@ def posts_held(
             "remote_actor__username",
             "remote_actor__display_name",
             "remote_actor__avatar_url",
+            "audience",
+            "listed",
         )
     ):
         held[row["object_id"]] = {
@@ -271,6 +279,8 @@ def posts_held(
             ),
             # A peer's post is read on the page this server minted for it.
             "href": reverse("remote_note", args=[row["id"]]),
+            "by": row["remote_actor__id"],
+            "visibility": reach_of(row["audience"], listed=row["listed"]),
         }
     ours = FediActivity.objects.filter(
         readable(reader, owner="actor__user"),
@@ -280,12 +290,16 @@ def posts_held(
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
+    # Nobody reaches a suspended member, whatever of theirs a peer's post points at.
+    if suspended := blocked_accounts(SUSPEND):
+        ours = ours.exclude(actor__actor_id__in=suspended)
     for row in ours.order_by("created_at").values(
         "object_id",
         "payload",
         "actor__user__username",
         "actor__user__userprofile__display_name",
         "actor__user__userprofile__avatar_url",
+        "visibility",
     ):
         held[row["object_id"]] = {
             "note": (row["payload"] or {}).get("object") or {},
@@ -296,6 +310,8 @@ def posts_held(
             ),
             # A post of ours is at home under its own address.
             "href": row["object_id"],
+            "by": "",
+            "visibility": row["visibility"],
         }
     return held
 
@@ -359,7 +375,10 @@ def follow_offer(
             return None
         args = [host, username]
         names = ("follow_remote", "unfollow_remote", "follow_state_remote")
-    follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    try:
+        follow_url, unfollow_url, state_url = (reverse(name, args=args) for name in names)
+    except NoReverseMatch:
+        return None
     return follow_panel(
         viewer,
         actor_id,
@@ -396,6 +415,9 @@ FOLLOW_TROUBLE = {
     FediFollowing.NO_SUCH_ACCOUNT: _("Their server says it has no account by that name."),
     FediFollowing.SERVER_SILENT: _("Their server has not answered."),
     FediFollowing.SERVER_REFUSED: _("Their server would not take the request."),
+    FediFollowing.DELIVERY_STOPPED: _(
+        "This server's moderators have stopped deliveries to theirs for now."
+    ),
 }
 
 
@@ -561,13 +583,26 @@ def follow_counts(actor, *, include_pending: bool = False) -> dict:
     states = [FediFollowing.ACCEPTED]
     if include_pending:
         states.append(FediFollowing.PENDING)
+    following, followers = _without_the_suspended(actor)
     return {
-        FOLLOWING: actor.following.filter(state__in=states).count(),
-        FOLLOWERS: actor.followers.filter(state=FediFollower.ACCEPTED).count(),
-        REQUESTS: (
-            actor.followers.filter(state=FediFollower.PENDING).count() if include_pending else 0
-        ),
+        FOLLOWING: following.filter(state__in=states).count(),
+        FOLLOWERS: followers.filter(state=FediFollower.ACCEPTED).count(),
+        REQUESTS: followers.filter(state=FediFollower.PENDING).count() if include_pending else 0,
     }
+
+
+def _without_the_suspended(actor) -> tuple[QuerySet, QuerySet]:
+    """Return whom ``actor`` follows and who follows them, suspended accounts left out.
+
+    A follow is kept through the weeks before a suspended account goes, and no
+    page names the account meanwhile, the member's own included: there is
+    nothing of it left to open.
+    """
+    suspended = blocked_accounts(SUSPEND)
+    return (
+        actor.following.exclude(remote_actor_id__in=suspended),
+        actor.followers.exclude(remote_actor_id__in=suspended),
+    )
 
 
 def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict]:
@@ -580,19 +615,16 @@ def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict
     """
     if actor is None:
         return []
+    following, followers = _without_the_suspended(actor)
     if kind == FOLLOWING:
         states = [FediFollowing.ACCEPTED]
         if include_pending:
             states.append(FediFollowing.PENDING)
-        rows = list(actor.following.filter(state__in=states))
+        rows = list(following.filter(state__in=states))
     elif kind == REQUESTS:
-        rows = list(
-            actor.followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk")
-        )
+        rows = list(followers.filter(state=FediFollower.PENDING).order_by("-created_at", "-pk"))
     else:
-        rows = list(
-            actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk")
-        )
+        rows = list(followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at", "-pk"))
     return _describe(rows)
 
 
@@ -645,13 +677,14 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
     return {
         "actor_id": actor_id,
         "is_local": False,
-        # An IRI with no name in it cannot be turned back into a follow URL.
-        "actionable": bool(username and host),
+        # An IRI with no name in it cannot be turned back into a follow URL, and
+        # neither can a name no address can hold. Removing them needs neither.
+        "actionable": bool(username and host and remote_profile_url(host, username)),
         "username": username,
         "host": host,
         "handle": f"@{username}@{host}" if username and host else actor_id,
         "display_name": display_name or actor_id,
-        "avatar_url": avatar_url,
+        "avatar_url": peer_link(avatar_url),
         "approves": bool(getattr(remote_actor, "approves_followers", False)),
     }
 
@@ -768,7 +801,7 @@ def reply_author(reply) -> dict:
     return {
         **author,
         "name": author.get("name") or name,
-        "url": author.get("url") or reply.author_profile_url,
+        "url": author.get("url") or peer_link(reply.author_profile_url),
     }
 
 
@@ -862,14 +895,21 @@ def strip_replies(replies, viewer_actor=None) -> None:
 
     Whose it is comes with it, because that is what decides whether it may be
     taken back — and it is read off the answer's own author rather than off
-    anything the page sends back later.
+    anything the page sends back later. So does whether a moderator removed it,
+    which a thread draws in its place instead of the answer.
     """
     if not replies:
         return
     tally = reactions_for([reply.ap_id for reply in replies], viewer_actor)
+    removed = set(
+        FediRemovedPost.objects.filter(note_id__in=[reply.ap_id for reply in replies]).values_list(
+            "note_id", flat=True
+        )
+    )
     reader = getattr(viewer_actor, "actor_id", "")
     pages = post_pages(reply.parent_note_id for reply in replies)
     for reply in replies:
+        reply.removed = reply.ap_id in removed
         reply.reactions = tally.get(reply.ap_id, {})
         reply.mine = bool(reader) and reply.author_actor_id == reader
         reply.author = reply_author(reply)
@@ -879,7 +919,7 @@ def strip_replies(replies, viewer_actor=None) -> None:
         # and what a card in a feed sends whoever wants to answer it.
         reply.permalink = f"{page}#reply-{reply.id}" if page else ""
         # Ours was published here, so there is no elsewhere to offer.
-        reply.origin_url = "" if is_local_iri(reply.ap_id) else reply.ap_id
+        reply.origin_url = "" if is_local_iri(reply.ap_id) else peer_link(reply.ap_id)
         # Where a preview is being drawn there is no thread to be a level of.
         # :func:`flatten_thread` says otherwise for the pages that have one.
         reply.level = 1
@@ -918,7 +958,12 @@ def flatten_thread(roots) -> list:
         # Named only where the indent ran out: above that the shape says it.
         reply.answers = answered if depth > THREAD_INDENT_MAX else ""
         flat.append(reply)
-        name = reply.author_display_name or reply.author_username
+        # A removed answer says nothing of itself, its author's name included.
+        name = (
+            ""
+            if getattr(reply, "removed", False)
+            else (reply.author_display_name or reply.author_username)
+        )
         stack.extend(
             (child, depth + 1, name) for child in reversed(getattr(reply, "child_nodes", []))
         )
@@ -1033,9 +1078,12 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
         (FediLike, "likes"),
         (FediShare, "shares"),
     )
+    # Nor a reaction of a suspended account: what it did is out of sight here.
+    gone = blocked_accounts(SUSPEND)
     for model, field in from_peers:
         counted = _tallied(
             model.objects.filter(parent_note_id__in=ids)
+            .exclude(actor_id__in=gone)
             .values("parent_note_id")
             .annotate(n=Count("id")),
             "parent_note_id",
@@ -1237,28 +1285,36 @@ def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemot
 
     What :func:`readable_posts` decides, for one post: written for everyone,
     for the followers of an account the reader follows, or naming the reader —
-    whatever its audience, since a post names whoever it was delivered to.
+    whatever its audience, since a post names whoever it was delivered to. Never
+    one a moderator removed.
     """
+    if is_removed(post.object_id):
+        return False
     audiences = audiences_readable_by(user, post.remote_actor_id)
     return bool(audiences) and (post.audience in audiences or may_read_direct(user, post.payload))
 
 
 def readable_posts(
-    qs: QuerySet[FediRemoteActivity], user: AbstractBaseUser | AnonymousUser | None
-) -> QuerySet[FediRemoteActivity]:
-    """Narrow ``qs``, peers' posts, to the ones ``user`` may read.
+    qs: QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList],
+    user: AbstractBaseUser | AnonymousUser | None,
+) -> QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList]:
+    """Narrow ``qs``, peers' posts or the lists they carry, to the ones ``user`` may read.
 
     Held here is not readable by all: a post reaches this server for whoever
     follows its author or is named in it, and is stored once for all of them.
+    A list is read by the rule the post carrying it is.
     Narrow after picking a note's standing post (:func:`newest_per_note`), not
     before — or an edit that narrowed a post leaves the version it replaced
     standing in its place. ``user`` may be ``None``: nobody in particular. None
     by an account a block stands between ``user`` and, nor from a suspended
-    server, as :func:`may_read_post`.
+    server or account, nor one a moderator removed, as :func:`may_read_post`.
     """
     actor = actor_of(user)
     if suspended := suspended_servers():
         qs = qs.exclude(remote_actor__server__in=suspended)
+    if suspended := blocked_accounts(SUSPEND):
+        qs = qs.exclude(remote_actor_id__in=suspended)
+    qs = without_removed(qs, "note_id" if qs.model is FediRemoteList else "object_id")
     readable = Q(audience=PUBLIC_AUDIENCE)
     if actor is None:
         return qs.filter(readable)

@@ -144,6 +144,12 @@ else:
 # Application definition
 
 INSTALLED_APPS = [
+    # Two-step sign-in, optional for every member: an authenticator app's codes
+    # and single-use backup codes (users.two_factor). Ahead of "users", whose
+    # admin takes back the device panels these register.
+    "django_otp",
+    "django_otp.plugins.otp_totp",
+    "django_otp.plugins.otp_static",
     "users",
     "movies",
     "fedi",
@@ -155,6 +161,8 @@ INSTALLED_APPS = [
     # After "fedi": what raises a notification lives there, and this reads its
     # models to say who did what.
     "notifications",
+    # After the apps it moderates: it reads their models, and no app imports it.
+    "moderation",
     "moviebuff",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -166,6 +174,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Ahead of everything that can answer with a page, so none goes out without it.
+    "moviebuff.middleware.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     # Between the session and CommonMiddleware, as the locale docs require: what
     # comes after it — CommonMiddleware's redirects included — already runs under
@@ -178,6 +188,9 @@ MIDDLEWARE = [
     # choice can outrank the browser's header.
     "users.middleware.UserLanguageMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
+    # After the messages, since a refusal tells the member why; it reads what the
+    # language middleware above already fetched from the profile.
+    "users.middleware.MemberRestrictionMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "moviebuff.middleware.CorrelationIdMiddleware",
     "moviebuff.middleware.RequestLoggingMiddleware",
@@ -205,6 +218,9 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "moviebuff.context_processors.navigation",
+                "moderation.context_processors.moderation",
+                "connections.context_processors.to_sort",
+                "moviebuff.context_processors.csp_nonce",
             ],
         },
     },
@@ -214,21 +230,24 @@ WSGI_APPLICATION = "moviebuff.wsgi.application"
 
 
 # Database
-# https://docs.djangoproject.com/en/3.2/ref/settings/#databases
+# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# Production names its database. A default there would be a SQLite file inside
-# the code directory: served without a word if the line were forgotten, and gone
-# with the next upgrade that replaces that directory.
-if DJANGO_ENV == "production":
-    DATABASES = {"default": env.db("DATABASE_URL")}
-else:
-    DATABASES = {
-        "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
-    }
-
-if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
-    DATABASES["default"].setdefault("OPTIONS", {})
-    DATABASES["default"]["OPTIONS"]["timeout"] = 20
+# Every environment names its database, and it is PostgreSQL, the one production
+# runs: a suite passing on another engine says nothing of what production refuses
+# (a NUL in a query, a year past 9999, an order nobody asked for).
+database_url = env.str("DATABASE_URL", default="")
+if not database_url:
+    raise ImproperlyConfigured(
+        "DATABASE_URL is not set: name a PostgreSQL database, as "
+        "postgres://user:password@host:5432/name. For development and the tests, "
+        "`make db` starts the one env/.env.dev names."
+    )
+DATABASES = {"default": env.db_url_config(database_url)}
+if DATABASES["default"]["ENGINE"] != "django.db.backends.postgresql":
+    raise ImproperlyConfigured(
+        f"DATABASE_URL names a {DATABASES['default']['ENGINE']} database: "
+        "MovieBuff runs on PostgreSQL only."
+    )
 
 
 # Password validation
@@ -357,6 +376,12 @@ FRONTEND_ASSETS = {
 
 AUTO_FETCH_ASSETS = env.bool("AUTO_FETCH_ASSETS", default=True)
 LOG_REQUESTS = env.bool("LOG_REQUESTS", default=False)
+# The page policy, only reported in the browser's console rather than enforced:
+# for trying it on a server whose templates or proxy add something it refuses.
+CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
+# The landing page warns that this server runs development code and may lose
+# its data: true only on a server that does, never on one people rely on.
+DEV_SERVER_NOTICE = env.bool("DEV_SERVER_NOTICE", default=False)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field
@@ -403,6 +428,9 @@ LOGGING = {
             "level": FEDI_LOG_LEVEL,
             "propagate": False,
         },
+        # Its debug line is the whole address, query string and TMDB's key with it,
+        # and a worker started with ``-l debug`` would otherwise write it down.
+        "urllib3.connectionpool": {"level": "INFO"},
     },
 }
 
@@ -412,6 +440,9 @@ parsed_domain = urlparse(ACTIVITYPUB_DOMAIN)
 if parsed_domain.scheme != "https" or not parsed_domain.netloc:
     raise ImproperlyConfigured("ACTIVITYPUB_DOMAIN must be an https URL")
 ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
+# What an authenticator app files a member's codes under: this server's name,
+# so that two MovieBuff accounts on two servers are not told apart by guesswork.
+OTP_TOTP_ISSUER = parsed_domain.hostname
 # Default User-Agent for ActivityPub outbound requests
 # Use a simple, consistent product token by default.
 ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
@@ -433,6 +464,9 @@ if REGISTRATION_MODE not in REGISTRATION_MODES:
     raise ImproperlyConfigured(f"REGISTRATION_MODE must be one of {', '.join(REGISTRATION_MODES)}")
 FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
 FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
+# Accounts on other servers a visitor who is not signed in may have discovered or
+# their outbox read, per address and hour (fedi.views.remote_profile).
+FEDI_DISCOVER_RATELIMIT = env.int("FEDI_DISCOVER_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
 FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
 FEDI_ACTOR_CACHE_TTL = env.int("FEDI_ACTOR_CACHE_TTL", default=3600)
@@ -454,6 +488,23 @@ WEBPUSH_ENABLED = bool(WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY)
 # A day: what happened yesterday is still worth knowing, last week is not.
 WEBPUSH_TTL = env.int("WEBPUSH_TTL", default=86400)
 
+# E-mail, through the mail server each operator names. Optional: without a host
+# nothing is sent, and whatever would have been e-mailed is still shown where
+# the person can read it, so the server runs as it would anyway.
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    raise ImproperlyConfigured("EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be on")
+# A mail server that does not answer holds a worker, never a page: sending
+# happens out of band, and this bounds how long one try waits.
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="") or f"noreply@{parsed_domain.hostname}"
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
 # Where the Jellyfin plugin repository is served from: a build artefact, not in
 # git, so it survives an upgrade only if it lives outside a code directory that
 # is replaced on every one. The default is where jellyfin-plugin/package.py
@@ -461,6 +512,12 @@ WEBPUSH_TTL = env.int("WEBPUSH_TTL", default=86400)
 JELLYFIN_PLUGIN_DIR = Path(
     env("JELLYFIN_PLUGIN_DIR", default="") or BASE_DIR / "jellyfin-plugin" / "dist"
 )
+
+# Where the archives of a member's data wait to be fetched (users.models.DataExport).
+# Never a directory the web server serves: a file is handed over only to its owner,
+# by a view. Writable by the worker that builds it and the process that serves it.
+# See docs/deployment.md.
+EXPORT_DIR = Path(env("EXPORT_DIR", default="") or BASE_DIR / "var" / "exports")
 
 # Celery configuration
 # The suite is held to AGENTS.md §10 by the runner rather than by good manners:
@@ -471,11 +528,20 @@ TEST_RUNNER = "moviebuff.test_runner.NoNetworkRunner"
 if DJANGO_ENV == "test":
     CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="memory://")
     CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="cache+memory://")
+    # The default hasher is slow on purpose, and every member a test creates pays for it.
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 else:
     CELERY_BROKER_URL = env("CELERY_BROKER_URL")
     CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=None)
 
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")
+
+# The queue of what reads from a peer on this server's own initiative, so that a slow
+# peer cannot make the inbox and deliveries wait; docs/deployment.md §4 has its worker.
+# Unset, those reads stay on the default queue: named with no worker on it, they would
+# pile up unserved.
+CELERY_PEER_READS_QUEUE = env("CELERY_PEER_READS_QUEUE", default="")
+CELERY_TASK_ROUTES = ("moviebuff.celery.route_peer_reads",)
 
 # What runs on a clock, which needs `celery beat` beside the worker to run at
 # all — see docs/deployment.md §4. A farewell is carried by a single retry
@@ -486,19 +552,81 @@ CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_E
 # sign-ups are a matter of days, so once a day is plenty. The release calendar's
 # dates are the one thing nothing else refetches: a night's pass at a fixed hour
 # (TIME_ZONE, which Celery follows), quiet for TMDB and for readers, and kept
-# even by a beat that lost its schedule file.
+# even by a beat that lost its schedule file. The moderation log forgets by whom
+# and to whom once its lines pass their retention, and ended sessions are deleted,
+# each by a night's pass. Wrong two-step codes and expired cache entries, which
+# include the per-address counters, are swept every hour, so that neither
+# outlives what the privacy policy says by more than that hour.
 CELERY_BEAT_SCHEDULE = {
     "sweep-farewells": {
         "task": "fedi.tasks.sweep_farewells",
         "schedule": 600,
     },
+    # Hourly, so that a request whose link ran out a day ago is gone within the hour.
     "expire-sign-ups": {
         "task": "users.tasks.expire_unanswered_sign_ups",
-        "schedule": 24 * 3600,
+        "schedule": crontab(minute=37),
+    },
+    # Hourly, so that a limit or a freeze is cleared within the hour of its end;
+    # it is already not enforced from that moment.
+    "end-due-restrictions": {
+        "task": "moderation.tasks.end_due_restrictions",
+        "schedule": crontab(minute=23),
+    },
+    # Hourly: a suspended account goes within the hour of the end of its grace.
+    "erase-suspended-accounts": {
+        "task": "moderation.tasks.erase_suspended_accounts",
+        "schedule": crontab(minute=41),
+    },
+    # Daily: the address an account was made from is kept for a year, no longer.
+    "forget-old-origins": {
+        "task": "users.tasks.forget_old_origins",
+        "schedule": crontab(hour=5, minute=31),
+    },
+    # Daily: an archive of a member's data can be fetched for seven days, no longer.
+    "forget-old-exports": {
+        "task": "users.tasks.forget_old_exports",
+        "schedule": crontab(hour=5, minute=47),
     },
     "warm-calendar": {
         "task": "moviebuff.tasks.warm_calendar",
         "schedule": crontab(hour=4, minute=37),
         "kwargs": {"limit": 200},
+    },
+    "anonymise-moderation-log": {
+        "task": "moderation.tasks.anonymise_old_moderation_log",
+        "schedule": crontab(hour=4, minute=53),
+    },
+    "age-old-reports": {
+        "task": "moderation.tasks.age_old_reports",
+        "schedule": crontab(hour=5, minute=13),
+    },
+    "forget-wrong-codes": {
+        "task": "users.tasks.forget_wrong_codes",
+        "schedule": crontab(minute=57),
+    },
+    "clear-expired-sessions": {
+        "task": "moviebuff.tasks.clear_expired_sessions",
+        "schedule": crontab(hour=5, minute=7),
+    },
+    "forget-expired-cache-entries": {
+        "task": "moviebuff.tasks.forget_expired_cache_entries",
+        "schedule": crontab(minute=17),
+    },
+    # A list is published once it has been still for 50 s (lists.services.QUIET), so
+    # 50 to 80 s after its last change.
+    "publish-quiet-lists": {
+        "task": "lists.tasks.publish_quiet_lists",
+        "schedule": 30,
+    },
+    # A peer's list is read a minute after it last changed (fedi.services.remote_lists.READ_DELAY).
+    "read-peer-lists": {
+        "task": "fedi.tasks.read_peer_lists",
+        "schedule": 60,
+    },
+    # Daily: a mention held or turned away is kept as long as the moderators set, no longer.
+    "forget-held-mentions": {
+        "task": "fedi.tasks.forget_held_mentions",
+        "schedule": crontab(hour=5, minute=3),
     },
 }

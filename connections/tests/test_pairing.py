@@ -30,7 +30,6 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -105,11 +104,13 @@ class WhoIsCallingTests(SimpleTestCase):
 
 
 class AskingForACodeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
         self.connection = services.connect(self.user)
+        self.client.force_login(self.user)
 
     def ask(self, server=None):
         # The address guard resolves names and a test may not, so what the form
@@ -171,9 +172,11 @@ class AskingForACodeTests(TestCase):
 class ApprovingTests(TestCase):
     """Three answers to one question, and the fetch that follows only one of them."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.client.force_login(self.user)
         self.connection = services.connect(self.user)
         with patch("connections.services.JellyfinConnector", return_value=a_server()):
@@ -228,8 +231,11 @@ class ApprovingTests(TestCase):
 class SpendingTests(TestCase):
     """What the worker does with an approved code, and what it leaves behind."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
         with patch("connections.services.JellyfinConnector", return_value=a_server()):
             services.open_pairing(self.connection, base_url=AN_ADDRESS)
@@ -289,9 +295,11 @@ class SpendingTests(TestCase):
 class PairingOwnershipTests(TestCase):
     """Each of the three new buttons, pressed from somebody else's session."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user("owner", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.owner = get_user_model().objects.create_user("owner", password="pass-for-tests")
         self.connection = services.connect(self.owner)
         with patch("connections.services.JellyfinConnector", return_value=a_server()):
             services.open_pairing(self.connection, base_url=AN_ADDRESS)

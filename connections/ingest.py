@@ -38,6 +38,7 @@ server never asked for is news; a past it went out and asked for is not.
 
 from __future__ import annotations
 
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -50,9 +51,16 @@ from connectors.plugin_payload import (
     SEASON_ITEM,
 )
 from connectors.plugin_payload import read as read_payload
+from notifications.models import Notification
+from notifications.services import tell_member
+from users.selectors_restrictions import is_held_back
 
 from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
+from .known_services import service_named
+from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
+from .preparing import prepare
+from .unplaced import named_by_link, titles_waiting
 
 # Far more than any of these payloads runs to, and far less than anything that
 # would hurt. The cap exists so that whoever is posting to the hook does not get
@@ -71,6 +79,12 @@ KEPT_HEADERS = ("Content-Type", "Content-Length", "User-Agent")
 # What is dropped is the oldest, because the question the panel answers — is this
 # thing working — is only ever asked of the last few rows.
 KEPT_EVENTS = 200
+
+# How many events waiting on a member's answer are kept, on top of those. Apart,
+# because a question must not disappear because a server was busy that week, and
+# capped all the same, because a library named so that nothing matches can send
+# thousands of them.
+KEPT_UNPLACED = 500
 
 # How many stalled events one arriving event drags along behind it. Small on
 # purpose: this happens with a media server waiting on the answer, and a backlog
@@ -148,12 +162,15 @@ def _forget_the_oldest(connection):
     elsewhere; these rows are only the record of what arrived, and a record that
     grows for ever is one nobody reads the useful end of anyway.
     """
-    kept = connection.events.order_by("-pk").values_list("pk", flat=True)
-    # The oldest row still worth keeping. Everything below it is behind the
-    # window, and rows are only ever added, so their order and their ids agree.
-    last = list(kept[KEPT_EVENTS - 1 : KEPT_EVENTS])
-    if last:
-        connection.events.filter(pk__lt=last[0]).delete()
+    unplaced = connection.events.filter(status=InboxEvent.UNRESOLVED)
+    settled = connection.events.exclude(status=InboxEvent.UNRESOLVED)
+    for rows, keep in ((settled, KEPT_EVENTS), (unplaced, KEPT_UNPLACED)):
+        kept = rows.order_by("-pk").values_list("pk", flat=True)
+        # The oldest row still worth keeping. Everything below it is behind the
+        # window, and rows are only ever added, so their order and their ids agree.
+        last = list(kept[keep - 1 : keep])
+        if last:
+            rows.filter(pk__lt=last[0]).delete()
 
 
 def _stored(body) -> str:
@@ -207,15 +224,36 @@ def process(event: InboxEvent) -> InboxEvent:
             _("This was not a media server webhook: nothing in it said what had happened."),
         )
     summary = _about(watch)
+    if is_held_back(event.connection.user_id):
+        # The hook has answered and stored the event; what a viewing writes is the
+        # member acting, which a frozen or suspended account may not do.
+        return _settle(
+            event,
+            InboxEvent.IGNORED,
+            summary,
+            _("Your account is held back by the moderators, so this was not written."),
+        )
     refused = _pair(event.connection, watch)
     if refused:
         return _settle(event, InboxEvent.IGNORED, summary, refused)
     action, refused = _intent(event.connection, watch)
     if not action:
         return _settle(event, InboxEvent.IGNORED, summary, refused)
-    subject, unplaceable = subject_of(watch)
+    written = written_for(event.connection.user, watch) if action == TAKE_BACK else None
+    if written is not None:
+        subject, watch = written
+        unplaceable = ""
+    elif (said := what_was_said(event.connection, watch)).answers:
+        watch = named_by_link(watch)
+        subject = said.subject
+        unplaceable = _(
+            "You linked this season, and that numbering has nothing out at that number."
+        )
+    else:
+        subject, unplaceable = subject_of(watch)
     if subject is None:
-        return _settle(event, InboxEvent.UNRESOLVED, summary, unplaceable)
+        prepare(event, watch)
+        return _hold(event, summary, unplaceable)
     status, outcome = act(event.connection.user, action, subject, watch, event.created_at)
     return _settle(event, status, summary, outcome)
 
@@ -239,6 +277,40 @@ def _settle(event, status, summary, outcome) -> InboxEvent:
         connection.last_event_at = event.created_at
         connection.save(update_fields=["last_event_at", "updated_at"])
     return event
+
+
+def _hold(event, summary, unplaceable) -> InboxEvent:
+    """Leave an event for the member to place, and tell them if it opens their list.
+
+    Told only when the list was empty before: a binge of twelve unknown episodes is
+    one thing to do, not twelve rings, and what arrives while the list stands open
+    is on the page the first notification leads to. Two events read at the same
+    moment can both find it empty, which rings twice and does no other harm.
+
+    The bodies held are read only when some are held, and the list counted after
+    only when it was empty: what is held may be nothing the member is asked about,
+    a rating alone or a viewing since taken back.
+    """
+    connection = event.connection
+    was_waiting = (
+        connection.events.filter(status=InboxEvent.UNRESOLVED).exists()
+        and titles_waiting(connection) > 0
+    )
+    _settle(event, InboxEvent.UNRESOLVED, summary, unplaceable)
+    if not was_waiting and titles_waiting(connection):
+        _tell_the_queue_opened(event)
+    return event
+
+
+def _tell_the_queue_opened(event) -> None:
+    connection = event.connection
+    tell_member(
+        connection.user,
+        kind=Notification.UNPLACED,
+        key=f"unplaced:{connection.pk}:{event.pk}",
+        url=reverse("unplaced_list"),
+        detail=str(service_named(connection.service).name),
+    )
 
 
 def _about(watch) -> str:

@@ -45,24 +45,27 @@ def a_peer_actor(actor_id=PEER, username="bob", name="Bob"):
     ROOT_URLCONF="moviebuff.urls",
 )
 class NotificationLineTests(TestCase):
-    def setUp(self):
-        self.user = a_member("alice")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("alice")
+        cls.movie = Movie.objects.create(
             tmdb_id=438631,
             title="Dune",
             overview="",
             release_date="2021-09-15",
             tmdb_poster_path="/poster.jpg",
         )
-        self.note_id = a_post(
-            self.user,
+        cls.note_id = a_post(
+            cls.user,
             title="Dune (2021)",
             content=(
-                f'Watched <a href="https://example.com/movies/details/{self.movie.id}/">'
+                f'Watched <a href="https://example.com/movies/details/{cls.movie.id}/">'
                 "Dune (2021)</a>."
             ),
         )
-        self.client.login(username="alice", password="pwd")
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def raise_like(self):
         return notify.reacted("Like", self.note_id, a_peer_actor(), f"{PEER}#likes/1")
@@ -183,6 +186,25 @@ class NotificationLineTests(TestCase):
         self.raise_like()
         self.assertNotContains(self.page(), "follow-panel")
 
+    def test_a_row_stored_with_a_name_no_address_can_hold_leaves_the_page_up(self):
+        for kind, raise_it in (("follow", notify.followed), ("accept", notify.follow_accepted)):
+            for handle_name in ("a/b", "../.."):
+                with self.subTest(kind=kind, name=handle_name):
+                    Notification.objects.all().delete()
+                    raise_it(
+                        self.user,
+                        {**a_peer_actor(username=handle_name), "url": ""},
+                    )
+                    self.client.force_login(self.user)
+                    response = self.page()
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotContains(response, "follow-panel")
+                    for narrowed in ("follows", "mentions"):
+                        response = self.client.get(reverse("notifications"), {"kind": narrowed})
+                        self.assertEqual(response.status_code, 200)
+                    self.user.userprofile.refresh_from_db()
+                    self.assertIsNotNone(self.user.userprofile.notifications_seen_at)
+
     # --- where the reading stopped --------------------------------------------
 
     def test_the_rule_falls_between_what_is_new_and_what_is_not(self):
@@ -219,7 +241,7 @@ class NotificationLineTests(TestCase):
             )
         rows = list(Notification.objects.all())
         with CaptureQueriesContext(connection) as caught:
-            previews_for(rows)
+            previews_for(rows, self.user)
         return len(caught)
 
     def test_the_cost_does_not_grow_with_the_screenful(self):

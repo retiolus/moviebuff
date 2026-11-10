@@ -37,13 +37,14 @@ BOB = "https://peer.example/users/bob"
 class ReadAgainAsTheMemberItIsForTests(TestCase):
     """Dave follows bob, whose post for his followers answers hang under."""
 
-    def setUp(self):
-        self.dave = a_member("dave")
+    @classmethod
+    def setUpTestData(cls):
+        cls.dave = a_member("dave")
         FediRemoteActor.objects.create(id=BOB, username="bob", host="peer.example")
         FediFollowing.objects.create(
-            actor=self.dave.fediactor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
+            actor=cls.dave.fediactor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )
-        self.post = FediRemoteActivity.objects.create(
+        cls.post = FediRemoteActivity.objects.create(
             remote_actor_id=BOB,
             ap_id=f"{BOB}/act/1",
             type="Create",

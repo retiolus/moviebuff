@@ -18,12 +18,13 @@ claim = importlib.import_module("tv.migrations.0029_what_a_series_mark_ticked").
 
 
 class EntriesClaimWhatTheyTickedTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
         show = TvShow.objects.create(tmdb_id=10, title="Severance")
-        self.season = TvSeason.objects.create(show=show, season_number=1, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+        cls.season = TvSeason.objects.create(show=show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
 
     def test_a_viewing_logged_in_one_tap_claims_the_episodes_it_ticked(self):

@@ -1,0 +1,50 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}The notice form, for anybody, with an account here or not: where the
+content is, why it is reported, who is sending the notice, and that they believe
+it accurate — what the Digital Services Act asks of one (art. 16(2)).{% endcomment %}
+
+{% block page_title %}{% translate "Report content" %}{% endblock %}
+{% block head_extra %}<meta name="robots" content="noindex"><link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<h1 class="h3 mb-2">{% translate "Report content" %}</h1>
+<p>{% translate "Point this server's moderators at a post or an account shown here that you believe illegal or against the rules. You need no account to do it." %}</p>
+{% if user.is_authenticated %}<p class="small text-secondary">{% translate "Signed in, you can also report a post or an account from its own menu, which offers its recent posts to choose from." %}</p>{% endif %}
+<form method="post" action="{% url 'about_report' %}" novalidate>
+  {% csrf_token %}
+  {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+  {% include 'moderation/components/field.html' with field=form.locations %}
+  {% include 'moderation/components/choices.html' with field=form.category hints=category_hints %}
+  {% if form.rules.field.queryset %}{% include 'moderation/components/choices.html' with field=form.rules %}{% endif %}
+  {% include 'moderation/components/field.html' with field=form.explanation %}
+  <fieldset class="mb-3">
+    <legend class="form-label fs-6">{% translate "Who you are" %}</legend>
+    <div class="form-check mb-2">
+      {{ form.child_abuse }}
+      <label class="form-check-label" for="{{ form.child_abuse.id_for_label }}">{{ form.child_abuse.label }}</label>
+      <p class="form-text mt-0" id="{{ form.child_abuse.auto_id }}_helptext">{{ form.child_abuse.help_text }}</p>
+    </div>
+    {% include 'moderation/components/field.html' with field=form.name %}
+    {% include 'moderation/components/field.html' with field=form.email %}
+  </fieldset>
+  <div class="mod-trap" aria-hidden="true">
+    <label for="{{ form.website.id_for_label }}">{% translate "Leave this empty" %}</label>
+    {{ form.website }}
+  </div>
+  <div class="form-check mb-3">
+    {{ form.good_faith }}
+    <label class="form-check-label" for="{{ form.good_faith.id_for_label }}">{{ form.good_faith.label }}</label>
+    {% if form.good_faith.errors %}<div id="{{ form.good_faith.auto_id }}_error">{% for error in form.good_faith.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endif %}
+  </div>
+  {% url 'about_privacy' as privacy_url %}
+  <p class="small text-secondary">{% blocktranslate trimmed with url=privacy_url %}What you send is read by this server's moderators, and kept as its <a href="{{ url }}">privacy policy</a> says. The account you report is never told who you are.{% endblocktranslate %}</p>
+  <button class="btn btn-danger" type="submit"><i class="bi bi-flag me-1" aria-hidden="true"></i>{% translate "Send the notice" %}</button>
+</form>
+{% include 'moderation/components/public_links.html' %}
+</div>
+</div>
+{% endblock %}

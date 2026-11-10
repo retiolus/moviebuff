@@ -1,6 +1,6 @@
 """Finding the title an imported entry names, and knowing when we are guessing.
 
-The four ways in are tried in order of how much each proves, and the order is
+The ways in are tried in order of how much each proves, and the order is
 the point: a number already paired here is free and certain, TMDB's own number
 names a title rather than suggesting one, a correspondence table turns a number
 no search could recover into an anchor, and a title is the last resort — good
@@ -12,12 +12,12 @@ numbers a source carries name the series and never the part of it.
 from unittest.mock import Mock
 
 import requests
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from connectors.anime_lists_connector import AnimeMapping
 from imports.matching import Matcher, normalise
 from imports.sources import Entry
-from moviebuff.catalogues import MOVIE, TV
+from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_PEER, TV
 from movies.models import Movie, MovieExternalId
 from tv.models import TvExternalId, TvSeason, TvShow
 
@@ -53,6 +53,7 @@ def a_connector(**overrides):
     connector = Mock()
     connector.get_tv_details.return_value = SHOW_DETAILS
     connector.get_tv_season_details.return_value = SEASON_DETAILS
+    connector.get_tv_episode_groups.return_value = []
     connector.get_movie_details.return_value = MOVIE_DETAILS
     connector.search_movie.return_value = []
     connector.search_tv.return_value = []
@@ -69,7 +70,7 @@ def series_entry(title, **fields):
     return Entry(source_ref="x", kind=TV, title=title, **fields)
 
 
-class NormaliseTests(TestCase):
+class NormaliseTests(SimpleTestCase):
     def test_case_accents_and_punctuation_do_not_tell_two_films_apart(self):
         self.assertEqual(
             normalise("Mission: Impossible – Dead Reckoning"),
@@ -87,7 +88,9 @@ class KnownIdTests(TestCase):
 
     def test_a_films_number_resolves_without_asking_anything(self):
         movie = Movie.objects.create(tmdb_id=129, title="Spirited Away", overview="")
-        MovieExternalId.objects.create(movie=movie, provider="mal", value="199")
+        MovieExternalId.objects.create(
+            movie=movie, provider="mal", value="199", source=SOURCE_MAPPING
+        )
         connector = a_connector()
 
         match = Matcher(connector=connector).match(
@@ -101,7 +104,9 @@ class KnownIdTests(TestCase):
     def test_a_seasons_number_resolves_to_the_season_and_its_show(self):
         show = TvShow.objects.create(tmdb_id=95479, title="Jujutsu Kaisen")
         season = TvSeason.objects.create(show=show, season_number=2)
-        TvExternalId.objects.create(season=season, provider="mal", value="51009")
+        TvExternalId.objects.create(
+            season=season, provider="mal", value="51009", source=SOURCE_MAPPING
+        )
 
         match = Matcher(connector=a_connector()).match(
             series_entry("Jujutsu Kaisen 2nd Season", ids={"mal": "51009"})
@@ -145,13 +150,57 @@ class KnownIdTests(TestCase):
         # that called a series a film — which the list-keeping ones do — is not
         # made to lose the pairing it already has here.
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        TvExternalId.objects.create(show=show, provider="imdb", value="tt0903747")
+        TvExternalId.objects.create(
+            show=show, provider="imdb", value="tt0903747", source=SOURCE_MAPPING
+        )
 
         match = Matcher(connector=a_connector()).match(
             movie_entry("Breaking Bad", ids={"imdb": "tt0903747"})
         )
 
         self.assertEqual(match.show, show)
+
+
+class PeersPairingTests(TestCase):
+    """A number only another server paired, first claim standing, is never taken as certain."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.godfather = Movie.objects.create(tmdb_id=238, title="The Godfather", overview="")
+        MovieExternalId.objects.create(
+            movie=cls.godfather, provider="mal", value="199", source=SOURCE_PEER
+        )
+
+    def test_the_correspondence_table_is_asked_first_and_overrules_it(self):
+        mapping = {"199": AnimeMapping(kind=MOVIE, tmdb_id=129, ids={"mal": "199"})}
+
+        match = Matcher(connector=a_connector(), mapping=mapping).match(
+            movie_entry("Sen to Chihiro no Kamikakushi", ids={"mal": "199"})
+        )
+
+        self.assertEqual((match.movie.tmdb_id, match.certain), (129, True))
+        self.assertEqual(MovieExternalId.objects.get(provider="mal").movie.tmdb_id, 129)
+
+    def test_with_nothing_better_it_is_offered_unticked_and_said(self):
+        connector = a_connector()
+
+        match = Matcher(connector=connector, mapping={}).match(
+            movie_entry("Sen to Chihiro no Kamikakushi", ids={"mal": "199"})
+        )
+
+        self.assertEqual((match.movie, match.certain), (self.godfather, False))
+        self.assertIn("another server", match.note)
+        connector.search_movie.assert_not_called()
+
+    def test_a_series_number_only_a_peer_paired_is_not_certain_either(self):
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        TvExternalId.objects.create(show=show, provider="anidb", value="1", source=SOURCE_PEER)
+
+        match = Matcher(connector=a_connector(), mapping={}).match(
+            series_entry("Something else", ids={"anidb": "1"})
+        )
+
+        self.assertEqual((match.show, match.certain), (show, False))
 
 
 class MappingTests(TestCase):
@@ -466,7 +515,10 @@ class SeasonOfASeriesTests(TestCase):
         self.assertEqual(match.episode_offset, 0)
 
     def test_a_season_tmdb_does_not_hold_is_left_for_the_member_to_settle(self):
-        connector = a_connector(get_tv_season_details=None)
+        connector = a_connector()
+        connector.get_tv_season_details.side_effect = requests.HTTPError(
+            response=Mock(status_code=404)
+        )
 
         match = Matcher(connector=connector).match(
             series_entry("Jujutsu Kaisen", ids={"tmdb": "95479"}, season_number=7)

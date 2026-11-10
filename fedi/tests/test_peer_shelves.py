@@ -283,13 +283,14 @@ class PeerTvShelfTests(PeerShelfTests):
 class PeerShelfViewTests(TestCase):
     """A peer's shelf can be read as its entries, the way a member's can."""
 
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
         )
-        self.movie = Movie.objects.create(tmdb_id=98, title="Gladiator", tmdb_poster_path="/g.jpg")
+        cls.movie = Movie.objects.create(tmdb_id=98, title="Gladiator", tmdb_poster_path="/g.jpg")
         FediRemoteActivity.objects.create(
-            remote_actor=self.peer,
+            remote_actor=cls.peer,
             ap_id=f"{ACTOR_ID}/act/1",
             type="Create",
             payload={
@@ -320,4 +321,5 @@ class PeerShelfViewTests(TestCase):
 
         self.assertNotIn(f'data-item-key="movie-{self.movie.id}"', body)
         self.assertIn('role="feed"', body)
+        self.assertIn("shelf-bar-views", body)
         self.assertIn('href="?tab=watched"', body)

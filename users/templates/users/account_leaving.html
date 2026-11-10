@@ -1,0 +1,26 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Your account is being deleted" %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-8 col-lg-6">
+<h1 class="h4 mb-3">{% translate "Your account is being deleted" %}</h1>
+<p>{% translate "You asked for your account to be deleted. It is hidden from everyone, here and on other servers." %}</p>
+{% if ends_at %}
+<p><strong>{% blocktranslate trimmed with when=ends_at|date:"DATE_FORMAT" %}It will be erased on {{ when }}, with everything it holds.{% endblocktranslate %}</strong></p>
+{% endif %}
+{% url 'data_export' as export_url %}
+{% if export_url %}
+<p>{% blocktranslate trimmed %}Until then, you can still <a href="{{ export_url }}">take a copy of what you keep here</a>.{% endblocktranslate %}</p>
+{% endif %}
+<h2 class="h5 mt-4">{% translate "Changed your mind?" %}</h2>
+<p>{% translate "Call it off and your account comes back as it was; other servers are told it is back." %}</p>
+<form method="post" action="{% url 'account_leaving_cancel' %}">
+  {% csrf_token %}
+  <button class="btn btn-primary" type="submit">{% translate "Keep my account" %}</button>
+</form>
+</div>
+</div>
+{% endblock %}

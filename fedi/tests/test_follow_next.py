@@ -17,16 +17,19 @@ REMOTE_ID = "https://remote.example/users/charlie"
     ROOT_URLCONF="moviebuff.urls",
 )
 class FollowNextTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user(username="alice", password="pwd")
-        profile = self.alice.userprofile
+        cls.alice = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.alice.userprofile
         profile.fedi_enabled = True
         profile.save()
         FediRemoteActor.objects.create(id=REMOTE_ID, username="charlie", host="remote.example")
+        cls.url = reverse("follow_remote", args=["remote.example", "charlie"])
+        cls.here = reverse("following", args=["alice"])
+
+    def setUp(self):
         self.client.force_login(self.alice)
-        self.url = reverse("follow_remote", args=["remote.example", "charlie"])
-        self.here = reverse("following", args=["alice"])
 
     def test_a_follow_returns_to_the_page_it_was_made_from(self):
         with patch("fedi.tasks.send_follow.delay"):

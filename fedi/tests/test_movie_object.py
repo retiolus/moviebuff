@@ -1,9 +1,9 @@
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.services.movies import movie_ap_object
@@ -32,8 +32,9 @@ def catalogue_object(**overrides):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MovieApObjectTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",
@@ -74,8 +75,9 @@ class MovieApObjectTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class MovieAddressNegotiationTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path=""
         )
 
@@ -105,13 +107,14 @@ class MovieAddressNegotiationTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class NoteReferencesTheMovieTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",
@@ -120,9 +123,13 @@ class NoteReferencesTheMovieTests(TestCase):
             tmdb_poster_path="",
         )
 
+    @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_viewing_points_at_the_movie_and_says_when(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
+        # Half past midnight in Paris, still the day before in UTC.
+        Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
         )
 
         obj = FediActivity.objects.order_by("-id").first().payload["object"]
@@ -138,4 +145,4 @@ class NoteReferencesTheMovieTests(TestCase):
             },
         )
         self.assertEqual({tag["type"] for tag in obj["tag"][1:]}, {"Hashtag"})
-        self.assertTrue(obj["startTime"].startswith(str(watched.watched_date.date())))
+        self.assertEqual(obj["startTime"], "2026-10-04T00:30:00+02:00")

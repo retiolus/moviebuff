@@ -17,7 +17,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.cache import cache
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Max
 from django.dispatch import Signal
 from django.utils import timezone
@@ -48,7 +48,7 @@ from moviebuff.shelf_rows import (
     asks_before_retracting,  # noqa: F401
     retract,
     stated_at,  # noqa: F401
-    within_correction_window,  # noqa: F401
+    within_correction_window,
 )
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
@@ -488,6 +488,16 @@ def _show_is_stale(show):
     )
 
 
+def ingesting_connector():
+    """Return a connector for filing a peer's entry, where no answer is not "no".
+
+    Its reads raise :class:`~connectors.tmdb_connector.TmdbUnavailable`, which
+    :func:`_fetch` lets through, on everything but TMDB's 404, which stays what it
+    is to any other caller: nothing there.
+    """
+    return TMDbConnector(api_key=settings.TMDB_API_KEY, raises_unavailable=True)
+
+
 def _fetch(call, connector):
     """Run one TMDB read, returning ``None`` rather than failing the request.
 
@@ -759,6 +769,19 @@ def _containers_of(subject):
     if isinstance(subject, TvShow):
         return [*TvSeason.objects.filter(show=subject), subject]
     return []
+
+
+def _recount_around_what_was_typed(user, subject) -> None:
+    """Recount for a write that only fills in, leaving every standing the member typed.
+
+    A count is not them saying so: it has just been overtaken by these ticks, and two
+    rows of one import landing on one season would otherwise stop at what the first
+    ticked. Per container, because a recount writes all of them, and a recount may
+    otherwise raise a typed "watching" (see :func:`_may_replace`).
+    """
+    for container in _containers_of(subject):
+        if not _already_tracked(user, container, derived=False):
+            _store_derived_progress(user, container)
 
 
 def _take_back_giving_up(user, subject) -> None:
@@ -1086,14 +1109,10 @@ def _open_run(user, series):
 
     The hold is what makes the read worth anything: without it two ticks landing
     together read the same run and settle over each other, and the note ends up
-    counting whichever of them the database happened to answer second. SQLite has
-    no row locks and no second writer to defend against — one process, one
-    connection — so it reads plainly there.
+    counting whichever of them the database happened to answer second.
     """
     runs = TvWatchSession.objects.filter(user=user, series=series, closed_at__isnull=True)
-    if connection.features.has_select_for_update:
-        runs = runs.select_for_update()
-    return runs.order_by("-last_tick_at").first()
+    return runs.select_for_update().order_by("-last_tick_at").first()
 
 
 def settle_watch_session(session, when):
@@ -1141,12 +1160,22 @@ def resettle_after_a_tick_went(session_id, episode_id=None) -> None:
     episode = TvEpisode.objects.filter(pk=episode_id).first() if episode_id else None
     if episode is not None:
         recompute_progress(session.user, episode)
-    if session.ticks.exists():
-        settle_watch_session(session, session.last_tick_at)
-    else:
-        # Nothing left in it. The note it published stays where it was published —
-        # nobody unsays a sentence by taking the record straight — but the run has
-        # nothing more to say and no longer holds the next tick open.
+    # A media server unmarking a season sends an event per episode, and workers
+    # read them side by side. The lock leaves one of them to find the run empty, so
+    # the post is withdrawn once, and no settle here saves a row another has deleted.
+    with transaction.atomic():
+        session = TvWatchSession.objects.select_for_update().filter(pk=session_id).first()
+        if session is None:
+            return
+        if session.ticks.exists():
+            settle_watch_session(session, session.last_tick_at)
+            return
+        # Nothing left in it, so it no longer holds the next tick open. Its post goes
+        # by the shelf rule: inside the correction window the whole evening was a
+        # slip, and past it what was said was said. The row has to go either way, and
+        # with it the only link to that post.
+        if within_correction_window(session) and not taken_down(session):
+            withdraw_note(session.user, session.activity, session.ap_object_id)
         TvWatchSession.objects.filter(pk=session.pk).delete()
 
 
@@ -1189,17 +1218,45 @@ def unsay_runs_about(watch: TvWatch) -> None:
     the episode is narrower than that, the note says it to people it is no
     longer for.
     """
-    emptied = TvWatchSession.objects.filter(
+    for run in _emptied_runs_about(watch):
+        if narrower(run.visibility, watch.visibility) != run.visibility:
+            withdraw_note(run.user, run.activity, run.ap_object_id)
+            TvWatchSession.objects.filter(pk=run.pk).delete()
+
+
+def withdraw_run_emptied_by(watch: TvWatch) -> None:
+    """Withdraw what an emptied run told about an episode taken back inside the window.
+
+    A grade takes a tick out of its run and leaves the run's note standing, because
+    it is still true. It stops being true when that viewing is destroyed, and while
+    the run is young that is the same slip as taking back a tick still inside it.
+    Another viewing of the episode keeps the sentence true, so it stays.
+
+    An old viewing cannot have sat in a young run, which spares a sweep over a long
+    series a query per row. The run is locked before its activity, as
+    :func:`resettle_after_a_tick_went` does, so the two neither deadlock nor both
+    send a ``Delete``.
+    """
+    if not within_correction_window(watch):
+        return
+    if TvWatch.objects.filter(user=watch.user, episode_id=watch.episode_id).exists():
+        return
+    with transaction.atomic():
+        for run in _emptied_runs_about(watch).select_for_update(of=("self",)):
+            if within_correction_window(run):
+                withdraw_note(run.user, run.activity, run.ap_object_id)
+                TvWatchSession.objects.filter(pk=run.pk).delete()
+
+
+def _emptied_runs_about(watch: TvWatch):
+    """The runs left without a tick whose note still says ``watch``'s episode was watched."""
+    return TvWatchSession.objects.filter(
         user=watch.user,
-        episode=watch.episode,
+        episode_id=watch.episode_id,
         ticks__isnull=True,
         activity__isnull=False,
         activity__deleted_at__isnull=True,
     ).select_related("activity")
-    for run in emptied:
-        if narrower(run.visibility, watch.visibility) != run.visibility:
-            withdraw_note(run.user, run.activity, run.ap_object_id)
-            TvWatchSession.objects.filter(pk=run.pk).delete()
 
 
 def taken_down(session: TvWatchSession) -> bool:
@@ -1295,10 +1352,12 @@ def set_watched(
     # count has already been taken. An episode carries no standing in the
     # interface — its viewing is the whole entry — and a member who has already put this
     # somewhere themselves is left there when this is only filling in.
-    if not isinstance(subject, TvEpisode) and not (fill_only and _already_tracked(user, subject)):
-        if not fill_only:
+    if not isinstance(subject, TvEpisode):
+        if fill_only:
+            _recount_around_what_was_typed(user, subject)
+        else:
             _take_back_giving_up(user, subject)
-        recompute_progress(user, subject)
+            recompute_progress(user, subject)
         nothing_to_pick = not episodes_watched and not episodes_unwatched
         if nothing_to_pick and not _already_tracked(user, subject):
             # Nothing was offered, so nothing could be counted: a list that named
@@ -1319,7 +1378,7 @@ def set_watched(
         visibility=visibility,
     )
     _record_the_sweep(user, watch, episodes_watched)
-    restamp_the_sweep(user, watch)
+    restamp_the_sweep(user, watch, fill_only=fill_only)
     if isinstance(subject, TvEpisode) and speaks_on_its_own(watch):
         # Said here rather than in the view: the pencil on an episode row, the
         # log form and an import all arrive through this function, and only one
@@ -1345,7 +1404,9 @@ def speaks_on_its_own(watch: TvWatch) -> bool:
     return watch.session_id is not None and watch.visibility != watch.session.visibility
 
 
-def restamp_the_sweep(user: AbstractBaseUser, viewing: TvWatch | None) -> None:
+def restamp_the_sweep(
+    user: AbstractBaseUser, viewing: TvWatch | None, *, fill_only: bool = False
+) -> None:
     """Give what a viewing swept in the viewing's own visibility, and recount.
 
     A season set to "only me" after the fact takes its episodes with it — the bare
@@ -1375,7 +1436,9 @@ def restamp_the_sweep(user: AbstractBaseUser, viewing: TvWatch | None) -> None:
         .exclude(visibility=viewing.visibility)
         .update(visibility=viewing.visibility)
     )
-    if moved:
+    if moved and fill_only:
+        _recount_around_what_was_typed(user, viewing.subject)
+    elif moved:
         recompute_progress(user, viewing.subject)
 
 
@@ -1403,10 +1466,12 @@ def _record_the_sweep(user, viewing, episodes) -> None:
     ).update(swept_by=viewing)
 
 
-def _already_tracked(user, subject) -> bool:
-    """Whether the member already holds a standing on this subject themselves."""
+def _already_tracked(user, subject, **only) -> bool:
+    """Whether the member already holds a standing on this subject, typed or counted."""
     return (
-        TvProgress.objects.live().filter(user=user, **{container_field(subject): subject}).exists()
+        TvProgress.objects.live()
+        .filter(user=user, **{container_field(subject): subject}, **only)
+        .exists()
     )
 
 
@@ -1474,7 +1539,7 @@ def _redate_if_finished(user, subject) -> None:
     entry = logged_watch(subject, user)
     if entry is None or entry.watched_date is None or not _is_finished(user, subject):
         return
-    finished = _last_episode_seen(user, subject)
+    finished = last_episode_seen(user, subject)
     if finished is None or finished <= entry.watched_date:
         return
     # Saved whole rather than through update_fields: the note that carries this
@@ -1513,7 +1578,7 @@ def _is_finished(user, subject) -> bool:
     return True
 
 
-def _last_episode_seen(user, subject):
+def last_episode_seen(user, subject):
     """The latest day any episode under ``subject`` was logged."""
     under = (
         {"episode__season": subject}
@@ -1524,21 +1589,29 @@ def _last_episode_seen(user, subject):
 
 
 def tick_episodes(user, episodes, watched_date=None):
-    """Record that these episodes were seen, without a note for each.
+    """Record that these episodes were seen, without a note for each, and return the new.
 
     What :func:`set_watched` does to the leaves under a subject, on its own — for
     a member who stopped a series part-way and whose progress is worth keeping
     even though nothing about the series as a whole is being marked. Their
-    standing on the show follows from those ticks, so it is counted again here.
+    standing on the show follows from those ticks, so it is counted again here, as
+    far as they have not typed one. A season they already keep a viewing of has said
+    who it is for, and that goes for these too.
     """
     episodes = list(episodes)
-    _tick_episodes(user, episodes, watched_date or timezone.now())
+    ticked = []
     # Every season they touched, not just the first one's: a list naming a run
     # across two seasons left the second with no standing at all.
-    for season_id in {episode.season_id for episode in episodes}:
-        season = TvSeason.objects.filter(pk=season_id).first()
-        if season is not None:
-            recompute_progress(user, season)
+    for season in TvSeason.objects.filter(pk__in={episode.season_id for episode in episodes}):
+        held = _subject_watch(user, season)
+        ticked += _tick_episodes(
+            user,
+            [episode for episode in episodes if episode.season_id == season.pk],
+            watched_date or timezone.now(),
+            visibility=held.visibility if held is not None else None,
+        )
+        _recount_around_what_was_typed(user, season)
+    return ticked
 
 
 def _tick_episodes(user, episodes, watched_date, *, source=SOURCE_MANUAL, visibility=None):
@@ -1671,13 +1744,12 @@ def _upsert_subject_watch(
     if visibility:
         entry.visibility = visibility
     entry.save()
-    if was is not None and was != entry.watched_date:
-        _carry_the_sweep(user, entry)
+    carry_the_sweep(user, entry, was)
     return entry
 
 
-def _carry_the_sweep(user, viewing) -> None:
-    """Move the ticks a viewing swept in to the day the viewing now says.
+def carry_the_sweep(user, viewing, was) -> None:
+    """Settle what a viewing moved from the day ``was`` to the day it says now carries along.
 
     A member correcting the day they finished a season is correcting one claim,
     not twenty-four. The episodes underneath were never dated by them: they were
@@ -1692,13 +1764,33 @@ def _carry_the_sweep(user, viewing) -> None:
     Only the swept ones move. An episode ticked off on its own, or one somebody
     graded or reviewed, was a gesture of theirs and dates itself — and those are
     exactly the ones that must still be able to carry a finished season forward,
-    which is the case this function has to leave alone.
+    which is the case this function has to leave alone. So is an episode whose
+    day the member set themselves: moving the viewing of one episode takes it out
+    of the sweep that dated it, and nothing drags it along afterwards.
+
+    A swept episode given an audience of its own published a note, and that note
+    says the day too: one still standing is saved whole, so it is rewritten with
+    the day rather than left on the old one. One the member took down is moved
+    without a word — saving it would publish it again.
     """
+    if was is None or was == viewing.watched_date:
+        return
+    if viewing.episode_id is not None:
+        if viewing.swept_by_id is not None:
+            TvWatch.objects.filter(pk=viewing.pk).update(swept_by=None)
+            viewing.swept_by = None
+        return
     # Bare as it is now, not as it was when the sweep ran: a tick swept in blank
     # and graded afterwards keeps its link to the viewing, and moving it would take
     # a day away from somebody who had since made that episode their own.
-    swept = TvWatch.objects.filter(user=user, swept_by=viewing, rating__isnull=True, review="")
-    swept.exclude(watched_date=viewing.watched_date).update(watched_date=viewing.watched_date)
+    swept = TvWatch.objects.filter(
+        user=user, swept_by=viewing, rating__isnull=True, review=""
+    ).exclude(watched_date=viewing.watched_date)
+    for published in swept.filter(activity__isnull=False, activity__deleted_at__isnull=True):
+        published.watched_date = viewing.watched_date
+        published.save()
+    # What is left still needs moving: the ones saved above are on the new day.
+    swept.update(watched_date=viewing.watched_date)
 
 
 def tv_rating_strip(subject, level):

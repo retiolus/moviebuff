@@ -42,16 +42,19 @@ def about_a_film():
     ROOT_URLCONF="moviebuff.urls",
 )
 class KeptOutOfSightTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bob = a_member("bob")
-        self.actor = self.alice.fediactor
-        self.carol = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bob = a_member("bob")
+        cls.actor = cls.alice.fediactor
+        cls.carol = FediRemoteActor.objects.create(
             id=CAROL, username="carol", host="peer.example", is_moviebuff=True
         )
-        self.dan = FediRemoteActor.objects.create(
+        cls.dan = FediRemoteActor.objects.create(
             id=DAN, username="dan", host="peer.example", is_moviebuff=True
         )
+
+    def setUp(self):
         self.client.force_login(self.alice)
 
     def written_here(self, user):
@@ -356,11 +359,14 @@ class KeptOutOfSightTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class BlockPagesTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
         FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
-        self.profile = reverse("remote_profile", args=["peer.example", "carol"])
+        cls.profile = reverse("remote_profile", args=["peer.example", "carol"])
+
+    def setUp(self):
         self.client.force_login(self.alice)
 
     def test_an_account_s_page_offers_to_mute_and_to_block(self):

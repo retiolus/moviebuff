@@ -68,9 +68,10 @@ class SpeaksToTests(SimpleTestCase):
 class InboundMentionTests(TestCase):
     """Nobody here follows Bob. He can still say something to Alice, and no more."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bob = a_peer(BOB)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bob = a_peer(BOB)
 
     def a_mention(self, **overrides):
         note = {

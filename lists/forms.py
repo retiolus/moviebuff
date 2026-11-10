@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.utils.text import normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from .models import NOTE_MAX_LENGTH, List, Role, Visibility
@@ -9,10 +10,25 @@ NEW_LIST = "new"
 
 VISIBILITY_HELP = {
     Visibility.PUBLIC: _("Anyone, on your profile and wherever lists are shown."),
-    Visibility.UNLISTED: _("Anyone with the link and on your profile, never in discovery."),
+    Visibility.UNLISTED: _(
+        "Anyone with the link or on your profile, and your followers in their feed. Kept "
+        "off This server and Every server, and out of search engines. NeoDB shows it as "
+        "public."
+    ),
     Visibility.FOLLOWERS: _("The accounts that follow you."),
     Visibility.PRIVATE: _("Only you and the people you share it with."),
 }
+
+
+class TypedText(forms.CharField):
+    """Text from a textarea, its line breaks one character each, as the browser counted them.
+
+    A browser holds a textarea to its maxlength counting a line break once, then
+    submits it as CRLF: counted as sent, a text the browser let through is too long.
+    """
+
+    def to_python(self, value):
+        return normalize_newlines(super().to_python(value))
 
 
 class VisibilitySelect(forms.RadioSelect):
@@ -44,10 +60,20 @@ class ListForm(forms.ModelForm):
         model = List
         fields = ["title", "description", "visibility"]
         labels = {"title": _("Name"), "description": _("What it is for")}
+        field_classes = {"description": TypedText}
         widgets = {
             "title": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A post keeps its audience for life (lists.services._readdressed).
+        if "visibility" in self.fields and self.instance.activity_id is not None:
+            self.fields["visibility"].help_text = _(
+                "Changing it takes the list's post down, with its replies and reactions, "
+                "and publishes it again."
+            )
 
 
 class EditorListForm(ListForm):
@@ -73,7 +99,8 @@ class PickListForm(forms.Form):
             attrs={"class": "form-control", "placeholder": _("Christmas movies")}
         ),
     )
-    description = forms.CharField(
+    description = TypedText(
+        max_length=List._meta.get_field("description").max_length,
         required=False,
         label=_("What it is for"),
         help_text=_("Optional."),
@@ -159,7 +186,7 @@ class RoleForm(forms.Form):
 
 
 class NoteForm(forms.Form):
-    note = forms.CharField(
+    note = TypedText(
         required=False,
         max_length=NOTE_MAX_LENGTH,
         label=_("Note"),

@@ -364,6 +364,9 @@ class InboxEvent(models.Model):
     summary = models.CharField(max_length=255, blank=True, default="")
     outcome = models.CharField(max_length=255, blank=True, default="")
     retry_count = models.PositiveIntegerField(default=0)
+    # What a search of TMDB found under the name an unplaced title arrived with,
+    # kept here because a page may not ask TMDB and a worker may.
+    candidates = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -377,3 +380,85 @@ class InboxEvent(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"InboxEvent<{self.connection_id}:{self.status}>"
+
+
+class TitleLink(models.Model):
+    """What a member said a title on their media server is.
+
+    Held per connection, because a link describes the files on one server: another
+    server, even the same member's, can number the same series its own way. That is
+    also why this is not a :class:`~tv.models.TvSourceNumbering` row, which every
+    member's events would read.
+
+    One of four things, and ``key`` says which: a film, an episode, a series named
+    by nothing a catalogue can compare, or a whole season, which reaches an episode
+    by adding ``offset`` to the number the server gives it.
+    """
+
+    connection = models.ForeignKey(
+        MediaServerConnection, on_delete=models.CASCADE, related_name="links"
+    )
+    key = models.CharField(max_length=255)
+    # Where the server files it, empty for a film. An episode's are what the next
+    # one is suggested from.
+    series_key = models.CharField(max_length=255, blank=True, default="")
+    season_number = models.PositiveIntegerField(null=True, blank=True)
+    episode_number = models.PositiveIntegerField(null=True, blank=True)
+    movie = models.ForeignKey(
+        "movies.Movie",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="title_links",
+    )
+    show = models.ForeignKey(
+        "tv.TvShow", null=True, blank=True, on_delete=models.CASCADE, related_name="title_links"
+    )
+    season = models.ForeignKey(
+        "tv.TvSeason", null=True, blank=True, on_delete=models.CASCADE, related_name="title_links"
+    )
+    episode = models.ForeignKey(
+        "tv.TvEpisode", null=True, blank=True, on_delete=models.CASCADE, related_name="title_links"
+    )
+    offset = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "key"], name="uniq_title_link_per_connection"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        movie__isnull=False,
+                        show__isnull=True,
+                        season__isnull=True,
+                        episode__isnull=True,
+                    )
+                    | models.Q(
+                        movie__isnull=True,
+                        show__isnull=False,
+                        season__isnull=True,
+                        episode__isnull=True,
+                    )
+                    | models.Q(
+                        movie__isnull=True,
+                        show__isnull=True,
+                        season__isnull=False,
+                        episode__isnull=True,
+                    )
+                    | models.Q(
+                        movie__isnull=True,
+                        show__isnull=True,
+                        season__isnull=True,
+                        episode__isnull=False,
+                    )
+                ),
+                name="title_link_names_one_thing",
+            ),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"TitleLink<{self.connection_id}:{self.key}>"

@@ -6,8 +6,6 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
 from django.db.models import Count
 from django.http import (
     Http404,
@@ -26,7 +24,8 @@ from django.views.decorators.http import require_POST
 
 from fedi.actors.services import accept_every_request
 from fedi.audience import Visibility, addressed_as, standing_for
-from fedi.cards import build_card, local_author
+from fedi.cards import LIST, build_card, local_author
+from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
     FediFollower,
@@ -43,6 +42,7 @@ from fedi.selectors import (
     replies_under,
 )
 from fedi.services.domains import is_suspended
+from fedi.services.notes import tell_who_reacted
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
@@ -51,8 +51,10 @@ from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
     local_movie_id_in,
+    peer_link,
+    remote_profile_url,
 )
-from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
+from fedi.views import TIMELINE_PAGE_SIZE, acting_actor, may_discover, too_many_looked_up
 from lists.selectors import lists_on_profile, lists_shared_with
 from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
 from moviebuff.calendar_freshness import queue_warm
@@ -76,15 +78,14 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
-from moviebuff.throttle import client_address, within_budget
 from moviebuff.visibility import narrowed, visible_to
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
-from .forms import DefaultVisibilityForm, ProfileForm, RegisterForm
-from .models import Appearance, UserProfile, get_or_create_profile
-from .services import ask_to_join
+from .forms import DefaultVisibilityForm, ProfileForm
+from .models import HIDDEN_RESTRICTIONS, Appearance, UserProfile, get_or_create_profile
+from .views_two_factor import security_panel
 
 
 def home(request):
@@ -96,7 +97,7 @@ def home(request):
     # already read, and the bar reaches it in one tap from anywhere.
     if request.user.is_authenticated:
         return redirect("subscribed_timeline")
-    return render(request, "users/home.html")
+    return render(request, "users/home.html", {"dev_server_notice": settings.DEV_SERVER_NOTICE})
 
 
 def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str]:
@@ -159,7 +160,7 @@ def search_profiles(request, query=None):
 
     # --- Local profiles ----------------------------------------------------
     if host is None or host.lower() == (local_domain or "").lower():
-        qs = User.objects.all()
+        qs = User.objects.exclude(userprofile__restriction__in=HIDDEN_RESTRICTIONS)
         if username:
             qs = qs.filter(username__icontains=username)
         for user in qs:
@@ -274,12 +275,12 @@ def search_profiles(request, query=None):
                 continue
             if data["host"].lower() == (local_domain or "").lower():
                 continue
-            local_url = reverse("remote_profile", args=[data["host"], data["username"]])
+            local_url = remote_profile_url(data["host"], data["username"])
             results.append(
                 {
                     "username": data["username"],
                     "display_name": data["display_name"],
-                    "avatar_url": data["avatar_url"],
+                    "avatar_url": peer_link(data["avatar_url"]),
                     "description": data["display_name"],
                     # No count, because this server has no way to know one. What
                     # stood here was how many rows here name that account, and
@@ -297,6 +298,8 @@ def search_profiles(request, query=None):
     # Discover remote actor via WebFinger when no local data exist
     unreachable = ""
     if not results and username and host:
+        if not may_discover(request):
+            return too_many_looked_up(request)
         try:
             actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
         except ServerUnreachable:
@@ -306,6 +309,9 @@ def search_profiles(request, query=None):
             unreachable = host
             actor_id = None
         except Http404:
+            actor_id = None
+        # Found, but out of reach here: not kept, and not offered.
+        if actor_id and is_suspended(actor_id):
             actor_id = None
         if actor_id:
             discovered_host = urlparse(actor_id).hostname or host
@@ -324,7 +330,7 @@ def search_profiles(request, query=None):
                     "display_name": display_name or username,
                     "avatar_url": avatar_url,
                     "description": display_name or "",
-                    "url": reverse("remote_profile", args=[discovered_host, username]),
+                    "url": remote_profile_url(discovered_host, username),
                     "handle": f"@{username}@{discovered_host}",
                     "is_local": False,
                 }
@@ -335,52 +341,6 @@ def search_profiles(request, query=None):
         "users/profile_search_results.html",
         {"results": results, "query": query, "unreachable": unreachable},
     )
-
-
-# Sign-ups one address may send in an hour: a household signing up together, and
-# far short of a script reserving every name worth having.
-SIGN_UPS_PER_HOUR = 5
-
-
-def register(request):
-    """Make an account, ask a moderator for one, or say that nobody can, per the server's mode."""
-    mode = settings.REGISTRATION_MODE
-    if mode == "closed":
-        return render(request, "users/register.html", {"closed": True})
-    approval = mode == "approval"
-    form = RegisterForm(request.POST or None, asks_why=approval)
-    if request.method == "POST" and form.is_valid():
-        if not within_budget(
-            "users:sign-up", client_address(request), SIGN_UPS_PER_HOUR, window=3600
-        ):
-            messages.error(
-                request, _("That is a lot of sign-ups from one place in an hour. Try again later.")
-            )
-            context = {"form": form, "approval": approval}
-            return render(request, "users/register.html", context, status=429)
-        if not approval:
-            form.save()
-            return redirect("login")
-        try:
-            with transaction.atomic():
-                ask_to_join(
-                    username=form.cleaned_data["username"],
-                    email=form.cleaned_data["email"],
-                    raw_password=form.cleaned_data["password1"],
-                    note=form.cleaned_data["note"],
-                )
-        except (ValidationError, IntegrityError) as err:
-            # Asked for by another request between the form's check and this one.
-            if isinstance(err, ValidationError) and "username" not in err.message_dict:
-                raise
-            form.add_error("username", User._meta.get_field("username").error_messages["unique"])
-            return render(request, "users/register.html", {"form": form, "approval": approval})
-        messages.success(
-            request,
-            _("Thank you. You can sign in as soon as a moderator accepts your account."),
-        )
-        return redirect("login")
-    return render(request, "users/register.html", {"form": form, "approval": approval})
 
 
 @login_required
@@ -534,6 +494,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
+    lists = list_previews(("", act["payload"].get("object", {})) for act in page_obj.object_list)
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})
@@ -548,6 +509,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
                 visibility=act["visibility"],
                 author=author,
                 reactions=reactions.get(obj.get("id")),
+                list_preview=lists.get(("", normalize_ap_id(obj.get("id") or ""))),
             )
         )
     guard(activities, request.user)
@@ -561,6 +523,8 @@ def user_profile(request, username):
     if tab not in PROFILE_TABS:
         tab = "activity"
     is_owner = request.user.is_authenticated and request.user == user
+    if not is_owner and get_or_create_profile(user).restriction in HIDDEN_RESTRICTIONS:
+        raise Http404
     controls = account_controls(request.user, getattr(actor, "actor_id", ""))
     if (tab in OWNER_TABS and not is_owner) or controls["apart"]:
         tab = "activity"
@@ -579,12 +543,17 @@ def user_profile(request, username):
     # it does not go and ask the database the same question over again.
     known_counts = {}
 
-    if tab in SHELF_TABS and shelf_view(request, tab)["view"] == ACTIVITY:
-        shelf = shelf_view(request, tab)
+    # Who may read each list or card the page draws. Unlisted promises to keep
+    # them out of search engines, and a profile is open to them.
+    drawn = ()
+
+    if tab in SHELF_TABS and (view := shelf_view(request, tab))["view"] == ACTIVITY:
+        shelf = view
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
             request, actor, visible=visible, shelf=tab
         )
+        drawn = (act["visibility"] for act in page_obj.object_list)
     elif tab in SHELF_TABS:
         read = _SHELF_READERS[tab]
         cards, shelf = read_shelf(request, tab, read(user, visible))
@@ -604,12 +573,14 @@ def user_profile(request, username):
         if is_owner and not page_obj.has_previous():
             shared_lists = list(lists_shared_with(user))
         known_counts["lists"] = page_obj.paginator.count + len(shared_lists)
+        drawn = (lst.visibility for lst in page_obj.object_list)
     else:
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(request, actor, visible=visible)
         # The paginator has just counted the rows it is showing a slice of, and
         # counting them is all the number above the tab is.
         known_counts["activity"] = page_obj.paginator.count
+        drawn = (act["visibility"] for act in page_obj.object_list)
     delete_activity_url = reverse("delete_activity", args=[user.username]) if is_owner else None
 
     follow = follow_panel(
@@ -621,7 +592,7 @@ def user_profile(request, username):
         handle=f"@{user.username}",
     )
 
-    return paged_render(
+    response = paged_render(
         request,
         "users/user_profile.html",
         fragment,
@@ -650,6 +621,9 @@ def user_profile(request, username):
             "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
+    if any(visibility != Visibility.PUBLIC for visibility in drawn):
+        response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 def _calendar_page(request, user):
@@ -705,7 +679,12 @@ def delete_activity(request, username):
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
-    # The Delete is said to whoever the post was for, and to nobody else.
+    # A list's post stands while the list does: deleting the list is what takes it down.
+    if qs.filter(action=LIST).exists():
+        messages.error(request, _("This post is a list's: delete the list to take it down."))
+        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
+    # The Delete is said to whoever the post was for and whoever reacted to it,
+    # and to nobody else.
     standing = qs.order_by("-created_at").values_list("visibility", flat=True).first()
     visibility = standing_for(standing or "")
     qs.update(deleted_at=timezone.now())
@@ -739,6 +718,10 @@ def delete_activity(request, username):
     )
 
     enqueue_fanout(delete_act)
+    # Only for a post of theirs: the reactions on somebody else's are not
+    # this member's to send anything about.
+    if standing is not None:
+        tell_who_reacted(delete_act, note_id)
 
     messages.success(request, _("Activity deleted and federated."))
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
@@ -752,6 +735,7 @@ SETTINGS_TABS = (
     "connections",
     "privacy",
     "blocks",
+    "security",
 )
 
 
@@ -976,6 +960,8 @@ def settings_view(request):
         from fedi.views_blocks import panel
 
         context.update(panel(request.user))
+    elif tab == "security":
+        context.update(security_panel(request.user))
     return render(request, "users/settings.html", context)
 
 

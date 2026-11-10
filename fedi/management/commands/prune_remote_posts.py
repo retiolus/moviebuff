@@ -31,7 +31,7 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         found = orphans(days=opts["days"])
         if opts["dry_run"]:
-            authors = Counter(note.author for note in found.values())
+            authors = Counter(author for note in found.values() for author in note.authors)
             self.stdout.write(
                 json.dumps(
                     {

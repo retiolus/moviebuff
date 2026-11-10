@@ -25,7 +25,7 @@ a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
 <div class="activity-thread{% if not card.thread and not full %} is-empty{% endif %}"
      {% if full and card.thread_walking %}aria-busy="true"
      hx-get="{{ request.get_full_path }}" hx-select=".activity-thread" hx-target="this" hx-swap="outerHTML"
-     hx-trigger="every 2s [document.visibilityState === 'visible' && !this.querySelector(':focus, input[type=checkbox]:checked, details[open]')]"{% endif %}>
+     hx-trigger="every 2s" data-poll="idle"{% endif %}>
     {% if full %}
         {% if card.replies %}
         <h2 class="activity-thread-count">

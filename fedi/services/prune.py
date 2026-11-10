@@ -19,7 +19,7 @@ any of these holds:
 - it came in less than ``days`` ago.
 
 What goes takes with it what hangs from it and from nothing else: the review a
-title's page drew from it, and the lines of its thread.
+title's page drew from it, the list it carried, and the lines of its thread.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from fedi.models import (
     FediFollowing,
     FediReaction,
     FediRemoteActivity,
+    FediRemoteList,
     FediRemoteReview,
     FediReply,
 )
@@ -49,7 +50,10 @@ PRUNE_AFTER_DAYS = 90
 
 @dataclass
 class _Note:
-    author: str
+    # Every account a post under this address came from. An address is the
+    # author's to mint, but rows from two accounts can still name one, and the
+    # one followed here is the one that keeps it.
+    authors: set[str] = field(default_factory=set)
     answers: str = ""
     newest: object = None
     spellings: set[str] = field(default_factory=set)
@@ -64,7 +68,8 @@ def orphans(*, days: int = PRUNE_AFTER_DAYS, now=None) -> dict[str, _Note]:
         .values_list("object_id", "remote_actor_id", "answers", "created_at", "payload")
         .iterator()
     ):
-        note = notes.setdefault(object_id, _Note(author=author))
+        note = notes.setdefault(object_id, _Note())
+        note.authors.add(author)
         note.answers = note.answers or answers
         note.newest = created_at if note.newest is None else max(note.newest, created_at)
         # As the peer minted it: the review tables are keyed that way.
@@ -76,7 +81,7 @@ def orphans(*, days: int = PRUNE_AFTER_DAYS, now=None) -> dict[str, _Note]:
     kept = {
         object_id
         for object_id, note in notes.items()
-        if note.author in followed or note.newest >= cutoff
+        if note.authors & followed or note.newest >= cutoff
     }
     kept |= set(FediReaction.objects.values_list("object_id", flat=True))
     kept |= set(
@@ -114,19 +119,29 @@ def prune(found: dict[str, _Note]) -> dict[str, int]:
     """Delete those posts and what hangs from them alone. Returns what went, by kind."""
     from tv.models import FediRemoteTvReview
 
-    gone = {"posts": 0, "rows": 0, "reviews": 0, "thread_lines": 0}
+    gone = {"posts": 0, "rows": 0, "reviews": 0, "lists": 0, "thread_lines": 0}
     addresses = list(found)
     for start in range(0, len(addresses), 500):
         batch = addresses[start : start + 500]
         spellings = set(batch).union(*(found[address].spellings for address in batch))
+        authors = set().union(*(found[address].authors for address in batch))
         with transaction.atomic():
             gone["rows"] += (
-                FediRemoteActivity.objects.filter(object_id__in=batch)
+                FediRemoteActivity.objects.filter(object_id__in=batch, remote_actor_id__in=authors)
                 .delete()[1]
                 .get("fedi.FediRemoteActivity", 0)
             )
-            gone["reviews"] += FediRemoteReview.objects.filter(ap_id__in=spellings).delete()[0]
-            gone["reviews"] += FediRemoteTvReview.objects.filter(ap_id__in=spellings).delete()[0]
+            gone["reviews"] += FediRemoteReview.objects.filter(
+                ap_id__in=spellings, remote_actor_id__in=authors
+            ).delete()[0]
+            gone["reviews"] += FediRemoteTvReview.objects.filter(
+                ap_id__in=spellings, remote_actor_id__in=authors
+            ).delete()[0]
+            gone["lists"] += (
+                FediRemoteList.objects.filter(note_id__in=batch, remote_actor_id__in=authors)
+                .delete()[1]
+                .get("fedi.FediRemoteList", 0)
+            )
             gone["thread_lines"] += (
                 FediReply.objects.filter(
                     parent_note_id__in={normalize_ap_id(address) for address in batch}

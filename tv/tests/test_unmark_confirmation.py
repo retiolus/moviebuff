@@ -6,23 +6,30 @@ published them along with it — so that case is asked about, on a page, which i
 also the only way of asking that survives scripting being off.
 """
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import quick_watch
+from tv.services import CORRECTION_WINDOW, quick_watch
 
 
 class UnmarkConfirmationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        TvEpisode.objects.create(season=cls.season, episode_number=2)
+        cls.url = reverse("tv_unmark_watched", args=["episode", cls.episode.id])
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        TvEpisode.objects.create(season=self.season, episode_number=2)
-        self.url = reverse("tv_unmark_watched", args=["episode", self.episode.id])
 
     def _grade(self, **fields):
         quick_watch(self.user, self.episode)
@@ -32,6 +39,24 @@ class UnmarkConfirmationTests(TestCase):
         quick_watch(self.user, self.episode)
         self.client.post(self.url)
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.episode).exists())
+
+    def said_after_posting(self):
+        response = self.client.post(self.url)
+        return [str(message) for message in get_messages(response.wsgi_request)]
+
+    def test_a_slip_promises_nothing_about_a_post_it_took_down(self):
+        quick_watch(self.user, self.episode)
+        self.assertEqual(self.said_after_posting(), ["Taken off."])
+
+    def test_an_old_viewing_with_a_post_says_the_post_stays(self):
+        self._grade(
+            rating=4.5,
+            ap_object_id="https://example.com/notes/1",
+            created_at=timezone.now() - CORRECTION_WINDOW - timedelta(days=1),
+        )
+        self.assertEqual(
+            self.said_after_posting(), ["Taken off. Your post stays where it was published."]
+        )
 
     def test_a_graded_viewing_is_shown_before_it_is_destroyed(self):
         self._grade(rating=4.5)

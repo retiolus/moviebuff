@@ -1,0 +1,38 @@
+{% load i18n %}
+{% for group in groups %}
+<li class="mod-report" id="held-{{ group.rows.0.pk }}">
+  <input class="form-check-input mod-report-tick" type="checkbox" name="notes" value="{{ group.key }}" id="tick-{{ group.rows.0.pk }}" form="held-bulk" aria-label="{% blocktranslate with sender=group.sender.handle %}Tick the note of {{ sender }}{% endblocktranslate %}">
+  <div class="mod-report-body">
+    <p class="mb-1">
+      {% if group.sender.name %}<span class="fw-semibold">{{ group.sender.name }}</span>{% endif %}
+      {% if group.account_page %}<a class="text-break" href="{% url 'moderation_remote_account' %}?id={{ group.sender.address|urlencode }}">{{ group.sender.handle|default:_("an unnamed account") }}</a>
+      {% else %}<span class="text-break{% if not group.sender.name %} fw-semibold{% endif %}">{{ group.sender.handle|default:_("an unnamed account") }}</span>{% endif %}
+    </p>
+    <div class="small text-secondary mb-1">
+      <time datetime="{{ group.received|date:'c' }}">{{ group.received|date:"DATETIME_FORMAT" }}</time>
+      · {% blocktranslate trimmed count counter=group.addressed %}addressed to {{ counter }} member{% plural %}addressed to {{ counter }} members{% endblocktranslate %}
+      {% if group.sender.server %}· {{ group.sender.server }}{% endif %}
+    </div>
+    {% if group.reasons %}
+    <p class="small mb-1">
+      {% for reason in group.reasons %}<span class="badge text-bg-warning">{{ reason }}</span> {% endfor %}
+    </p>
+    {% endif %}
+    {% if group.versions > 1 %}<p class="small text-secondary mb-1">{% blocktranslate trimmed count counter=group.versions %}{{ counter }} version: the newest is shown, and releasing lets every one of them through.{% plural %}{{ counter }} versions: the newest is shown, and releasing lets every one of them through.{% endblocktranslate %}</p>{% endif %}
+    {% if group.text %}<p class="mb-1 mod-report-quote">{{ group.text }}</p>{% else %}<p class="small text-secondary mb-1">{% translate "No text." %}</p>{% endif %}
+    {% if group.links %}
+    <ul class="small list-unstyled mb-1 text-break" aria-label="{% translate 'Links in the note' %}">
+      {% for link in group.links %}<li>{{ link|truncatechars:120 }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="{% url 'moderation_held_decide' %}" class="d-flex flex-wrap gap-2 mt-2">
+      {% csrf_token %}
+      <input type="hidden" name="notes" value="{{ group.key }}">
+      <button class="btn btn-sm btn-outline-primary" type="submit" name="action" value="release">{% translate "Release" %}</button>
+      <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="reject">{% translate "Reject" %}</button>
+      {% if may_suspend and group.sender.address %}<button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="suspend">{% translate "Reject and suspend the sender" %}</button>{% endif %}
+    </form>
+  </div>
+</li>
+{% endfor %}
+{% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

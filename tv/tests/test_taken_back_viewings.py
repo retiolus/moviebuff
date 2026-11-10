@@ -20,12 +20,13 @@ from tv.services import CORRECTION_WINDOW, quick_watch, retract, set_watched
 
 
 class TakenBackViewingTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
 
     def age_out(self, row):
@@ -87,10 +88,11 @@ class TakenBackViewingTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TakenBackViewingFederationTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        TvSeason.objects.create(show=cls.show, season_number=1, episode_count=1)
 
     def activities(self):
         return FediActivity.objects.filter(actor=self.user.fediactor)

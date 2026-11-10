@@ -2,13 +2,13 @@
 
 from datetime import UTC, datetime, timedelta
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.cards import build_card, note_published
 
 
-class NotePublishedTests(TestCase):
+class NotePublishedTests(SimpleTestCase):
     def test_the_note_says_when_it_was_written(self):
         received = timezone.now()
         written = datetime(2026, 8, 1, 9, 30, tzinfo=UTC)

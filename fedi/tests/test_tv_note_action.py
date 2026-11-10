@@ -1,6 +1,6 @@
 """What a TV entry records, read from the entry and not from its sentence."""
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from fedi.cards import NOTE, note_action
 from fedi.models import FediRemoteActivity, FediRemoteActor
@@ -51,7 +51,7 @@ def episode(stands):
     return obj
 
 
-class TvNoteActionTests(TestCase):
+class TvNoteActionTests(SimpleTestCase):
     def test_a_show_meant_to_be_watched_is_a_watchlist_entry(self):
         self.assertEqual(note_action(show_entry("wishlist", verb="Want to watch")), WATCHLIST)
 
@@ -86,7 +86,7 @@ class TvNoteActionTests(TestCase):
         self.assertEqual(note_action(obj), WATCHED)
 
 
-class EpisodeEntryTests(TestCase):
+class EpisodeEntryTests(SimpleTestCase):
     """What a shelf holds is the series, not the half-hour of it watched."""
 
     def test_an_episode_of_a_run_still_going_files_the_series_under_way(self):
@@ -116,8 +116,9 @@ class EpisodeEntryTests(TestCase):
 class StoredEntryTests(TestCase):
     """The column that caches the rule is filled by the rule."""
 
-    def setUp(self):
-        self.remote_actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.remote_actor = FediRemoteActor.objects.create(
             id="https://peer.example/actors/bob",
             username="bob",
             host="peer.example",

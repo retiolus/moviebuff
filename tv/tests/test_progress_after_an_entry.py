@@ -21,17 +21,20 @@ WATCHED_ON = datetime.datetime(2025, 4, 6, tzinfo=datetime.UTC)
 
 
 class ProgressAfterAViewingTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=249042, title="Adolescence")
-        self.season = TvSeason.objects.create(
-            show=self.show,
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=249042, title="Adolescence")
+        cls.season = TvSeason.objects.create(
+            show=cls.show,
             season_number=1,
             name="Limited Series",
             episode_count=4,
             air_date=datetime.date(2025, 3, 13),
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def mark(self, when=WATCHED_ON):
         set_watched(self.user, self.show, watched_date=when, rating=3.5)
@@ -125,12 +128,15 @@ class AViewingThatCameWithAPickerTests(TestCase):
     seasons with nothing seen in them.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("bob", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1433, title="American Dad!")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("bob", password="pwd")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1433, title="American Dad!")
         self.seen = self.season(1)
         self.unseen = self.season(2)
+        self.client.force_login(self.user)
 
     def season(self, number):
         season = TvSeason.objects.create(

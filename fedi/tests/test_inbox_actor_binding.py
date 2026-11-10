@@ -4,7 +4,6 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import (
@@ -28,18 +27,18 @@ AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
     ROOT_URLCONF="moviebuff.urls",
 )
 class InboxActorBindingTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         # Alice follows Bob, so anything Bob says is stored — which is exactly
         # what makes speaking in his name worth something.
         FediFollowing.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id=VICTIM,
             state=FediFollowing.ACCEPTED,
             follow_ap_id="https://example.com/users/alice/follows/1",

@@ -1,0 +1,5 @@
+{% load i18n %}{% comment %}How a figure moved against the period before: takes `change`
+(a difference). Said in words and in a sign, never by colour alone.{% endcomment %}
+{% if change > 0 %}<span class="mod-change-up">+{{ change }} &#9650; {% translate "up" %}</span>
+{% elif change < 0 %}<span class="mod-change-down">&minus;{{ change|cut:"-" }} &#9660; {% translate "down" %}</span>
+{% else %}<span class="text-secondary">0 &ndash; {% translate "unchanged" %}</span>{% endif %}

@@ -13,9 +13,10 @@ from fedi.actors.document import actor_document, summary_html
     ALLOWED_HOSTS=["example.com"],
 )
 class ActorDocumentTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.profile = cls.user.userprofile
 
     def terms(self, document):
         """Return the terms the document's context defines itself."""

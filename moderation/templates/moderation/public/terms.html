@@ -1,0 +1,19 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n moderation_text %}
+
+{% block page_title %}{% translate "Terms of service" %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8">
+<h1 class="h3 mb-2">{% translate "Terms of service" %}</h1>
+{% if info.terms %}
+{% if info.terms_updated_on %}<p class="small text-secondary mb-4">{% blocktranslate with when=info.terms_updated_on|date:"DATE_FORMAT" %}Last updated on {{ when }}.{% endblocktranslate %}</p>{% endif %}
+<div class="mod-structured">{{ info.terms|structured }}</div>
+{% else %}
+<p class="text-secondary">{% translate "This server has not published terms of service yet." %}</p>
+{% endif %}
+{% include 'moderation/components/public_links.html' %}
+</div>
+</div>
+{% endblock %}

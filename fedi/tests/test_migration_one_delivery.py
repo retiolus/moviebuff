@@ -8,7 +8,7 @@ the ``202`` and the next re-drive sends the note to a peer that already has it.
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -16,6 +16,7 @@ BEFORE = [("fedi", "0041_refile_marks_by_their_series")]
 AFTER = [("fedi", "0042_one_delivery_per_follower")]
 
 
+@tag("slow")
 class OneDeliveryPerFollowerTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)

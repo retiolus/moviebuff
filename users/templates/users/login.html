@@ -17,6 +17,12 @@
               {% for err in form.non_field_errors %}{{ err }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
             </div>
           {% endif %}
+          {% if send_link_again %}
+            <form method="post" action="{% url 'sign_up_send_again' %}" class="mb-3">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Send the link again" %}</button>
+            </form>
+          {% endif %}
 
           <form method="post" novalidate>
             {% csrf_token %}

@@ -3,7 +3,6 @@
 import json
 from unittest.mock import patch
 
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import (
@@ -23,17 +22,19 @@ AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
     ROOT_URLCONF="moviebuff.urls",
 )
 class SharedInboxRoutingTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor_id = self.user.fediactor.actor_id
-        self.remote_actor = "https://remote.example/users/bob"
+        cls.actor_id = cls.user.fediactor.actor_id
+        cls.remote_actor = "https://remote.example/users/bob"
+
+    def setUp(self):
         self.factory = RequestFactory()
 
     def post(self, activity, **meta):

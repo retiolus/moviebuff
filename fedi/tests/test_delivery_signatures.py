@@ -32,10 +32,10 @@ PATH = "/users/alice/inbox"
     ROOT_URLCONF="moviebuff.urls",
 )
 class DeliverySignatureTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.body = json.dumps(
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.body = json.dumps(
             {
                 "id": f"{BOB.actor_id}/likes/1",
                 "type": "Like",

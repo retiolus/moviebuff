@@ -93,8 +93,9 @@ class TranslationsFromTests(SimpleTestCase):
 
 
 class FilmInTheReaderLanguageTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(tmdb_id=194, title="Amélie", overview="")
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(tmdb_id=194, title="Amélie", overview="")
 
     def refresh(self, payload=PAYLOAD):
         connector = Mock()

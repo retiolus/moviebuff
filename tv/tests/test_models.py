@@ -40,9 +40,10 @@ def an_episode(show=None):
 class ExactlyOneSubjectTests(TestCase):
     """Every trio-of-FK table must name exactly one level, never zero or two."""
 
-    def setUp(self):
-        self.show = a_show()
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = a_show()
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def test_the_database_refuses_a_row_naming_no_level(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -120,8 +121,9 @@ class ExternalIdAnchorTests(TestCase):
 
 
 class SourceNumberingTests(TestCase):
-    def setUp(self):
-        self.episode = an_episode()
+    @classmethod
+    def setUpTestData(cls):
+        cls.episode = an_episode()
 
     def test_an_episode_carries_one_numbering_per_scheme(self):
         TvSourceNumbering.objects.create(
@@ -141,10 +143,11 @@ class SourceNumberingTests(TestCase):
 class WatchlistTests(TestCase):
     """The intention axis: one standing per member and subject, never a log."""
 
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.show = a_show()
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = a_show()
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def test_a_member_keeps_one_watchlist_row_per_show(self):
         # An intention is a standing, not an event: setting the same series aside
@@ -175,10 +178,11 @@ class WatchlistTests(TestCase):
 class ProgressTests(TestCase):
     """The fact axis: how far one member got through one container, once."""
 
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.show = a_show()
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = a_show()
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def test_a_member_keeps_one_progress_row_per_show(self):
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
@@ -219,9 +223,10 @@ class ProgressTests(TestCase):
 class TwoAxesTests(TestCase):
     """An intention and a fact are independent: both may stand at the same time."""
 
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.show = a_show()
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = a_show()
 
     def test_a_watched_series_may_also_sit_on_the_watchlist(self):
         # The single shelf column could not hold both, so putting a finished
@@ -236,10 +241,11 @@ class TwoAxesTests(TestCase):
 class ContainerOnlyTests(TestCase):
     """Both axes name exactly one container — a show or a season, never an episode."""
 
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.show = a_show()
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.show = a_show()
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def test_the_database_refuses_a_watchlist_row_naming_no_container(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
@@ -278,9 +284,10 @@ class ContainerOnlyTests(TestCase):
 
 
 class WatchIdempotencyTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user("member", password="pass-for-tests")
-        self.episode = an_episode()
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("member", password="pass-for-tests")
+        cls.episode = an_episode()
 
     def test_a_manual_rewatch_is_free_to_repeat(self):
         for _ in range(2):

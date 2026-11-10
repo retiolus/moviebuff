@@ -8,7 +8,7 @@ answer it already had.
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from moviebuff.catalogue_search import MAX_TMDB_PAGES, find
@@ -24,9 +24,11 @@ def hits(page, per_page=20):
 
 
 class SearchDepthTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.url = reverse("search")
+
     def setUp(self):
-        cache.clear()
-        self.url = reverse("search")
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         self.connector = patcher.start().return_value
         self.addCleanup(patcher.stop)
@@ -142,7 +144,7 @@ class SearchDepthTests(TestCase):
         self.assertNotContains(response, "data-page-sentinel")
 
 
-class FilmsAndSeriesMergedTests(TestCase):
+class FilmsAndSeriesMergedTests(SimpleTestCase):
     """Films and series are asked apart and merged a page at a time, by popularity."""
 
     def setUp(self):

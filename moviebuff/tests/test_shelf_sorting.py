@@ -4,12 +4,16 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from moviebuff.shelves import (
+    POSITION,
     RATING,
+    RECENT,
+    REMOTE_LIST,
+    SEEN,
     TMDB_RATING,
     WATCHED,
     WATCHLIST,
@@ -26,7 +30,7 @@ def _titles(cards):
     return [card["title"] for card in cards]
 
 
-class ArrangementTests(TestCase):
+class ArrangementTests(SimpleTestCase):
     """What the address asks for, and what it falls back to when it asks badly."""
 
     def setUp(self):
@@ -62,8 +66,19 @@ class ArrangementTests(TestCase):
         self.assertNotIn(RATING, offered)
         self.assertEqual(self.read("sort=rating", WATCHLIST)["sort"], "recent")
 
+    def test_a_peers_list_offers_no_recently_added(self):
+        how = self.read("sort=recent", REMOTE_LIST)
+        offered = [option["key"] for option in how["options"]]
 
-class ArrangeTests(TestCase):
+        self.assertNotIn(RECENT, offered)
+        self.assertEqual(how["sort"], POSITION)
+        self.assertEqual(offered[0], POSITION)
+        # Nobody signed in has a grade or a viewing to bring to it.
+        self.assertNotIn(SEEN, offered)
+        self.assertNotIn(RATING, offered)
+
+
+class ArrangeTests(SimpleTestCase):
     """Cards read in an order, and what happens to what cannot be read."""
 
     def cards(self, *values):
