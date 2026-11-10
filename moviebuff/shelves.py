@@ -20,6 +20,7 @@ from operator import itemgetter
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.viewing_dates import recency
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
@@ -391,7 +392,7 @@ def what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
 
 
 def _newest_first(cards):
-    cards.sort(key=itemgetter("when"), reverse=True)
+    cards.sort(key=lambda card: recency(card["when"]), reverse=True)
     return cards
 
 

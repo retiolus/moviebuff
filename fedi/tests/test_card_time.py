@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from fedi.cards import build_card, note_published
+from fedi.cards import build_card, note_published, note_watched_precision
 
 
 class NotePublishedTests(TestCase):
@@ -77,3 +77,19 @@ class CardTimeTests(TestCase):
         posted = timezone.now()
         obj = {"id": "https://example.com/notes/1", "content": "Watched something"}
         self.assertEqual(build_card(obj, created=posted)["created"], posted)
+
+
+class RoughViewingDateTests(TestCase):
+    """A month or a year still travels as a day, and the sentence says which it is."""
+
+    def precision(self, sentence):
+        return note_watched_precision({"content": f'Watched <a href="x">Heat (1995)</a>{sentence}'})
+
+    def test_the_sentence_says_how_precise_the_day_is(self):
+        self.assertEqual(self.precision(" in 2015."), "year")
+        self.assertEqual(self.precision(" in March 2015."), "month")
+        self.assertEqual(self.precision(" on 2015-03-12."), "day")
+
+    def test_a_year_in_the_title_is_not_taken_for_the_date(self):
+        obj = {"content": 'Watched <a href="x">Blade Runner 2049 in 2049</a> on 2015-03-12.'}
+        self.assertEqual(note_watched_precision(obj), "day")

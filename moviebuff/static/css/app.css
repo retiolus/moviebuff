@@ -2331,3 +2331,17 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
 .app-tab-wait .spinner-border { margin-top: 1.5rem; }
 
 @keyframes app-tab-wait-in { from { opacity: 0; } }
+
+/* The calendar beside a typed date: the native picker lies invisibly over the
+   button, so a tap anywhere on it opens the system's own calendar. */
+.date-picker-button {
+    position: relative;
+    cursor: pointer;
+}
+.date-picker-native {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}

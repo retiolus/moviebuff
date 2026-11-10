@@ -26,6 +26,8 @@ from django.utils import timezone
 
 from movies.models import Watched, Watchlist
 
+from .viewing_dates import OLDEST_FIRST, Precision
+
 DIARY_COLUMNS = (
     "Date",
     "Name",
@@ -59,7 +61,7 @@ FORMULA_STARTS = ("=", "+", "@", "\t", "\r")
 def letterboxd_files(user) -> dict[str, str]:
     """Return the five files, by their path in the archive."""
     viewings = list(
-        Watched.objects.filter(user=user).select_related("movie").order_by("watched_date", "pk")
+        Watched.objects.filter(user=user).select_related("movie").order_by(*OLDEST_FIRST)
     )
     diary, reviews, watched, ratings = [], [], {}, {}
     seen: set[int] = set()
@@ -69,7 +71,9 @@ def letterboxd_files(user) -> dict[str, str]:
         seen.add(movie.pk)
         name, year = _safe(movie.title), _year(movie)
         logged = _day(viewing.created_at or viewing.watched_date)
-        day = _day(viewing.watched_date)
+        # Letterboxd keeps a day or nothing: a month or a year written as a day
+        # would be a date this member never gave, so it goes over as undated.
+        day = _day(viewing.watched_date) if viewing.watched_precision == Precision.DAY else ""
         rating = _grade(viewing.rating)
         diary.append(
             {
@@ -83,7 +87,7 @@ def letterboxd_files(user) -> dict[str, str]:
                 "Watched Date": day,
             }
         )
-        watched.setdefault(movie.pk, {"Date": day, "Name": name, "Year": year})
+        watched.setdefault(movie.pk, {"Date": day or logged, "Name": name, "Year": year})
         if rating:
             ratings[movie.pk] = {"Date": logged, "Name": name, "Year": year, "Rating": rating}
         if viewing.review.strip():

@@ -1,0 +1,106 @@
+"""A series logged without a day: its episodes carry the same rough date, and nothing is news."""
+
+import datetime
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from moviebuff.viewing_dates import Precision
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.selectors import logged_watch, marked_watched_on, subject_history, watched_shows
+from tv.services import set_watched
+
+
+class MarkingASeasonRoughlyTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.client.force_login(self.user)
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
+        self.episodes = [
+            TvEpisode.objects.create(season=self.season, episode_number=number) for number in (1, 2)
+        ]
+
+    def mark(self, **data):
+        self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.id]),
+            {"episode": [episode.id for episode in self.episodes], **data},
+        )
+        return logged_watch(self.season, self.user)
+
+    def ticks(self):
+        return TvWatch.objects.filter(user=self.user, episode__isnull=False)
+
+    def test_a_season_watched_in_a_year_dates_its_episodes_the_same_way(self):
+        viewing = self.mark(watched_date="2015")
+
+        self.assertEqual(viewing.watched_precision, Precision.YEAR)
+        self.assertEqual(timezone.localdate(viewing.watched_date), datetime.date(2015, 1, 1))
+        self.assertEqual(
+            set(self.ticks().values_list("watched_precision", flat=True)), {Precision.YEAR}
+        )
+
+    def test_a_season_nobody_dated_leaves_its_episodes_undated(self):
+        viewing = self.mark(watched_date="")
+
+        self.assertIsNone(viewing.watched_date)
+        self.assertFalse(self.ticks().filter(watched_date__isnull=False).exists())
+
+    def test_marking_a_season_in_the_past_publishes_a_record_not_news(self):
+        viewing = self.mark(watched_date="2015")
+
+        self.assertTrue(viewing.activity.backfilled)
+        self.assertIn("in 2015.", viewing.activity.payload["object"]["content"])
+
+    def test_forgetting_the_date_of_a_season_takes_its_episodes_along(self):
+        viewing = self.mark(watched_date="2020-05-05")
+
+        self.client.post(reverse("tv_edit_watch", args=[viewing.id]), {"watched_date": ""})
+
+        self.assertFalse(self.ticks().filter(watched_date__isnull=False).exists())
+        self.assertEqual(
+            set(self.ticks().values_list("watched_precision", flat=True)), {Precision.UNKNOWN}
+        )
+
+    def test_the_pages_draw_an_undated_season(self):
+        self.mark(watched_date="")
+
+        for page in (self.season, self.episodes[0], self.show):
+            with self.subTest(page=page):
+                response = self.client.get(page.get_absolute_url())
+                self.assertEqual(response.status_code, 200)
+        self.assertTrue(subject_history(self.show, self.user))
+
+
+class DatingASeriesTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alice", password="pwd")
+        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
+        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+
+    def test_a_series_watched_on_no_known_day_is_undated_on_the_shelf(self):
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=[self.episode],
+            watched_precision=Precision.UNKNOWN,
+        )
+
+        self.assertEqual(watched_shows(self.user), [(self.show, None)])
+
+    def test_a_year_speaks_for_what_had_aired_by_its_end(self):
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=[self.episode],
+            watched_date=timezone.make_aware(datetime.datetime(2015, 1, 1)),
+            watched_precision=Precision.YEAR,
+        )
+
+        self.assertEqual(
+            timezone.localdate(marked_watched_on(self.user, self.season)),
+            datetime.date(2015, 12, 31),
+        )

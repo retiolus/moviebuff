@@ -15,6 +15,7 @@ gets.
 
 from __future__ import annotations
 
+import calendar
 import re
 from datetime import UTC, datetime, time
 from functools import wraps
@@ -25,6 +26,8 @@ from django.urls import reverse
 from django.utils.dateparse import parse_date
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
+
+from moviebuff.viewing_dates import Precision
 
 from .audience import shown_as
 from .services.movies import (
@@ -76,6 +79,10 @@ LIST = "list"
 # matched against the first line alone: that is where we put them, and a review
 # is free to contain the same words without meaning them.
 _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
+# A viewing dated to a month or a year still carries a day in ``startTime`` — the
+# first of either — and says how rough it is in its sentence alone: "… in March
+# 2015." or "… in 2015." See :func:`moviebuff.viewing_dates.on_the_wire`.
+_ROUGH_DATE = re.compile(rf"</a> in (?:({'|'.join(calendar.month_name[1:])}) )?\d{{4}}\.")
 
 
 def _first_line(content) -> str:
@@ -164,6 +171,14 @@ def note_watched_date(obj: dict):
         return parse_date(match.group(1)) if match else None
     except ValueError:
         return None
+
+
+def note_watched_precision(obj: dict) -> str:
+    """Return how precise the day :func:`note_watched_date` read is."""
+    match = _ROUGH_DATE.search(_first_line(obj.get("content")))
+    if match is None:
+        return Precision.DAY
+    return Precision.MONTH if match.group(1) else Precision.YEAR
 
 
 def note_moment(obj: dict):
@@ -596,6 +611,7 @@ def build_card(
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
+        "watched_precision": note_watched_precision(obj),
         "content_html": content_html,
         "warning": content_warning(obj),
         **note_addresses(obj, local_url),
@@ -723,6 +739,7 @@ def _tv_card(
         "rating": rating,
         "review": review,
         "watched_date": watched_date,
+        "watched_precision": note_watched_precision(obj),
         "content_html": content_html,
         "warning": content_warning(obj),
         **note_addresses(obj, local_url),

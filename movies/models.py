@@ -16,6 +16,7 @@ from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.facts import language_name
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
+from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
 from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
 
 from .utils import tmdb_poster_url
@@ -266,7 +267,9 @@ class Watched(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
-    watched_date = models.DateTimeField()
+    # Null when the member does not remember; see :mod:`moviebuff.viewing_dates`.
+    watched_date = models.DateTimeField(null=True, blank=True)
+    watched_precision = precision_field()
     rating = models.FloatField(
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)], null=True, blank=True
     )
@@ -311,7 +314,7 @@ class Watched(models.Model):
 
     class Meta:
         # Two viewings can share a day, so the id breaks the tie.
-        ordering = ["-watched_date", "-pk"]
+        ordering = NEWEST_FIRST
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "source", "source_ref"],
@@ -319,6 +322,7 @@ class Watched(models.Model):
                 name="uniq_watched_source_ref",
             ),
             known_visibility("watched"),
+            dated_as_precise("watched"),
         ]
 
     def __str__(self):

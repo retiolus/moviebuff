@@ -28,6 +28,7 @@ from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 # came from. Where the pairing of an *id* came from is a different question with
 # a different set of answers, and the two must not be spelled alike here.
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
+from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
 from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
 from movies.utils import tmdb_poster_url
 
@@ -680,7 +681,9 @@ class TvWatch(SubjectMixin, models.Model):
         on_delete=models.CASCADE,
         related_name="watches",
     )
-    watched_date = models.DateTimeField()
+    # Null when the member does not remember; see :mod:`moviebuff.viewing_dates`.
+    watched_date = models.DateTimeField(null=True, blank=True)
+    watched_precision = precision_field()
     rating = models.FloatField(
         null=True,
         blank=True,
@@ -746,9 +749,10 @@ class TvWatch(SubjectMixin, models.Model):
     all_viewings = ShelfQuerySet.as_manager()
 
     class Meta:
-        ordering = ["-watched_date", "-pk"]
+        ordering = NEWEST_FIRST
         constraints = [
             known_visibility("tv_watch"),
+            dated_as_precise("tv_watch"),
             models.CheckConstraint(condition=_exactly_one_subject(), name="tv_watch_one_subject"),
             models.CheckConstraint(condition=_rating_range(), name="tv_watch_rating_range"),
             models.UniqueConstraint(
@@ -762,7 +766,7 @@ class TvWatch(SubjectMixin, models.Model):
         ]
 
     def __str__(self):  # pragma: no cover - trivial
-        return f"{self.user_id}:{self.level}@{self.watched_date:%Y-%m-%d}"
+        return f"{self.user_id}:{self.level}@{self.watched_date or '?'}"
 
     def clean(self):
         self._validate_subject()

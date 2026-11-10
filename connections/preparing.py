@@ -14,6 +14,7 @@ from django.db.models import Count
 
 from connectors.plugin_payload import EPISODE_ITEM, MARK_PLAYED, SCROBBLE, Watch
 from moviebuff import catalogue_search
+from moviebuff.viewing_dates import NEWEST_FIRST
 from tv.models import TvWatch
 from tv.numbering import episode_at, episode_on_tmdb
 from tv.services import TmdbUnreachable, ensure_season, ensure_show
@@ -119,7 +120,7 @@ def open_what_a_suggestion_reads(connection, show, watch) -> None:
             user=connection.user, episode__season__show=show, episode__season__season_number__gt=0
         )
         .select_related("episode__season")
-        .order_by("-watched_date", "-pk")
+        .order_by(*NEWEST_FIRST)
         .first()
     )
     if last is not None:
