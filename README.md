@@ -66,6 +66,11 @@ ordinary post — it travels, and it stays yours.
   in particular says so rather than flying under your flag. Those dates are the
   one thing here nothing else ever refetches, so a nightly pass on `celery beat`
   keeps them true — see `docs/deployment.md` §8.
+- **Where to watch.** A film's or a series' page shows, as logos, the
+  services that carry it in the reader's country — the one they picked in
+  Settings, or the one their language implies — by subscription or for free,
+  never to rent or buy. Each logo opens TMDB's watch page for that country,
+  which links into the service; the list is TMDB's, from JustWatch, and says so.
 - **Lists of films and series.** A list holds whole films and whole series —
   never a season or an episode — in the order its editors choose, each with an
   optional note saying why it is there, and is read with the controls a shelf
@@ -182,7 +187,8 @@ ordinary post — it travels, and it stays yours.
   you watch it. One install for the server, then each member binds their own
   account with a short code. Afterwards, film, series, season and episode pages
   offer that member — and nobody else — a link that opens the title on their own
-  server; the looking-up happens there, in their own session, so this server is
+  server, first under "Where to watch" on a film or a series; the looking-up
+  happens there, in their own session, so this server is
   never told what their library holds.
 - **Scores from elsewhere.** Rotten Tomatoes, IMDb, Metacritic, Trakt and TMDB
   sit beside the members' own average, fetched from account-free endpoints, out

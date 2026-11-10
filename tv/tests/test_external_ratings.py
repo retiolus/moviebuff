@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from moviebuff.ratings import make_badge, tv_cache_key
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
-from tv.services import show_more_at, tv_rating_strip, warm_tv_ratings
+from tv.services import show_external_ids, show_more_at, tv_rating_strip, warm_tv_ratings
 
 
 class ShowMoreAtTests(TestCase):
@@ -18,7 +18,7 @@ class ShowMoreAtTests(TestCase):
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         TvExternalId.objects.create(show=show, provider="imdb", value="tt0903747")
         TvExternalId.objects.create(show=show, provider="tvdb", value="81189")
-        links = show_more_at(show)
+        links = show_more_at(show, show_external_ids(show))
         self.assertEqual([link["source"] for link in links], ["tmdb", "imdb", "tvdb"])
         self.assertEqual(links[0]["url"], "https://www.themoviedb.org/tv/1396")
         self.assertEqual(links[1]["url"], "https://www.imdb.com/title/tt0903747/")
@@ -26,7 +26,9 @@ class ShowMoreAtTests(TestCase):
 
     def test_a_show_with_no_outside_ids_still_links_to_tmdb(self):
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.assertEqual([link["source"] for link in show_more_at(show)], ["tmdb"])
+        self.assertEqual(
+            [link["source"] for link in show_more_at(show, show_external_ids(show))], ["tmdb"]
+        )
 
 
 class TvRatingStripTests(TestCase):

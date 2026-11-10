@@ -51,6 +51,7 @@ from moviebuff.shelf_rows import (
 )
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
+from moviebuff.where_to_watch import where_to_watch
 from movies.releases import tmdb_providers
 
 from .models import (
@@ -1782,16 +1783,32 @@ def tv_rating_strip(subject, level):
     return {"rating_badges": badges, "ratings_warm": False}
 
 
-def show_more_at(show, viewer=None):
+def show_external_ids(show):
+    """The catalogue numbers a show is filed under, as provider to value."""
+    return {e.provider: e.value for e in show.external_ids.all()}
+
+
+def show_more_at(show, ids):
     """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known.
 
-    The reader's own media server joins the row when they have one, drawn from
-    their connection and nobody else's — see :func:`connections.browse.open_at`.
+    ``ids`` is :func:`show_external_ids`, read once by the page for this row and
+    the one above it.
     """
-    ids = {e.provider: e.value for e in show.external_ids.all()}
-    links = show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
-    own = browse.open_at(viewer, browse.SHOW, title=show.title, ids=_show_numbers(show, ids))
-    return [*links, *([own] if own else [])]
+    return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
+
+
+def show_where_to_watch(show, ids, viewer=None):
+    """Where the reader can watch a series: their own media server first, then TMDB's list.
+
+    Only the show's page draws this. A season is watched where its show is, and
+    its page keeps the reader's server in 'More at'.
+    """
+    return where_to_watch(
+        show.watch_providers,
+        tmdb_page=tmdb_show_url(show.tmdb_id),
+        viewer=viewer,
+        own=browse.open_at(viewer, browse.SHOW, title=show.title, ids=_show_numbers(show, ids)),
+    )
 
 
 def season_more_at(season, viewer=None):
@@ -1841,7 +1858,7 @@ def _show_numbers(show, ids=None):
     three this catalogue keeps. Which one answers is the far side's business.
     """
     if ids is None:
-        ids = {e.provider: e.value for e in show.external_ids.all()}
+        ids = show_external_ids(show)
     return {"tmdb": show.tmdb_id, "imdb": ids.get("imdb"), "tvdb": ids.get("tvdb")}
 
 
