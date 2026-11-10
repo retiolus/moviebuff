@@ -1,0 +1,15 @@
+[Unit]
+Description=MovieBuff worker: federation in and out, mail, exports
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=moviebuff
+WorkingDirectory=/home/moviebuff/moviebuff
+ExecStart=/home/moviebuff/moviebuff/venv/bin/celery -A moviebuff worker -l info
+Restart=on-failure
+# A stop lets the task under way finish, for a minute at most.
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target
