@@ -28,7 +28,7 @@ from users.services_restrictions import (
     restrict,
     stay,
 )
-from users.test_two_factor import two_factor_on
+from users.tests.test_two_factor import two_factor_on
 
 BOB = "https://peer.example/users/bob"
 AS2_JSON = "application/activity+json"

@@ -50,7 +50,7 @@ class MemberFixture(TestCase):
         restrict(self.user, restriction=restriction, ends_at=ends_at)
 
 
-@override_settings(ROOT_URLCONF="users.test_member_restrictions")
+@override_settings(ROOT_URLCONF="users.tests.test_member_restrictions")
 class WriteGuardTests(MemberFixture):
     def refused(self, response):
         return [m.message for m in get_messages(response.wsgi_request)]

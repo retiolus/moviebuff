@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from moderation.models import Capability, ModerationAction
 from users.models import WrongAppCode
-from users.test_two_factor import two_factor_on
+from users.tests.test_two_factor import two_factor_on
 from users.two_factor import has_two_factor
 
 from .harness import a_member, a_role, staff
