@@ -13,14 +13,10 @@ def rendered(minutes, language="en"):
 
 
 class RuntimeTests(SimpleTestCase):
-    def test_a_length_is_read_as_hours_and_minutes(self):
-        self.assertEqual(rendered(166), "2h 46m")
-
-    def test_a_round_number_of_hours_does_not_end_on_a_zero(self):
-        self.assertEqual(rendered(120), "2h")
-
-    def test_a_short_film_is_only_minutes(self):
-        self.assertEqual(rendered(42), "42m")
+    def test_a_length_is_read_as_hours_and_minutes_leaving_out_a_zero(self):
+        for minutes, shown in ((166, "2h 46m"), (120, "2h"), (42, "42m")):
+            with self.subTest(minutes=minutes):
+                self.assertEqual(rendered(minutes), shown)
 
     def test_a_length_nobody_knows_is_written_as_nothing(self):
         self.assertEqual(rendered(None), "")

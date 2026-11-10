@@ -97,19 +97,16 @@ class ProgressActionTests(TestCase):
         # Counted, not declared: nothing was published, and the next tick may move it.
         self.assertTrue(row.derived)
 
-    def test_an_unknown_state_is_refused(self):
-        self.client.post(
-            reverse("tv_set_progress", args=["show", self.show.id]), {"state": "bogus"}
-        )
-        self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
-
-    def test_the_watchlist_word_is_refused_as_a_progress_state(self):
-        # It was a state of the single shelf column; it is an intention now, and
-        # the fact axis must not take it back in through its own form.
-        self.client.post(
-            reverse("tv_set_progress", args=["show", self.show.id]), {"state": "watchlist"}
-        )
-        self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
+    def test_an_unknown_state_and_the_watchlist_word_are_refused(self):
+        # The watchlist was a state of the single shelf column; it is an
+        # intention now, and the fact axis must not take it back in through its
+        # own form.
+        for state in ("bogus", "watchlist"):
+            with self.subTest(state=state):
+                self.client.post(
+                    reverse("tv_set_progress", args=["show", self.show.id]), {"state": state}
+                )
+                self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
     def test_a_progress_action_requires_a_login(self):
         self.client.logout()

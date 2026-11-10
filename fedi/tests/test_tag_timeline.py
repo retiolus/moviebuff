@@ -111,15 +111,12 @@ class TagTimelineTests(TestCase):
 
         self.assertContains(self.page(), self.card(note_id))
 
-    def test_a_post_filed_under_another_word_is_not(self):
-        note_id = self.write("TV")
+    def test_another_word_even_one_starting_the_same_is_not_the_word(self):
+        for word in ("TV", "Movies"):
+            with self.subTest(word=word):
+                note_id = self.write(word)
 
-        self.assertNotContains(self.page(), self.card(note_id))
-
-    def test_a_longer_word_starting_the_same_is_not_the_word(self):
-        note_id = self.write("Movies")
-
-        self.assertNotContains(self.page(), self.card(note_id))
+                self.assertNotContains(self.page(), self.card(note_id))
 
     def test_a_post_for_followers_only_stays_off_it(self):
         note_id = self.write("Movie", visibility="followers")
