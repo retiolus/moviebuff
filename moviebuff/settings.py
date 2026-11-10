@@ -217,6 +217,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "moviebuff.context_processors.navigation",
+                "moviebuff.context_processors.version",
                 "moderation.context_processors.moderation",
                 "connections.context_processors.to_sort",
                 "moviebuff.context_processors.csp_nonce",
@@ -445,7 +446,6 @@ OTP_TOTP_ISSUER = parsed_domain.hostname
 # Default User-Agent for ActivityPub outbound requests
 # Use a simple, consistent product token by default.
 ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
-MOVIEBUFF_VERSION = env("MOVIEBUFF_VERSION", default="0.1.0")
 # NodeInfo facts that describe this instance rather than the software itself.
 # (The software identity — name, repository, homepage — lives in fedi/views.py:
 # it is the same for every deployment and peers match on it.)

@@ -10,6 +10,8 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.templatetags.static import static
 
+from moviebuff.version import running_version
+
 
 @dataclass(frozen=True)
 class Icon:
@@ -90,10 +92,11 @@ def asset_version() -> str:
     if _version_cache is not None and not settings.DEBUG:
         return _version_cache
     digest = hashlib.sha256()
-    digest.update(str(settings.MOVIEBUFF_VERSION).encode())
+    release = str(running_version())
+    digest.update(release.encode())
     for path in PRECACHED_STATIC:
         digest.update(f"{path}={_fingerprint(path)}\n".encode())
-    version = f"{settings.MOVIEBUFF_VERSION}-{digest.hexdigest()[:12]}"
+    version = f"{release}-{digest.hexdigest()[:12]}"
     _version_cache = version
     return version
 

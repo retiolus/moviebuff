@@ -31,6 +31,7 @@ from django.utils import timezone
 from fedi.models import FediDelivery, FediFarewell, FediInboxActivity, FediRemoteState, FediServer
 from fedi.services.farewell import stranded
 from moviebuff.task_runs import last_run
+from moviebuff.version import running_version
 
 logger = logging.getLogger(__name__)
 
@@ -322,7 +323,7 @@ def versions() -> dict:
         cursor.execute("SHOW server_version")
         database = cursor.fetchone()[0]
     return {
-        "moviebuff": settings.MOVIEBUFF_VERSION,
+        "moviebuff": running_version(),
         "django": django.get_version(),
         "python": platform.python_version(),
         "postgresql": database,

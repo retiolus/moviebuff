@@ -85,6 +85,7 @@ from moviebuff.shelves import (
     shelf_view,
 )
 from moviebuff.throttle import client_address, within_budget
+from moviebuff.version import REPOSITORY, running_version
 from moviebuff.visibility import (
     FOR_A_FOLLOWER,
     follows_from_afar,
@@ -1095,8 +1096,8 @@ NODEINFO_SCHEMA = "http://nodeinfo.diaspora.software/ns/schema/"
 # software.name to ^[a-z0-9-]+$, and peers match on it to spot a sibling server,
 # so this string is a constant rather than a deployment setting.
 NODEINFO_SOFTWARE_NAME = "moviebuff"
-NODEINFO_REPOSITORY = "https://codeberg.org/retiolus/moviebuff"
-NODEINFO_HOMEPAGE = "https://codeberg.org/retiolus/moviebuff"
+NODEINFO_REPOSITORY = REPOSITORY
+NODEINFO_HOMEPAGE = REPOSITORY
 
 
 def nodeinfo_public(view):
@@ -1132,7 +1133,7 @@ def _nodeinfo_document(version):
     now = timezone.now()
     software = {
         "name": NODEINFO_SOFTWARE_NAME,
-        "version": settings.MOVIEBUFF_VERSION,
+        "version": str(running_version()),
     }
     if version == "2.1":
         # 2.0 pins additionalProperties to false; these two arrived with 2.1.

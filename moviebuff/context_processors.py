@@ -1,6 +1,7 @@
 from django.utils.functional import SimpleLazyObject
 
 from .navigation import items_for
+from .version import REPOSITORY, running_version
 
 
 def navigation(request):
@@ -21,3 +22,8 @@ def csp_nonce(request):
     framework's policy changes settings and not templates.
     """
     return {"csp_nonce": getattr(request, "csp_nonce", "")}
+
+
+def version(request):
+    """Say which code serves the page, and where it can be read, at the foot of every page."""
+    return {"MOVIEBUFF_VERSION": running_version(), "MOVIEBUFF_SOURCE": REPOSITORY}

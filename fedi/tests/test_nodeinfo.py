@@ -10,6 +10,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from fedi.tests.fakes import ServedBody, resolving_publicly
 from fedi.utils import advertises_moviebuff, nodeinfo_of_host
 from fedi.views import nodeinfo_2_0, nodeinfo_2_1, nodeinfo_wellknown
+from moviebuff.version import Version
 
 # The NodeInfo schema constrains software.name to this pattern.
 SOFTWARE_NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")
@@ -26,9 +27,8 @@ REQUIRED_KEYS = {
 }
 
 
-@override_settings(
-    ACTIVITYPUB_ENABLED=True, ROOT_URLCONF="moviebuff.urls", MOVIEBUFF_VERSION="1.0.0"
-)
+@override_settings(ACTIVITYPUB_ENABLED=True, ROOT_URLCONF="moviebuff.urls")
+@patch("fedi.views.running_version", lambda: Version(release="1.0.0", commits=2, commit="4802b251"))
 class NodeInfoTests(TestCase):
     def test_wellknown(self):
         rf = RequestFactory()
@@ -54,7 +54,7 @@ class NodeInfoTests(TestCase):
         self.assertEqual(response.status_code, 200)
         data = json.loads(response.content)
         self.assertEqual(data["software"]["name"], "moviebuff")
-        self.assertEqual(data["software"]["version"], "1.0.0")
+        self.assertEqual(data["software"]["version"], "1.0.0+2.4802b251")
         self.assertEqual(data["protocols"], ["activitypub", "neodb"])
         self.assertEqual(data["usage"]["users"]["total"], 1)
 
