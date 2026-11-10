@@ -1,4 +1,4 @@
-{% load i18n tv_tags %}
+{% load i18n tv_tags viewing_dates %}
 {% comment %}One review of a subject, whoever wrote it. Takes `review`, as
 `tv.views._review_row` shapes it.
 
@@ -45,11 +45,11 @@ band on it they already know. The film page carries the same row — see
       {% if review.permalink %}
         {% translate "Open on this server" as open_here %}
         <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
-          <time datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+          {% viewing_time review.watched_date review.watched_precision %}
           <span class="visually-hidden">{{ open_here }}</span>
         </a>
       {% else %}
-        <time class="text-secondary" datetime="{{ review.watched_date|date:'c' }}">{{ review.watched_date|date:"DATE_FORMAT" }}</time>
+        {% viewing_time review.watched_date review.watched_precision "text-secondary" %}
       {% endif %}
       {% if review.source %}<span class="quiet-badge">{{ review.source }}</span>{% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}

@@ -8,6 +8,7 @@ from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
+from moviebuff.viewing_dates import NEWEST_FIRST, recency
 from moviebuff.visibility import readable
 
 from .models import (
@@ -59,7 +60,7 @@ def _latest_entry_per(field, **filters):
     """Return a subquery picking each group's most recent viewing."""
     return Subquery(
         Watched.objects.filter(**filters, **{field: OuterRef(field)})
-        .order_by("-watched_date", "-pk")
+        .order_by(*NEWEST_FIRST)
         .values("pk")[:1]
     )
 
@@ -210,15 +211,14 @@ def movie_history(movie, user):
             "state": "watched",
             "id": entry.id,
             "when": entry.watched_date,
+            "precision": entry.watched_precision,
             "rating": entry.rating,
             "review": entry.review,
             "note_url": entry.ap_object_id,
             "removed": entry.removed_at,
             "asks": asks_before_retracting(entry),
         }
-        for entry in Watched.all_viewings.filter(movie=movie, user=user).order_by(
-            "-watched_date", "-pk"
-        )
+        for entry in Watched.all_viewings.filter(movie=movie, user=user).order_by(*NEWEST_FIRST)
     ]
     rows += [
         {
@@ -236,7 +236,7 @@ def movie_history(movie, user):
     ]
     # Two things can land on the same day; the kind settles it, so the order is
     # the same on every page load rather than whatever the merge happened to do.
-    rows.sort(key=lambda row: (row["when"], row["kind"], row["id"]))
+    rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]))
     return rows
 
 

@@ -22,6 +22,7 @@ from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 from moviebuff.throttle import client_address
+from moviebuff.viewing_dates import written_as
 from moviebuff.visibility import default_for
 
 from .forms import WatchedForm
@@ -262,6 +263,7 @@ def _review_row(entry, strips, own=False):
         "user": entry.user,
         "avatar_url": getattr(profile, "avatar_url", "") or "",
         "watched_date": entry.watched_date,
+        "watched_precision": entry.watched_precision,
         "rating": entry.rating,
         "review": entry.review,
         "own": own,
@@ -457,7 +459,8 @@ def _log_viewing(request, entry):
     if request.method == "POST":
         form = WatchedForm(request.POST, instance=entry)
         if form.is_valid():
-            form.save()
+            with written_as(entry.watched_date, entry.watched_precision, published=entry.activity):
+                form.save()
             messages.success(request, _("Your log has been saved."))
             return redirect("movie_details", movie_id=entry.movie_id)
         messages.error(request, _("Your log could not be saved, please check the form."))

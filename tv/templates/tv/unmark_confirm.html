@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static tv_tags %}
+{% load i18n static tv_tags viewing_dates %}
 
 {% block page_title %}{% blocktranslate with label=subject_label %}Remove {{ label }} from watched{% endblocktranslate %}{% endblock %}
 
@@ -38,7 +38,7 @@ because a form is the one control that asks a question with scripting off.
           {% for viewing in viewings %}
             <li class="{% if not forloop.last %}mb-3 pb-3 border-bottom{% endif %}">
               <p class="mb-1 d-flex align-items-center gap-2 flex-wrap">
-                <time class="text-secondary" datetime="{{ viewing.watched_date|date:'c' }}">{{ viewing.watched_date|date:"DATE_FORMAT" }}</time>
+                {% viewing_time viewing.watched_date viewing.watched_precision "text-secondary" %}
                 {% if viewing.rating is not None %}{% stars viewing.rating %}{% endif %}
               </p>
               {% if viewing.review %}<p class="mb-0 text-secondary">{{ viewing.review }}</p>{% endif %}

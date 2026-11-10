@@ -23,6 +23,7 @@ from connectors.plugin_payload import (
     read,
 )
 from fedi.services.tv import episode_code
+from moviebuff.viewing_dates import NEWEST_FIRST
 from movies.utils import tmdb_poster_url
 from tv.models import (
     PROVIDER_IMDB,
@@ -379,7 +380,7 @@ def _place_after_last_viewing(user, show, place) -> int | None:
         TvWatch.objects.filter(
             user=user, episode__season__show=show, episode__season__season_number__gt=0
         )
-        .order_by("-watched_date", "-pk")
+        .order_by(*NEWEST_FIRST)
         .first()
     )
     return place[last.episode_id] + 1 if last is not None and last.episode_id in place else None

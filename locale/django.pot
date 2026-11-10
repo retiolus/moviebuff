@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 15:41+0100\n"
+"POT-Creation-Date: 2026-11-10 16:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7849,6 +7849,20 @@ msgstr ""
 msgid "Install the app"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/kind_choice.html
+msgid "Movies or series"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/kind_choice.html
+msgctxt "movies and series"
+msgid "All"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/kind_choice.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: users/templates/users/settings.html
 msgid "Language"
@@ -8059,6 +8073,14 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/viewing_date_fields.html
+msgid "Pick a day"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/viewing_time.html
+msgid "date unknown"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html movies/views.py
@@ -8275,6 +8297,11 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
 msgid "watched %(day)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "watched in %(day)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_list.html
@@ -8612,20 +8639,6 @@ msgstr ""
 msgid "Filter by kind"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/components/kind_choice.html
-msgid "Movies or series"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/kind_choice.html
-msgctxt "movies and series"
-msgid "All"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/kind_choice.html
-#: moviebuff/templates/moviebuff/search_results.html
-msgid "Movies"
-msgstr ""
-
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Look for every account instead"
 msgstr ""
@@ -8679,6 +8692,42 @@ msgctxt "the date an old post carries, this year"
 msgid "M j"
 msgstr ""
 
+#: moviebuff/viewing_dates.py
+msgid "On a day"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "In a month"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "In a year"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "I don't remember"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "Write it like 12 March 2015, March 2015 or 2015, or leave it empty."
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "That year is out of range."
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "That month has no such day."
+msgstr ""
+
+#: moviebuff/viewing_dates.py movies/templates/movies/movie_details.html
+msgid "Watched on"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "A date, “March 2015”, “2015”, or nothing if you don't remember."
+msgstr ""
+
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr ""
@@ -8687,10 +8736,6 @@ msgstr ""
 msgid ""
 "Only me keeps it on your own pages and sends it to no other server. Changing "
 "it later takes the post down and publishes it again."
-msgstr ""
-
-#: movies/forms.py movies/templates/movies/movie_details.html tv/forms.py
-msgid "Watched on"
 msgstr ""
 
 #: movies/forms.py tv/forms.py users/templates/users/home.html
@@ -8827,6 +8872,12 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 msgid "Last watched"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/episode_row.html
+msgctxt "one viewing"
+msgid "Watched"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
@@ -9245,6 +9296,11 @@ msgstr ""
 #: tv/templates/tv/components/episode_row.html
 #, python-format
 msgid "Watched %(date)s"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Watched in %(date)s"
 msgstr ""
 
 #: tv/templates/tv/components/episode_row.html

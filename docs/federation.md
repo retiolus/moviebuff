@@ -61,6 +61,11 @@ it an entry is the extension beside it.
 }
 ```
 
+- **`startTime`** — when the viewing happened, as precisely as the member
+  remembers it. A day is sent as itself. A month or a year is sent as its first
+  day, and the sentence in `content` says which it is: "… in March 2015." or
+  "… in 2015.", where a day reads "… on 2015-03-12.". A viewing nobody dated
+  carries no `startTime` at all and its sentence names no date.
 - **`movie`** — `tmdb_id` and `imdb_id`, both optional, sent whenever known. Our
   own spelling, read by MovieBuff peers.
 - **`rating`** — `0.5` to `5.0` in half points, sent as a number. **`review`** —

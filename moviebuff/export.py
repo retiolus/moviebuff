@@ -47,6 +47,7 @@ from tv.models import TvProgress, TvWatch, TvWatchlist, TvWatchSession
 from users.models import EXPORT_KEPT_FOR, UserProfile
 
 from .export_letterboxd import letterboxd_files
+from .viewing_dates import OLDEST_FIRST
 
 PROFILE_FIELDS = ("display_name", "summary", "website", "gravatar_slug", "avatar_url")
 SETTINGS_FIELDS = (
@@ -177,6 +178,7 @@ def films(user) -> dict:
             {
                 "film": _movie(row.movie),
                 "watched_date": row.watched_date,
+                "watched_precision": row.watched_precision,
                 "rating": row.rating,
                 "review": row.review,
                 "visibility": row.visibility,
@@ -185,7 +187,7 @@ def films(user) -> dict:
                 "logged_at": row.created_at,
                 "removed_at": row.removed_at,
             }
-            for row in viewings.order_by("watched_date", "pk")
+            for row in viewings.order_by(*OLDEST_FIRST)
         ],
         "watchlist": [
             {
@@ -214,6 +216,7 @@ def series(user) -> dict:
             {
                 **_subject(row),
                 "watched_date": row.watched_date,
+                "watched_precision": row.watched_precision,
                 "rating": row.rating,
                 "review": row.review,
                 "spoiler": row.spoiler,
@@ -223,7 +226,7 @@ def series(user) -> dict:
                 "logged_at": row.created_at,
                 "removed_at": row.removed_at,
             }
-            for row in viewings.order_by("watched_date", "pk")
+            for row in viewings.order_by(*OLDEST_FIRST)
         ],
         "watchlist": [
             {
