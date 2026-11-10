@@ -41,6 +41,13 @@ TVSEASON_TYPE = "TVSeason"
 TVEPISODE_TYPE = "TVEpisode"
 CATALOGUE_TYPES = frozenset({MOVIE_TYPE, TVSHOW_TYPE, TVSEASON_TYPE, TVEPISODE_TYPE})
 
+# The shelf a catalogue files a work's document under, in NeoDB's own words. It
+# takes a document without one for something other than a catalogue's item, a
+# BookWyrm book say, and refuses it: the work is then nothing it can file an
+# entry against.
+MOVIE_CATEGORY = "movie"
+TV_CATEGORY = "tv"
+
 # What language the titles this server holds are in. The catalogue is asked
 # without a language, which is to say in English, so that is what a peer is told
 # rather than left to guess.

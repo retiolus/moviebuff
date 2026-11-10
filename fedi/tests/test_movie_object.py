@@ -50,6 +50,10 @@ class MovieApObjectTests(TestCase):
         self.assertEqual(obj["url"], expected)
         self.assertEqual(obj["type"], "Movie")
 
+    def test_the_object_says_it_is_a_film_in_a_catalogues_own_words(self):
+        # NeoDB refuses a document without ``category`` as no catalogue item at all.
+        self.assertEqual(movie_ap_object(self.movie)["category"], "movie")
+
     def test_the_object_carries_the_identifiers_a_peer_matches_on(self):
         obj = movie_ap_object(self.movie)
 
