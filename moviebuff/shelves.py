@@ -84,11 +84,20 @@ ACTIVITY = "activity"
 
 
 def shelf_view(request, shelf):
-    """Return which shelf is being read and which of its two views is asked for."""
+    """Return which shelf is being read and which of its two views is asked for.
+
+    The tab goes with it whichever view is read, because it is what the switch
+    between the two links back to — the activity view needs it to offer the
+    way back to the posters as much as the posters need it to offer the way on.
+    """
     asked = request.GET.get("view", "")
     # Only a profile shelf was built from entries; a list has no activity to show.
     activity = asked == ACTIVITY and shelf in PROFILE_SHELVES
-    return {"shelf": shelf, "view": ACTIVITY if activity else POSTERS}
+    return {
+        "shelf": shelf,
+        "view": ACTIVITY if activity else POSTERS,
+        "tab": shelf if shelf in PROFILE_SHELVES else "",
+    }
 
 
 def _by_name(card):
@@ -197,8 +206,6 @@ def arrangement(request, shelf):
         "descending": descending,
         "flipped": ASCENDING if descending else DESCENDING,
         "options": sort_options(shelf, signed_in=signed_in),
-        # The profile tab the controls send back to, when the shelf is one.
-        "tab": shelf if shelf in PROFILE_SHELVES else "",
         "decade": _asked_decade(request),
         "genre": request.GET.get("genre", "").strip(),
     }

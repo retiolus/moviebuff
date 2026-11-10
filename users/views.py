@@ -547,8 +547,8 @@ def user_profile(request, username):
     # them out of search engines, and a profile is open to them.
     drawn = ()
 
-    if tab in SHELF_TABS and shelf_view(request, tab)["view"] == ACTIVITY:
-        shelf = shelf_view(request, tab)
+    if tab in SHELF_TABS and (view := shelf_view(request, tab))["view"] == ACTIVITY:
+        shelf = view
         fragment = "moviebuff/partials/activity_feed.html"
         page_obj, next_page_url, activities = _activity_page(
             request, actor, visible=visible, shelf=tab

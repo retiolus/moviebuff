@@ -320,4 +320,5 @@ class PeerShelfViewTests(TestCase):
 
         self.assertNotIn(f'data-item-key="movie-{self.movie.id}"', body)
         self.assertIn('role="feed"', body)
+        self.assertIn("shelf-bar-views", body)
         self.assertIn('href="?tab=watched"', body)
