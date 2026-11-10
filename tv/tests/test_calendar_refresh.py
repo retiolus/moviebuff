@@ -120,7 +120,9 @@ class RefreshSeasonEpisodesTests(TestCase):
             refresh_show_calendar(self.show, connector=a_connector(), today=TODAY)
 
         self.show.refresh_from_db()
-        self.assertEqual(self.show.watch_providers, {"FR": ["Apple TV+"]})
+        self.assertEqual(
+            self.show.watch_providers, {"FR": [{"name": "Apple TV+", "logo": "", "free": False}]}
+        )
 
     def test_tmdb_being_out_leaves_the_series_alone(self):
         connector = a_connector()
