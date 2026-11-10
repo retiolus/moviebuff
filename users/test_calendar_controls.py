@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watchlist
+from tv.models import TvProgress, TvShow
 from users.models import UserProfile
 
 
@@ -202,3 +203,46 @@ class SaidInMoreThanColourTests(TestCase):
         response = self._page()
 
         self.assertContains(response, "cal-line-today")
+
+
+class CalendarKindTests(TestCase):
+    """Films or series, kept along whichever way the calendar is walked."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="alice", password="pw")
+        self.client.force_login(self.user)
+        soon = timezone.localdate() + datetime.timedelta(days=3)
+        movie = Movie.objects.create(tmdb_id=1, title="Dune", overview="", release_date=soon)
+        Watchlist.objects.create(user=self.user, movie=movie)
+        show = TvShow.objects.create(tmdb_id=9, title="Severance", next_air_date=soon)
+        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHING)
+
+    def _titles(self, **asked):
+        response = self.client.get(
+            reverse("actor", args=["alice"]), {"tab": "calendar", "view": "agenda", **asked}
+        )
+        return [entry["title"] for entry in response.context["calendar"]["entries"]]
+
+    def test_both_kinds_are_drawn_until_one_is_asked_for(self):
+        self.assertEqual(sorted(self._titles()), ["Dune", "Severance"])
+
+    def test_a_kind_leaves_only_that_kind(self):
+        self.assertEqual(self._titles(kind="movie"), ["Dune"])
+        self.assertEqual(self._titles(kind="tv"), ["Severance"])
+
+    def test_a_kind_nobody_minted_is_answered_with_both(self):
+        self.assertEqual(sorted(self._titles(kind="podcast")), ["Dune", "Severance"])
+
+    def test_the_kind_is_offered_and_carried_by_every_link(self):
+        response = self.client.get(
+            reverse("actor", args=["alice"]), {"tab": "calendar", "scope": "watched", "kind": "tv"}
+        )
+
+        how = response.context["calendar"]
+        carried = "&amp;scope=watched&amp;kind=tv"
+
+        self.assertContains(response, 'name="kind"')
+        self.assertContains(response, f'href="?tab=calendar{carried}"')
+        self.assertContains(response, f'href="?tab=calendar&amp;view=agenda{carried}"')
+        for month in (how["previous_month"], how["next_month"]):
+            self.assertContains(response, f'href="?tab=calendar&amp;month={month:%Y-%m}{carried}"')

@@ -59,7 +59,7 @@ ordinary post — it travels, and it stays yours.
   answered by a film that has already left cinemas. The glyph says which of
   those it is, and so whether it is a film or an episode; the colour says which
   shelf it is on. Two checkboxes widen it to your whole watchlist and to what
-  you have already watched.
+  you have already watched, and it can be kept to films or to series.
 - **Dates for where you are.** A film opens in one country months before
   another. Pick a country in Settings and the calendar counts from that one,
   naming the service that carries it there; a date this server holds for nowhere
@@ -69,7 +69,7 @@ ordinary post — it travels, and it stays yours.
 - **Lists of films and series.** A list holds whole films and whole series —
   never a season or an episode — in the order its editors choose, each with an
   optional note saying why it is there, and is read with the controls a shelf
-  is — by decade and genre, by name, release date, length, the TMDB grade, and
+  is — to films or to series, by decade and genre, by name, release date, length, the TMDB grade, and
   the reader's own grade and last viewing. Who may see it is one of the Fediverse's
   four degrees: public, unlisted (anyone with the link or on its owner's page, and
   their followers in their feed; kept off This server and Every server, and its
@@ -157,8 +157,8 @@ ordinary post — it travels, and it stays yours.
   and then comes back to the margin, where each answer names who it answers, and
   is read fifty at a time.
 - **Shelves worth browsing.** Watched and watchlist, ordered and filtered by
-  decade or genre — the same grid for your own account, someone else's, and one
-  on another server.
+  decade or genre, and kept to films or to series when they hold both — the same
+  grid for your own account, someone else's, and one on another server.
 - **Notifications that say what they are about.** Follows, likes, shares,
   replies and mentions — wherever they came from — on a page of their own, each
   carrying the poster and the title of the post it concerns, the words of an

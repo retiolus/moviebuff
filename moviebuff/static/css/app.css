@@ -1381,6 +1381,8 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 /* The two views sit apart from the settings that only apply to one of them. */
 .shelf-bar-views { flex: 0 0 auto; }
+/* Three words that make one choice: wrapping them would break the control in two. */
+.shelf-controls-kinds { flex: 0 0 auto; }
 
 /* How a shelf is read, above the shelf. One row of controls that wraps onto a
    second rather than shrinking past what a thumb can hit, and that never grows

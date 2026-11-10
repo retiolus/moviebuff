@@ -1893,6 +1893,7 @@ msgstr ""
 
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
+#: moviebuff/templates/moviebuff/components/kind_choice.html
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
@@ -8611,6 +8612,16 @@ msgstr ""
 msgid "Filter by kind"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/kind_choice.html
+msgid "Movies or series"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/kind_choice.html
+msgctxt "movies and series"
+msgid "All"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/kind_choice.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
 msgstr ""
