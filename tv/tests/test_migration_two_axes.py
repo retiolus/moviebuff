@@ -16,7 +16,7 @@ with it.
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.recorder import MigrationRecorder
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 from django.utils import timezone
 
 from moviebuff.testing import put_the_schema_back
@@ -25,6 +25,7 @@ BEFORE = ("tv", "0009_tvalias")
 AFTER = ("tv", "0010_tv_watchlist_and_progress")
 
 
+@tag("slow")
 class ShelfSplitMigrationTests(TransactionTestCase):
     # The migration itself is the subject, so this walks the real history rather
     # than starting from the state the runner already migrated to. It leaves the

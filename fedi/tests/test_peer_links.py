@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings, tag
 from django.urls import reverse
 from django.utils import timezone
 
@@ -128,6 +128,7 @@ class ReadOffAnOutboxTests(_Pages):
             **over,
         }
 
+    @tag("slow")
     def test_no_page_draws_a_hostile_address_a_note_or_its_author_carries(self):
         for hostile in HOSTILE:
             with self.subTest(hostile=hostile):

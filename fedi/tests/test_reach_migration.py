@@ -2,7 +2,7 @@
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -10,6 +10,7 @@ BEFORE = [("fedi", "0067_reach_outlives_the_follower")]
 AFTER = [("fedi", "0068_held_what_was_sent")]
 
 
+@tag("slow")
 class HeldWhatWasSentTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)

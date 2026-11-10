@@ -8,7 +8,7 @@ import datetime
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -18,6 +18,7 @@ AFTER = [("lists", "0002_carry_over_movie_lists")]
 LONG_AGO = datetime.datetime(2025, 1, 1, tzinfo=datetime.UTC)
 
 
+@tag("slow")
 class CarryOverTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)

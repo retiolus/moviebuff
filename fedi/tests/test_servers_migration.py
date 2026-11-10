@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase, override_settings
+from django.test import TransactionTestCase, override_settings, tag
 from django.utils import timezone
 
 from moviebuff.testing import put_the_schema_back
@@ -13,6 +13,7 @@ BEFORE = [("fedi", "0074_servers_and_block_options")]
 AFTER = [("fedi", "0075_servers_already_known")]
 
 
+@tag("slow")
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class ServersAlreadyKnownTests(TransactionTestCase):
     def setUp(self):

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings, tag
 
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediRemoteReview
 from fedi.services.host_budget import HOLD_SECONDS, HostBudget
@@ -169,6 +169,7 @@ class ANoteNobodyCanWaitOnTests(OutboxStretchTestCase):
         self.assertEqual(self.dial.call_count, 0)
         self.queue.assert_not_called()
 
+    @tag("slow")
     def test_an_account_with_more_new_titles_than_a_budget_loses_none_of_them(self):
         pages = [[note(n + 30 * p) for n in range(30)] for p in range(3)]
 
@@ -359,6 +360,7 @@ class ASlowServerPaysForItsTimeTests(OutboxStretchTestCase):
         self.assertTrue(result["more"])
         self.assertEqual(result["retry_in"], 300)
 
+    @tag("slow")
     def test_a_chain_of_stretches_holds_a_worker_a_small_part_of_the_time(self):
         budget = HostBudget(50, 300)
         started = self.clock
@@ -464,6 +466,7 @@ class ACatchUpStoppedAboveAHistoryTests(OutboxStretchTestCase):
         ids = [written["id"] for written in page]
         return FediRemoteActivity.objects.filter(ap_id__in=ids).count()
 
+    @tag("slow")
     def test_stopped_on_its_budget_and_share_it_loses_none_of_the_pages_between(self):
         self.an_account_paused_at(3)
         pages = [[note(100 * p + n) for n in range(100)] for p in range(2)]
@@ -555,6 +558,7 @@ class ACatchUpStoppedAboveAHistoryTests(OutboxStretchTestCase):
         self.assertEqual(FediRemoteActivity.objects.count(), CATCHUP_MAX_PAGES + 2)
         self.assertTrue(self.actor.outbox_complete)
 
+    @tag("slow")
     def test_a_known_note_midway_down_the_page_stopped_on_loses_none_of_the_pages_between(self):
         self.an_account_paused_at(3)
         pages = [[note(100 * p + n) for n in range(100)] for p in range(2)]

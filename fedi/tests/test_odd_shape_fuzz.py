@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, override_settings, tag
 from django.urls import reverse
 
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor, FediReply
@@ -201,6 +201,7 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
             with self.subTest(page=page):
                 self.assertLess(self.member.get(page).status_code, 500)
 
+    @tag("slow")
     def test_no_odd_field_ends_the_walk_or_a_page_or_needs_the_guard(self):
         last = _note(9999)
         for field, shape in NOTE_FIELDS:
@@ -222,6 +223,7 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
                     self.assert_every_page_answers()
                 self.assertTrue(FediRemoteActivity.objects.filter(object_id=last["id"]).exists())
 
+    @tag("slow")
     def test_no_odd_field_of_an_actor_ends_the_walk_or_a_page_or_needs_the_guard(self):
         kept = _note(1, **A_FILM)
         for field in ACTOR_FIELDS:

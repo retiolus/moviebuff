@@ -6,7 +6,7 @@ than trusted: it runs once against a database nobody can inspect afterwards.
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -14,6 +14,7 @@ BEFORE = [("movies", "0019_movie_genres")]
 AFTER = [("movies", "0021_alter_movie_tmdb_id_movieexternalid")]
 
 
+@tag("slow")
 class CollapseDuplicateTmdbIdsTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)

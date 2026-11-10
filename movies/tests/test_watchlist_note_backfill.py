@@ -6,7 +6,7 @@ exercised rather than trusted.
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, tag
 
 from moviebuff.testing import put_the_schema_back
 
@@ -17,6 +17,7 @@ NOTE = "https://example.com/notes/1f0c"
 OTHER_NOTE = "https://example.com/notes/9ab2"
 
 
+@tag("slow")
 class BackfillWatchlistNoteAddressesTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)
