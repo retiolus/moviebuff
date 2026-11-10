@@ -499,6 +499,27 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
     raise ImproperlyConfigured("EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be on")
+EMAIL_BACKEND = "moviebuff.mail.EmailBackend"
+# A mail server on this machine is reached at 127.0.0.1, while its certificate
+# names the public domain: this is the name the certificate is checked against
+# instead, still in full. Only for such a server: a remote one is reached by the
+# name its certificate carries, and anything else here is a mistake.
+EMAIL_TLS_SERVER_NAME = env("EMAIL_TLS_SERVER_NAME", default="")
+if EMAIL_TLS_SERVER_NAME:
+    try:
+        email_host_is_this_machine = ipaddress.ip_address(EMAIL_HOST).is_loopback
+    except ValueError:
+        email_host_is_this_machine = EMAIL_HOST == "localhost"
+    if not email_host_is_this_machine:
+        raise ImproperlyConfigured(
+            "EMAIL_TLS_SERVER_NAME is only for a mail server on this machine: "
+            "set EMAIL_HOST to 127.0.0.1, ::1 or localhost, or leave the name empty"
+        )
+    if not (EMAIL_USE_TLS or EMAIL_USE_SSL):
+        raise ImproperlyConfigured(
+            "EMAIL_TLS_SERVER_NAME names a certificate, and without EMAIL_USE_TLS "
+            "or EMAIL_USE_SSL none is asked for"
+        )
 # A mail server that does not answer holds a worker, never a page: sending
 # happens out of band, and this bounds how long one try waits.
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)

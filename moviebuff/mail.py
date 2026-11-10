@@ -7,10 +7,15 @@ Sending happens out of band, once the change it tells of is committed, so a
 slow or broken mail server costs a worker, never a page.
 """
 
+import socket
+import ssl
+
 from django.conf import settings
+from django.core.mail.backends import smtp
 from django.db import transaction
 from django.template.loader import render_to_string
 from django.utils import translation
+from django.utils.functional import cached_property
 
 from moviebuff.logs import log_evt
 
@@ -49,3 +54,37 @@ def _queue(to: str, subject: str, body: str, purpose: str, then) -> None:
         send_mail.apply_async(args=[to, subject, body, purpose], link=then)
     except Exception as exc:  # a broker that is down loses this one message
         log_evt("mail.enqueue.failed", level="WARNING", purpose=purpose, error=type(exc).__name__)
+
+
+class _CheckedAs:
+    """An SSL context that checks every certificate against one name.
+
+    smtplib hands its context the host it dialled as ``server_hostname``, used
+    both for the name sent in the handshake and for the one the certificate
+    must carry; ``wrap_socket`` is all it ever calls.
+    """
+
+    def __init__(self, context: ssl.SSLContext, name: str) -> None:
+        self.context = context
+        self.name = name
+
+    def wrap_socket(self, sock: socket.socket, **kwargs) -> ssl.SSLSocket:
+        return self.context.wrap_socket(sock, **(kwargs | {"server_hostname": self.name}))
+
+
+class EmailBackend(smtp.EmailBackend):
+    """Django's SMTP backend, checking the certificate against ``EMAIL_TLS_SERVER_NAME``.
+
+    Without the name it is Django's own. With it, the mail server settings
+    accepted it for, one on this machine reached at ``EMAIL_HOST``, has its
+    certificate still verified in full, only against the public name it
+    carries. Any other host a connection is opened to keeps its own name.
+    """
+
+    @cached_property
+    def ssl_context(self) -> ssl.SSLContext | _CheckedAs:
+        context = super().ssl_context
+        name = settings.EMAIL_TLS_SERVER_NAME
+        if name and self.host == settings.EMAIL_HOST:
+            return _CheckedAs(context, name)
+        return context

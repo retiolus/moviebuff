@@ -6,6 +6,15 @@ the people who use one. A release is a `vX.Y.Z` tag on `main`; versions follow
 release may change the schema or the wire format — **Upgrading** says what that
 asks of a server. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## Unreleased
+
+### Fixed
+
+- Mail sent through a mail server on the same machine no longer fails its
+  certificate check when the certificate carries the public domain:
+  `EMAIL_TLS_SERVER_NAME` names that domain, and the certificate is still
+  checked in full.
+
 ## 0.1.0 — 2026-11-10
 
 The first release. MovieBuff has run at moviebuff.social since 2025; what it

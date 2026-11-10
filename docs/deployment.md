@@ -70,6 +70,7 @@ nginx -t && systemctl reload nginx
 |---|---|
 | `REGISTRATION_MODE` | `approval` (default), `open` or `closed`, until a moderator picks one in `/moderation/` |
 | `EMAIL_HOST` and the other `EMAIL_*` | sends mail: address confirmation, answers to sign-ups and reports |
+| `EMAIL_TLS_SERVER_NAME` | the name a mail server on this machine (`EMAIL_HOST=127.0.0.1`) has on its certificate |
 | `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY` | push notifications; `manage.py webpush_keys` makes a pair |
 | `CELERY_PEER_READS_QUEUE` | a separate worker for reads from other servers (see Processes) |
 | `CACHE_DIR`, `EXPORT_DIR`, `JELLYFIN_PLUGIN_DIR` | to keep the cache, data exports and the Jellyfin plugin outside the code directory |

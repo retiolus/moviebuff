@@ -1,7 +1,8 @@
 """What settings make of the environment they are given.
 
-No environment starts without being told which PostgreSQL database to use, and a
-directory left blank in a templated ``.env`` stays where it would be unset.
+No environment starts without being told which PostgreSQL database to use, a
+directory left blank in a templated ``.env`` stays where it would be unset, and
+a mail server's certificate is checked against another name only on this machine.
 Settings are read once per interpreter, so each case builds them in a child of
 its own. The child never reads a ``.env``: one beside the checkout would hand
 it a ``DATABASE_URL`` and the refusal would never be reached.
@@ -30,6 +31,7 @@ except ImproperlyConfigured as refused:
 print(conf.DATABASES["default"]["ENGINE"])
 print(conf.CACHES["default"].get("LOCATION", ""))
 print(conf.JELLYFIN_PLUGIN_DIR)
+print(conf.EMAIL_BACKEND)
 """
 
 ENVIRONMENTS = ("production", "development", "test")
@@ -93,3 +95,38 @@ class ProductionSettingsTests(SimpleTestCase):
         lines = told.splitlines()
         self.assertIn(str(PROJECT_ROOT / "cache"), lines)
         self.assertIn(str(PROJECT_ROOT / "jellyfin-plugin" / "dist"), lines)
+
+    def test_a_certificate_name_is_taken_for_a_mail_server_on_this_machine(self):
+        for host in ("127.0.0.1", "::1", "localhost"):
+            with self.subTest(host):
+                code, told = self._settings(
+                    DATABASE_URL="postgres://user:pass@localhost:5432/db",
+                    EMAIL_HOST=host,
+                    EMAIL_TLS_SERVER_NAME="mail.example.com",
+                )
+
+                self.assertEqual(code, 0, told)
+                self.assertIn("moviebuff.mail.EmailBackend", told.splitlines())
+
+    def test_a_certificate_name_is_refused_for_any_other_mail_server(self):
+        for host in ("smtp.example.org", "192.0.2.1", ""):
+            with self.subTest(host):
+                code, told = self._settings(
+                    DATABASE_URL="postgres://user:pass@localhost:5432/db",
+                    EMAIL_HOST=host,
+                    EMAIL_TLS_SERVER_NAME="mail.example.com",
+                )
+
+                self.assertEqual(code, 3, told)
+                self.assertIn("EMAIL_TLS_SERVER_NAME", told)
+
+    def test_a_certificate_name_is_refused_where_no_certificate_is_asked_for(self):
+        code, told = self._settings(
+            DATABASE_URL="postgres://user:pass@localhost:5432/db",
+            EMAIL_HOST="127.0.0.1",
+            EMAIL_USE_TLS="False",
+            EMAIL_TLS_SERVER_NAME="mail.example.com",
+        )
+
+        self.assertEqual(code, 3, told)
+        self.assertIn("EMAIL_TLS_SERVER_NAME", told)
