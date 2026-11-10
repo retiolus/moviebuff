@@ -17,14 +17,22 @@ from django.urls import reverse
 
 from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogue_language import translations_from
-from moviebuff.shelves import WATCHED, WATCHING, shelves_on
+from moviebuff.shelves import (
+    WATCHED,
+    WATCHING,
+    decade_of,
+    shelves_on,
+    what_the_reader_made_of,
+)
+from movies.models import Movie
 from movies.utils import tmdb_poster_url
+from tv.models import TvShow
 
 from .crafts import department_label, department_rank, job_label
 from .models import Person
 
 PAGE_TTL = 24 * 60 * 60
-PAGE_CACHE_KEY = "people:page:v1:{tmdb_id}:{language}"
+PAGE_CACHE_KEY = "people:page:v2:{tmdb_id}:{language}"
 PAGE_SECTIONS = "combined_credits,translations"
 FAILED_KEY = "people:page-failed:{tmdb_id}"
 FAILED_TTL = 10 * 60
@@ -32,6 +40,38 @@ FAILED_TTL = 10 * 60
 # TMDB files talk shows and the news among a person's series: an actor's thirty
 # late-night interviews would bury the series they made.
 HIDDEN_GENRES = {10763, 10767}
+
+# TMDB's genres, by the numbers a filmography gives them under, named the way
+# the catalogue stores them (``Movie.genres``): a genre picked on a person's
+# page is spelled as it is on a shelf. TMDB has kept these numbers unchanged
+# since it first published them.
+GENRES = {
+    12: "Adventure",
+    14: "Fantasy",
+    16: "Animation",
+    18: "Drama",
+    27: "Horror",
+    28: "Action",
+    35: "Comedy",
+    36: "History",
+    37: "Western",
+    53: "Thriller",
+    80: "Crime",
+    99: "Documentary",
+    878: "Science Fiction",
+    9648: "Mystery",
+    10402: "Music",
+    10749: "Romance",
+    10751: "Family",
+    10752: "War",
+    10759: "Action & Adventure",
+    10762: "Kids",
+    10764: "Reality",
+    10765: "Sci-Fi & Fantasy",
+    10766: "Soap",
+    10768: "War & Politics",
+    10770: "TV Movie",
+}
 
 ACTING = "Acting"
 
@@ -163,6 +203,9 @@ def _work(entry, department):
         "department": _text(department) or ACTING,
         "character": _text(entry.get("character")),
         "job": _text(entry.get("job")),
+        "genres": [GENRES[g] for g in entry.get("genre_ids") or () if g in GENRES],
+        "votes": _number(entry.get("vote_count")),
+        "vote_average": _number(entry.get("vote_average")),
     }
 
 
@@ -183,15 +226,35 @@ def _update_person(person, data) -> None:
 def seen_by(reader, cards) -> dict:
     """Mark on each card what ``reader`` made of it, and map each title to it.
 
-    Over the poster, seen or under way. Keyed ``(kind, tmdb_id)``, a title counted
-    once however many trades it is under.
+    Over the poster, seen or under way; for ordering, the grade they gave and
+    when they last saw it, which only a title this server holds can have. Keyed
+    ``(kind, tmdb_id)``, a title counted once however many trades it is under.
     """
     on = shelves_on(reader, cards)
+    local = {
+        ("movie", tmdb_id): pk
+        for tmdb_id, pk in Movie.objects.filter(
+            tmdb_id__in=[c["tmdb_id"] for c in cards if c["kind"] == "movie"]
+        ).values_list("tmdb_id", "pk")
+    } | {
+        ("tv", tmdb_id): pk
+        for tmdb_id, pk in TvShow.objects.filter(
+            tmdb_id__in=[c["tmdb_id"] for c in cards if c["kind"] == "tv"]
+        ).values_list("tmdb_id", "pk")
+    }
+    seen, graded = what_the_reader_made_of(
+        reader,
+        [pk for (kind, _tmdb), pk in local.items() if kind == "movie"],
+        [pk for (kind, _tmdb), pk in local.items() if kind == "tv"],
+    )
     titles = {}
     for card in cards:
         title = (card["kind"], card["tmdb_id"])
         shelves = on.get(title, set())
         card["shelf"] = WATCHED if WATCHED in shelves else WATCHING if WATCHING in shelves else ""
+        held = (card["kind"], local.get(title))
+        card["seen"] = seen.get(held)
+        card["rating"] = graded.get(held)
         titles[title] = card["shelf"]
     return titles
 
@@ -228,7 +291,7 @@ def sections_of(page, known_for="") -> list[Section]:
         Section(
             key=department,
             label=department_label(department),
-            works=sorted(cards.values(), key=_newest_first),
+            works=list(cards.values()),
         )
         for department, cards in grouped.items()
     ]
@@ -251,6 +314,7 @@ def _card(entry) -> dict:
     as a search result's does.
     """
     kind, tmdb_id = entry["kind"], entry["tmdb_id"]
+    released = _date(entry["date"])
     return {
         "kind": kind,
         "key": f"{kind}-tmdb-{tmdb_id}",
@@ -261,24 +325,33 @@ def _card(entry) -> dict:
         "poster_url": tmdb_poster_url(entry["poster_path"], size="w185"),
         "title": entry["title"],
         "year": entry["date"][:4],
-        "date": entry["date"],
+        "released": released,
+        "decade": decade_of(released),
+        "genres": entry["genres"],
+        "votes": entry["votes"],
+        # A grade nobody gave is no grade: TMDB says 0 for a title with no votes.
+        "tmdb_rating": entry["vote_average"] if entry["votes"] else None,
+        # What the reader made of it, filled in for the titles held here.
+        "rating": None,
+        "seen": None,
         "caption": "",
         "shelf": "",
     }
 
 
-def _newest_first(card):
-    # A title with no date yet is a project TMDB has heard of, which may never
-    # be made: it comes after everything that has a date.
+def _date(text):
     try:
-        released = datetime.date.fromisoformat(card["date"])
+        return datetime.date.fromisoformat(text)
     except ValueError:
-        return (True, 0)
-    return (False, -released.toordinal())
+        return None
 
 
 def _listed(value) -> list[dict]:
     return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
+
+
+def _number(value):
+    return value if isinstance(value, int | float) and not isinstance(value, bool) else None
 
 
 def _text(value) -> str:

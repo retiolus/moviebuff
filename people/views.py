@@ -11,6 +11,7 @@ from fedi.services.tv import episode_code
 from fedi.utils import absolute_url
 from moviebuff.ratings import person_links
 from moviebuff.search import may_search, out_of_budget
+from moviebuff.shelves import FILMOGRAPHY, read_shelves
 from moviebuff.throttle import client_address
 
 from .crafts import department_label
@@ -39,8 +40,13 @@ def person(request, person_id):
         page = read_page(person, language)
     sections = sections_of(page, person.known_for_department) if page else []
     titles = seen_by(request.user, [card for section in sections for card in section.works])
+    # Counted before the form narrows anything: what the person did, not what is shown.
     trades = [(section.key, section.label, len(section.works)) for section in sections]
     birthday, deathday = _date(page, "birthday"), _date(page, "deathday")
+    # One form reads every trade at once; a trade left with nothing goes.
+    grids, shelf = read_shelves(request, FILMOGRAPHY, [section.works for section in sections])
+    for section, works in zip(sections, grids, strict=True):
+        section.works = works
     return render(
         request,
         "people/person.html",
@@ -56,8 +62,9 @@ def person(request, person_id):
                 tmdb_id=person.tmdb_id, imdb_id=(page or {}).get("imdb_id", "")
             ),
             "known_for": department_label(person.known_for_department),
-            "sections": sections,
-            "shown_trades": {section.key for section in sections},
+            "sections": [section for section in sections if section.works],
+            "shown_trades": {section.key for section in sections if section.works},
+            "shelf": shelf,
             "seen": sum(1 for shelf_of in titles.values() if shelf_of),
             "work_count": len(titles),
         },

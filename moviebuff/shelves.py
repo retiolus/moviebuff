@@ -45,6 +45,9 @@ LIST = "list"
 # A peer's list, read here off the post that carries it. It says nothing of when
 # a title was put on it, so it cannot be read by that.
 REMOTE_LIST = "remote_list"
+# Everything somebody worked on, read off TMDB: nobody here put it together, and
+# TMDB gives no running time in it.
+FILMOGRAPHY = "filmography"
 PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
@@ -72,6 +75,10 @@ LENGTH = "length"
 # things, and "which of these have I seen lately" is a question about the reader.
 POSITION = "position"
 SEEN = "seen"
+# How many people have graded a title on TMDB: what a filmography opens on,
+# because the films somebody is known for are the ones a reader is looking for
+# there, and they are rarely the newest.
+KNOWN = "known"
 
 ASCENDING = "asc"
 DESCENDING = "desc"
@@ -126,11 +133,12 @@ _READ = {
     LENGTH: itemgetter("minutes"),
     POSITION: itemgetter("rank"),
     SEEN: itemgetter("seen"),
+    KNOWN: itemgetter("votes"),
 }
 
 # Which way round each ordering reads before anybody says: a date, a grade and a
 # length open on the largest, a name on its first letter.
-_OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, TMDB_RATING, LENGTH, SEEN})
+_OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, TMDB_RATING, LENGTH, SEEN, KNOWN})
 
 _LABELS = {
     TITLE: _("Name"),
@@ -143,6 +151,7 @@ _LABELS = {
     LENGTH: _("Length"),
     POSITION: _("List order"),
     SEEN: _("Recently watched by you"),
+    KNOWN: _("Best known"),
 }
 _SHELF_ORDER_LABELS = {
     WATCHING: _("Recently watched"),
@@ -176,13 +185,15 @@ def _offered(shelf, *, signed_in=False):
         return (POSITION, RECENT, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
     if shelf == REMOTE_LIST:
         return (POSITION, TITLE, RELEASED, *mine, TMDB_RATING, LENGTH)
+    if shelf == FILMOGRAPHY:
+        return (KNOWN, RELEASED, TITLE, *mine, TMDB_RATING)
     return (RECENT, TITLE, RELEASED, RATING, TMDB_RATING, LENGTH)
 
 
 def _label(shelf, key):
     if key == RECENT:
         return _SHELF_ORDER_LABELS[shelf]
-    if shelf in (LIST, REMOTE_LIST) and key in _LIST_LABELS:
+    if shelf in (LIST, REMOTE_LIST, FILMOGRAPHY) and key in _LIST_LABELS:
         return _LIST_LABELS[key]
     return _LABELS[key]
 
@@ -232,7 +243,7 @@ def _asked_decade(request):
         return None
 
 
-def _decade_of(released):
+def decade_of(released):
     """The ten years a thing came out in, named by the first of them."""
     return released.year // 10 * 10 if released else None
 
@@ -300,6 +311,18 @@ def read_shelf(request, shelf, cards):
     return arrange(_narrow(cards, how), how), how
 
 
+def read_shelves(request, shelf, groups):
+    """Read several grids of one page with the one form above them.
+
+    A filmography is a grid per trade — acting, directing — and a reader narrows
+    and orders all of them at once. What the form offers is drawn from every
+    grid together, a title in two of them counted once.
+    """
+    everything = list({card["key"]: card for group in groups for card in group}.values())
+    _, how = read_shelf(request, shelf, everything)
+    return [arrange(_narrow(group, how), how) for group in groups], how
+
+
 def arrange(cards, how):
     """Return the cards read the way ``how`` asks, what cannot be read last.
 
@@ -334,7 +357,7 @@ def movie_card(movie, when, *, rating=None):
         "year": movie.release_date.year if movie.release_date else "",
         "when": when,
         "released": movie.release_date,
-        "decade": _decade_of(movie.release_date),
+        "decade": decade_of(movie.release_date),
         "genres": movie.genres or [],
         "rating": rating,
         "tmdb_rating": movie.tmdb_vote_average,
@@ -353,7 +376,7 @@ def show_card(show, when, *, rating=None, minutes=None):
         "year": show.first_air_date.year if show.first_air_date else "",
         "when": when,
         "released": show.first_air_date,
-        "decade": _decade_of(show.first_air_date),
+        "decade": decade_of(show.first_air_date),
         "genres": show.genres or [],
         "rating": rating,
         "tmdb_rating": show.tmdb_vote_average,

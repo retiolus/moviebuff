@@ -63,8 +63,10 @@ ordinary post — it travels, and it stays yours.
   here rather than by TMDB (somebody found by a search gets one the first time
   they are opened, through `/people/tmdb/<id>/`): who they are, and everything
   they worked on, by trade — acting, directing, writing… and appearances as
-  themselves apart — drawn as a shelf is, with what the reader has watched or is
-  watching marked on it and counted.
+  themselves apart — drawn as a shelf is and read with a shelf's own controls:
+  films or series, decade, genre, and ordered by how well known each title is,
+  its release, its name, its TMDB grade, or the reader's own grade and last
+  viewing. What the reader has watched or is watching is marked on it and counted.
 - **A calendar of what is coming.** A tab on your own library, and the one
   reading of your shelves rather than another shelf: the episodes of the series
   you are in the middle of and the films you are waiting for, as an agenda of

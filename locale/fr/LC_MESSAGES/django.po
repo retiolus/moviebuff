@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 20:21+0100\n"
+"POT-Creation-Date: 2026-11-10 20:22+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8332,6 +8332,10 @@ msgid "Recently watched by you"
 msgstr "Vus récemment par vous"
 
 #: moviebuff/shelves.py
+msgid "Best known"
+msgstr "Les plus connus"
+
+#: moviebuff/shelves.py
 msgid "Recently watched"
 msgstr "Vus récemment"
 
@@ -10290,6 +10294,14 @@ msgid "Their filmography could not be read just now. Try again in a minute."
 msgstr ""
 "Sa filmographie n’a pas pu être lue pour l’instant. Réessayez dans une "
 "minute."
+
+#: people/templates/people/person.html
+msgid "Nothing in this filmography matches."
+msgstr "Rien ne correspond dans cette filmographie."
+
+#: people/templates/people/person.html
+msgid "Show the whole filmography"
+msgstr "Afficher toute la filmographie"
 
 #: people/templates/people/person.html
 msgid "No titles are listed for this person."

@@ -116,8 +116,17 @@
   </header>
 
   <div>
+      {% comment %}The shelves' own form: narrowed and ordered the way a
+      Watched or a Watchlist tab is, every trade at once.{% endcomment %}
+      {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
+
       {% if page is None %}
         <p class="text-secondary">{% translate "Their filmography could not be read just now. Try again in a minute." %}</p>
+      {% elif not sections and shelf.narrowed %}
+        <p class="text-secondary">
+          {% translate "Nothing in this filmography matches." %}
+          <a href="{{ request.path }}">{% translate "Show the whole filmography" %}</a>
+        </p>
       {% elif not sections %}
         <p class="text-secondary">{% translate "No titles are listed for this person." %}</p>
       {% endif %}

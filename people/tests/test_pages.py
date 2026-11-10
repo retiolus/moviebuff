@@ -230,9 +230,11 @@ BEN_STILLER = {
 
 
 class PersonPageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.person = Person.objects.create(tmdb_id=7399, name="Ben Stiler")
+
     def setUp(self):
-        cache.clear()
-        self.person = Person.objects.create(tmdb_id=7399, name="Ben Stiler")
         self.connector = Mock()
         self.connector.get_person.return_value = BEN_STILLER
         patcher = patch("people.filmography.TMDbConnector", return_value=self.connector)
@@ -310,6 +312,55 @@ class PersonPageTests(TestCase):
         }
         self.assertContains(self.page(), "Show all (27)")
 
+    def keys(self, response):
+        return [card["key"] for section in response.context["sections"] for card in section.works]
+
+    def test_a_filmography_opens_on_what_somebody_is_best_known_for(self):
+        response = self.page()
+        acting = response.context["sections"][0]
+
+        self.assertEqual(response.context["shelf"]["sort"], "known")
+        self.assertEqual(
+            [card["title"] for card in acting.works], ["Zoolander", "Severance", "A Rumour"]
+        )
+
+    def test_it_is_narrowed_and_ordered_the_way_a_shelf_is(self):
+        response = self.client.get(
+            self.person.get_absolute_url(), {"kind": "tv", "genre": "Drama", "sort": "title"}
+        )
+
+        self.assertEqual(self.keys(response), ["tv-tmdb-95396"] * 3)
+        self.assertContains(response, '<option value="Drama" selected>')
+
+    def test_by_decade_and_upwards(self):
+        response = self.client.get(
+            self.person.get_absolute_url(), {"decade": "2000", "sort": "released", "order": "asc"}
+        )
+
+        self.assertEqual(self.keys(response), ["movie-tmdb-9522", "movie-tmdb-2"])
+
+    def test_narrowed_to_nothing_it_says_so_and_offers_the_way_back(self):
+        response = self.client.get(self.person.get_absolute_url(), {"genre": "Western"})
+        # A genre the filmography does not hold is answered with all of it.
+        self.assertEqual(len(self.keys(response)), 6)
+
+        # A decade and a genre the filmography holds, but never together.
+        response = self.client.get(
+            self.person.get_absolute_url(), {"decade": "2020", "genre": "Comedy"}
+        )
+        self.assertContains(response, "Nothing in this filmography matches.")
+
+    def test_a_reader_may_order_it_by_their_own_grade(self):
+        user = get_user_model().objects.create_user(username="alice", password="pwd")
+        zoolander = Movie.objects.create(tmdb_id=9522, title="Zoolander", overview="")
+        Watched.objects.create(user=user, movie=zoolander, watched_date=timezone.now(), rating=2)
+        self.assertNotIn("rating", [o["key"] for o in self.page().context["shelf"]["options"]])
+        self.client.force_login(user)
+
+        response = self.client.get(self.person.get_absolute_url(), {"sort": "rating"})
+        self.assertContains(response, "Your rating")
+        self.assertEqual(self.keys(response)[0], "movie-tmdb-9522")
+
     def test_the_head_of_the_page_says_who_this_is_and_what_they_did(self):
         with patch("people.views.timezone.localdate", return_value=date(2026, 11, 10)):
             response = self.page()
@@ -334,6 +385,11 @@ class PersonPageTests(TestCase):
         response = self.page()
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Died Jan. 1, 1931")
+
+    def test_a_trade_narrowed_off_the_page_is_not_linked(self):
+        response = self.client.get(self.person.get_absolute_url(), {"kind": "movie"})
+        self.assertNotContains(response, 'href="#works-directing"')
+        self.assertContains(response, 'href="#works-acting"')
 
     def test_a_person_tmdb_cannot_serve_is_not_asked_again_at_once(self):
         self.connector.get_person.side_effect = requests.ConnectionError

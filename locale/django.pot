@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 20:21+0100\n"
+"POT-Creation-Date: 2026-11-10 20:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7736,6 +7736,10 @@ msgid "Recently watched by you"
 msgstr ""
 
 #: moviebuff/shelves.py
+msgid "Best known"
+msgstr ""
+
+#: moviebuff/shelves.py
 msgid "Recently watched"
 msgstr ""
 
@@ -9578,6 +9582,14 @@ msgstr ""
 
 #: people/templates/people/person.html
 msgid "Their filmography could not be read just now. Try again in a minute."
+msgstr ""
+
+#: people/templates/people/person.html
+msgid "Nothing in this filmography matches."
+msgstr ""
+
+#: people/templates/people/person.html
+msgid "Show the whole filmography"
 msgstr ""
 
 #: people/templates/people/person.html
