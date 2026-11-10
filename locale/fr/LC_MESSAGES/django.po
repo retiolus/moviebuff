@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 20:22+0100\n"
+"POT-Creation-Date: 2026-11-10 20:25+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8041,6 +8041,141 @@ msgstr "À voir"
 msgctxt "activity badge"
 msgid "Watched"
 msgstr "Vu"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Action"
+msgstr "Action"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Action & Adventure"
+msgstr "Action & Aventure"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Adventure"
+msgstr "Aventure"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Animation"
+msgstr "Animation"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Comedy"
+msgstr "Comédie"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Crime"
+msgstr "Crime"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Documentary"
+msgstr "Documentaire"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Drama"
+msgstr "Drame"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Family"
+msgstr "Familial"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Fantasy"
+msgstr "Fantastique"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "History"
+msgstr "Histoire"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Horror"
+msgstr "Horreur"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Kids"
+msgstr "Enfants"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Music"
+msgstr "Musique"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Mystery"
+msgstr "Mystère"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "News"
+msgstr "Actualités"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Reality"
+msgstr "Téléréalité"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Romance"
+msgstr "Romance"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Sci-Fi & Fantasy"
+msgstr "Science-Fiction & Fantastique"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Science Fiction"
+msgstr "Science-Fiction"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Soap"
+msgstr "Feuilleton"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "TV Movie"
+msgstr "Téléfilm"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Talk"
+msgstr "Talk-show"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Thriller"
+msgstr "Thriller"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "War"
+msgstr "Guerre"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "War & Politics"
+msgstr "Guerre & Politique"
+
+#: moviebuff/catalogue_language.py
+msgctxt "genre"
+msgid "Western"
+msgstr "Western"
 
 #: moviebuff/countries.py
 msgid "France"

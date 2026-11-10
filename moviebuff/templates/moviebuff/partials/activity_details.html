@@ -1,4 +1,4 @@
-{% load i18n movie_tags %}
+{% load catalogue i18n movie_tags %}
 {% comment %}
 The few facts a card states about a title beside its name. Takes `card`.
 
@@ -49,9 +49,7 @@ what it was.
     <span class="activity-chip">
         <i class="bi bi-{% if card.kind == 'show' %}collection-play{% else %}film{% endif %}" aria-hidden="true"></i>
         {% if d.runtime %}<span>{% runtime d.runtime %}</span>{% endif %}
-        {% comment %}TMDB's own names, left in them: the shelf filters narrow by
-        these same words, and a genre spelled two ways stops matching.{% endcomment %}
-        {% if d.genre %}<span>{{ d.genre }}</span>{% endif %}
+        {% if d.genre %}<span>{{ d.genre|genre }}</span>{% endif %}
     </span>
 {% endif %}
 {% endwith %}

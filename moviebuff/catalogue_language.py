@@ -12,7 +12,7 @@ title, so a note does not change with whoever happened to trigger it.
 from __future__ import annotations
 
 from django.conf import settings
-from django.utils.translation import get_language
+from django.utils.translation import get_language, pgettext_lazy
 
 # TMDB spells a translation by language and country; where it holds several for
 # one language, the country this site means by it is preferred.
@@ -83,3 +83,43 @@ def in_language(translations, field, fallback, *, native=None, language=None) ->
     if native and native[0] == language and native[1]:
         return native[1]
     return fallback
+
+
+# TMDB's genres, by the English names the catalogue stores them under (and a
+# shelf narrows by), with the name a reader is shown. Stored and matched in
+# English, shown in the reader's language: a genre picked on one page still
+# matches the same word everywhere else.
+GENRE_NAMES = {
+    "Action": pgettext_lazy("genre", "Action"),
+    "Action & Adventure": pgettext_lazy("genre", "Action & Adventure"),
+    "Adventure": pgettext_lazy("genre", "Adventure"),
+    "Animation": pgettext_lazy("genre", "Animation"),
+    "Comedy": pgettext_lazy("genre", "Comedy"),
+    "Crime": pgettext_lazy("genre", "Crime"),
+    "Documentary": pgettext_lazy("genre", "Documentary"),
+    "Drama": pgettext_lazy("genre", "Drama"),
+    "Family": pgettext_lazy("genre", "Family"),
+    "Fantasy": pgettext_lazy("genre", "Fantasy"),
+    "History": pgettext_lazy("genre", "History"),
+    "Horror": pgettext_lazy("genre", "Horror"),
+    "Kids": pgettext_lazy("genre", "Kids"),
+    "Music": pgettext_lazy("genre", "Music"),
+    "Mystery": pgettext_lazy("genre", "Mystery"),
+    "News": pgettext_lazy("genre", "News"),
+    "Reality": pgettext_lazy("genre", "Reality"),
+    "Romance": pgettext_lazy("genre", "Romance"),
+    "Sci-Fi & Fantasy": pgettext_lazy("genre", "Sci-Fi & Fantasy"),
+    "Science Fiction": pgettext_lazy("genre", "Science Fiction"),
+    "Soap": pgettext_lazy("genre", "Soap"),
+    "TV Movie": pgettext_lazy("genre", "TV Movie"),
+    "Talk": pgettext_lazy("genre", "Talk"),
+    "Thriller": pgettext_lazy("genre", "Thriller"),
+    "War": pgettext_lazy("genre", "War"),
+    "War & Politics": pgettext_lazy("genre", "War & Politics"),
+    "Western": pgettext_lazy("genre", "Western"),
+}
+
+
+def genre_name(genre: str) -> str:
+    """Name a genre in the reader's language; one TMDB adds later keeps its own word."""
+    return str(GENRE_NAMES.get(genre, genre))

@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load catalogue i18n %}
 {% comment %}
 How a shelf is read, above the shelf it reads: what it is narrowed to, and what
 it is ordered by.
@@ -57,7 +57,7 @@ with an address that says which one it is.{% endcomment %}
                 name="genre" data-shelf-control>
             <option value="">{% translate "Any genre" %}</option>
             {% for genre in shelf.genres %}
-            <option value="{{ genre }}"{% if genre == shelf.genre %} selected{% endif %}>{{ genre }}</option>
+            <option value="{{ genre }}"{% if genre == shelf.genre %} selected{% endif %}>{{ genre|genre }}</option>
             {% endfor %}
         </select>
     </span>

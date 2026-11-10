@@ -20,6 +20,7 @@ from operator import itemgetter
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.catalogue_language import genre_name
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
@@ -259,7 +260,11 @@ def _facets(cards):
         "decades": sorted(
             {card["decade"] for card in cards if card["decade"] is not None}, reverse=True
         ),
-        "genres": sorted({genre for card in cards for genre in card["genres"]}),
+        # In the order the reader reads them, not the order TMDB's words sort in.
+        "genres": sorted(
+            {genre for card in cards for genre in card["genres"]},
+            key=lambda genre: genre_name(genre).casefold(),
+        ),
     }
 
 
