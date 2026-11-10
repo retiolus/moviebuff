@@ -51,11 +51,7 @@ level, subject_id, children, back_url and in_dialog.
     </fieldset>
   {% endif %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ form.watched_date.id_for_label }}">{{ form.watched_date.label }}</label>
-    {{ form.watched_date }}
-    {% for error in form.watched_date.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-  </div>
+  {% include 'moviebuff/components/viewing_date_fields.html' %}
 
   {% include 'tv/components/rating_input.html' with field=form.rating %}
 

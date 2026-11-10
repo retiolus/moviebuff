@@ -61,6 +61,7 @@ from fedi.services.tv import (
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
+from moviebuff.viewing_dates import Precision, on_the_wire
 from moviebuff.visibility import sayable_in
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
@@ -117,8 +118,14 @@ def _publish_watch(profile) -> bool:
     )
 
 
-def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watched=()):
-    """Create or update the note that carries ``row``, and fan it out."""
+def _upsert_tv_note(
+    user, row, *, wire_state, verb, watched_date, publish, watched=(), watched_precision=None
+):
+    """Create or update the note that carries ``row``, and fan it out.
+
+    ``watched_precision`` is set for a viewing and left out for a standing, which
+    is a shelf rather than something seen on a day.
+    """
     actor = getattr(user, "fediactor", None)
     if not actor:
         return None
@@ -148,7 +155,8 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         # read back from the database — a season redated by its last episode is
         # assigned a Max() straight off it — and .date() on that is the day before
         # for anything watched after midnight.
-        watched_date=timezone.localdate(watched_date) if watched_date else None,
+        when=on_the_wire(watched_date, watched_precision or Precision.DAY),
+        watched=watched_precision is not None,
     )
     note = {
         "id": note_id,
@@ -168,7 +176,7 @@ def _upsert_tv_note(user, row, *, wire_state, verb, watched_date, publish, watch
         # note declares, not what its text happens to spell.
         "tag": [
             tv_tag(subject, level),
-            *hashtag_tags(hashtags_for("TV", watched_date=watched_date, rating=rating)),
+            *hashtag_tags(hashtags_for("TV", watched=watched_precision is not None, rating=rating)),
         ],
         WATCH_STATE_FIELD: wire_state,
     }
@@ -386,7 +394,7 @@ def _store_previous_watch(sender, instance, **kwargs):
     # And so does who may read it: a note keeps its audience for life, so a
     # viewing whose visibility moved is one whose note is written anew.
     if not instance.pk:
-        instance._prev = (None, "", None, False, None)
+        instance._prev = (None, "", None, False, None, None)
         return
     try:
         prev = TvWatch.objects.get(pk=instance.pk)
@@ -396,9 +404,10 @@ def _store_previous_watch(sender, instance, **kwargs):
             prev.watched_date,
             prev.spoiler,
             prev.visibility,
+            prev.watched_precision,
         )
     except TvWatch.DoesNotExist:
-        instance._prev = (None, "", None, False, None)
+        instance._prev = (None, "", None, False, None, None)
 
 
 @receiver(post_save, sender=TvWatch)
@@ -415,13 +424,14 @@ def _watch_logged(sender, instance, created, **kwargs):
             visibility=instance.visibility,
         )
         return
-    prev = getattr(instance, "_prev", (None, "", None, False, None))
+    prev = getattr(instance, "_prev", (None, "", None, False, None, None))
     said = (
         instance.rating,
         instance.review,
         instance.watched_date,
         instance.spoiler,
         instance.visibility,
+        instance.watched_precision,
     )
     if not created and prev == said:
         return
@@ -452,6 +462,7 @@ def _watch_logged(sender, instance, created, **kwargs):
         wire_state=_watch_wire_state(instance),
         verb="Watched",
         watched_date=instance.watched_date,
+        watched_precision=instance.watched_precision,
         publish=_publish_watch(profile),
     )
     if instance.episode_id and prev[4] not in (None, instance.visibility):
@@ -499,6 +510,7 @@ def _session_settled(sender, instance, created, **kwargs):
         wire_state=WIRE_COMPLETE if complete else WIRE_PROGRESS,
         verb=_session_verb(level, spans, len(episodes), complete),
         watched_date=instance.last_tick_at,
+        watched_precision=Precision.DAY,
         publish=_publish_watch(profile),
         watched=spans,
     )
@@ -541,6 +553,7 @@ def restate_watch_session(session) -> bool:
         wire_state=said,
         verb=_session_verb(level, spans, len(episodes), said == WIRE_COMPLETE),
         watched_date=session.last_tick_at,
+        watched_precision=Precision.DAY,
         publish=_publish_watch(profile),
         watched=spans,
     )

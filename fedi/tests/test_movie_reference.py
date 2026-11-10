@@ -291,17 +291,10 @@ class PublicAddressTests(TestCase):
         with self._resolving_to("93.184.216.34"):
             self.assertFalse(is_public_https_url("http://peer.example/movies/1/"))
 
-    def test_loopback_is_refused(self):
-        with self._resolving_to("127.0.0.1"):
-            self.assertFalse(is_public_https_url("https://peer.example/movies/1/"))
-
-    def test_a_private_range_is_refused(self):
-        with self._resolving_to("10.0.0.5"):
-            self.assertFalse(is_public_https_url("https://peer.example/movies/1/"))
-
-    def test_link_local_metadata_is_refused(self):
-        with self._resolving_to("169.254.169.254"):
-            self.assertFalse(is_public_https_url("https://peer.example/movies/1/"))
+    def test_loopback_a_private_range_and_link_local_metadata_are_refused(self):
+        for address in ("127.0.0.1", "10.0.0.5", "169.254.169.254"):
+            with self.subTest(address=address), self._resolving_to(address):
+                self.assertFalse(is_public_https_url("https://peer.example/movies/1/"))
 
     def test_a_name_that_does_not_resolve_is_refused(self):
         with patch("fedi.utils.socket.getaddrinfo", side_effect=socket.gaierror):

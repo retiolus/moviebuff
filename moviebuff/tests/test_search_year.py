@@ -25,11 +25,10 @@ WONDER_WOMAN_1984 = {
 
 
 class SplitYearTests(SimpleTestCase):
-    def test_a_trailing_year_is_read_off(self):
-        self.assertEqual(split_year("dune 2021"), ("dune", 2021))
-
-    def test_a_year_in_brackets_is_read_off(self):
-        self.assertEqual(split_year("dune (2021)"), ("dune", 2021))
+    def test_a_trailing_year_is_read_off_with_or_without_brackets(self):
+        for query in ("dune 2021", "dune (2021)"):
+            with self.subTest(query=query):
+                self.assertEqual(split_year(query), ("dune", 2021))
 
     def test_a_year_alone_is_a_title(self):
         self.assertEqual(split_year("1917"), ("1917", None))

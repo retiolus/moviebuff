@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('tv', '0031_read_again_seasons_left_without_translations'),
+        ('tv', '0032_watch_precision'),
     ]
 
     operations = [

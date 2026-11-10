@@ -1,4 +1,4 @@
-{% load i18n moment movie_tags %}
+{% load i18n moment movie_tags viewing_dates %}
 {% comment %}
 One activity, built from what the note carries as fields. The sentence a note
 also carries is written for servers that cannot read those fields, and is only
@@ -92,7 +92,7 @@ a frame with the post rather than sitting under it.
                 {% include 'moviebuff/partials/activity_details.html' with card=card %}
                 {% if card.rating is not None %}{% stars card.rating %}{% endif %}
                 {% if card.watched_date %}
-                    <time class="text-secondary" datetime="{{ card.watched_date|date:'Y-m-d' }}">{% blocktranslate with day=card.watched_date|date:"DATE_FORMAT" %}watched {{ day }}{% endblocktranslate %}</time>
+                    <time class="text-secondary" datetime="{{ card.watched_date|viewing_iso:card.watched_precision }}">{% with day=card.watched_date|viewing_date:card.watched_precision %}{% if card.watched_precision == "day" %}{% blocktranslate %}watched {{ day }}{% endblocktranslate %}{% else %}{% blocktranslate %}watched in {{ day }}{% endblocktranslate %}{% endif %}{% endwith %}</time>
                 {% endif %}
             </p>
             {% endif %}

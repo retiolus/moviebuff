@@ -190,7 +190,7 @@ class LoggedDateTests(TestCase):
         return re.search(r'name="watched_date" value="([^"]*)"', body).group(1)
 
     def test_the_date_box_is_filled_in_the_timezone_the_log_is_shown_in(self):
-        self.assertEqual(self.rendered_date(), "2026-08-11")
+        self.assertEqual(self.rendered_date(), "Aug. 11, 2026")
 
     def test_saving_a_viewing_untouched_leaves_it_where_it_was(self):
         self.client.post(
@@ -200,11 +200,11 @@ class LoggedDateTests(TestCase):
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.watched_date, self.watched_at)
 
-    def test_the_date_box_keeps_the_iso_format_the_browser_expects(self):
+    def test_the_calendar_opens_on_the_day_in_the_format_the_browser_expects(self):
         # A date input only ever accepts yyyy-mm-dd, whatever the translation.
-        self.assertRegex(
-            self.rendered_date(headers={"accept-language": "fr"}), r"^\d{4}-\d{2}-\d{2}$"
-        )
+        body = self.client.get(self.url, headers={"accept-language": "fr"}).content.decode()
+
+        self.assertIn('class="date-picker-native" value="2026-08-11"', body)
 
 
 class RemoveViewingTests(TestCase):

@@ -51,10 +51,9 @@ class LetterboxdArchiveTests(SimpleTestCase):
         self.assertEqual(len(export.of(WATCHLIST)), 1)
         self.assertEqual(export.of(WATCHLIST)[0].name, "GoodFellas")
 
-    def test_keeps_the_viewing_date_apart_from_the_day_it_was_typed_in(self):
+    def test_reads_the_day_watched_rather_than_the_day_it_was_typed_in(self):
         row = read_archive(archive(**{"diary.csv": DIARY_CSV})).of(DIARY)[0]
 
-        self.assertEqual(row.date, "2023-11-01")
         self.assertEqual(row.watched_date, "2010-11-01")
 
     def test_reads_a_rewatch_and_its_tags(self):

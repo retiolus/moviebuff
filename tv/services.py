@@ -50,8 +50,10 @@ from moviebuff.shelf_rows import (
     stated_at,  # noqa: F401
     within_correction_window,
 )
+from moviebuff.viewing_dates import NEWEST_FIRST, Precision
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
+from moviebuff.where_to_watch import where_to_watch
 from movies.releases import tmdb_providers
 
 from .models import (
@@ -968,11 +970,7 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     event arriving afterwards does not get to claim it.
     """
     field = subject_field(subject)
-    entry = (
-        TvWatch.objects.filter(user=user, **{field: subject})
-        .order_by("-watched_date", "-pk")
-        .first()
-    )
+    entry = TvWatch.objects.filter(user=user, **{field: subject}).order_by(*NEWEST_FIRST).first()
     if entry is not None:
         return entry
     watched_date = timezone.now()
@@ -1309,6 +1307,7 @@ def set_watched(
     episodes_watched=(),
     episodes_unwatched=(),
     watched_date=None,
+    watched_precision=Precision.DAY,
     rating=None,
     review="",
     spoiler=False,
@@ -1339,12 +1338,17 @@ def set_watched(
     about them, and an import that could overwrite it would be a reason not to run
     one.
     """
-    watched_date = watched_date or timezone.now()
+    if watched_precision == Precision.UNKNOWN:
+        watched_date = None
+    elif watched_date is None:
+        watched_date, watched_precision = timezone.now(), Precision.DAY
     # What the member chose for the viewing goes for everything the viewing writes:
     # episodes ticked under an "only me" season are not public ticks.
     held = _subject_watch(user, subject)
     chosen = visibility or (held.visibility if held is not None else default_for(user))
-    _tick_episodes(user, episodes_watched, watched_date, visibility=chosen)
+    _tick_episodes(
+        user, episodes_watched, watched_date, visibility=chosen, precision=watched_precision
+    )
     _untick_episodes(user, episodes_unwatched)
     # The standing is settled before the viewing is written, not after, because the
     # note the viewing raises reads it: a season still coming out travels as "as
@@ -1371,6 +1375,7 @@ def set_watched(
         user,
         subject,
         watched_date,
+        watched_precision,
         rating,
         review,
         spoiler=spoiler,
@@ -1537,7 +1542,11 @@ def carry_completion_up(user, subject) -> None:
 def _redate_if_finished(user, subject) -> None:
     """Date ``subject``'s viewing by its last episode, when every one is seen."""
     entry = logged_watch(subject, user)
-    if entry is None or entry.watched_date is None or not _is_finished(user, subject):
+    # A month, a year or no date at all is the member's own rough answer, and the
+    # day an episode under it was ticked does not make it any more precise.
+    if entry is None or entry.watched_precision != Precision.DAY:
+        return
+    if not _is_finished(user, subject):
         return
     finished = last_episode_seen(user, subject)
     if finished is None or finished <= entry.watched_date:
@@ -1588,7 +1597,7 @@ def last_episode_seen(user, subject):
     return TvWatch.objects.filter(user=user, **under).aggregate(last=Max("watched_date"))["last"]
 
 
-def tick_episodes(user, episodes, watched_date=None):
+def tick_episodes(user, episodes, watched_date=None, watched_precision=Precision.DAY):
     """Record that these episodes were seen, without a note for each, and return the new.
 
     What :func:`set_watched` does to the leaves under a subject, on its own — for
@@ -1607,14 +1616,17 @@ def tick_episodes(user, episodes, watched_date=None):
         ticked += _tick_episodes(
             user,
             [episode for episode in episodes if episode.season_id == season.pk],
-            watched_date or timezone.now(),
+            watched_date or (None if watched_precision == Precision.UNKNOWN else timezone.now()),
             visibility=held.visibility if held is not None else None,
+            precision=watched_precision,
         )
         _recount_around_what_was_typed(user, season)
     return ticked
 
 
-def _tick_episodes(user, episodes, watched_date, *, source=SOURCE_MANUAL, visibility=None):
+def _tick_episodes(
+    user, episodes, watched_date, *, source=SOURCE_MANUAL, visibility=None, precision=Precision.DAY
+):
     """Ensure a plain viewing exists for each episode, without a note each.
 
     ``bulk_create`` is the whole point: it sends no ``post_save``, so a hundred
@@ -1641,6 +1653,7 @@ def _tick_episodes(user, episodes, watched_date, *, source=SOURCE_MANUAL, visibi
             user=user,
             episode=episode,
             watched_date=watched_date,
+            watched_precision=precision,
             source=source,
             visibility=visibility or default_for(user),
         )
@@ -1713,6 +1726,7 @@ def _upsert_subject_watch(
     user,
     subject,
     watched_date,
+    watched_precision,
     rating,
     review,
     *,
@@ -1736,8 +1750,9 @@ def _upsert_subject_watch(
         entry.review = entry.review or review or ""
         entry.save()
         return entry
-    was = entry.watched_date if entry.pk else None
+    was = (entry.watched_date, entry.watched_precision) if entry.pk else None
     entry.watched_date = watched_date
+    entry.watched_precision = watched_precision
     entry.rating = rating
     entry.review = review or ""
     entry.spoiler = bool(spoiler and entry.review)
@@ -1749,7 +1764,10 @@ def _upsert_subject_watch(
 
 
 def carry_the_sweep(user, viewing, was) -> None:
-    """Settle what a viewing moved from the day ``was`` to the day it says now carries along.
+    """Settle what a viewing moved from the date ``was`` to the date it says now carries along.
+
+    ``was`` is the date and its precision the viewing held before, ``None`` for
+    a viewing just written.
 
     A member correcting the day they finished a season is correcting one claim,
     not twenty-four. The episodes underneath were never dated by them: they were
@@ -1773,7 +1791,8 @@ def carry_the_sweep(user, viewing, was) -> None:
     the day rather than left on the old one. One the member took down is moved
     without a word — saving it would publish it again.
     """
-    if was is None or was == viewing.watched_date:
+    said = {"watched_date": viewing.watched_date, "watched_precision": viewing.watched_precision}
+    if was is None or was == tuple(said.values()):
         return
     if viewing.episode_id is not None:
         if viewing.swept_by_id is not None:
@@ -1785,12 +1804,13 @@ def carry_the_sweep(user, viewing, was) -> None:
     # a day away from somebody who had since made that episode their own.
     swept = TvWatch.objects.filter(
         user=user, swept_by=viewing, rating__isnull=True, review=""
-    ).exclude(watched_date=viewing.watched_date)
+    ).exclude(**said)
     for published in swept.filter(activity__isnull=False, activity__deleted_at__isnull=True):
         published.watched_date = viewing.watched_date
+        published.watched_precision = viewing.watched_precision
         published.save()
     # What is left still needs moving: the ones saved above are on the new day.
-    swept.update(watched_date=viewing.watched_date)
+    swept.update(**said)
 
 
 def tv_rating_strip(subject, level):
@@ -1815,16 +1835,32 @@ def tv_rating_strip(subject, level):
     return {"rating_badges": badges, "ratings_warm": False}
 
 
-def show_more_at(show, viewer=None):
+def show_external_ids(show):
+    """The catalogue numbers a show is filed under, as provider to value."""
+    return {e.provider: e.value for e in show.external_ids.all()}
+
+
+def show_more_at(show, ids):
     """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known.
 
-    The reader's own media server joins the row when they have one, drawn from
-    their connection and nobody else's — see :func:`connections.browse.open_at`.
+    ``ids`` is :func:`show_external_ids`, read once by the page for this row and
+    the one above it.
     """
-    ids = {e.provider: e.value for e in show.external_ids.all()}
-    links = show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
-    own = browse.open_at(viewer, browse.SHOW, title=show.title, ids=_show_numbers(show, ids))
-    return [*links, *([own] if own else [])]
+    return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
+
+
+def show_where_to_watch(show, ids, viewer=None):
+    """Where the reader can watch a series: their own media server first, then TMDB's list.
+
+    Only the show's page draws this. A season is watched where its show is, and
+    its page keeps the reader's server in 'More at'.
+    """
+    return where_to_watch(
+        show.watch_providers,
+        tmdb_page=tmdb_show_url(show.tmdb_id),
+        viewer=viewer,
+        own=browse.open_at(viewer, browse.SHOW, title=show.title, ids=_show_numbers(show, ids)),
+    )
 
 
 def season_more_at(season, viewer=None):
@@ -1874,7 +1910,7 @@ def _show_numbers(show, ids=None):
     three this catalogue keeps. Which one answers is the far side's business.
     """
     if ids is None:
-        ids = {e.provider: e.value for e in show.external_ids.all()}
+        ids = show_external_ids(show)
     return {"tmdb": show.tmdb_id, "imdb": ids.get("imdb"), "tvdb": ids.get("tvdb")}
 
 

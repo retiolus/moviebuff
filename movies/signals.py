@@ -98,9 +98,7 @@ def _upsert_review_note(user, movie, watched):
         # that files posts by word has nothing to file this one under.
         note["tag"] = [
             movie_tag(movie),
-            *hashtag_tags(
-                hashtags_for("Movie", watched_date=watched.watched_date, rating=watched.rating)
-            ),
+            *hashtag_tags(hashtags_for("Movie", watched=True, rating=watched.rating)),
         ]
     # What the note is a record of, said outright. The sentence in ``content``
     # says it too, but only in English and only to a reader, and a peer should
@@ -335,6 +333,7 @@ def store_previous_watched(sender, instance, **kwargs):
         instance._prev_rating = None
         instance._prev_review = ""
         instance._prev_date = None
+        instance._prev_precision = None
         instance._prev_visibility = None
     else:
         try:
@@ -342,11 +341,13 @@ def store_previous_watched(sender, instance, **kwargs):
             instance._prev_rating = prev.rating
             instance._prev_review = prev.review
             instance._prev_date = prev.watched_date
+            instance._prev_precision = prev.watched_precision
             instance._prev_visibility = prev.visibility
         except Watched.DoesNotExist:
             instance._prev_rating = None
             instance._prev_review = ""
             instance._prev_date = None
+            instance._prev_precision = None
             instance._prev_visibility = None
 
 
@@ -369,7 +370,10 @@ def watched_events(sender, instance, created, **kwargs):
     # The note names the day the film was seen, in its sentence and in its
     # startTime. Correcting that day and saying nothing leaves every reader —
     # here and on every server the note reached — with the wrong one.
-    date_changed = instance.watched_date != getattr(instance, "_prev_date", None)
+    date_changed = (instance.watched_date, instance.watched_precision) != (
+        getattr(instance, "_prev_date", None),
+        getattr(instance, "_prev_precision", None),
+    )
     # Who may read it moved: the note is withdrawn and written anew for them.
     visibility_changed = instance.visibility != getattr(instance, "_prev_visibility", None)
     if created or rating_changed or review_changed or date_changed or visibility_changed:

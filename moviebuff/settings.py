@@ -218,6 +218,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "moviebuff.context_processors.navigation",
+                "moviebuff.context_processors.version",
                 "moderation.context_processors.moderation",
                 "connections.context_processors.to_sort",
                 "moviebuff.context_processors.csp_nonce",
@@ -446,7 +447,6 @@ OTP_TOTP_ISSUER = parsed_domain.hostname
 # Default User-Agent for ActivityPub outbound requests
 # Use a simple, consistent product token by default.
 ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
-MOVIEBUFF_VERSION = env("MOVIEBUFF_VERSION", default="0.1.0")
 # NodeInfo facts that describe this instance rather than the software itself.
 # (The software identity — name, repository, homepage — lives in fedi/views.py:
 # it is the same for every deployment and peers match on it.)
@@ -508,7 +508,7 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 # Where the Jellyfin plugin repository is served from: a build artefact, not in
 # git, so it survives an upgrade only if it lives outside a code directory that
 # is replaced on every one. The default is where jellyfin-plugin/package.py
-# writes. See docs/deployment.md §7.
+# writes. See "The Jellyfin plugin" in docs/deployment.md.
 JELLYFIN_PLUGIN_DIR = Path(
     env("JELLYFIN_PLUGIN_DIR", default="") or BASE_DIR / "jellyfin-plugin" / "dist"
 )
@@ -537,14 +537,14 @@ else:
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=DJANGO_ENV == "test")
 
 # The queue of what reads from a peer on this server's own initiative, so that a slow
-# peer cannot make the inbox and deliveries wait; docs/deployment.md §4 has its worker.
+# peer cannot make the inbox and deliveries wait; "Processes" in docs/deployment.md has its worker.
 # Unset, those reads stay on the default queue: named with no worker on it, they would
 # pile up unserved.
 CELERY_PEER_READS_QUEUE = env("CELERY_PEER_READS_QUEUE", default="")
 CELERY_TASK_ROUTES = ("moviebuff.celery.route_peer_reads",)
 
 # What runs on a clock, which needs `celery beat` beside the worker to run at
-# all — see docs/deployment.md §4. A farewell is carried by a single retry
+# all — see "Processes" in docs/deployment.md. A farewell is carried by a single retry
 # chain, so a broker that drops the message strands a `Delete` nobody will ever
 # be told about; the sweep is what comes back for it. Ten minutes is well inside
 # the hour a farewell's signature stays good for, and a tick over nothing reads

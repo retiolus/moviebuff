@@ -36,6 +36,7 @@ from moviebuff.ratings import (
 )
 from moviebuff.shelf_rows import retract
 from moviebuff.visibility import default_for
+from moviebuff.where_to_watch import where_to_watch
 
 from .models import (
     CANONICAL_PROVIDERS,
@@ -508,17 +509,24 @@ def movie_rating_strip(movie):
     return {"rating_badges": [placeholder] if placeholder else [], "ratings_warm": False}
 
 
-def movie_more_at(movie, viewer=None):
-    """The 'More at' links for a film's page — where to open it on each service.
+def movie_more_at(movie):
+    """The 'More at' links for a film's page — where to read about it elsewhere."""
+    return movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id)
 
-    The reader's own media server is one of those services, and it is the only
-    one in the row that is not the same for everybody: it is drawn from *their*
-    connection, so a page read by anybody else is the page as it always was. See
+
+def movie_where_to_watch(movie, viewer=None):
+    """Where the reader can watch a film: their own media server first, then TMDB's list.
+
+    The server is drawn from *their* connection and offered to nobody else. See
     :func:`connections.browse.open_at`.
     """
     ids = {"tmdb": movie.tmdb_id, "imdb": movie.imdb_id}
-    own = browse.open_at(viewer, browse.MOVIE, title=movie.title, ids=ids)
-    return [*movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id), *([own] if own else [])]
+    return where_to_watch(
+        movie.watch_providers,
+        tmdb_page=tmdb_movie_url(movie.tmdb_id),
+        viewer=viewer,
+        own=browse.open_at(viewer, browse.MOVIE, title=movie.title, ids=ids),
+    )
 
 
 def movie_ratings_fetch(movie, *, client_ip):

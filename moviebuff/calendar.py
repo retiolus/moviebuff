@@ -33,6 +33,7 @@ from moviebuff.countries import country_name
 from moviebuff.facts import flag
 from moviebuff.pagination import page_of
 from moviebuff.shelves import MOVIE, SERIES, WATCHED, WATCHING, WATCHLIST, asked_kind
+from moviebuff.where_to_watch import watch_offers
 from movies.models import MovieRelease, Watchlist
 from movies.selectors import films_dated_in, releases_between, watched_movies
 from tv.selectors import (
@@ -408,14 +409,10 @@ def _episode_entry(show, shelf, day, *, key, detail, name):
 
 def _where(providers, country):
     """The one service worth naming beside a release, or nothing."""
-    if not providers:
-        return ""
-    if country:
-        return _first(providers.get(country.upper()))
-    for names in providers.values():
-        found = _first(names)
-        if found:
-            return found
+    for code in [country] if country else list(providers or {}):
+        offers = watch_offers(providers, code)
+        if offers:
+            return offers[0]["name"]
     return ""
 
 

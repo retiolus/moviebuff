@@ -15,6 +15,7 @@ from fedi.services.blocks import unseen_by
 from fedi.services.tv import episode_code
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
+from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, last_moment_of, recency
 from moviebuff.visibility import narrowed, readable
 
 from .models import (
@@ -314,6 +315,7 @@ def subject_history(subject, user):
                 entry.subject,
                 entry.watched_date,
                 page=subject,
+                precision=entry.watched_precision,
                 state=TvProgress.WATCHED,
                 rating=entry.rating,
                 review=entry.review,
@@ -385,7 +387,7 @@ def subject_history(subject, user):
 
     # Two things can land on the same moment; the rest of the key settles it, so
     # the order is the same on every page load rather than whatever the merge did.
-    rows.sort(key=lambda row: (row["when"], row["kind"], row["id"]))
+    rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]))
     return rows
 
 
@@ -411,7 +413,7 @@ def _folded_ticks(subject, user, in_scope):
     ticks = (
         TvWatch.objects.filter(_under(subject), user=user, episode__isnull=False)
         .select_related("episode", "episode__season", "activity")
-        .order_by("watched_date", "pk")
+        .order_by(*OLDEST_FIRST)
     )
     run_ticks, swept_ticks, folded_into = {}, {}, set()
     for tick in ticks:
@@ -534,9 +536,7 @@ def episode_logs(user, season):
     if not user.is_authenticated:
         return {}
     best = {}
-    for watch in TvWatch.objects.filter(user=user, episode__season=season).order_by(
-        "-watched_date", "-pk"
-    ):
+    for watch in TvWatch.objects.filter(user=user, episode__season=season).order_by(*NEWEST_FIRST):
         if _outranks(watch, best.get(watch.episode_id)):
             best[watch.episode_id] = watch
     return best
@@ -797,19 +797,20 @@ def marked_watched_on(user, subject):
 
     The viewing is the statement — it is what federates and what carries the day
     — and the shelf stands in for one set without a viewing behind it, which is
-    what a shelf moved by hand leaves.
+    what a shelf moved by hand leaves, or behind an undated one. A viewing dated
+    to a month or a year speaks for the end of it.
     """
     if not user.is_authenticated:
         return None
     field = subject_field(subject)
-    day = (
-        TvWatch.objects.filter(user=user, **{field: subject})
-        .order_by("-watched_date")
-        .values_list("watched_date", flat=True)
+    latest = (
+        TvWatch.objects.filter(user=user, **{field: subject}, watched_date__isnull=False)
+        .order_by(*NEWEST_FIRST)
+        .values_list("watched_date", "watched_precision")
         .first()
     )
-    if day is not None:
-        return day
+    if latest is not None:
+        return last_moment_of(*latest)
     if isinstance(subject, TvEpisode):
         return None
     return (
@@ -1171,17 +1172,24 @@ def _not_given_up(user, shelved, visible=None):
     return shelved
 
 
-def _dated(user, shelved, visible=None):
+def _dated(user, shelved, visible=None, *, undated_by_viewings=True):
     """Pair each show with the day the member last said they saw any of it.
 
     A viewing decides whenever there is one: somebody logging a viewing from
     another decade today is saying when they watched it, not that they watched
-    it today. Only a series nobody logged is dated by the day it was shelved.
+    it today — and one who does not remember when is not saying today either,
+    so a series whose viewings are all undated is undated. Only a series nobody
+    logged is dated by the day it was shelved — and, with ``undated_by_viewings``
+    off, one whose viewings say nothing about when: on the watchlist the day it
+    was put there is still a day worth ordering by.
     """
     seen = latest_watch_dates(user, list(shelved), visible)
     shows = TvShow.objects.in_bulk(shelved)
     return [
-        (shows[show_id], seen.get(show_id) or when)
+        (
+            shows[show_id],
+            seen[show_id] if show_id in seen and (seen[show_id] or undated_by_viewings) else when,
+        )
         for show_id, when in shelved.items()
         if show_id in shows
     ]
@@ -1223,7 +1231,7 @@ def watchlist_shows(user, visible: tuple[str, ...] | None = None):
     and put back on the list to rewatch belongs on both. Taking it off the list
     is the member's own gesture, which the interface offers rather than performs.
     """
-    return _dated(user, watchlisted_shows(user, visible), visible)
+    return _dated(user, watchlisted_shows(user, visible), visible, undated_by_viewings=False)
 
 
 def episodes_between(show_ids, start, end, *, include_specials=False):

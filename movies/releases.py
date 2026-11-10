@@ -15,6 +15,8 @@ has to be able to disappear.
 from __future__ import annotations
 
 import datetime
+import math
+import re
 
 from django.db import transaction
 
@@ -35,9 +37,27 @@ TMDB_KINDS = {
 }
 
 # A film is carried by three services in one country and by fifteen in another.
-# The calendar has room for the name of one; a few more are kept so the row does
-# not have to be refetched the day the first one drops it.
-MAX_PROVIDERS = 3
+# A title's page has room for one row of logos; past that the row is a wall. A
+# few places are kept for what costs nothing, which an American cable series
+# listed on ten subscriptions would otherwise push off the row.
+MAX_SUBSCRIPTIONS = 6
+MAX_FREE = 3
+
+# TMDB's groups, in the order a reader is shown them. "Included in something I
+# already pay for" first, then what costs nothing at all. Rent and buy are left
+# out: a film is for sale everywhere the day it leaves cinemas, which says
+# nothing about where to watch it.
+SUBSCRIPTION_GROUPS = ("flatrate",)
+FREE_GROUPS = ("free", "ads")
+
+# A service resold inside another one's app: TMDB lists "MUBI Amazon Channel"
+# as a service of its own. It is MUBI, and is shown as MUBI's one way in only
+# when MUBI itself is not listed.
+RESOLD_SUFFIXES = (" Amazon Channel", " Apple TV Channel", " Roku Premium Channel")
+
+# Services TMDB spells one way when listed directly and another when resold,
+# keyed as :func:`_key` reads them.
+SAME_SERVICE = {"animedigitalnetwork": "animationdigitalnetwork", "hbomax": "max"}
 
 
 def release_day(stamp):
@@ -125,7 +145,7 @@ def store_releases(movie, payload, countries) -> None:
 
 
 def store_providers(movie, payload, countries) -> None:
-    """Record where a subscription carries ``movie``, per country.
+    """Record where ``movie`` can be watched without buying it, per country.
 
     Written with ``update_fields`` because the caller has already saved the row
     and a second full save would rewrite every column it just settled.
@@ -138,11 +158,11 @@ def store_providers(movie, payload, countries) -> None:
 
 
 def tmdb_providers(payload, countries):
-    """Keep the names of the services a subscription carries a title on.
+    """Keep the services a subscription or nothing at all carries a title on.
 
-    Only ``flatrate``: "where it is included in something I already pay for" is
-    what a calendar means by a platform. Rent and buy are a shop, and a film is
-    for sale everywhere the day it leaves cinemas, which says nothing.
+    Each is ``{"name", "logo", "free"}``: the logo is TMDB's image path, and
+    ``free`` tells arte.tv apart from Netflix. Subscriptions lead, each group in
+    TMDB's own order.
 
     The appended section arrives under the path fragment itself — TMDB names it
     ``watch/providers`` — and both spellings are read because nothing here has
@@ -150,15 +170,94 @@ def tmdb_providers(payload, countries):
     rather than to an error on a page.
     """
     section = (payload or {}).get("watch/providers") or (payload or {}).get("watch_providers")
-    results = (section or {}).get("results") or {}
+    results = section.get("results") if isinstance(section, dict) else None
+    if not isinstance(results, dict):
+        results = {}
     found = {}
     for code in countries:
         code = code.upper()
-        names = [
-            entry["provider_name"]
-            for entry in (results.get(code) or {}).get("flatrate") or []
-            if entry.get("provider_name")
-        ]
-        if names:
-            found[code] = names[:MAX_PROVIDERS]
+        country = results.get(code)
+        offers = _offers(country if isinstance(country, dict) else {})
+        if offers:
+            found[code] = _capped(offers)
     return found
+
+
+def _offers(country):
+    """One country's offers, a service named once however many plans it sells."""
+    offers = []
+    for groups, free in ((SUBSCRIPTION_GROUPS, False), (FREE_GROUPS, True)):
+        entries = [entry for group in groups for entry in _listed(country.get(group))]
+        entries.sort(key=_rank)
+        for entry in entries:
+            name = entry.get("provider_name")
+            logo = entry.get("logo_path")
+            if isinstance(name, str) and name.strip():
+                offer = {"name": name.strip(), "logo": logo if isinstance(logo, str) else ""}
+                _keep(offers, {**offer, "free": free})
+    return offers
+
+
+def _capped(offers):
+    """The first few of each kind, still in the order they were ranked."""
+    room = {False: MAX_SUBSCRIPTIONS, True: MAX_FREE}
+    kept = []
+    for offer in offers:
+        if room[offer["free"]]:
+            room[offer["free"]] -= 1
+            kept.append(offer)
+    return kept
+
+
+def _listed(entries):
+    return (
+        [entry for entry in entries if isinstance(entry, dict)] if isinstance(entries, list) else []
+    )
+
+
+def _rank(entry):
+    """TMDB's rank for an entry; one it gave no rank goes after those it did."""
+    rank = entry.get("display_priority")
+    return rank if isinstance(rank, int) and not isinstance(rank, bool) else math.inf
+
+
+def _keep(offers, offer):
+    """Add ``offer`` unless the row already names the service it sells.
+
+    TMDB files "Netflix basic with Ads" and "HBO Max Amazon Channel" as services
+    of their own, and a row of logos showing Netflix twice says nothing twice.
+    The service's own listing stands for its plans and its resellers, wherever
+    the first of them was ranked, and is free if any of them is.
+    """
+    service = _service(offer["name"])
+    for kept in offers:
+        known = _service(kept["name"])
+        if _key(service) == _key(known) or service.startswith(known + " "):
+            kept["free"] = kept["free"] or offer["free"]
+            if offer["name"] == service and kept["name"] != known:
+                kept.update(name=offer["name"], logo=offer["logo"] or kept["logo"])
+            return
+    plans = [kept for kept in offers if _service(kept["name"]).startswith(service + " ")]
+    if plans:
+        plans[0].update(
+            offer,
+            logo=offer["logo"] or plans[0]["logo"],
+            free=offer["free"] or any(kept["free"] for kept in plans),
+        )
+        offers[:] = [kept for kept in offers if not any(kept is plan for plan in plans[1:])]
+        return
+    offers.append(offer)
+
+
+def _service(name):
+    """The name of the service an offer sells, a reseller's suffix taken off."""
+    for suffix in RESOLD_SUFFIXES:
+        if name.endswith(suffix):
+            return name.removesuffix(suffix).strip()
+    return name
+
+
+def _key(name):
+    """What two spellings of one service share: "France TV" is france.tv, M6plus is M6+."""
+    key = re.sub(r"[\W_]", "", name.casefold().replace("+", "plus"))
+    return SAME_SERVICE.get(key, key or name)

@@ -83,8 +83,12 @@ def _fold(merged, row, origin):
         found["rating"] = _rating(row.rating)
     if not found["review"]:
         found["review"] = row.review
+    # Only the diary's "Watched Date" says when a film was seen. The "Date" every
+    # file carries is the day the row was written on Letterboxd — the day a film
+    # was ticked, rated or added to the watchlist — and taking it for the viewing
+    # dated years of history to the afternoon somebody filled in their account.
     if found["watched_date"] is None:
-        found["watched_date"] = parse_date(row.watched_date) or parse_date(row.date)
+        found["watched_date"] = parse_date(row.watched_date)
     found["rewatch"] = found["rewatch"] or row.rewatch
 
 

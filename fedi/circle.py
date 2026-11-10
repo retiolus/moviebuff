@@ -54,6 +54,7 @@ from fedi.selectors import newest_per_note
 from fedi.services.accounts import SUSPEND, without_removed
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
+from moviebuff.viewing_dates import NEWEST_FIRST
 from moviebuff.visibility import FOR_A_FOLLOWER
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
@@ -288,7 +289,7 @@ def _on_film(movie, by_user, ids):
     # rewatch logged without a grade does not undo the last grade they gave it.
     for row in (
         Watched.objects.filter(movie=movie, user_id__in=by_user, visibility__in=FOR_A_FOLLOWER)
-        .order_by("-watched_date", "-pk")
+        .order_by(*NEWEST_FIRST)
         .values("user_id", "watched_date", "rating", "review", "ap_object_id")
     ):
         held = _seen_by(standing, by_user[row["user_id"]], row["watched_date"], row)
@@ -352,7 +353,7 @@ def _on_series(subject, by_user, ids):
         TvWatch.objects.filter(
             user_id__in=by_user, visibility__in=FOR_A_FOLLOWER, **{field: subject}
         )
-        .order_by("-watched_date", "-pk")
+        .order_by(*NEWEST_FIRST)
         .values("user_id", "watched_date", "rating", "review", "ap_object_id")
     ):
         seen = _seen_by(standing, by_user[row["user_id"]], row["watched_date"], row)

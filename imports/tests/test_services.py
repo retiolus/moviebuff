@@ -837,6 +837,13 @@ class BackfillTests(TestCase):
         # for no feed to carry it and no follower to receive it.
         self.assertTrue(entry.activity.backfilled)
 
+    def test_a_row_giving_no_day_leaves_the_viewing_undated(self):
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user)
+        self.assertIsNone(entry.watched_date)
+        self.assertEqual(entry.watched_precision, "unknown")
+
 
 class MatcherContractTests(TestCase):
     """The matcher is handed the item as an Entry, which is the shared shape."""

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 20:25+0100\n"
+"POT-Creation-Date: 2026-11-10 22:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7987,6 +7987,10 @@ msgid ""
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/footer.html
+msgid "Source code"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/footer.html
 #: moviebuff/templates/moviebuff/pwa/prompts.html
 msgid "Install the app"
 msgstr ""
@@ -8227,6 +8231,14 @@ msgstr ""
 msgid "Reading upwards. Turn the order around."
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/viewing_date_fields.html
+msgid "Pick a day"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/viewing_time.html
+msgid "date unknown"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html movies/views.py
 #: tv/views.py
 msgid "Take it off your watchlist"
@@ -8238,6 +8250,38 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Where to watch"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "Open on your %(name)s, in a new tab"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "Open on your %(name)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "%(name)s, free"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+#, python-format
+msgid "%(name)s, with a subscription"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Data by JustWatch"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/where_to_watch.html
+msgid "Opens the list on TMDB, in a new tab"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
@@ -8441,6 +8485,11 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
 msgid "watched %(day)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_card.html
+#, python-format
+msgid "watched in %(day)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_list.html
@@ -8845,6 +8894,42 @@ msgctxt "the date an old post carries, this year"
 msgid "M j"
 msgstr ""
 
+#: moviebuff/viewing_dates.py
+msgid "On a day"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "In a month"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "In a year"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "I don't remember"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "Write it like 12 March 2015, March 2015 or 2015, or leave it empty."
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "That year is out of range."
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "That month has no such day."
+msgstr ""
+
+#: moviebuff/viewing_dates.py movies/templates/movies/movie_details.html
+msgid "Watched on"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "A date, “March 2015”, “2015”, or nothing if you don't remember."
+msgstr ""
+
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr ""
@@ -8853,10 +8938,6 @@ msgstr ""
 msgid ""
 "Only me keeps it on your own pages and sends it to no other server. Changing "
 "it later takes the post down and publishes it again."
-msgstr ""
-
-#: movies/forms.py movies/templates/movies/movie_details.html tv/forms.py
-msgid "Watched on"
 msgstr ""
 
 #: movies/forms.py tv/forms.py users/templates/users/home.html
@@ -8993,6 +9074,12 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 msgid "Last watched"
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/episode_row.html
+msgctxt "one viewing"
+msgid "Watched"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
@@ -9765,6 +9852,11 @@ msgstr ""
 #: tv/templates/tv/components/episode_row.html
 #, python-format
 msgid "Watched %(date)s"
+msgstr ""
+
+#: tv/templates/tv/components/episode_row.html
+#, python-format
+msgid "Watched in %(date)s"
 msgstr ""
 
 #: tv/templates/tv/components/episode_row.html

@@ -25,6 +25,7 @@ from connectors.tmdb_connector import (
 from fedi.audience import audience_of
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.services.pieces import (
+    MOVIE_CATEGORY,
     MOVIE_TYPE,
     RATING_BEST,
     RATING_UNSCALED_WORST,
@@ -496,10 +497,12 @@ def movie_ap_object(movie: Movie) -> dict:
                 "cover_image_url": "moviebuff:cover_image_url",
                 "localized_title": "moviebuff:localized_title",
                 "localized_description": "moviebuff:localized_description",
+                "category": "moviebuff:category",
             },
         ],
         "id": movie_url,
         "type": MOVIE_TYPE,
+        "category": MOVIE_CATEGORY,
         "url": movie_url,
         "name": movie.title,
         "external_resources": external,
