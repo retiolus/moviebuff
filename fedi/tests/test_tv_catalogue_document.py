@@ -119,6 +119,16 @@ class BothSpellingsTests(TestCase):
             season=cls.season, episode_number=7, tmdb_episode_id=2, name="Chikhai Bardo"
         )
 
+    def test_every_level_says_it_is_television_in_a_catalogues_own_words(self):
+        # NeoDB refuses a document without ``category`` as no catalogue item at all.
+        for subject, level in (
+            (self.show, "show"),
+            (self.season, "season"),
+            (self.episode, "episode"),
+        ):
+            with self.subTest(level=level):
+                self.assertEqual(tv_ap_object(subject, level)["category"], "tv")
+
     def test_a_season_writes_its_number_both_ways(self):
         obj = tv_ap_object(self.season, "season")
 
