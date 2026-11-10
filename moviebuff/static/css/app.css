@@ -2291,6 +2291,20 @@ html,
    to take it itself. */
 html:has(> body.modal-open) { overflow: hidden; }
 
+/* iOS zooms the whole page onto any field typed into whose text is under 16px,
+   and leaves it zoomed: the installed app suddenly reads as a web page. Every
+   small field (Bootstrap's -sm, the bar's search) is brought up to 16px on a
+   touch screen rather than the viewport forbidding zoom, which would also take
+   pinch-zoom away from those who need it. :root outranks Bootstrap's
+   .input-group-sm > .form-control. */
+@media (pointer: coarse) {
+    :root :is(input:not([type=checkbox], [type=radio], [type=range], [type=color],
+        [type=file], [type=submit], [type=button], [type=reset], [type=image]),
+        select, textarea) {
+        font-size: max(1rem, 16px);
+    }
+}
+
 .app-navbar { view-transition-name: app-navbar; }
 .app-tabbar { view-transition-name: app-tabbar; }
 
