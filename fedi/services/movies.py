@@ -24,6 +24,7 @@ from connectors.tmdb_connector import (
 )
 from fedi.audience import audience_of
 from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.services.credits import credit_names
 from fedi.services.pieces import (
     MOVIE_TYPE,
     RATING_BEST,
@@ -496,6 +497,9 @@ def movie_ap_object(movie: Movie) -> dict:
                 "cover_image_url": "moviebuff:cover_image_url",
                 "localized_title": "moviebuff:localized_title",
                 "localized_description": "moviebuff:localized_description",
+                "director": "moviebuff:director",
+                "playwright": "moviebuff:playwright",
+                "actor": "moviebuff:actor",
             },
         ],
         "id": movie_url,
@@ -528,6 +532,7 @@ def movie_ap_object(movie: Movie) -> dict:
         # a film imported without its poster is a film nobody recognises.
         obj["image"] = {"type": "Image", "url": movie.poster_url_large}
         obj["cover_image_url"] = movie.poster_url_large
+    obj.update(credit_names(movie))
     return obj
 
 

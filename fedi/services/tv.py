@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from connectors.tmdb_connector import TmdbUnavailable
 from fedi.audience import audience_of
+from fedi.services.credits import credit_names
 from fedi.services.movies import rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
     TVEPISODE_TYPE,
@@ -380,6 +381,9 @@ def tv_ap_object(subject, level) -> dict:
                 "localized_description": "moviebuff:localized_description",
                 "title": "moviebuff:title",
                 "brief": "moviebuff:brief",
+                "director": "moviebuff:director",
+                "playwright": "moviebuff:playwright",
+                "actor": "moviebuff:actor",
             },
         ],
         "id": subject_url,
@@ -431,6 +435,9 @@ def tv_ap_object(subject, level) -> dict:
         obj["season_number"] = obj["seasonNumber"]
     if "episodeNumber" in obj:
         obj["episode_number"] = obj["episodeNumber"]
+    # An episode's reader copies no people, whatever the document carries.
+    if level != "episode":
+        obj.update(credit_names(subject, series=level == "show"))
     return obj
 
 

@@ -229,6 +229,17 @@ ways instead, cheapest first.
    The poster is named twice on purpose: `image` for a reader of ActivityStreams,
    `cover_image_url` for a catalogue, which reads a bare address and would
    otherwise import the film without its jacket.
+
+   A film, a series and a season also name who made them, in NeoDB's own
+   `director`, `playwright` and `actor`: lists of plain names, never objects,
+   since NeoDB checks them against a list of strings and a richer entry fails
+   the whole document. They hold what NeoDB's own TMDB reader would: the
+   `Director` credits, the `Screenplay`, `Writer`, `Teleplay` and `Story` ones,
+   and the ten lead actors in billing order. A series names its creators as its
+   directors, falling back to its directors, most episodes first, when it has
+   none. An episode names nobody, since NeoDB copies no people onto one. A peer
+   fills only the fields it holds nothing in yet, so these complete a record it
+   could not match elsewhere and never overwrite one it could.
 3. **Pairings already known**, ours and the peer's. Each new one is kept, so
    agreements between two servers accumulate into one identity across all of them.
 
