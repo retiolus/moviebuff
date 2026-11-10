@@ -20,11 +20,12 @@ from movies.services import remember_external_id
 
 
 class MovieIdProvenanceTests(TestCase):
-    def setUp(self):
-        self.held = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.held = Movie.objects.create(
             tmdb_id=9323, title="Ghost in the Shell", overview="", tmdb_poster_path=""
         )
-        self.other = Movie.objects.create(
+        cls.other = Movie.objects.create(
             tmdb_id=550, title="Fight Club", overview="", tmdb_poster_path=""
         )
 

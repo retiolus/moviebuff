@@ -11,7 +11,7 @@ No fediverse name may hold an ``@``, so what follows the first one is the host
 saying itself a second time.
 """
 
-from django.test import TestCase
+from django.test import SimpleTestCase
 
 from fedi.selectors import _handle_of
 from users.views import _parse_actor_handle
@@ -26,7 +26,7 @@ ADDRESSES = [
 ]
 
 
-class HandleFromAnAddressTests(TestCase):
+class HandleFromAnAddressTests(SimpleTestCase):
     def test_the_search_reads_every_shape_the_same_way(self):
         for address, name, host in ADDRESSES:
             with self.subTest(address=address):

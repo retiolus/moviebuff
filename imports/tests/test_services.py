@@ -51,8 +51,9 @@ def anime(mal_id, **fields):
 
 
 class StartTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
 
     def test_a_file_becomes_one_row_per_title(self):
         job = services.start(
@@ -99,10 +100,11 @@ class StartTests(TestCase):
 
 
 class ScanTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.job = services.start(
-            self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV})
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.job = services.start(
+            cls.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV})
         )
 
     def test_a_certain_match_arrives_ticked(self):
@@ -241,12 +243,13 @@ class ScanTests(TestCase):
 
 
 class MovieWriteTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.movie = Movie.objects.create(
             tmdb_id=496243, title="Parasite", overview="", tmdb_poster_path=""
         )
-        self.job = ImportJob.objects.create(user=self.user, source="letterboxd", total=1)
+        cls.job = ImportJob.objects.create(user=cls.user, source="letterboxd", total=1)
 
     def item(self, **fields):
         fields.setdefault("shelf", "watched")
@@ -400,13 +403,14 @@ class MovieWriteTests(TestCase):
 
 
 class SeriesWriteTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.show = TvShow.objects.create(tmdb_id=95479, title="Jujutsu Kaisen")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=24)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.show = TvShow.objects.create(tmdb_id=95479, title="Jujutsu Kaisen")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=24)
         for number in range(1, 25):
-            TvEpisode.objects.create(season=self.season, episode_number=number, name=f"E{number}")
-        self.job = ImportJob.objects.create(user=self.user, source="mal", total=1)
+            TvEpisode.objects.create(season=cls.season, episode_number=number, name=f"E{number}")
+        cls.job = ImportJob.objects.create(user=cls.user, source="mal", total=1)
 
     def item(self, **fields):
         fields.setdefault("shelf", "watched")
@@ -714,11 +718,12 @@ class SeriesWriteTests(TestCase):
 class CorrectionTests(TestCase):
     """The page a row is put right on, where a wrong kind is what is wrong."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.job = ImportJob.objects.create(user=self.user, source="letterboxd", total=1)
-        self.item = ImportItem.objects.create(
-            job=self.job,
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.job = ImportJob.objects.create(user=cls.user, source="letterboxd", total=1)
+        cls.item = ImportItem.objects.create(
+            job=cls.job,
             source_ref="chernobyl::2019",
             kind="movie",
             title="Chernobyl",
@@ -807,16 +812,17 @@ class CorrectionTests(TestCase):
 class BackfillTests(TestCase):
     """What an import writes is a record, not an announcement."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
-        self.job = ImportJob.objects.create(user=self.user, source="letterboxd", total=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
+        cls.job = ImportJob.objects.create(user=cls.user, source="letterboxd", total=1)
         ImportItem.objects.create(
-            job=self.job,
+            job=cls.job,
             source_ref="heat::1995",
             kind="movie",
             title="Heat",
-            movie=self.movie,
+            movie=cls.movie,
             shelf="watched",
             state=ImportItem.MATCHED,
             selected=True,

@@ -6,7 +6,7 @@ import tracemalloc
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from fedi import tasks
 from fedi.models import FediActivity, FediDelivery, FediFollower
@@ -41,8 +41,11 @@ def chunked(status: bytes, body: bytes, *headers: bytes) -> bytes:
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class DeliveryAnswerBoundsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor = get_user_model().objects.create_user("alice", password="x").fediactor
+
     def setUp(self):
-        self.actor = get_user_model().objects.create_user("alice", password="x").fediactor
         judged = patch("fedi.utils.checked_addresses", return_value=["127.0.0.1"])
         judged.start()
         self.addCleanup(judged.stop)
@@ -137,8 +140,11 @@ class DeliveryAnswerBoundsTests(TestCase):
 class DeliveryBooksTests(TestCase):
     """What a follower's server answers reaches the row the way it always did."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor = get_user_model().objects.create_user("alice", password="x").fediactor
+
     def setUp(self):
-        self.actor = get_user_model().objects.create_user("alice", password="x").fediactor
         judged = patch("fedi.utils.checked_addresses", return_value=["127.0.0.1"])
         judged.start()
         self.addCleanup(judged.stop)
@@ -180,7 +186,7 @@ class DeliveryBooksTests(TestCase):
         self.assertLessEqual(len(row.last_error), 500)
 
 
-class SendsAreBoundedTests(TestCase):
+class SendsAreBoundedTests(SimpleTestCase):
     def test_every_task_that_posts_has_a_limit_it_is_not_requeued_past(self):
         for task in (
             tasks.deliver_activity,

@@ -19,15 +19,15 @@ from fedi.views import inbox
     ROOT_URLCONF="moviebuff.urls",
 )
 class ActorKeyCacheTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
         # Two more local actors stand in for sending servers: each owns a real
         # key pair, so the deliveries below carry genuine signatures.
-        self.sender = User.objects.create_user(username="bob", password="pwd").fediactor
-        self.stranger = User.objects.create_user(username="carol", password="pwd").fediactor
+        cls.sender = User.objects.create_user(username="bob", password="pwd").fediactor
+        cls.stranger = User.objects.create_user(username="carol", password="pwd").fediactor
 
     def actor_document(self, of=None):
         of = of or self.sender

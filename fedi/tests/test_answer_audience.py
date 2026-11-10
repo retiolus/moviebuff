@@ -31,26 +31,27 @@ def bob():
     ROOT_URLCONF="moviebuff.urls",
 )
 class AnswerAudienceTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user("alice", password="pwd")
-        self.carol = User.objects.create_user("carol", password="pwd")
-        for user in (self.alice, self.carol):
+        cls.alice = User.objects.create_user("alice", password="pwd")
+        cls.carol = User.objects.create_user("carol", password="pwd")
+        for user in (cls.alice, cls.carol):
             profile = user.userprofile
             profile.fedi_enabled = True
             profile.save()
-        self.note_uuid = uuid.uuid4()
-        self.note_id = f"https://example.com/notes/{self.note_uuid}"
+        cls.note_uuid = uuid.uuid4()
+        cls.note_id = f"https://example.com/notes/{cls.note_uuid}"
         FediActivity.objects.create(
-            actor=self.alice.fediactor,
+            actor=cls.alice.fediactor,
             ap_id=f"https://example.com/activities/{uuid.uuid4()}",
             type="Create",
             payload={
                 "type": "Create",
-                "object": {"id": self.note_id, "type": "Note", "content": "Watched."},
+                "object": {"id": cls.note_id, "type": "Note", "content": "Watched."},
             },
         )
-        self.counter = 0
+        cls.counter = 0
 
     def answer(self, *, to, cc=()):
         self.counter += 1

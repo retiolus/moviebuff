@@ -59,10 +59,10 @@ def about_a_film():
     ROOT_URLCONF="moviebuff.urls",
 )
 class DomainBlockTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
         for actor_id in (BAD, UNDER, DISTANT, FINE):
             host = actor_id.split("/")[2]
             FediRemoteActor.objects.create(

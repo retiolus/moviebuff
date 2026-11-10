@@ -17,10 +17,11 @@ AS2 = "application/activity+json"
 class AHeadOnAFilmTests(TestCase):
     """A HEAD on a film's page is answered from the row, never with a TMDB refresh."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # An empty overview is what sends a GET of this page to TMDB.
-        self.movie = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell", overview="")
-        self.url = reverse("movie_details", args=[self.movie.id])
+        cls.movie = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell", overview="")
+        cls.url = reverse("movie_details", args=[cls.movie.id])
 
     @patch("movies.services.TMDbConnector")
     def test_a_head_on_a_film_calls_no_tmdb(self, connector_cls):

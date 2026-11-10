@@ -13,8 +13,9 @@ BOB = "https://peer.example/users/bob"
 
 
 class SeriesReviewAudienceTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="peer.example", is_moviebuff=True
         )
 

@@ -1,7 +1,7 @@
 """Rules, the About page and its companions: writing them, and reading them."""
 
 from django.template.loader import render_to_string
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -19,8 +19,11 @@ from .harness import a_member, a_role, a_superuser, staff
 
 
 class RulesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.writer = staff("writer", a_role("Writers", 10, Capability.MANAGE_RULES))
+
     def setUp(self):
-        self.writer = staff("writer", a_role("Writers", 10, Capability.MANAGE_RULES))
         self.client.force_login(self.writer)
 
     def test_a_rule_is_added_at_the_end_and_logged(self):
@@ -87,8 +90,11 @@ class RulesTests(TestCase):
 
 
 class AboutTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.root = a_superuser()
+
     def setUp(self):
-        self.root = a_superuser()
         self.client.force_login(self.root)
 
     def test_an_empty_server_says_what_it_has_not_published(self):
@@ -204,7 +210,7 @@ class AboutTests(TestCase):
         self.assertContains(page, "has not yet published an address where somebody")
 
 
-class StructuredTextTests(TestCase):
+class StructuredTextTests(SimpleTestCase):
     def test_the_privacy_draft_is_drawn_with_its_headings_and_lists(self):
         draft = render_to_string("moderation/privacy_draft.en.txt")
 

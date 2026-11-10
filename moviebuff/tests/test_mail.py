@@ -4,7 +4,7 @@ import smtplib
 from unittest.mock import patch
 
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from moviebuff.mail import can_send, send_later
 from moviebuff.tasks import send_mail
@@ -73,7 +73,7 @@ class SendingTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
 
-class DeliveryTests(TestCase):
+class DeliveryTests(SimpleTestCase):
     def test_an_address_the_server_refuses_is_not_tried_again(self):
         refused = smtplib.SMTPRecipientsRefused({"ann@example.org": (550, b"no")})
 

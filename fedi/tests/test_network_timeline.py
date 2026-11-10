@@ -43,19 +43,20 @@ def gladiator():
     ROOT_URLCONF="moviebuff.urls",
 )
 class NetworkTimelineTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.other = User.objects.create_user(username="bob", password="pwd")
-        other_profile = self.other.userprofile
+        cls.actor = cls.user.fediactor
+        cls.other = User.objects.create_user(username="bob", password="pwd")
+        other_profile = cls.other.userprofile
         other_profile.fedi_enabled = True
         other_profile.save()
-        self.other_actor = self.other.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.other_actor = cls.other.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
             display_name="Bob",
@@ -64,7 +65,7 @@ class NetworkTimelineTests(TestCase):
         )
         # A server nobody here follows. Its posts are on this server all the
         # same: one of them was passed on by somebody who is followed.
-        self.stranger = FediRemoteActor.objects.create(
+        cls.stranger = FediRemoteActor.objects.create(
             id=STRANGER,
             username="carol",
             display_name="Carol",
@@ -72,8 +73,10 @@ class NetworkTimelineTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def write(

@@ -20,19 +20,20 @@ CAROL = "https://remote.example/users/carol"
     ALLOWED_HOSTS=["example.com"],
 )
 class NoteRepliesCollectionTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.note_id = absolute_url(f"/notes/{NOTE_UUID}")
-        self.activity = FediActivity.objects.create(
-            actor=self.user.fediactor,
+        cls.note_id = absolute_url(f"/notes/{NOTE_UUID}")
+        cls.activity = FediActivity.objects.create(
+            actor=cls.user.fediactor,
             ap_id=absolute_url("/activities/22222222-2222-2222-2222-222222222222"),
             type="Create",
             payload={
                 "type": "Create",
-                "object": {"id": self.note_id, "type": "Note", "content": "Watched Heat."},
+                "object": {"id": cls.note_id, "type": "Note", "content": "Watched Heat."},
             },
         )
 

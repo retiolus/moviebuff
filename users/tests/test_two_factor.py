@@ -8,7 +8,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import SESSION_KEY, get_user_model
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from django_otp.oath import TOTP
@@ -46,9 +46,10 @@ def two_factor_on(user) -> tuple[TOTPDevice, list[str]]:
 
 
 class SigningInTests(TestCase):
-    def setUp(self):
-        self.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
-        self.device, self.backup_codes = two_factor_on(self.member)
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
+        cls.device, cls.backup_codes = two_factor_on(cls.member)
 
     def sign_in(self, next_url=""):
         address = reverse("login") + (f"?next={next_url}" if next_url else "")
@@ -309,8 +310,11 @@ class SigningInTests(TestCase):
 
 
 class TurningItOnTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
+
     def setUp(self):
-        self.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
         self.client.force_login(self.member)
 
     def pending(self, client=None) -> TOTPDevice:
@@ -434,9 +438,12 @@ class TurningItOnTests(TestCase):
 
 
 class ChangingItTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
+        cls.device, cls.backup_codes = two_factor_on(cls.member)
+
     def setUp(self):
-        self.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
-        self.device, self.backup_codes = two_factor_on(self.member)
         self.client.force_login(self.member)
 
     def test_new_backup_codes_need_the_password_and_a_code_and_end_the_old_ones(self):
@@ -547,7 +554,7 @@ class ChangingItTests(TestCase):
         )
 
 
-class AdminTests(TestCase):
+class AdminTests(SimpleTestCase):
     def test_no_admin_panel_shows_a_members_secret_or_codes(self):
         self.assertFalse(admin.site.is_registered(TOTPDevice))
         self.assertFalse(admin.site.is_registered(StaticDevice))
@@ -556,9 +563,12 @@ class AdminTests(TestCase):
 class OwnAccountInTheAdminTests(TestCase):
     """What a staff session may not do to its own account, borrowed or not."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.root = get_user_model().objects.create_superuser("root", password="pass-for-tests")
+        cls.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
+
     def setUp(self):
-        self.root = get_user_model().objects.create_superuser("root", password="pass-for-tests")
-        self.member = get_user_model().objects.create_user("alice", password="pass-for-tests")
         self.client.force_login(self.root)
 
     def test_ones_own_password_is_changed_on_the_sites_form_however_the_id_is_spelt(self):

@@ -31,8 +31,11 @@ def a_request(username="bob", email=None, **extra) -> SignUpRequest:
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class SignUpQueueTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.mod = staff("mod", a_role("Mods", 10, Capability.MANAGE_SIGN_UPS))
+
     def setUp(self):
-        self.mod = staff("mod", a_role("Mods", 10, Capability.MANAGE_SIGN_UPS))
         self.client.force_login(self.mod)
 
     def answer(self, *requests, action, reason=""):
@@ -211,8 +214,11 @@ class SignUpQueueTests(TestCase):
 
 
 class EmailDomainTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.mod = staff("mod", a_role("Mods", 10, Capability.MANAGE_SIGN_UPS))
+
     def setUp(self):
-        self.mod = staff("mod", a_role("Mods", 10, Capability.MANAGE_SIGN_UPS))
         self.client.force_login(self.mod)
 
     def test_a_provider_is_blocked_however_it_is_typed_and_logged_once(self):
@@ -245,8 +251,9 @@ class EmailDomainTests(TestCase):
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class InviteTests(TestCase):
-    def setUp(self):
-        self.inviters = a_role("Inviters", 5, Capability.INVITE_USERS)
+    @classmethod
+    def setUpTestData(cls):
+        cls.inviters = a_role("Inviters", 5, Capability.INVITE_USERS)
 
     def test_an_inviter_makes_a_link_sees_their_own_and_withdraws_it(self):
         ann = staff("ann", self.inviters)
@@ -308,15 +315,14 @@ class InviteTests(TestCase):
 
 
 class InvitesFollowRolesTests(TestCase):
-    def setUp(self):
-        self.boss = staff(
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = staff(
             "boss", a_role("Managers", 50, Capability.MANAGE_ROLES, Capability.INVITE_USERS)
         )
-        self.inviters = a_role("Inviters", 5, Capability.INVITE_USERS)
-        self.ann = staff("ann", self.inviters)
-        self.invite = Invite.objects.create(
-            code="ann-s", created_by=self.ann, created_by_label="ann"
-        )
+        cls.inviters = a_role("Inviters", 5, Capability.INVITE_USERS)
+        cls.ann = staff("ann", cls.inviters)
+        cls.invite = Invite.objects.create(code="ann-s", created_by=cls.ann, created_by_label="ann")
 
     def assert_withdrawn(self):
         self.invite.refresh_from_db()
@@ -352,8 +358,11 @@ class InvitesFollowRolesTests(TestCase):
 
 
 class SettingsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = staff("admin", a_role("Admins", 50, Capability.MANAGE_SETTINGS))
+
     def setUp(self):
-        self.admin = staff("admin", a_role("Admins", 50, Capability.MANAGE_SETTINGS))
         self.client.force_login(self.admin)
 
     @override_settings(REGISTRATION_MODE="open")

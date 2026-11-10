@@ -54,11 +54,12 @@ def episode_note(*, stands="", season=14, episode=18, state="complete"):
     ROOT_URLCONF="moviebuff.urls",
 )
 class EpisodeCardTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=SHOW_TMDB, title="American Dad!", first_air_date="2005-02-06"
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=14, episode_count=22)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=14, episode_count=22)
 
     def episode(self, name="The Long Bomb", number=18):
         return TvEpisode.objects.create(

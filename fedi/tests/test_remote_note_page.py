@@ -2,7 +2,7 @@
 
 import uuid
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from fedi.models import FediRemoteActivity, FediRemoteActor
@@ -34,15 +34,16 @@ def note_payload(*, note_id, content, kind="Create", url=""):
     ROOT_URLCONF="moviebuff.urls",
 )
 class RemoteNotePageTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID,
             username="bob",
             display_name="Bob",
             host=REMOTE_HOST,
             is_moviebuff=True,
         )
-        self.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
+        cls.note_id = f"https://{REMOTE_HOST}/notes/{uuid.uuid4()}"
 
     def store(self, *, content="hello from bob", kind="Create", url=""):
         payload = note_payload(note_id=self.note_id, content=content, kind=kind, url=url)
@@ -96,7 +97,7 @@ class RemoteNotePageTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class NoteAddressTests(TestCase):
+class NoteAddressTests(SimpleTestCase):
     def test_a_post_of_ours_is_at_home_under_its_own_id(self):
         from fedi.cards import note_addresses
 

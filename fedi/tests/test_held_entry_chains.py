@@ -34,14 +34,16 @@ def failing(status=503):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class HeldEntryChainTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.her = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.her = FediRemoteActor.objects.create(
             id=HER, username="her", host="hers.example", is_moviebuff=True
         )
-        self.other = FediRemoteActor.objects.create(
+        cls.other = FediRemoteActor.objects.create(
             id=OTHER, username="other", host="other.example", is_moviebuff=True
         )
+
+    def setUp(self):
         for patcher in (
             resolving_publicly(),
             patch("fedi.utils.dialling.get", side_effect=lambda *_a, **_k: failing()),

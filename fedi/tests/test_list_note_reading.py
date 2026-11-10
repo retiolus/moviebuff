@@ -85,17 +85,18 @@ def wrapped(note):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AListNoteIsReadAsAListTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
-        self.film = Movie.objects.create(tmdb_id=603, title="The Matrix")
-        self.film_url = f"https://example.com/movies/details/{self.film.id}/"
+        cls.film = Movie.objects.create(tmdb_id=603, title="The Matrix")
+        cls.film_url = f"https://example.com/movies/details/{cls.film.id}/"
 
     def ours(self, name, description=""):
         note = a_list_note(self.actor.actor_id, "example.com", name=name, description=description)

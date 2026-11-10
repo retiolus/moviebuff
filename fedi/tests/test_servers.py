@@ -259,9 +259,9 @@ class ServerRecordTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class PurgeTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
         FediRemoteActor.objects.create(id=PEER, username="carol", host="peer.example")
         FediRemoteActor.objects.create(
             id="https://fine.example/users/dan", username="dan", host="fine.example"

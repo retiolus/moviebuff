@@ -15,9 +15,10 @@ from users.models import UserProfile, get_or_create_profile
 
 
 class ReferenceCountryTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.profile = get_or_create_profile(self.user)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.profile = get_or_create_profile(cls.user)
         forget_served_countries()
 
     def test_the_language_decides_while_nobody_has_chosen(self):
@@ -53,8 +54,11 @@ class ReferenceCountryTests(TestCase):
 
 
 class CountrySettingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+
     def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
         self.client.force_login(self.user)
         cache.clear()
 

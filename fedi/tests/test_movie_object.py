@@ -32,8 +32,9 @@ def catalogue_object(**overrides):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MovieApObjectTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",
@@ -74,8 +75,9 @@ class MovieApObjectTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class MovieAddressNegotiationTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path=""
         )
 
@@ -105,13 +107,14 @@ class MovieAddressNegotiationTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class NoteReferencesTheMovieTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",

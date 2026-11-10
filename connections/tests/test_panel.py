@@ -32,7 +32,6 @@ from unittest import skipIf
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -45,8 +44,11 @@ PANEL = f"{reverse('settings')}?tab=connections"
 
 
 class PanelTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.client.force_login(self.user)
 
     def test_the_connections_panel_renders_before_anything_is_wired_up(self):
@@ -175,13 +177,15 @@ class PanelTests(TestCase):
 class BackfillBudgetTests(TestCase):
     """How often one member may send this server out to an address of their choosing."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # Counted in the cache, which no test rolls back the way it rolls back
         # the database.
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
+    def setUp(self):
         self.connection = services.connect(self.user)
+        self.client.force_login(self.user)
 
     def ask(self):
         # The address guard resolves names and a test may not, so what the form
@@ -218,8 +222,11 @@ class BackfillBudgetTests(TestCase):
 class OwnershipTests(TestCase):
     """One test per view that writes, each of them from somebody else's session."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user("owner", password="pass-for-tests")
+
     def setUp(self):
-        self.owner = get_user_model().objects.create_user("owner", password="pass-for-tests")
         self.connection = services.connect(self.owner)
         self.stranger = get_user_model().objects.create_user("stranger", password="pass-for-tests")
         self.client.force_login(self.stranger)
@@ -280,10 +287,13 @@ class FetchingPanelTests(TestCase):
     running, and why the last one is not.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
         self.connection = services.connect(self.user)
+        self.client.force_login(self.user)
 
     def test_a_running_fetch_is_said_and_the_form_is_not_offered_again(self):
         services.arm_backfill(
@@ -365,8 +375,11 @@ class SeveralKindsTests(TestCase):
     saved and refused correctly by a page that was never told it existed.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.client.force_login(self.user)
 
     def test_what_is_not_connected_is_offered_and_what_is_connected_is_not(self):

@@ -36,11 +36,12 @@ DAN = "https://third.example/users/dan"
     ROOT_URLCONF="moviebuff.urls",
 )
 class AWithdrawalReachesWhoReactedTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
-        self.note_id = a_post(self.alice)
-        self.act = FediActivity.objects.get(payload__object__id=self.note_id)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
+        cls.note_id = a_post(cls.alice)
+        cls.act = FediActivity.objects.get(payload__object__id=cls.note_id)
 
     def like(self, actor_id, n=1):
         FediLike.objects.create(

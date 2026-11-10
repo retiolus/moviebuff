@@ -69,8 +69,9 @@ def a_peer_post(author=CAROL, *, note_id=None):
     ROOT_URLCONF="moviebuff.urls",
 )
 class FilingAReportTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
         FediRemoteActor.objects.create(
             id=CAROL,
             username="carol",
@@ -309,9 +310,10 @@ class FilingAReportTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AFlagFromAnotherServerTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.server = {**a_peer(PEER_SERVER), "type": "Application"}
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.server = {**a_peer(PEER_SERVER), "type": "Application"}
 
     def flag(self, *objects, flag_id="https://peer.example/flags/1"):
         return {

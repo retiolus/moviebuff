@@ -9,7 +9,6 @@ import io
 import json
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -116,9 +115,9 @@ def a_dump(series, *seasons):
 
 
 class RenumberedSeasonTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="x")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
 
     def scanned(self, series, *seasons, **fault):
         job = services.start(self.user, "jellyfin", a_dump(series, *seasons))
@@ -355,10 +354,10 @@ class RenumberedSeasonTests(TestCase):
 class SeasonStoppedPartWayTests(TestCase):
     """A season not played through carries no shelf, and how far it got is still real."""
 
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.ordinary = {"tmdb_id": 1396, "seasons": {1: 7, 2: 13}, "groups": []}
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.ordinary = {"tmdb_id": 1396, "seasons": {1: 7, 2: 13}, "groups": []}
 
     def imported(self, series, *seasons):
         job = services.start(self.user, "jellyfin", a_dump(series, *seasons))
@@ -476,9 +475,9 @@ class SeasonStoppedPartWayTests(TestCase):
 class SeriesNumberedAlikeTests(TestCase):
     """What the crossing must leave as it was on a series numbered alike on both sides."""
 
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="x")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
 
     def test_an_ordinary_season_watched_through_is_still_one_viewing(self):
         series = {"tmdb_id": 1396, "seasons": {1: 7, 2: 13}, "groups": []}

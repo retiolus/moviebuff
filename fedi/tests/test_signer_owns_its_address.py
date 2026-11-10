@@ -50,21 +50,22 @@ def _a_key_pair() -> tuple[str, str]:
     ROOT_URLCONF="moviebuff.urls",
 )
 class ASignerOwnsItsAddressTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediFollowing.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id=VICTIM,
             state=FediFollowing.ACCEPTED,
             follow_ap_id="https://example.com/users/alice/follows/1",
         )
         FediRemoteActor.objects.create(id=VICTIM, username="bob", host="remote.example")
-        self.private_pem, self.public_pem = _a_key_pair()
+        cls.private_pem, cls.public_pem = _a_key_pair()
 
     def deliver(self, activity, *, served_at, claiming):
         """Sign as the account at ``served_at``, whose document claims ``claiming``."""

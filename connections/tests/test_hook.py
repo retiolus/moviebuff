@@ -21,7 +21,6 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -53,12 +52,14 @@ def an_event(account=THEIR_ACCOUNT, name="Reader"):
 
 
 class HookTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # The budget below is counted in the cache, which no test rolls back the
         # way it rolls back the database: a burst spent in one test is still
         # spent when the next one reuses the same connection id.
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
+    def setUp(self):
         self.connection = MediaServerConnection.objects.create(user=self.user)
 
     def address(self, secret=None):

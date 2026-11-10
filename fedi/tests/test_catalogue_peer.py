@@ -171,13 +171,13 @@ class CatalogueDetectionTests(TestCase):
 class CataloguePeerPageTests(TestCase):
     """The page such an account gets, drawn as a member's own page is."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.client.force_login(self.user)
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.movie = Movie.objects.create(
             tmdb_id=152601, title="Her", release_date="2013-12-18", tmdb_poster_path="/her.jpg"
         )
-        self.remote_actor = FediRemoteActor.objects.create(
+        cls.remote_actor = FediRemoteActor.objects.create(
             id=ACTOR_ID,
             username="bob",
             host="catalogue.example",
@@ -185,6 +185,9 @@ class CataloguePeerPageTests(TestCase):
             is_catalogue=True,
             last_synced_at=timezone.now(),
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def page(self):
         url = reverse("remote_profile", args=["catalogue.example", "bob"])

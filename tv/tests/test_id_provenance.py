@@ -15,11 +15,12 @@ from tv.services import remember_external_id
 
 
 class TvIdProvenanceTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.other = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
-        self.season = TvSeason.objects.create(show=self.show, season_number=2)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.other = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
 
     def test_what_tmdb_says_beats_a_peer_that_got_there_first(self):
         # The regression provenance exists to stop: a show's own TMDB record is

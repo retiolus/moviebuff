@@ -20,11 +20,12 @@ CAROL = "https://third.example/users/carol"
     ROOT_URLCONF="moviebuff.urls",
 )
 class ForgettingTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bea = a_member("bea")
-        self.note = a_post(self.alice)
-        self.bob = a_peer(BOB)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bea = a_member("bea")
+        cls.note = a_post(cls.alice)
+        cls.bob = a_peer(BOB)
 
     def test_taking_a_like_back_takes_the_line_with_it(self):
         put_reaction(self.bea.fediactor, "Like", self.note)
@@ -155,9 +156,10 @@ class ForgettingTests(TestCase):
 class HostileAddressTests(TestCase):
     """The one address on a line that a stranger's server gets to write."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bob = remote_brief(a_peer(BOB))
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bob = remote_brief(a_peer(BOB))
 
     def a_note(self, **overrides):
         note = {

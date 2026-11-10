@@ -16,7 +16,6 @@ from urllib.parse import urlparse
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.core.management import call_command
 from django.http import Http404
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
@@ -51,20 +50,22 @@ CAROL = APeer("https://other.example/users/carol")
 class ReadingByASignedGetTests(TestCase):
     """Alice posts for her followers; Bob follows her from afar; Carol does not."""
 
-    def setUp(self):
-        cache.clear()
-        self.alice = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.alice.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.alice.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.follower = FediFollower.objects.create(
-            actor=self.alice.fediactor,
+        cls.follower = FediFollower.objects.create(
+            actor=cls.alice.fediactor,
             remote_actor_id=BOB.actor_id,
             inbox=f"{BOB.actor_id}/inbox",
             state=FediFollower.ACCEPTED,
         )
         for peer in (BOB, CAROL):
             remember_key(peer.key_id, peer.actor_id, peer.public_key_pem)
+
+    def setUp(self):
         delivery = patch("fedi.tasks.deliver_activity.delay")
         delivery.start()
         self.addCleanup(delivery.stop)
@@ -228,13 +229,15 @@ class ReadingByASignedGetTests(TestCase):
 class ReadingAsAnAccountKeptOutTests(TestCase):
     """Alice blocks Carol, or Carol's server is suspended: Carol's server reads nothing of hers."""
 
-    def setUp(self):
-        cache.clear()
-        self.alice = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.alice.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.alice.userprofile
         profile.fedi_enabled = True
         profile.save()
         remember_key(CAROL.key_id, CAROL.actor_id, CAROL.public_key_pem)
+
+    def setUp(self):
         delivery = patch("fedi.tasks.deliver_activity.delay")
         delivery.start()
         self.addCleanup(delivery.stop)
@@ -394,11 +397,11 @@ class ReadingAsAnAccountKeptOutTests(TestCase):
 class WhoAThingIsReadForTests(TestCase):
     """The rule every signed read asks, given only an author and a degree."""
 
-    def setUp(self):
-        cache.clear()
-        self.actor = get_user_model().objects.create_user(username="alice").fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor = get_user_model().objects.create_user(username="alice").fediactor
         FediFollower.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id=BOB.actor_id,
             inbox=f"{BOB.actor_id}/inbox",
             state=FediFollower.ACCEPTED,

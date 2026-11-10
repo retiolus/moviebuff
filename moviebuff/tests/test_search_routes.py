@@ -45,13 +45,15 @@ class HashtagSearchTests(TestCase):
 class AccountByNameTests(TestCase):
     """An account typed without the @ is named beside the titles."""
 
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user("alicewonder", password="pwd")
-        profile = self.alice.userprofile
+        cls.alice = User.objects.create_user("alicewonder", password="pwd")
+        profile = cls.alice.userprofile
         profile.display_name = "Alice Liddell"
         profile.save()
+
+    def setUp(self):
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         connector = patcher.start().return_value
         self.addCleanup(patcher.stop)

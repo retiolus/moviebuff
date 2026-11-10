@@ -19,15 +19,16 @@ from tv.services import remember_external_id
 
 
 class ResolveSubjectTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # A show whose official season 10 is TheTVDB's season 11.
-        self.show = TvShow.objects.create(tmdb_id=204244, title="La isla de las tentaciones")
-        self.season = TvSeason.objects.create(show=self.show, season_number=10)
-        self.episode = TvEpisode.objects.create(
-            season=self.season, tmdb_episode_id=5551, episode_number=1
+        cls.show = TvShow.objects.create(tmdb_id=204244, title="La isla de las tentaciones")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=10)
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season, tmdb_episode_id=5551, episode_number=1
         )
         TvSourceNumbering.objects.create(
-            episode=self.episode,
+            episode=cls.episode,
             ordering_scheme=TVDB_AIRED,
             season_number=11,
             episode_number=3,
@@ -83,8 +84,9 @@ class ResolveSubjectTests(TestCase):
 
 
 class RememberExternalIdTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
 
     def test_the_same_pairing_is_remembered_once(self):
         first = remember_external_id(self.show, "tvdb", "77")

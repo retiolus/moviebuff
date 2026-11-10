@@ -11,7 +11,7 @@ saying.
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity
@@ -292,7 +292,7 @@ class OneWorkPerNoteTests(PublishingTestCase):
         self.assertNamesOneWork(self.last_note())
 
 
-class PiecesWithoutAWorkTests(TestCase):
+class PiecesWithoutAWorkTests(SimpleTestCase):
     """What the builder refuses, read off a note and nothing else."""
 
     def note(self, **overrides) -> dict:

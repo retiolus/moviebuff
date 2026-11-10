@@ -4,8 +4,7 @@ from datetime import date
 from urllib.parse import urlparse
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.cards import (
@@ -22,7 +21,7 @@ from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST
 from movies.models import Movie, Watched, Watchlist
 
 
-class NoteActionTests(TestCase):
+class NoteActionTests(SimpleTestCase):
     def test_the_declared_action_is_taken_at_its_word(self):
         obj = {ACTION_FIELD: "watchlist", "content": "Watched something"}
         self.assertEqual(note_action(obj), WATCHLIST)
@@ -47,7 +46,7 @@ class NoteActionTests(TestCase):
         self.assertEqual(note_action({"content": "hello from bob"}), NOTE)
 
 
-class WatchedDateTests(TestCase):
+class WatchedDateTests(SimpleTestCase):
     def test_start_time_is_the_day_of_the_viewing(self):
         obj = {
             "startTime": "2019-05-04T00:00:00+00:00",
@@ -66,7 +65,7 @@ class WatchedDateTests(TestCase):
         self.assertIsNone(note_watched_date(obj))
 
 
-class CardStateTests(TestCase):
+class CardStateTests(SimpleTestCase):
     def test_a_viewing_is_a_viewing_whether_or_not_it_carries_a_grade(self):
         # The stars beside the badge say the grade; a second label saying it
         # would be the duplication the card was rebuilt to be rid of.
@@ -79,7 +78,7 @@ class CardStateTests(TestCase):
         self.assertEqual(card_state(NOTE), "")
 
 
-class NoteMovieTests(TestCase):
+class NoteMovieTests(SimpleTestCase):
     def test_the_tag_names_the_movie(self):
         obj = {
             "tag": [
@@ -103,8 +102,9 @@ class NoteMovieTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class BuildCardTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
             overview="Test",
@@ -168,7 +168,7 @@ class BuildCardTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
-class AuthorTests(TestCase):
+class AuthorTests(SimpleTestCase):
     def test_one_of_ours_is_named_without_a_host(self):
         author = local_author("alice", avatar="https://img.example/a.png")
         self.assertEqual(author["handle"], "@alice")
@@ -198,14 +198,14 @@ class AuthorTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class RenderedCardTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
             overview="Test",
@@ -263,7 +263,7 @@ class RenderedCardTests(TestCase):
         Watchlist.objects.create(user=self.user, movie=self.movie)
         page = f"/users/{self.user.username}?tab=activity"
         self.assertNotContains(self.client.get(page), "Delete")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         self.assertContains(self.client.get(page), "Delete")
 
     def test_a_card_says_what_was_done_and_not_only_where_it_landed(self):

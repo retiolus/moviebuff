@@ -11,8 +11,11 @@ from django.urls import reverse
     ROOT_URLCONF="moviebuff.urls",
 )
 class ProfileFieldsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
         self.client.force_login(self.user)
 
     def save_account(self, **fields):

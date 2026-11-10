@@ -70,7 +70,7 @@ RADARR_FEED = [
 ]
 
 
-class RottenTomatoesConnectorTests(TestCase):
+class RottenTomatoesConnectorTests(SimpleTestCase):
     @patch("connectors.rottentomatoes_connector.request_json", return_value=RT_HITS)
     def test_the_year_decides_between_two_titles_that_read_the_same(self, _req):
         rating = RottenTomatoesConnector().get_movie_ratings("Dune", 2021)
@@ -112,7 +112,7 @@ class RottenTomatoesConnectorTests(TestCase):
         self.assertIsNone(RottenTomatoesConnector().get_movie_ratings("Dune", 2021))
 
 
-class RadarrRatingsConnectorTests(TestCase):
+class RadarrRatingsConnectorTests(SimpleTestCase):
     @patch("connectors.radarr_ratings_connector.request_json", return_value=RADARR_FEED)
     def test_it_keeps_imdb_metacritic_and_trakt_and_drops_the_rest(self, _req):
         ratings = RadarrRatingsConnector().get_movie_ratings("tt0133093")
@@ -131,7 +131,7 @@ class RadarrRatingsConnectorTests(TestCase):
         self.assertIsNone(RadarrRatingsConnector().get_movie_ratings("tt0133093"))
 
 
-class RatingBadgeTests(TestCase):
+class RatingBadgeTests(SimpleTestCase):
     def test_each_scale_reads_the_way_its_source_does(self):
         self.assertEqual(make_badge("rt_critic", 95)["display"], "95%")
         self.assertEqual(make_badge("imdb", 8.7)["display"], "8.7")
@@ -281,7 +281,7 @@ class MovieRatingsViewTests(TestCase):
         may_fetch.assert_called_once_with("203.0.113.7")
 
 
-class RatingFetchThrottleTests(TestCase):
+class RatingFetchThrottleTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import User
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -16,13 +16,14 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 
 
 class CataloguePageTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=1399, title="Game of Thrones", overview="Nine noble families."
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, name="Season 1")
-        self.episode = TvEpisode.objects.create(
-            season=self.season, episode_number=1, name="Winter Is Coming", tmdb_episode_id=63056
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, name="Season 1")
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season, episode_number=1, name="Winter Is Coming", tmdb_episode_id=63056
         )
 
     def test_the_old_landing_forwards_off_the_retired_tv_section(self):
@@ -89,14 +90,15 @@ class SubjectReviewTests(TestCase):
     card beside it already gave.
     """
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(
-            season=self.season, episode_number=1, name="Winter Is Coming"
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season, episode_number=1, name="Winter Is Coming"
         )
-        self.user = User.objects.create_user("viewer", password="pass-for-tests")
-        self.other = User.objects.create_user("stranger", password="pass-for-tests")
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+        cls.other = User.objects.create_user("stranger", password="pass-for-tests")
 
     def watch(self, user, subject_field, subject, **kwargs):
         return TvWatch.objects.create(
@@ -153,7 +155,7 @@ class SubjectReviewTests(TestCase):
         self.assertNotContains(response, reverse("tv_delete_watch", args=[theirs.id]))
 
 
-class LegacySearchTests(TestCase):
+class LegacySearchTests(SimpleTestCase):
     """Finding a show is the one catalogue search now; the show-only address forwards there."""
 
     def test_the_show_only_address_forwards_to_the_unified_search(self):
@@ -182,14 +184,17 @@ class TmdbRedirectTests(TestCase):
 class TheBlockOfAccountsYouFollowTests(TestCase):
     """What a series' three pages say about the people the reader follows."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=10)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 5)
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2, episode_count=10)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 5)
         ]
+
+    def setUp(self):
         self.reader = self._member("alice")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.reader)
 
     def _member(self, username):
         user = get_user_model().objects.create_user(username, password="pwd")
@@ -263,14 +268,15 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 class ReviewsArriveAScreenfulAtATimeTests(TestCase):
     """A series' pages held every review ever written about it."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.rest = reverse("tv_reviews", args=["show", self.show.id])
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.rest = reverse("tv_reviews", args=["show", cls.show.id])
         for n in range(REVIEWS_PER_PAGE + 4):
             user = get_user_model().objects.create_user(f"member{n}", password="pwd")
             TvWatch.objects.create(
                 user=user,
-                show=self.show,
+                show=cls.show,
                 watched_date=timezone.now() - datetime.timedelta(days=n),
                 review=f"Review number {n}.",
             )

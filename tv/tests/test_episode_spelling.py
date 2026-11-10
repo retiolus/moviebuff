@@ -21,13 +21,14 @@ CODE = "S01E02"
 
 
 class OneSpellingTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.episode = TvEpisode.objects.create(
-            season=self.season, episode_number=2, name="Penguin One, Us Zero"
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.first = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season, episode_number=2, name="Penguin One, Us Zero"
         )
 
     def test_the_page_writes_it_that_way_in_the_trail_the_heading_and_the_tab(self):

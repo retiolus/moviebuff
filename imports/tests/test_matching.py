@@ -12,7 +12,7 @@ numbers a source carries name the series and never the part of it.
 from unittest.mock import Mock
 
 import requests
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from connectors.anime_lists_connector import AnimeMapping
 from imports.matching import Matcher, normalise
@@ -70,7 +70,7 @@ def series_entry(title, **fields):
     return Entry(source_ref="x", kind=TV, title=title, **fields)
 
 
-class NormaliseTests(TestCase):
+class NormaliseTests(SimpleTestCase):
     def test_case_accents_and_punctuation_do_not_tell_two_films_apart(self):
         self.assertEqual(
             normalise("Mission: Impossible – Dead Reckoning"),
@@ -164,10 +164,11 @@ class KnownIdTests(TestCase):
 class PeersPairingTests(TestCase):
     """A number only another server paired, first claim standing, is never taken as certain."""
 
-    def setUp(self):
-        self.godfather = Movie.objects.create(tmdb_id=238, title="The Godfather", overview="")
+    @classmethod
+    def setUpTestData(cls):
+        cls.godfather = Movie.objects.create(tmdb_id=238, title="The Godfather", overview="")
         MovieExternalId.objects.create(
-            movie=self.godfather, provider="mal", value="199", source=SOURCE_PEER
+            movie=cls.godfather, provider="mal", value="199", source=SOURCE_PEER
         )
 
     def test_the_correspondence_table_is_asked_first_and_overrules_it(self):

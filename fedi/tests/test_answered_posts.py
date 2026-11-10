@@ -55,15 +55,16 @@ def gladiator_tag():
     ROOT_URLCONF="moviebuff.urls",
 )
 class AnsweredPostTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         # Nobody follows themselves, and it is the reader's own answers this
         # feed has to be able to show.
         profile.feed_shows_own_posts = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
@@ -72,8 +73,10 @@ class AnsweredPostTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     # --- what the tests write -------------------------------------------------
@@ -271,7 +274,8 @@ class AnsweredPostTests(TestCase):
 class ChaseAnsweredPostTests(TestCase):
     """Going to get the one post a reply is about, when we do not hold it."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host=PEER_HOST, is_moviebuff=True
         )
@@ -522,13 +526,14 @@ class ChaseAnsweredPostTests(TestCase):
 class AnswerUnderItsPostTests(TestCase):
     """A followed account's answer, under the post it answers as well as in the feed."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
             display_name="Bob",
@@ -537,8 +542,10 @@ class AnswerUnderItsPostTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def stranger_post(self):
@@ -684,13 +691,14 @@ class AnswerUnderItsPostTests(TestCase):
 class PeerPagesAreReadHereTests(TestCase):
     """A peer's account, their answers, and the way into a post — all on this server."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
             display_name="Bob",
@@ -699,9 +707,9 @@ class PeerPagesAreReadHereTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
-        self.post = FediRemoteActivity.objects.create(
+        cls.post = FediRemoteActivity.objects.create(
             remote_actor_id=PEER,
             ap_id=f"https://peer.example/act/{uuid.uuid4()}",
             type="Create",
@@ -717,6 +725,8 @@ class PeerPagesAreReadHereTests(TestCase):
                 },
             },
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def peer_answer(self):

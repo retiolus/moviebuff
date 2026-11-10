@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -175,7 +175,7 @@ class EveryPageTests(TestCase):
         self.assertEqual(shown.count(">MovieBuff<"), 1)
 
 
-class TemplateCommentTests(TestCase):
+class TemplateCommentTests(SimpleTestCase):
     """A comment must not end up on the page it explains.
 
     Django's lexer matches `{# ... #}` without DOTALL, so a comment written

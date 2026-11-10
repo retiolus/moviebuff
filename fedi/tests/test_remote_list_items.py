@@ -64,13 +64,15 @@ READING = "fedi.services.remote_list_reading"
     ACTIVITYPUB_USER_AGENT="MovieBuff",
 )
 class APeersListsTitlesAreReadTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = user.fediactor
-        self.bob = FediRemoteActor.objects.create(
+        cls.actor = user.fediactor
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="remote.example", is_moviebuff=True
         )
+
+    def setUp(self):
         judged = patch(
             "fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]
         )

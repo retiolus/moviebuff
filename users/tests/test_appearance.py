@@ -8,8 +8,11 @@ from users.models import Appearance, UserProfile, get_or_create_profile
 
 
 class AppearanceSettingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+
     def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
         self.client.force_login(self.user)
 
     def _account_post(self, **extra):

@@ -38,9 +38,10 @@ def _down():
     ROOT_URLCONF="moviebuff.urls",
 )
 class DeliveryReachedTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
 
     def _follower(self, name="bob"):
         return FediFollower.objects.create(

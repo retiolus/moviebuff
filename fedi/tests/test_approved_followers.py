@@ -40,9 +40,10 @@ FOLLOW_ID = "https://remote.example/users/bob#follows/1"
     ROOT_URLCONF="moviebuff.urls",
 )
 class ARemoteFollowerAsksTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice", approves_followers=True)
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice", approves_followers=True)
+        cls.actor = cls.alice.fediactor
 
     def deliver(self, activity):
         record = FediInboxActivity.objects.create(
@@ -344,9 +345,10 @@ class ARemoteFollowerAsksTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AMemberHereAsksTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice", approves_followers=True)
-        self.dave = a_member("dave")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice", approves_followers=True)
+        cls.dave = a_member("dave")
 
     def test_following_a_member_who_approves_is_asking(self):
         create_following(self.dave.fediactor, self.alice.fediactor.actor_id)

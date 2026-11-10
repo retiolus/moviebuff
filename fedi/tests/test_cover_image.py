@@ -16,8 +16,9 @@ from tv.models import TvSeason, TvShow
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MoviePosterTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path="/poster.jpg"
         )
 
@@ -40,11 +41,12 @@ class MoviePosterTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class ShowPosterTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=1396, title="Breaking Bad", tmdb_poster_path="/bb.jpg"
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def test_the_poster_is_served_under_both_names(self):
         obj = tv_ap_object(self.show, "show")

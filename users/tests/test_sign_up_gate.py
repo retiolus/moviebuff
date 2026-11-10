@@ -203,8 +203,9 @@ class ConfirmingTheAddressTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TurnedDownTests(TestCase):
-    def setUp(self):
-        self.asked = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
+    @classmethod
+    def setUpTestData(cls):
+        cls.asked = ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE)
 
     def test_the_applicant_learns_when_and_why_by_signing_in(self):
         refuse(self.asked, reason="We are full for now.")

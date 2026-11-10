@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -598,7 +598,7 @@ class WrittenDownTests(_Pages):
             self.assertIn(scheme_a_browser_reads(address), ("", "http", "https"))
 
 
-class PeerLinkTests(TestCase):
+class PeerLinkTests(SimpleTestCase):
     def test_refuses_whatever_is_not_a_web_address_with_a_host(self):
         for address in (
             *HOSTILE,

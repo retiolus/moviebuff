@@ -22,18 +22,19 @@ Kind = ModerationAction.Kind
 
 
 class EndingsTests(TestCase):
-    def setUp(self):
-        self.now = timezone.now()
-        self.users = {
+    @classmethod
+    def setUpTestData(cls):
+        cls.now = timezone.now()
+        cls.users = {
             name: a_member(name)
             for name in ("limited", "frozen", "ongoing", "suspended", "waiting")
         }
-        past, future = self.now - timedelta(hours=1), self.now + timedelta(days=3)
-        restrict(self.users["limited"], restriction=Restriction.LIMITED, ends_at=past)
-        restrict(self.users["frozen"], restriction=Restriction.FROZEN, ends_at=past)
-        restrict(self.users["ongoing"], restriction=Restriction.FROZEN, ends_at=future)
-        restrict(self.users["suspended"], restriction=Restriction.SUSPENDED, ends_at=past)
-        restrict(self.users["waiting"], restriction=Restriction.SUSPENDED, ends_at=future)
+        past, future = cls.now - timedelta(hours=1), cls.now + timedelta(days=3)
+        restrict(cls.users["limited"], restriction=Restriction.LIMITED, ends_at=past)
+        restrict(cls.users["frozen"], restriction=Restriction.FROZEN, ends_at=past)
+        restrict(cls.users["ongoing"], restriction=Restriction.FROZEN, ends_at=future)
+        restrict(cls.users["suspended"], restriction=Restriction.SUSPENDED, ends_at=past)
+        restrict(cls.users["waiting"], restriction=Restriction.SUSPENDED, ends_at=future)
 
     def restriction_of(self, name):
         return get_user_model().objects.get(username=name).userprofile.restriction

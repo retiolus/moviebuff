@@ -57,9 +57,11 @@ def a_plain_redirect() -> bytes:
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class RedirectAnswerBoundsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor = get_user_model().objects.create_user("alice", password="x").fediactor
+
     def setUp(self):
-        cache.clear()
-        self.actor = get_user_model().objects.create_user("alice", password="x").fediactor
         for where in ("fedi.utils", "fedi.services.collections", "fedi.services.refresher"):
             judged = patch(f"{where}.checked_addresses", return_value=LOOPBACK)
             judged.start()

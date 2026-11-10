@@ -8,7 +8,6 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
@@ -38,26 +37,26 @@ def actor_doc(actor_id=STRANGER, username="someone", name="Someone"):
     ROOT_URLCONF="moviebuff.urls",
 )
 class IncomingReplyTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # The inbox rate-limits per IP through the cache, and the cache outlives
         # a test: without this, whether a delivery lands depends on how many
         # other inbox tests ran first.
-        cache.clear()
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.note = FediActivity.objects.create(
-            actor=self.actor,
+        cls.actor = cls.user.fediactor
+        cls.note = FediActivity.objects.create(
+            actor=cls.actor,
             ap_id="https://example.com/activity/1",
             type="Create",
             visibility="public",
             payload={
                 "id": "https://example.com/activity/1",
                 "type": "Create",
-                "actor": self.actor.actor_id,
+                "actor": cls.actor.actor_id,
                 "object": {
                     "id": NOTE_ID,
                     "type": "Note",

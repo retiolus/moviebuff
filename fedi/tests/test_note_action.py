@@ -1,7 +1,6 @@
 """A note we publish says what it is a record of, rather than implying it."""
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -17,14 +16,14 @@ from movies.models import Movie, Watched, Watchlist
     ROOT_URLCONF="moviebuff.urls",
 )
 class EmittedNoteTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
             overview="Test",

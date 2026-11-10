@@ -33,10 +33,13 @@ from tv.services import (
 
 
 class RollUpTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        cls.aired = timezone.localdate() - timedelta(days=30)
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
-        self.aired = timezone.localdate() - timedelta(days=30)
         self.season = self._season(1, 3)
         self.episodes = list(self.season.episodes.order_by("episode_number"))
 
@@ -189,12 +192,13 @@ class RollUpTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class ACountSaysNothingOnTheWireTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=2, title="Twin Peaks")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=2, title="Twin Peaks")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2)
         ]
 
     def _tick(self):
@@ -243,10 +247,11 @@ class WhatAViewingSaysOnTheWireTests(TestCase):
     page calls under way.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=3, title="Severance")
-        self.aired = timezone.localdate() - timedelta(days=30)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=3, title="Severance")
+        cls.aired = timezone.localdate() - timedelta(days=30)
 
     def _season(self, number, held, catalogued):
         season = TvSeason.objects.create(show=self.show, season_number=number, episode_count=held)
@@ -287,17 +292,18 @@ class ASeasonIsAnsweredByItsOwnEpisodesTests(TestCase):
     which is most shows, and the seasons a member is proudest of finishing.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(
             tmdb_id=9,
             title="Severance",
             next_air_date=timezone.localdate() + timedelta(days=90),
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.episodes = [
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.episodes = [
             TvEpisode.objects.create(
-                season=self.season,
+                season=cls.season,
                 episode_number=n,
                 air_date=timezone.localdate() - timedelta(days=200),
             )

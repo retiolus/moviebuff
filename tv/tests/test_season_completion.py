@@ -23,15 +23,16 @@ from tv.services import (
 
 
 class SeasonFollowsItsEpisodesTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
-        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
-        self.started = timezone.now() - timedelta(days=5)
-        self.finished = timezone.now() - timedelta(days=1)
+        cls.started = timezone.now() - timedelta(days=5)
+        cls.finished = timezone.now() - timedelta(days=1)
 
     def mark_season(self, episodes, when):
         """Mark the season watched with only what has aired so far ticked."""
@@ -154,12 +155,15 @@ class CorrectingAnEpisodeDateTests(TestCase):
     watched_at = datetime(2026, 8, 1, 22, 30, tzinfo=UTC)
     corrected_to = date(2026, 8, 20)
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("bob", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=42, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("bob", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=42, title="Severance")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def correct_the_episode(self):
         set_watched(
@@ -193,12 +197,13 @@ class CorrectingAnEpisodeDateTests(TestCase):
 class TheCorrectionTravelsTests(TestCase):
     """The wrong date was wrong on every server it had reached, not only here."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("carol", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=7, title="Grand Blue Dreaming")
-        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=2)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("carol", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=7, title="Grand Blue Dreaming")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2, episode_count=2)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2)
         ]
 
     def test_the_note_says_the_day_the_season_was_finished(self):
@@ -234,15 +239,16 @@ class TheCorrectionTravelsTests(TestCase):
 class MovingAViewingBackTests(TestCase):
     """A member who marked a season today, and meant a day a year ago."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("carol", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=123249, title="My Dress-Up Darling")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("carol", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=123249, title="My Dress-Up Darling")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
-        self.today = timezone.now()
-        self.really = datetime(2025, 9, 21, tzinfo=UTC)
+        cls.today = timezone.now()
+        cls.really = datetime(2025, 9, 21, tzinfo=UTC)
 
     def mark(self, when):
         return set_watched(
@@ -329,13 +335,16 @@ class MovingAViewingBackTests(TestCase):
 class MovingASeasonOverAnEpisodeThatSpokeTests(TestCase):
     """A swept episode given an audience of its own, and the season moved back above it."""
 
-    def setUp(self):
-        self.user = a_member("dana", default_visibility="public")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("dana", default_visibility="public")
         show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        self.season = TvSeason.objects.create(show=show, season_number=1, episode_count=2)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+        cls.season = TvSeason.objects.create(show=show, season_number=1, episode_count=2)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2)
         ]
+
+    def setUp(self):
         delivery = patch("fedi.tasks.deliver_activity.delay")
         delivery.start()
         self.addCleanup(delivery.stop)
@@ -407,12 +416,13 @@ class MovingASeasonOverAnEpisodeThatSpokeTests(TestCase):
 class FillingInTests(TestCase):
     """What an import and a media server's rating event may and may not touch."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Grand Blue Dreaming")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2)
         ]
 
     def test_a_grade_alone_lands_on_an_episode_which_holds_no_standing(self):

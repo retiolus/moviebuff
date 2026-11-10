@@ -74,18 +74,18 @@ DOWN = {"refused": "refused", "500": 500, "429": 429, "401": 401}
     TMDB_API_KEY="SEKRETKEY",
 )
 class TvEntryFiledOnceTmdbAnswersTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         alice = get_user_model().objects.create_user("alice", password="pwd")
         profile = alice.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.alice = alice.fediactor
-        self.bob = FediRemoteActor.objects.create(
+        cls.alice = alice.fediactor
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="remote.example", is_moviebuff=True
         )
         FediFollowing.objects.create(
-            actor=self.alice, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
+            actor=cls.alice, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )
 
     def note(self, **overrides):

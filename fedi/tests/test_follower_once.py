@@ -18,10 +18,11 @@ PEER = "https://remote.example/users/bob"
     ROOT_URLCONF="moviebuff.urls",
 )
 class OneFollowerPerActorTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
 
     def make_follower(self):
         return FediFollower.objects.create(

@@ -16,16 +16,17 @@ from fedi.utils import HttpSignatureError
     ROOT_URLCONF="moviebuff.urls",
 )
 class UnfollowTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user(username="alice", password="pwd")
-        self.bob = User.objects.create_user(username="bob", password="pwd")
-        for u in (self.alice, self.bob):
+        cls.alice = User.objects.create_user(username="alice", password="pwd")
+        cls.bob = User.objects.create_user(username="bob", password="pwd")
+        for u in (cls.alice, cls.bob):
             profile = u.userprofile
             profile.fedi_enabled = True
             profile.save()
-        self.alice_actor = self.alice.fediactor
-        self.bob_actor = self.bob.fediactor
+        cls.alice_actor = cls.alice.fediactor
+        cls.bob_actor = cls.bob.fediactor
 
     def test_unfollow_button_displayed(self):
         FediFollowing.objects.create(

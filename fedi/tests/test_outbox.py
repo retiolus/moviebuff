@@ -11,16 +11,17 @@ from fedi.models import FediActivity
     ALLOWED_HOSTS=["example.com", "testserver"],
 )
 class OutboxTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         for i in range(3):
             FediActivity.objects.create(
-                actor=self.actor,
+                actor=cls.actor,
                 ap_id=f"https://example.com/activities/{i}",
                 type="Note",
                 payload={

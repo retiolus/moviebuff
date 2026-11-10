@@ -12,7 +12,6 @@ from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -73,19 +72,21 @@ def follow(reader, author):
 class MemberRestrictionTests(TestCase):
     """Alice is kept back; Dave follows her, and so does Bob, elsewhere; Carol does not."""
 
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice", display_name="Alice A.", summary="Noir.")
-        self.dave = a_member("dave")
-        self.carol = a_member("carol")
-        follow(self.dave, self.alice)
-        self.bob = FediFollower.objects.create(
-            actor=self.alice.fediactor,
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice", display_name="Alice A.", summary="Noir.")
+        cls.dave = a_member("dave")
+        cls.carol = a_member("carol")
+        follow(cls.dave, cls.alice)
+        cls.bob = FediFollower.objects.create(
+            actor=cls.alice.fediactor,
             remote_actor_id=BOB,
             inbox=f"{BOB}/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
+
+    def setUp(self):
         self.queued = patch("fedi.tasks.deliver_activity.delay").start()
         self.addCleanup(patch.stopall)
 

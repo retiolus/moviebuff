@@ -4,7 +4,7 @@ import json
 import re
 
 from django.contrib.auth import get_user_model
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from moviebuff.navigation import PRIMARY_NAV_ITEMS, SHORTCUT_ITEMS, items_for
@@ -13,7 +13,7 @@ TABBAR = re.compile(r'<nav class="[^"]*app-tabbar[^"]*".*?</nav>', re.DOTALL)
 TAB_LINK = re.compile(r'<a class="app-tabbar-link([^"]*)" href="([^"]+)"')
 
 
-class OneListTests(TestCase):
+class OneListTests(SimpleTestCase):
     """Every list of destinations is drawn from the one in navigation.py."""
 
     def test_the_launcher_offers_what_the_bar_offers(self):
@@ -152,8 +152,9 @@ class TabBarTests(TestCase):
     it held two entries, one of which was where the brand already led.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
 
     def tabs(self, path):
         body = self.client.get(path).content.decode()
@@ -210,12 +211,13 @@ class TabBarTests(TestCase):
 class WhatIsWaitingTests(TestCase):
     """The count the bar carries, on both the wide bar and the thumb's one."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         from notifications.tests.harness import a_member, a_peer, a_post
 
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.bob = a_peer("https://peer.example/users/bob")
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = a_peer("https://peer.example/users/bob")
 
     def a_like(self):
         from notifications.services import reacted, remote_brief

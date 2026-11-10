@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 import bleach
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -32,11 +31,11 @@ SECONDS_TO_SPARE = 10
     ROOT_URLCONF="moviebuff.urls",
 )
 class AReportParsesABoundedNoteTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = get_user_model().objects.create_user("alice", password="pwd")
-        self.alice.userprofile.fedi_enabled = True
-        self.alice.userprofile.save()
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = get_user_model().objects.create_user("alice", password="pwd")
+        cls.alice.userprofile.fedi_enabled = True
+        cls.alice.userprofile.save()
 
     def assert_parsed_only_what_is_within_reach(self, cleaned):
         self.assertTrue(cleaned.call_args_list, "nothing was parsed")

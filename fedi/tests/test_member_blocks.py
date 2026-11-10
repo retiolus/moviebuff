@@ -34,9 +34,10 @@ BOB = "https://remote.example/users/bob"
     ROOT_URLCONF="moviebuff.urls",
 )
 class BlockingAPeerTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
         FediRemoteActor.objects.create(id=BOB, username="bob", host="remote.example")
 
     def both_ways(self):
@@ -328,9 +329,10 @@ class BlockingAPeerTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class BlockingAMemberHereTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bob = a_member("bob")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bob = a_member("bob")
 
     def test_two_members_stop_following_each_other_and_nothing_is_sent(self):
         create_following(self.alice.fediactor, self.bob.fediactor.actor_id)
@@ -395,9 +397,10 @@ class BlockingAMemberHereTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class MutingTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
 
     def test_a_mute_cuts_nothing_and_tells_nobody(self):
         FediFollower.objects.create(

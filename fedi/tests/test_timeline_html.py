@@ -13,36 +13,37 @@ from movies.models import Movie
     ROOT_URLCONF="moviebuff.urls",
 )
 class TimelineHTMLTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.movie = Movie.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
             overview="Test",
             release_date="2020-01-01",
             tmdb_poster_path="https://img.example/movie.jpg",
         )
-        self.note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        cls.note_id = f"https://example.com/notes/{uuid.uuid4()}"
         obj1 = {
-            "id": self.note_id,
+            "id": cls.note_id,
             "type": "Note",
             "content": "old content",
-            "url": f"https://example.com/movies/details/{self.movie.id}",
+            "url": f"https://example.com/movies/details/{cls.movie.id}",
         }
         payload1 = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"https://example.com/activity/{uuid.uuid4()}",
             "type": "Create",
-            "actor": self.actor.actor_id,
+            "actor": cls.actor.actor_id,
             "object": obj1,
         }
         FediActivity.objects.create(
-            actor=self.actor, ap_id=payload1["id"], type="Create", payload=payload1
+            actor=cls.actor, ap_id=payload1["id"], type="Create", payload=payload1
         )
         obj2 = dict(obj1)
         obj2["content"] = "new content"
@@ -51,7 +52,7 @@ class TimelineHTMLTests(TestCase):
             {"id": f"https://example.com/activity/{uuid.uuid4()}", "type": "Update", "object": obj2}
         )
         FediActivity.objects.create(
-            actor=self.actor, ap_id=payload2["id"], type="Update", payload=payload2
+            actor=cls.actor, ap_id=payload2["id"], type="Update", payload=payload2
         )
 
     def test_actor_html(self):

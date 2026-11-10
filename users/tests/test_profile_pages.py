@@ -45,14 +45,13 @@ class DefaultFediSettingsTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ProfileToggleTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(
-            username="alice", password="pwd", email="a@example.com"
-        )
+        cls.user = User.objects.create_user(username="alice", password="pwd", email="a@example.com")
 
     def test_update_fediverse_settings(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         url = reverse("settings")
         response = self.client.post(
             url,
@@ -74,7 +73,7 @@ class ProfileToggleTests(TestCase):
         self.assertTrue(profile.fedi_rating_review)
 
     def test_toggle_counting_specials_in_progress(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         url = reverse("settings")
         self.client.post(
             url,
@@ -92,7 +91,7 @@ class ProfileToggleTests(TestCase):
         self.assertTrue(self.user.userprofile.hides_spoilers)
 
     def test_turning_the_spoiler_switch_off_and_on(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         url = reverse("settings")
         shown = {"tab": "account", "gravatar_slug": "", "hides_spoilers_shown": "1"}
         profile = self.user.userprofile
@@ -106,7 +105,7 @@ class ProfileToggleTests(TestCase):
         self.assertTrue(profile.hides_spoilers)
 
     def test_a_form_without_the_spoiler_switch_leaves_it_on(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
 
         self.client.post(reverse("settings"), {"tab": "account", "gravatar_slug": ""})
 
@@ -123,10 +122,13 @@ class ProfileToggleTests(TestCase):
 class FeedOwnPostsSwitchTests(TestCase):
     """The switch the feed carries: what it writes, and where it comes back to."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(
             username="switcher", password="pwd", email="s@example.com"
         )
+
+    def setUp(self):
         self.client.force_login(self.user)
 
     def switch(self, **fields):
@@ -165,25 +167,24 @@ class FeedOwnPostsSwitchTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class UserProfileTabsTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="bob", password="pwd", email="b@example.com")
-        self.watchlist_movie = Movie.objects.create(
+        cls.user = User.objects.create_user(username="bob", password="pwd", email="b@example.com")
+        cls.watchlist_movie = Movie.objects.create(
             title="Watchlist Movie",
             overview="desc",
             release_date=date(2020, 1, 1),
             tmdb_poster_path="/poster1.jpg",
         )
-        self.watched_movie = Movie.objects.create(
+        cls.watched_movie = Movie.objects.create(
             title="Watched Movie",
             overview="desc",
             release_date=date(2020, 1, 2),
             tmdb_poster_path="/poster2.jpg",
         )
-        Watchlist.objects.create(user=self.user, movie=self.watchlist_movie)
-        Watched.objects.create(
-            user=self.user, movie=self.watched_movie, watched_date=timezone.now()
-        )
+        Watchlist.objects.create(user=cls.user, movie=cls.watchlist_movie)
+        Watched.objects.create(user=cls.user, movie=cls.watched_movie, watched_date=timezone.now())
 
     def test_watchlist_tab(self):
         url = reverse("user_profile_legacy", args=[self.user.username])
@@ -222,14 +223,15 @@ class UserProfileTabsTests(TestCase):
 class ProfileFollowLinksTests(TestCase):
     """A profile must say how many accounts it deals with, and lead to them."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="bob", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="bob", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.url = reverse("user_profile_legacy", args=["bob"])
+        cls.actor = cls.user.fediactor
+        cls.url = reverse("user_profile_legacy", args=["bob"])
 
     def test_the_profile_counts_both_sides_and_links_to_them(self):
         FediFollowing.objects.create(
@@ -328,11 +330,10 @@ class HomeTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ProfileSearchTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(
-            username="carol", password="pwd", email="c@example.com"
-        )
+        cls.user = User.objects.create_user(username="carol", password="pwd", email="c@example.com")
 
     def test_search_profiles_returns_profile_link(self):
         url = reverse("search")
@@ -516,13 +517,14 @@ class ProfileSearchTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class UserActivityTabTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="dave", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="dave", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         movie = Movie.objects.create(
             title="Activity Movie",
             overview="desc",
@@ -540,14 +542,14 @@ class UserActivityTabTests(TestCase):
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"https://example.com/activity/{uuid.uuid4()}",
             "type": "Create",
-            "actor": self.actor.actor_id,
+            "actor": cls.actor.actor_id,
             "object": obj,
         }
         FediActivity.objects.create(
-            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
+            actor=cls.actor, ap_id=payload["id"], type="Create", payload=payload
         )
-        self.note_id = note_id
-        self.url = reverse("user_profile_legacy", args=[self.user.username])
+        cls.note_id = note_id
+        cls.url = reverse("user_profile_legacy", args=[cls.user.username])
 
     def test_activity_tab_renders_timeline_card(self):
         resp = self.client.get(self.url + "?tab=activity")
@@ -575,7 +577,7 @@ class UserActivityTabTests(TestCase):
         self.assertEqual(resp["X-Robots-Tag"], "noindex")
 
     def test_activity_tab_shows_delete_for_owner(self):
-        self.client.login(username="dave", password="pwd")
+        self.client.force_login(self.user)
         resp = self.client.get(self.url + "?tab=activity")
         # The post is named by the form that would take it down, not merely
         # named somewhere on the page: liking one names it too.
@@ -583,18 +585,20 @@ class UserActivityTabTests(TestCase):
         self.assertContains(resp, "Delete")
 
     def test_activity_tab_hides_delete_for_others(self):
-        get_user_model().objects.create_user(username="erin", password="pwd")
-        self.client.login(username="erin", password="pwd")
+        self.client.force_login(
+            get_user_model().objects.create_user(username="erin", password="pwd")
+        )
         resp = self.client.get(self.url + "?tab=activity")
         self.assertNotContains(resp, reverse("delete_activity", args=["dave"]))
         self.assertNotContains(resp, "Delete")
 
 
 class GravatarTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="zoe", password="pwd", email="z@example.com")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="zoe", password="pwd", email="z@example.com")
+        profile = cls.user.userprofile
         profile.gravatar_slug = "testslug"
         profile.save()
 
@@ -620,7 +624,7 @@ class GravatarTests(TestCase):
         mock_get.return_value.status_code = 200
         mock_get.return_value.json.return_value = {"hash": "abc123"}
         mock_get.return_value.raise_for_status.return_value = None
-        self.client.login(username="zoe", password="pwd")
+        self.client.force_login(self.user)
         url = reverse("settings")
         resp = self.client.post(url, {"gravatar_slug": "newslug"}, follow=True)
         self.assertEqual(resp.status_code, 200)
@@ -636,7 +640,7 @@ class GravatarTests(TestCase):
     @patch("users.models.requests.get")
     def test_update_gravatar_slug_via_settings_error(self, mock_get):
         mock_get.side_effect = Exception("boom")
-        self.client.login(username="zoe", password="pwd")
+        self.client.force_login(self.user)
         url = reverse("settings")
         resp = self.client.post(url, {"gravatar_slug": "badslug"}, follow=True)
         self.assertEqual(resp.status_code, 200)
@@ -655,7 +659,8 @@ class GravatarTests(TestCase):
 class SearchingForPeopleTests(TestCase):
     """One address answers both searches, so both must read the same words."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         get_user_model().objects.create_user(username="alice", password="pwd")
 
     def test_a_handle_pasted_with_a_space_still_finds_the_account(self):
@@ -671,9 +676,12 @@ class SearchingForPeopleTests(TestCase):
 class TheFederationPanelSaysWhatItDecidesTests(TestCase):
     """The three switches read like privacy and are not."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
 
     def test_the_panel_says_the_switches_hide_nothing_here(self):
         body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()

@@ -58,9 +58,9 @@ def a_peer_post(author=CAROL):
     ROOT_URLCONF="moviebuff.urls",
 )
 class NoticeFormTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
         FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
 
     def send(self, **fields):

@@ -13,8 +13,7 @@ from unittest.mock import Mock, patch
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from fedi.audience import AS_PUBLIC
@@ -116,9 +115,9 @@ class Countless(Sequence):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AListNoteOnTheWireTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
 
     def write(self, header=None, works=(), *, activity=None, note_uuid=None, ids=(), announce=True):
         ids = list(ids) or [NOTE_UUID, ACTIVITY_UUID]
@@ -562,7 +561,7 @@ class AListNoteOnTheWireTests(TestCase):
                     fanned.assert_not_called()
 
 
-class TheListAddressAndItsPagesTests(TestCase):
+class TheListAddressAndItsPagesTests(SimpleTestCase):
     def test_the_list_address_answers_the_envelope_by_reference(self):
         document = list_document(a_header(), author=ACTOR, total=250)
 

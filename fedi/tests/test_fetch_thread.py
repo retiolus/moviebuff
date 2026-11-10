@@ -72,13 +72,13 @@ def actor_doc(actor_id=STRANGER, username="someone", name="Someone"):
     ROOT_URLCONF="moviebuff.urls",
 )
 class FetchThreadTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # The cooldown lives in the cache, and the cache outlives a test.
-        cache.clear()
         FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
-        self.post = FediRemoteActivity.objects.create(
+        cls.post = FediRemoteActivity.objects.create(
             remote_actor_id=PEER,
             ap_id="https://peer.example/act/1",
             type="Create",
@@ -481,16 +481,16 @@ class FetchThreadTests(TestCase):
 class ThreadReachesTheReaderTests(TestCase):
     """What a member ends up seeing, which is the whole point of the walk."""
 
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
         FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
-        self.post = FediRemoteActivity.objects.create(
+        cls.post = FediRemoteActivity.objects.create(
             remote_actor_id=PEER,
             ap_id=f"https://peer.example/act/{uuid.uuid4()}",
             type="Create",
@@ -600,10 +600,10 @@ class WhatAWalkSpendsTests(TestCase):
 
     HONEST = "https://mamot.example/notes/honest"
 
-    def setUp(self):
-        cache.clear()
-        self.clock = 1000.0
-        self.asked = []
+    @classmethod
+    def setUpTestData(cls):
+        cls.clock = 1000.0
+        cls.asked = []
         FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
@@ -617,6 +617,8 @@ class WhatAWalkSpendsTests(TestCase):
                 "object": {"id": POST, "type": "Note", "attributedTo": PEER, "replies": "listed"},
             },
         )
+
+    def setUp(self):
         ticking = SimpleNamespace(monotonic=lambda: self.clock)
         for patcher in (
             resolving_publicly(),
@@ -786,11 +788,13 @@ class WhatAWalkSpendsTests(TestCase):
 class AVisitorsWalksTests(TestCase):
     """Opening a post sends a worker after its conversation, for a visitor within a budget."""
 
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
+
+    def setUp(self):
         self.posts = [self.post(n) for n in range(5)]
 
     def post(self, n):

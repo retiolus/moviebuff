@@ -23,9 +23,10 @@ from fedi.models import FediActivity
     ROOT_URLCONF="moviebuff.urls",
 )
 class BackfillEntryPiecesTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
 
     # --- Fixtures ----------------------------------------------------------
 

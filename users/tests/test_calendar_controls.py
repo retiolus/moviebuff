@@ -25,10 +25,13 @@ def _a_month_starting_mid_week():
 
 
 class CalendarControlsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.soon = timezone.localdate() + datetime.timedelta(days=3)
+
     def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
         self.client.force_login(self.user)
-        self.soon = timezone.localdate() + datetime.timedelta(days=3)
 
     def _page(self, **asked):
         return self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar", **asked})
@@ -163,14 +166,17 @@ class CalendarControlsTests(TestCase):
 class SaidInMoreThanColourTests(TestCase):
     """Nothing on this page may be carried by an ink and nothing else."""
 
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.client.force_login(self.user)
-        self.soon = timezone.localdate() + datetime.timedelta(days=3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.soon = timezone.localdate() + datetime.timedelta(days=3)
         movie = Movie.objects.create(
-            tmdb_id=1, title="Dune: Part Three", overview="", release_date=self.soon
+            tmdb_id=1, title="Dune: Part Three", overview="", release_date=cls.soon
         )
-        Watchlist.objects.create(user=self.user, movie=movie)
+        Watchlist.objects.create(user=cls.user, movie=movie)
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def _page(self, **asked):
         return self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar", **asked})
@@ -208,14 +214,17 @@ class SaidInMoreThanColourTests(TestCase):
 class CalendarKindTests(TestCase):
     """Films or series, kept along whichever way the calendar is walked."""
 
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.client.force_login(self.user)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
         soon = timezone.localdate() + datetime.timedelta(days=3)
         movie = Movie.objects.create(tmdb_id=1, title="Dune", overview="", release_date=soon)
-        Watchlist.objects.create(user=self.user, movie=movie)
+        Watchlist.objects.create(user=cls.user, movie=movie)
         show = TvShow.objects.create(tmdb_id=9, title="Severance", next_air_date=soon)
-        TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHING)
+        TvProgress.objects.create(user=cls.user, show=show, state=TvProgress.WATCHING)
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def _titles(self, **asked):
         response = self.client.get(

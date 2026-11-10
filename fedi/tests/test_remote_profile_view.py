@@ -27,12 +27,13 @@ def discovered(**extra):
     ROOT_URLCONF="moviebuff.urls",
 )
 class RemoteProfileViewTests(TestCase):
-    def setUp(self):
-        self.actor_id = ACTOR_ID
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor_id = ACTOR_ID
         # An account this server has already met: the page is rendered from
         # what was stored the first time, which is the ordinary case.
-        self.remote_actor = FediRemoteActor.objects.create(
-            id=self.actor_id,
+        cls.remote_actor = FediRemoteActor.objects.create(
+            id=cls.actor_id,
             username="bob",
             host="remote.example",
             display_name="Bobby",
@@ -42,20 +43,20 @@ class RemoteProfileViewTests(TestCase):
         )
         # A shelf is a page of titles, so an entry has to be about one this server
         # holds — which is what ingestion guarantees before an entry is stored.
-        self.seen = Movie.objects.create(
+        cls.seen = Movie.objects.create(
             tmdb_id=11, title="I watched this", tmdb_poster_path="/w.jpg"
         )
-        self.wished = Movie.objects.create(
+        cls.wished = Movie.objects.create(
             tmdb_id=22, title="Added to watchlist", tmdb_poster_path="/l.jpg"
         )
         for idx, (content, movie) in enumerate(
-            [("I watched this", self.seen), ("Added to watchlist", self.wished)]
+            [("I watched this", cls.seen), ("Added to watchlist", cls.wished)]
         ):
             payload = {
                 "@context": ["https://www.w3.org/ns/activitystreams"],
                 "id": f"https://remote.example/act/{idx}",
                 "type": "Create",
-                "actor": self.actor_id,
+                "actor": cls.actor_id,
                 "object": {
                     "id": f"https://remote.example/note/{idx}",
                     "type": "Note",
@@ -64,7 +65,7 @@ class RemoteProfileViewTests(TestCase):
                 },
             }
             FediRemoteActivity.objects.create(
-                remote_actor=self.remote_actor,
+                remote_actor=cls.remote_actor,
                 ap_id=payload["id"],
                 type="Create",
                 payload=payload,
@@ -208,8 +209,7 @@ class RemoteProfileViewTests(TestCase):
 
     def test_remote_profile_follow_button_enabled(self):
         User = get_user_model()
-        User.objects.create_user(username="alice", password="pwd")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(User.objects.create_user(username="alice", password="pwd"))
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
         self.assertContains(resp, "btn btn-primary")
@@ -222,8 +222,7 @@ class RemoteProfileViewTests(TestCase):
             profile_url="https://remote.example/@bob",
         )
         User = get_user_model()
-        User.objects.create_user(username="alice", password="pwd")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(User.objects.create_user(username="alice", password="pwd"))
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
         # The button stays live: a Follow is plain ActivityPub, not a MovieBuff

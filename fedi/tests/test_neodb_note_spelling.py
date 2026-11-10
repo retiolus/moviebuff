@@ -31,27 +31,28 @@ REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/@bob@{REMOTE_HOST}/"
     CELERY_TASK_ALWAYS_EAGER=False,
 )
 class SlashSpelledNoteTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = FediActor.objects.get(user=self.user)
-        self.peer = FediRemoteActor.objects.create(
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = FediActor.objects.get(user=cls.user)
+        cls.peer = FediRemoteActor.objects.create(
             id=REMOTE_ACTOR_ID, username="bob", host=REMOTE_HOST, is_moviebuff=False
         )
-        self.minted = f"https://{REMOTE_HOST}/@bob@{REMOTE_HOST}/posts/{uuid.uuid4().int}/"
-        self.note_id = self.minted.rstrip("/")
-        self.note = {
-            "id": self.minted,
+        cls.minted = f"https://{REMOTE_HOST}/@bob@{REMOTE_HOST}/posts/{uuid.uuid4().int}/"
+        cls.note_id = cls.minted.rstrip("/")
+        cls.note = {
+            "id": cls.minted,
             "type": "Note",
             "content": "two stars",
             "attributedTo": REMOTE_ACTOR_ID,
             "url": f"https://{REMOTE_HOST}/@bob/posts/1/",
         }
-        self.row = FediRemoteActivity.objects.create(
-            remote_actor=self.peer,
-            ap_id=f"{self.minted}#create",
+        cls.row = FediRemoteActivity.objects.create(
+            remote_actor=cls.peer,
+            ap_id=f"{cls.minted}#create",
             type="Create",
-            payload={"type": "Create", "actor": REMOTE_ACTOR_ID, "object": self.note},
+            payload={"type": "Create", "actor": REMOTE_ACTOR_ID, "object": cls.note},
         )
 
     def test_the_copy_is_filed_under_the_normalized_spelling(self):
@@ -110,7 +111,7 @@ class SlashSpelledNoteTests(TestCase):
         )
 
     def test_the_like_button_on_the_page_works(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         with patch("fedi.tasks.send_to_actor.delay"):
             response = self.client.post(
                 reverse("like_post"),

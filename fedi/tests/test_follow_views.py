@@ -11,18 +11,21 @@ from django.urls import reverse
     ROOT_URLCONF="moviebuff.urls",
 )
 class FollowViewTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user(username="alice", password="pwd")
-        self.bob = User.objects.create_user(username="bob", password="pwd")
-        for user in (self.alice, self.bob):
+        cls.alice = User.objects.create_user(username="alice", password="pwd")
+        cls.bob = User.objects.create_user(username="bob", password="pwd")
+        for user in (cls.alice, cls.bob):
             profile = user.userprofile
             profile.fedi_enabled = True
             profile.save()
-        self.alice_actor = self.alice.fediactor
-        self.bob_actor = self.bob.fediactor
-        self.client.login(username="alice", password="pwd")
-        self.remote_actor_id = "https://remote.example/actors/carol"
+        cls.alice_actor = cls.alice.fediactor
+        cls.bob_actor = cls.bob.fediactor
+        cls.remote_actor_id = "https://remote.example/actors/carol"
+
+    def setUp(self):
+        self.client.force_login(self.alice)
 
     @patch("fedi.views.create_following")
     def test_follow_user(self, mock_create):

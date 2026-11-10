@@ -24,23 +24,24 @@ class FeedLinksLocalTests(TestCase):
     send a click to that page and not off to the server that published it.
     """
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.viewer = User.objects.create_user(username="alice", password="pwd")
-        p = self.viewer.userprofile
+        cls.viewer = User.objects.create_user(username="alice", password="pwd")
+        p = cls.viewer.userprofile
         p.fedi_enabled = True
         p.save()
-        self.actor = self.viewer.fediactor
+        cls.actor = cls.viewer.fediactor
 
-        self.remote = FediRemoteActor.objects.create(
+        cls.remote = FediRemoteActor.objects.create(
             id="https://remote/actors/bob",
             username="bob",
             host="remote",
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor,
-            remote_actor_id=self.remote.id,
+            actor=cls.actor,
+            remote_actor_id=cls.remote.id,
             state=FediFollowing.ACCEPTED,
         )
 

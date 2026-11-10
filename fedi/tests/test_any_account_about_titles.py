@@ -29,16 +29,17 @@ def gladiator():
     ROOT_URLCONF="moviebuff.urls",
 )
 class AnyAccountAboutTitlesTests(TestCase):
-    def setUp(self):
-        self.bob = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", display_name="Bob", host="mamot.example"
         )
         alice = get_user_model().objects.create_user("alice", password="pwd")
         profile = alice.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.alice = alice.fediactor
-        self.counter = 0
+        cls.alice = alice.fediactor
+        cls.counter = 0
 
     def our_post(self, *, titled):
         note_id = f"https://example.com/notes/{uuid.uuid4()}"

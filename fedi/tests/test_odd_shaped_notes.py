@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import OperationalError
 from django.http import Http404
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from fedi import spoilers as fedi_spoilers
@@ -450,7 +450,7 @@ class PagesDrawingAnOddNoteTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
-class ReadingOddAddressesTests(TestCase):
+class ReadingOddAddressesTests(SimpleTestCase):
     def test_an_address_that_cannot_be_read_names_nothing_of_ours(self):
         for address in ("https://[", "//[", "https://℀/x", "/movies/details/" + "9" * 30):
             with self.subTest(address=address):
@@ -618,7 +618,7 @@ class AStepThatRaisesCostsOnlyItsNoteTests(TestCase):
         self.assertEqual(card["answering"]["title"], "")
 
 
-class ReadEachNoteTests(TestCase):
+class ReadEachNoteTests(SimpleTestCase):
     def test_a_page_read_at_once_is_read_once(self):
         calls = []
 
@@ -639,7 +639,7 @@ class ReadEachNoteTests(TestCase):
             self.assertEqual(read_each_note(read, [1, 2, 3]), {1: 2, 3: 6})
 
 
-class ReadingOddWordsTests(TestCase):
+class ReadingOddWordsTests(SimpleTestCase):
     def test_a_note_whose_words_are_not_a_string_says_nothing(self):
         for content in (True, 5, 1.5, ["Watched"], {"a": 1}):
             with self.subTest(content=content):
@@ -647,7 +647,7 @@ class ReadingOddWordsTests(TestCase):
                 self.assertIsNone(note_moment({"content": content}))
 
 
-class ReadingOddAnswersTests(TestCase):
+class ReadingOddAnswersTests(SimpleTestCase):
     def test_answered_id_reads_a_string_or_an_object_naming_one(self):
         address = "https://mal.example/notes/1"
         self.assertEqual(answered_id({"inReplyTo": f"{address}/"}), address)
@@ -666,7 +666,7 @@ class ReadingOddAnswersTests(TestCase):
                 )
 
 
-class WebFingerAnswersTests(TestCase):
+class WebFingerAnswersTests(SimpleTestCase):
     def test_links_of_any_shape_lead_to_nobody(self):
         for links in (5, "abc", [5], [[]], [{"rel": {}, "type": []}], [{"rel": "self"}]):
             with (

@@ -26,8 +26,11 @@ A_KEY = "the-members-own-api-key"
 
 
 class ChangeFormTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.member = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.member)
         staff = get_user_model().objects.create_superuser(
             "staff", email="staff@example.org", password="pass-for-tests"

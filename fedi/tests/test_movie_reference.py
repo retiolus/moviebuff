@@ -40,8 +40,9 @@ def tmdb_answering(status):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MovieReferenceResolutionTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",

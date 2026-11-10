@@ -42,9 +42,7 @@ class ContentClockTests(TestCase):
         cls.film = Movie.objects.create(tmdb_id=129, title="Spirited Away")
         cls.other_film = Movie.objects.create(tmdb_id=128, title="Princess Mononoke")
         cls.series = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-
-    def setUp(self):
-        self.lst = List.objects.create(owner=self.owner, title="Ghibli")
+        cls.lst = List.objects.create(owner=cls.owner, title="Ghibli")
 
     def clock(self, lst=None):
         return List.objects.values_list("updated_at", flat=True).get(pk=(lst or self.lst).pk)

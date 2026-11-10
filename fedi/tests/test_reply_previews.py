@@ -4,7 +4,6 @@ import uuid
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -72,19 +71,19 @@ class RepliesUnderTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ReplyBandTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
         movie = Movie.objects.create(
             tmdb_id=1, title="The Movie", overview="", release_date="2020-01-01"
         )
-        Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
-        self.page = f"/users/{self.user.username}?tab=activity"
-        self.note_id = self.user.fediactor.activities.first().payload["object"]["id"]
+        Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
+        cls.page = f"/users/{cls.user.username}?tab=activity"
+        cls.note_id = cls.user.fediactor.activities.first().payload["object"]["id"]
 
     def test_a_post_nobody_answered_draws_no_thread(self):
         # The band is in the page so that a sent answer has somewhere to land,
@@ -102,13 +101,13 @@ class ReplyBandTests(TestCase):
     def test_the_box_is_offered_to_whoever_can_actually_send_one(self):
         answer(self.note_id, "Loved it too", minutes_ago=20)
         self.assertNotContains(self.client.get(self.page), "Say something back")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         self.assertContains(self.client.get(self.page), "Say something back")
 
     def test_the_box_is_offered_under_a_post_nobody_has_answered(self):
         # It is folded shut until the reply control is pressed, so offering it
         # costs the card nothing — and a conversation has to start somewhere.
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         self.assertContains(self.client.get(self.page), "Say something back")
 
     def test_a_conversation_longer_than_the_card_says_where_the_rest_is(self):
@@ -123,7 +122,7 @@ class ReplyBandTests(TestCase):
 
     def test_an_answer_written_under_a_card_comes_back_to_that_card(self):
         answer(self.note_id, "Loved it too", minutes_ago=20)
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.user)
         response = self.client.post(
             "/posts/reply",
             {"note_id": self.note_id, "content": "So did I", "next": self.page},

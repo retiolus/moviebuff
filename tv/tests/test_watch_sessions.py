@@ -38,9 +38,12 @@ from tv.signals import restate_watch_session
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WatchSessionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
         self.s1, self.e1 = self._season(1, 3)
         self.s2, self.e2 = self._season(2, 2)
 
@@ -358,9 +361,12 @@ class WhichEpisodesTheEveningCoveredTests(TestCase):
     server with it draws are the same statement.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Kaamelott")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Kaamelott")
         self.s1, self.e1 = self._season(1, 20)
         self.s2, self.e2 = self._season(2, 4)
 
@@ -453,12 +459,13 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
     is corrected and the correction published.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
 
     def run_of(self, episodes):
@@ -534,13 +541,14 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
     holding the post read that it was over.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
             TvEpisode.objects.create(
-                season=self.season,
+                season=cls.season,
                 episode_number=n,
                 air_date=timezone.localdate() - timedelta(days=30),
             )
@@ -697,19 +705,22 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
     own.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=2, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=4)
-        self.episodes = [
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=2, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=4)
+        cls.episodes = [
             TvEpisode.objects.create(
-                season=self.season,
+                season=cls.season,
                 episode_number=n,
                 air_date=timezone.localdate() - timedelta(days=30),
             )
             for n in (1, 2, 3, 4)
         ]
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_the_pencil_on_an_episode_row_takes_it_out_of_the_run(self):
         for episode in self.episodes[:3]:

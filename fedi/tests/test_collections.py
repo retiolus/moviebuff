@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import requests
 import urllib3
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, override_settings
 
 from fedi.services.collections import (
     MAX_BODY_BYTES,
@@ -52,7 +52,7 @@ class DrippingResponse(FakeResponse):
 
 
 @override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
-class CollectionWalkTests(TestCase):
+class CollectionWalkTests(SimpleTestCase):
     def setUp(self):
         # A page is dialled at an address that was judged, so the names these
         # walks are written against have to be ones this server would dial. The

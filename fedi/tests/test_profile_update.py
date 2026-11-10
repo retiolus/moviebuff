@@ -15,11 +15,14 @@ from fedi.models import FediActivity, FediDelivery, FediFollower
     ROOT_URLCONF="moviebuff.urls",
 )
 class ProfileUpdateTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.profile = cls.user.userprofile
+        cls.profile.fedi_enabled = True
+        cls.profile.save()
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.profile = self.user.userprofile
-        self.profile.fedi_enabled = True
-        self.profile.save()
         self.delay = patch("fedi.tasks.deliver_activity.delay").start()
         self.addCleanup(patch.stopall)
 

@@ -5,7 +5,6 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -74,10 +73,10 @@ def a_note(author, **fields):
     ROOT_URLCONF="moviebuff.urls",
 )
 class AccountBlockTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
         for actor_id in (EVE, FRANK, GRACE, HAL):
             FediRemoteActor.objects.create(
                 id=actor_id,

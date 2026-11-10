@@ -8,7 +8,6 @@ the sentence. The two have to name the same words.
 """
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -26,16 +25,16 @@ HASHTAG = "Hashtag"
     ROOT_URLCONF="moviebuff.urls",
 )
 class HashtagTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=152601, title="Her", release_date="2013-12-18", tmdb_poster_path="/her.jpg"
         )
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
 
     def last_note(self) -> dict:
         return FediActivity.objects.order_by("-id").first().payload["object"]

@@ -19,14 +19,17 @@ from tv.services import CORRECTION_WINDOW, quick_watch
 
 
 class UnmarkConfirmationTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=2)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        TvEpisode.objects.create(season=cls.season, episode_number=2)
+        cls.url = reverse("tv_unmark_watched", args=["episode", cls.episode.id])
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=2)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        TvEpisode.objects.create(season=self.season, episode_number=2)
-        self.url = reverse("tv_unmark_watched", args=["episode", self.episode.id])
 
     def _grade(self, **fields):
         quick_watch(self.user, self.episode)

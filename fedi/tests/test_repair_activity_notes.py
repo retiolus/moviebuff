@@ -16,17 +16,18 @@ from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
     ROOT_URLCONF="moviebuff.urls",
 )
 class RepairingActivityNotesTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.note_id = "https://example.com/notes/one"
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.note_id = "https://example.com/notes/one"
         FediActivity.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             ap_id="https://example.com/activity/one",
             type="Create",
             payload={
                 "type": "Create",
-                "object": {"id": self.note_id, "type": "Note", "content": "Watched it"},
+                "object": {"id": cls.note_id, "type": "Note", "content": "Watched it"},
             },
             visibility="public",
         )

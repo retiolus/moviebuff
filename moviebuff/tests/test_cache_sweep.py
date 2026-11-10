@@ -5,13 +5,13 @@ import time
 from unittest.mock import patch
 
 from django.core.cache import caches
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, override_settings
 
 from moviebuff.tasks import forget_expired_cache_entries
 from moviebuff.throttle import within_budget
 
 
-class CacheSweepTests(TestCase):
+class CacheSweepTests(SimpleTestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)

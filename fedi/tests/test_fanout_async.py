@@ -13,13 +13,14 @@ from fedi.utils import enqueue_fanout
     ROOT_URLCONF="moviebuff.urls",
 )
 class FanoutAsyncTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
 
     @patch("fedi.tasks.deliver_activity")
     def test_enqueue_fanout_queues_deliveries(self, task_mock):

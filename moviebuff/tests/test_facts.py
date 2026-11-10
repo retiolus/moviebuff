@@ -48,8 +48,9 @@ class FlagTests(SimpleTestCase):
 
 
 class MovieFactsTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             title="Gladiator",
             original_title="Gladiator",
@@ -119,8 +120,9 @@ class MovieFactsTests(TestCase):
 
 
 class ShowFactsTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=37854,
             title="One Piece",
             original_title="ワンピース",

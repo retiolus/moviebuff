@@ -12,8 +12,7 @@ stays for a delivery to a server that has a copy to correct.
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediFollower
@@ -21,7 +20,7 @@ from fedi.services.notes import as_first_sight
 from movies.models import Movie, Watched
 
 
-class AsFirstSightTests(TestCase):
+class AsFirstSightTests(SimpleTestCase):
     def test_an_edit_of_a_note_reads_as_a_create(self):
         payload = {"type": "Update", "object": {"type": "Note", "id": "n1"}, "actor": "a"}
 
@@ -78,14 +77,14 @@ class AsFirstSightTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class CatchUpReachesEditedEntriesTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.movie = Movie.objects.create(tmdb_id=1, title="Her", release_date="2013-12-18")
+        cls.actor = cls.user.fediactor
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Her", release_date="2013-12-18")
 
     def _follower(self):
         return FediFollower.objects.create(

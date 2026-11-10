@@ -140,9 +140,9 @@ class FetchSayingWhatKindOfFailureTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class EntryWaitsOnADocumentTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.bob = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="neodb.example", is_moviebuff=True
         )
 

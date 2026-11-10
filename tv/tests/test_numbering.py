@@ -122,8 +122,9 @@ class FakeTmdb:
 
 
 class EpisodeAtTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=220542, title="The Apothecary Diaries")
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=220542, title="The Apothecary Diaries")
 
     def at(self, tmdb, season, episode):
         return episode_at(
@@ -452,8 +453,9 @@ class EpisodeAtTests(TestCase):
 class StretchAtTests(TestCase):
     """A media server's season, placed from everything it counted."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=220542, title="The Apothecary Diaries")
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=220542, title="The Apothecary Diaries")
 
     def at(self, tmdb, season, numbers, total=0):
         return stretch_at(

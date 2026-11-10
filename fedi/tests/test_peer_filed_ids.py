@@ -49,14 +49,15 @@ def tmdb_missing():
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class PeerFiledIdsTests(TestCase):
-    def setUp(self):
-        self.mallory = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.mallory = FediRemoteActor.objects.create(
             id=MALLORY, username="mallory", host="mal.example", is_moviebuff=True
         )
-        self.carol = FediRemoteActor.objects.create(
+        cls.carol = FediRemoteActor.objects.create(
             id=CAROL, username="carol", host="eggplant.place", is_catalogue=True
         )
-        self.junk = Movie.objects.create(
+        cls.junk = Movie.objects.create(
             tmdb_id=JUNK_TMDB_ID,
             title="Junk film",
             overview="Junk.",

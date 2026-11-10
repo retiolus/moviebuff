@@ -30,22 +30,23 @@ def a_peer_actor():
     ROOT_URLCONF="moviebuff.urls",
 )
 class ANotificationAboutAListTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.film = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.film = Movie.objects.create(
             tmdb_id=438631, title="Dune", overview="", tmdb_poster_path="/dune.jpg"
         )
         lst = list_create(
-            owner=self.alice,
+            owner=cls.alice,
             title="Desert films",
             visibility="public",
-            first_work=self.film,
-            by=self.alice,
+            first_work=cls.film,
+            by=cls.alice,
         )
         lst.refresh_from_db()
         list_publish(list_id=lst.pk, now=lst.updated_at + QUIET)
         lst.refresh_from_db()
-        self.note_id = lst.activity.payload["object"]["id"]
+        cls.note_id = lst.activity.payload["object"]["id"]
 
     def preview(self):
         (line,) = lines_for(list(group_stream(self.alice)), self.alice)

@@ -30,11 +30,12 @@ PEER = "peer.example"
 
 @override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=True)
 class FindAPostByItsLinkTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         user = get_user_model().objects.create_user("alice", password="pass-for-tests")
         ensure_activitypub_identity(user, expose=True)
-        self.actor = user.fediactor
-        self.peer = FediRemoteActor.objects.create(
+        cls.actor = user.fediactor
+        cls.peer = FediRemoteActor.objects.create(
             id=f"https://{PEER}/users/bob", username="bob", host=PEER, is_moviebuff=True
         )
 
@@ -148,7 +149,7 @@ class FindAPostByItsLinkTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=False)
-class FederationOffTests(TestCase):
+class FederationOffTests(SimpleTestCase):
     def test_no_post_has_a_page_where_federation_is_off(self):
         # The two pages that would answer are not served, so naming one would
         # send the reader to a 404 dressed as an answer.

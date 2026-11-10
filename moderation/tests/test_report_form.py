@@ -3,7 +3,6 @@
 import uuid
 from unittest.mock import patch
 
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -49,12 +48,14 @@ def a_peer_post(author=CAROL, *, note_id=None, words="…", **fields):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ReportPageTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
-        self.actor = self.alice.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.actor = cls.alice.fediactor
         FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
-        self.note_id = a_peer_post(words="Spoils everything")
+        cls.note_id = a_peer_post(words="Spoils everything")
+
+    def setUp(self):
         self.client.force_login(self.alice)
 
     def send(self, **fields):

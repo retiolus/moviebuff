@@ -181,8 +181,11 @@ class IngestTestCase(TestCase):
 class PairingTests(TestCase):
     """Which account on the far side this connection speaks for."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
         self.movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
         no_tmdb(self)
@@ -615,8 +618,11 @@ class BackfillTests(TestCase):
     exists in a library and nowhere else.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
         no_tmdb(self)
 

@@ -17,9 +17,12 @@ from .harness import a_member, a_role, a_role_manager, staff
 
 
 class LogPageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
+        cls.boss = a_role_manager(position=50)
+
     def setUp(self):
-        self.reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
-        self.boss = a_role_manager(position=50)
         self.client.force_login(self.reader)
 
     def test_a_line_says_who_did_what_to_whom(self):
@@ -152,16 +155,19 @@ class EveryKindReadsTests(TestCase):
 
 
 class HeldGroupTests(TestCase):
-    def setUp(self):
-        self.reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
-        self.client.force_login(self.reader)
+    @classmethod
+    def setUpTestData(cls):
+        cls.reader = staff("reader", a_role("Readers", 60, Capability.VIEW_AUDIT_LOG))
         for kind in (
             ModerationAction.Kind.MENTION_RELEASED,
             ModerationAction.Kind.HASHTAG_HIDDEN,
             ModerationAction.Kind.REPORT_CLOSED,
             ModerationAction.Kind.RULE_CHANGED,
         ):
-            record(by=self.reader, kind=kind, target_label=kind.value)
+            record(by=cls.reader, kind=kind, target_label=kind.value)
+
+    def setUp(self):
+        self.client.force_login(self.reader)
 
     def kinds(self, group):
         page = self.client.get(reverse("moderation_log"), {"group": group})
@@ -195,20 +201,21 @@ class HeldGroupTests(TestCase):
 
 
 class RetentionTests(TestCase):
-    def setUp(self):
-        self.boss = a_role_manager()
-        self.old = record(
-            by=self.boss,
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = a_role_manager()
+        cls.old = record(
+            by=cls.boss,
             kind=ModerationAction.Kind.ROLE_GRANTED,
             target_label="carol",
             target_ref="user:9",
             data={"role": "Helpers"},
         )
-        ModerationAction.objects.filter(pk=self.old.pk).update(
+        ModerationAction.objects.filter(pk=cls.old.pk).update(
             created_at=timezone.now() - timedelta(days=3 * 365 + 1)
         )
-        self.recent = record(
-            by=self.boss, kind=ModerationAction.Kind.ROLE_REVOKED, target_label="dave"
+        cls.recent = record(
+            by=cls.boss, kind=ModerationAction.Kind.ROLE_REVOKED, target_label="dave"
         )
 
     def test_old_lines_keep_what_and_when_and_forget_who(self):

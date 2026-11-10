@@ -2,7 +2,6 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import FediFollowing, FediInboxActivity, FediRemoteKey
@@ -17,14 +16,14 @@ from fedi.views import inbox
     ROOT_URLCONF="moviebuff.urls",
 )
 class InboxSignatureTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
         # A second local actor stands in for the sending server: it owns a real
         # key pair, so the deliveries below carry a genuine signature.
-        self.sender = User.objects.create_user(username="bob", password="pwd").fediactor
+        cls.sender = User.objects.create_user(username="bob", password="pwd").fediactor
 
     def _accept(self):
         return {

@@ -23,10 +23,11 @@ TMDB_PAYLOAD = {
 class MovieDetailsTmdbRefreshTests(TestCase):
     """A visit that refreshes TMDB data must render it with the model's types."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # An empty overview marks the record as incomplete, which is what sends
         # the view down the TMDB refresh path.
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=9323,
             title="Ghost in the Shell",
             overview="",

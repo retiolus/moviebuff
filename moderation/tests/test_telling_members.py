@@ -26,11 +26,12 @@ CAROL = "https://peer.example/users/carol"
     ROOT_URLCONF="moviebuff.urls",
 )
 class TellingMembersTests(TestCase):
-    def setUp(self):
-        self.mod = staff(
+    @classmethod
+    def setUpTestData(cls):
+        cls.mod = staff(
             "mod", a_role("Mods", 10, Capability.MANAGE_USERS, Capability.MANAGE_REPORTS)
         )
-        self.alice = a_federated_member("alice")
+        cls.alice = a_federated_member("alice")
         FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
 
     def told(self, kind, member=None):

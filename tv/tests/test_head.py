@@ -16,10 +16,11 @@ AS2 = "application/activity+json"
 class AHeadOnASeriesTests(TestCase):
     """A HEAD on a series' page is answered from the row, never with a TMDB refresh."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # Held without translations: a GET of this page would read it again from TMDB.
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.url = self.show.get_absolute_url()
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.url = cls.show.get_absolute_url()
 
     @patch("tv.services.TMDbConnector")
     def test_a_head_on_a_series_calls_no_tmdb(self, connector_cls):

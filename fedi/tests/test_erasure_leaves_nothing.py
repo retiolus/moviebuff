@@ -26,49 +26,50 @@ from movies.models import Movie, Watched
 
 
 class ErasingAMemberTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.leaving = User.objects.create_user("dave", password="pwd")
-        self.staying = User.objects.create_user("erin", password="pwd")
-        self.actor_id = self.leaving.fediactor.actor_id
+        cls.leaving = User.objects.create_user("dave", password="pwd")
+        cls.staying = User.objects.create_user("erin", password="pwd")
+        cls.actor_id = cls.leaving.fediactor.actor_id
         movie = Movie.objects.create(tmdb_id=9, title="Stalker", overview="", tmdb_poster_path="")
-        self.watched = Watched.objects.create(
-            user=self.leaving, movie=movie, watched_date=timezone.now()
+        cls.watched = Watched.objects.create(
+            user=cls.leaving, movie=movie, watched_date=timezone.now()
         )
-        self.note_id = self.watched.ap_object_id
+        cls.note_id = cls.watched.ap_object_id
 
         # What the member left under somebody else's post.
-        self.reply = FediReply.objects.create(
+        cls.reply = FediReply.objects.create(
             parent_note_id="https://peer.example/notes/7",
-            ap_id=f"{self.actor_id}/replies/1",
-            author_actor_id=self.actor_id,
+            ap_id=f"{cls.actor_id}/replies/1",
+            author_actor_id=cls.actor_id,
             author_display_name="Dave",
             author_username="dave",
             author_avatar_url="https://example.com/dave.jpg",
-            author_profile_url=self.actor_id,
+            author_profile_url=cls.actor_id,
             content_html="<p>I loved it</p>",
             published=timezone.now(),
         )
         # What somebody else's account holds about them.
         FediFollower.objects.create(
-            actor=self.staying.fediactor,
-            remote_actor_id=self.actor_id,
-            inbox=f"{self.actor_id}/inbox",
+            actor=cls.staying.fediactor,
+            remote_actor_id=cls.actor_id,
+            inbox=f"{cls.actor_id}/inbox",
             state=FediFollower.ACCEPTED,
         )
         FediFollowing.objects.create(
-            actor=self.staying.fediactor,
-            remote_actor_id=self.actor_id,
+            actor=cls.staying.fediactor,
+            remote_actor_id=cls.actor_id,
             state=FediFollowing.ACCEPTED,
         )
         # What a peer left on their post.
         FediLike.objects.create(
-            parent_note_id=self.note_id,
+            parent_note_id=cls.note_id,
             ap_id="https://peer.example/likes/1",
             actor_id="https://peer.example/users/bob",
         )
         FediShare.objects.create(
-            parent_note_id=self.note_id,
+            parent_note_id=cls.note_id,
             ap_id="https://peer.example/announces/1",
             actor_id="https://peer.example/users/bob",
         )

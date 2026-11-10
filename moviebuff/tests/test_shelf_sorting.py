@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -30,7 +30,7 @@ def _titles(cards):
     return [card["title"] for card in cards]
 
 
-class ArrangementTests(TestCase):
+class ArrangementTests(SimpleTestCase):
     """What the address asks for, and what it falls back to when it asks badly."""
 
     def setUp(self):
@@ -78,7 +78,7 @@ class ArrangementTests(TestCase):
         self.assertNotIn(RATING, offered)
 
 
-class ArrangeTests(TestCase):
+class ArrangeTests(SimpleTestCase):
     """Cards read in an order, and what happens to what cannot be read."""
 
     def cards(self, *values):

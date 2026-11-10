@@ -3,7 +3,7 @@
 import datetime
 
 from django.contrib.auth.models import User
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.utils import timezone, translation
 
 from moviebuff.calendar import (
@@ -30,7 +30,7 @@ def a_reading(**asked):
     return reading(request, TODAY)
 
 
-class ReadingTheAddressTests(TestCase):
+class ReadingTheAddressTests(SimpleTestCase):
     def test_it_names_no_shape_and_no_extra_shelf(self):
         how = a_reading()
 
@@ -82,7 +82,7 @@ class ReadingTheAddressTests(TestCase):
         self.assertEqual(how["next_month"], datetime.date(2026, 2, 1))
 
 
-class MonthDaysTests(TestCase):
+class MonthDaysTests(SimpleTestCase):
     def test_the_grid_holds_whole_weeks(self):
         days = month_days(datetime.date(2026, 9, 1))
 
@@ -100,9 +100,10 @@ class MonthDaysTests(TestCase):
 
 
 class FilmEntriesTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="Dune: Part Three",
             overview="",
@@ -202,12 +203,13 @@ class FilmEntriesTests(TestCase):
 
 
 class EpisodeEntriesTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.show = TvShow.objects.create(
             tmdb_id=9, title="Severance", networks=["Apple TV+"], first_air_date=TODAY
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=3)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=3)
 
     def _found(self, **asked):
         return entries(self.user, how=a_reading(**asked), country="FR")
@@ -303,8 +305,9 @@ class EpisodeEntriesTests(TestCase):
 
 
 class MonthGridTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
 
     def test_a_day_holding_more_than_it_can_name_says_how_many_more(self):
         show = TvShow.objects.create(tmdb_id=9, title="Severance")

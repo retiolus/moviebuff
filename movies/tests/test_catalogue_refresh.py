@@ -74,8 +74,9 @@ def a_connector(payload=PAYLOAD):
 
 
 class RefreshMovieTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=98, title="Gladiator", overview="", tmdb_poster_path=""
         )
 

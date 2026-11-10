@@ -35,8 +35,9 @@ def tv_note(level, **identity):
     ROOT_URLCONF="moviebuff.urls",
 )
 class MovieSubjectTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="Dune: Part Two",
             overview="Test",
@@ -96,15 +97,16 @@ class MovieSubjectTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class TvSubjectTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=95396,
             title="Severance",
             first_air_date="2022-02-18",
             genres=["Drama", "Mystery"],
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=10)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=7, name="Legacy")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2, episode_count=10)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=7, name="Legacy")
 
     def test_a_series_is_what_the_card_names_at_every_level(self):
         # A season of Severance is Severance; which season it was is stated

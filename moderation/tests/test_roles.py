@@ -20,8 +20,9 @@ from .harness import a_member, a_role, a_role_manager, a_superuser, staff
 
 
 class MakingRolesTests(TestCase):
-    def setUp(self):
-        self.boss = a_role_manager(position=50)
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = a_role_manager(position=50)
 
     def test_a_role_below_ones_own_is_made_and_logged(self):
         role = role_create(
@@ -68,12 +69,13 @@ class MakingRolesTests(TestCase):
 
 
 class ChangingRolesTests(TestCase):
-    def setUp(self):
-        self.boss = staff(
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = staff(
             "boss",
             a_role("Managers", 50, Capability.MANAGE_ROLES, Capability.MANAGE_REPORTS),
         )
-        self.helpers = a_role("Helpers", 20, Capability.VIEW_DEVOPS)
+        cls.helpers = a_role("Helpers", 20, Capability.VIEW_DEVOPS)
 
     def test_permissions_one_does_not_hold_stay_as_the_role_had_them(self):
         role = role_update(
@@ -143,12 +145,13 @@ class ChangingRolesTests(TestCase):
 
 
 class HandingOutRolesTests(TestCase):
-    def setUp(self):
-        self.boss = staff(
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = staff(
             "boss", a_role("Managers", 50, Capability.MANAGE_ROLES, Capability.VIEW_AUDIT_LOG)
         )
-        self.helpers = a_role("Helpers", 20, Capability.VIEW_AUDIT_LOG)
-        self.member = a_member("carol")
+        cls.helpers = a_role("Helpers", 20, Capability.VIEW_AUDIT_LOG)
+        cls.member = a_member("carol")
 
     def test_a_role_given_is_held_at_once_and_logged(self):
         capabilities_of(self.member)
@@ -234,10 +237,11 @@ class HandingOutRolesTests(TestCase):
 class BeyondOnesHoldTests(TestCase):
     """A role below one's rank still carries only what it was given by somebody higher."""
 
-    def setUp(self):
-        self.boss = a_role_manager(position=200)
-        self.admins = a_role("Admins", 100, Capability.ADMINISTRATOR)
-        self.member = a_member("sock")
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = a_role_manager(position=200)
+        cls.admins = a_role("Admins", 100, Capability.ADMINISTRATOR)
+        cls.member = a_member("sock")
 
     def test_a_role_granting_more_than_one_holds_is_not_handed_out(self):
         with self.assertRaises(RoleRefused):

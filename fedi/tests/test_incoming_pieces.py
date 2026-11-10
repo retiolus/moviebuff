@@ -7,7 +7,7 @@ on no shelf — and a grade given out of ten used to be thrown away outright for
 being off a scale it never claimed to be on.
 """
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from fedi.cards import note_action
 from fedi.models import FediRemoteActor, FediRemoteReview
@@ -47,7 +47,7 @@ def piece(piece_type: str, **fields) -> dict:
     }
 
 
-class ReadingAMarkTests(TestCase):
+class ReadingAMarkTests(SimpleTestCase):
     """What the pieces say, read back into the terms this server stores."""
 
     def note(self, pieces) -> dict:
@@ -152,18 +152,19 @@ class ReadingAMarkTests(TestCase):
 class IncomingMovieEntryTests(TestCase):
     """A catalogue peer's entry on a film, filed under the film this server holds."""
 
-    def setUp(self):
-        self.remote_actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.remote_actor = FediRemoteActor.objects.create(
             id="https://catalogue.example/users/bob", username="bob", host="catalogue.example"
         )
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=152601,
             title="Her",
             overview="A lonely writer.",
             release_date="2013-12-18",
             tmdb_poster_path="/her.jpg",
         )
-        self.movie_url = f"https://example.com/movies/details/{self.movie.id}/"
+        cls.movie_url = f"https://example.com/movies/details/{cls.movie.id}/"
 
     def note(self, pieces, **overrides) -> dict:
         note = {
@@ -232,12 +233,13 @@ class IncomingMovieEntryTests(TestCase):
 class IncomingTvEntryTests(TestCase):
     """A catalogue peer's entry on a show, filed under the show this server holds."""
 
-    def setUp(self):
-        self.remote_actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.remote_actor = FediRemoteActor.objects.create(
             id="https://catalogue.example/users/bob", username="bob", host="catalogue.example"
         )
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
 
     def note(self, pieces) -> dict:
         return {

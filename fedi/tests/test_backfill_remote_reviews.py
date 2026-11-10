@@ -18,11 +18,12 @@ MAL = "https://myanimelist.net/anime/199"
 class BackfillRemoteReviewsTests(TestCase):
     """Everything received before there was somewhere to file it must still land."""
 
-    def setUp(self):
-        self.remote_actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.remote_actor = FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="peer.example", is_moviebuff=True
         )
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",

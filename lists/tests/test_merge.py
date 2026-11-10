@@ -9,10 +9,11 @@ from movies.services import merge_movies
 
 
 class MergedFilmOnListsTests(TestCase):
-    def setUp(self):
-        self.keep = Movie.objects.create(title="Ghost in the Shell")
-        self.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
-        self.ana = User.objects.create(username="ana")
+    @classmethod
+    def setUpTestData(cls):
+        cls.keep = Movie.objects.create(title="Ghost in the Shell")
+        cls.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
+        cls.ana = User.objects.create(username="ana")
 
     def test_the_entry_moves_to_the_surviving_film(self):
         lst = List.objects.create(owner=self.ana, title="Anime")

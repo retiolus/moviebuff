@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 import requests
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from fedi.services import collections, refresher
 from fedi.services.webfinger import ServerUnreachable, discover_actor
@@ -62,7 +62,7 @@ def _resolving(*answers):
     return patch("fedi.utils.socket.getaddrinfo", side_effect=resolve)
 
 
-class DialWhatWasCheckedTests(TestCase):
+class DialWhatWasCheckedTests(SimpleTestCase):
     def test_the_socket_goes_to_the_address_it_was_given(self):
         dialled = []
         with _refusing(dialled), self.assertRaises(requests.ConnectionError):

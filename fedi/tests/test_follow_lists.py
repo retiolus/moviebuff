@@ -21,23 +21,24 @@ DANA = "https://remote.example/users/dana"
     ROOT_URLCONF="moviebuff.urls",
 )
 class FollowListTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user(username="alice", password="pwd")
-        self.bob = User.objects.create_user(username="bob", password="pwd")
-        for user in (self.alice, self.bob):
+        cls.alice = User.objects.create_user(username="alice", password="pwd")
+        cls.bob = User.objects.create_user(username="bob", password="pwd")
+        for user in (cls.alice, cls.bob):
             profile = user.userprofile
             profile.fedi_enabled = True
             profile.save()
-        self.actor = self.alice.fediactor
+        cls.actor = cls.alice.fediactor
         FediRemoteActor.objects.create(
             id=CHARLIE,
             username="charlie",
             display_name="Charlie Chaplin",
             host="remote.example",
         )
-        self.following_url = reverse("following", args=["alice"])
-        self.followers_url = reverse("followers", args=["alice"])
+        cls.following_url = reverse("following", args=["alice"])
+        cls.followers_url = reverse("followers", args=["alice"])
 
     def _follows(self, actor_id, state=FediFollowing.ACCEPTED):
         return FediFollowing.objects.create(

@@ -92,8 +92,9 @@ def catalogue_entry(**overrides) -> dict:
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class NeodbMarkTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=22,
             imdb_id="tt0325980",
             title=TITLE,
@@ -251,8 +252,11 @@ def season_entry(**overrides) -> dict:
 class NeodbTvMarkTests(TestCase):
     """A series mark from a catalogue, filed under the series this server holds."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+
     def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
         self.season = TvSeason.objects.create(
             show=self.show, season_number=1, episode_count=9, translations={}
         )

@@ -45,24 +45,27 @@ def a_peer_actor(actor_id=PEER, username="bob", name="Bob"):
     ROOT_URLCONF="moviebuff.urls",
 )
 class NotificationLineTests(TestCase):
-    def setUp(self):
-        self.user = a_member("alice")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("alice")
+        cls.movie = Movie.objects.create(
             tmdb_id=438631,
             title="Dune",
             overview="",
             release_date="2021-09-15",
             tmdb_poster_path="/poster.jpg",
         )
-        self.note_id = a_post(
-            self.user,
+        cls.note_id = a_post(
+            cls.user,
             title="Dune (2021)",
             content=(
-                f'Watched <a href="https://example.com/movies/details/{self.movie.id}/">'
+                f'Watched <a href="https://example.com/movies/details/{cls.movie.id}/">'
                 "Dune (2021)</a>."
             ),
         )
-        self.client.login(username="alice", password="pwd")
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def raise_like(self):
         return notify.reacted("Like", self.note_id, a_peer_actor(), f"{PEER}#likes/1")

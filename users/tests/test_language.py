@@ -13,8 +13,9 @@ from users.models import UserProfile
 class LanguageChoiceTests(TestCase):
     """A stored choice, a cookie, and the browser header, in that order."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(
             username="member", password="pwd", email="m@example.com"
         )
 

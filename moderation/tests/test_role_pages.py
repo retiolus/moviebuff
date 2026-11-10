@@ -10,8 +10,11 @@ from .harness import a_member, a_role, a_role_manager, a_superuser, staff
 
 
 class RolePagesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.boss = a_role_manager(position=50)
+
     def setUp(self):
-        self.boss = a_role_manager(position=50)
         self.client.force_login(self.boss)
 
     def test_a_role_is_made_from_the_form(self):

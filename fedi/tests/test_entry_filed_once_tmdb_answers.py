@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 import requests
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase, override_settings
 
@@ -47,18 +46,18 @@ def down_once():
     ROOT_URLCONF="moviebuff.urls",
 )
 class EntryFiledOnceTmdbAnswersTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         alice = get_user_model().objects.create_user("alice", password="pwd")
         profile = alice.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.alice = alice.fediactor
-        self.bob = FediRemoteActor.objects.create(
+        cls.alice = alice.fediactor
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="remote.example", is_moviebuff=True
         )
         FediFollowing.objects.create(
-            actor=self.alice, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
+            actor=cls.alice, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )
 
     def note(self, n=1, **overrides):
@@ -187,12 +186,12 @@ def tmdb_unreachable_with_the_key_in_the_address(request, **_kwargs):
 class TmdbKeyStaysOutOfTheLogTests(TestCase):
     """TMDB's key travels in the address, and a ``requests`` error quotes the address."""
 
-    def setUp(self):
-        cache.clear()
-        self.bob = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="remote.example", is_moviebuff=True
         )
-        self.note = {
+        cls.note = {
             "id": "https://remote.example/notes/1",
             "type": "Note",
             "attributedTo": BOB,

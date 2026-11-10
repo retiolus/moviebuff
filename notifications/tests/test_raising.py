@@ -24,10 +24,11 @@ BOB = "https://peer.example/users/bob"
 class LocalMomentsTests(TestCase):
     """Two accounts on this server. Nothing between them ever reaches the wire."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bea = a_member("bea")
-        self.note = a_post(self.alice)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bea = a_member("bea")
+        cls.note = a_post(cls.alice)
 
     def test_a_member_liking_another_members_post_tells_them(self):
         put_reaction(self.bea.fediactor, "Like", self.note)
@@ -99,10 +100,11 @@ class LocalMomentsTests(TestCase):
 class InboundMomentsTests(TestCase):
     """A peer's server, speaking through the inbox."""
 
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.note = a_post(self.alice)
-        self.bob = a_peer(BOB)
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = a_peer(BOB)
 
     def test_a_peers_like_on_our_post_tells_us(self):
         deliver(

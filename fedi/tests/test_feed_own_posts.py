@@ -24,12 +24,13 @@ PEER = "https://peer.example/actors/bob"
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedOwnPostsTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(
             id=PEER,
             username="bob",
@@ -38,8 +39,10 @@ class FeedOwnPostsTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
+
+    def setUp(self):
         self.write("a post of my own")
         self.peer_writes("a post of theirs")
         self.client.force_login(self.user)

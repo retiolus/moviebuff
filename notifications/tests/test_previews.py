@@ -37,9 +37,10 @@ def a_peer_actor():
     ROOT_URLCONF="moviebuff.urls",
 )
 class ANotificationDrawsOnlyWhatItsReaderMayReadTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.carol = a_member("carol")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.carol = a_member("carol")
 
     def follow_carol(self):
         FediFollowing.objects.create(

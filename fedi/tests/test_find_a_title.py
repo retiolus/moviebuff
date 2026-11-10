@@ -44,8 +44,9 @@ def catalogue_entry(**overrides) -> dict:
 
 @override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=True)
 class FindATitleByItsLinkTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=22,
             imdb_id="tt0325980",
             title=TITLE,
@@ -53,7 +54,7 @@ class FindATitleByItsLinkTests(TestCase):
             release_date="2003-07-09",
             tmdb_poster_path="/pirates.jpg",
         )
-        self.page = f"/movies/details/{self.movie.id}/"
+        cls.page = f"/movies/details/{cls.movie.id}/"
 
     def ask(self, address, *, document=None, **kwargs):
         with patch("fedi.services.links.fetch_ap_object", return_value=document) as fetch:

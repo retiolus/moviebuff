@@ -29,8 +29,11 @@ def valid(**changes) -> dict:
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class SpamSettingsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = staff("admin", a_role("Admins", 10, Capability.MANAGE_SETTINGS))
+
     def setUp(self):
-        self.admin = staff("admin", a_role("Admins", 10, Capability.MANAGE_SETTINGS))
         self.client.force_login(self.admin)
         self.url = reverse("moderation_settings")
 

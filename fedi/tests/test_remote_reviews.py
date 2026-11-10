@@ -40,8 +40,9 @@ def activity(obj, *, ap_id="https://peer.example/act/1", type_="Create"):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class RemoteReviewIngestionTests(TestCase):
-    def setUp(self):
-        self.remote_actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.remote_actor = FediRemoteActor.objects.create(
             id=ACTOR_ID,
             username="bob",
             display_name="Bob",
@@ -49,7 +50,7 @@ class RemoteReviewIngestionTests(TestCase):
             is_moviebuff=True,
         )
         # Complete on purpose: an incomplete movie sends the resolver to TMDB.
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",
@@ -159,7 +160,8 @@ class RemoteReviewIngestionTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class MoviePageFederatedReviewTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         FediRemoteActor.objects.create(
             id=ACTOR_ID,
             username="bob",
@@ -167,7 +169,7 @@ class MoviePageFederatedReviewTests(TestCase):
             host="peer.example",
             is_moviebuff=True,
         )
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             imdb_id="tt0172495",
             title="Gladiator",

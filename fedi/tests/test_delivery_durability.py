@@ -10,7 +10,7 @@ from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediDelivery, FediFollower
@@ -18,7 +18,7 @@ from fedi.tasks import MAX_BACKOFF_S, _calc_backoff, deliver_activity
 from fedi.utils import enqueue_fanout
 
 
-class BackoffTests(TestCase):
+class BackoffTests(SimpleTestCase):
     def test_the_wait_never_outlasts_the_brokers_patience(self):
         # A countdown is an ETA, and past the broker's visibility timeout the
         # message is handed to a second worker instead of waiting.
@@ -34,21 +34,22 @@ class BackoffTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class DeliveryRetryTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.follower = FediFollower.objects.create(
-            actor=self.actor,
+        cls.actor = cls.user.fediactor
+        cls.follower = FediFollower.objects.create(
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
             inbox="https://remote.example/users/bob/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.activity = FediActivity.objects.create(
-            actor=self.actor,
+        cls.activity = FediActivity.objects.create(
+            actor=cls.actor,
             ap_id="https://example.com/activities/1",
             type="Create",
             payload={"id": "https://example.com/activities/1", "type": "Create"},
@@ -79,21 +80,22 @@ class DeliveryRetryTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class RedeliverCommandTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.follower = FediFollower.objects.create(
-            actor=self.actor,
+        cls.actor = cls.user.fediactor
+        cls.follower = FediFollower.objects.create(
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
             inbox="https://remote.example/users/bob/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.activity = FediActivity.objects.create(
-            actor=self.actor,
+        cls.activity = FediActivity.objects.create(
+            actor=cls.actor,
             ap_id="https://example.com/activities/1",
             type="Create",
             payload={"id": "https://example.com/activities/1", "type": "Create"},
@@ -186,18 +188,19 @@ class TheRowASendAnswersForTests(TestCase):
     it never did, and a year of those piled up looking like a backlog.
     """
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.follower = FediFollower.objects.create(
-            actor=self.actor,
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.follower = FediFollower.objects.create(
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
             inbox="https://remote.example/users/bob/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.activity = FediActivity.objects.create(
-            actor=self.actor,
+        cls.activity = FediActivity.objects.create(
+            actor=cls.actor,
             ap_id="https://example.com/activities/1",
             type="Create",
             payload={"id": "https://example.com/activities/1", "type": "Create"},
@@ -283,12 +286,13 @@ class AWithdrawnPostTests(TestCase):
     second, months after the fact, and the mirror took the note back.
     """
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
         FediFollower.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
             inbox="https://remote.example/users/bob/inbox",
             state=FediFollower.ACCEPTED,

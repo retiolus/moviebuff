@@ -5,7 +5,6 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.db import DataError, IntegrityError
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -60,14 +59,14 @@ NEODB = "https://neodb.example/users/dora/"
     ROOT_URLCONF="moviebuff.urls",
 )
 class APeersListIsKeptTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         user = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = user.fediactor
-        self.bob = FediRemoteActor.objects.create(
+        cls.actor = user.fediactor
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB, username="bob", host="remote.example", is_moviebuff=True
         )
 

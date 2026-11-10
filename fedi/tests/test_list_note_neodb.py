@@ -13,7 +13,6 @@ from urllib.parse import urlparse
 
 import requests
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -46,9 +45,9 @@ def url_to_id(url: str) -> str:
     ROOT_URLCONF="moviebuff.urls",
 )
 class NeoDBReadsAListPostTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
 
     def header(self, owner=None, **changes) -> ListHeader:
         fields = {

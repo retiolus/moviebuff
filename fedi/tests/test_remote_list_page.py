@@ -4,7 +4,6 @@ from datetime import date, timedelta
 from unittest.mock import patch
 from urllib.parse import quote
 
-from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -45,11 +44,11 @@ FOLLOWERS = f"{BOB}/followers"
     ROOT_URLCONF="moviebuff.urls",
 )
 class APeersListPageTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
-        self.dave = a_member("dave")
-        self.bob = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.dave = a_member("dave")
+        cls.bob = FediRemoteActor.objects.create(
             id=BOB,
             username="bob",
             host="remote.example",
@@ -58,12 +57,12 @@ class APeersListPageTests(TestCase):
             outbox_complete=True,
         )
         FediFollowing.objects.create(
-            actor=self.alice.fediactor,
+            actor=cls.alice.fediactor,
             remote_actor_id=BOB,
             state=FediFollowing.ACCEPTED,
             follow_ap_id="https://example.com/users/alice/follows/bob",
         )
-        self.made = 0
+        cls.made = 0
 
     def kept(self, index=1, *, titles=0, **post):
         """Hold Bob's ``index``-th list, as its post and the list it carries."""

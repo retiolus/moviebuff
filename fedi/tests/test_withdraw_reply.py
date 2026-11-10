@@ -25,31 +25,34 @@ PEER_ACTOR_ID = "https://peer.example/users/bob"
     CELERY_TASK_ALWAYS_EAGER=False,
 )
 class WithdrawReplyTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = FediActor.objects.get(user=self.user)
-        self.note_uuid = uuid.uuid4()
-        self.note_id = f"https://example.com/notes/{self.note_uuid}"
+        cls.actor = FediActor.objects.get(user=cls.user)
+        cls.note_uuid = uuid.uuid4()
+        cls.note_id = f"https://example.com/notes/{cls.note_uuid}"
         FediActivity.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             ap_id="https://example.com/activities/1",
             type="Create",
             visibility="public",
             payload={
                 "type": "Create",
                 "object": {
-                    "id": self.note_id,
+                    "id": cls.note_id,
                     "type": "Note",
                     "content": "Watched it",
                     "attributedTo": PEER_ACTOR_ID,
                 },
             },
         )
-        self.client.login(username="alice", password="pwd")
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def mine(self, said="So did I"):
         with patch("fedi.tasks.send_to_actor.delay"):

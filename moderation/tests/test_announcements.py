@@ -32,8 +32,9 @@ from .harness import a_member, a_role, staff
 
 
 class AnnouncementTests(TestCase):
-    def setUp(self):
-        self.herald = staff("herald", a_role("Heralds", 10, Capability.MANAGE_ANNOUNCEMENTS))
+    @classmethod
+    def setUpTestData(cls):
+        cls.herald = staff("herald", a_role("Heralds", 10, Capability.MANAGE_ANNOUNCEMENTS))
 
     def banner_of(self, client) -> str:
         return client.get(reverse("search")).content.decode()

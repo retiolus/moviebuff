@@ -8,14 +8,14 @@ the failure is quiet: an activity that names no note belongs to no feed.
 """
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, note_id_of
 from movies.models import Movie, Watched
 
 
-class ReadingTheNoteOutOfAPayloadTests(TestCase):
+class ReadingTheNoteOutOfAPayloadTests(SimpleTestCase):
     def test_an_activity_carrying_an_object_names_it(self):
         payload = {"type": "Create", "object": {"id": "https://example.com/n/1"}}
         self.assertEqual(note_id_of(payload), "https://example.com/n/1")
@@ -43,14 +43,15 @@ class TheColumnFollowsThePayloadTests(TestCase):
     database. The note is derived from the payload, so it travels with it.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.fedi_rating_review = True
         profile.save()
-        self.movie = Movie.objects.create(title="The Movie", overview="", tmdb_poster_path="")
+        cls.movie = Movie.objects.create(title="The Movie", overview="", tmdb_poster_path="")
 
     def stored(self):
         return FediActivity.objects.get(actor=self.actor)

@@ -20,12 +20,13 @@ REMOTE_ID = "https://remote.example/users/charlie"
     ROOT_URLCONF="moviebuff.urls",
 )
 class SendFollowTaskTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.alice = User.objects.create_user(username="alice", password="pwd")
-        self.actor = self.alice.fediactor
-        self.following = FediFollowing.objects.create(
-            actor=self.actor,
+        cls.alice = User.objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.alice.fediactor
+        cls.following = FediFollowing.objects.create(
+            actor=cls.actor,
             remote_actor_id=REMOTE_ID,
             state=FediFollowing.PENDING,
             follow_ap_id="https://example.com/users/alice/follows/abc",

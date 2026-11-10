@@ -9,7 +9,7 @@ drawn from the same numbers rather than from the prose.
 """
 
 from django.template.loader import render_to_string
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import translation
 
 from fedi.cards import build_card
@@ -44,7 +44,7 @@ def tv_note(watched=None, *, state="progress", level="season", season_number=1):
     }
 
 
-class EpisodeSpanTests(TestCase):
+class EpisodeSpanTests(SimpleTestCase):
     def test_numbers_that_follow_each_other_are_one_stretch(self):
         self.assertEqual(
             episode_spans([(1, 1), (1, 2), (1, 3)]),
@@ -87,7 +87,7 @@ class EpisodeSpanTests(TestCase):
         self.assertEqual(episodes_in(episode_spans([(1, 1), (1, 2), (1, 5)])), 3)
 
 
-class EpisodeLabelTests(TestCase):
+class EpisodeLabelTests(SimpleTestCase):
     def test_a_stretch_of_two_is_a_stretch_like_any_other(self):
         # One rule and not two: the numbers already say how many there are.
         self.assertEqual(
@@ -117,7 +117,7 @@ class EpisodeLabelTests(TestCase):
         )
 
 
-class ReadingAPeersStretchesTests(TestCase):
+class ReadingAPeersStretchesTests(SimpleTestCase):
     """Remote data, read as remote data."""
 
     def spans(self, watched):
@@ -166,11 +166,12 @@ class ReadingAPeersStretchesTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class CardTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=95396, title="Severance", first_air_date="2022-02-18"
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=10)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=10)
 
     def test_a_card_states_what_the_evening_covered(self):
         card = build_card(tv_note([{"season_number": 1, "first": 1, "last": 2}]))
@@ -200,11 +201,12 @@ class CardTests(TestCase):
 class SentenceTests(TestCase):
     """The card's own sentence, which is the note's sentence in another language."""
 
-    def setUp(self):
-        self.show = TvShow.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(
             tmdb_id=95396, title="Severance", first_air_date="2022-02-18"
         )
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=10)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=10)
 
     def said(self, obj):
         with translation.override("en"):

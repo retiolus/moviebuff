@@ -16,7 +16,6 @@ offered for a title nobody here knows is there.
 import json
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
@@ -97,9 +96,11 @@ class OpenLinkTests(SimpleTestCase):
 
 
 class BindingRemembersTheAddressTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user(username="casey", password="secret")
+
     def setUp(self):
-        cache.clear()
-        self.member = get_user_model().objects.create_user(username="casey", password="secret")
         self.connection = MediaServerConnection.objects.create(user=self.member)
 
     def claim(self, **named):
@@ -130,9 +131,11 @@ class BindingRemembersTheAddressTests(TestCase):
 
 
 class SayingWhereYouWatchTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user(username="casey", password="secret")
+
     def setUp(self):
-        cache.clear()
-        self.member = get_user_model().objects.create_user(username="casey", password="secret")
         self.connection = MediaServerConnection.objects.create(user=self.member)
         self.client.force_login(self.member)
 
@@ -179,14 +182,15 @@ class TheLinkOnAPageTests(TestCase):
     runs a media server at that address.
     """
 
-    def setUp(self):
-        self.member = get_user_model().objects.create_user(username="casey", password="secret")
-        MediaServerConnection.objects.create(user=self.member, browse_url=HOME)
-        self.movie = complete_movie()
-        self.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
-        self.season = TvSeason.objects.create(show=self.show, season_number=2, name="Season 2")
-        self.episode = TvEpisode.objects.create(
-            season=self.season, episode_number=5, name="The Ghost of Harrenhal"
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = get_user_model().objects.create_user(username="casey", password="secret")
+        MediaServerConnection.objects.create(user=cls.member, browse_url=HOME)
+        cls.movie = complete_movie()
+        cls.show = TvShow.objects.create(tmdb_id=1399, title="Game of Thrones")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2, name="Season 2")
+        cls.episode = TvEpisode.objects.create(
+            season=cls.season, episode_number=5, name="The Ghost of Harrenhal"
         )
 
     def test_a_film_page_offers_the_reader_their_own_server(self):

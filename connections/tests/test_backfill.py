@@ -32,7 +32,6 @@ from datetime import timedelta
 from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -69,8 +68,11 @@ def a_server(library=None, **behaviour):
 class BackfillTaskTests(TestCase):
     """What the worker does with a connection that has been armed, either way it goes."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
         services.arm_backfill(self.connection, base_url=AN_ADDRESS, token=A_KEY)
 
@@ -226,8 +228,11 @@ class BackfillTaskTests(TestCase):
 class QueueingTests(TestCase):
     """What happens to an armed key when there is nothing to hand the job to."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
 
     def test_a_broker_that_is_out_disarms_the_connection_instead_of_holding_the_key(self):
@@ -257,8 +262,11 @@ class QueueingTests(TestCase):
 class CredentialTests(TestCase):
     """Arming, spending and finishing, read off the row a step at a time."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = MediaServerConnection.objects.create(user=self.user)
 
     def test_arming_clears_the_reason_the_last_attempt_stopped(self):
@@ -304,14 +312,16 @@ class CredentialTests(TestCase):
 class PullViewTests(TestCase):
     """The button, which arms a connection and hands its primary key to a worker."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # The budget behind this button is counted in the cache, which no test
         # rolls back the way it rolls back the database — and members created in
         # two tests are the same row to it.
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
+    def setUp(self):
         self.connection = MediaServerConnection.objects.create(user=self.user)
+        self.client.force_login(self.user)
 
     def press(self, **fields):
         data = {"base_url": AN_ADDRESS, "token": A_KEY, **fields}

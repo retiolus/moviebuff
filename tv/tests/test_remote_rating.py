@@ -22,14 +22,15 @@ def moment(day: int) -> datetime:
 
 
 class RemoteRatingTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1)
-        self.episode = TvEpisode.objects.create(season=self.season, episode_number=1)
-        self.bob = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
+        cls.bob = FediRemoteActor.objects.create(
             id="https://catalogue.example/users/bob", username="bob", host="catalogue.example"
         )
-        self.ana = FediRemoteActor.objects.create(
+        cls.ana = FediRemoteActor.objects.create(
             id="https://peer.example/users/ana", username="ana", host="peer.example"
         )
 
@@ -105,17 +106,18 @@ class RemoteRatingTests(TestCase):
 class RemoteRatingOnThePageTests(TestCase):
     """The figure reaches the page, drawn as a film's page draws it."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
-        self.actor = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.actor = FediRemoteActor.objects.create(
             id="https://catalogue.example/users/bob", username="bob", host="catalogue.example"
         )
         FediRemoteTvReview.objects.create(
             audience="public",
             ap_id="https://catalogue.example/notes/1",
-            remote_actor=self.actor,
-            show=self.show,
+            remote_actor=cls.actor,
+            show=cls.show,
             rating=4.5,
             watch_state="complete",
             published=moment(18),

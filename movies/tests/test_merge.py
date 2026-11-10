@@ -36,12 +36,13 @@ def day(month):
 
 
 class MergeMoviesTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # The case that motivates the whole thing: a film known here only from an
         # anime list, and the same film catalogued from TMDB by another delivery.
-        self.keep = Movie.objects.create(title="Ghost in the Shell")
-        self.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
-        self.ana = User.objects.create(username="ana")
+        cls.keep = Movie.objects.create(title="Ghost in the Shell")
+        cls.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
+        cls.ana = User.objects.create(username="ana")
 
     def peer(self):
         return FediRemoteActor.objects.create(

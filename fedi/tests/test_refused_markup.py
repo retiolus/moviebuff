@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, RequestFactory, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from fedi.models import (
@@ -166,7 +166,7 @@ class PagesDrawingRefusedMarkupTests(TestCase):
                 self.assert_answer(reverse("remote_profile", args=["remote.example", "bob"]))
 
 
-class ReadingRefusedMarkupTests(TestCase):
+class ReadingRefusedMarkupTests(SimpleTestCase):
     def test_such_a_warning_is_no_warning(self):
         for summary in REFUSED:
             self.assertEqual(content_warning({"summary": summary}), "")

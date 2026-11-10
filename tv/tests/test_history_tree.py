@@ -39,9 +39,12 @@ from tv.services import (
 
 
 class HistoryReadsDownwardsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=1, title="The Leftovers")
         self.s1, self.e1 = self._season(1, 3)
         self.s2, self.e2 = self._season(2, 2)
 
@@ -96,12 +99,13 @@ class HistoryReadsDownwardsTests(TestCase):
 
 
 class GesturesNotWritesTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=3, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=10)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in range(1, 11)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=3, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=10)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in range(1, 11)
         ]
 
     def rows(self, subject):
@@ -161,12 +165,13 @@ class NothingIsSaidTwiceTests(TestCase):
     cleared a row the recount wrote straight back.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=7, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=7, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
 
     def rows(self, subject, kind):
@@ -206,12 +211,15 @@ class NothingIsSaidTwiceTests(TestCase):
 class EveryControlAimsAtItsOwnRowTests(TestCase):
     """The regression reading downwards would otherwise introduce silently."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=4, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=1)
+        TvEpisode.objects.create(season=cls.season, episode_number=1)
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
         self.client.force_login(self.user)
-        self.show = TvShow.objects.create(tmdb_id=4, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=1)
-        TvEpisode.objects.create(season=self.season, episode_number=1)
 
     def test_a_row_carries_the_subject_it_is_about_not_the_page_s(self):
         set_watchlist(self.user, self.season)
@@ -240,12 +248,13 @@ class TheFoldSurvivesARedatingTests(TestCase):
     instead.
     """
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=5, title="Show")
-        self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
-        self.episodes = [
-            TvEpisode.objects.create(season=self.season, episode_number=n) for n in (1, 2, 3)
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=5, title="Show")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n) for n in (1, 2, 3)
         ]
 
     def test_the_swept_episodes_stay_folded_after_the_viewing_moves(self):
@@ -274,9 +283,12 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
     an episode page cannot draw — so the episode's own history came out empty.
     """
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("alice", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=6, title="Show")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("alice", password="pwd")
-        self.show = TvShow.objects.create(tmdb_id=6, title="Show")
         self.s1, self.e1 = self._season(1, 2)
         self.s2, self.e2 = self._season(2, 2)
 
@@ -339,9 +351,12 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ASweptEpisodeThatSpokeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("alice", default_visibility="public")
+        cls.show = TvShow.objects.create(tmdb_id=4, title="Show")
+
     def setUp(self):
-        self.user = a_member("alice", default_visibility="public")
-        self.show = TvShow.objects.create(tmdb_id=4, title="Show")
         season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=3)
         self.episodes = [
             TvEpisode.objects.create(season=season, episode_number=n) for n in (1, 2, 3)

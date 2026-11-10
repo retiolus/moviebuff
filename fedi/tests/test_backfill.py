@@ -10,8 +10,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -31,7 +30,7 @@ def a_note(actor, *, note_id="https://example.test/notes/1"):
     }
 
 
-class FlagTests(TestCase):
+class FlagTests(SimpleTestCase):
     def test_nothing_is_a_backfill_by_default(self):
         self.assertFalse(is_backfilling())
 
@@ -52,9 +51,10 @@ class FlagTests(TestCase):
 
 
 class ActivityTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.actor = self.user.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.actor = cls.user.fediactor
 
     def test_an_activity_written_in_a_backfill_is_marked(self):
         with backfilling():
@@ -94,16 +94,17 @@ class ActivityTests(TestCase):
 
 
 class DeliveryTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.actor = self.user.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.actor = cls.user.fediactor
         FediFollower.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://peer.test/users/other",
             inbox="https://peer.test/users/other/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
 
     def test_a_viewing_logged_by_hand_is_delivered(self):
         # The fanout is queued on commit, which a test transaction never reaches
@@ -158,9 +159,10 @@ class DeliveryTests(TestCase):
 
 
 class TimelineTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.movie = Movie.objects.create(
             tmdb_id=2, title="Solaris", overview="", tmdb_poster_path=""
         )
 
@@ -214,20 +216,20 @@ class ANewFollowerGetsEveryListTests(TestCase):
     carries the account's lists whatever their age.
     """
 
-    def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="x")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.follower = FediFollower.objects.create(
-            actor=self.actor,
+        cls.actor = cls.user.fediactor
+        cls.follower = FediFollower.objects.create(
+            actor=cls.actor,
             remote_actor_id="https://peer.test/users/other",
             inbox="https://peer.test/users/other/inbox",
             state=FediFollower.ACCEPTED,
         )
-        self.long_ago = timezone.now() - timedelta(days=200)
+        cls.long_ago = timezone.now() - timedelta(days=200)
 
     def a_list(self, number, *, made, visibility="public"):
         header = ListHeader(

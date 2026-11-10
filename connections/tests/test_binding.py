@@ -22,7 +22,6 @@ import json
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -61,11 +60,13 @@ class TheCodeItselfTests(SimpleTestCase):
 
 
 class AskingForACodeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
-        self.client.force_login(self.user)
         self.connection = services.connect(self.user)
+        self.client.force_login(self.user)
 
     def test_a_member_is_shown_a_code_to_carry(self):
         answer = self.client.post(
@@ -109,9 +110,11 @@ class AskingForACodeTests(TestCase):
 
 
 class SpendingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = services.connect(self.user)
         self.code = services.open_binding(self.connection)
 
@@ -161,9 +164,11 @@ class SpendingTests(TestCase):
 class SayingNothingTests(TestCase):
     """One answer for every way of failing, because the alternative is an oracle."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.user = get_user_model().objects.create_user("member", password="pass-for-tests")
         self.connection = services.connect(self.user)
 
     def test_a_code_nobody_ever_minted_answers_what_a_spent_one_answers(self):
@@ -213,9 +218,11 @@ class SayingNothingTests(TestCase):
 class OwnershipTests(TestCase):
     """A code belongs to the member who asked for it, and to nobody else."""
 
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user("owner", password="pass-for-tests")
+
     def setUp(self):
-        cache.clear()
-        self.owner = get_user_model().objects.create_user("owner", password="pass-for-tests")
         self.connection = services.connect(self.owner)
         self.stranger = get_user_model().objects.create_user("stranger", password="pass-for-tests")
 

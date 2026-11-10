@@ -16,7 +16,6 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -79,13 +78,15 @@ def nothing_leaves():
 class ErasingAnAccountTests(TestCase):
     """The whole cascade, and what it queues for the commit that follows it."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         # The note a shelf raises is deduplicated through the cache, which no test
         # rolls back — and the ids it keys on repeat from one test to the next.
-        cache.clear()
-        self.user = a_member("keeper")
-        self.movie = Movie.objects.create(tmdb_id=7, title="Stalker", overview="")
-        self.show, self.episodes = a_series()
+        cls.user = a_member("keeper")
+        cls.movie = Movie.objects.create(tmdb_id=7, title="Stalker", overview="")
+        cls.show, cls.episodes = a_series()
+
+    def setUp(self):
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
             Watched.objects.create(
                 user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
@@ -136,10 +137,10 @@ class ErasingWhileTheSweepPublishesTests(TestCase):
     ``lists.tests.test_list_locking``.
     """
 
-    def setUp(self):
-        cache.clear()
-        self.user = a_member("keeper")
-        List.objects.create(owner=self.user, title="Comfort", visibility="public")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("keeper")
+        List.objects.create(owner=cls.user, title="Comfort", visibility="public")
 
     def test_the_lists_are_held_before_the_posts_are_read(self):
         with (
@@ -184,11 +185,11 @@ class ErasingWhileTheSweepPublishesTests(TestCase):
 class TakingOneRowBackTests(TestCase):
     """The withdrawal a member actually makes, which the guard has to leave alone."""
 
-    def setUp(self):
-        cache.clear()
-        self.user = a_member("keeper")
-        self.movie = Movie.objects.create(tmdb_id=7, title="Stalker", overview="")
-        self.show, _episodes = a_series()
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("keeper")
+        cls.movie = Movie.objects.create(tmdb_id=7, title="Stalker", overview="")
+        cls.show, _episodes = a_series()
 
     @contextmanager
     def committed(self):

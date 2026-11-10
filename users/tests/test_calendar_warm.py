@@ -11,8 +11,9 @@ from moviebuff.calendar_freshness import WARM_ON_OPEN, queue_warm
 
 
 class QueueWarmTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
         cache.clear()
 
     def test_the_first_look_queues_one_pass(self):
@@ -52,8 +53,11 @@ class QueueWarmTests(TestCase):
 
 
 class OpeningTheCalendarTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+
     def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
         self.client.force_login(self.user)
         cache.clear()
 

@@ -35,8 +35,11 @@ def an_export(**files):
 
 
 class UploadTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="secret")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="secret")
         self.client.force_login(self.user)
 
     def post(self, **overrides):
@@ -83,13 +86,16 @@ class UploadTests(TestCase):
 
 
 class OwnershipTests(TestCase):
-    def setUp(self):
-        self.owner = get_user_model().objects.create_user("owner", password="x")
-        self.other = get_user_model().objects.create_user("other", password="x")
-        self.job = ImportJob.objects.create(user=self.owner, source="letterboxd", total=1)
-        self.item = ImportItem.objects.create(
-            job=self.job, source_ref="a", kind="movie", title="Parasite"
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user("owner", password="x")
+        cls.other = get_user_model().objects.create_user("other", password="x")
+        cls.job = ImportJob.objects.create(user=cls.owner, source="letterboxd", total=1)
+        cls.item = ImportItem.objects.create(
+            job=cls.job, source_ref="a", kind="movie", title="Parasite"
         )
+
+    def setUp(self):
         self.client.force_login(self.other)
 
     def test_somebody_elses_import_cannot_be_read(self):
@@ -115,36 +121,39 @@ class OwnershipTests(TestCase):
 
 
 class ReviewTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.client.force_login(self.user)
-        self.job = ImportJob.objects.create(
-            user=self.user, source="letterboxd", state=ImportJob.REVIEW, total=2
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.job = ImportJob.objects.create(
+            user=cls.user, source="letterboxd", state=ImportJob.REVIEW, total=2
         )
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=1, title="Parasite", overview="", tmdb_poster_path=""
         )
-        self.show = TvShow.objects.create(tmdb_id=2, title="Jujutsu Kaisen")
-        self.sure = ImportItem.objects.create(
-            job=self.job,
+        cls.show = TvShow.objects.create(tmdb_id=2, title="Jujutsu Kaisen")
+        cls.sure = ImportItem.objects.create(
+            job=cls.job,
             source_ref="a",
             kind="movie",
             title="Parasite",
-            movie=self.movie,
+            movie=cls.movie,
             shelf="watched",
             state=ImportItem.MATCHED,
             selected=True,
         )
-        self.doubtful = ImportItem.objects.create(
-            job=self.job,
+        cls.doubtful = ImportItem.objects.create(
+            job=cls.job,
             source_ref="b",
             kind="tv",
             title="Jujutsu Kaisen",
-            show=self.show,
+            show=cls.show,
             shelf="watched",
             state=ImportItem.DOUBTFUL,
             note="No exact match; this is the closest.",
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_the_page_puts_what_needs_a_decision_first(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
@@ -235,20 +244,23 @@ class ReviewTests(TestCase):
 
 
 class FindTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
-        self.client.force_login(self.user)
-        self.job = ImportJob.objects.create(
-            user=self.user, source="letterboxd", state=ImportJob.REVIEW, total=1
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.job = ImportJob.objects.create(
+            user=cls.user, source="letterboxd", state=ImportJob.REVIEW, total=1
         )
-        self.item = ImportItem.objects.create(
-            job=self.job,
+        cls.item = ImportItem.objects.create(
+            job=cls.job,
             source_ref="a",
             kind="movie",
             title="Heat",
             state=ImportItem.UNMATCHED,
             note="Nothing answers to this title.",
         )
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def test_the_search_offers_what_tmdb_has(self):
         with patch("imports.services.TMDbConnector") as connector_cls:
@@ -370,8 +382,11 @@ class FindTests(TestCase):
 
 
 class SettingsPanelTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+
     def setUp(self):
-        self.user = get_user_model().objects.create_user("member", password="x")
         self.client.force_login(self.user)
 
     def test_the_panel_offers_every_source_and_says_where_to_find_the_file(self):

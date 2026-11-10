@@ -34,18 +34,19 @@ STRANGER = "https://third.example/users/carol"
 
 
 class PruneTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         user = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = user.fediactor
-        self.friend = FediRemoteActor.objects.create(id=FRIEND, username="bob", host="peer.example")
-        self.stranger = FediRemoteActor.objects.create(
+        cls.actor = user.fediactor
+        cls.friend = FediRemoteActor.objects.create(id=FRIEND, username="bob", host="peer.example")
+        cls.stranger = FediRemoteActor.objects.create(
             id=STRANGER, username="carol", host="third.example"
         )
         FediFollowing.objects.create(
-            actor=self.actor, remote_actor_id=FRIEND, state=FediFollowing.ACCEPTED
+            actor=cls.actor, remote_actor_id=FRIEND, state=FediFollowing.ACCEPTED
         )
 
     def post(self, author, *, in_reply_to=None, days_ago=200, slash=""):

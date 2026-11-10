@@ -20,14 +20,15 @@ AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
     ROOT_URLCONF="moviebuff.urls",
 )
 class InboundFollowLifecycleTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.remote_actor = "https://remote.example/users/bob"
+        cls.actor = cls.user.fediactor
+        cls.remote_actor = "https://remote.example/users/bob"
 
     def _deliver(self, activity):
         req = RequestFactory().post(

@@ -4,7 +4,6 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 
 from fedi.models import FediFollowing, FediRemoteActivity, FediRemoteActor, FediRemoteReview
@@ -53,14 +52,14 @@ ACTOR_DOC = {
     ROOT_URLCONF="moviebuff.urls",
 )
 class InboundActivityTests(TestCase):
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="remote.example", is_moviebuff=True
         )

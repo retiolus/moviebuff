@@ -15,33 +15,34 @@ from movies.models import Movie
     ROOT_URLCONF="moviebuff.urls",
 )
 class NoteHTMLTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
-        self.movie = Movie.objects.create(
+        cls.actor = cls.user.fediactor
+        cls.movie = Movie.objects.create(
             tmdb_id=1,
             title="The Movie",
             overview="Test",
             release_date="2020-01-01",
             tmdb_poster_path="https://img.example/movie.jpg",
         )
-        self.activity_uuid = uuid.uuid4()
-        activity_url = f"https://example.com/activities/{self.activity_uuid}"
-        self.note_uuid = uuid.uuid4()
-        note_id = f"https://example.com/notes/{self.note_uuid}"
-        likes_url = f"https://example.com/notes/{self.note_uuid}/likes"
-        shares_url = f"https://example.com/notes/{self.note_uuid}/shares"
+        cls.activity_uuid = uuid.uuid4()
+        activity_url = f"https://example.com/activities/{cls.activity_uuid}"
+        cls.note_uuid = uuid.uuid4()
+        note_id = f"https://example.com/notes/{cls.note_uuid}"
+        likes_url = f"https://example.com/notes/{cls.note_uuid}/likes"
+        shares_url = f"https://example.com/notes/{cls.note_uuid}/shares"
         obj = {
             "id": note_id,
             "type": "Note",
-            "attributedTo": self.actor.actor_id,
+            "attributedTo": cls.actor.actor_id,
             "url": note_id,
             "to": ["https://www.w3.org/ns/activitystreams#Public"],
-            "cc": [self.actor.followers_url],
+            "cc": [cls.actor.followers_url],
             "content": "hello world",
             "likes": {"id": likes_url, "type": "Collection"},
             "shares": {"id": shares_url, "type": "Collection"},
@@ -50,15 +51,15 @@ class NoteHTMLTests(TestCase):
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": activity_url,
             "type": "Create",
-            "actor": self.actor.actor_id,
+            "actor": cls.actor.actor_id,
             "to": ["https://www.w3.org/ns/activitystreams#Public"],
-            "cc": [self.actor.followers_url],
+            "cc": [cls.actor.followers_url],
             "object": obj,
         }
         FediActivity.objects.create(
-            actor=self.actor, ap_id=activity_url, type="Create", payload=payload
+            actor=cls.actor, ap_id=activity_url, type="Create", payload=payload
         )
-        self.note_obj = obj
+        cls.note_obj = obj
 
     def test_note_html(self):
         response = self.client.get(f"/notes/{self.note_uuid}")

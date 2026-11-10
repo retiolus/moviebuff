@@ -41,8 +41,9 @@ def catalogue_object(**overrides):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MoviePublishesEveryIdTests(TestCase):
-    def setUp(self):
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = Movie.objects.create(
             tmdb_id=9323,
             imdb_id="tt0113568",
             title="Ghost in the Shell",
@@ -151,8 +152,9 @@ class MovieReadsEveryIdTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class ShowIdentityTests(TestCase):
-    def setUp(self):
-        self.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
 
     def test_a_show_known_by_tmdb_alone_says_it_once(self):
         # Repeating the anchor under a second spelling would put it on every note

@@ -37,9 +37,10 @@ def note(content, *, published=None, note_id=None):
     ROOT_URLCONF="moviebuff.urls",
 )
 class PostOrderTests(TestCase):
-    def setUp(self):
-        self.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.viewer.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.viewer.userprofile
         profile.fedi_enabled = True
         profile.save()
         FediRemoteActor.objects.create(
@@ -50,11 +51,11 @@ class PostOrderTests(TestCase):
             is_moviebuff=True,
         )
         FediFollowing.objects.create(
-            actor=self.viewer.fediactor,
+            actor=cls.viewer.fediactor,
             remote_actor_id=PEER,
             state=FediFollowing.ACCEPTED,
         )
-        self.now = timezone.now()
+        cls.now = timezone.now()
 
     def feed(self):
         self.client.force_login(self.viewer)

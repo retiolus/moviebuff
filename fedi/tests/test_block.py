@@ -23,12 +23,13 @@ AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
     ROOT_URLCONF="moviebuff.urls",
 )
 class BlockTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = self.user.fediactor
+        cls.actor = cls.user.fediactor
 
     def both_ways(self):
         FediFollower.objects.create(

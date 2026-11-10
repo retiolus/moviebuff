@@ -18,8 +18,9 @@ CAROL = "https://peer.example/users/carol"
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class AgeingTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
         FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
 
     def closed_report(self, days_ago: int, **extra) -> FediReport:

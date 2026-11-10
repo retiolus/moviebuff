@@ -88,20 +88,21 @@ class AddressingCarriedTests(SimpleTestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class PeerPostAudienceTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER, username="bob", display_name="Bob", host="peer.example", is_moviebuff=True
         )
         User = get_user_model()
-        self.follower = User.objects.create_user("alice", password="pwd")
-        ensure_activitypub_identity(self.follower, expose=True)
+        cls.follower = User.objects.create_user("alice", password="pwd")
+        ensure_activitypub_identity(cls.follower, expose=True)
         FediFollowing.objects.create(
-            actor=self.follower.fediactor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+            actor=cls.follower.fediactor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
         )
-        self.stranger = User.objects.create_user("carol", password="pwd")
-        ensure_activitypub_identity(self.stranger, expose=True)
-        self.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
-        self.counter = 0
+        cls.stranger = User.objects.create_user("carol", password="pwd")
+        ensure_activitypub_identity(cls.stranger, expose=True)
+        cls.movie = Movie.objects.create(tmdb_id=1, title="Gladiator")
+        cls.counter = 0
 
     def post(self, content, *, to, cc=()):
         self.counter += 1

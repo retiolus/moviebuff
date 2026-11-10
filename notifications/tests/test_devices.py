@@ -32,10 +32,11 @@ def public_address():
 
 @override_settings(**CONFIGURED)
 class RememberingADeviceTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.url = reverse("remember_device")
-        self.keys = {"endpoint": ENDPOINT, "p256dh": "pub", "auth": "secret"}
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.url = reverse("remember_device")
+        cls.keys = {"endpoint": ENDPOINT, "p256dh": "pub", "auth": "secret"}
 
     def test_a_guest_may_not_subscribe_anything(self):
         with public_address():
@@ -102,12 +103,13 @@ class RememberingADeviceTests(TestCase):
 
 @override_settings(**CONFIGURED)
 class ForgettingADeviceTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
-        self.bea = a_member("bea")
-        self.url = reverse("forget_device")
-        self.device = PushDevice.objects.create(
-            user=self.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bea = a_member("bea")
+        cls.url = reverse("forget_device")
+        cls.device = PushDevice.objects.create(
+            user=cls.alice, endpoint=ENDPOINT, p256dh="pub", auth="secret"
         )
 
     def test_a_browser_takes_itself_back_by_its_own_address(self):
@@ -149,8 +151,11 @@ class ForgettingADeviceTests(TestCase):
 
 @override_settings(**CONFIGURED)
 class PanelTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+
     def setUp(self):
-        self.alice = a_member("alice")
         self.client.force_login(self.alice)
 
     def panel(self):

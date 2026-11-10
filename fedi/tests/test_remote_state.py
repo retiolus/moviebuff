@@ -59,10 +59,10 @@ class RemoteStateIdentityTests(TestCase):
 class RemoteStateBackfillTests(TestCase):
     """Migration 0011 has to find the remote things already stored."""
 
-    def setUp(self):
-        cache.clear()
+    @classmethod
+    def setUpTestData(cls):
         user = get_user_model().objects.create_user(username="bob", password="pwd")
-        self.reply = FediReply.objects.create(
+        cls.reply = FediReply.objects.create(
             parent_note_id="https://example.com/notes/1",
             ap_id="https://remote.example/notes/1",
             author_actor_id=REMOTE_ACTOR,

@@ -70,9 +70,12 @@ SENTENCES = [
 
 @override_settings(**CONFIGURED)
 class ToldByTheServerTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+
     def setUp(self):
-        self.alice = a_member("alice")
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.alice)
 
     def tell(self, kind, detail="", key="one", url=STANDING):
         return tell_member(self.alice, kind=kind, key=key, url=url, detail=detail)
@@ -156,10 +159,11 @@ class ToldByTheServerTests(TestCase):
 
 @override_settings(**CONFIGURED)
 class PushedForModerationTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
         PushDevice.objects.create(
-            user=self.alice, endpoint="https://push.example/send/abc", p256dh="pub", auth="s"
+            user=cls.alice, endpoint="https://push.example/send/abc", p256dh="pub", auth="s"
         )
 
     def told(self, kind=Notification.DECISION, detail="warn"):
@@ -206,7 +210,7 @@ class PushedForModerationTests(TestCase):
         self.assertEqual(json.loads(payload_for(row))["url"], "https://example.com/notifications/")
 
     def test_the_settings_panel_offers_the_switch_and_saves_it(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.alice)
         response = self.client.get(reverse("settings"), {"tab": "notifications"})
         self.assertContains(response, "What the moderators tell me")
 
@@ -217,8 +221,9 @@ class PushedForModerationTests(TestCase):
 
 
 class PushedForTitlesToSortTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
 
     def test_its_own_switch_on_by_default_governs_it(self):
         tell_member(self.alice, kind=Notification.UNPLACED, key="k", url="/connections/to-sort/")
@@ -231,7 +236,7 @@ class PushedForTitlesToSortTests(TestCase):
         self.assertFalse(wanted(Notification.objects.get()))
 
     def test_it_is_not_filed_with_the_moderators(self):
-        self.client.login(username="alice", password="pwd")
+        self.client.force_login(self.alice)
         tell_member(self.alice, kind=Notification.UNPLACED, key="k", url="/connections/to-sort/")
 
         shown = self.client.get(reverse("notifications"), {"kind": "moderators"})

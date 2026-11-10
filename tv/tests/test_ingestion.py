@@ -92,9 +92,10 @@ class EnsureShowTests(TestCase):
 
 
 class EnsureSeasonTests(TestCase):
-    def setUp(self):
-        self.connector = a_connector()
-        self.show = ensure_show(1399, connector=self.connector)
+    @classmethod
+    def setUpTestData(cls):
+        cls.connector = a_connector()
+        cls.show = ensure_show(1399, connector=cls.connector)
 
     def test_a_season_gets_its_episodes_on_first_open(self):
         season = ensure_season(self.show, 1, connector=self.connector)

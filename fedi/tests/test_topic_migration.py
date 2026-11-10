@@ -20,15 +20,16 @@ PEER = "https://peer.example/actors/bob"
 
 
 class SettleTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(
             id=PEER, username="bob", host="peer.example", is_moviebuff=True
         )
         user = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor = user.fediactor
+        cls.actor = user.fediactor
 
     def peer_note(self, obj):
         note_id = f"https://peer.example/notes/{uuid.uuid4()}"

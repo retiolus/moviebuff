@@ -17,9 +17,10 @@ from movies.models import Movie, Watched
 
 
 class RepublishingAfterATakedownTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user("dave", password="pwd")
-        self.movie = Movie.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("dave", password="pwd")
+        cls.movie = Movie.objects.create(
             tmdb_id=77, title="Sorcerer", overview="", tmdb_poster_path=""
         )
 

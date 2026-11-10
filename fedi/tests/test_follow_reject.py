@@ -19,17 +19,18 @@ AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 class RejectFollowTests(TestCase):
     """Server SHOULD send Reject on bad Follow (ActivityPub §7.5)."""
 
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         from django.contrib.auth import get_user_model
 
         User = get_user_model()
-        self.user = User.objects.create_user(username="alice", password="pwd")
-        profile = self.user.userprofile
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.save()
-        self.actor_id = self.user.fediactor.actor_id
-        self.remote_actor = "https://remote.example/users/bob"
-        self.remote_inbox = "https://remote.example/inbox"
+        cls.actor_id = cls.user.fediactor.actor_id
+        cls.remote_actor = "https://remote.example/users/bob"
+        cls.remote_inbox = "https://remote.example/inbox"
 
     @patch("fedi.utils.dialling.get")
     @patch("django.db.transaction.on_commit", lambda f: f())

@@ -11,7 +11,6 @@ from urllib.parse import quote
 from uuid import uuid4
 
 from django.contrib.messages import get_messages
-from django.core.cache import cache
 from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -41,16 +40,16 @@ AS2_ACCEPT = "application/activity+json"
     ROOT_URLCONF="moviebuff.urls",
 )
 class AListCardTests(TestCase):
-    def setUp(self):
-        cache.clear()
-        self.alice = a_member("alice")
-        self.bob = a_member("bob")
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bob = a_member("bob")
         FediFollowing.objects.create(
-            actor=self.bob.fediactor,
-            remote_actor_id=self.alice.fediactor.actor_id,
+            actor=cls.bob.fediactor,
+            remote_actor_id=cls.alice.fediactor.actor_id,
             state=FediFollowing.ACCEPTED,
         )
-        self.made = timezone.now() - timedelta(days=3)
+        cls.made = timezone.now() - timedelta(days=3)
 
     def header(self, number=1, *, title="Films for a rainy day", visibility="public", changed=None):
         url = absolute_url(reverse("list_detail", args=[number]))

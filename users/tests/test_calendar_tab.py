@@ -13,10 +13,13 @@ from users.models import UserProfile
 
 
 class CalendarTabTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(username="alice", password="pw")
+        cls.soon = timezone.localdate() + datetime.timedelta(days=10)
+
     def setUp(self):
-        self.user = User.objects.create_user(username="alice", password="pw")
         self.client.force_login(self.user)
-        self.soon = timezone.localdate() + datetime.timedelta(days=10)
 
     def _page(self, username="alice", **asked):
         return self.client.get(reverse("actor", args=[username]), {"tab": "calendar", **asked})

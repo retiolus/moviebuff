@@ -43,9 +43,10 @@ PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
     ROOT_URLCONF="moviebuff.urls",
 )
 class SayingGoodbyeTests(TestCase):
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
 
     def follower(self, name, *, host="remote.example", shared=""):
         return FediFollower.objects.create(
@@ -290,12 +291,13 @@ class SayingGoodbyeTests(TestCase):
 class AFarewellOutlivesTheAccountTests(TestCase):
     """The point of the whole arrangement, checked against the key it turns on."""
 
-    def setUp(self):
-        self.user = get_user_model().objects.create_user(username="alice", password="pwd")
-        self.actor = self.user.fediactor
-        self.public_key_pem = self.actor.public_key_pem
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
+        cls.actor = cls.user.fediactor
+        cls.public_key_pem = cls.actor.public_key_pem
         FediFollower.objects.create(
-            actor=self.actor,
+            actor=cls.actor,
             remote_actor_id="https://remote.example/users/bob",
             inbox="https://remote.example/users/bob/inbox",
             state=FediFollower.ACCEPTED,
@@ -385,8 +387,9 @@ class AFarewellOutlivesTheAccountTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class DeliveringAFarewellTests(TestCase):
-    def setUp(self):
-        self.farewell = FediFarewell.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.farewell = FediFarewell.objects.create(
             actor_id="https://example.com/users/alice",
             inbox="https://remote.example/inbox",
             body=json.dumps({"type": "Delete"}),

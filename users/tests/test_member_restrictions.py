@@ -277,13 +277,14 @@ class ListsStandDownTests(ListsOnTheWire):
     ROOT_URLCONF="moviebuff.urls",
 )
 class PushStandsDownTests(TestCase):
-    def setUp(self):
-        self.alice = a_member("alice", push_on_like=True)
-        self.note = a_post(self.alice)
-        self.device = PushDevice.objects.create(
-            user=self.alice, endpoint="https://push.example/a", p256dh="pub", auth="secret"
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice", push_on_like=True)
+        cls.note = a_post(cls.alice)
+        cls.device = PushDevice.objects.create(
+            user=cls.alice, endpoint="https://push.example/a", p256dh="pub", auth="secret"
         )
-        self.row = reacted("Like", self.note, remote_brief(a_peer(BOB)), ap_id=f"{BOB}/likes/1")
+        cls.row = reacted("Like", cls.note, remote_brief(a_peer(BOB)), ap_id=f"{BOB}/likes/1")
 
     def test_a_suspended_member_is_sent_nothing(self):
         restrict(self.alice, restriction=Restriction.SUSPENDED)

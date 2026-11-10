@@ -1,4 +1,4 @@
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -12,7 +12,7 @@ from movies.models import Movie
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
-class LocalMovieIdTests(TestCase):
+class LocalMovieIdTests(SimpleTestCase):
     """A movie id only means something on the server that issued it."""
 
     def test_reads_the_id_out_of_our_own_url(self):
@@ -34,7 +34,7 @@ class LocalMovieIdTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
-class LocalMovieIdInTests(TestCase):
+class LocalMovieIdInTests(SimpleTestCase):
     def test_finds_the_movie_our_own_note_links_to(self):
         html = 'Watched <a href="https://example.com/movies/details/7/">Solaris</a>.'
         self.assertEqual(local_movie_id_in(html), 7)
@@ -48,7 +48,7 @@ class LocalMovieIdInTests(TestCase):
         self.assertIsNone(local_movie_id_in(None))
 
 
-class LocalizeMovieLinksTests(TestCase):
+class LocalizeMovieLinksTests(SimpleTestCase):
     def test_a_peers_movie_link_points_here_instead(self):
         html = 'Watched <a href="https://peer.example/movies/details/7/">Solaris</a>.'
         self.assertEqual(
@@ -73,16 +73,17 @@ class LocalizeMovieLinksTests(TestCase):
 class RemoteProfileMovieLinkTests(TestCase):
     """A viewing read from a peer must be readable without leaving this server."""
 
-    def setUp(self):
-        self.actor_id = "https://peer.example/actors/bob"
-        self.remote_actor = FediRemoteActor.objects.create(
-            id=self.actor_id,
+    @classmethod
+    def setUpTestData(cls):
+        cls.actor_id = "https://peer.example/actors/bob"
+        cls.remote_actor = FediRemoteActor.objects.create(
+            id=cls.actor_id,
             username="bob",
             host="peer.example",
             is_moviebuff=True,
             last_synced_at=timezone.now(),
         )
-        self.movie = Movie.objects.create(
+        cls.movie = Movie.objects.create(
             tmdb_id=98,
             title="Gladiator",
             overview="A general turned gladiator.",

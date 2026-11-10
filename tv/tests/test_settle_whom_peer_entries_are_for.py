@@ -23,8 +23,9 @@ settle = importlib.import_module(
 
 
 class SettleWhomPeerEntriesAreForTests(TestCase):
-    def setUp(self):
-        self.peer = FediRemoteActor.objects.create(id=PEER, username="bob", host="peer.example")
+    @classmethod
+    def setUpTestData(cls):
+        cls.peer = FediRemoteActor.objects.create(id=PEER, username="bob", host="peer.example")
 
     def post(self, ap_id, kind, *, to):
         FediRemoteActivity.objects.create(

@@ -15,9 +15,10 @@ from .harness import a_member, a_role, staff
 
 
 class TurningTwoFactorOffTests(TestCase):
-    def setUp(self):
-        self.member = a_member("alice")
-        two_factor_on(self.member)
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = a_member("alice")
+        two_factor_on(cls.member)
 
     def test_the_command_turns_it_off_and_logs_it(self):
         out = StringIO()

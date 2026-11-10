@@ -98,7 +98,8 @@ class OriginKeptAYearTests(TestCase):
 
 
 class OriginCommandTests(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         AccountOrigin.objects.create(user_id=7, username="Erin", ip="192.0.2.9")
 
     def run_command(self, account):
