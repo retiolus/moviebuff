@@ -21,6 +21,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   certificate check when the certificate carries the public domain:
   `EMAIL_TLS_SERVER_NAME` names that domain, and the certificate is still
   checked in full.
+- A review from another server that its author put a warning over is folded
+  under that warning on the film's or the series' page, as it already was in
+  the feeds. Reviews already received get their warning back when the server
+  migrates.
 
 ## 0.1.0 — 2026-11-10
 

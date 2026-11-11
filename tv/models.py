@@ -959,6 +959,9 @@ class FediRemoteTvReview(SubjectMixin, models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True, default="")
+    # The warning its author put over the note (``summary``), as plain text: the
+    # words are folded behind it wherever they are drawn.
+    warning = models.TextField(blank=True, default="", db_default="")
     # {wishlist, progress, complete, dropped} — the watchState the entry carried.
     watch_state = models.CharField(max_length=10, blank=True, default="")
     # The same four words, but about the series rather than about the subject —

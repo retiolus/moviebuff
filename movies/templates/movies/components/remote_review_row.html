@@ -46,7 +46,13 @@ the copy here, which is where a reply or a like of ours hangs from.
         <time class="text-secondary" datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>
       {% endif %}
     </p>
-    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% comment %}Folded when its author put a warning over it.{% endcomment %}
+    {% if review.review and review.warning %}
+    <details class="activity-spoiler mb-1">
+      {% include 'moviebuff/partials/spoiler_summary.html' with warning=review.warning %}
+      <p class="mb-1">{{ review.review|linebreaksbr }}</p>
+    </details>
+    {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The band a post carries in a feed, under a post that happens
       to be an entry from elsewhere. Answering leads to the copy this server holds

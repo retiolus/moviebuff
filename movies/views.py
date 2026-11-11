@@ -306,6 +306,7 @@ def _remote_review_rows(entries, strips):
             "profile_url": remote_profile_url(entry.remote_actor.host, entry.remote_actor.username),
             "rating": entry.rating,
             "review": entry.review,
+            "warning": entry.warning,
             # A peer only tells us when it was watched if it says so; the date the
             # note was published stands in, rather than showing nothing.
             "date": entry.watched_date or entry.published,

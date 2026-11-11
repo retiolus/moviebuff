@@ -1147,6 +1147,7 @@ def _remote_reviews(request, subject, circle):
                 "origin_url": peer_link(review.url) or peer_link(review.ap_id),
                 "rating": review.rating,
                 "review": review.review,
+                "warning": review.warning,
                 "date": review.published,
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),
                 "spoiler": spoiler,

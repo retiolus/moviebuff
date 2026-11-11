@@ -854,6 +854,9 @@ class FediRemoteReview(models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True)
+    # The warning its author put over the note (``summary``), as plain text: the
+    # words are folded behind it wherever they are drawn.
+    warning = models.TextField(blank=True, default="", db_default="")
     # What the peer says it watched the movie on, when it says so at all.
     watched_date = models.DateField(null=True, blank=True)
     published = models.DateTimeField(null=True, blank=True)

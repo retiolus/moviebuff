@@ -27,6 +27,7 @@ from fedi.services.pieces import (
     WIRE_WISHLIST,
     as_int,
     catalogue_href,
+    content_warning,
     external_urls,
     labelled,
     mark_in,
@@ -791,6 +792,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "episode": None,
         "rating": rating,
         "review": review,
+        "warning": content_warning(obj),
         "watch_state": wire_state,
         # Where the series stands, when the note says it — kept beside the
         # subject's own standing rather than in place of it, so an episode's entry

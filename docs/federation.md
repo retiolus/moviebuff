@@ -91,6 +91,7 @@ activity's) are trimmed:
 | `movieAction` | `watched` or `watchlist`. Films only. Older MovieBuff peers read this field. |
 | `rating` | 0.5 to 5 in half steps. Absent when no grade was given. |
 | `review` | Plain text, at most 500 characters sent (up to 2000 accepted). `content` carries the HTML. |
+| `summary`, `sensitive` | Only on a series review its author marked as a spoiler: `"Spoiler: <Show> S01E09"` (see below), and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
 | `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
 
 **A film's watchlist entry** has `movieAction: "watchlist"`, `Status` `wishlist`, and no
