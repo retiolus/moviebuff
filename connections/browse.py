@@ -4,7 +4,7 @@ Every other address in this app is somewhere this server dials. This one is
 somewhere a *browser* goes, and that single difference decides everything here.
 A living-room media server is reached over plain http, at a name no public
 resolver knows, on a network this VPS cannot route to — which is precisely what
-:func:`connectors.jellyfin_connector.safe_base_url` exists to refuse, and rightly
+:func:`connectors.media_server.safe_base_url` exists to refuse, and rightly
 so, since what travels on that road is a member's own access token. Nothing
 travels on this one. So the guard here is not that guard with its edges filed
 off: it is a different question with one answer, and :func:`safe_browse_url` asks

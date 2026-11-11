@@ -38,7 +38,7 @@ from django.utils import timezone
 
 from connections import services, tasks
 from connections.models import PULL_DEADLINE, MediaServerConnection
-from connectors.jellyfin_connector import UnreachableServer
+from connectors.media_server import UnreachableServer
 from imports.models import ImportJob
 from imports.services import UnreadableExport
 

@@ -37,11 +37,8 @@ from django.utils import timezone
 from connections import services, tasks
 from connections.models import CODE_DEADLINE, MediaServerConnection
 from connectors import jellyfin_connector
-from connectors.jellyfin_connector import (
-    JellyfinConnector,
-    ServerRefused,
-    UnreachableServer,
-)
+from connectors.jellyfin_connector import JellyfinConnector
+from connectors.media_server import ServerRefused, UnreachableServer
 from imports.models import ImportJob
 
 from .test_backfill import A_FILM, AN_ADDRESS, THEIR_ACCOUNT

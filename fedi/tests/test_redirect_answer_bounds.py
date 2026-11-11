@@ -16,7 +16,8 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from connectors.jellyfin_connector import JellyfinConnector, ServerRefused
+from connectors.jellyfin_connector import JellyfinConnector
+from connectors.media_server import ServerRefused
 from fedi import tasks
 from fedi.models import FediActivity, FediDelivery, FediFollower
 from fedi.services.collections import fetch_page

@@ -19,12 +19,9 @@ from urllib.parse import parse_qsl, urlparse
 
 from django.test import SimpleTestCase
 
-from connectors import jellyfin_connector
-from connectors.jellyfin_connector import (
-    MAX_PAGE_BYTES,
-    JellyfinConnector,
-    UnreachableServer,
-)
+from connectors import jellyfin_connector, media_server
+from connectors.jellyfin_connector import MAX_PAGE_BYTES, JellyfinConnector
+from connectors.media_server import UnreachableServer
 
 AN_ADDRESS = "https://jellyfin.example.org"
 # Where that name was judged to live, which is what the connector dials.
@@ -68,7 +65,7 @@ def answering(*responses):
         return given[min(len(call.calls) - 1, len(given) - 1)]
 
     call.calls = []
-    return patch.object(jellyfin_connector.dialling, "request", side_effect=call), call
+    return patch.object(media_server.dialling, "request", side_effect=call), call
 
 
 def a_page(*items):
@@ -175,7 +172,7 @@ class BodyTests(SimpleTestCase):
         # for as long as the far side likes. The clock below is read once for the
         # deadline and once per piece that arrives.
         patcher, _sent = answering(_Response([b"x"] * 10))
-        clock = patch.object(jellyfin_connector.time, "monotonic", side_effect=[0.0, 1000.0])
+        clock = patch.object(media_server.time, "monotonic", side_effect=[0.0, 1000.0])
         with patcher, clock, self.assertRaises(UnreachableServer) as refused:
             a_connector().whoami()
 

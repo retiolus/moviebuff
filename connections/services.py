@@ -39,11 +39,8 @@ from io import BytesIO
 from django.conf import settings
 from django.utils import timezone
 
-from connectors.jellyfin_connector import (
-    CONNECT_TIMEOUT,
-    JellyfinConnector,
-    UnreachableServer,
-)
+from connectors.jellyfin_connector import CONNECT_TIMEOUT, JellyfinConnector
+from connectors.media_server import UnreachableServer
 from imports.models import ImportJob
 from imports.services import start
 

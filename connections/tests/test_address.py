@@ -19,8 +19,9 @@ from unittest.mock import patch
 import requests
 from django.test import SimpleTestCase
 
-from connectors import jellyfin_connector
-from connectors.jellyfin_connector import JellyfinConnector, UnreachableServer, safe_base_url
+from connectors import media_server
+from connectors.jellyfin_connector import JellyfinConnector
+from connectors.media_server import UnreachableServer, safe_base_url
 
 
 def resolving_to(*addresses):
@@ -97,7 +98,7 @@ class SlowResolverTests(SimpleTestCase):
             answer.wait(30)
             return []
 
-        with patch("connectors.jellyfin_connector.RESOLVE_SECONDS", 0.05):
+        with patch("connectors.media_server.RESOLVE_SECONDS", 0.05):
             with patch("socket.getaddrinfo", side_effect=never):
                 try:
                     with self.assertRaises(UnreachableServer) as refused:
@@ -139,7 +140,7 @@ class DialledWhereItWasJudgedTests(SimpleTestCase):
         self.assertEqual(connector.addresses, ["93.184.216.34", "93.184.216.35"])
         refused = requests.RequestException("nobody home")
         with (
-            patch.object(jellyfin_connector.dialling, "request", side_effect=refused) as dialled,
+            patch.object(media_server.dialling, "request", side_effect=refused) as dialled,
             self.assertRaises(UnreachableServer),
         ):
             connector.whoami()

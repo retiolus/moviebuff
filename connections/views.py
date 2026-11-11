@@ -35,7 +35,7 @@ from django.views.decorators.http import require_POST
 from connections import ingest, known_services, selectors, services, tasks, unplaced
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
-from connectors.jellyfin_connector import UnreachableServer
+from connectors.media_server import UnreachableServer
 from imports.selectors import unfinished_job
 from moviebuff import plugin_release
 from moviebuff.throttle import client_address, within_budget

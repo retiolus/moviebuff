@@ -17,7 +17,7 @@ rather than a condition in the template.
 
 The address is judged here, which it once deliberately was not. That earlier
 reasoning was sound while the fetch was synchronous: the refusal from
-:func:`connectors.jellyfin_connector.safe_base_url` came straight back in the
+:func:`connectors.media_server.safe_base_url` came straight back in the
 same request, so a second opinion here would only have been a weaker copy of it.
 The fetch runs in a worker now, and a name that resolves nowhere would cost a
 member the button, a minute of silence, and a line in a panel they have to come
@@ -41,7 +41,7 @@ import re
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from connectors.jellyfin_connector import UnreachableServer, safe_base_url
+from connectors.media_server import UnreachableServer, safe_base_url
 
 from .browse import safe_browse_url
 from .known_services import JELLYFIN

@@ -40,7 +40,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connections import ingest, links, preparing, services
 from connections.models import InboxEvent, MediaServerConnection
-from connectors.jellyfin_connector import UnreachableServer
+from connectors.media_server import UnreachableServer
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
 from tv.models import TvShow
