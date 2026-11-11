@@ -138,10 +138,14 @@ class HookTests(TestCase):
         # episode inside the same second. What this bounds is the other case — a
         # hook left on every progress tick, or an address that got out — where
         # each request costs a row and a task for nothing.
-        for _spent in range(views.HOOK_RATELIMIT):
-            self.send()
+        #
+        # The budget is counted per minute of the clock, which a hundred and
+        # twenty requests can straddle: the clock is held still while they are sent.
+        with patch("moviebuff.throttle.time.time", return_value=60.0):
+            for _spent in range(views.HOOK_RATELIMIT):
+                self.send()
 
-        response, handed_over = self.send()
+            response, handed_over = self.send()
 
         self.assertEqual(response.status_code, 429)
         self.assertEqual(InboxEvent.objects.count(), views.HOOK_RATELIMIT)
