@@ -167,6 +167,17 @@ class BodyTests(SimpleTestCase):
 
         self.assertEqual(sent.calls[0][1]["headers"]["Accept-Encoding"], "identity")
 
+    def test_each_exchange_is_bounded_as_a_whole_by_the_fetchs_deadline(self):
+        # A read timeout bounds one read off the socket; a server sending a byte
+        # just before each one runs out, headers included, holds a worker for as
+        # long as it likes unless the exchange itself has an end.
+        patcher, sent = answering(_Response(a_page()))
+        with patcher:
+            a_connector().library("someone")
+
+        bounds = [kwargs["within"] for _url, kwargs in sent.calls]
+        self.assertTrue(all(0 < bound <= jellyfin_connector.TOTAL_SECONDS for bound in bounds))
+
     def test_a_body_that_never_finishes_arriving_is_given_up_on(self):
         # One byte every nine seconds trips no read timeout and holds a worker
         # for as long as the far side likes. The clock below is read once for the

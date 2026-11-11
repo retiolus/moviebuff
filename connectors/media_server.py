@@ -325,11 +325,18 @@ def fetch_json(
     answering something this cannot read, and says so like any other answer that
     is not JSON.
     """
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise UnreachableServer(too_slow)
     try:
+        # Bounded as a whole as well as read by read: a timeout only says how
+        # long one read off the socket may take, and a server sending a byte just
+        # before each one runs out would hold a worker for as long as it liked.
         with dialling.request(
             method,
             url,
             addresses=addresses,
+            within=left,
             headers={**headers, "Accept": "application/json", "Accept-Encoding": "identity"},
             json=body,
             timeout=timeout,
