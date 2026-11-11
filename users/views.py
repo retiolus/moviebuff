@@ -79,6 +79,7 @@ from moviebuff.shelves import (
     watchlist_cards,
 )
 from moviebuff.visibility import narrowed, visible_to
+from moviebuff.year_page import year_page
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
@@ -358,14 +359,15 @@ def my_movies(request):
 # What a page of somebody's movies is read by, in the order it is read. The same
 # four everywhere: on your own page, on another member's, and — for the three
 # a remote server can tell us about — on an account from anywhere else.
-PROFILE_TABS = ("activity", "watching", "watched", "watchlist", "lists", "calendar")
+PROFILE_TABS = ("activity", "watching", "watched", "watchlist", "lists", "calendar", "year")
 
 # The tabs only the person whose page it is may read. A calendar is built from
 # somebody's shelves and read in the country they set, and both of those are
-# theirs. Enforced here and not in the template: hiding a tab is decoration, and
-# the remote profile does not clamp ?tab= at all. Lists are not among them: each
+# theirs; a year counts every entry, those kept to oneself included. Enforced
+# here and not in the template: hiding a tab is decoration, and the remote
+# profile does not clamp ?tab= at all. Lists are not among them: each
 # says who may read it, and the tab shows a visitor the ones they may.
-OWNER_TABS = ("calendar",)
+OWNER_TABS = ("calendar", "year")
 
 # The tabs that draw a shelf rather than a feed, and what fills each. Kept as a
 # map so that adding a fourth shelf is a line here rather than a branch in the
@@ -537,6 +539,7 @@ def user_profile(request, username):
     next_page_url = ""
     shelf = None
     calendar = None
+    year = None
     shared_lists = []
     fragment = "users/components/poster_card_list.html"
     # What drawing this tab worked out along the way, so the strip of tabs above
@@ -563,6 +566,9 @@ def user_profile(request, username):
         page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
     elif tab == "calendar":
         fragment, page_obj, next_page_url, calendar = _calendar_page(request, user)
+    elif tab == "year":
+        fragment = "users/components/year.html"
+        year = year_page(user, request, timezone.localdate())
     elif tab == "lists":
         fragment = "lists/components/list_rows.html"
         page_obj, next_page_url = page_of(
@@ -605,6 +611,7 @@ def user_profile(request, username):
             "active_tab": tab,
             "shelf": shelf,
             "calendar": calendar,
+            "year": year,
             "shared_lists": shared_lists,
             "counts": SimpleLazyObject(
                 lambda: _profile_counts(

@@ -1,0 +1,10 @@
+{% load i18n %}
+<div class="vs-row">
+  <a class="vs-name" href="{% url 'movie_details' row.movie.pk %}"><img src="{{ row.movie.poster_url_small }}" alt="" loading="lazy"><span>{{ row.movie.display_title }}</span></a>
+  <svg class="vs-track" height="20" width="100%" role="img" aria-label="{% blocktranslate with mine=row.mine|floatformat:'-1' others=row.others|floatformat:1 %}you {{ mine }}, the others {{ others }}{% endblocktranslate %}">
+    <line x1="0" x2="100%" y1="10" y2="10" class="vs-axis"/>
+    <line x1="{{ row.from_x }}%" x2="{{ row.to_x }}%" y1="10" y2="10" class="vs-gap{% if row.gap > 0 %} is-up{% else %} is-down{% endif %}"/>
+    <circle cx="{{ row.others_x }}%" cy="10" r="6" class="vs-others"/>
+    <circle cx="{{ row.mine_x }}%" cy="10" r="7" class="vs-me{% if row.gap > 0 %} is-up{% else %} is-down{% endif %}"/>
+  </svg>
+</div>

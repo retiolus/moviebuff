@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 22:48+0100\n"
+"POT-Creation-Date: 2026-11-11 19:47+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8707,6 +8707,10 @@ msgstr "Pas de note"
 msgid "Calendar"
 msgstr "Calendrier"
 
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+msgid "My year"
+msgstr "Mon année"
+
 #: moviebuff/templates/moviebuff/components/rating_badges.html
 msgid "Rotten Tomatoes critics"
 msgstr "Critiques Rotten Tomatoes"
@@ -8802,6 +8806,15 @@ msgstr "Comment afficher cette étagère"
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Posters"
 msgstr "Affiches"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+#: users/templates/users/components/year.html
+msgid "Year"
+msgstr "Année"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Any year"
+msgstr "Toutes les années"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Decade"
@@ -11245,6 +11258,207 @@ msgstr "Sécurité"
 msgid "Continue"
 msgstr "Continuer"
 
+#: users/templates/users/components/year.html
+#, python-format
+msgid "As of %(day)s"
+msgstr "Au %(day)s"
+
+#: users/templates/users/components/year.html
+msgid "visible to you only"
+msgstr "visible par vous seulement"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "Nothing dated in %(year)s."
+msgstr "Rien de daté en %(year)s."
+
+#: users/templates/users/components/year.html
+#: users/templates/users/user_profile.html
+msgid "Find a movie or series to start with"
+msgstr "Trouvez un film ou une série pour commencer"
+
+#: users/templates/users/components/year.html
+msgid "film"
+msgid_plural "films"
+msgstr[0] "film"
+msgstr[1] "films"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(delta)s on %(year)s"
+msgstr "%(delta)s sur %(year)s"
+
+#: users/templates/users/components/year.html
+msgid "episode"
+msgid_plural "episodes"
+msgstr[0] "épisode"
+msgstr[1] "épisodes"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s series"
+msgid_plural "%(counter)s series"
+msgstr[0] "%(counter)s série"
+msgstr[1] "%(counter)s séries"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(hours)s h"
+msgstr "%(hours)s h"
+
+#: users/templates/users/components/year.html
+msgid "in front of the screen"
+msgstr "devant l’écran"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s whole day"
+msgid_plural "%(counter)s whole days"
+msgstr[0] "%(counter)s jour entier"
+msgstr[1] "%(counter)s jours entiers"
+
+#: users/templates/users/components/year.html
+msgid "review"
+msgid_plural "reviews"
+msgstr[0] "avis"
+msgstr[1] "avis"
+
+#: users/templates/users/components/year.html
+msgid "Day by day"
+msgstr "Jour par jour"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "Days something was watched in %(year)s"
+msgstr "Jours de visionnage en %(year)s"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "<b>%(run)s days</b> in a row in %(month)s"
+msgstr "<b>%(run)s jours</b> d’affilée en %(month)s"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "<b>%(day)s</b> above all"
+msgstr "le <b>%(day)s</b> d’abord"
+
+#: users/templates/users/components/year.html
+msgid "You and the others"
+msgstr "Vous et les autres"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "you <b class=\"text-body\">%(mine)s ★</b> · the others %(others)s ★"
+msgstr "vous <b class=\"text-body\">%(mine)s ★</b> · les autres %(others)s ★"
+
+#: users/templates/users/components/year.html
+msgid "Kinder than the others"
+msgstr "Plus généreux que les autres"
+
+#: users/templates/users/components/year.html
+msgid "Harsher"
+msgstr "Plus sévère"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "Your %(counter)s graded film, widest gap first"
+msgid_plural "Your %(counter)s graded films, widest gap first"
+msgstr[0] "Ton film noté, du plus grand écart au plus petit"
+msgstr[1] "Tes %(counter)s films notés, du plus grand écart au plus petit"
+
+#: users/templates/users/components/year.html
+msgid "Genres"
+msgstr "Genres"
+
+#: users/templates/users/components/year.html
+msgid "Others"
+msgstr "Autres"
+
+#: users/templates/users/components/year.html
+msgid "Eras"
+msgstr "Époques"
+
+#: users/templates/users/components/year.html
+msgid "Films by decade of release"
+msgstr "Films par décennie de sortie"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "from %(old)s (%(old_year)s) to %(new)s (%(new_year)s)"
+msgstr "de %(old)s (%(old_year)s) à %(new)s (%(new_year)s)"
+
+#: users/templates/users/components/year.html
+msgid "Your best rated"
+msgstr "Vos mieux notés"
+
+#: users/templates/users/components/year.html
+#: users/templates/users/components/year_faces.html
+msgid "See all"
+msgstr "Tout voir"
+
+#: users/templates/users/components/year.html
+msgid "Directors"
+msgstr "Réalisateurs"
+
+#: users/templates/users/components/year.html
+msgid "Actors"
+msgstr "Acteurs"
+
+#: users/templates/users/components/year.html
+msgid "Your series through the year"
+msgstr "Vos séries au fil de l’année"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s more series"
+msgid_plural "%(counter)s more series"
+msgstr[0] "%(counter)s autre série"
+msgstr[1] "%(counter)s autres séries"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "longest evening: %(count)s episodes of %(show)s, on %(day)s"
+msgstr "plus longue soirée : %(count)s épisodes de %(show)s, le %(day)s"
+
+#: users/templates/users/components/year.html
+msgid "All your films"
+msgstr "Tous vos films"
+
+#: users/templates/users/components/year.html
+msgid "film from your watchlist at last"
+msgid_plural "films from your watchlist at last"
+msgstr[0] "film de votre liste À voir enfin vu"
+msgstr[1] "films de votre liste À voir enfin vus"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "the oldest had been waiting since %(since)s"
+msgstr "le plus ancien y attendait depuis %(since)s"
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s viewing without a date is counted in no year."
+msgid_plural "%(counter)s viewings without a date are counted in no year."
+msgstr[0] "%(counter)s visionnage sans date n’est compté dans aucune année."
+msgstr[1] ""
+"%(counter)s visionnages sans date ne sont comptés dans aucune année."
+
+#: users/templates/users/components/year_series_row.html
+msgid "Finished"
+msgstr "Terminée"
+
+#: users/templates/users/components/year_series_row.html
+#, python-format
+msgid "%(counter)s ep."
+msgid_plural "%(counter)s ep."
+msgstr[0] "%(counter)s ép."
+msgstr[1] "%(counter)s ép."
+
+#: users/templates/users/components/year_versus_row.html
+#, python-format
+msgid "you %(mine)s, the others %(others)s"
+msgstr "vous %(mine)s, les autres %(others)s"
+
 #: users/templates/users/data_export.html users/templates/users/settings.html
 msgid "Export my data"
 msgstr "Exporter mes données"
@@ -12020,10 +12234,6 @@ msgstr ""
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."
 msgstr "Rien d’enregistré pour l’instant."
-
-#: users/templates/users/user_profile.html
-msgid "Find a movie or series to start with"
-msgstr "Trouvez un film ou une série pour commencer"
 
 #: users/templates/users/user_profile.html
 #, python-format

@@ -19,7 +19,8 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
                     and so can one elsewhere whose entries this server reads;
                     each list says who may read it
     show_calendar — so is a calendar: it is built from somebody's shelves and
-                    read in the country they set, and both of those are theirs
+                    read in the country they set, and both of those are theirs;
+                    the same goes for the year, which counts private entries too
 {% endcomment %}
 <ul class="nav app-tabs mb-4" id="tab-strip">
     <li class="nav-item">
@@ -61,6 +62,13 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
         <a class="nav-link{% if active_tab == 'lists' %} active{% endif %}" href="?tab=lists"{% if active_tab == 'lists' %} aria-current="page"{% endif %}>
             <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Lists" %}
             {% if counts.lists %}<span class="quiet-badge">{{ counts.lists }}</span>{% endif %}
+        </a>
+    </li>
+    {% endif %}
+    {% if show_calendar %}
+    <li class="nav-item">
+        <a class="nav-link{% if active_tab == 'year' %} active{% endif %}" href="?tab=year"{% if active_tab == 'year' %} aria-current="page"{% endif %}>
+            <i class="bi bi-bar-chart-line-fill me-1" aria-hidden="true"></i>{% translate "My year" %}
         </a>
     </li>
     {% endif %}

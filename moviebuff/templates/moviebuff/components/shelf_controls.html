@@ -37,6 +37,19 @@ with an address that says which one it is.{% endcomment %}
 
     {% if shelf.mixed %}{% include 'moviebuff/components/kind_choice.html' with kind=shelf.kind %}{% endif %}
 
+    {% if shelf.years %}
+    <span class="shelf-controls-pair">
+        <label class="shelf-controls-label" for="shelf-year">{% translate "Year" %}</label>
+        <select class="form-select form-select-sm shelf-controls-field" id="shelf-year"
+                name="year" data-shelf-control>
+            <option value="">{% translate "Any year" %}</option>
+            {% for year in shelf.years %}
+            <option value="{{ year }}"{% if year == shelf.year %} selected{% endif %}>{{ year }}</option>
+            {% endfor %}
+        </select>
+    </span>
+    {% endif %}
+
     {% if shelf.decades %}
     <span class="shelf-controls-pair">
         <label class="shelf-controls-label" for="shelf-decade">{% translate "Decade" %}</label>

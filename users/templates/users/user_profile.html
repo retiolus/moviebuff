@@ -11,11 +11,11 @@ already said.
 
 {% block page_title %}@{{ profile_user.username }}{% endblock %}
 
-{% comment %}Only where it is read. The calendar is one tab of six, and its
-rules are no use to the five that draw a grid of posters.{% endcomment %}
-{% comment %}Wherever the calendar is one of the tabs, and not only on it: a tab
+{% comment %}Only where it is read. The calendar and the year are two tabs of
+seven, and their rules are no use to those that draw a grid of posters.{% endcomment %}
+{% comment %}Wherever they are among the tabs, and not only on them: a tab
 opened in place replaces the panel and leaves this head as it was.{% endcomment %}
-{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet">{% endif %}{% endblock %}
+{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet"><link href="{% static 'users/year.css' %}" rel="stylesheet">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
@@ -103,6 +103,9 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
 {% include 'lists/components/list_row.html' with show_owner=True %}
 {% endfor %}
 {% endif %}
+
+{% elif active_tab == 'year' %}
+{% include 'users/components/year.html' %}
 
 {% elif active_tab == 'calendar' %}
 {% comment %}Before the shelf branches, and before the poster grid the last one

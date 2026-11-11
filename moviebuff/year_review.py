@@ -1,0 +1,337 @@
+"""A member's year in films and series, read off what they logged.
+
+A film counts once, in the year of its first dated viewing: somebody who saw a
+film in 2020 and again in 2026 did not discover it in 2026. An episode counts
+the same way, and a series is in a year when one of its episodes is. Nothing is
+counted twice and nothing is guessed: a viewing nobody dated is in no year, one
+dated to the month has no day, and one dated to the year has no month either.
+
+The year is cut in the server's time zone, the one a month or a year is stored
+at the first midnight of (:mod:`moviebuff.viewing_dates`); cutting it anywhere
+else would push "January 2026" back into 2025.
+"""
+
+from __future__ import annotations
+
+import datetime
+from collections import Counter
+from dataclasses import dataclass, field
+
+from django.utils import timezone
+
+from moviebuff.shelves import decade_of
+from moviebuff.viewing_dates import OLDEST_FIRST, Precision
+from moviebuff.visibility import narrowed
+from movies.models import Watched, Watchlist
+from people.models import Credit
+from tv.models import TvProgress, TvWatch
+
+# Sixteen waking hours: more of one series on one day is an import, not an evening.
+EVENING_MINUTES = 16 * 60
+
+
+@dataclass
+class Viewing:
+    """The one viewing a title is counted by in a year: its first."""
+
+    when: datetime.datetime
+    precision: str
+    rating: float | None = None
+
+    @property
+    def day(self) -> datetime.date | None:
+        return timezone.localdate(self.when) if self.precision == Precision.DAY else None
+
+    @property
+    def month(self) -> int | None:
+        if self.precision in (Precision.DAY, Precision.MONTH):
+            return timezone.localtime(self.when).month
+        return None
+
+
+@dataclass
+class Year:
+    """Everything a member's year is drawn from, read once."""
+
+    year: int
+    films: list = field(default_factory=list)
+    episodes: list = field(default_factory=list)
+    reviews: int = 0
+
+
+def bounds(year: int) -> tuple[datetime.datetime, datetime.datetime]:
+    """The first moment of ``year`` and of the year after, in the server's zone."""
+    zone = timezone.get_current_timezone()
+    return (
+        datetime.datetime(year, 1, 1, tzinfo=zone),
+        datetime.datetime(year + 1, 1, 1, tzinfo=zone),
+    )
+
+
+def years_logged(user, visible: tuple[str, ...] | None = None) -> list[int]:
+    """The years ``user`` dated a viewing in, newest first."""
+    years = set()
+    for rows in (
+        narrowed(Watched.objects.filter(user=user), visible),
+        narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible),
+    ):
+        years.update(day.year for day in rows.dates("watched_date", "year"))
+    return sorted(years, reverse=True)
+
+
+def _firsts(rows, key):
+    """Keep each title's first viewing, oldest first, from rows read oldest first."""
+    kept = {}
+    for row in rows:
+        kept.setdefault(key(row), row)
+    return list(kept.values())
+
+
+def first_films(user, year: int, visible: tuple[str, ...] | None = None) -> list:
+    """The films ``user`` first saw in ``year``, each with the viewing it counts by.
+
+    The grade kept is the latest one given that year: a rewatch later in the
+    same year is where a member most often changes their mind.
+    """
+    start, end = bounds(year)
+    mine = narrowed(Watched.objects.filter(user=user), visible)
+    seen_before = mine.filter(watched_date__lt=start).values("movie_id")
+    rows = list(
+        mine.filter(watched_date__gte=start, watched_date__lt=end)
+        .exclude(movie_id__in=seen_before)
+        .select_related("movie")
+        .order_by(*OLDEST_FIRST)
+    )
+    graded = {}
+    for row in rows:
+        if row.rating is not None:
+            graded[row.movie_id] = row.rating
+    return [
+        (row.movie, Viewing(row.watched_date, row.watched_precision, graded.get(row.movie_id)))
+        for row in _firsts(rows, lambda row: row.movie_id)
+    ]
+
+
+def first_episodes(user, year: int, visible: tuple[str, ...] | None = None) -> list:
+    """The episodes ``user`` first saw in ``year``, with their series.
+
+    Only episode rows: marking a season writes one for the season and one for
+    each of its episodes, and counting both would count the season twice.
+    """
+    start, end = bounds(year)
+    mine = narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible)
+    seen_before = mine.filter(watched_date__lt=start).values("episode_id")
+    rows = (
+        mine.filter(watched_date__gte=start, watched_date__lt=end)
+        .exclude(episode_id__in=seen_before)
+        .select_related("episode__season__show")
+        .order_by(*OLDEST_FIRST)
+    )
+    return [
+        (row.episode.season.show, Viewing(row.watched_date, row.watched_precision))
+        for row in _firsts(rows, lambda row: row.episode_id)
+    ]
+
+
+def read_year(user, year: int, visible: tuple[str, ...] | None = None) -> Year:
+    """Read everything a year is drawn from, in a handful of queries."""
+    start, end = bounds(year)
+    reviews = sum(
+        narrowed(rows, visible).filter(watched_date__gte=start, watched_date__lt=end).count()
+        for rows in (
+            Watched.objects.filter(user=user).exclude(review=""),
+            TvWatch.objects.filter(user=user).exclude(review=""),
+        )
+    )
+    return Year(
+        year=year,
+        films=first_films(user, year, visible),
+        episodes=first_episodes(user, year, visible),
+        reviews=reviews,
+    )
+
+
+def undated(user, visible: tuple[str, ...] | None = None) -> int:
+    """How many viewings carry no date, and so belong to no year at all."""
+    return sum(
+        narrowed(rows, visible).filter(watched_precision=Precision.UNKNOWN).count()
+        for rows in (
+            Watched.objects.filter(user=user),
+            TvWatch.objects.filter(user=user, episode__isnull=False),
+        )
+    )
+
+
+def totals(read: Year) -> dict:
+    """The four figures a year opens on."""
+    film_minutes = sum(movie.runtime_minutes or 0 for movie, _ in read.films)
+    episode_minutes = sum(show.episode_runtime or 0 for show, _ in read.episodes)
+    hours = round((film_minutes + episode_minutes) / 60)
+    return {
+        "films": len(read.films),
+        "episodes": len(read.episodes),
+        "series": len({show.pk for show, _ in read.episodes}),
+        "hours": hours,
+        "days": hours // 24,
+        "reviews": read.reviews,
+    }
+
+
+def days_watched(read: Year) -> Counter:
+    """How many titles were seen on each day dated to the day."""
+    return Counter(
+        viewing.day for _title, viewing in (*read.films, *read.episodes) if viewing.day is not None
+    )
+
+
+def longest_run(days) -> tuple[int, datetime.date | None]:
+    """The most days in a row with something seen, and the first of them."""
+    best, best_start, run, run_start, previous = 0, None, 0, None, None
+    for day in sorted(days):
+        if previous is not None and day - previous == datetime.timedelta(days=1):
+            run += 1
+        else:
+            run, run_start = 1, day
+        if run > best:
+            best, best_start = run, run_start
+        previous = day
+    return best, best_start
+
+
+def favourite_weekday(days) -> int | None:
+    """The day of the week most often watched on, Monday as 0."""
+    counted = Counter(day.weekday() for day in days)
+    return counted.most_common(1)[0][0] if counted else None
+
+
+def genres(read: Year, keep: int = 5) -> list[tuple[str, int]]:
+    """The genres of the year's films and series, the rest folded into one under "".
+
+    Genres are TMDB's own words, the ones a shelf is narrowed by.
+
+    A series counts once, however many of its episodes were seen: a long show
+    would otherwise make its genre the year's on its own.
+    """
+    shows = {show.pk: show for show, _ in read.episodes}.values()
+    counted = Counter(
+        genre
+        for title in (*(movie for movie, _ in read.films), *shows)
+        for genre in (title.genres or [])
+    )
+    top = counted.most_common(keep)
+    rest = sum(counted.values()) - sum(count for _, count in top)
+    return [*top, ("", rest)] if rest else top
+
+
+def decades(read: Year) -> tuple[list[tuple[int, int]], object, object]:
+    """The decades the year's films came out in, with the oldest and newest film."""
+    dated = [movie for movie, _ in read.films if movie.release_date]
+    counted = Counter(decade_of(movie.release_date) for movie in dated)
+    if not dated:
+        return [], None, None
+    by_release = sorted(dated, key=lambda movie: movie.release_date)
+    return sorted(counted.items()), by_release[0], by_release[-1]
+
+
+def best_rated(read: Year, keep: int = 5) -> list:
+    """The year's films with the highest grades, a tie read by title."""
+    graded = [(movie, viewing) for movie, viewing in read.films if viewing.rating is not None]
+    graded.sort(key=lambda pair: (-pair[1].rating, pair[0].display_title.casefold()))
+    return graded[:keep]
+
+
+def most_seen_people(read: Year) -> tuple[list, list]:
+    """The directors and the leading actors of the year's films, most seen first.
+
+    Leading means among a film's first ten billed: further down the list a name
+    is a face in a crowd, and counting it would crown whoever works the most.
+    """
+    movie_ids = [movie.pk for movie, _ in read.films]
+    credits = Credit.objects.filter(movie_id__in=movie_ids).select_related("person")
+    directors, actors = Counter(), Counter()
+    people = {}
+    for credit in credits.filter(job="Director"):
+        directors[credit.person_id] += 1
+        people[credit.person_id] = credit.person
+    for credit in credits.filter(role=Credit.Role.CAST, order__lt=10):
+        actors[credit.person_id] += 1
+        people[credit.person_id] = credit.person
+
+    def ranked(counted):
+        return sorted(
+            ((people[pk], count) for pk, count in counted.items()),
+            key=lambda pair: (-pair[1], pair[0].name.casefold()),
+        )
+
+    return ranked(directors), ranked(actors)
+
+
+@dataclass
+class SeriesYear:
+    show: object
+    episodes: int = 0
+    months: set = field(default_factory=set)
+    finished: bool = False
+
+
+def series(user, read: Year) -> tuple[list[SeriesYear], tuple | None]:
+    """Each series of the year with the months it was watched in, most watched first.
+
+    Also the longest evening: the most episodes of one series seen on one day.
+    """
+    by_show: dict[int, SeriesYear] = {}
+    evenings = Counter()
+    for show, viewing in read.episodes:
+        row = by_show.setdefault(show.pk, SeriesYear(show))
+        row.episodes += 1
+        if viewing.month:
+            row.months.add(viewing.month)
+        if viewing.day:
+            evenings[(show.pk, viewing.day)] += 1
+    finished = set(
+        TvProgress.objects.filter(
+            user=user, show_id__in=by_show, state=TvProgress.WATCHED, removed_at__isnull=True
+        ).values_list("show_id", flat=True)
+    )
+    for pk in finished:
+        by_show[pk].finished = True
+    rows = sorted(by_show.values(), key=lambda row: (-row.episodes, row.show.display_title))
+    longest = None
+    for (pk, day), count in evenings.most_common():
+        if _could_be_one_evening(by_show[pk].show, count):
+            longest = (by_show[pk].show, day, count)
+            break
+    return rows, longest
+
+
+def _could_be_one_evening(show, episodes: int) -> bool:
+    """Whether so many episodes of a show could have been watched in one day.
+
+    A whole series dated to the day it was imported is a record of the past,
+    not a binge, and naming it the longest evening would be naming a mistake.
+    """
+    if show.episode_runtime:
+        return show.episode_runtime * episodes <= EVENING_MINUTES
+    return episodes <= EVENING_MINUTES // 30
+
+
+def wall(read: Year) -> list:
+    """The year's films in the order they were seen, the undated-to-the-day last.
+
+    Ordered by the date as stored, which puts a film dated only to March on the
+    first of March: as close as the member let it be.
+    """
+    return sorted(read.films, key=lambda pair: pair[1].when)
+
+
+def caught_up(user, read: Year) -> tuple[list, datetime.datetime | None]:
+    """The year's films that had been waiting on the watchlist, and the longest wait."""
+    first_seen = {movie.pk: viewing.when for movie, viewing in read.films}
+    waited = {}
+    for row in Watchlist.objects.filter(user=user, movie_id__in=first_seen).select_related("movie"):
+        if row.added_date < first_seen[row.movie_id]:
+            known = waited.get(row.movie_id)
+            if known is None or row.added_date < known[1]:
+                waited[row.movie_id] = (row.movie, row.added_date)
+    rows = sorted(waited.values(), key=lambda pair: pair[1])
+    return [movie for movie, _ in rows], (rows[0][1] if rows else None)

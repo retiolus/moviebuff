@@ -1,0 +1,206 @@
+"""What a member's year counts, and what it leaves out."""
+
+import datetime
+
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
+
+from fedi.audience import OPEN_VISIBILITIES, Visibility
+from moviebuff import year_charts
+from moviebuff.viewing_dates import Precision
+from moviebuff.year_against import against_others
+from moviebuff.year_review import (
+    caught_up,
+    days_watched,
+    favourite_weekday,
+    genres,
+    longest_run,
+    read_year,
+    series,
+    totals,
+    undated,
+    years_logged,
+)
+from movies.models import Movie, Watched, Watchlist
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+
+
+def at(year, month=1, day=1):
+    return timezone.make_aware(datetime.datetime(year, month, day, 20))
+
+
+class YearCountsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="ana", password="pwd")
+        cls.other = get_user_model().objects.create_user(username="ben", password="pwd")
+        cls.old = Movie.objects.create(title="Old friend", runtime="100", genres=["Drama"])
+        cls.new = Movie.objects.create(title="New one", runtime="120", genres=["Animation"])
+        cls.hidden = Movie.objects.create(title="Hidden", genres=["Comedy"])
+
+    def watch(self, movie, when, **extra):
+        return Watched.objects.create(user=self.user, movie=movie, watched_date=when, **extra)
+
+    def test_a_film_counts_in_the_year_it_was_first_seen_not_the_year_of_a_rewatch(self):
+        self.watch(self.old, at(2020))
+        self.watch(self.old, at(2026, 3))
+        self.watch(self.new, at(2026, 4))
+        films = [movie for movie, _ in read_year(self.user, 2026).films]
+        self.assertEqual(films, [self.new])
+        self.assertEqual([m for m, _ in read_year(self.user, 2020).films], [self.old])
+
+    def test_the_grade_kept_is_the_last_one_given_that_year(self):
+        self.watch(self.new, at(2026, 2), rating=3)
+        self.watch(self.new, at(2026, 9), rating=4.5)
+        ((_, viewing),) = read_year(self.user, 2026).films
+        self.assertEqual(viewing.rating, 4.5)
+        self.assertEqual(viewing.month, 2)
+
+    def test_an_undated_viewing_is_in_no_year_and_is_counted_apart(self):
+        self.watch(self.new, None, watched_precision=Precision.UNKNOWN)
+        self.assertEqual(years_logged(self.user), [])
+        self.assertEqual(undated(self.user), 1)
+
+    def test_a_viewing_dated_to_the_month_counts_but_has_no_day(self):
+        self.watch(self.new, at(2026, 5), watched_precision=Precision.MONTH)
+        read = read_year(self.user, 2026)
+        self.assertEqual(totals(read)["films"], 1)
+        self.assertEqual(days_watched(read), {})
+
+    def test_a_reader_kept_to_open_entries_does_not_see_the_private_ones(self):
+        self.watch(self.new, at(2026, 1, 3))
+        self.watch(self.hidden, at(2026, 1, 4), visibility=Visibility.DIRECT)
+        films = read_year(self.user, 2026, OPEN_VISIBILITIES).films
+        self.assertEqual([movie for movie, _ in films], [self.new])
+
+    def test_the_hours_add_films_and_episodes_and_say_whole_days(self):
+        self.watch(self.old, at(2026, 1, 2))
+        self.watch(self.new, at(2026, 1, 3))
+        figures = totals(read_year(self.user, 2026))
+        self.assertEqual((figures["films"], figures["hours"], figures["days"]), (2, 4, 0))
+
+    def test_a_film_waiting_on_the_watchlist_is_caught_up_with(self):
+        Watchlist.objects.create(user=self.user, movie=self.new)
+        Watchlist.objects.filter(movie=self.new).update(added_date=at(2019, 6))
+        self.watch(self.new, at(2026, 2))
+        self.watch(self.old, at(2026, 3))
+        films, since = caught_up(self.user, read_year(self.user, 2026))
+        self.assertEqual(films, [self.new])
+        self.assertEqual(since.year, 2019)
+
+    def test_genres_beyond_the_first_ones_are_folded_together(self):
+        self.watch(self.old, at(2026, 1, 2))
+        self.watch(self.new, at(2026, 1, 3))
+        self.watch(self.hidden, at(2026, 1, 4))
+        folded = genres(read_year(self.user, 2026), keep=2)
+        self.assertEqual(len(folded), 3)
+        self.assertEqual(folded[-1], ("", 1))
+
+
+class SeriesYearTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="cleo", password="pwd")
+        cls.show = TvShow.objects.create(title="Long show", episode_runtime=30, genres=["Drama"])
+        season = TvSeason.objects.create(show=cls.show, season_number=1)
+        cls.episodes = [
+            TvEpisode.objects.create(season=season, episode_number=n) for n in range(1, 6)
+        ]
+        cls.season_row = TvWatch.objects.create(
+            user=cls.user, season=season, watched_date=at(2026, 3, 14)
+        )
+
+    def tick(self, episode, when, **extra):
+        return TvWatch.objects.create(user=self.user, episode=episode, watched_date=when, **extra)
+
+    def test_a_season_marked_at_once_counts_its_episodes_once(self):
+        for episode in self.episodes:
+            self.tick(episode, at(2026, 3, 14), swept_by=self.season_row)
+        figures = totals(read_year(self.user, 2026))
+        self.assertEqual((figures["episodes"], figures["series"]), (5, 1))
+
+    def test_a_series_knows_its_months_its_end_and_its_longest_evening(self):
+        for episode in self.episodes[:3]:
+            self.tick(episode, at(2026, 3, 14))
+        self.tick(self.episodes[3], at(2026, 4, 2))
+        self.tick(self.episodes[4], at(2026, 6, 1))
+        TvProgress.objects.update_or_create(
+            user=self.user, show=self.show, defaults={"state": TvProgress.WATCHED}
+        )
+        (row,), longest = series(self.user, read_year(self.user, 2026))
+        self.assertEqual(row.months, {3, 4, 6})
+        self.assertTrue(row.finished)
+        self.assertEqual(longest, (self.show, datetime.date(2026, 3, 14), 3))
+
+    def test_a_series_counts_once_among_the_genres(self):
+        for episode in self.episodes:
+            self.tick(episode, at(2026, 5, 1))
+        self.assertEqual(genres(read_year(self.user, 2026))[0][1], 1)
+
+
+class AgainstOthersTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        make = get_user_model().objects.create_user
+        cls.user = make(username="dana", password="pwd")
+        cls.others = [make(username=f"u{n}", password="pwd") for n in range(5)]
+        cls.loved = Movie.objects.create(title="Loved", tmdb_vote_average=5.0)
+        cls.unknown = Movie.objects.create(title="Nobody graded it")
+
+    def grade(self, user, movie, rating, **extra):
+        Watched.objects.create(
+            user=user, movie=movie, watched_date=at(2026, 2), rating=rating, **extra
+        )
+
+    def test_others_are_the_members_who_graded_it_and_not_the_member_themself(self):
+        self.grade(self.user, self.loved, 5)
+        for other in self.others:
+            self.grade(other, self.loved, 2)
+        result = against_others(self.user, read_year(self.user, 2026))
+        self.assertEqual(result["kinder"][0]["others"], 2)
+        self.assertEqual(result["harsher"], [])
+
+    def test_tmdb_fills_in_for_the_grades_a_film_does_not_have_yet(self):
+        self.grade(self.user, self.loved, 1)
+        Watched.objects.create(
+            user=self.others[0], movie=self.loved, watched_date=at(2026, 2), rating=5
+        )
+        (row,) = against_others(self.user, read_year(self.user, 2026))["rows"]
+        self.assertAlmostEqual(row["others"], (5 + 2.5 * 4) / 5)
+
+    def test_a_grade_kept_private_by_somebody_else_is_not_counted(self):
+        Watched.objects.create(
+            user=self.user, movie=self.unknown, watched_date=at(2026, 2), rating=4
+        )
+        self.grade(self.others[0], self.unknown, 1, visibility=Visibility.DIRECT)
+        self.assertEqual(against_others(self.user, read_year(self.user, 2026))["rows"], [])
+
+
+class ChartGeometryTests(SimpleTestCase):
+    def test_a_day_is_shaded_by_how_much_was_seen(self):
+        self.assertEqual([year_charts.shade(n) for n in (0, 1, 3, 4, 8, 20)], [0, 1, 2, 3, 4, 4])
+
+    def test_the_calendar_holds_every_day_and_greys_out_those_still_to_come(self):
+        weeks = year_charts.calendar_weeks(2026, {}, until=datetime.date(2026, 11, 11))
+        self.assertEqual(len(weeks["cells"]), 365)
+        self.assertEqual(weeks["cells"][-1]["level"], "future")
+        self.assertEqual(len(year_charts.calendar_months(2024, {})["cells"]), 366)
+
+    def test_months_in_a_row_make_one_bar(self):
+        self.assertEqual(
+            year_charts.spans({3, 4, 5, 10}),
+            [{"x": 16.67, "width": 25.0}, {"x": 75.0, "width": 8.33}],
+        )
+
+    def test_a_ribbon_fills_the_width_and_columns_scale_to_the_tallest(self):
+        laid = year_charts.ribbon([("A", 3), ("B", 1)])
+        self.assertEqual((laid[0]["width"], laid[1]["x"]), (75.0, 75.0))
+        tall, short = year_charts.columns([(1990, 4), (2000, 1)])
+        self.assertTrue(tall["top"])
+        self.assertEqual((tall["height"], short["height"]), (100, 25))
+
+    def test_runs_of_days_and_the_favourite_weekday(self):
+        days = [datetime.date(2026, 8, d) for d in (1, 2, 3, 8, 15)]
+        self.assertEqual(longest_run(days), (3, datetime.date(2026, 8, 1)))
+        self.assertEqual(favourite_weekday(days), 5)

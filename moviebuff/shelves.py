@@ -17,7 +17,9 @@ from __future__ import annotations
 
 from operator import itemgetter
 
+from django.db.models import Min
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.catalogue_language import genre_name
@@ -25,6 +27,7 @@ from moviebuff.viewing_dates import recency
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
+from tv.models import TvWatch
 from tv.selectors import (
     episode_totals,
     member_ratings,
@@ -232,15 +235,16 @@ def arrangement(request, shelf):
         "flipped": ASCENDING if descending else DESCENDING,
         "options": sort_options(shelf, signed_in=signed_in),
         "kind": asked_kind(request),
-        "decade": _asked_decade(request),
+        "decade": _asked_number(request, "decade"),
+        "year": _asked_number(request, "year"),
         "genre": request.GET.get("genre", "").strip(),
     }
 
 
-def _asked_decade(request):
-    """The decade the address asks to be left with, if it asks for one at all."""
+def _asked_number(request, key):
+    """The decade or year the address asks to be left with, if it asks for one at all."""
     try:
-        return int(request.GET.get("decade", ""))
+        return int(request.GET.get(key, ""))
     except ValueError:
         return None
 
@@ -251,7 +255,7 @@ def decade_of(released):
 
 
 def _facets(cards):
-    """Return the decades and the genres a shelf actually holds.
+    """Return the decades, genres and years seen a shelf actually holds.
 
     Drawn from the shelf rather than from a list of every decade there has been
     or every genre TMDB names: a choice that would leave the grid empty is one
@@ -266,6 +270,8 @@ def _facets(cards):
             {genre for card in cards for genre in card["genres"]},
             key=lambda genre: genre_name(genre).casefold(),
         ),
+        # Only a shelf of things seen knows the years they were seen in.
+        "years": sorted({year for card in cards for year in card.get("years", ())}, reverse=True),
     }
 
 
@@ -275,15 +281,17 @@ def _of_kind(cards, kind):
 
 
 def _narrow(cards, how):
-    """Keep the cards of the kind asked for, in the decade and genre asked for."""
+    """Keep the cards of the kind asked for, in the decade, genre and year asked for."""
     cards = _of_kind(cards, how["kind"])
-    decade, genre = how["decade"], how["genre"]
-    if decade is None and not genre:
+    decade, genre, year = how["decade"], how["genre"], how.get("year")
+    if decade is None and not genre and year is None:
         return cards
     return [
         card
         for card in cards
-        if (decade is None or card["decade"] == decade) and (not genre or genre in card["genres"])
+        if (decade is None or card["decade"] == decade)
+        and (not genre or genre in card["genres"])
+        and (year is None or year in card.get("years", ()))
     ]
 
 
@@ -312,8 +320,12 @@ def read_shelf(request, shelf, cards):
         how["decade"] = None
     if how["genre"] not in how["genres"]:
         how["genre"] = ""
-    how["narrowed"] = bool(how["kind"] or how["decade"] or how["genre"])
-    how["asked"] = any(request.GET.get(key) for key in ("sort", "order", "kind", "decade", "genre"))
+    if how["year"] not in how["years"]:
+        how["year"] = None
+    how["narrowed"] = bool(how["kind"] or how["decade"] or how["genre"] or how["year"])
+    how["asked"] = any(
+        request.GET.get(key) for key in ("sort", "order", "kind", "decade", "genre", "year")
+    )
     return arrange(_narrow(cards, how), how), how
 
 
@@ -424,6 +436,36 @@ def _newest_first(cards):
     return cards
 
 
+def years_seen(user, visible: tuple[str, ...] | None = None) -> dict[str, set[int]]:
+    """Map each card key to the years its title counts in, the way a year is counted.
+
+    A film counts in the year it was first seen, whatever was rewatched since;
+    a series in every year one of its episodes was first seen. The same rule
+    the year of :mod:`moviebuff.year_review` counts by, so that "see all" from a
+    year opens the very titles it counted. A viewing with no date is in none.
+    """
+    years: dict[str, set[int]] = {}
+    films = (
+        narrowed(Watched.objects.filter(user=user, watched_date__isnull=False), visible)
+        .values("movie_id")
+        .annotate(first=Min("watched_date"))
+    )
+    for row in films:
+        years[f"movie-{row['movie_id']}"] = {timezone.localtime(row["first"]).year}
+    episodes = (
+        narrowed(
+            TvWatch.objects.filter(user=user, episode__isnull=False, watched_date__isnull=False),
+            visible,
+        )
+        .values("episode_id", "episode__season__show_id")
+        .annotate(first=Min("watched_date"))
+    )
+    for row in episodes:
+        key = f"tv-{row['episode__season__show_id']}"
+        years.setdefault(key, set()).add(timezone.localtime(row["first"]).year)
+    return years
+
+
 def watched_cards(user, visible: tuple[str, ...] | None = None):
     """A member's watched films and shows as one grid, most recently watched first.
 
@@ -449,6 +491,9 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
         )
         for show, when in shows
     ]
+    seen_in = years_seen(user, visible)
+    for card in cards:
+        card["years"] = seen_in.get(card["key"], set())
     return _newest_first(cards)
 
 

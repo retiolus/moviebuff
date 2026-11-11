@@ -1,0 +1,20 @@
+{% load i18n %}
+<section class="card h-100 shadow-sm"><div class="card-body">
+  <h3 class="h6 mb-3">{{ title }}</h3>
+  <div class="year-faces">
+    {% for person, count in people|slice:":4" %}
+    <a href="{{ person.get_absolute_url }}" class="year-face">
+      <span class="year-face-img">{% if person.portrait_url %}<img src="{{ person.portrait_url }}" alt="" loading="lazy">{% else %}<i class="bi bi-person-circle" aria-hidden="true"></i>{% endif %}<b>{{ count }}</b></span>
+      <span class="small">{{ person.name }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% if people|length > 4 %}
+  <details class="mt-2">
+    <summary class="small">{% translate "See all" %}</summary>
+    <ol class="year-people small">
+      {% for person, count in people %}<li><a href="{{ person.get_absolute_url }}">{{ person.name }}</a> <span class="text-body-secondary">{{ count }}</span></li>{% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+</div></section>

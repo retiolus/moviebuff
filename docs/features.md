@@ -50,11 +50,12 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 ## Shelves and calendar
 
 - **Watched, Watching and Watchlist** shelves on every profile.
-- Sort them and filter by decade, genre, films or series — on your shelves, anyone else's, and accounts on other servers.
+- Sort them and filter by decade, genre, films or series — on your shelves, anyone else's, and accounts on other servers. Watched also filters by the year a title was first seen.
 - **A calendar** of upcoming episodes of the series you watch and films you are waiting for, as an agenda or a month.
 - Films show their cinema, streaming and disc dates separately.
 - **Dates for your country**, chosen in Settings, with the service that carries the title there.
 - Widen the calendar to your whole watchlist or to what you have already watched.
+- **My year**, a tab only you see: films, episodes, hours and reviews of any year; a calendar of the days you watched something; your grades beside everyone else's (members here, other servers, then TMDB); genres, decades, your best rated, the directors and actors you saw most, your series month by month, every film of the year in order, and the watchlist titles you finally saw. A film counts in the year you first saw it; a viewing without a date counts in none.
 
 ## Lists
 
