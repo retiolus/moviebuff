@@ -3,6 +3,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.reviews import spoiler_form_field, spoils
 from moviebuff.viewing_dates import ViewingDateForm
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 
@@ -34,14 +35,7 @@ class TvWatchForm(ViewingDateForm, forms.ModelForm):
         help_text=_("Optional, 500 characters at most."),
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
     )
-    spoiler = forms.BooleanField(
-        label=_("This review contains spoilers"),
-        required=False,
-        help_text=_(
-            "Readers here and on other servers see a warning first, and open it if they want to."
-        ),
-        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
-    )
+    spoiler = spoiler_form_field()
     visibility = visibility_form_field()
 
     class Meta:
@@ -63,8 +57,7 @@ class TvWatchForm(ViewingDateForm, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        # A warning over no words would fold nothing, and say so to every server.
-        cleaned["spoiler"] = bool(cleaned.get("spoiler") and cleaned.get("review"))
+        cleaned["spoiler"] = spoils(cleaned)
         return cleaned
 
 
@@ -93,14 +86,7 @@ class TvMarkWatchedForm(ViewingDateForm):
         help_text=_("Optional, 500 characters at most."),
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
     )
-    spoiler = forms.BooleanField(
-        label=_("This review contains spoilers"),
-        required=False,
-        help_text=_(
-            "Readers here and on other servers see a warning first, and open it if they want to."
-        ),
-        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
-    )
+    spoiler = spoiler_form_field()
     visibility = visibility_form_field()
 
 

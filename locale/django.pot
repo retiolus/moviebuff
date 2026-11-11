@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 22:48+0100\n"
+"POT-Creation-Date: 2026-11-11 15:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7829,6 +7829,16 @@ msgid ""
 "anywhere on the Fediverse."
 msgstr ""
 
+#: moviebuff/reviews.py
+msgid "This review contains spoilers"
+msgstr ""
+
+#: moviebuff/reviews.py
+msgid ""
+"Readers here and on other servers see a warning first, and open it if they "
+"want to."
+msgstr ""
+
 #: moviebuff/search.py
 msgid "Too many searches at once. Wait a minute and try again."
 msgstr ""
@@ -9827,16 +9837,6 @@ msgstr[1] ""
 
 #: people/views.py
 msgid "That person could not be found."
-msgstr ""
-
-#: tv/forms.py
-msgid "This review contains spoilers"
-msgstr ""
-
-#: tv/forms.py
-msgid ""
-"Readers here and on other servers see a warning first, and open it if they "
-"want to."
 msgstr ""
 
 #: tv/templates/tv/components/episode_dialog.html

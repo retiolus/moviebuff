@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-10 22:48+0100\n"
+"POT-Creation-Date: 2026-11-11 15:58+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8425,6 +8425,18 @@ msgstr ""
 "Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez "
 "des cinéphiles partout sur le Fédivers."
 
+#: moviebuff/reviews.py
+msgid "This review contains spoilers"
+msgstr "Cette critique contient des spoilers"
+
+#: moviebuff/reviews.py
+msgid ""
+"Readers here and on other servers see a warning first, and open it if they "
+"want to."
+msgstr ""
+"Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
+"et l'ouvrent s'ils le souhaitent."
+
 #: moviebuff/search.py
 msgid "Too many searches at once. Wait a minute and try again."
 msgstr "Trop de recherches d'un coup. Attendez une minute et réessayez."
@@ -10539,18 +10551,6 @@ msgstr[1] "Tout afficher (%(counter)s)"
 #: people/views.py
 msgid "That person could not be found."
 msgstr "Cette personne est introuvable."
-
-#: tv/forms.py
-msgid "This review contains spoilers"
-msgstr "Cette critique contient des spoilers"
-
-#: tv/forms.py
-msgid ""
-"Readers here and on other servers see a warning first, and open it if they "
-"want to."
-msgstr ""
-"Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
-"et l'ouvrent s'ils le souhaitent."
 
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"
