@@ -8,6 +8,12 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+### Changed
+
+- A new logo: a film reel whose holes are linked like the servers of the
+  Fediverse, with its film unrolling towards you. It is the browser tab's icon,
+  the installed app's and the launch screen's.
+
 ### Fixed
 
 - Mail sent through a mail server on the same machine no longer fails its

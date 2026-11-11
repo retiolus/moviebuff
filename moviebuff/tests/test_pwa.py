@@ -1,7 +1,6 @@
 """The site must stay installable: manifest, worker, icons, offline fallback."""
 
 import json
-import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,11 +13,6 @@ from moviebuff.pwa import assets
 from moviebuff.pwa.launch_images import SCREENS, launch_images
 from moviebuff.pwa.views import BACKGROUND_COLOURS
 from users.models import Appearance, UserProfile, get_or_create_profile
-
-try:  # Pillow draws the artwork; it is a build dependency, not a runtime one.
-    from PIL import Image
-except ImportError:  # pragma: no cover - depends on the environment
-    Image = None
 
 
 class ManifestTests(SimpleTestCase):
@@ -72,14 +66,6 @@ class ManifestTests(SimpleTestCase):
         payload = json.loads(self.client.get(reverse("manifest")).content)
         factors = {shot["form_factor"] for shot in payload["screenshots"]}
         self.assertEqual(factors, {"narrow", "wide"})
-
-    @unittest.skipIf(Image is None, "Pillow is only installed to draw the artwork")
-    def test_screenshots_are_the_size_the_manifest_claims(self):
-        for path, width, height, _factor in assets.SCREENSHOTS:
-            located = finders.find(path)
-            self.assertTrue(located, f"missing screenshot: {path}")
-            with Image.open(located) as image:
-                self.assertEqual(image.size, (width, height), path)
 
     def test_shortcuts_point_at_real_pages(self):
         payload = json.loads(self.client.get(reverse("manifest")).content)

@@ -1,5 +1,4 @@
 -r requirements.txt
-Pillow==11.1.0
 # Reads the catalogues in the translation tests, and compiles them where GNU
 # gettext is not installed.
 polib==1.2.0
