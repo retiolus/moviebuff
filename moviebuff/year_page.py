@@ -22,15 +22,26 @@ from moviebuff.year_review import (
     decades,
     favourite_weekday,
     genres,
+    graded,
     longest_run,
     most_seen_people,
     read_year,
     series,
+    titles_by_day,
     totals,
     undated,
     wall,
     years_logged,
 )
+
+# How big the posters of the year's wall are drawn, by how many films it holds:
+# a handful fills the width at a size worth reading, a long year shrinks to fit.
+WALL_SIZES = ((12, "is-large"), (40, "is-medium"), (100, "is-small"))
+
+# How many years the switch above the page offers, the one being read always among them.
+YEARS_OFFERED = 6
+# Fewer days dated to the day than this, and a favourite weekday is a coin toss.
+WEEKDAY_FROM = 8
 
 # What a block shows before "see all": a top, not a list.
 FACES = 4
@@ -86,6 +97,22 @@ def _deltas(figures, before) -> dict | None:
     return {key: figures[key] - before[key] for key in ("films", "episodes")}
 
 
+def offered_years(years: list[int], year: int) -> list[int]:
+    """The newest years, oldest first, with the one being read kept in."""
+    newest = years[:YEARS_OFFERED]
+    if year not in newest:
+        newest = [*newest[: YEARS_OFFERED - 1], year]
+    return sorted(newest)
+
+
+def wall_size(films: int) -> str:
+    """The class that sizes the wall's posters for a year of ``films`` films."""
+    for most, size in WALL_SIZES:
+        if films <= most:
+            return size
+    return "is-tiny"
+
+
 def year_page(user, request, today: datetime.date) -> dict:
     """Everything the year tab draws, for the member whose page it is."""
     years = sorted({today.year, *years_logged(user)}, reverse=True)
@@ -95,35 +122,38 @@ def year_page(user, request, today: datetime.date) -> dict:
     figures = totals(read)
     before = totals(read_year(user, year - 1)) if year - 1 in years else None
     days = days_watched(read)
+    titles = titles_by_day(read)
     run, run_start = longest_run(days)
-    weekday = favourite_weekday(days)
+    weekday = favourite_weekday(days) if len(days) >= WEEKDAY_FROM else None
     eras, oldest, newest = decades(read)
     directors, actors = most_seen_people(read)
+    grades = graded(user, read)
     caught, waiting_since = caught_up(user, read)
     return {
         "year": year,
-        "years": years,
+        "years": offered_years(years, year),
         "until": until,
         "empty": not (figures["films"] or figures["episodes"]),
         "totals": figures,
         "deltas": _deltas(figures, before),
-        "weeks": year_charts.calendar_weeks(year, days, until),
-        "months": year_charts.calendar_months(year, days, until),
+        "weeks": year_charts.calendar_weeks(year, days, until, titles),
+        "months": year_charts.calendar_months(year, days, until, titles),
         "run": run,
         "run_start": run_start,
         "weekday": WEEKDAYS[weekday] if weekday is not None else "",
-        "versus": _versus(against_others(user, read)),
+        "versus": _versus(against_others(user, grades)),
         "genres": _genres(read),
         "eras": year_charts.columns(eras),
         "oldest": oldest,
         "newest": newest,
-        "best": best_rated(read),
+        "best": best_rated(grades),
         "directors": directors,
         "actors": actors,
         "faces": FACES,
         "series": _series(user, read, until),
         "month_starts": [datetime.date(year, month, 1) for month in range(1, 13)],
         "wall": wall(read),
+        "wall_size": wall_size(figures["films"]),
         "caught": caught,
         "waiting_since": waiting_since,
         "undated": undated(user),

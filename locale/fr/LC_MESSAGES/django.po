@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 19:47+0100\n"
+"POT-Creation-Date: 2026-11-11 22:18+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8808,12 +8808,11 @@ msgid "Posters"
 msgstr "Affiches"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
-#: users/templates/users/components/year.html
-msgid "Year"
-msgstr "Année"
+msgid "Seen in"
+msgstr "Vu en"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
-msgid "Any year"
+msgid "Any time"
 msgstr "Toutes les années"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
@@ -10197,7 +10196,7 @@ msgstr "Cet appareil n'est pas l'un des vôtres."
 msgid "That device will not be notified again."
 msgstr "Cet appareil ne sera plus notifié."
 
-#: people/crafts.py
+#: people/crafts.py users/templates/users/components/year.html
 msgid "Directing"
 msgstr "Réalisation"
 
@@ -11268,6 +11267,10 @@ msgid "visible to you only"
 msgstr "visible par vous seulement"
 
 #: users/templates/users/components/year.html
+msgid "Year"
+msgstr "Année"
+
+#: users/templates/users/components/year.html
 #, python-format
 msgid "Nothing dated in %(year)s."
 msgstr "Rien de daté en %(year)s."
@@ -11360,6 +11363,10 @@ msgid "Harsher"
 msgstr "Plus sévère"
 
 #: users/templates/users/components/year.html
+msgid "Never more than half a star from the others."
+msgstr "Jamais plus d’une demi-étoile d’écart avec les autres."
+
+#: users/templates/users/components/year.html
 #, python-format
 msgid "Your %(counter)s graded film, widest gap first"
 msgid_plural "Your %(counter)s graded films, widest gap first"
@@ -11395,10 +11402,6 @@ msgstr "Vos mieux notés"
 #: users/templates/users/components/year_faces.html
 msgid "See all"
 msgstr "Tout voir"
-
-#: users/templates/users/components/year.html
-msgid "Directors"
-msgstr "Réalisateurs"
 
 #: users/templates/users/components/year.html
 msgid "Actors"

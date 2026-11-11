@@ -87,8 +87,13 @@
 
 /* Every film of the year, the first and the last marked with their day. */
 .year-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: 3px; }
+.year-wall.is-large { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.75rem; }
+.year-wall.is-medium { grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: 0.4rem; }
+.year-wall.is-small { grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 4px; }
 .year-wall a { position: relative; display: block; }
 .year-wall img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; background: var(--mb-surface-sunken); }
+.wall-title { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); z-index: 2; display: none; width: max-content; max-width: 12rem; padding: 0.2rem 0.5rem; border-radius: var(--mb-radius-sm); background: var(--mb-inverse-surface); color: var(--mb-inverse-ink); font-size: 0.75rem; line-height: 1.3; text-align: center; box-shadow: var(--mb-shadow); pointer-events: none; }
+.year-wall a:hover .wall-title, .year-wall a:focus-visible .wall-title { display: block; }
 .year-wall .wall-end { outline: 2px solid var(--mb-star); outline-offset: 1px; border-radius: 3px; }
 .year-wall .wall-end b { position: absolute; left: 50%; bottom: -0.5rem; transform: translateX(-50%); background: var(--mb-star); color: var(--mb-inverse-ink); font-size: 0.6rem; padding: 0 0.3rem; border-radius: var(--mb-radius-pill); white-space: nowrap; }
 

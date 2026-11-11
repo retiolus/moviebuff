@@ -14,7 +14,7 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
   </div>
   {% if y.years|length > 1 %}
   <nav class="btn-group btn-group-sm" aria-label="{% translate 'Year' %}">
-    {% for each in y.years|slice:":6" reversed %}
+    {% for each in y.years %}
     <a class="btn btn-outline-secondary{% if each == y.year %} active{% endif %}" href="?tab=year&amp;year={{ each }}"{% if each == y.year %} aria-current="page"{% endif %}>{{ each }}</a>
     {% endfor %}
   </nav>
@@ -58,11 +58,11 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
   <h3 class="h6 mb-3">{% translate "Day by day" %}</h3>
   <svg class="year-heatmap year-heatmap-weeks" viewBox="0 0 {{ y.weeks.width }} {{ y.weeks.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
     {% for month in y.weeks.months %}<text x="{{ month.x }}" y="9" class="hm-label">{{ month.day|date:"M" }}</text>{% endfor %}
-    {% for cell in y.weeks.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="12" height="12" rx="2.5" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}</title></rect>{% endfor %}
+    {% for cell in y.weeks.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="12" height="12" rx="2.5" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}{% for title, count in cell.titles %}&#10;{{ title }}{% if count > 1 %} ×{{ count }}{% endif %}{% endfor %}</title></rect>{% endfor %}
   </svg>
   <svg class="year-heatmap year-heatmap-months" viewBox="0 0 {{ y.months.width }} {{ y.months.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
     {% for month in y.months.months %}<text x="{{ month.x }}" y="{{ month.y }}" class="hm-label">{{ month.day|date:"F" }}</text>{% endfor %}
-    {% for cell in y.months.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="11" height="11" rx="2" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}</title></rect>{% endfor %}
+    {% for cell in y.months.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="11" height="11" rx="2" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}{% for title, count in cell.titles %}&#10;{{ title }}{% if count > 1 %} ×{{ count }}{% endif %}{% endfor %}</title></rect>{% endfor %}
   </svg>
   {% if y.run > 1 or y.weekday %}
   <p class="small mb-0 mt-2">
@@ -88,6 +88,9 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
     {% if y.versus.harsher %}
     <p class="vs-group">{% translate "Harsher" %}</p>
     {% for row in y.versus.harsher %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
+    {% endif %}
+    {% if not y.versus.kinder and not y.versus.harsher %}
+    <p class="small text-body-secondary mb-0">{% translate "Never more than half a star from the others." %}</p>
     {% endif %}
     <details class="mt-2">
       <summary class="small">{% blocktranslate count counter=y.versus.rows|length %}Your {{ counter }} graded film, widest gap first{% plural %}Your {{ counter }} graded films, widest gap first{% endblocktranslate %}</summary>
@@ -123,14 +126,14 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
 {% if y.best %}
 <div class="d-flex justify-content-between align-items-baseline mb-3">
   <h3 class="h5 mb-0">{% translate "Your best rated" %}</h3>
-  <a class="small" href="?tab=watched&amp;year={{ y.year }}&amp;kind=movie&amp;sort=rating">{% translate "See all" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  <a class="small" href="?tab=watched&amp;year={{ y.year }}&amp;sort=rating">{% translate "See all" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
 </div>
 <ol class="year-podium">
-  {% for movie, viewing in y.best %}
+  {% for row in y.best %}
   <li>
-    <a href="{% url 'movie_details' movie.pk %}" class="poster-card card shadow-sm overflow-hidden"><div class="ratio ratio-2x3"><img src="{{ movie.poster_url_card }}" class="object-fit-cover" alt="{{ movie.display_title }}" loading="lazy"></div></a>
+    <a href="{{ row.href }}" class="poster-card card shadow-sm overflow-hidden"><div class="ratio ratio-2x3"><img src="{{ row.title.poster_url_card }}" class="object-fit-cover" alt="{{ row.title.display_title }}" loading="lazy"></div></a>
     <b>{{ forloop.counter }}</b>
-    <div class="small mt-1">{{ movie.display_title }}<br><span class="year-stars">{{ viewing.rating|floatformat:"-1" }} ★</span></div>
+    <div class="small mt-1">{{ row.title.display_title }}<br><span class="year-stars">{{ row.mine|floatformat:"-1" }} ★</span></div>
   </li>
   {% endfor %}
 </ol>
@@ -138,7 +141,7 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
 
 {% if y.directors or y.actors %}
 <div class="row g-3 mb-3">
-  {% if y.directors %}<div class="col-md-6">{% include 'users/components/year_faces.html' with title=_("Directors") people=y.directors %}</div>{% endif %}
+  {% if y.directors %}<div class="col-md-6">{% include 'users/components/year_faces.html' with title=_("Directing") people=y.directors %}</div>{% endif %}
   {% if y.actors %}<div class="col-md-6">{% include 'users/components/year_faces.html' with title=_("Actors") people=y.actors %}</div>{% endif %}
 </div>
 {% endif %}
@@ -166,9 +169,9 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
     <h3 class="h6 mb-0">{% translate "All your films" %}</h3>
     <a class="small" href="?tab=watched&amp;year={{ y.year }}&amp;kind=movie">{% translate "See all" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
   </div>
-  <div class="year-wall">
+  <div class="year-wall {{ y.wall_size }}">
     {% for movie, viewing in y.wall %}
-    <a href="{% url 'movie_details' movie.pk %}"{% if forloop.first or forloop.last %}{% if viewing.day %} class="wall-end"{% endif %}{% endif %} title="{{ movie.display_title }}"><img src="{{ movie.poster_url_small }}" alt="{{ movie.display_title }}" loading="lazy">{% if forloop.first or forloop.last %}{% if viewing.day %}<b>{{ viewing.day|date:"j M" }}</b>{% endif %}{% endif %}</a>
+    <a href="{% url 'movie_details' movie.pk %}"{% if forloop.first or forloop.last %}{% if viewing.day %} class="wall-end"{% endif %}{% endif %} ><img src="{{ movie.poster_url_small }}" alt="{{ movie.display_title }}" loading="lazy"><span class="wall-title" aria-hidden="true">{{ movie.display_title }}</span>{% if forloop.first or forloop.last %}{% if viewing.day %}<b>{{ viewing.day|date:"j M" }}</b>{% endif %}{% endif %}</a>
     {% endfor %}
   </div>
 </div></section>

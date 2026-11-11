@@ -33,7 +33,18 @@ def _level(day, days, until):
     return "future" if until and day > until else shade(days.get(day, 0))
 
 
-def calendar_weeks(year: int, days, until: datetime.date | None = None) -> dict:
+def _cell(x, y, day, days, until, titles):
+    return {
+        "x": x,
+        "y": y,
+        "day": day,
+        "count": days.get(day, 0),
+        "level": _level(day, days, until),
+        "titles": (titles or {}).get(day, []),
+    }
+
+
+def calendar_weeks(year: int, days, until: datetime.date | None = None, titles=None) -> dict:
     """The year as weeks side by side, Monday at the top, one cell a day."""
     first = datetime.date(year, 1, 1)
     monday = first - datetime.timedelta(days=first.weekday())
@@ -43,21 +54,13 @@ def calendar_weeks(year: int, days, until: datetime.date | None = None) -> dict:
         week, weekday = divmod((day - monday).days, 7)
         if day.day == 1:
             months.append({"x": week * CELL, "day": day})
-        cells.append(
-            {
-                "x": week * CELL,
-                "y": 16 + weekday * CELL,
-                "day": day,
-                "count": days.get(day, 0),
-                "level": _level(day, days, until),
-            }
-        )
+        cells.append(_cell(week * CELL, 16 + weekday * CELL, day, days, until, titles))
         day += datetime.timedelta(days=1)
     width = (cells[-1]["x"] + CELL) if cells else 0
     return {"cells": cells, "months": months, "width": width, "height": 16 + 7 * CELL}
 
 
-def calendar_months(year: int, days, until: datetime.date | None = None) -> dict:
+def calendar_months(year: int, days, until: datetime.date | None = None, titles=None) -> dict:
     """The year as twelve small months, three across."""
     cells, months = [], []
     for month in range(1, 13):
@@ -67,15 +70,8 @@ def calendar_months(year: int, days, until: datetime.date | None = None) -> dict
         months.append({"x": left, "y": top + 9, "day": day})
         row = 0
         while day.month == month:
-            cells.append(
-                {
-                    "x": left + day.weekday() * MONTH_CELL,
-                    "y": top + 14 + row * MONTH_CELL,
-                    "day": day,
-                    "count": days.get(day, 0),
-                    "level": _level(day, days, until),
-                }
-            )
+            x, y = left + day.weekday() * MONTH_CELL, top + 14 + row * MONTH_CELL
+            cells.append(_cell(x, y, day, days, until, titles))
             row += day.weekday() == 6
             day += datetime.timedelta(days=1)
     width, height = 3 * MONTH_BLOCK[0], 4 * MONTH_BLOCK[1]

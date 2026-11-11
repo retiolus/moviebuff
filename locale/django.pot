@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 19:47+0100\n"
+"POT-Creation-Date: 2026-11-11 22:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8203,12 +8203,11 @@ msgid "Posters"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
-#: users/templates/users/components/year.html
-msgid "Year"
+msgid "Seen in"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
-msgid "Any year"
+msgid "Any time"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
@@ -9488,7 +9487,7 @@ msgstr ""
 msgid "That device will not be notified again."
 msgstr ""
 
-#: people/crafts.py
+#: people/crafts.py users/templates/users/components/year.html
 msgid "Directing"
 msgstr ""
 
@@ -10503,6 +10502,10 @@ msgid "visible to you only"
 msgstr ""
 
 #: users/templates/users/components/year.html
+msgid "Year"
+msgstr ""
+
+#: users/templates/users/components/year.html
 #, python-format
 msgid "Nothing dated in %(year)s."
 msgstr ""
@@ -10595,6 +10598,10 @@ msgid "Harsher"
 msgstr ""
 
 #: users/templates/users/components/year.html
+msgid "Never more than half a star from the others."
+msgstr ""
+
+#: users/templates/users/components/year.html
 #, python-format
 msgid "Your %(counter)s graded film, widest gap first"
 msgid_plural "Your %(counter)s graded films, widest gap first"
@@ -10629,10 +10636,6 @@ msgstr ""
 #: users/templates/users/components/year.html
 #: users/templates/users/components/year_faces.html
 msgid "See all"
-msgstr ""
-
-#: users/templates/users/components/year.html
-msgid "Directors"
 msgstr ""
 
 #: users/templates/users/components/year.html

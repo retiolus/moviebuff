@@ -10,19 +10,25 @@ from fedi.audience import OPEN_VISIBILITIES, Visibility
 from moviebuff import year_charts
 from moviebuff.viewing_dates import Precision
 from moviebuff.year_against import against_others
+from moviebuff.year_page import offered_years, wall_size
 from moviebuff.year_review import (
+    best_rated,
     caught_up,
     days_watched,
     favourite_weekday,
     genres,
+    graded,
     longest_run,
+    most_seen_people,
     read_year,
     series,
+    titles_by_day,
     totals,
     undated,
     years_logged,
 )
 from movies.models import Movie, Watched, Watchlist
+from people.models import Credit, Person
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 
 
@@ -133,6 +139,36 @@ class SeriesYearTests(TestCase):
         self.assertTrue(row.finished)
         self.assertEqual(longest, (self.show, datetime.date(2026, 3, 14), 3))
 
+    def test_a_series_graded_stands_beside_the_films_and_is_compared_too(self):
+        for episode in self.episodes:
+            self.tick(episode, at(2026, 5, 1))
+        TvWatch.objects.create(
+            user=self.user, show=self.show, rating=4.5, watched_date=at(2026, 5, 1)
+        )
+        film = Movie.objects.create(title="A film", tmdb_vote_average=6.0)
+        Watched.objects.create(user=self.user, movie=film, watched_date=at(2026, 5, 2), rating=3)
+        rows = graded(self.user, read_year(self.user, 2026))
+        self.assertEqual([row["title"] for row in best_rated(rows)], [self.show, film])
+        compared = {row["title"]: row for row in against_others(self.user, rows)["rows"]}
+        self.assertEqual(compared[film]["others"], 3.0)
+        self.assertNotIn(self.show, compared)
+
+    def test_a_series_creator_and_cast_count_once_for_the_series(self):
+        creator = Person.objects.create(name="Showrunner")
+        lead = Person.objects.create(name="Lead")
+        Credit.objects.create(person=creator, show=self.show, role=Credit.Role.CREATOR)
+        Credit.objects.create(person=lead, show=self.show, role=Credit.Role.CAST, order=0)
+        for episode in self.episodes:
+            self.tick(episode, at(2026, 5, 1))
+        made, led = most_seen_people(read_year(self.user, 2026))
+        self.assertEqual((made, led), ([(creator, 1)], [(lead, 1)]))
+
+    def test_a_day_names_what_was_seen_and_how_many_episodes(self):
+        for episode in self.episodes[:3]:
+            self.tick(episode, at(2026, 5, 1))
+        days = titles_by_day(read_year(self.user, 2026))
+        self.assertEqual(days[datetime.date(2026, 5, 1)], [("Long show", 3)])
+
     def test_a_series_counts_once_among_the_genres(self):
         for episode in self.episodes:
             self.tick(episode, at(2026, 5, 1))
@@ -148,6 +184,9 @@ class AgainstOthersTests(TestCase):
         cls.loved = Movie.objects.create(title="Loved", tmdb_vote_average=5.0)
         cls.unknown = Movie.objects.create(title="Nobody graded it")
 
+    def compared(self):
+        return against_others(self.user, graded(self.user, read_year(self.user, 2026)))
+
     def grade(self, user, movie, rating, **extra):
         Watched.objects.create(
             user=user, movie=movie, watched_date=at(2026, 2), rating=rating, **extra
@@ -157,7 +196,7 @@ class AgainstOthersTests(TestCase):
         self.grade(self.user, self.loved, 5)
         for other in self.others:
             self.grade(other, self.loved, 2)
-        result = against_others(self.user, read_year(self.user, 2026))
+        result = self.compared()
         self.assertEqual(result["kinder"][0]["others"], 2)
         self.assertEqual(result["harsher"], [])
 
@@ -166,7 +205,7 @@ class AgainstOthersTests(TestCase):
         Watched.objects.create(
             user=self.others[0], movie=self.loved, watched_date=at(2026, 2), rating=5
         )
-        (row,) = against_others(self.user, read_year(self.user, 2026))["rows"]
+        (row,) = self.compared()["rows"]
         self.assertAlmostEqual(row["others"], (5 + 2.5 * 4) / 5)
 
     def test_a_grade_kept_private_by_somebody_else_is_not_counted(self):
@@ -174,7 +213,7 @@ class AgainstOthersTests(TestCase):
             user=self.user, movie=self.unknown, watched_date=at(2026, 2), rating=4
         )
         self.grade(self.others[0], self.unknown, 1, visibility=Visibility.DIRECT)
-        self.assertEqual(against_others(self.user, read_year(self.user, 2026))["rows"], [])
+        self.assertEqual(self.compared()["rows"], [])
 
 
 class ChartGeometryTests(SimpleTestCase):
@@ -199,6 +238,17 @@ class ChartGeometryTests(SimpleTestCase):
         tall, short = year_charts.columns([(1990, 4), (2000, 1)])
         self.assertTrue(tall["top"])
         self.assertEqual((tall["height"], short["height"]), (100, 25))
+
+    def test_the_wall_draws_a_few_films_large_and_a_long_year_small(self):
+        self.assertEqual(
+            [wall_size(n) for n in (5, 30, 90, 300)],
+            ["is-large", "is-medium", "is-small", "is-tiny"],
+        )
+
+    def test_the_year_being_read_is_always_among_those_offered(self):
+        years = list(range(2026, 2017, -1))
+        self.assertEqual(offered_years(years, 2026), [2021, 2022, 2023, 2024, 2025, 2026])
+        self.assertEqual(offered_years(years, 2019), [2019, 2022, 2023, 2024, 2025, 2026])
 
     def test_runs_of_days_and_the_favourite_weekday(self):
         days = [datetime.date(2026, 8, d) for d in (1, 2, 3, 8, 15)]

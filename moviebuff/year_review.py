@@ -17,14 +17,17 @@ import datetime
 from collections import Counter
 from dataclasses import dataclass, field
 
+from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
-from moviebuff.shelves import decade_of
+from moviebuff.shelves import MOVIE, SERIES, decade_of
 from moviebuff.viewing_dates import OLDEST_FIRST, Precision
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from people.models import Credit
 from tv.models import TvProgress, TvWatch
+from tv.selectors import member_ratings
 
 # Sixteen waking hours: more of one series on one day is an import, not an evening.
 EVENING_MINUTES = 16 * 60
@@ -184,6 +187,18 @@ def days_watched(read: Year) -> Counter:
     )
 
 
+def titles_by_day(read: Year) -> dict[datetime.date, list[tuple[str, int]]]:
+    """What was seen on each day dated to the day: each title once, with how many.
+
+    A film is seen once a day; a series counts the episodes of it seen that day.
+    """
+    days: dict[datetime.date, Counter] = {}
+    for title, viewing in (*read.films, *read.episodes):
+        if viewing.day is not None:
+            days.setdefault(viewing.day, Counter())[title.display_title] += 1
+    return {day: sorted(counted.items()) for day, counted in days.items()}
+
+
 def longest_run(days) -> tuple[int, datetime.date | None]:
     """The most days in a row with something seen, and the first of them."""
     best, best_start, run, run_start, previous = 0, None, 0, None, None
@@ -233,28 +248,57 @@ def decades(read: Year) -> tuple[list[tuple[int, int]], object, object]:
     return sorted(counted.items()), by_release[0], by_release[-1]
 
 
-def best_rated(read: Year, keep: int = 5) -> list:
-    """The year's films with the highest grades, a tie read by title."""
-    graded = [(movie, viewing) for movie, viewing in read.films if viewing.rating is not None]
-    graded.sort(key=lambda pair: (-pair[1].rating, pair[0].display_title.casefold()))
-    return graded[:keep]
+def graded(user, read: Year, visible: tuple[str, ...] | None = None) -> list[dict]:
+    """The year's films and series the member graded, each with its grade.
+
+    A film's grade is the last one given that year; a series' is the grade its
+    page shows for the member, folded up from seasons and episodes.
+    """
+    rows = [
+        _graded(movie, MOVIE, viewing.rating)
+        for movie, viewing in read.films
+        if viewing.rating is not None
+    ]
+    shows = {show.pk: show for show, _ in read.episodes}
+    for pk, grade in member_ratings(user, list(shows), visible).items():
+        rows.append(_graded(shows[pk], SERIES, grade))
+    return rows
+
+
+def _graded(title, kind: str, grade: float) -> dict:
+    href = reverse("movie_details", args=[title.pk]) if kind == MOVIE else title.get_absolute_url()
+    return {"title": title, "kind": kind, "href": href, "mine": grade}
+
+
+def best_rated(rows: list[dict], keep: int = 5) -> list[dict]:
+    """The highest graded films and series, a tie read by title."""
+    return sorted(rows, key=lambda row: (-row["mine"], row["title"].display_title.casefold()))[
+        :keep
+    ]
 
 
 def most_seen_people(read: Year) -> tuple[list, list]:
-    """The directors and the leading actors of the year's films, most seen first.
+    """Who made and who led the year's films and series, most seen first.
 
-    Leading means among a film's first ten billed: further down the list a name
-    is a face in a crowd, and counting it would crown whoever works the most.
+    The first list is a film's directors and a series' creators, the people a
+    reader thinks of as having made it. Leading means among the first ten
+    billed: further down a name is a face in a crowd. A series counts once,
+    however many of its episodes were seen.
     """
     movie_ids = [movie.pk for movie, _ in read.films]
-    credits = Credit.objects.filter(movie_id__in=movie_ids).select_related("person")
-    directors, actors = Counter(), Counter()
+    show_ids = {show.pk for show, _ in read.episodes}
+    credits = Credit.objects.filter(
+        Q(movie_id__in=movie_ids) | Q(show_id__in=show_ids)
+    ).select_related("person")
+    made, led = Counter(), Counter()
     people = {}
-    for credit in credits.filter(job="Director"):
-        directors[credit.person_id] += 1
+    for credit in credits.filter(
+        Q(movie__isnull=False, job="Director") | Q(show__isnull=False, role=Credit.Role.CREATOR)
+    ):
+        made[credit.person_id] += 1
         people[credit.person_id] = credit.person
     for credit in credits.filter(role=Credit.Role.CAST, order__lt=10):
-        actors[credit.person_id] += 1
+        led[credit.person_id] += 1
         people[credit.person_id] = credit.person
 
     def ranked(counted):
@@ -263,7 +307,7 @@ def most_seen_people(read: Year) -> tuple[list, list]:
             key=lambda pair: (-pair[1], pair[0].name.casefold()),
         )
 
-    return ranked(directors), ranked(actors)
+    return ranked(made), ranked(led)
 
 
 @dataclass
