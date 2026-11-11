@@ -25,12 +25,17 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from html import unescape
 from typing import NamedTuple
 
 from django.core.exceptions import SuspiciousOperation
 from django.utils.html import strip_tags
+from django.utils.text import Truncator
 
 from fedi.utils_remote import markup_within_reach
+
+# How much of a warning is kept. It is a line above folded words, not a post.
+WARNING_CHARS = 200
 
 # The catalogue types a peer reads out of ``tag``. Exactly one may appear on a
 # note: at two, NeoDB cannot tell which work the note is about and drops the
@@ -425,6 +430,20 @@ def markup_stripped(markup: str) -> str:
         return strip_tags(markup_within_reach(markup))
     except (SuspiciousOperation, ValueError):
         return ""
+
+
+def content_warning(obj) -> str:
+    """Return the warning a note's author put over its words, as plain text.
+
+    The ``summary`` Mastodon and its kin show in place of the words until the
+    reader asks for them. Remote data: whatever markup it carries is dropped,
+    and a warning that is not a string is none at all.
+    """
+    summary = obj.get("summary") if isinstance(obj, dict) else None
+    if not isinstance(summary, str):
+        return ""
+    text = " ".join(unescape(markup_stripped(summary)).split())
+    return Truncator(text).chars(WARNING_CHARS)
 
 
 def _written(piece: dict) -> str:

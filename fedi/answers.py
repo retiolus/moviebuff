@@ -42,9 +42,8 @@ from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
 from .services.domains import is_suspended
 from .services.host_budget import site_at
-from .services.pieces import list_envelope_in, list_name, tags_in
+from .services.pieces import content_warning, list_envelope_in, list_name, tags_in
 from .services.tv import is_tv_note, tv_reference
-from .spoilers import content_warning
 from .utils import PeerUnavailable, address_in, fetch_actor, fetch_ap_object, normalize_ap_id
 from .utils_actor import actor_of
 from .utils_remote import is_local_iri

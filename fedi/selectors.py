@@ -55,7 +55,7 @@ from fedi.models import (
 from fedi.services.accounts import SUSPEND, is_removed, without_removed
 from fedi.services.blocks import kept_apart, unseen_by
 from fedi.services.domains import is_suspended
-from fedi.spoilers import content_warning
+from fedi.services.pieces import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import address_spellings, is_local_iri, peer_link, remote_profile_url

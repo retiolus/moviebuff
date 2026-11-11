@@ -1,9 +1,7 @@
 """Fold what a card says about an episode the reader has not reached yet.
 
-Also what its author folded themselves: a content warning is the ``summary``
-of a note, the line Mastodon and its kin show in place of the words until the
-reader asks for them. It was dropped on the way in and the words drawn in the
-clear, which undid the one thing its author asked of every reader.
+A card is also folded under what its author put over it themselves, read by
+:func:`fedi.services.pieces.content_warning`; the templates fold either one.
 
 The card still says who posted, about which series, which episode and with
 what grade — enough to know the post is there and to come back to it. What is
@@ -20,14 +18,10 @@ description: see :func:`folded_marks`.
 
 from __future__ import annotations
 
-from html import unescape
-
 from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import SafeString
-from django.utils.text import Truncator
 from django.utils.translation import gettext as _
 
-from fedi.services.pieces import markup_stripped
 from fedi.utils import costing_only_the_note
 from tv.spoilers import positions
 
@@ -38,9 +32,6 @@ from .services.tv import (
     tv_spoiler_label,
     watched_spans_of,
 )
-
-# How much of a warning is drawn. It is a line above folded words, not a post.
-WARNING_CHARS = 200
 
 # NeoDB's marks around words that give something away, in a note and in a
 # collection's description: its authors use them to hide an ending.
@@ -70,19 +61,6 @@ def folded_marks(text: str) -> SafeString:
             )
         )
     return format_html_join("", "{}", ((piece,) for piece in pieces))
-
-
-def content_warning(obj) -> str:
-    """Return the warning a note's author put over its words, as plain text.
-
-    Remote data: whatever markup it carries is dropped, and a warning that is
-    not a string is none at all.
-    """
-    summary = obj.get("summary") if isinstance(obj, dict) else None
-    if not isinstance(summary, str):
-        return ""
-    text = " ".join(unescape(markup_stripped(summary)).split())
-    return Truncator(text).chars(WARNING_CHARS)
 
 
 def _furthest(spans) -> tuple[int, int]:

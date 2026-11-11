@@ -52,6 +52,7 @@ from fedi.models import (
 from fedi.services.host_budget import site_of
 from fedi.services.pieces import (
     SHELF_ITEM_TYPE,
+    content_warning,
     list_envelope_in,
     list_name,
     markup_stripped,
@@ -215,10 +216,6 @@ def _read(remote_actor: FediRemoteActor, payload: dict) -> dict:
     now = timezone.now()
     published, updated = min(published, now), min(updated, now)
     entries = envelope.get("orderedItems")
-    # Imported here: the spoiler guard reads the catalogue, which reaches the
-    # domain blocks, and those schedule this module's reads.
-    from fedi.spoilers import content_warning
-
     return {
         "note_id": normalize_ap_id(note_id),
         "list_id": normalize_ap_id(list_id),

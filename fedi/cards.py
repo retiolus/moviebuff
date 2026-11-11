@@ -42,7 +42,7 @@ from .services.movies import (
     review_of,
     watched_date_of,
 )
-from .services.pieces import list_envelope_in, mark_in, tag_image, tags_in
+from .services.pieces import content_warning, list_envelope_in, mark_in, tag_image, tags_in
 from .services.tv import (
     SPELLED_OUT_SPANS,
     WIRE_COMPLETE,
@@ -61,7 +61,6 @@ from .services.tv import (
     watch_state_of,
     watched_spans_of,
 )
-from .spoilers import content_warning
 from .utils import costing_only_the_note, normalize_ap_id, peer_moment, sanitize_remote_html
 from .utils_remote import is_local_iri, localize_movie_links, peer_link, remote_profile_url
 
