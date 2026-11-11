@@ -63,6 +63,8 @@ PRECACHED_STATIC = (
     "js/infinite_scroll.js",
     "img/pwa/icon.svg",
     "img/pwa/icon-192.png",
+    "img/mark-on-light.svg",
+    "img/mark-on-dark.svg",
     "vendor/bootstrap/bootstrap.min.css",
     "vendor/bootstrap/bootstrap.bundle.min.js",
     "vendor/bootstrap-icons/bootstrap-icons.css",

@@ -1177,7 +1177,11 @@ details.spoiler > summary:focus-visible {
     letter-spacing: var(--mb-heading-tracking);
 }
 
-.app-navbar .navbar-brand > .bi { color: var(--mb-accent); }
+/* The mark has no background of its own, so each theme gets the one drawn for
+   its bar: amber reads on the dark one, night on the light one. */
+.app-navbar-mark-dark,
+[data-bs-theme=dark] .app-navbar-mark-light { display: none; }
+[data-bs-theme=dark] .app-navbar-mark-dark { display: block; }
 
 .app-footer {
     border-top: 1px solid var(--mb-border-faint);
