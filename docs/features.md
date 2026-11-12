@@ -29,7 +29,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Add a year ("dune 2021") to narrow it; each result says whether you have watched it or mean to.
 - **Find people** too: actors, directors, writers, in a filter of their own.
 - Keep results to films, series or people.
-- Type `@name` to find accounts here or on other servers, `#word` to open a hashtag.
+- Type `@name` to find accounts here or on other servers, by handle or name — the exact handle first, and a full `@name@server` asked of its server when it is new here; `#word` opens a hashtag.
 - Paste a link to a post, an account or a title, and it opens here.
 - Without an account, the search finds what this server already holds: its titles, the people credited on them and the accounts it knows.
 

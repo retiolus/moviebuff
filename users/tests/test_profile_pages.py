@@ -5,8 +5,10 @@ from unittest.mock import Mock, patch
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.http import Http404
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -386,6 +388,79 @@ class ProfileSearchTests(TestCase):
         self.assertNotContains(resp, "No answer from")
 
     @patch("users.views.discover_actor")
+    def test_a_full_handle_is_asked_for_even_beside_a_namesake(self, mock_discover):
+        # Knowing alicette over there says nothing about whether alice is there.
+        FediRemoteActor.objects.create(
+            id="https://remote.example/actors/alicette", username="alicette", host="remote.example"
+        )
+        FediFollowing.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actors/alicette",
+            state=FediFollowing.ACCEPTED,
+        )
+        actor_id = "https://remote.example/actors/alice"
+        mock_discover.return_value = (actor_id, {"id": actor_id}, "Alice", "")
+
+        resp = self.client.get(reverse("search"), {"q": "@alice@remote.example"})
+
+        handles = [found["handle"] for found in resp.context["results"]]
+        self.assertEqual(handles, ["@alice@remote.example", "@alicette@remote.example"])
+        mock_discover.assert_called_once_with("alice", "remote.example")
+
+    @patch("users.views.discover_actor")
+    def test_an_account_already_known_is_not_asked_for_again(self, mock_discover):
+        FediRemoteActor.objects.create(
+            id="https://remote.example/actors/alice", username="alice", host="remote.example"
+        )
+
+        resp = self.client.get(reverse("search"), {"q": "@Alice@remote.example"})
+
+        self.assertEqual(
+            [found["handle"] for found in resp.context["results"]], ["@alice@remote.example"]
+        )
+        mock_discover.assert_not_called()
+
+    def test_a_member_is_listed_with_the_follows_their_page_counts(self):
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actors/alice",
+            inbox="https://remote.example/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        FediFollower.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id="https://remote.example/actors/bob",
+            inbox="https://remote.example/inbox",
+            state=FediFollower.PENDING,
+        )
+
+        for n in (1, 2):
+            FediFollowing.objects.create(
+                actor=self.user.fediactor,
+                remote_actor_id=f"https://remote.example/actors/f{n}",
+                state=FediFollowing.ACCEPTED,
+            )
+
+        resp = self.client.get(reverse("search"), {"q": "@carol"})
+
+        self.assertContains(resp, "1 follower ·")
+        self.assertContains(resp, "2 following")
+
+    def test_listing_members_costs_the_same_however_many_there_are(self):
+        User = get_user_model()
+
+        def queries_for_carols():
+            with CaptureQueriesContext(connection) as captured:
+                self.client.get(reverse("search"), {"q": "@carol"})
+            return len(captured)
+
+        queries_for_carols()  # what the first request alone reads and keeps a while
+        one = queries_for_carols()
+        for n in range(5):
+            User.objects.create_user(username=f"carol{n}", password="pwd")
+        self.assertEqual(queries_for_carols(), one)
+
+    @patch("users.views.discover_actor")
     def test_search_webfinger_discovery(self, mock_discover):
         actor_id = "https://remote.example/actors/erin"
         mock_discover.return_value = (
@@ -489,6 +564,9 @@ class ProfileSearchTests(TestCase):
         # What used to be printed was how many rows here name that account —
         # one, most often. An account with two thousand followers on its own
         # server was announced as having one, which reads as a dead account.
+        FediRemoteActor.objects.create(
+            id="https://remote.example/actors/alice", username="alice", host="remote.example"
+        )
         FediFollower.objects.create(
             actor=self.user.fediactor,
             remote_actor_id="https://remote.example/actors/alice",
@@ -762,6 +840,9 @@ class SearchDiscoveryTests(TestCase):
     @patch("users.views.discover_actor", side_effect=_found_on_its_server)
     def test_an_account_somebody_here_follows_is_found_by_a_visitor(self, discover):
         alice = get_user_model().objects.create_user("alice", password="x")
+        FediRemoteActor.objects.create(
+            id="https://known.example/users/bob", username="bob", host="known.example"
+        )
         FediFollowing.objects.create(
             actor=alice.fediactor,
             remote_actor_id="https://known.example/users/bob",

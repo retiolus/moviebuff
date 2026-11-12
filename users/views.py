@@ -28,8 +28,6 @@ from fedi.cards import LIST, build_card, local_author
 from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
-    FediFollower,
-    FediFollowing,
     FediRemoteActor,
     FediReply,
 )
@@ -86,6 +84,7 @@ from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
 from .forms import DefaultVisibilityForm, ProfileForm
 from .models import HIDDEN_RESTRICTIONS, Appearance, UserProfile, get_or_create_profile
+from .selectors import accounts_named
 from .views_two_factor import security_panel
 
 
@@ -101,247 +100,85 @@ def home(request):
     return render(request, "users/home.html", {"dev_server_notice": settings.DEV_SERVER_NOTICE})
 
 
-def _parse_actor_handle(iri: str, username: str | None = None) -> tuple[str, str]:
-    """Return ``(username, host)`` extracted from an actor IRI."""
-    url = urlparse(iri)
-    host = url.hostname or ""
-    if not username:
-        path = url.path.strip("/")
-        if path.startswith("@"):  # e.g. /@alice, and /@alice@host on Takahē
-            username = path[1:].split("/", 1)[0]
-        elif "/" in path:
-            username = path.split("/")[-1]
-        else:
-            username = path
-        if "users" in path:
-            username = path.split("users/")[-1].split("/", 1)[0]
-    return _bare(username), host
-
-
-def _bare(username: str | None) -> str:
-    """A name with no host on the end of it.
-
-    Some servers — Takahē, and so every NeoDB instance — write an actor's
-    address as ``/@alice@their.host/``, the whole handle in one path segment.
-    Read as a name, that gives ``alice@their.host``, and a link built from it
-    asks this server for ``/remote/their.host/alice@their.host``, which is
-    nobody. No fediverse name may hold an ``@``, so anything from the first one
-    onwards belongs to the host and not to the person.
-    """
-    return (username or "").split("@", 1)[0]
+# How many accounts the @ search lists. An exact handle comes first, so a
+# longer list would only hold more people whose names merely contain the words.
+ACCOUNTS_SHOWN = 30
 
 
 def search_profiles(request, query=None):
-    """Find accounts, here and on other servers, by handle.
+    """Find accounts, here and on other servers, by handle or name.
 
     Reached only through :func:`moviebuff.search.search`, which decides that a
     query beginning with @ is about people rather than the catalogue and hands
-    the words it decided on over with it.
+    the words it decided on over with it. The same accounts as the few named
+    above a title search (:func:`users.selectors.accounts_named`), listed
+    whole.
     """
     if query is None:
         query = (request.GET.get("q") or "").strip()
     if not query.startswith("@"):
         return redirect("search")
 
-    handle = query[1:].strip()
-    if "@" in handle:
-        username, host = handle.split("@", 1)
-    else:
-        username, host = handle, None
+    username, _, host = query[1:].strip().partition("@")
+    host = host.lower()
+    results = accounts_named(username, host=host, limit=ACCOUNTS_SHOWN, counted=True)
 
-    act_domain = settings.ACTIVITYPUB_DOMAIN
-    local_domain = (
-        urlparse(act_domain).hostname
-        or act_domain
-        or urlparse(settings.DOMAIN_NAME).hostname
-        or request.get_host().split(":")[0]
-    )
-
-    results = []
-
-    # --- Local profiles ----------------------------------------------------
-    if host is None or host.lower() == (local_domain or "").lower():
-        qs = User.objects.exclude(userprofile__restriction__in=HIDDEN_RESTRICTIONS)
-        if username:
-            qs = qs.filter(username__icontains=username)
-        for user in qs:
-            actor = getattr(user, "fediactor", None)
-            followers = following = 0
-            if actor:
-                followers = FediFollower.objects.filter(
-                    actor=actor, state=FediFollower.ACCEPTED
-                ).count()
-                following = FediFollowing.objects.filter(
-                    actor=actor, state=FediFollowing.ACCEPTED
-                ).count()
-            profile = get_or_create_profile(user)
-            results.append(
-                {
-                    "username": user.username,
-                    "display_name": profile.name,
-                    # Whatever the member set, and nothing when they set
-                    # nothing: the row falls back to the same drawn placeholder
-                    # their own page uses. It used to fall back to Gravatar,
-                    # keyed on a hash of their address — which handed that hash
-                    # to a third party for every stranger who searched, on
-                    # behalf of members who had never asked for a picture.
-                    "avatar_url": profile.avatar_url or "",
-                    "description": "",
-                    "followers": followers,
-                    "following": following,
-                    "url": reverse("user_profile_legacy", args=[user.username]),
-                    "handle": f"@{user.username}@{local_domain}",
-                    "is_local": True,
-                }
-            )
-
-    # --- Remote profiles ---------------------------------------------------
-    if host is None or host.lower() != (local_domain or "").lower():
-        remote = {}
-
-        ff_qs = FediFollower.objects.all()
-        if username:
-            ff_qs = ff_qs.filter(remote_actor_id__icontains=username)
-        if host:
-            ff_qs = ff_qs.filter(remote_actor_id__icontains=host)
-        for fol in ff_qs:
-            uname, hst = _parse_actor_handle(fol.remote_actor_id)
-            if hst.lower() == (local_domain or "").lower():
-                continue
-            remote[fol.remote_actor_id] = {
-                "username": uname,
-                "host": hst,
-                "display_name": fol.display_name or uname,
-                "avatar_url": fol.avatar_url,
-                "profile_url": fol.remote_actor_id,
-            }
-
-        fo_qs = FediFollowing.objects.all()
-        if username:
-            fo_qs = fo_qs.filter(remote_actor_id__icontains=username)
-        if host:
-            fo_qs = fo_qs.filter(remote_actor_id__icontains=host)
-        for fo in fo_qs:
-            if fo.remote_actor_id not in remote:
-                uname, hst = _parse_actor_handle(fo.remote_actor_id)
-                if hst.lower() == (local_domain or "").lower():
-                    continue
-                remote[fo.remote_actor_id] = {
-                    "username": uname,
-                    "host": hst,
-                    "display_name": uname,
-                    "avatar_url": "",
-                    "profile_url": fo.remote_actor_id,
-                }
-
-        rp_qs = FediReply.objects.all()
-        if username:
-            rp_qs = rp_qs.filter(author_username__icontains=username)
-        if host:
-            rp_qs = rp_qs.filter(author_actor_id__icontains=host)
-        for r in rp_qs.values(
-            "author_actor_id",
-            "author_username",
-            "author_display_name",
-            "author_avatar_url",
-            "author_profile_url",
-        ):
-            act_id = r["author_actor_id"]
-            uname, hst = _parse_actor_handle(act_id, r["author_username"])
-            if hst.lower() == (local_domain or "").lower():
-                continue
-            data = remote.setdefault(
-                act_id,
-                {
-                    "username": uname,
-                    "host": hst,
-                    "display_name": r["author_display_name"] or uname,
-                    "avatar_url": r["author_avatar_url"],
-                    "profile_url": r["author_profile_url"] or act_id,
-                },
-            )
-            if not data.get("avatar_url"):
-                data["avatar_url"] = r["author_avatar_url"]
-            if data["display_name"] == data["username"]:
-                data["display_name"] = r["author_display_name"] or data["display_name"]
-            if not data.get("profile_url"):
-                data["profile_url"] = r["author_profile_url"] or act_id
-
-        for actor_id, data in remote.items():
-            if is_suspended(actor_id):
-                continue
-            if username and username.lower() not in data["username"].lower():
-                continue
-            if host and host.lower() != data["host"].lower():
-                continue
-            if data["host"].lower() == (local_domain or "").lower():
-                continue
-            local_url = remote_profile_url(data["host"], data["username"])
-            results.append(
-                {
-                    "username": data["username"],
-                    "display_name": data["display_name"],
-                    "avatar_url": peer_link(data["avatar_url"]),
-                    "description": data["display_name"],
-                    # No count, because this server has no way to know one. What
-                    # stood here was how many rows here name that account, and
-                    # an account with two thousand followers on its own server
-                    # was announced as having one — which reads as a dead
-                    # account rather than as an answer we do not have. The
-                    # figure their server publishes is a walk to fetch, and a
-                    # page of results would be a walk per row.
-                    "url": local_url,
-                    "handle": f"@{data['username']}@{data['host']}",
-                    "is_local": False,
-                }
-            )
-
-    # Discover remote actor via WebFinger when no local data exist
+    # A full handle names one account, which its server can be asked about when
+    # this one has not met it — even when others there share part of its name.
     unreachable = ""
-    if not results and username and host:
+    wanted = f"@{username}@{host}".lower()
+    here = (urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or "").lower()
+    known = any(found["handle"].lower() == wanted for found in results)
+    if username and host and host != here and not known:
         if not may_reach_out(request):
             return redirect(log_in_first(request.get_full_path()))
-        try:
-            actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
-        except ServerUnreachable:
-            # The account may well be there; the server that would say so is
-            # not answering. Reporting that nobody was found would be this
-            # server putting words in another one's mouth.
-            unreachable = host
-            actor_id = None
-        except Http404:
-            actor_id = None
-        # Found, but out of reach here: not kept, and not offered.
-        if actor_id and is_suspended(actor_id):
-            actor_id = None
-        if actor_id:
-            discovered_host = urlparse(actor_id).hostname or host
-            FediRemoteActor.objects.update_or_create(
-                id=actor_id,
-                defaults={
-                    "username": username,
-                    "display_name": display_name or username,
-                    "avatar_url": avatar_url,
-                    "host": discovered_host,
-                },
-            )
-            results.append(
-                {
-                    "username": username,
-                    "display_name": display_name or username,
-                    "avatar_url": avatar_url,
-                    "description": display_name or "",
-                    "url": remote_profile_url(discovered_host, username),
-                    "handle": f"@{username}@{discovered_host}",
-                    "is_local": False,
-                }
-            )
+        discovered, unreachable = _discovered(username, host)
+        if discovered:
+            others = [found for found in results if found["url"] != discovered["url"]]
+            results = [discovered, *others]
 
     return render(
         request,
         "users/profile_search_results.html",
         {"results": results, "query": query, "unreachable": unreachable},
     )
+
+
+def _discovered(username, host) -> tuple[dict | None, str]:
+    """Ask ``host`` for ``username`` by WebFinger: the account found, or the server that was silent.
+
+    An account found is kept, so that the next search finds it here, unless it
+    is out of reach on this server, in which case it is neither kept nor
+    offered.
+    """
+    try:
+        actor_id, _, display_name, avatar_url = discover_actor(username, host)
+    except ServerUnreachable:
+        # The account may well be there; the server that would say so is not
+        # answering. Reporting that nobody was found would be this server
+        # putting words in another one's mouth.
+        return None, host
+    except Http404:
+        return None, ""
+    if not actor_id or is_suspended(actor_id):
+        return None, ""
+    discovered_host = urlparse(actor_id).hostname or host
+    FediRemoteActor.objects.update_or_create(
+        id=actor_id,
+        defaults={
+            "username": username,
+            "display_name": display_name or username,
+            "avatar_url": avatar_url,
+            "host": discovered_host,
+        },
+    )
+    return {
+        "name": display_name or username,
+        "handle": f"@{username}@{discovered_host}",
+        "url": remote_profile_url(discovered_host, username),
+        "avatar_url": peer_link(avatar_url),
+        "is_local": False,
+    }, ""
 
 
 @login_required

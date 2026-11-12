@@ -34,6 +34,11 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- A search beginning with `@` finds the accounts the same words find without
+  it, by name as well as by handle and among every account the server knows,
+  listed whole with the exact handle first. A full handle such as
+  `@alice@example.social` is asked of its server whenever that very account is
+  not known yet, even when a namesake there is.
 - A film TMDB has no budget, runtime or IMDb number for is no longer
   read from TMDB again at every visit, nor a season at every visit when TMDB
   lists no episodes for it: once a day for a film, once an hour for a season.
