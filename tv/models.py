@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -24,6 +24,7 @@ from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, known_visibility, visibili
 from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
+from moviebuff.catalogues import provider_pattern
 
 # Aliased: this module already has a ``SOURCE_CHOICES``, for where a *viewing*
 # came from. Where the pairing of an *id* came from is a different question with
@@ -56,33 +57,43 @@ ORDERING_SCHEME_CHOICES = [
 # are the canonical anchors: they live on the rows themselves (TvShow.tmdb_id,
 # TvEpisode.tmdb_episode_id), and identity stays single-homed only if they never
 # also appear on :class:`TvExternalId`. They are kept as constants — the resolver
-# routes them to the row anchors — but they are NOT in PROVIDER_CHOICES, and a DB
+# routes them to the row anchors — but they are NOT in NAMED_PROVIDERS, and a DB
 # constraint forbids them on the secondary table. Every other id is a secondary
-# one held there, serving dedup and the external scrobble seam at once.
+# one held there, serving dedup and the external scrobble seam at once. Beside
+# the named ones it holds every other identifier Wikidata gives a series, under
+# the number of the property stating it, as :mod:`movies.models` explains.
 PROVIDER_TMDB = "tmdb"
 PROVIDER_TMDB_EPISODE = "tmdb_episode"
 PROVIDER_IMDB = "imdb"
+PROVIDER_WIKIDATA = "wikidata"
 PROVIDER_TVDB = "tvdb"
 PROVIDER_TVDB_EPISODE = "tvdb_episode"
 PROVIDER_TVMAZE = "tvmaze"
 PROVIDER_TRAKT = "trakt"
+PROVIDER_ALLOCINE = "allocine"
+PROVIDER_ROTTEN_TOMATOES = "rottentomatoes"
+PROVIDER_METACRITIC = "metacritic"
 PROVIDER_MAL = "mal"
 PROVIDER_ANIDB = "anidb"
 PROVIDER_ANILIST = "anilist"
 PROVIDER_KITSU = "kitsu"
 # The canonical anchors are deliberately excluded (see above).
 CANONICAL_PROVIDERS = (PROVIDER_TMDB, PROVIDER_TMDB_EPISODE)
-PROVIDER_CHOICES = [
-    (PROVIDER_IMDB, "IMDb"),
-    (PROVIDER_TVDB, "TheTVDB"),
-    (PROVIDER_TVDB_EPISODE, "TheTVDB episode"),
-    (PROVIDER_TVMAZE, "TVmaze"),
-    (PROVIDER_TRAKT, "Trakt"),
-    (PROVIDER_MAL, "MyAnimeList"),
-    (PROVIDER_ANIDB, "AniDB"),
-    (PROVIDER_ANILIST, "AniList"),
-    (PROVIDER_KITSU, "Kitsu"),
-]
+NAMED_PROVIDERS = (
+    PROVIDER_IMDB,
+    PROVIDER_WIKIDATA,
+    PROVIDER_TVDB,
+    PROVIDER_TVDB_EPISODE,
+    PROVIDER_TVMAZE,
+    PROVIDER_TRAKT,
+    PROVIDER_ALLOCINE,
+    PROVIDER_ROTTEN_TOMATOES,
+    PROVIDER_METACRITIC,
+    PROVIDER_MAL,
+    PROVIDER_ANIDB,
+    PROVIDER_ANILIST,
+    PROVIDER_KITSU,
+)
 
 # Where a viewing came from lives in :mod:`moviebuff.viewings`, shared with the
 # movie side: a viewing read out of one exported file is the same kind of fact
@@ -185,6 +196,10 @@ class TvShow(models.Model):
     # It has to be a column of its own: ``updated_at`` is ``auto_now`` and any
     # save at all resets it, which would make every write look like a check.
     calendar_checked_at = models.DateTimeField(null=True, blank=True)
+    # When Wikidata is next to be asked which identifiers this series carries:
+    # empty until it first is, a month on once it has answered, and the moment
+    # an item edited too recently to be kept will have stood long enough.
+    wikidata_due_at = models.DateTimeField(null=True, blank=True)
     # The unified anime profile: a flag, not a separate type. NeoDB folds anime
     # into a TV season, so a separate type would federate as one for no gain.
     is_anime = models.BooleanField(default=False)
@@ -402,7 +417,10 @@ class TvExternalId(SubjectMixin, models.Model):
         on_delete=models.CASCADE,
         related_name="external_ids",
     )
-    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    provider = models.CharField(
+        max_length=20,
+        validators=[RegexValidator(provider_pattern(NAMED_PROVIDERS))],
+    )
     value = models.CharField(max_length=255)
     # Who paired the id with this subject, which is what settles a disagreement —
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer

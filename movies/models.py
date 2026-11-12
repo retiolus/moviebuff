@@ -1,7 +1,7 @@
 from urllib.parse import urlparse
 
 from django.contrib.auth.models import User
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
 
@@ -14,6 +14,7 @@ from fedi.models import FediActivity
 from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
+from moviebuff.catalogues import provider_pattern
 from moviebuff.facts import language_name
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
@@ -25,25 +26,46 @@ from .utils import tmdb_poster_url
 # canonical anchors: they live on the row itself (``Movie.tmdb_id``,
 # ``Movie.imdb_id``), and identity stays single-homed only if they never also
 # appear on :class:`MovieExternalId`. They are kept as constants — the resolver
-# routes them to the row anchors — but they are NOT in ``PROVIDER_CHOICES``, and
+# routes them to the row anchors — but they are NOT in ``NAMED_PROVIDERS``, and
 # a constraint forbids them on the secondary table. Every other id is a
 # secondary one held there. The set mirrors :mod:`tv.models` minus the ones only
-# a series has.
+# a series has, plus the ones only a film has.
+#
+# Beside the named ones, the table holds every other identifier Wikidata gives
+# the film, under the number of the property stating it (``P2603``): none of them
+# has an address this server can write, so none travels, but any of them names
+# the film here — see :mod:`moviebuff.wikidata_ids`.
 PROVIDER_TMDB = "tmdb"
 PROVIDER_IMDB = "imdb"
+PROVIDER_WIKIDATA = "wikidata"
+PROVIDER_TVDB = "tvdb"
 PROVIDER_TRAKT = "trakt"
+PROVIDER_LETTERBOXD = "letterboxd"
+PROVIDER_DOUBAN = "douban"
+PROVIDER_BANGUMI = "bangumi"
+PROVIDER_ALLOCINE = "allocine"
+PROVIDER_ROTTEN_TOMATOES = "rottentomatoes"
+PROVIDER_METACRITIC = "metacritic"
 PROVIDER_MAL = "mal"
 PROVIDER_ANIDB = "anidb"
 PROVIDER_ANILIST = "anilist"
 PROVIDER_KITSU = "kitsu"
 CANONICAL_PROVIDERS = (PROVIDER_TMDB, PROVIDER_IMDB)
-PROVIDER_CHOICES = [
-    (PROVIDER_TRAKT, "Trakt"),
-    (PROVIDER_MAL, "MyAnimeList"),
-    (PROVIDER_ANIDB, "AniDB"),
-    (PROVIDER_ANILIST, "AniList"),
-    (PROVIDER_KITSU, "Kitsu"),
-]
+NAMED_PROVIDERS = (
+    PROVIDER_WIKIDATA,
+    PROVIDER_TVDB,
+    PROVIDER_TRAKT,
+    PROVIDER_LETTERBOXD,
+    PROVIDER_DOUBAN,
+    PROVIDER_BANGUMI,
+    PROVIDER_ALLOCINE,
+    PROVIDER_ROTTEN_TOMATOES,
+    PROVIDER_METACRITIC,
+    PROVIDER_MAL,
+    PROVIDER_ANIDB,
+    PROVIDER_ANILIST,
+    PROVIDER_KITSU,
+)
 
 
 class Movie(models.Model):
@@ -85,6 +107,10 @@ class Movie(models.Model):
     # own rather than ``last_updated``, which answers the different question the
     # film's own page asks; one must not silence the other.
     calendar_checked_at = models.DateTimeField(null=True, blank=True)
+    # When Wikidata is next to be asked which identifiers this film carries:
+    # empty until it first is, a month on once it has answered, and the moment
+    # an item edited too recently to be kept will have stood long enough.
+    wikidata_due_at = models.DateTimeField(null=True, blank=True)
     last_updated = models.IntegerField(null=True, blank=True)
     # Title and summary in each language the site speaks, as TMDB translates
     # them: ``{"fr": {"title": …, "overview": …}}``. ``title`` and ``overview``
@@ -236,7 +262,10 @@ class MovieExternalId(models.Model):
     """
 
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="external_ids")
-    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    provider = models.CharField(
+        max_length=20,
+        validators=[RegexValidator(provider_pattern(NAMED_PROVIDERS))],
+    )
     value = models.CharField(max_length=255)
     # Who paired the id with this film, which is what settles a disagreement —
     # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer

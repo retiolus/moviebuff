@@ -73,6 +73,7 @@ nginx -t && systemctl reload nginx
 | `EMAIL_TLS_SERVER_NAME` | the name a mail server on this machine (`EMAIL_HOST=127.0.0.1`) has on its certificate |
 | `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY` | push notifications; `manage.py webpush_keys` makes a pair |
 | `CELERY_PEER_READS_QUEUE` | a separate worker for reads from other servers (see Processes) |
+| `WIKIDATA_CONTACT` | an e-mail address or a page, named to Wikimedia in every request to Wikidata; the server's address otherwise |
 | `CACHE_DIR`, `EXPORT_DIR`, `JELLYFIN_PLUGIN_DIR` | to keep the cache, data exports and the Jellyfin plugin outside the code directory |
 
 Before you start:
@@ -166,6 +167,7 @@ Copy the whole directory: older Jellyfin versions need older builds.
 | `refresh_remote_batch --limit 100` | refresh copies of remote profiles and posts |
 | `sweep_farewells [--dry-run]` | after the worker was down, to send pending account deletions |
 | `warm_calendar [--dry-run]` | catch up release dates (beat does it nightly) |
+| `backfill_wikidata_ids [--limit N] [--dry-run]` | file every identifier Wikidata gives the catalogue at once (beat does 1000 titles of each kind nightly) |
 | `backfill_genres` | once, on a server older than the genre filters |
 | `disable_two_factor <username>` | a member lost their phone and backup codes; check who is asking |
 

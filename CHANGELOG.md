@@ -6,6 +6,24 @@ the people who use one. A release is a `vX.Y.Z` tag on `main`; versions follow
 release may change the schema or the wire format — **Upgrading** says what that
 asks of a server. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## Unreleased
+
+### Added
+
+- Every film and series is looked up on Wikidata by its TMDB number, and every
+  identifier its item carries is kept: Wikidata's own, IMDb, TheTVDB, TVmaze,
+  Letterboxd, AlloCiné, Douban, Bangumi, Rotten Tomatoes, Metacritic, Trakt,
+  MyAnimeList, AniList, AniDB, Kitsu, and the hundred-odd others, so any one of
+  them names the title here. Other servers are sent the ones with an address.
+
+### Upgrading
+
+- Restart beat: it gains a nightly look-up on Wikidata. `manage.py
+  backfill_wikidata_ids` does the whole catalogue at once if you would rather
+  not wait for the nights to get through it.
+- Optionally set `WIKIDATA_CONTACT` to an e-mail address or a page where
+  Wikimedia can reach you; the server's own address is given otherwise.
+
 ## 0.1.1 — 2026-11-12
 
 ### Changed

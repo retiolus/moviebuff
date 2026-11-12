@@ -16,6 +16,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 ## Films and series
 
 - Films, series, seasons and episodes all come from TMDB, side by side in one search, one profile, one set of shelves.
+- **Every identifier Wikidata knows** for a film or a series is kept beside TMDB's — Wikidata's own, IMDb, TheTVDB, TVmaze, Letterboxd, AlloCiné, Douban, Bangumi, Rotten Tomatoes, Metacritic, Trakt, the anime catalogues and every other one its item carries — so a title stays recognisable whichever of them another service or server knows it by. Read in the background, a minute after a title is first opened and every night after that; an item edited in the last 24 hours waits until it has stood a day, and Wikidata's word never overrides TMDB's or the anime correspondence tables'.
 - **Mark a whole series or season** as watched, choosing which seasons in a checklist.
 - Progress ("12 of 40 episodes") is counted from what you ticked off.
 - **An evening is one post** that says which episodes you watched, such as "S01E10–E11".

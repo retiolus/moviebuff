@@ -447,6 +447,10 @@ OTP_TOTP_ISSUER = parsed_domain.hostname
 # Default User-Agent for ActivityPub outbound requests
 # Use a simple, consistent product token by default.
 ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
+# How whoever runs this server is reached, named in the User-Agent every request to
+# Wikidata carries: Wikimedia refuses a client that gives no way to reach its
+# operator. An e-mail address or a page; the server's own address when empty.
+WIKIDATA_CONTACT = env("WIKIDATA_CONTACT", default="")
 # NodeInfo facts that describe this instance rather than the software itself.
 # (The software identity — name, repository, homepage — lives in fedi/views.py:
 # it is the same for every deployment and peers match on it.)
@@ -608,6 +612,13 @@ CELERY_BEAT_SCHEDULE = {
     "forget-old-exports": {
         "task": "users.tasks.forget_old_exports",
         "schedule": crontab(hour=5, minute=47),
+    },
+    # Nightly: Wikidata is asked about the titles never asked about, those a month
+    # past their last answer, and those edited too recently to be kept last time.
+    "look-up-wikidata-ids": {
+        "task": "moviebuff.tasks.sweep_wikidata_ids",
+        "schedule": crontab(hour=3, minute=19),
+        "kwargs": {"limit": 1000},
     },
     "warm-calendar": {
         "task": "moviebuff.tasks.warm_calendar",

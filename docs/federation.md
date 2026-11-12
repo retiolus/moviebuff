@@ -108,7 +108,8 @@ object:
 
 - `type` is `show`, `season` or `episode`; `tmdb_id` is always the **series'**; an episode adds
   `episode_number`. `ids` (string values) appears only when the series has ids beyond TMDB: `imdb`,
-  `tvdb`, `tvmaze`, `trakt`, `mal`, `anidb`, `anilist`, `kitsu`.
+  `wikidata`, `tvdb`, `tvmaze`, `trakt`, `allocine`, `rottentomatoes`, `metacritic`, `mal`, `anidb`,
+  `anilist`, `kitsu`.
 - `watched` lists the episodes covered by one sitting, as runs within a season, at most 60 runs
   (omitted beyond that). Never present on an episode's own note.
 - `stands` appears on an episode's note only: the `Status` word of its season or series.
@@ -126,8 +127,30 @@ servers agree on a title through these fields, cheapest first:
 | TV note | `tv.tmdb_id` (series), `tv.season_number`, `tv.episode_number`, `tv.ids` | see above |
 | Note | `href` of the catalogue item in `tag` (dereferenceable) | `/movies/details/123/` |
 | Title document | `tmdb_id`, `imdb` | `1398`, `"tt0079944"` |
-| Title document | `external_resources[].url`: TMDB, IMDb, Trakt, TVDB, TVmaze, MyAnimeList, AniDB, AniList, Kitsu, and every peer address already paired with the title | `https://www.themoviedb.org/movie/1398` |
-| Season/episode document | Its own TMDB season/episode URL first, then the series' URLs (no IMDb URL on an episode). `partOf`, plus `seasonNumber`/`season_number` and `episodeNumber`/`episode_number` in both spellings. | |
+| Title document | `external_resources[].url`: every catalogue below the title is known at, and every peer address already paired with the title | `https://www.themoviedb.org/movie/1398` |
+| Season/episode document | Its own TMDB season/episode URL first, then the series' URLs (no Wikidata URL on either, no IMDb URL on an episode). `partOf`, plus `seasonNumber`/`season_number` and `episodeNumber`/`episode_number` in both spellings. | |
+
+The catalogue addresses written into `external_resources`, and read back out of a peer's:
+
+| Catalogue | Film | Series |
+| --- | --- | --- |
+| TMDB | `https://www.themoviedb.org/movie/<id>` | `https://www.themoviedb.org/tv/<id>` |
+| IMDb | `https://www.imdb.com/title/<tt…>/` | same |
+| Wikidata | `https://www.wikidata.org/wiki/<Q…>` (`/entity/<Q…>` read too) | same |
+| TheTVDB | `https://thetvdb.com/dereferrer/movie/<id>` | `https://thetvdb.com/dereferrer/series/<id>` |
+| TVmaze | — | `https://www.tvmaze.com/shows/<id>` |
+| Trakt | `https://trakt.tv/movies/<slug>` | `https://trakt.tv/shows/<slug>` |
+| Letterboxd | `https://letterboxd.com/film/<slug>/` | — |
+| Douban | `https://movie.douban.com/subject/<id>/` | — |
+| Bangumi | `https://bgm.tv/subject/<id>` (`bangumi.tv` read too) | — |
+| AlloCiné | `https://www.allocine.fr/film/fichefilm_gen_cfilm=<id>.html` | `https://www.allocine.fr/series/ficheserie_gen_cserie=<id>.html` |
+| Rotten Tomatoes | `https://www.rottentomatoes.com/m/<slug>` | `https://www.rottentomatoes.com/tv/<slug>` |
+| Metacritic | `https://www.metacritic.com/movie/<slug>` | `https://www.metacritic.com/tv/<slug>` |
+| MyAnimeList, AniDB, AniList, Kitsu | `https://myanimelist.net/anime/<id>`, `https://anidb.net/anime/<id>`, `https://anilist.co/anime/<id>`, `https://kitsu.io/anime/<id>` | same |
+
+Douban and Bangumi number a series by season, so a series carries neither. The other identifiers
+read from Wikidata (some hundred on a well-known film) are kept to recognise a title by and are never
+published.
 
 ```json
 { "id": "https://mb.example/movies/details/123/", "type": "Movie", "category": "movie",

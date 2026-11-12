@@ -16,7 +16,7 @@ from fedi.services.movies import (
     movie_from_catalogue_object,
 )
 from fedi.services.tv import ensure_subject_from_note, tv_ap_object, tv_identity
-from moviebuff.catalogues import SOURCE_MAPPING
+from moviebuff.catalogues import SOURCE_MAPPING, SOURCE_TMDB, SOURCE_WIKIDATA
 from movies.models import Movie, MovieAlias, MovieExternalId
 from movies.selectors import resolve_movie
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
@@ -167,6 +167,22 @@ class ShowIdentityTests(TestCase):
         identity = tv_identity(self.show, "show")
 
         self.assertEqual(identity["ids"], {"tmdb": 1396, "tvdb": "81189"})
+
+    def test_an_identifier_kept_under_a_wikidata_property_never_travels(self):
+        # Kept to recognise the show by here; it has no address, and a hundred of
+        # them would ride on every note.
+        TvExternalId.objects.create(
+            show=self.show, provider="tvdb", value="81189", source=SOURCE_TMDB
+        )
+        TvExternalId.objects.create(
+            show=self.show, provider="P3138", value="2154", source=SOURCE_WIKIDATA
+        )
+
+        identity = tv_identity(self.show, "show")
+        urls = [r["url"] for r in tv_ap_object(self.show, "show")["external_resources"]]
+
+        self.assertEqual(identity["ids"], {"tmdb": 1396, "tvdb": "81189"})
+        self.assertFalse([url for url in urls if "2154" in url])
 
     def test_the_object_publishes_the_addresses_of_all_of_them(self):
         TvExternalId.objects.create(show=self.show, provider="mal", value="43")

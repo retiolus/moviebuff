@@ -3,9 +3,10 @@
 Bringing the dates a release calendar reads up to date: behind a member, once
 they have opened it, and every night for everybody's shelves at once. It is
 deliberately not the page's job — a page that fetches is a page that waits on
-TMDB.
+TMDB. The same goes for the identifiers Wikidata gives the catalogue.
 """
 
+import dataclasses
 import smtplib
 
 from celery import shared_task
@@ -15,6 +16,7 @@ from django.core.cache import caches
 from django.core.cache.backends.filebased import FileBasedCache
 from django.core.management import call_command
 
+from moviebuff import wikidata_ids
 from moviebuff.calendar_freshness import warm
 from moviebuff.logs import log_evt
 
@@ -37,6 +39,16 @@ def warm_calendar_for(user_id, limit):
 def warm_calendar(limit):
     """Ask TMDB about the dates due on every shelf, as ``manage.py warm_calendar`` does."""
     return warm(limit=limit)
+
+
+@shared_task
+def sweep_wikidata_ids(limit):
+    """Ask Wikidata about up to ``limit`` due titles of each kind, as the command does.
+
+    A busy or unreachable query service ends the run rather than holding a
+    worker: what was not asked about is still due, and the next run takes it.
+    """
+    return dataclasses.asdict(wikidata_ids.sweep(limit=limit))
 
 
 @shared_task

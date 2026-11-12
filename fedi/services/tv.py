@@ -327,7 +327,7 @@ def tv_tag(subject, level) -> dict:
 
 
 def show_ids(show) -> dict:
-    """Every catalogue id this server holds for a show, the anchor first.
+    """Every catalogue id this server publishes for a show, the anchor first.
 
     The movie side's :func:`fedi.services.movies.movie_ids`, reading the anchor
     off the row and the rest out of the secondary table. Show level only: a
@@ -338,7 +338,10 @@ def show_ids(show) -> dict:
     if show.tmdb_id is not None:
         ids["tmdb"] = show.tmdb_id
     for external in show.external_ids.all():
-        ids.setdefault(external.provider, external.value)
+        # Only a catalogue with an address: the rest are kept to recognise the
+        # show by here, and are nobody else's business.
+        if external.provider in CATALOGUES[TV]:
+            ids.setdefault(external.provider, external.value)
     return ids
 
 
@@ -457,13 +460,19 @@ def _series_ids_legible_at(level, show) -> dict:
     thing, so the mistake wins instead of being corrected by the right one
     travelling beside it.
 
-    A season is left alone: no catalogue mistakes an IMDb address for a season,
-    and the series' ids are exactly what tells a peer which series it belongs to.
+    A season keeps IMDb: no catalogue mistakes an IMDb address for a season, and
+    the series' ids are exactly what tells a peer which series it belongs to.
+
+    Wikidata's item is another matter, at both levels. One catalogue accepts it
+    on a season's document and on an episode's, and ranks it with IMDb among the
+    ids that speak for a thing — so the series' item there would file every
+    season, or every episode, as the series itself.
     """
     ids = show_ids(show)
-    if level != "episode":
+    if level == "show":
         return ids
-    return {provider: value for provider, value in ids.items() if provider != "imdb"}
+    hidden = {"wikidata", "imdb"} if level == "episode" else {"wikidata"}
+    return {provider: value for provider, value in ids.items() if provider not in hidden}
 
 
 def _own_catalogue_urls(subject, level, show) -> list[str]:

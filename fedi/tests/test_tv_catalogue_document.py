@@ -20,6 +20,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 
 from fedi.services.tv import subject_from_catalogue_object, tv_ap_object
+from moviebuff.catalogues import SOURCE_WIKIDATA
 from tv.models import TvEpisode, TvSeason, TvShow
 
 
@@ -85,6 +86,18 @@ class WhatTheDocumentCarriesTests(TestCase):
         urls = self.urls_of(self.episode, "episode")
 
         self.assertNotIn("https://www.imdb.com/title/tt0388629/", urls)
+
+    def test_neither_a_season_nor_an_episode_carries_the_series_wikidata_item(self):
+        # A catalogue takes a Wikidata item on either, and ranks it among the ids
+        # that speak for a thing: every season, or every episode, would be filed
+        # as the series itself.
+        self.show.external_ids.create(provider="wikidata", value="Q673", source=SOURCE_WIKIDATA)
+        item = "https://www.wikidata.org/wiki/Q673"
+
+        self.assertIn(item, self.urls_of(self.show, "show"))
+        for subject, level in ((self.season, "season"), (self.episode, "episode")):
+            with self.subTest(level=level):
+                self.assertNotIn(item, self.urls_of(subject, level))
 
     def test_a_season_keeps_it_though(self):
         # No catalogue takes an IMDb address for a season, and the series' ids are

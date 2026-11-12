@@ -73,9 +73,15 @@ class RememberExternalIdTests(TestCase):
             MovieExternalId.objects.create(movie=other, provider="mal", value="199")
 
     def test_a_provider_outside_the_list_does_not_validate(self):
-        external = MovieExternalId(movie=self.movie, provider="letterboxd", value="x")
-        with self.assertRaises(ValidationError):
-            external.full_clean()
+        for provider in ("flixster", "P", "P0", "p2603", "P2603x"):
+            external = MovieExternalId(movie=self.movie, provider=provider, value="x")
+            with self.subTest(provider=provider), self.assertRaises(ValidationError):
+                external.full_clean()
+
+    def test_a_wikidata_property_number_validates(self):
+        # Every identifier Wikidata gives a film is kept, under its property's
+        # number when this server has no name for the catalogue.
+        MovieExternalId(movie=self.movie, provider="P2603", value="4537").full_clean()
 
 
 class ResolveMovieTests(TestCase):

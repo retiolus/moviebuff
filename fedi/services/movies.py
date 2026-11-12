@@ -450,7 +450,7 @@ def movie_tag(movie: Movie) -> dict:
 
 
 def movie_ids(movie: Movie) -> dict:
-    """Every catalogue id this server holds for a film, anchors first.
+    """Every catalogue id this server publishes for a film, anchors first.
 
     The anchors are read off the row and the rest out of the secondary table, in
     the one order that matters: an anchor already on the row is never overridden
@@ -462,7 +462,10 @@ def movie_ids(movie: Movie) -> dict:
     if movie.imdb_id:
         ids["imdb"] = movie.imdb_id
     for external in movie.external_ids.all():
-        ids.setdefault(external.provider, external.value)
+        # Only a catalogue with an address: the rest are kept to recognise the
+        # film by here, and are nobody else's business.
+        if external.provider in CATALOGUES[MOVIE]:
+            ids.setdefault(external.provider, external.value)
     return ids
 
 

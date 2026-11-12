@@ -37,7 +37,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "fedi.tasks.sweep_farewells",
     # A held delivery a moderator let through, taken in as the inbox would.
     "fedi.tasks.take_released",
-    # A member's own media server, or TMDB, or the member's push service.
+    # A member's own media server, TMDB, Wikidata, or the member's push service.
     "connections.tasks.cross_waiting",
     "connections.tasks.name_title",
     "connections.tasks.open_season",
@@ -47,6 +47,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "imports.tasks.apply_import",
     "moviebuff.tasks.warm_calendar",
     "moviebuff.tasks.warm_calendar_for",
+    "moviebuff.tasks.sweep_wikidata_ids",
     "notifications.tasks.deliver_push",
     # Nobody else's server.
     "fedi.tasks.forget_held_mentions",

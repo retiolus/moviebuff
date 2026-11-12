@@ -31,17 +31,22 @@ TV = "tv"
 SOURCE_MANUAL = "manual"
 SOURCE_TMDB = "tmdb"
 SOURCE_MAPPING = "mapping"
+SOURCE_WIKIDATA = "wikidata"
 SOURCE_PEER = "peer"
 # A person putting a pairing right by hand outranks TMDB: a correction that the
 # next refresh undid would not be a correction. Below TMDB come the curated
-# correspondence tables, which join catalogues TMDB says nothing about, and last
-# what another server published — believed, since it is usually right, but never
-# at the cost of what this server established on its own.
-SOURCE_ORDER = (SOURCE_MANUAL, SOURCE_TMDB, SOURCE_MAPPING, SOURCE_PEER)
+# correspondence tables, which join catalogues TMDB says nothing about. Wikidata
+# fills what those leave empty and overturns none of it: anybody may edit it,
+# and the anime tables file a MyAnimeList number per season where Wikidata often
+# puts one on the whole series. Last comes what another server published —
+# believed, since it is usually right, but never at the cost of what this server
+# established on its own.
+SOURCE_ORDER = (SOURCE_MANUAL, SOURCE_TMDB, SOURCE_MAPPING, SOURCE_WIKIDATA, SOURCE_PEER)
 SOURCE_CHOICES = [
     (SOURCE_MANUAL, "Set by hand"),
     (SOURCE_TMDB, "TMDB"),
     (SOURCE_MAPPING, "Correspondence table"),
+    (SOURCE_WIKIDATA, "Wikidata"),
     (SOURCE_PEER, "Published by a peer"),
 ]
 
@@ -67,6 +72,18 @@ def _rank(source):
         return len(SOURCE_ORDER)
 
 
+def provider_pattern(named) -> str:
+    """The pattern an identifier table's ``provider`` matches: a name, or a property.
+
+    Wikidata states every identifier it holds under a property number, and the
+    tables keep the ones this server has no name for under that number (``P2603``)
+    rather than drop them. A string, not a validator, so this module stays free of
+    the framework the connectors must not import.
+    """
+    names = "|".join(re.escape(name) for name in named)
+    return rf"^(?:{names}|P[1-9]\d*)$"
+
+
 def _catalogue(template, pattern):
     """Pair the address a catalogue serves a title at with the way to read it back."""
     return template, re.compile(r"^https?://(?:www\.)?" + pattern)
@@ -83,23 +100,64 @@ _ANIME = {
 
 # IMDb numbers a film and a series in one sequence, so it reads the same either way.
 _IMDB = _catalogue("https://www.imdb.com/title/{}/", r"imdb\.com/title/(tt\d+)")
+# Wikidata numbers every item in one sequence too. Its item is the work as a whole,
+# which is why a season or an episode never carries the series' — see
+# :func:`fedi.services.tv._series_ids_legible_at`.
+_WIKIDATA = _catalogue("https://www.wikidata.org/wiki/{}", r"wikidata\.org/(?:wiki|entity)/(Q\d+)")
+
+# Rotten Tomatoes' and Metacritic's slugs, in the characters Wikidata allows them.
+_RT_SLUG = r"([0-9A-Za-z_][-0-9A-Za-z_'.]*)"
+_METACRITIC_SLUG = r"([-a-z0-9!+_()]+)"
 
 CATALOGUES = {
     MOVIE: {
         "tmdb": _catalogue("https://www.themoviedb.org/movie/{}", r"themoviedb\.org/movie/(\d+)"),
         "imdb": _IMDB,
+        "wikidata": _WIKIDATA,
+        "tvdb": _catalogue(
+            "https://thetvdb.com/dereferrer/movie/{}", r"thetvdb\.com/dereferrer/movie/(\d+)"
+        ),
         "trakt": _catalogue("https://trakt.tv/movies/{}", r"trakt\.tv/movies/([\w-]+)"),
+        "letterboxd": _catalogue(
+            "https://letterboxd.com/film/{}/", r"letterboxd\.com/film/([a-z0-9-]+)"
+        ),
+        # Douban and Bangumi file a series by season, so only a film carries theirs.
+        "douban": _catalogue(
+            "https://movie.douban.com/subject/{}/", r"movie\.douban\.com/subject/(\d+)"
+        ),
+        "bangumi": _catalogue("https://bgm.tv/subject/{}", r"(?:bgm|bangumi)\.tv/subject/(\d+)"),
+        "allocine": _catalogue(
+            "https://www.allocine.fr/film/fichefilm_gen_cfilm={}.html",
+            r"allocine\.fr/film/fichefilm_gen_cfilm=(\d+)\.html",
+        ),
+        "rottentomatoes": _catalogue(
+            "https://www.rottentomatoes.com/m/{}", r"rottentomatoes\.com/m/" + _RT_SLUG
+        ),
+        "metacritic": _catalogue(
+            "https://www.metacritic.com/movie/{}", r"metacritic\.com/movie/" + _METACRITIC_SLUG
+        ),
         **_ANIME,
     },
     TV: {
         "tmdb": _catalogue("https://www.themoviedb.org/tv/{}", r"themoviedb\.org/tv/(\d+)"),
         "imdb": _IMDB,
+        "wikidata": _WIKIDATA,
         "tvdb": _catalogue(
             "https://thetvdb.com/dereferrer/series/{}",
             r"thetvdb\.com/dereferrer/series/(\d+)",
         ),
         "tvmaze": _catalogue("https://www.tvmaze.com/shows/{}", r"tvmaze\.com/shows/(\d+)"),
         "trakt": _catalogue("https://trakt.tv/shows/{}", r"trakt\.tv/shows/([\w-]+)"),
+        "allocine": _catalogue(
+            "https://www.allocine.fr/series/ficheserie_gen_cserie={}.html",
+            r"allocine\.fr/series/ficheserie_gen_cserie=(\d+)\.html",
+        ),
+        "rottentomatoes": _catalogue(
+            "https://www.rottentomatoes.com/tv/{}", r"rottentomatoes\.com/tv/" + _RT_SLUG
+        ),
+        "metacritic": _catalogue(
+            "https://www.metacritic.com/tv/{}", r"metacritic\.com/tv/" + _METACRITIC_SLUG
+        ),
         **_ANIME,
     },
 }

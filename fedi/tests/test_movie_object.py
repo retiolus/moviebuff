@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from fedi.models import FediActivity
 from fedi.services.movies import movie_ap_object
+from moviebuff.catalogues import SOURCE_WIKIDATA
 from movies.models import Movie, MovieAlias, Watched
 
 PEER_MOVIE = "https://peer.example/movies/details/4/"
@@ -64,6 +65,22 @@ class MovieApObjectTests(TestCase):
         urls = [resource["url"] for resource in obj["external_resources"]]
         self.assertIn("https://www.themoviedb.org/movie/98", urls)
         self.assertIn("https://www.imdb.com/title/tt0172495/", urls)
+
+    def test_the_object_publishes_what_wikidata_gave_and_only_what_has_an_address(self):
+        for provider, value in (
+            ("wikidata", "Q128518"),
+            ("letterboxd", "gladiator-2000"),
+            ("douban", "1293530"),
+            ("P2603", "4537"),
+        ):
+            self.movie.external_ids.create(provider=provider, value=value, source=SOURCE_WIKIDATA)
+
+        urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
+
+        self.assertIn("https://www.wikidata.org/wiki/Q128518", urls)
+        self.assertIn("https://letterboxd.com/film/gladiator-2000/", urls)
+        self.assertIn("https://movie.douban.com/subject/1293530/", urls)
+        self.assertFalse([url for url in urls if "4537" in url])
 
     def test_the_object_republishes_the_addresses_it_has_been_paired_with(self):
         MovieAlias.objects.create(movie=self.movie, url=PEER_MOVIE)
