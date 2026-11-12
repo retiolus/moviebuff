@@ -222,7 +222,7 @@ def tv_season(request, show_id, season_number):
         season = get_object_or_404(TvSeason, show=show, season_number=season_number)
         return _ap_document(season, "season")
     if may_reach_out(request):
-        season = ensure_season(show, season_number)
+        season = ensure_season(show, season_number, opened=True)
     else:
         season = TvSeason.objects.filter(show=show, season_number=season_number).first()
         if season is None and show.tmdb_id:
@@ -282,7 +282,7 @@ def tv_episode(request, episode_id):
     # link, its season never visited since, needs to show them.
     show = episode.season.show
     if not episode.season.credits_read and show.tmdb_id and may_reach_out(request):
-        ensure_season(show, episode.season.season_number)
+        ensure_season(show, episode.season.season_number, opened=True)
         episode.refresh_from_db()
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
     circle = _circle(request, episode)

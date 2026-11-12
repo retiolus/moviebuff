@@ -123,6 +123,16 @@ class RefreshMovieTests(TestCase):
         self.assertIsNone(self.movie.digital_release_date)
         self.assertIsNone(self.movie.physical_release_date)
 
+    def test_a_film_read_today_is_not_read_again_for_what_tmdb_has_not_got(self):
+        # Most films have no budget on TMDB: asking at every visit would not
+        # give them one, and each page drawn cost a call.
+        connector = a_connector({**PAYLOAD, "budget": 0, "imdb_id": None, "runtime": None})
+
+        refresh_movie(self.movie, connector=connector)
+        refresh_movie(Movie.objects.get(pk=self.movie.pk), connector=connector)
+
+        connector.get_movie_details.assert_called_once()
+
     def test_tmdb_being_unreachable_leaves_the_row_alone(self):
         connector = a_connector()
         connector.get_movie_details.side_effect = requests.Timeout

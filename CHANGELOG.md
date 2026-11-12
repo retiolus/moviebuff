@@ -30,6 +30,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- A film TMDB has no budget, runtime or IMDb number for is no longer
+  read from TMDB again at every visit, nor a season at every visit when TMDB
+  lists no episodes for it: once a day for a film, once an hour for a season.
 - Drawing a post about a film TMDB has no summary or poster for no longer asks
   TMDB about the film, once per card, every time a feed is shown.
 

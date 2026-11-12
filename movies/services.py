@@ -330,22 +330,17 @@ def refresh_movie(movie, *, connector=None, force=False):
 
 
 def _needs_refresh(movie):
-    """Whether anything the page shows is missing from the row, or simply old."""
+    """Whether the film was never read whole from TMDB, or was read too long ago.
+
+    A field still empty after a read is one TMDB has nothing for, most films
+    having no budget there: asking again at every visit would not fill it, and
+    cost a call to TMDB each time the page is drawn. Rows filed from a search
+    hit or a peer's entry carry no read date, so they are read on first view.
+    """
     return (
-        not movie.overview
-        or not movie.release_date
-        or not movie.original_language
-        or not movie.budget
-        or not movie.runtime
-        or not movie.genres
-        or not movie.status
-        or not movie.tmdb_vote_average
-        or not movie.tmdb_vote_count
-        or not movie.imdb_id
-        or not movie.tmdb_poster_path
         # A film held since before translations were kept fills them in the
         # next time its page is opened, with nothing to run by hand.
-        or movie.translations is None
+        movie.translations is None
         or movie.last_updated is None
         or int(time.time()) - movie.last_updated > CATALOGUE_TTL
     )

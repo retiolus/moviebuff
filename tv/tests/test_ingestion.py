@@ -3,6 +3,7 @@
 import datetime
 from unittest.mock import Mock
 
+from django.core.cache import cache
 from django.test import TestCase
 
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
@@ -97,6 +98,10 @@ class EnsureSeasonTests(TestCase):
         cls.connector = a_connector()
         cls.show = ensure_show(1399, connector=cls.connector)
 
+    def setUp(self):
+        # When a season was last read is kept in the cache, which no test rolls back.
+        cache.clear()
+
     def test_a_season_gets_its_episodes_on_first_open(self):
         season = ensure_season(self.show, 1, connector=self.connector)
         self.assertEqual(season.episodes.count(), 2)
@@ -117,6 +122,18 @@ class EnsureSeasonTests(TestCase):
         self.connector.get_tv_season_details.reset_mock()
         ensure_season(self.show, 1, connector=self.connector)
         self.connector.get_tv_season_details.assert_not_called()
+
+    def test_a_season_tmdb_lists_no_episodes_for_is_read_once_an_hour_on_its_page(self):
+        self.connector.get_tv_season_details.return_value = {"season_number": 2, "episodes": []}
+        ensure_season(self.show, 2, connector=self.connector, opened=True)
+        self.connector.get_tv_season_details.reset_mock()
+
+        ensure_season(self.show, 2, connector=self.connector, opened=True)
+        self.connector.get_tv_season_details.assert_not_called()
+
+        # A hook or an import placing an episode still reads it at once.
+        ensure_season(self.show, 2, connector=self.connector)
+        self.connector.get_tv_season_details.assert_called()
 
     def test_ensure_episode_returns_the_canonical_episode(self):
         episode = ensure_episode(self.show, 1, 2, connector=self.connector)

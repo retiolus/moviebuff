@@ -88,6 +88,12 @@ SHOW_SECTIONS = "external_ids,keywords,watch/providers,translations,aggregate_cr
 SEASON_SECTIONS = "aggregate_credits"
 CREDITS_ASKED_KEY = "tv:season-credits-asked:{season_id}"
 CREDITS_ASKED_TTL = 24 * 60 * 60
+# A season read this recently on being opened is not read again on being opened,
+# whatever it looks like: one TMDB lists no episodes for, or that a language
+# never answers for, would otherwise cost a call at every visit to it or to its
+# episodes.
+SEASON_READ_KEY = "tv:season-read:{season_id}"
+SEASON_REREAD_AFTER = 60 * 60
 
 # Sent once a series or a season has been read from TMDB, with the row and the
 # ``payload`` as TMDB answered it: what another app keeps of that answer, it
@@ -206,17 +212,27 @@ def ensure_show(tmdb_id, *, connector=None):
     return _file_show(tmdb_id, data)
 
 
-def ensure_season(show, season_number, *, connector=None):
+def ensure_season(show, season_number, *, connector=None, opened=False):
     """Return ``show``'s season, fetching its episodes the first time it is asked.
 
     The season row itself may already exist from the show's summary; its episodes
     are read only when the season is opened, in one TMDB call. Returns ``None``
     when the season is unknown and TMDB cannot be reached.
+
+    ``opened`` is for a page being drawn: one read on being opened within the
+    hour is not read again however it looks (see :data:`SEASON_READ_KEY`). A
+    media server's hook or an import placing an episode still reads at once.
     """
     season = TvSeason.objects.filter(show=show, season_number=season_number).first()
+    read_lately = SEASON_READ_KEY.format(season_id=getattr(season, "pk", None))
+    if season is not None and opened and cache.get(read_lately) is not None:
+        return season
     if season is not None and _season_is_current(season):
         return season
-    return refresh_season_episodes(show, season_number, connector=connector) or season
+    read = refresh_season_episodes(show, season_number, connector=connector)
+    if read is not None and opened:
+        cache.set(SEASON_READ_KEY.format(season_id=read.pk), True, SEASON_REREAD_AFTER)
+    return read or season
 
 
 def refresh_season_episodes(show, season_number, *, connector=None):
