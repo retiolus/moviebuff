@@ -1,0 +1,13 @@
+"""Whether a page may offer a visitor to make an account here."""
+
+from django import template
+
+from users.selectors_sign_ups import registration_mode
+
+register = template.Library()
+
+
+@register.simple_tag
+def sign_ups_open() -> bool:
+    """Whether anybody may ask for an account: open, or awaiting a moderator's yes."""
+    return registration_mode() != "closed"

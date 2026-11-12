@@ -22,5 +22,10 @@ Empty when there is nothing to suggest, which is what hides the list.
             {% blocktranslate %}All results for “{{ query }}”{% endblocktranslate %}
         </a>
     </li>
+    {% if log_in_url %}
+    <li>
+        <a class="app-suggestion app-suggestion-all" href="{{ log_in_url }}">{% translate "Log in to see everything" %}</a>
+    </li>
+    {% endif %}
 </ul>
 {% endif %}

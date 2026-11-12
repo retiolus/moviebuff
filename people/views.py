@@ -40,7 +40,8 @@ def person(request, person_id):
     # page nobody here has opened yet is one a client can ask for by counting:
     # a visitor is shown the titles held here, and a member past the budget the
     # person without their filmography.
-    if page is None and not reaches_out:
+    held_only = page is None and not reaches_out
+    if held_only:
         page = held_page(person)
     elif page is None and may_search(client_address(request)):
         page = read_page(person, language)
@@ -63,6 +64,7 @@ def person(request, person_id):
             "person": person,
             "canonical_url": absolute_url(person.get_absolute_url()),
             "page": page,
+            "held_only": held_only,
             "birthday": birthday,
             "deathday": deathday,
             "age": _age(birthday, deathday),

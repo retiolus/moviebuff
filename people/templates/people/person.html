@@ -118,6 +118,7 @@
   <div>
       {% comment %}The shelves' own form: narrowed and ordered the way a
       Watched or a Watchlist tab is, every trade at once.{% endcomment %}
+      {% if held_only %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mb-3" %}{% endif %}
       {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 
       {% if page is None %}

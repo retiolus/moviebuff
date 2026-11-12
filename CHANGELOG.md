@@ -27,6 +27,7 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   accounts held here; a title, a person or an account the server does not hold
   yet opens after signing in; a person's page shows the filmography a member
   had read that day in the visitor's language, or else the titles held here.
+  Those pages say, in one line, that logging in shows everything.
 - The server answers `/robots.txt`: crawlers gathering pages for AI models are
   kept off the whole site, and every crawler off people's pages and the links
   that open a title by its TMDB number.

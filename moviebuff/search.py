@@ -16,9 +16,12 @@ hit into the one shape the row template reads, and renders. The movies app fills
 in a movie's directors and other titles; a show carries neither.
 """
 
+from urllib.parse import urlencode
+
 import requests
 from django.contrib import messages
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_vary_headers
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -34,7 +37,7 @@ from moviebuff.pagination import (
     wants_page_fragment,
 )
 from moviebuff.shelves import shelves_on
-from moviebuff.throttle import client_address, may_reach_out, within_budget
+from moviebuff.throttle import client_address, log_in_first, may_reach_out, within_budget
 from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
@@ -421,10 +424,16 @@ def suggest(request):
         # Whoever the words name comes first: "brad pi" is somebody, before it is
         # any film with those letters in it.
         suggestions = people + [_card(hit) for hit in hits][: SUGGESTIONS - len(people)]
+    # A visitor's suggestions are what is held here; signing in finds the rest.
+    log_in_url = (
+        ""
+        if may_reach_out(request)
+        else log_in_first(f"{reverse('search')}?{urlencode({'q': query})}")
+    )
     response = render(
         request,
         "moviebuff/components/search_suggestions.html",
-        {"suggestions": suggestions, "query": query},
+        {"suggestions": suggestions, "query": query, "log_in_url": log_in_url},
     )
     patch_vary_headers(response, ["Accept-Language", "Cookie"])
     return response

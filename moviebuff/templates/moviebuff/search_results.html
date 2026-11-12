@@ -60,6 +60,7 @@ the heading here counts what came back rather than repeating them.
     </div>
     {% endif %}
 </div>
+{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mb-4" %}
 {% if accounts %}
 {% comment %}Accounts whose name the words also match — here first, then the
 ones elsewhere this server already knows — for a reader who typed a friend's

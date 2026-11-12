@@ -14,5 +14,6 @@ against each other rather than merely printed side by side. Read from context.
 
     {% include 'moviebuff/components/rating_scopes.html' %}
     {% include 'moviebuff/components/rating_badges.html' %}
+    {% if not ratings_warm %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mt-2 mb-0" %}{% endif %}
   </div>
 </section>

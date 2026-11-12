@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 19:08+0100\n"
+"POT-Creation-Date: 2026-11-12 21:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8048,6 +8048,18 @@ msgstr ""
 msgid "Open the post"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/log_in_for_more.html
+#, python-format
+msgid ""
+"<a href=\"%(login)s\">Log in</a> or <a href=\"%(register_url)s\">create an "
+"account</a> to see everything."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/log_in_for_more.html
+#, python-format
+msgid "<a href=\"%(login)s\">Log in</a> to see everything."
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/media_facts.html
 msgid "Details"
 msgstr ""
@@ -8192,6 +8204,10 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #, python-format
 msgid "All results for “%(query)s”"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/search_suggestions.html
+msgid "Log in to see everything"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html

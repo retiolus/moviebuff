@@ -8,6 +8,7 @@ to TMDB on a key both servers share (:func:`moviebuff.throttle.may_reach_out`).
 """
 
 from unittest.mock import patch
+from urllib.parse import quote
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -261,6 +262,54 @@ class VisitorsStayLocalTests(TestCase):
         with patch("fedi.views._queue") as queued, patch("fedi.tasks._queue"):
             self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
         queued.assert_called_once()
+
+
+@override_settings(REGISTRATION_MODE="open")
+class LogInForMoreTests(TestCase):
+    """Where a visitor is shown only what is held, one line says signing in shows the rest."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.film = Movie.objects.create(tmdb_id=550, title="Fight Club", overview="")
+        cls.person = Person.objects.create(tmdb_id=819, name="Edward Norton")
+        Credit.objects.create(person=cls.person, movie=cls.film, role=Credit.Role.CAST)
+
+    def setUp(self):
+        cache.clear()
+
+    def test_the_pages_showing_only_what_is_held_say_so(self):
+        for url in (
+            f"{reverse('search')}?q=fight",
+            self.person.get_absolute_url(),
+            self.film.get_absolute_url(),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                log_in = f"{reverse('login')}?next={quote(url, safe='/')}"
+                self.assertContains(response, f'<a href="{log_in}">Log in</a> or')
+                self.assertContains(response, "create an account</a> to see everything.")
+
+    def test_the_suggestions_end_on_it(self):
+        response = self.client.get(f"{reverse('search_suggest')}?q=fight")
+        search = f"{reverse('search')}?q=fight"
+        self.assertContains(response, f'href="{log_in_first(search)}">Log in to see everything')
+
+    @override_settings(REGISTRATION_MODE="closed")
+    def test_where_nobody_may_join_it_offers_only_to_log_in(self):
+        response = self.client.get(self.person.get_absolute_url())
+        self.assertContains(response, "</a> to see everything.")
+        self.assertNotContains(response, "create an account</a>")
+
+    def test_a_filmography_a_member_had_read_needs_no_line(self):
+        cache.set(PAGE_CACHE_KEY.format(tmdb_id=819, language="en"), {"works": []})
+        self.assertNotContains(self.client.get(self.person.get_absolute_url()), "to see everything")
+
+    def test_a_member_never_sees_it(self):
+        self.client.force_login(get_user_model().objects.create_user(username="alice"))
+        with patch("moviebuff.catalogue_search.TMDbConnector"), patch("movies.views.refresh_movie"):
+            for url in (f"{reverse('search')}?q=fight", self.film.get_absolute_url()):
+                with self.subTest(url=url):
+                    self.assertNotContains(self.client.get(url), "to see everything")
 
 
 def work(kind, tmdb_id, title):
