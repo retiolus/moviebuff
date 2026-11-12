@@ -27,6 +27,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   accounts held here; a title, a person or an account the server does not hold
   yet opens after signing in; a person's page shows the filmography a member
   had read that day in the visitor's language, or else the titles held here.
+- The server answers `/robots.txt`: crawlers gathering pages for AI models are
+  kept off the whole site, and every crawler off people's pages and the links
+  that open a title by its TMDB number.
 
 ### Fixed
 
@@ -45,6 +48,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   Wikimedia can reach you; the server's own address is given otherwise.
 - `FEDI_DISCOVER_RATELIMIT` is no longer read: delete the line from `.env` if
   it is there. A visitor cannot have an account looked up any more.
+- If nginx answers `/robots.txt` itself, remove that rule: the application
+  serves it.
 
 ## 0.1.1 — 2026-11-12
 

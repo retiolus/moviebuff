@@ -111,6 +111,8 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   every visitor shares one rate limit.
 - Don't add a `Content-Security-Policy`: MovieBuff sends its own, and a second one breaks the pages.
 - Allow uploads of 10 MB (`client_max_body_size`) for imports.
+- Let `/robots.txt` through to the application, which keeps AI crawlers off the site and
+  every crawler off the pages that would read TMDB for titles the server does not hold.
 
 ## Upgrade
 
