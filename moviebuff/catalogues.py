@@ -57,11 +57,11 @@ def outranks(source, other) -> bool:
     Strictly: equal ranks leave what is already recorded alone, so a second
     writer of the same standing does not get to overturn the first.
     """
-    return _rank(source) < _rank(other)
+    return source_rank(source) < source_rank(other)
 
 
-def _rank(source):
-    """Return where a source sits, unknown ones below every known one.
+def source_rank(source):
+    """Return where a source sits, best first, unknown ones below every known one.
 
     Failing weak rather than strong: a source nobody has ranked cannot displace
     a pairing this server established, and is itself displaceable later.

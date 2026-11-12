@@ -38,9 +38,11 @@ from fedi.utils import absolute_url, actor_spellings, fetch_ap_object, peer_mome
 from fedi.utils_remote import peer_link
 from moviebuff.catalogues import (
     CATALOGUES,
+    SOURCE_PEER,
     TV,
     catalogue_urls,
     ids_in,
+    source_rank,
     tmdb_episode_url,
     tmdb_season_url,
 )
@@ -337,10 +339,12 @@ def show_ids(show) -> dict:
     ids = {}
     if show.tmdb_id is not None:
         ids["tmdb"] = show.tmdb_id
-    for external in show.external_ids.all():
+    for external in sorted(show.external_ids.all(), key=lambda row: source_rank(row.source)):
         # Only a catalogue with an address: the rest are kept to recognise the
-        # show by here, and are nobody else's business.
-        if external.provider in CATALOGUES[TV]:
+        # show by here, and are nobody else's business. And never a peer's word,
+        # which is believed here but is not this server's to repeat: a catalogue
+        # that files titles by these ids would take one peer's mistake for ours.
+        if external.provider in CATALOGUES[TV] and external.source != SOURCE_PEER:
             ids.setdefault(external.provider, external.value)
     return ids
 

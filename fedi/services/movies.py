@@ -56,6 +56,7 @@ from moviebuff.catalogues import (
     SOURCE_PEER,
     catalogue_urls,
     ids_in,
+    source_rank,
 )
 from moviebuff.logs import log_evt
 from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
@@ -461,10 +462,12 @@ def movie_ids(movie: Movie) -> dict:
         ids["tmdb"] = movie.tmdb_id
     if movie.imdb_id:
         ids["imdb"] = movie.imdb_id
-    for external in movie.external_ids.all():
+    for external in sorted(movie.external_ids.all(), key=lambda row: source_rank(row.source)):
         # Only a catalogue with an address: the rest are kept to recognise the
-        # film by here, and are nobody else's business.
-        if external.provider in CATALOGUES[MOVIE]:
+        # film by here, and are nobody else's business. And never a peer's word,
+        # which is believed here but is not this server's to repeat: a catalogue
+        # that files titles by these ids would take one peer's mistake for ours.
+        if external.provider in CATALOGUES[MOVIE] and external.source != SOURCE_PEER:
             ids.setdefault(external.provider, external.value)
     return ids
 

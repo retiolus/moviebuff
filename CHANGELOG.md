@@ -16,6 +16,12 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   MyAnimeList, AniList, AniDB, Kitsu, and the hundred-odd others, so any one of
   them names the title here. Other servers are sent the ones with an address.
 
+### Changed
+
+- An identifier learnt only from another server is still used to recognise a
+  title here, but is no longer passed on to other servers: catalogues such as
+  NeoDB file titles by these, and one server's mistake would become ours.
+
 ### Upgrading
 
 - Restart beat: it gains a nightly look-up on Wikidata. `manage.py

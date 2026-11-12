@@ -20,7 +20,7 @@ from unittest.mock import patch
 from django.test import TestCase, override_settings
 
 from fedi.services.tv import subject_from_catalogue_object, tv_ap_object
-from moviebuff.catalogues import SOURCE_WIKIDATA
+from moviebuff.catalogues import SOURCE_TMDB, SOURCE_WIKIDATA
 from tv.models import TvEpisode, TvSeason, TvShow
 
 
@@ -81,7 +81,7 @@ class WhatTheDocumentCarriesTests(TestCase):
         # accepts an IMDb address on an episode. Left in, every episode of the
         # series would claim the series' number — and they would all collapse
         # onto whichever of them that catalogue saw first.
-        self.show.external_ids.create(provider="imdb", value="tt0388629")
+        self.show.external_ids.create(provider="imdb", value="tt0388629", source=SOURCE_TMDB)
 
         urls = self.urls_of(self.episode, "episode")
 
@@ -102,7 +102,7 @@ class WhatTheDocumentCarriesTests(TestCase):
     def test_a_season_keeps_it_though(self):
         # No catalogue takes an IMDb address for a season, and the series' ids are
         # what says which series the season belongs to.
-        self.show.external_ids.create(provider="imdb", value="tt0388629")
+        self.show.external_ids.create(provider="imdb", value="tt0388629", source=SOURCE_TMDB)
 
         self.assertIn("https://www.imdb.com/title/tt0388629/", self.urls_of(self.season, "season"))
 

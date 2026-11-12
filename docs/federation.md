@@ -150,7 +150,9 @@ The catalogue addresses written into `external_resources`, and read back out of 
 
 Douban and Bangumi number a series by season, so a series carries neither. The other identifiers
 read from Wikidata (some hundred on a well-known film) are kept to recognise a title by and are never
-published.
+published. Neither is an identifier only a peer gave: it is read and believed, never passed on. When a
+title holds two values at one catalogue, the one from the better source is published (by hand, then
+TMDB, then the anime correspondence tables, then Wikidata).
 
 ```json
 { "id": "https://mb.example/movies/details/123/", "type": "Movie", "category": "movie",
