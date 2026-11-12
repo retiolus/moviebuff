@@ -265,7 +265,15 @@ def graded(user, read: Year, visible: tuple[str, ...] | None = None) -> list[dic
     return rows
 
 
-def _graded(title, kind: str, grade: float) -> dict:
+def seen(read: Year) -> list[dict]:
+    """The year's films and series once each, in :func:`graded`'s shape, ungraded."""
+    shows = {show.pk: show for show, _ in read.episodes}
+    return [_graded(movie, MOVIE, None) for movie, _ in read.films] + [
+        _graded(show, SERIES, None) for show in shows.values()
+    ]
+
+
+def _graded(title, kind: str, grade: float | None) -> dict:
     href = reverse("movie_details", args=[title.pk]) if kind == MOVIE else title.get_absolute_url()
     return {"title": title, "kind": kind, "href": href, "mine": grade}
 
@@ -360,10 +368,11 @@ def _could_be_one_evening(show, episodes: int) -> bool:
 
 
 def wall(read: Year) -> list:
-    """The year's films in the order they were seen, the undated-to-the-day last.
+    """The year's films in the order they were seen.
 
     Ordered by the date as stored, which puts a film dated only to March on the
-    first of March: as close as the member let it be.
+    first of March, and one dated only to the year on the first of January: as
+    close as the member let it be.
     """
     return sorted(read.films, key=lambda pair: pair[1].when)
 
@@ -373,7 +382,10 @@ def caught_up(user, read: Year) -> tuple[list, datetime.datetime | None]:
     first_seen = {movie.pk: viewing.when for movie, viewing in read.films}
     waited = {}
     for row in Watchlist.objects.filter(user=user, movie_id__in=first_seen).select_related("movie"):
-        if row.added_date < first_seen[row.movie_id]:
+        seen_on = first_seen[row.movie_id]
+        # Taken back off before it was seen, it had stopped waiting.
+        still_waiting = row.removed_at is None or row.removed_at >= seen_on
+        if row.added_date < seen_on and still_waiting:
             known = waited.get(row.movie_id)
             if known is None or row.added_date < known[1]:
                 waited[row.movie_id] = (row.movie, row.added_date)

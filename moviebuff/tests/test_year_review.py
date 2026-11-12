@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
 from fedi.audience import OPEN_VISIBILITIES, Visibility
+from fedi.services.blocks import block
 from moviebuff import year_charts
 from moviebuff.viewing_dates import Precision
 from moviebuff.year_against import against_others
@@ -28,6 +29,7 @@ from moviebuff.year_review import (
     years_logged,
 )
 from movies.models import Movie, Watched, Watchlist
+from notifications.tests.harness import a_member
 from people.models import Credit, Person
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 
@@ -95,6 +97,12 @@ class YearCountsTests(TestCase):
         self.assertEqual(films, [self.new])
         self.assertEqual(since.year, 2019)
 
+    def test_a_film_taken_off_the_watchlist_before_it_was_seen_was_not_waited_for(self):
+        Watchlist.objects.create(user=self.user, movie=self.new)
+        Watchlist.objects.filter(movie=self.new).update(added_date=at(2015), removed_at=at(2016))
+        self.watch(self.new, at(2026, 2))
+        self.assertEqual(caught_up(self.user, read_year(self.user, 2026)), ([], None))
+
     def test_genres_beyond_the_first_ones_are_folded_together(self):
         self.watch(self.old, at(2026, 1, 2))
         self.watch(self.new, at(2026, 1, 3))
@@ -153,6 +161,14 @@ class SeriesYearTests(TestCase):
         self.assertEqual(compared[film]["others"], 3.0)
         self.assertNotIn(self.show, compared)
 
+    def test_a_special_weighs_on_neither_side_of_a_series_grade(self):
+        specials = TvSeason.objects.create(show=self.show, season_number=0)
+        special = TvEpisode.objects.create(season=specials, episode_number=1)
+        self.tick(special, at(2026, 5, 1), rating=5)
+        self.tick(self.episodes[0], at(2026, 5, 1), rating=1)
+        (row,) = graded(self.user, read_year(self.user, 2026))
+        self.assertEqual(row["mine"], 1)
+
     def test_a_series_creator_and_cast_count_once_for_the_series(self):
         creator = Person.objects.create(name="Showrunner")
         lead = Person.objects.create(name="Lead")
@@ -207,6 +223,14 @@ class AgainstOthersTests(TestCase):
         )
         (row,) = self.compared()["rows"]
         self.assertAlmostEqual(row["others"], (5 + 2.5 * 4) / 5)
+
+    def test_a_grade_by_somebody_the_member_blocked_is_not_counted(self):
+        me, blocked = a_member("eve"), a_member("mallory")
+        Watched.objects.create(user=me, movie=self.unknown, watched_date=at(2026, 2), rating=4)
+        self.grade(blocked, self.unknown, 1)
+        block(me.fediactor, blocked.fediactor.actor_id)
+        rows = against_others(me, graded(me, read_year(me, 2026)))["rows"]
+        self.assertEqual(rows, [])
 
     def test_a_grade_kept_private_by_somebody_else_is_not_counted(self):
         Watched.objects.create(

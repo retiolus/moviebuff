@@ -14,7 +14,7 @@ from django.utils.dates import WEEKDAYS
 
 from moviebuff import year_charts
 from moviebuff.catalogue_language import genre_name
-from moviebuff.year_against import against_others
+from moviebuff.year_against import against_others, best_by_others
 from moviebuff.year_review import (
     best_rated,
     caught_up,
@@ -26,6 +26,7 @@ from moviebuff.year_review import (
     longest_run,
     most_seen_people,
     read_year,
+    seen,
     series,
     titles_by_day,
     totals,
@@ -135,7 +136,9 @@ def year_page(user, request, today: datetime.date) -> dict:
         "until": until,
         "empty": not (figures["films"] or figures["episodes"]),
         "totals": figures,
+        "tiles": sum(bool(figures[key]) for key in ("films", "episodes", "hours", "reviews")),
         "deltas": _deltas(figures, before),
+        "has_days": bool(days),
         "weeks": year_charts.calendar_weeks(year, days, until, titles),
         "months": year_charts.calendar_months(year, days, until, titles),
         "run": run,
@@ -147,6 +150,7 @@ def year_page(user, request, today: datetime.date) -> dict:
         "oldest": oldest,
         "newest": newest,
         "best": best_rated(grades),
+        "best_by_others": [] if grades else best_by_others(user, seen(read)),
         "directors": directors,
         "actors": actors,
         "faces": FACES,

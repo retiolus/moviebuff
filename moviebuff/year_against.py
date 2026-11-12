@@ -29,24 +29,31 @@ GAP_WORTH_NAMING = 0.5
 
 
 def _latest_per(model, grader: str, **filters):
-    """A subquery picking each grader's latest grade of each film."""
-    return Subquery(
-        model.objects.filter(
-            rating__isnull=False,
-            movie=OuterRef("movie"),
-            **{grader: OuterRef(grader)},
-            **filters,
-        )
-        .order_by(*NEWEST_FIRST if model is Watched else (F("published").desc(nulls_last=True),))
-        .values("pk")[:1]
+    """A subquery picking each grader's latest standing grade of each film.
+
+    A peer's note a moderator removed is not one of them, so the grade before
+    it counts, as on the film's own page.
+    """
+    candidates = model.objects.filter(
+        rating__isnull=False,
+        movie=OuterRef("movie"),
+        **{grader: OuterRef(grader)},
+        **filters,
     )
+    if model is FediRemoteReview:
+        candidates = without_removed(candidates, "ap_id", as_minted=True)
+        newest = (F("published").desc(nulls_last=True),)
+    else:
+        newest = NEWEST_FIRST
+    return Subquery(candidates.order_by(*newest).values("pk")[:1])
 
 
 def others_grades(user, movies) -> dict[int, float | None]:
     """What everyone else gave each film: members here, other servers, then TMDB.
 
     One grade per account, its latest, and only grades anyone may read — the
-    figure a film's own page shows, without the member whose year it is.
+    figure a film's own page shows, without the member whose year it is and
+    without the accounts they or the moderators keep away.
     Below :data:`OTHERS_ENOUGH` grades, TMDB's average stands in for the
     missing ones, so a film nobody here graded still has a place to stand.
     """
@@ -59,7 +66,7 @@ def others_grades(user, movies) -> dict[int, float | None]:
             visibility__in=OPEN_VISIBILITIES,
             pk=_latest_per(Watched, "user", visibility__in=OPEN_VISIBILITIES),
         ).exclude(user=user),
-        None,
+        user,
         "user__fediactor__actor_id",
         widely=True,
     )
@@ -74,7 +81,7 @@ def others_grades(user, movies) -> dict[int, float | None]:
             "ap_id",
             as_minted=True,
         ),
-        None,
+        user,
         "remote_actor__id",
         widely=True,
     )
@@ -95,17 +102,23 @@ def _with_tmdb(total: float, count: int, tmdb: float | None) -> float | None:
     return total / count if count else None
 
 
-def against_others(user, graded: list[dict]) -> dict:
-    """Where the member's grades part from everyone else's, widest gap first.
+def others_for(user, rows: list[dict]) -> dict[tuple[str, int], float]:
+    """What everyone else gave each film or series of ``rows``, keyed ``(kind, pk)``.
 
-    ``graded`` is :func:`moviebuff.year_review.graded`: films and series alike.
+    ``rows`` are :func:`moviebuff.year_review.graded`'s shape: films and series alike.
     """
-    films = [row["title"] for row in graded if row["kind"] == MOVIE]
-    shows = {row["title"].pk: row["title"] for row in graded if row["kind"] == SERIES}
+    films = [row["title"] for row in rows if row["kind"] == MOVIE]
+    shows = {row["title"].pk: row["title"] for row in rows if row["kind"] == SERIES}
     others = {(MOVIE, pk): grade for pk, grade in others_grades(user, films).items()}
     sums = others_show_grades(user, list(shows))
     for pk, show in shows.items():
         others[(SERIES, pk)] = _with_tmdb(*sums.get(pk, (0.0, 0)), show.tmdb_vote_average)
+    return {key: grade for key, grade in others.items() if grade is not None}
+
+
+def against_others(user, graded: list[dict]) -> dict:
+    """Where the member's grades part from everyone else's, widest gap first."""
+    others = others_for(user, graded)
     rows = []
     for row in graded:
         theirs = others.get((row["kind"], row["title"].pk))
@@ -117,9 +130,24 @@ def against_others(user, graded: list[dict]) -> dict:
         "rows": rows,
         "kinder": [row for row in compared if row["gap"] > 0][:3],
         "harsher": [row for row in compared if row["gap"] < 0][:3],
-        "mine": _mean(row["mine"] for row in graded),
+        "mine": _mean(row["mine"] for row in rows),
         "others": _mean(row["others"] for row in rows),
     }
+
+
+def best_by_others(user, seen: list[dict], keep: int = 5) -> list[dict]:
+    """The year's titles everyone else graded highest, for a member who graded none.
+
+    Each row carries the others' grade as its own ``mine`` is empty.
+    """
+    others = others_for(user, seen)
+    rows = [
+        {**row, "others": others[(row["kind"], row["title"].pk)]}
+        for row in seen
+        if (row["kind"], row["title"].pk) in others
+    ]
+    rows.sort(key=lambda row: (-row["others"], row["title"].display_title.casefold()))
+    return rows[:keep]
 
 
 def _mean(values) -> float | None:

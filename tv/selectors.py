@@ -770,11 +770,14 @@ def member_ratings(user, show_ids, visible: tuple[str, ...] | None = None):
     if not show_ids:
         return {}
     rows = _graded_rows(
-        narrowed(TvWatch.objects.filter(user=user), visible).filter(
+        narrowed(TvWatch.objects.filter(user=user), visible)
+        .filter(
             Q(show_id__in=show_ids)
             | Q(season__show_id__in=show_ids)
             | Q(episode__season__show_id__in=show_ids)
-        ),
+        )
+        # Specials left out, as on the series' own page: see _values_per_grader.
+        .exclude(Q(season__season_number=0) | Q(episode__season__season_number=0)),
         grader="user_id",
         recency=("watched_date", "pk"),
     )
@@ -794,7 +797,8 @@ def others_show_grades(user, show_ids) -> dict[int, tuple[float, int]]:
 
     :func:`member_rating` and :func:`remote_rating` for many shows at once and
     without ``user``: one grade per account, folded up its own tree, specials
-    left out, only grades anyone may read and none from accounts kept away.
+    left out, only grades anyone may read, and none from an account the
+    moderators or ``user`` keep away.
     Returned as a sum and a count so the caller can weigh it with other figures.
     """
     if not show_ids:
@@ -807,7 +811,7 @@ def others_show_grades(user, show_ids) -> dict[int, tuple[float, int]]:
     specials = Q(season__season_number=0) | Q(episode__season__season_number=0)
     local = unseen_by(
         TvWatch.objects.filter(under, visibility__in=OPEN_VISIBILITIES).exclude(user=user),
-        None,
+        user,
         "user__fediactor__actor_id",
         widely=True,
     ).exclude(specials)
@@ -817,7 +821,7 @@ def others_show_grades(user, show_ids) -> dict[int, tuple[float, int]]:
             "ap_id",
             as_minted=True,
         ),
-        None,
+        user,
         "remote_actor__id",
         widely=True,
     ).exclude(specials)

@@ -41,7 +41,8 @@
 .vs-me.is-up { fill: var(--mb-accent); }
 .vs-me.is-down { fill: var(--mb-danger); }
 
-/* Genres as one ribbon, eras as columns. */
+/* Genres as one ribbon, eras as columns; side by side when nothing sits beside them. */
+.year-flex { flex: 1 1 0; min-width: 0; }
 .year-ribbon { display: block; border-radius: var(--mb-radius); overflow: hidden; }
 .rb-0 { fill: var(--mb-accent-strong); background: var(--mb-accent-strong); }
 .rb-1 { fill: var(--mb-accent-active); background: var(--mb-accent-active); }
@@ -54,9 +55,8 @@
 .year-eras { display: block; }
 .era { fill: var(--mb-accent-edge); }
 .era.is-top { fill: var(--mb-accent); }
-.year-era-labels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; margin-top: 0.3rem; }
-.year-era-labels a { color: var(--mb-ink-faint); text-decoration: none; }
-.year-era-labels a.is-top { color: var(--mb-ink-strong); font-weight: 700; }
+.era-label { font-size: 0.8rem; fill: var(--mb-ink-faint); }
+.era-label.is-top { fill: var(--mb-ink-strong); font-weight: 700; }
 
 /* The best rated, the first a step taller. */
 .year-podium { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 1rem; align-items: end; }
@@ -97,6 +97,7 @@
 .year-wall .wall-end { outline: 2px solid var(--mb-star); outline-offset: 1px; border-radius: 3px; }
 .year-wall .wall-end b { position: absolute; left: 50%; bottom: -0.5rem; transform: translateX(-50%); background: var(--mb-star); color: var(--mb-inverse-ink); font-size: 0.6rem; padding: 0 0.3rem; border-radius: var(--mb-radius-pill); white-space: nowrap; }
 
+.year-noposter { display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; padding: 0.2rem; background: var(--mb-surface-sunken); color: var(--mb-ink-muted); font-size: 0.65rem; line-height: 1.2; text-align: center; overflow: hidden; border-radius: 3px; }
 .year-caught { display: flex; }
 .year-caught img { width: 3rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); border: 2px solid var(--mb-surface); box-shadow: var(--mb-shadow-sm); margin-left: -0.8rem; }
 .year-caught img:first-child { margin-left: 0; }

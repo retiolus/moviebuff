@@ -1,6 +1,7 @@
 """The year tab on a member's own page, and the watched shelf narrowed to a year."""
 
 import datetime
+import re
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -48,6 +49,40 @@ class YearTabTests(TestCase):
         self.assertEqual(drawn["totals"]["films"], 2)
         self.assertContains(response, "First time")
         self.assertContains(response, 'href="?tab=year"')
+
+    def test_a_sparse_year_hides_what_it_has_nothing_for(self):
+        quiet = User.objects.create_user(username="quiet", password="pw")
+        film = Movie.objects.create(title="Only one", tmdb_vote_average=8.0)
+        Watched.objects.create(
+            user=quiet, movie=film, watched_date=at(self.year, 3), watched_precision="month"
+        )
+        self.client.force_login(quiet)
+        response = self.client.get(
+            reverse("actor", args=["quiet"]), {"tab": "year", "year": self.year}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Day by day")
+        self.assertNotContains(response, "Your best rated")
+        self.assertContains(response, "The best of your year")
+        self.assertNotContains(response, "bi-chat-quote")
+        self.assertEqual(response.context["year"]["tiles"], 1)
+
+    def test_the_charts_keep_a_decimal_point_in_french(self):
+        profile = self.user.userprofile
+        profile.language = "fr"
+        profile.save()
+        self.client.force_login(self.user)
+        response = self._page(year=self.year)
+        self.assertContains(response, "Jour par jour")
+        self.assertIsNone(re.search(r'(x|width|cx|x1|x2)="\d+,\d', response.content.decode()))
+
+    def test_a_year_asked_of_the_shelf_and_holding_nothing_is_kept(self):
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("actor", args=["alice"]), {"tab": "watched", "year": self.year - 1}
+        )
+        self.assertEqual(response.context["shelf"]["year"], self.year - 1)
+        self.assertEqual(list(response.context["page_obj"].object_list), [])
 
     def test_anybody_else_is_sent_back_to_the_activity_tab(self):
         self.client.force_login(User.objects.get(username="bob"))

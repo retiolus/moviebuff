@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 22:18+0100\n"
+"POT-Creation-Date: 2026-11-12 20:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10598,13 +10598,9 @@ msgid "Harsher"
 msgstr ""
 
 #: users/templates/users/components/year.html
-msgid "Never more than half a star from the others."
-msgstr ""
-
-#: users/templates/users/components/year.html
 #, python-format
-msgid "Your %(counter)s graded film, widest gap first"
-msgid_plural "Your %(counter)s graded films, widest gap first"
+msgid "Your %(counter)s graded title, widest gap first"
+msgid_plural "Your %(counter)s graded titles, widest gap first"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -10630,12 +10626,24 @@ msgid "from %(old)s (%(old_year)s) to %(new)s (%(new_year)s)"
 msgstr ""
 
 #: users/templates/users/components/year.html
+msgid "Never more than half a star from the others."
+msgstr ""
+
+#: users/templates/users/components/year.html
 msgid "Your best rated"
 msgstr ""
 
 #: users/templates/users/components/year.html
 #: users/templates/users/components/year_faces.html
 msgid "See all"
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "The best of your year"
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "by everyone else's grades"
 msgstr ""
 
 #: users/templates/users/components/year.html

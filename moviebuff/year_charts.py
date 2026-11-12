@@ -20,6 +20,8 @@ CELL = 15
 MONTH_CELL = 13
 MONTH_BLOCK = (100, 98)
 BAR_HEIGHT = 100
+# The fewest columns a chart is divided into, however few things it counts.
+FEWEST_COLUMNS = 7
 # How far in from each end of a track a grade of nought or five is drawn, in percent.
 TRACK_EDGE = 3
 
@@ -101,20 +103,27 @@ def ribbon(parts: list[tuple[str, int]]) -> list[dict]:
 
 
 def columns(counted: list[tuple[int, int]]) -> list[dict]:
-    """One column per counted thing, as tall as its share of the tallest."""
+    """One column per counted thing, as tall as its share of the tallest.
+
+    A column is never wider than a seventh of the chart, so two decades do not
+    turn into two slabs; the few there are sit in the middle.
+    """
     if not counted:
         return []
     tallest = max(count for _, count in counted)
-    share = 100 / len(counted)
+    share = 100 / max(len(counted), FEWEST_COLUMNS)
+    start = (100 - share * len(counted)) / 2
     laid = []
     for index, (label, count) in enumerate(counted):
         height = max(3, round(count / tallest * BAR_HEIGHT))
+        left = start + index * share
         laid.append(
             {
                 "label": label,
                 "count": count,
-                "x": round(index * share + share * 0.1, 2),
+                "x": round(left + share * 0.1, 2),
                 "width": round(share * 0.8, 2),
+                "centre": round(left + share / 2, 2),
                 "y": BAR_HEIGHT - height,
                 "height": height,
                 "top": count == tallest,

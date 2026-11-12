@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 22:18+0100\n"
+"POT-Creation-Date: 2026-11-12 20:36+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11363,15 +11363,11 @@ msgid "Harsher"
 msgstr "Plus sévère"
 
 #: users/templates/users/components/year.html
-msgid "Never more than half a star from the others."
-msgstr "Jamais plus d’une demi-étoile d’écart avec les autres."
-
-#: users/templates/users/components/year.html
 #, python-format
-msgid "Your %(counter)s graded film, widest gap first"
-msgid_plural "Your %(counter)s graded films, widest gap first"
-msgstr[0] "Ton film noté, du plus grand écart au plus petit"
-msgstr[1] "Tes %(counter)s films notés, du plus grand écart au plus petit"
+msgid "Your %(counter)s graded title, widest gap first"
+msgid_plural "Your %(counter)s graded titles, widest gap first"
+msgstr[0] "Votre titre noté, du plus grand écart au plus petit"
+msgstr[1] "Vos %(counter)s titres notés, du plus grand écart au plus petit"
 
 #: users/templates/users/components/year.html
 msgid "Genres"
@@ -11395,6 +11391,10 @@ msgid "from %(old)s (%(old_year)s) to %(new)s (%(new_year)s)"
 msgstr "de %(old)s (%(old_year)s) à %(new)s (%(new_year)s)"
 
 #: users/templates/users/components/year.html
+msgid "Never more than half a star from the others."
+msgstr "Jamais plus d’une demi-étoile d’écart avec les autres."
+
+#: users/templates/users/components/year.html
 msgid "Your best rated"
 msgstr "Vos mieux notés"
 
@@ -11402,6 +11402,14 @@ msgstr "Vos mieux notés"
 #: users/templates/users/components/year_faces.html
 msgid "See all"
 msgstr "Tout voir"
+
+#: users/templates/users/components/year.html
+msgid "The best of your year"
+msgstr "Le meilleur de votre année"
+
+#: users/templates/users/components/year.html
+msgid "by everyone else's grades"
+msgstr "selon les notes des autres"
 
 #: users/templates/users/components/year.html
 msgid "Actors"

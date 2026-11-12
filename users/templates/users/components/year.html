@@ -1,5 +1,8 @@
-{% load i18n %}
+{% load i18n l10n %}
 {% comment %}A member's year in films and series, read only by them.
+
+Every chart is drawn with localisation off: its coordinates are numbers for the
+browser, and a French decimal comma would make them lengths no browser reads.
 
 Every figure appears once. The charts are SVG with their coordinates worked out
 in moviebuff.year_charts, because the page takes no inline style; a "see all"
@@ -28,58 +31,68 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
 </p>
 {% else %}
 
-<div class="row g-3 mb-3">
-  <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+<div class="row row-cols-2 row-cols-lg-{{ y.tiles }} g-3 mb-3">
+  {% if y.totals.films %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
     <i class="bi bi-film year-tile-icon" aria-hidden="true"></i>
     <div class="year-figure">{{ y.totals.films }}</div>
     <div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}film{% plural %}films{% endblocktranslate %}</div>
     {% if y.deltas %}<div class="year-delta">{% blocktranslate with delta=y.deltas.films|stringformat:"+d" year=y.year|add:"-1" %}{{ delta }} on {{ year }}{% endblocktranslate %}</div>{% endif %}
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+  {% endif %}
+  {% if y.totals.episodes %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
     <i class="bi bi-tv year-tile-icon" aria-hidden="true"></i>
     <div class="year-figure">{{ y.totals.episodes }}</div>
     <div class="text-body-secondary">{% blocktranslate count counter=y.totals.episodes %}episode{% plural %}episodes{% endblocktranslate %} · {% blocktranslate count counter=y.totals.series %}{{ counter }} series{% plural %}{{ counter }} series{% endblocktranslate %}</div>
     {% if y.deltas %}<div class="year-delta">{% blocktranslate with delta=y.deltas.episodes|stringformat:"+d" year=y.year|add:"-1" %}{{ delta }} on {{ year }}{% endblocktranslate %}</div>{% endif %}
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+  {% endif %}
+  {% if y.totals.hours %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
     <i class="bi bi-hourglass-split year-tile-icon" aria-hidden="true"></i>
     <div class="year-figure">≈ {% blocktranslate with hours=y.totals.hours %}{{ hours }} h{% endblocktranslate %}</div>
     <div class="text-body-secondary">{% translate "in front of the screen" %}</div>
     {% if y.totals.days %}<div class="year-delta">{% blocktranslate count counter=y.totals.days %}{{ counter }} whole day{% plural %}{{ counter }} whole days{% endblocktranslate %}</div>{% endif %}
   </div></div></div>
-  <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+  {% endif %}
+  {% if y.totals.reviews %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
     <i class="bi bi-chat-quote year-tile-icon" aria-hidden="true"></i>
     <div class="year-figure">{{ y.totals.reviews }}</div>
     <div class="text-body-secondary">{% blocktranslate count counter=y.totals.reviews %}review{% plural %}reviews{% endblocktranslate %}</div>
   </div></div></div>
+  {% endif %}
 </div>
 
+{% if y.has_days %}
 <section class="card shadow-sm mb-3"><div class="card-body">
   <h3 class="h6 mb-3">{% translate "Day by day" %}</h3>
-  <svg class="year-heatmap year-heatmap-weeks" viewBox="0 0 {{ y.weeks.width }} {{ y.weeks.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
+  {% localize off %}<svg class="year-heatmap year-heatmap-weeks" viewBox="0 0 {{ y.weeks.width }} {{ y.weeks.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
     {% for month in y.weeks.months %}<text x="{{ month.x }}" y="9" class="hm-label">{{ month.day|date:"M" }}</text>{% endfor %}
     {% for cell in y.weeks.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="12" height="12" rx="2.5" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}{% for title, count in cell.titles %}&#10;{{ title }}{% if count > 1 %} ×{{ count }}{% endif %}{% endfor %}</title></rect>{% endfor %}
-  </svg>
-  <svg class="year-heatmap year-heatmap-months" viewBox="0 0 {{ y.months.width }} {{ y.months.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
+  </svg>{% endlocalize %}
+  {% localize off %}<svg class="year-heatmap year-heatmap-months" viewBox="0 0 {{ y.months.width }} {{ y.months.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
     {% for month in y.months.months %}<text x="{{ month.x }}" y="{{ month.y }}" class="hm-label">{{ month.day|date:"F" }}</text>{% endfor %}
     {% for cell in y.months.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="11" height="11" rx="2" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}{% for title, count in cell.titles %}&#10;{{ title }}{% if count > 1 %} ×{{ count }}{% endif %}{% endfor %}</title></rect>{% endfor %}
-  </svg>
+  </svg>{% endlocalize %}
   {% if y.run > 1 or y.weekday %}
   <p class="small mb-0 mt-2">
     {% if y.run > 1 %}{% blocktranslate with run=y.run month=y.run_start|date:"F" %}<b>{{ run }} days</b> in a row in {{ month }}{% endblocktranslate %}{% endif %}{% if y.run > 1 and y.weekday %} · {% endif %}{% if y.weekday %}{% blocktranslate with day=y.weekday|lower %}<b>{{ day }}</b> above all{% endblocktranslate %}{% endif %}
   </p>
   {% endif %}
 </div></section>
+{% endif %}
 
 <div class="row g-3 mb-3">
-  {% if y.versus.rows %}
+  {% if y.versus.kinder or y.versus.harsher %}
   <div class="col-lg-7"><section class="card h-100 shadow-sm"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
       <h3 class="h6 mb-0">{% translate "You and the others" %}</h3>
       <span class="small text-body-secondary">{% blocktranslate with mine=y.versus.mine|floatformat:1 others=y.versus.others|floatformat:1 %}you <b class="text-body">{{ mine }} ★</b> · the others {{ others }} ★{% endblocktranslate %}</span>
     </div>
     <div class="vs-row vs-ticks" aria-hidden="true"><span></span>
-      <svg class="vs-track" height="16" width="100%">{% for star, x in y.versus.ticks %}<text x="{{ x }}%" y="12" text-anchor="middle">{{ star }}★</text>{% endfor %}</svg>
+      {% localize off %}<svg class="vs-track" height="16" width="100%">{% for star, x in y.versus.ticks %}<text x="{{ x }}%" y="12" text-anchor="middle">{{ star }}★</text>{% endfor %}</svg>{% endlocalize %}
     </div>
     {% if y.versus.kinder %}
     <p class="vs-group">{% translate "Kinder than the others" %}</p>
@@ -89,20 +102,17 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
     <p class="vs-group">{% translate "Harsher" %}</p>
     {% for row in y.versus.harsher %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
     {% endif %}
-    {% if not y.versus.kinder and not y.versus.harsher %}
-    <p class="small text-body-secondary mb-0">{% translate "Never more than half a star from the others." %}</p>
-    {% endif %}
     <details class="mt-2">
-      <summary class="small">{% blocktranslate count counter=y.versus.rows|length %}Your {{ counter }} graded film, widest gap first{% plural %}Your {{ counter }} graded films, widest gap first{% endblocktranslate %}</summary>
+      <summary class="small">{% blocktranslate count counter=y.versus.rows|length %}Your {{ counter }} graded title, widest gap first{% plural %}Your {{ counter }} graded titles, widest gap first{% endblocktranslate %}</summary>
       {% for row in y.versus.rows %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
     </details>
   </div></section></div>
   {% endif %}
-  <div class="{% if y.versus.rows %}col-lg-5{% else %}col-12{% endif %} d-flex flex-column gap-3">
+  <div class="{% if y.versus.kinder or y.versus.harsher %}col-lg-5 d-flex flex-column{% else %}col-12 d-flex flex-column flex-md-row{% endif %} gap-3">
     {% if y.genres %}
-    <section class="card shadow-sm"><div class="card-body">
+    <section class="card shadow-sm year-flex"><div class="card-body">
       <h3 class="h6 mb-3">{% translate "Genres" %}</h3>
-      <svg class="year-ribbon" width="100%" height="32" role="img" aria-label="{% translate 'Genres' %}">{% for part in y.genres %}<rect x="{{ part.x }}%" y="0" width="{{ part.width }}%" height="32" class="rb-{{ part.index }}"><title>{% if part.label %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} · {{ part.percent }} %</title></rect>{% endfor %}</svg>
+      {% localize off %}<svg class="year-ribbon" width="100%" height="32" role="img" aria-label="{% translate 'Genres' %}">{% for part in y.genres %}<rect x="{{ part.x }}%" y="0" width="{{ part.width }}%" height="32" class="rb-{{ part.index }}"><title>{% if part.label %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} · {{ part.percent }} %</title></rect>{% endfor %}</svg>{% endlocalize %}
       <ul class="year-key small">
         {% for part in y.genres %}
         <li><i class="rb-dot rb-{{ part.index }}" aria-hidden="true"></i>{% if part.key %}<a href="?tab=watched&amp;year={{ y.year }}&amp;genre={{ part.key|urlencode }}">{{ part.label }}</a>{% else %}{% translate "Others" %}{% endif %} <span class="text-body-secondary">{{ part.percent }} %</span></li>
@@ -111,10 +121,9 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
     </div></section>
     {% endif %}
     {% if y.eras %}
-    <section class="card shadow-sm"><div class="card-body">
+    <section class="card shadow-sm year-flex"><div class="card-body">
       <h3 class="h6 mb-3">{% translate "Eras" %}</h3>
-      <svg class="year-eras" width="100%" height="100" role="img" aria-label="{% translate 'Films by decade of release' %}">{% for era in y.eras %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect>{% endfor %}</svg>
-      <div class="year-era-labels small">{% for era in y.eras %}<a href="?tab=watched&amp;year={{ y.year }}&amp;decade={{ era.label }}"{% if era.top %} class="is-top"{% endif %}>{{ era.label }}</a>{% endfor %}</div>
+      {% localize off %}<svg class="year-eras" width="100%" height="120" role="img" aria-label="{% translate 'Films by decade of release' %}">{% for era in y.eras %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect><a href="?tab=watched&amp;year={{ y.year }}&amp;kind=movie&amp;decade={{ era.label }}"><text x="{{ era.centre }}%" y="116" text-anchor="middle" class="era-label{% if era.top %} is-top{% endif %}">{{ era.label }}</text></a>{% endfor %}</svg>{% endlocalize %}
       {% if y.oldest and y.newest and y.oldest != y.newest %}
       <p class="small text-body-secondary mb-0 mt-2">{% blocktranslate with old=y.oldest.display_title old_year=y.oldest.release_date.year new=y.newest.display_title new_year=y.newest.release_date.year %}from {{ old }} ({{ old_year }}) to {{ new }} ({{ new_year }}){% endblocktranslate %}</p>
       {% endif %}
@@ -123,17 +132,35 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
   </div>
 </div>
 
-{% if y.best %}
-<div class="d-flex justify-content-between align-items-baseline mb-3">
+{% if y.versus.rows and not y.versus.kinder and not y.versus.harsher %}
+<section class="card shadow-sm mb-3"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+    <h3 class="h6 mb-0">{% translate "You and the others" %}</h3>
+    <span class="small text-body-secondary">{% blocktranslate with mine=y.versus.mine|floatformat:1 others=y.versus.others|floatformat:1 %}you <b class="text-body">{{ mine }} ★</b> · the others {{ others }} ★{% endblocktranslate %}</span>
+  </div>
+  <p class="small text-body-secondary mb-0 mt-1">{% translate "Never more than half a star from the others." %}</p>
+  <details class="mt-2">
+    <summary class="small">{% blocktranslate count counter=y.versus.rows|length %}Your {{ counter }} graded title, widest gap first{% plural %}Your {{ counter }} graded titles, widest gap first{% endblocktranslate %}</summary>
+    {% for row in y.versus.rows %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
+  </details>
+</div></section>
+{% endif %}
+
+{% if y.best or y.best_by_others %}
+<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+  {% if y.best %}
   <h3 class="h5 mb-0">{% translate "Your best rated" %}</h3>
   <a class="small" href="?tab=watched&amp;year={{ y.year }}&amp;sort=rating">{% translate "See all" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  {% else %}
+  <h3 class="h5 mb-0">{% translate "The best of your year" %} <span class="small text-body-secondary fw-normal">{% translate "by everyone else's grades" %}</span></h3>
+  {% endif %}
 </div>
 <ol class="year-podium">
-  {% for row in y.best %}
+  {% for row in y.best|default:y.best_by_others %}
   <li>
-    <a href="{{ row.href }}" class="poster-card card shadow-sm overflow-hidden"><div class="ratio ratio-2x3"><img src="{{ row.title.poster_url_card }}" class="object-fit-cover" alt="{{ row.title.display_title }}" loading="lazy"></div></a>
+    <a href="{{ row.href }}" class="poster-card card shadow-sm overflow-hidden"><div class="ratio ratio-2x3">{% if row.title.poster_url_card %}<img src="{{ row.title.poster_url_card }}" class="object-fit-cover" alt="{{ row.title.display_title }}" loading="lazy">{% else %}<span class="year-noposter">{{ row.title.display_title }}</span>{% endif %}</div></a>
     <b>{{ forloop.counter }}</b>
-    <div class="small mt-1">{{ row.title.display_title }}<br><span class="year-stars">{{ row.mine|floatformat:"-1" }} ★</span></div>
+    <div class="small mt-1">{{ row.title.display_title }}<br><span class="year-stars">{% if y.best %}{{ row.mine|floatformat:"-1" }}{% else %}{{ row.others|floatformat:1 }}{% endif %} ★</span></div>
   </li>
   {% endfor %}
 </ol>
@@ -141,8 +168,8 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
 
 {% if y.directors or y.actors %}
 <div class="row g-3 mb-3">
-  {% if y.directors %}<div class="col-md-6">{% include 'users/components/year_faces.html' with title=_("Directing") people=y.directors %}</div>{% endif %}
-  {% if y.actors %}<div class="col-md-6">{% include 'users/components/year_faces.html' with title=_("Actors") people=y.actors %}</div>{% endif %}
+  {% if y.directors %}<div class="col-md">{% include 'users/components/year_faces.html' with title=_("Directing") people=y.directors %}</div>{% endif %}
+  {% if y.actors %}<div class="col-md">{% include 'users/components/year_faces.html' with title=_("Actors") people=y.actors %}</div>{% endif %}
 </div>
 {% endif %}
 
@@ -171,7 +198,7 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
   </div>
   <div class="year-wall {{ y.wall_size }}">
     {% for movie, viewing in y.wall %}
-    <a href="{% url 'movie_details' movie.pk %}"{% if forloop.first or forloop.last %}{% if viewing.day %} class="wall-end"{% endif %}{% endif %} ><img src="{{ movie.poster_url_small }}" alt="{{ movie.display_title }}" loading="lazy"><span class="wall-title" aria-hidden="true">{{ movie.display_title }}</span>{% if forloop.first or forloop.last %}{% if viewing.day %}<b>{{ viewing.day|date:"j M" }}</b>{% endif %}{% endif %}</a>
+    <a href="{% url 'movie_details' movie.pk %}"{% if forloop.first or forloop.last %}{% if viewing.day %} class="wall-end"{% endif %}{% endif %} >{% if movie.poster_url_small %}<img src="{{ movie.poster_url_small }}" alt="{{ movie.display_title }}" loading="lazy">{% else %}<span class="year-noposter">{{ movie.display_title }}</span>{% endif %}<span class="wall-title" aria-hidden="true">{{ movie.display_title }}</span>{% if forloop.first or forloop.last %}{% if viewing.day %}<b>{{ viewing.day|date:"j M" }}</b>{% endif %}{% endif %}</a>
     {% endfor %}
   </div>
 </div></section>
@@ -179,7 +206,7 @@ opens the watched shelf narrowed the same way, or unfolds the full list here.{% 
 
 {% if y.caught %}
 <section class="card shadow-sm mb-3"><div class="card-body d-flex flex-wrap align-items-center gap-3">
-  <div class="year-caught" aria-hidden="true">{% for movie in y.caught|slice:":6" %}<img src="{{ movie.poster_url_small }}" alt="">{% endfor %}</div>
+  <div class="year-caught" aria-hidden="true">{% for movie in y.caught|slice:":6" %}{% if movie.poster_url_small %}<img src="{{ movie.poster_url_small }}" alt="">{% endif %}{% endfor %}</div>
   <div>
     <div class="year-figure">{{ y.caught|length }}</div>
     <div class="text-body-secondary">{% blocktranslate count counter=y.caught|length %}film from your watchlist at last{% plural %}films from your watchlist at last{% endblocktranslate %}{% if y.waiting_since.year < y.year %} · {% blocktranslate with since=y.waiting_since|date:"Y" %}the oldest had been waiting since {{ since }}{% endblocktranslate %}{% endif %}</div>

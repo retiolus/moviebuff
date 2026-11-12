@@ -320,8 +320,13 @@ def read_shelf(request, shelf, cards):
         how["decade"] = None
     if how["genre"] not in how["genres"]:
         how["genre"] = ""
-    if how["year"] not in how["years"]:
+    # A year asked for and holding nothing is kept, and answered with an empty
+    # grid: a link from a member's year names it on purpose, and the whole shelf
+    # in its place would pass for what that year held.
+    if how["year"] is not None and not how["years"]:
         how["year"] = None
+    elif how["year"] is not None and how["year"] not in how["years"]:
+        how["years"] = sorted([*how["years"], how["year"]], reverse=True)
     how["narrowed"] = bool(how["kind"] or how["decade"] or how["genre"] or how["year"])
     how["asked"] = any(
         request.GET.get(key) for key in ("sort", "order", "kind", "decade", "genre", "year")
@@ -440,9 +445,10 @@ def years_seen(user, visible: tuple[str, ...] | None = None) -> dict[str, set[in
     """Map each card key to the years its title counts in, the way a year is counted.
 
     A film counts in the year it was first seen, whatever was rewatched since;
-    a series in every year one of its episodes was first seen. The same rule
-    the year of :mod:`moviebuff.year_review` counts by, so that "see all" from a
-    year opens the very titles it counted. A viewing with no date is in none.
+    a series in every year one of its episodes was first seen — the rule the
+    year of :mod:`moviebuff.year_review` counts by. A series still under way is
+    on no shelf of things seen, so a year's figures can name more series than
+    this shelf holds for it. A viewing with no date is in none.
     """
     years: dict[str, set[int]] = {}
     films = (
