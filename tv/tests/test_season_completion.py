@@ -6,9 +6,11 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from fedi.models import FediActivity
+from moviebuff.viewing_dates import Precision, start_of
 from moviebuff.visibility import Visibility
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
@@ -72,6 +74,99 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         self.watch(self.episodes[0], self.started)
 
         self.assertEqual(self.season_date(), self.finished)
+
+    def opened_log_form(self, subject):
+        self.client.force_login(self.user)
+        level = "season" if isinstance(subject, TvSeason) else "show"
+        return self.client.get(reverse("tv_log", args=[level, subject.pk])).context["form"]
+
+    def test_rating_a_season_already_finished_is_dated_by_its_last_episode(self):
+        for episode in self.episodes:
+            self.watch(episode, self.finished)
+        form = self.opened_log_form(self.season)
+
+        self.client.post(
+            reverse("tv_log", args=["season", self.season.pk]),
+            {"watched_date": form.initial["watched_date"], "rating": "4.0"},
+        )
+
+        self.assertEqual(self.season_date(), self.finished)
+
+    def test_a_finished_season_or_series_offers_the_day_of_its_last_episode(self):
+        for episode in self.episodes:
+            self.watch(episode, self.finished)
+        expected = timezone.localdate(self.finished).isoformat()
+        for subject in (self.season, self.show):
+            with self.subTest(subject=subject):
+                self.assertEqual(self.opened_log_form(subject).calendar_day, expected)
+        self.client.force_login(self.user)
+        picker = self.client.get(reverse("tv_mark_watched", args=["season", self.season.pk]))
+        self.assertEqual(picker.context["form"].calendar_day, expected)
+
+    def test_a_season_rated_long_after_its_last_episode_is_published_not_pushed(self):
+        # The rule for any viewing past thirty days: a record, not news.
+        long_ago = timezone.now() - timedelta(days=40)
+        for episode in self.episodes:
+            self.watch(episode, long_ago)
+        form = self.opened_log_form(self.season)
+
+        self.client.post(
+            reverse("tv_log", args=["season", self.season.pk]),
+            {"watched_date": form.initial["watched_date"], "rating": "4.0"},
+        )
+
+        self.assertTrue(logged_watch(self.season, self.user).activity.backfilled)
+
+    def test_a_season_finished_in_a_year_offers_the_year_and_no_day(self):
+        for episode in self.episodes:
+            TvWatch.objects.create(
+                user=self.user,
+                episode=episode,
+                watched_date=start_of(date(2015, 1, 1), Precision.YEAR),
+                watched_precision=Precision.YEAR,
+            )
+
+        with translation.override("en"):
+            form = self.opened_log_form(self.season)
+
+        self.assertEqual(form.initial["watched_date"], "2015")
+
+    def test_a_finished_season_is_not_dated_later_than_now(self):
+        # The last episode's time of day is kept for the day typed, and an
+        # evening's time carried onto this morning was still to come.
+        evening = (timezone.localtime() + timedelta(hours=1)).time()
+        last = timezone.make_aware(
+            datetime.combine(timezone.localdate() - timedelta(days=3), evening)
+        )
+        for episode in self.episodes:
+            self.watch(episode, last)
+        self.opened_log_form(self.season)
+
+        with translation.override("en"):
+            self.client.post(
+                reverse("tv_log", args=["season", self.season.pk]),
+                {"watched_date": date_format(timezone.localdate()), "rating": "4.0"},
+            )
+
+        self.assertLessEqual(self.season_date(), timezone.now())
+
+    def test_a_special_left_out_of_the_count_does_not_date_the_series(self):
+        specials = TvSeason.objects.create(show=self.show, season_number=0, episode_count=1)
+        special = TvEpisode.objects.create(season=specials, episode_number=1)
+        for episode in self.episodes:
+            self.watch(episode, self.started)
+        self.watch(special, self.finished)
+
+        form = self.opened_log_form(self.show)
+
+        self.assertEqual(form.calendar_day, timezone.localdate(self.started).isoformat())
+
+    def test_a_season_under_way_still_offers_today(self):
+        self.watch(self.episodes[0], self.finished)
+
+        form = self.opened_log_form(self.season)
+
+        self.assertEqual(form.calendar_day, timezone.localdate().isoformat())
 
     def test_finishing_a_season_moves_its_standing_but_writes_no_viewing(self):
         for episode in self.episodes:

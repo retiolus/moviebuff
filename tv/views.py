@@ -40,7 +40,7 @@ from moviebuff.pagination import (
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewing_dates import written_as
+from moviebuff.viewing_dates import Precision, written_as
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
@@ -76,6 +76,7 @@ from .services import (
     ensure_season,
     ensure_show,
     episode_more_at,
+    finished_on,
     has_aired,
     leave_watch_session,
     quick_watch,
@@ -504,7 +505,14 @@ def tv_log(request, level, subject_id):
     # log.
     if entry is None and (refusal := _not_out_yet(request, subject)):
         return refusal
-    entry = entry or TvWatch(user=request.user, **{subject_field(subject): subject})
+    if entry is None:
+        moment, precision = finished_on(request.user, subject) or (None, Precision.DAY)
+        entry = TvWatch(
+            user=request.user,
+            watched_date=moment,
+            watched_precision=precision,
+            **{subject_field(subject): subject},
+        )
     return _log_viewing(request, subject, entry)
 
 
@@ -710,7 +718,9 @@ def _mark_context(user, subject, state, watched, total):
     # dropped) is left to speak for itself rather than overridden by the count.
     is_watched = state == TvProgress.WATCHED or (not state and bool(total) and watched >= total)
     return {
-        "mark_form": TvMarkWatchedForm(initial=_mark_initial(user, subject))
+        "mark_form": TvMarkWatchedForm(
+            initial=_mark_initial(user, subject, may_be_finished=is_watched)
+        )
         if user.is_authenticated
         else None,
         "mark_children": mark_children(user, subject),
@@ -783,11 +793,18 @@ def _episode_children(user, season):
     return rows
 
 
-def _mark_initial(user, subject):
-    """Prefill the mark form from the member's existing viewing of the subject."""
+def _mark_initial(user, subject, *, may_be_finished=True):
+    """Prefill the mark form from the member's existing viewing of the subject.
+
+    ``may_be_finished`` is false when the page has already counted that some
+    episode is unseen, which spares it asking again season by season.
+    """
     entry = logged_watch(subject, user)
     if entry is None:
-        return {"visibility": default_for(user)}
+        initial = {"visibility": default_for(user)}
+        if may_be_finished and (finished := finished_on(user, subject)):
+            initial["watched_date"], initial["watched_precision"] = finished
+        return initial
     initial = {
         "watched_date": entry.watched_date,
         "watched_precision": entry.watched_precision,

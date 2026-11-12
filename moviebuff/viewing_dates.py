@@ -267,13 +267,12 @@ class ViewingDateForm(forms.Form):
     def _held(self) -> tuple[datetime.datetime | None, str]:
         """The date already on the viewing, from the instance or from ``initial``.
 
-        Nothing held yet is today, to the day: the form is most often opened
-        straight after watching.
+        Nothing held yet is today, to the day, unless the view proposes a day
+        on the new viewing: the form is most often opened straight after
+        watching.
         """
         instance = getattr(self, "instance", None)
         if instance is not None:
-            if not instance.pk:
-                return None, Precision.DAY
             return instance.watched_date, instance.watched_precision
         if "watched_precision" not in self.initial:
             return None, Precision.DAY
@@ -297,8 +296,13 @@ class ViewingDateForm(forms.Form):
         return cleaned
 
     def _stored_at(self, day: datetime.date) -> datetime.datetime:
-        """The instant to keep for a day: correcting the day of an entry keeps its time."""
+        """The instant to keep for a day: correcting the day of an entry keeps its time.
+
+        Never a time still to come: an evening's time carried onto today, typed
+        in the morning, would date the viewing hours ahead.
+        """
         held, _precision = self.held_date
         if held is None:
             return start_of(day, Precision.DAY)
-        return timezone.make_aware(datetime.datetime.combine(day, timezone.localtime(held).time()))
+        kept = timezone.make_aware(datetime.datetime.combine(day, timezone.localtime(held).time()))
+        return min(kept, max(start_of(day, Precision.DAY), timezone.now()))

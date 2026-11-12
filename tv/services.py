@@ -1562,14 +1562,15 @@ def _redate_if_finished(user, subject) -> None:
     # day an episode under it was ticked does not make it any more precise.
     if entry is None or entry.watched_precision != Precision.DAY:
         return
-    if not _is_finished(user, subject):
+    finished = finished_on(user, subject)
+    if finished is None:
         return
-    finished = last_episode_seen(user, subject)
-    if finished is None or finished <= entry.watched_date:
+    moment, precision = finished
+    if precision != Precision.DAY or moment <= entry.watched_date:
         return
     # Saved whole rather than through update_fields: the note that carries this
     # viewing is rewritten by the receiver on the way out, and it reads the row.
-    entry.watched_date = finished
+    entry.watched_date = moment
     entry.save()
 
 
@@ -1601,6 +1602,34 @@ def _is_finished(user, subject) -> bool:
         if seen < total:
             return False
     return True
+
+
+def finished_on(user, subject):
+    """When the member saw the last of a season or a series, once they have seen every episode.
+
+    What a viewing logged on a finished season says by default: a member who
+    grades a season weeks after their last episode is telling us what they
+    thought of it, not that they watched it again that evening. The latest
+    dated episode viewing and how precise its date is, ``(None, UNKNOWN)`` when
+    none of them is dated, ``None`` while some episode is still to be seen. A
+    series is read without its specials when the member does not count them,
+    as :func:`_is_finished` reads it.
+    """
+    if isinstance(subject, TvEpisode) or not _is_finished(user, subject):
+        return None
+    if isinstance(subject, TvSeason):
+        viewings = TvWatch.objects.filter(user=user, episode__season=subject)
+    else:
+        viewings = TvWatch.objects.filter(user=user, episode__season__show=subject)
+        if not progress_includes_specials(user):
+            viewings = viewings.exclude(episode__season__season_number=0)
+    last = (
+        viewings.filter(watched_date__isnull=False)
+        .order_by("-watched_date")
+        .values_list("watched_date", "watched_precision")
+        .first()
+    )
+    return last or (None, Precision.UNKNOWN)
 
 
 def last_episode_seen(user, subject):
