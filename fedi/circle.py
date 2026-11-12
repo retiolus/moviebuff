@@ -36,7 +36,7 @@ from datetime import UTC, date, datetime, time
 from operator import itemgetter
 from statistics import fmean
 
-from django.db.models import F, Max, Window
+from django.db.models import Count, F, Max, Q, Window
 from django.db.models.functions import Coalesce, RowNumber
 
 from fedi.audience import FOLLOWERS_AUDIENCE, PUBLIC_AUDIENCE
@@ -508,45 +508,67 @@ def _peer_said(held, row):
 
 
 def _reached(standing, subject, by_user, ids):
-    """Say how far into a series each account has got, in episodes they logged.
+    """Say how far into the series each account on the block has got, in episodes they logged.
 
     The furthest episode, never a fraction: only a member of this server has
     every tick recorded here, and quoting a proportion for a peer would turn the
     part of their history that happens to have arrived into the whole of it.
 
-    An account that has logged episodes and said nothing about the series is
+    Always as far as the whole series, whichever of its pages the block is on:
+    "up to S01E06" on season one's page, for somebody already into season three,
+    read as somebody who stopped there. Who is on the block is still the page's
+    to say — an account appears for an episode logged under it — and the badge
+    and the grade beside them stay the page's own.
+
+    An account that has logged episodes and said nothing about the subject is
     watching it. Said of a peer that is a reading rather than a record, and the
     line beside it shows its working; where their entries do say how the series is
     going, :func:`_gave_up` has already said it and this leaves it alone.
     """
-    under = _under(subject)
-    if under is None:
-        return
+    series = {"episode__season__show": _series_of(subject)}
+    here = _on_the_page(subject)
 
     local = (
-        TvWatch.objects.filter(user_id__in=by_user, visibility__in=FOR_A_FOLLOWER, **under)
+        TvWatch.objects.filter(user_id__in=by_user, visibility__in=FOR_A_FOLLOWER, **series)
         .values("user_id")
-        .annotate(reached=Max(_PACKED))
+        .annotate(reached=Max(_PACKED), here=Count("pk", filter=here))
     )
     remote = (
         without_removed(
             FediRemoteTvReview.objects.filter(
-                remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **under
+                remote_actor_id__in=ids, audience__in=_FOR_A_FOLLOWER, **series
             ),
             "ap_id",
             as_minted=True,
         )
         .values("remote_actor_id")
-        .annotate(reached=Max(_PACKED))
+        .annotate(reached=Max(_PACKED), here=Count("pk", filter=here))
     )
-    furthest = {by_user[row["user_id"]]: row["reached"] for row in local}
-    furthest.update({row["remote_actor_id"]: row["reached"] for row in remote})
+    furthest = [(by_user[row["user_id"]], row) for row in local]
+    furthest += [(row["remote_actor_id"], row) for row in remote]
 
-    for who, reached in furthest.items():
+    for who, row in furthest:
+        if who not in standing and not row["here"]:
+            continue
         held = standing.setdefault(who, _held(WATCHING, None))
         if not held["state"]:
             held["state"] = WATCHING
-        held["reached"] = _spelt(reached)
+        held["reached"] = _spelt(row["reached"])
+
+
+def _series_of(subject):
+    if isinstance(subject, TvEpisode):
+        return subject.season.show
+    if isinstance(subject, TvSeason):
+        return subject.show
+    return subject
+
+
+def _on_the_page(subject) -> Q:
+    """Match the episode entries that put an account on ``subject``'s block."""
+    if isinstance(subject, TvEpisode):
+        return Q(episode=subject)
+    return Q(**_under(subject))
 
 
 def _under(subject):

@@ -435,6 +435,46 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.episodes[0]), {"@bob": "watched"})
         self.assertEqual(circle_on(self.episodes[1], self.reader), [])
 
+    def test_how_far_is_always_counted_on_the_whole_series(self):
+        # Season two's page said "up to S02E05" of somebody already into season
+        # three, which reads as somebody who stopped there.
+        later = TvSeason.objects.create(show=self.show, season_number=3, episode_count=8)
+        further = TvEpisode.objects.create(season=later, episode_number=1)
+        bob = self.follow(self._member("bob"))
+        carol = self.peer("carol")
+        for n, episode in enumerate((self.episodes[0], further)):
+            TvWatch.objects.create(user=bob, episode=episode, watched_date=timezone.now())
+            FediRemoteTvReview.objects.create(
+                audience="public",
+                ap_id=f"https://peer.example/notes/9{n}",
+                remote_actor=carol,
+                episode=episode,
+                watch_state="complete",
+            )
+
+        for page, state in (
+            (self.show, "watching"),
+            (self.season, "watching"),
+            # The episode's page keeps its own badge; only the reach is the series'.
+            (self.episodes[0], "watched"),
+        ):
+            with self.subTest(page=page):
+                rows = {row["handle"]: row for row in circle_on(page, self.reader)}
+                self.assertEqual(set(rows), {"@bob", "@carol@peer.example"})
+                for row in rows.values():
+                    self.assertEqual((row["state"], row["reached"]), (state, "S03E01"))
+
+    def test_somebody_who_saw_nothing_of_a_season_is_not_on_its_page(self):
+        later = TvSeason.objects.create(show=self.show, season_number=3, episode_count=8)
+        further = TvEpisode.objects.create(season=later, episode_number=1)
+        bob = self.follow(self._member("bob"))
+        TvWatch.objects.create(user=bob, episode=further, watched_date=timezone.now())
+
+        self.assertEqual(circle_on(self.season, self.reader), [])
+        self.assertEqual(circle_on(self.episodes[0], self.reader), [])
+        (row,) = circle_on(later, self.reader)
+        self.assertEqual(row["reached"], "S03E01")
+
     def test_a_four_figure_episode_number_does_not_wrap_into_the_season(self):
         # An absolute-numbered series really does reach four figures, and the
         # furthest episode is packed into one number to be taken a maximum of.

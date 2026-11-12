@@ -43,6 +43,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   already watched no longer logs it as watched that day: the date offered is
   the day of its last episode, and the post says you rated it rather than
   that you finished it.
+- "Up to" beside the accounts you follow, on a series' season and episode
+  pages, counts how far they have got into the whole series rather than into
+  that season, which made somebody in season three look stuck in season one.
 - A film TMDB has no budget, runtime or IMDb number for is no longer
   read from TMDB again at every visit, nor a season at every visit when TMDB
   lists no episodes for it: once a day for a film, once an hour for a season.
