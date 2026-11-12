@@ -24,6 +24,8 @@ worse to land than the failure the caller was already written for.
 from __future__ import annotations
 
 import json as _json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 import requests
@@ -37,6 +39,58 @@ READ_TIMEOUT = 5
 # Read in pieces, so that the cap is asked about while the body is still arriving
 # rather than once all of it is already here.
 READ_CHUNK = 64 * 1024
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What a host said: its status, its headers, and a body held under the cap."""
+
+    status: int
+    headers: Mapping[str, str]
+    body: bytes
+
+
+def fetch(
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    data: Any = None,
+    json: Any = None,
+    timeout: tuple[float, float] = (CONNECT_TIMEOUT, READ_TIMEOUT),
+    max_bytes: int = MAX_BYTES,
+) -> Answer | None:
+    """Return what the host answered, whatever the status, or ``None`` on any failure.
+
+    For a caller that has to tell a refusal from an outage — a host asking it to
+    come back later says so in a status and a header, which :func:`request_json`
+    folds into the same ``None`` as everything else. A transport error or a body
+    past the cap is still ``None``: neither is an answer.
+    """
+    try:
+        with requests.request(
+            method,
+            url,
+            # Identity last, so it wins over whatever a caller asked for: the
+            # encoding is not a preference here but the reason the cap below
+            # means anything, and a body that has to be expanded before it can
+            # be counted is one the far side has already been allowed to size.
+            headers={**(headers or {}), "Accept-Encoding": "identity"},
+            data=data,
+            json=json,
+            timeout=timeout,
+            stream=True,
+            allow_redirects=False,
+        ) as response:
+            length = response.headers.get("Content-Length")
+            if length is not None and length.isdigit() and int(length) > max_bytes:
+                return None
+            body = _read_capped(response, max_bytes)
+            if body is None:
+                return None
+            return Answer(response.status_code, response.headers, body)
+    except requests.RequestException:
+        return None
 
 
 def request_json(
@@ -54,30 +108,12 @@ def request_json(
     day into ours, so every timeout, transport error, oversize body or unparsable
     answer resolves to ``None`` and the badge simply does not show.
     """
+    answer = fetch(method, url, headers=headers, json=json, timeout=timeout, max_bytes=max_bytes)
+    if answer is None or answer.status != 200:
+        return None
     try:
-        with requests.request(
-            method,
-            url,
-            # Identity last, so it wins over whatever a caller asked for: the
-            # encoding is not a preference here but the reason the cap below
-            # means anything, and a body that has to be expanded before it can
-            # be counted is one the far side has already been allowed to size.
-            headers={**(headers or {}), "Accept-Encoding": "identity"},
-            json=json,
-            timeout=timeout,
-            stream=True,
-            allow_redirects=False,
-        ) as response:
-            if response.status_code != 200:
-                return None
-            length = response.headers.get("Content-Length")
-            if length is not None and length.isdigit() and int(length) > max_bytes:
-                return None
-            body = _read_capped(response, max_bytes)
-            if body is None:
-                return None
-        return _json.loads(body)
-    except (requests.RequestException, ValueError):
+        return _json.loads(answer.body)
+    except ValueError:
         return None
 
 
