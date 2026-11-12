@@ -6,7 +6,7 @@ the people who use one. A release is a `vX.Y.Z` tag on `main`; versions follow
 release may change the schema or the wire format — **Upgrading** says what that
 asks of a server. The format follows [Keep a Changelog](https://keepachangelog.com).
 
-## Unreleased
+## 0.1.1 — 2026-11-12
 
 ### Changed
 
