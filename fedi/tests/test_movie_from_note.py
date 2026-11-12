@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from fedi.services.movies import ensure_movie_from_note
+from movies.models import Movie
 
 # A movie this instance has never seen, as TMDB describes it.
 TMDB_PAYLOAD = {
@@ -44,3 +45,12 @@ class EnsureMovieFromNoteTests(TestCase):
         movie = ensure_movie_from_note(NOTE, allow_fetch=True)
 
         self.assertIsNone(movie.release_date)
+
+    @patch("fedi.services.movies.TMDbConnector")
+    def test_a_page_drawing_the_note_never_asks_tmdb_about_a_held_film(self, connector_cls):
+        held = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell", overview="")
+
+        movie = ensure_movie_from_note(NOTE)
+
+        self.assertEqual(movie, held)
+        connector_cls.assert_not_called()

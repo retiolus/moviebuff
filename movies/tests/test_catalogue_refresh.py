@@ -5,6 +5,7 @@ import datetime
 from unittest.mock import Mock, patch
 
 import requests
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -162,6 +163,7 @@ class RefreshMovieTests(TestCase):
     @patch("movies.services.TMDbConnector")
     def test_what_was_kept_reaches_the_page(self, connector_cls):
         connector_cls.return_value = a_connector()
+        self.client.force_login(get_user_model().objects.create_user(username="alice"))
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
@@ -172,6 +174,10 @@ class RefreshMovieTests(TestCase):
 
 class FirstVisitTests(TestCase):
     """Opening a search result TMDB knows and this catalogue does not."""
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     @patch("movies.services.TMDbConnector")
     def test_an_announced_film_is_catalogued_and_opened(self, connector_cls):

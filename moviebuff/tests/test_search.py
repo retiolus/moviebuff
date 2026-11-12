@@ -110,6 +110,10 @@ class SearchResultsTests(TestCase):
             response = self.client.get(self.url, {"q": "fight", **(params or {})}, **meta)
         return response, search_connector, lookup
 
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
+
     def test_a_movie_result_names_who_directed_it(self):
         response, _, _ = self.search()
 
@@ -273,6 +277,10 @@ class SearchFilterTests(TestCase):
     def endpoints(self, instance):
         return [call.args[0] for call in instance.search_page.call_args_list]
 
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
+
     def test_the_default_asks_films_and_series_apart(self):
         """Not the blended endpoint: its people crowd out titles. They are asked apart too."""
         instance = self.connector()
@@ -345,6 +353,10 @@ class SearchByLinkTests(TestCase):
             payload={"id": activity_id, "type": "Create", "object": {"id": note_id}},
         )
         return note_id
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_a_post_written_here_opens_from_its_link(self):
         note_id = self.our_note()

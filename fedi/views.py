@@ -84,7 +84,7 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from moviebuff.throttle import client_address, within_budget
+from moviebuff.throttle import client_address, log_in_first, may_reach_out, within_budget
 from moviebuff.version import REPOSITORY, running_version
 from moviebuff.visibility import (
     FOR_A_FOLLOWER,
@@ -363,7 +363,9 @@ def _read_page_of_notes(
         answered=read_each_note(
             lambda notes: answering(notes, reader=request.user), [obj for _, obj in posts]
         ),
-        lists=read_each_note(list_previews, posts),
+        lists=read_each_note(
+            lambda notes: list_previews(notes, reaches_out=may_reach_out(request)), posts
+        ),
     )
 
 
@@ -566,33 +568,28 @@ def tag_timeline(request, name):
     return _feed_response(request, streams, "tag", tag=key)
 
 
-DISCOVER_WINDOW_S = 3600
-TOO_MANY_LOOKED_UP = gettext_lazy(
-    "Too many accounts on other servers were looked up from here. Sign in, or try again in an hour."
-)
-
-
 def remote_profile(request, actor_host, username):
     """Render a profile page for a remote ActivityPub actor.
 
     An account we have never seen is discovered with WebFinger (RFC7033 §3.1)
     and retrieved per ActivityPub §3.2, because there is no other way to learn
-    who it is. Every visit after that one is answered from
-    :class:`FediRemoteActor`, and the profile is brought up to date in the
-    background: reading this page waits on no other server, and still shows
-    what we know when that server is down. An account on a server the
+    who it is; a visitor is asked to sign in first, since a visitor's request
+    reaches no other server (:func:`moviebuff.throttle.may_reach_out`). Every
+    visit after that one is answered from :class:`FediRemoteActor`, and for a
+    member the profile is brought up to date in the background: reading this
+    page waits on no other server, and still shows what we know when that
+    server is down. An account on a server the
     moderators suspended has no page here.
     """
 
     if not settings.ACTIVITYPUB_ENABLED or is_suspended(f"https://{actor_host}/"):
         raise Http404
 
-    walk_allowed = None
+    reaches_out = may_reach_out(request)
     remote_actor = _cached_remote_actor(actor_host, username)
     if remote_actor is None:
-        walk_allowed = may_discover(request)
-        if not walk_allowed:
-            return too_many_looked_up(request)
+        if not reaches_out:
+            return redirect(log_in_first(request.get_full_path()))
         actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
         if is_suspended(actor_id):
             raise Http404
@@ -604,10 +601,9 @@ def remote_profile(request, actor_host, username):
     # The handle's domain need not be the server's: the block is on the server.
     if is_suspended(remote_actor.id):
         raise Http404
-    schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
-    if sync_is_due(remote_actor) and (
-        walk_allowed if walk_allowed is not None else may_discover(request)
-    ):
+    if reaches_out:
+        schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
+    if reaches_out and sync_is_due(remote_actor):
         # Both the profile and the outbox are a network walk, and neither one
         # happens inline.
         _queue(sync_remote_actor_task, remote_actor.id)
@@ -661,7 +657,8 @@ def remote_profile(request, actor_host, username):
         page_obj, next_page_url = page_of(
             request, peer_lists(remote_actor, request.user), POSTERS_PER_PAGE
         )
-        schedule_list_checks(page_obj)
+        if reaches_out:
+            schedule_list_checks(page_obj)
         for row in page_obj:
             row.description_html = folded_marks(row.description)
             row.posters = preview_works(row)
@@ -858,47 +855,6 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
         unfollow_url=reverse("unfollow_remote", args=[actor_host, username]),
         state_url=reverse("follow_state_remote", args=[actor_host, username]),
         handle=f"@{username}@{actor_host}",
-    )
-
-
-def may_discover(request) -> bool:
-    """Whether this visitor may have an account discovered here, or its outbox walked.
-
-    A member may. Anyone else, within a budget per address: each account read
-    may have hundreds of lists kept and read here, minting accounts costs their
-    server nothing, and looking one up holds a web worker on that server.
-    """
-    return request.user.is_authenticated or within_budget(
-        "fedi:discover",
-        client_address(request),
-        settings.FEDI_DISCOVER_RATELIMIT,
-        window=DISCOVER_WINDOW_S,
-    )
-
-
-def may_walk_a_thread(request) -> bool:
-    """Whether opening a post may send a worker after its conversation for this visitor.
-
-    A member may. Anyone else, within a budget per address, and one of its own: a
-    visitor reading posts should still be able to look an account up. Past it, the
-    post is drawn with what this server holds.
-    """
-    return request.user.is_authenticated or within_budget(
-        "fedi:thread-walk",
-        client_address(request),
-        settings.FEDI_DISCOVER_RATELIMIT,
-        window=DISCOVER_WINDOW_S,
-    )
-
-
-def too_many_looked_up(request):
-    """Answer a visitor past that budget."""
-    messages.error(request, TOO_MANY_LOOKED_UP)
-    return render(
-        request,
-        "moviebuff/search_results.html",
-        {"query": "", "active_type": "all"},
-        status=429,
     )
 
 
@@ -1984,7 +1940,7 @@ def _thread_swap(request, note_id: str, actor, reply):
     full = request.POST.get("view") == "page"
     reader = actor_of(request.user)
     if full:
-        rows = flatten_thread(_reply_tree(note_id, actor, reader=reader))
+        rows = flatten_thread(_reply_tree(note_id, actor, reader=reader, reaches_out=True))
         pages = _pages_reaching(rows, reply.id)
         shown = rows[: THREAD_PAGE_SIZE * pages]
         next_page = pages + 1 if len(rows) > len(shown) else 0
@@ -2072,14 +2028,15 @@ def _answered_reply(reply_id, note_id: str, actor):
     return answered
 
 
-def _reply_tree(note_id: str, viewer, *, reader) -> list:
+def _reply_tree(note_id: str, viewer, *, reader, reaches_out: bool) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
     Flat in the database and a tree on the page: a reply names the one it
     answers, and the page has to nest them. A reply whose parent is missing —
     it was taken down, or never reached us — is shown at the root rather than
     dropped, because it is still something somebody said about this post. One a
-    moderator removed is kept in its place and drawn as removed.
+    moderator removed is kept in its place and drawn as removed. Answers due a
+    second reading are asked after only when ``reaches_out``.
     """
     replies = list(
         FediReply.objects.readable_by(reader, removed_too=True)
@@ -2087,8 +2044,11 @@ def _reply_tree(note_id: str, viewer, *, reader) -> list:
         .select_related("parent_reply")
         .order_by("published", "id")
     )
-    again = read_again(replies)
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies if r.ap_id in again])
+    if reaches_out:
+        again = read_again(replies)
+        schedule_revalidation(
+            [(r.ap_id, FediRemoteState.REPLY) for r in replies if r.ap_id in again]
+        )
     # Counted for the whole thread at once, however deeply it nests.
     strip_replies(replies, viewer)
 
@@ -2122,7 +2082,9 @@ def _thread_asked_for(request) -> int:
     return max(1, min(wanted, 20))
 
 
-def _thread_page(note_id: str, viewer, pages: int, *, reader) -> tuple[list, int]:
+def _thread_page(
+    note_id: str, viewer, pages: int, *, reader, reaches_out: bool
+) -> tuple[list, int]:
     """Return the conversation as far down as it was asked for, and what is left.
 
     The whole thread is read and the page is cut from it. A thread is bounded
@@ -2131,12 +2093,12 @@ def _thread_page(note_id: str, viewer, pages: int, *, reader) -> tuple[list, int
     """
     rows = []
     with costing_only_the_note(note_id):
-        rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
+        rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader, reaches_out=reaches_out))
     shown = rows[: THREAD_PAGE_SIZE * pages]
     return shown, pages + 1 if len(rows) > len(shown) else 0
 
 
-def _answered_card(obj: dict, reader):
+def _answered_card(obj: dict, reader, *, reaches_out: bool = False):
     """Return the post this one answers, as a card, when ``reader`` may read it.
 
     Above the post on its own page, the way every server of this kind shows a
@@ -2145,7 +2107,8 @@ def _answered_card(obj: dict, reader):
 
     Nothing for an answer to an answer. What is above it is not a post and has
     no card; drawing the post the whole thread hangs from instead would put one
-    author above a line naming another.
+    author above a line naming another. A peer's list it carries is asked after
+    only when ``reaches_out``.
     """
     with costing_only_the_note(obj):
         target = answered_id(obj)
@@ -2164,7 +2127,9 @@ def _answered_card(obj: dict, reader):
             author=held["author"],
             visibility=held["visibility"],
             local_url=held["href"] if not is_local_iri(target) else "",
-            list_preview=list_previews([(held["by"], note)]).get((held["by"], target)),
+            list_preview=list_previews([(held["by"], note)], reaches_out=reaches_out).get(
+                (held["by"], target)
+            ),
         )
     return None
 
@@ -2208,7 +2173,7 @@ def remote_note(request, activity_id):
     obj = act.payload.get("object") or {}
     # The column, not the payload: it is the spelling every count is filed under.
     note_id = act.object_id or address_in(obj.get("id"))
-    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
+    ask_for_thread(note_id, may_walk=lambda: may_reach_out(request))
 
     peer = act.remote_actor
     author = {}
@@ -2230,14 +2195,18 @@ def remote_note(request, activity_id):
         local_url=reverse("remote_note", args=[act.id]),
     )
     rows, next_page = _thread_page(
-        note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
+        note_id,
+        acting_actor(request),
+        _thread_asked_for(request),
+        reader=actor_of(request.user),
+        reaches_out=may_reach_out(request),
     )
     card["thread"] = rows
     card["thread_next"] = next_page
     # The walk asked for above is out fetching; the page redraws the thread as
     # the answers come in rather than leaving them for the next visit.
     card["thread_walking"] = thread_walking(note_id)
-    answered_card = _answered_card(obj, request.user)
+    answered_card = _answered_card(obj, request.user, reaches_out=may_reach_out(request))
     guard([card, answered_card], request.user)
     response = render(
         request,
@@ -2285,7 +2254,7 @@ def note_object(request, note_uuid):
     # A post of ours holds only the answers that were addressed here, and an
     # answer to one of those was addressed to whoever wrote it. Opening the page
     # is what asks for the rest — see :mod:`fedi.services.threads`.
-    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
+    ask_for_thread(note_id, may_walk=lambda: may_reach_out(request))
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
@@ -2296,7 +2265,11 @@ def note_object(request, note_uuid):
         .count()
     )
     rows, next_page = _thread_page(
-        note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
+        note_id,
+        acting_actor(request),
+        _thread_asked_for(request),
+        reader=actor_of(request.user),
+        reaches_out=may_reach_out(request),
     )
 
     owner = getattr(act.actor, "user", None)
@@ -2315,12 +2288,12 @@ def note_object(request, note_uuid):
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
             answering=answering([obj], reader=request.user).get(note_id),
             thread=rows,
-            list_preview=list_previews([("", obj)]).get(("", note_id)),
+            list_preview=list_previews([("", obj)], reaches_out=False).get(("", note_id)),
         ),
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
-        "answered_card": _answered_card(obj, request.user),
+        "answered_card": _answered_card(obj, request.user, reaches_out=may_reach_out(request)),
     }
     context["card"]["thread_next"] = next_page
     context["card"]["thread_walking"] = thread_walking(note_id)

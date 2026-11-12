@@ -19,6 +19,7 @@ from fedi.models import (
 )
 from fedi.services.webfinger import ServerUnreachable
 from fedi.tests.fakes import actor_response, resolving_publicly
+from moviebuff.throttle import log_in_first
 from movies.models import Movie, Watched, Watchlist
 
 
@@ -334,6 +335,10 @@ class ProfileSearchTests(TestCase):
     def setUpTestData(cls):
         User = get_user_model()
         cls.user = User.objects.create_user(username="carol", password="pwd", email="c@example.com")
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_search_profiles_returns_profile_link(self):
         url = reverse("search")
@@ -722,9 +727,10 @@ def _found_on_its_server(username, host):
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
-    FEDI_DISCOVER_RATELIMIT=2,
 )
-class SearchDiscoveryBudgetTests(TestCase):
+class SearchDiscoveryTests(TestCase):
+    """A handle somewhere else is looked up for a member; a visitor is asked to sign in."""
+
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
@@ -733,16 +739,19 @@ class SearchDiscoveryBudgetTests(TestCase):
         return (client or self.client).get(reverse("search"), {"q": handle})
 
     @patch("users.views.discover_actor", side_effect=_found_on_its_server)
-    def test_a_visitor_past_the_budget_asks_no_server_and_keeps_no_account(self, discover):
-        answers = [self.search(f"@u{n}@s{n}.example").status_code for n in range(4)]
+    def test_a_visitor_asks_no_server_and_keeps_no_account(self, discover):
+        response = self.search("@u1@s1.example")
 
-        self.assertEqual(answers, [200, 200, 429, 429])
-        self.assertEqual(discover.call_count, 2)
-        self.assertEqual(FediRemoteActor.objects.count(), 2)
-        self.assertContains(self.search("@u9@s9.example"), "try again in an hour", status_code=429)
+        self.assertRedirects(
+            response,
+            log_in_first(f"{reverse('search')}?q=%40u1%40s1.example"),
+            fetch_redirect_response=False,
+        )
+        discover.assert_not_called()
+        self.assertFalse(FediRemoteActor.objects.exists())
 
     @patch("users.views.discover_actor", side_effect=_found_on_its_server)
-    def test_a_member_discovers_whatever_the_budget(self, discover):
+    def test_a_member_discovers_as_many_as_they_look_for(self, discover):
         self.client.force_login(get_user_model().objects.create_user("alice", password="x"))
 
         answers = [self.search(f"@u{n}@s{n}.example").status_code for n in range(4)]
@@ -751,7 +760,7 @@ class SearchDiscoveryBudgetTests(TestCase):
         self.assertEqual(discover.call_count, 4)
 
     @patch("users.views.discover_actor", side_effect=_found_on_its_server)
-    def test_an_account_somebody_here_follows_spends_nothing(self, discover):
+    def test_an_account_somebody_here_follows_is_found_by_a_visitor(self, discover):
         alice = get_user_model().objects.create_user("alice", password="x")
         FediFollowing.objects.create(
             actor=alice.fediactor,
@@ -759,20 +768,6 @@ class SearchDiscoveryBudgetTests(TestCase):
             state=FediFollowing.ACCEPTED,
         )
 
-        for _ in range(4):
-            self.assertEqual(self.search("@bob@known.example").status_code, 200)
+        self.assertEqual(self.search("@bob@known.example").status_code, 200)
 
         discover.assert_not_called()
-        self.assertEqual(self.search("@u1@s1.example").status_code, 200)
-        self.assertEqual(discover.call_count, 1)
-
-    @override_settings(FEDI_DISCOVER_RATELIMIT=1)
-    @patch("fedi.views.discover_actor", side_effect=_found_on_its_server)
-    @patch("users.views.discover_actor", side_effect=_found_on_its_server)
-    def test_a_search_and_a_profile_spend_one_budget(self, searched, visited):
-        self.assertEqual(self.search("@u1@s1.example").status_code, 200)
-
-        page = self.client.get(reverse("remote_profile", args=["s2.example", "u2"]))
-
-        self.assertEqual(page.status_code, 429)
-        visited.assert_not_called()

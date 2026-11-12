@@ -38,9 +38,11 @@ from __future__ import annotations
 
 import ipaddress
 import time
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.cache import cache
+from django.shortcuts import resolve_url
 
 # Long enough that a burst is what it catches rather than ordinary use, short
 # enough that a client throttled by mistake is not shut out for an afternoon.
@@ -52,6 +54,23 @@ WINDOW = 60
 # already gunicorn's business and nginx's, so this bounds the parsing and not the
 # request, and a second ceiling on the request does not belong here.
 MAX_FORWARDED_HOPS = 8
+
+
+def may_reach_out(request) -> bool:
+    """Whether this request may have this server ask anything of another one.
+
+    Only a member's may. A visitor reads what this server already holds: no call
+    to TMDB, to a ratings source or to another server of the Fediverse, inline or
+    queued. A budget per address cannot stand in for this rule: a crawler spread
+    over seventy addresses read 76,000 people's pages in a day, each one a call
+    to TMDB on a key both servers share.
+    """
+    return request.user.is_authenticated
+
+
+def log_in_first(href: str) -> str:
+    """The address that signs a visitor in and then takes them to ``href``."""
+    return f"{resolve_url(settings.LOGIN_URL)}?{urlencode({'next': href})}"
 
 
 def _address(written: str):

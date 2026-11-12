@@ -258,7 +258,7 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
                         patch("fedi.views._queue"),
                     ):
                         page = reverse("remote_profile", args=["mal.example", "mallory"])
-                        self.assertEqual(self.client.get(page).status_code, 200)
+                        self.assertEqual(self.member.get(page).status_code, 200)
 
     def test_no_odd_webfinger_answer_ends_the_page_finding_her(self):
         for links in (5, "abc", {"a": 1}, [5], [[]], [{"rel": {}, "type": []}], [{"rel": "self"}]):
@@ -269,4 +269,4 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
                     return_value=(200, {"links": links}),
                 ):
                     page = reverse("remote_profile", args=["mal.example", "nobody"])
-                    self.assertEqual(self.client.get(page).status_code, 404)
+                    self.assertEqual(self.member.get(page).status_code, 404)

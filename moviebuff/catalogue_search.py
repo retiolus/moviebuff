@@ -11,6 +11,10 @@ next person to look for the same title all cost nothing.
 What is kept is TMDB's answer, not a page of ours, so it is shared by everyone
 who asks the same thing in the same language and never says anything about
 who asked.
+
+A visitor's search asks TMDB nothing (:func:`moviebuff.throttle.may_reach_out`):
+it is answered from the catalogue this server holds, in the same shape, by
+:func:`find_here` and :func:`people_here`.
 """
 
 from __future__ import annotations
@@ -23,8 +27,13 @@ from datetime import date
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.models import BooleanField, Case, Count, F, Q, When
 
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.catalogue_language import spoken
+from movies.models import Movie
+from people.models import Person
+from tv.models import TvShow
 
 # The kinds a catalogue search keeps; TMDB's blended search also finds people.
 KEPT_KINDS = ("movie", "tv")
@@ -37,6 +46,9 @@ PEOPLE = "person"
 # reader is not looking for a title but scanning a list, and a better word is
 # the quicker way to what they want.
 MAX_TMDB_PAGES = 5
+
+# How deep a visitor's search reads what is held here: as deep as one reads TMDB.
+HELD_READ = MAX_TMDB_PAGES * 20
 
 # How long an answer is kept. Long enough to cover a reader scrolling and coming
 # back, short enough that a film announced this morning is found this afternoon.
@@ -215,6 +227,111 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
                 return found
             page += 1
     return found
+
+
+def find_here(query, kind=None) -> Found:
+    """Find what this server holds that the words name, as :func:`find` hands it.
+
+    A title is matched on its names only — its title, its original one and its
+    title in each language — and asked the way :func:`_streams` asks TMDB:
+    narrowed to a year the words end on, then as typed. What is read is the same
+    for every page of one search, as TMDB's first pages are, so a hit never moves
+    from one screenful to another: a title named exactly by the words first,
+    then the most graded, no deeper than a search reads TMDB. Only what carries a
+    TMDB number is offered: a hit is opened by it.
+    """
+    if kind == PEOPLE:
+        return Found(hits=[{**person, "media_type": PEOPLE} for person in people_here(query)])
+    hits, seen = [], set()
+    for stream in _streams(query, kind):
+        words = " ".join(stream.query.split())
+        if not words:
+            continue
+        found = []
+        if "movie" in stream.endpoints:
+            films = _named(Movie.objects.exclude(tmdb_id=None), words)
+            if stream.year is not None:
+                films = films.filter(release_date__year=stream.year)
+            found += [_film_hit(movie) for movie in _named_first(films, words)]
+        if "tv" in stream.endpoints:
+            shows = _named(TvShow.objects.exclude(tmdb_id=None), words)
+            if stream.year is not None:
+                shows = shows.filter(first_air_date__year=stream.year)
+            found += [_show_hit(show) for show in _named_first(shows, words)]
+        for hit in sorted(found, key=lambda hit: (not hit["exact"], -popularity(hit))):
+            if (hit["media_type"], hit["id"]) not in seen:
+                seen.add((hit["media_type"], hit["id"]))
+                hits.append(hit)
+    return Found(hits=hits[:HELD_READ])
+
+
+def people_here(query) -> list[dict]:
+    """The people this server holds whose name holds the words, in TMDB's shape for one."""
+    words = " ".join(query.split())
+    if not words:
+        return []
+    people = (
+        Person.objects.exclude(tmdb_id=None)
+        .filter(name__icontains=words)
+        .annotate(credited=Count("credits"))
+        .order_by("-credited", "name")[:RANKED_WINDOW]
+    )
+    return [
+        {
+            "id": person.tmdb_id,
+            "name": person.name,
+            "profile_path": person.tmdb_profile_path,
+            "known_for_department": person.known_for_department,
+            "known_for": [],
+            "popularity": person.credited,
+        }
+        for person in people
+    ]
+
+
+def _named(titles, words):
+    names = Q(title__icontains=words) | Q(original_title__icontains=words)
+    for language in spoken():
+        names |= Q(**{f"translations__{language}__title__icontains": words})
+    return titles.filter(names)
+
+
+def _named_first(titles, words):
+    return titles.annotate(
+        exact=Case(
+            When(Q(title__iexact=words) | Q(original_title__iexact=words), then=True),
+            default=False,
+            output_field=BooleanField(),
+        )
+    ).order_by("-exact", F("tmdb_vote_count").desc(nulls_last=True), "title")[:HELD_READ]
+
+
+def _film_hit(movie) -> dict:
+    return {
+        "media_type": "movie",
+        "id": movie.tmdb_id,
+        "title": movie.display_title,
+        "original_title": movie.original_title,
+        "release_date": movie.release_date.isoformat() if movie.release_date else "",
+        "overview": movie.display_overview,
+        "poster_path": movie.tmdb_poster_path,
+        "popularity": movie.tmdb_vote_count or 0,
+        "exact": movie.exact,
+    }
+
+
+def _show_hit(show) -> dict:
+    return {
+        "media_type": "tv",
+        "id": show.tmdb_id,
+        "name": show.display_title,
+        "original_name": show.original_title,
+        "first_air_date": show.first_air_date.isoformat() if show.first_air_date else "",
+        "overview": show.display_overview,
+        "poster_path": show.tmdb_poster_path,
+        "popularity": show.tmdb_vote_count or 0,
+        "exact": show.exact,
+    }
 
 
 # How much of a search is put in an order of our own: TMDB's first page, which

@@ -145,7 +145,9 @@ def _movie_from_identifiers(obj: dict, *, allow_fetch: bool) -> Movie | None:
     reach the film it holds, not a second copy of it. A film not held here is
     catalogued only as TMDB vouches for it, and only where fetching is allowed;
     the other ids are filed under the film there too, and nowhere else, for the
-    reason the address is paired only there.
+    reason the address is paired only there. What a held film lacks is filled in
+    from TMDB there too: a page drawing a post must not call TMDB, nor call it
+    again for each card naming a film TMDB has no poster for.
     """
     movie_obj = obj.get("movie")
     if not isinstance(movie_obj, dict):
@@ -156,8 +158,9 @@ def _movie_from_identifiers(obj: dict, *, allow_fetch: bool) -> Movie | None:
     movie = _film_named_by(ids, allow_fetch=allow_fetch)
     if movie is None:
         return None
-    if allow_fetch:
-        _remember_the_rest(movie, ids)
+    if not allow_fetch:
+        return movie
+    _remember_the_rest(movie, ids)
     return enrich_from_tmdb(movie)
 
 

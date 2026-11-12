@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -34,6 +35,10 @@ class MovieDetailsTmdbRefreshTests(TestCase):
             release_date="1995-11-18",
             tmdb_poster_path="",
         )
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     @patch("movies.services.TMDbConnector")
     def test_release_year_is_rendered_on_the_refreshing_request(self, connector_cls):

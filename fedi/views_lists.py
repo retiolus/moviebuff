@@ -10,6 +10,7 @@ from fedi.services.domains import is_suspended
 from fedi.swr import schedule_list_checks
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import LIST_ROWS_PER_PAGE, REMOTE_LIST, read_shelf
+from moviebuff.throttle import may_reach_out
 
 from .list_cards import carrier_post, may_read_list, remote_list_cards, what_was_read
 from .models import FediRemoteList
@@ -41,7 +42,8 @@ def remote_list(
     peer = row.remote_actor
     if actor_host.lower() != peer.host.lower() or username.lower() != peer.username.lower():
         return redirect(row.get_absolute_url())
-    schedule_list_checks([row])
+    if may_reach_out(request):
+        schedule_list_checks([row])
     carrier = carrier_post(row, request.user)
 
     cards, shelf = read_shelf(request, REMOTE_LIST, remote_list_cards(row, request.user))

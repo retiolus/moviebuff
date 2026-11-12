@@ -11,6 +11,7 @@ import datetime
 from unittest.mock import patch
 
 import requests
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
@@ -28,6 +29,8 @@ class TmdbDoorBudgetTests(TestCase):
     """What each door spends, what it refuses, and what it hands a reader instead."""
 
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         # The budget is counted in the cache, which no test rolls back the way a
         # transaction rolls back rows.
         cache.clear()

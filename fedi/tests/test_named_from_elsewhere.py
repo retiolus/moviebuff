@@ -1,6 +1,6 @@
 """A stranger naming an address on a site costs that site's own accounts nothing.
 
-Any visitor can have a stranger's outbox read here, and what her notes name is up to
+Any member can have a stranger's outbox read here, and what her notes name is up to
 her. The site named is still asked only so much, and its own traffic goes on.
 """
 
@@ -102,6 +102,8 @@ def her_answer(n, *, to):
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class AStrangersVisitTestCase(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
         self.addCleanup(cache.clear)
         self.alice = get_user_model().objects.create_user("alice", password="pwd")
@@ -134,7 +136,7 @@ class AStrangersVisitTestCase(TestCase):
         self.addCleanup(chains.stop)
 
     def visit(self, *notes):
-        """Open her profile as nobody, with a worker reading her outbox as it would."""
+        """Open her profile as a member, with a worker reading her outbox as it would."""
         activities = [
             {"id": f"{note['id']}/create", "type": "Create", "actor": MAL, "object": note}
             for note in notes

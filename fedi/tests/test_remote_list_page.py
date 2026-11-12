@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from unittest.mock import patch
 from urllib.parse import quote
 
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -128,6 +129,10 @@ class APeersListPageTests(TestCase):
         with CaptureQueriesContext(connection) as captured:
             self.assertEqual(fetch().status_code, 200)
         return len(captured)
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_a_peers_lists_tab_shows_the_lists_the_reader_may_read(self):
         self.kept(1, name="Out in the open")

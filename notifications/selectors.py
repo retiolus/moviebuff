@@ -357,7 +357,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     about = _about(rows)
     objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
-    lists = list_previews(("", obj) for obj in objs.values())
+    lists = list_previews((("", obj) for obj in objs.values()), reaches_out=False)
     pages = post_pages(objs)
     previews = {}
     for row in rows:

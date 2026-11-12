@@ -6,6 +6,7 @@ Amélie was shown "Amélie" and an English summary, not the title they know.
 
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
@@ -23,6 +24,8 @@ AMELIE_FR = {
 
 class SearchLanguageTests(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         self.connector = patcher.start().return_value

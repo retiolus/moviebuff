@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 15:58+0100\n"
+"POT-Creation-Date: 2026-11-12 19:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1625,12 +1625,6 @@ msgstr ""
 
 #: fedi/views.py
 msgid "An answer can't reach more people than the post it answers."
-msgstr ""
-
-#: fedi/views.py
-msgid ""
-"Too many accounts on other servers were looked up from here. Sign in, or try "
-"again in an hour."
 msgstr ""
 
 #: fedi/views.py

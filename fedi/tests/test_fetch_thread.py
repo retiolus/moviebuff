@@ -14,7 +14,6 @@ from unittest.mock import patch
 from urllib.parse import urlparse
 
 import requests
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -40,7 +39,6 @@ from fedi.services.threads import (
 )
 from fedi.tasks import POST_READ_TIME_LIMIT
 from fedi.tests.fakes import A_PUBLIC_ADDRESS, ServedBody, resolving_publicly, streamed_answer
-from moviebuff.throttle import within_budget
 
 PEER = "https://peer.example/actors/bob"
 POST = "https://peer.example/notes/the-post"
@@ -114,6 +112,10 @@ class FetchThreadTests(TestCase):
 
     def kept(self):
         return set(FediReply.objects.values_list("ap_id", flat=True))
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_an_answer_nested_past_what_json_can_read_costs_only_itself(self):
         hostile = "https://evil.example/notes/1"
@@ -783,10 +785,9 @@ class WhatAWalkSpendsTests(TestCase):
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
-    FEDI_DISCOVER_RATELIMIT=3,
 )
-class AVisitorsWalksTests(TestCase):
-    """Opening a post sends a worker after its conversation, for a visitor within a budget."""
+class WhoseVisitWalksTests(TestCase):
+    """Opening a post sends a worker after its conversation for a member, never for a visitor."""
 
     @classmethod
     def setUpTestData(cls):
@@ -827,41 +828,28 @@ class AVisitorsWalksTests(TestCase):
                 self.assertEqual(self.open(post, **extra).status_code, 200)
         return walk.call_count
 
-    def test_a_visitor_sets_off_so_many_walks_and_still_reads_the_posts(self):
-        self.assertEqual(self.walks_set_off(*self.posts), 3)
-
-    def test_another_address_has_its_own_budget(self):
-        self.walks_set_off(*self.posts[:3])
-
-        self.assertEqual(self.walks_set_off(self.posts[3], REMOTE_ADDR="192.0.2.77"), 1)
+    def test_a_visitor_sets_off_no_walk_and_still_reads_the_posts(self):
+        self.assertEqual(self.walks_set_off(*self.posts), 0)
 
     def test_a_member_is_not_counted(self):
         self.client.force_login(get_user_model().objects.create_user("reader", password="x"))
 
         self.assertEqual(self.walks_set_off(*self.posts), 5)
 
+    def test_a_visitor_s_visit_leaves_the_walk_to_the_next_member(self):
+        self.walks_set_off(self.posts[0])
+        self.client.force_login(get_user_model().objects.create_user("reader", password="x"))
+
+        self.assertEqual(self.walks_set_off(self.posts[0]), 1)
+
     def test_a_post_whose_walk_was_just_asked_for_costs_nothing(self):
+        self.client.force_login(get_user_model().objects.create_user("reader", password="x"))
         self.walks_set_off(self.posts[0])
 
         self.assertEqual(self.walks_set_off(*[self.posts[0]] * 5), 0)
         self.assertEqual(self.walks_set_off(self.posts[1], self.posts[2]), 2)
 
-    def test_a_refused_walk_leaves_the_post_for_the_next_reader(self):
-        self.walks_set_off(*self.posts[:3])
-        self.assertEqual(self.walks_set_off(self.posts[3]), 0)
-
-        self.assertEqual(self.walks_set_off(self.posts[3], REMOTE_ADDR="192.0.2.77"), 1)
-
-    def test_a_visitor_past_it_can_still_look_an_account_up(self):
-        self.walks_set_off(*self.posts)
-
-        self.assertTrue(
-            within_budget(
-                "fedi:discover", "127.0.0.1", settings.FEDI_DISCOVER_RATELIMIT, window=3600
-            )
-        )
-
-    def test_a_post_of_ours_counts_the_same(self):
+    def test_a_post_of_ours_is_not_walked_for_a_visitor_either(self):
         member = get_user_model().objects.create_user("alice", password="x")
         member.userprofile.fedi_enabled = True
         member.userprofile.save()
@@ -890,4 +878,4 @@ class AVisitorsWalksTests(TestCase):
             for page in pages:
                 self.assertEqual(self.client.get(page).status_code, 200)
 
-        self.assertEqual(walk.call_count, 3)
+        self.assertEqual(walk.call_count, 0)

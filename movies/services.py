@@ -529,17 +529,18 @@ def movie_where_to_watch(movie, viewer=None):
     )
 
 
-def movie_ratings_fetch(movie, *, client_ip):
+def movie_ratings_fetch(movie, *, client_ip, reach_out):
     """The fragment's badges: cache-first, and a cold fetch only if not throttled.
 
     A warm title costs nothing and is never throttled; a cold one reaches out
-    only when the client is under its per-minute fetch budget, so id enumeration
-    cannot fan a burst of outbound requests out through this endpoint.
+    only when the caller may (``reach_out``) and is under its per-minute fetch
+    budget, so id enumeration cannot fan a burst of outbound requests out
+    through this endpoint.
     """
     cached = cache.get(movie_cache_key(movie.pk))
     if cached is not None:
         return cached
-    if not may_fetch(client_ip):
+    if not reach_out or not may_fetch(client_ip):
         return []
     return warm_movie_ratings(movie)
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
+from django.urls import reverse
 
 from connectors.tmdb_connector import TmdbUnavailable
 from fedi.selectors import post_page_for
@@ -59,12 +60,15 @@ def page_for_address(
     reader: AbstractBaseUser | AnonymousUser | None,
     client_ip: str = "",
     allow_fetch: bool = True,
+    may_catalogue: bool = True,
 ) -> str | None:
     """Return the page here that a pasted address opens for ``reader``, or ``None``.
 
     ``allow_fetch`` is what separates an address somebody meant as an address
     from a title that happens to look like one: a link pasted whole is worth
     asking a stranger's server about, a few words with a dot in them are not.
+    ``may_catalogue`` says whether a TMDB address this server does not hold may
+    be read from TMDB, which a visitor's may not.
     """
     page = post_page_for(text, reader=reader)
     if page:
@@ -72,10 +76,25 @@ def page_for_address(
     spellings = address_spellings(text)
     if not spellings:
         return None
-    title = _known_here(spellings) or _by_catalogue_number(spellings)
+    title = _known_here(spellings) or _by_catalogue_number(spellings, may_catalogue)
+    if title is None and not may_catalogue:
+        return _door_by_tmdb_number(spellings)
     if title is None and allow_fetch and may_ask(client_ip):
         title = _asked_for(spellings)
     return title.get_absolute_url() if title is not None else None
+
+
+def _door_by_tmdb_number(spellings: list[str]) -> str | None:
+    """The address that opens the title a TMDB address names, once it may be read.
+
+    For a reader who may not have it read now: the door asks them to sign in, and
+    opens it after.
+    """
+    if tmdb_id := ids_in(MOVIE, spellings).get("tmdb"):
+        return reverse("handle_movie_redirect", args=[tmdb_id])
+    if tmdb_id := ids_in(TV, spellings).get("tmdb"):
+        return reverse("tv_tmdb_redirect", args=[tmdb_id])
+    return None
 
 
 def _known_here(spellings: list[str]):
@@ -99,7 +118,7 @@ def _known_here(spellings: list[str]):
     return tv_alias.subject if tv_alias is not None else None
 
 
-def _by_catalogue_number(spellings: list[str]):
+def _by_catalogue_number(spellings: list[str], may_catalogue: bool):
     """Return the title a catalogue's own address names, without asking anyone.
 
     A TMDB, IMDb or Trakt address carries the number this server files a title
@@ -122,6 +141,8 @@ def _by_catalogue_number(spellings: list[str]):
         subject = resolve_subject(provider, tv_ids.get(provider))
         if subject is not None:
             return subject
+    if not may_catalogue:
+        return None
     resources = [{"url": url} for url in spellings]
     if movie_ids.get("tmdb"):
         return _film_described_by({"external_resources": resources})

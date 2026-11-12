@@ -21,6 +21,17 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - An identifier learnt only from another server is still used to recognise a
   title here, but is no longer passed on to other servers: catalogues such as
   NeoDB file titles by these, and one server's mistake would become ours.
+- A visitor who is not signed in no longer makes this server ask anything of
+  another one: no call to TMDB, to a ratings source or to another server of
+  the Fediverse. Their search and suggestions find the titles, people and
+  accounts held here; a title, a person or an account the server does not hold
+  yet opens after signing in; a person's page shows the filmography a member
+  had read that day in the visitor's language, or else the titles held here.
+
+### Fixed
+
+- Drawing a post about a film TMDB has no summary or poster for no longer asks
+  TMDB about the film, once per card, every time a feed is shown.
 
 ### Upgrading
 
@@ -29,6 +40,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   not wait for the nights to get through it.
 - Optionally set `WIKIDATA_CONTACT` to an e-mail address or a page where
   Wikimedia can reach you; the server's own address is given otherwise.
+- `FEDI_DISCOVER_RATELIMIT` is no longer read: delete the line from `.env` if
+  it is there. A visitor cannot have an account looked up any more.
 
 ## 0.1.1 — 2026-11-12
 

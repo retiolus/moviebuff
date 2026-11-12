@@ -7,6 +7,7 @@ search, and spend a budget of their own.
 
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -21,6 +22,8 @@ HITS = [
 
 class SuggestTests(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         self.connector = patcher.start().return_value
         self.addCleanup(patcher.stop)

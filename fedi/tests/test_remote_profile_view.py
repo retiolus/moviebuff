@@ -8,6 +8,7 @@ from django.utils import timezone
 from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.tests.fakes import resolving_publicly
 from fedi.utils import checked_addresses
+from moviebuff.throttle import log_in_first
 from movies.models import Movie, MovieAlias
 
 ACTOR_ID = "https://remote.example/actors/bob"
@@ -70,6 +71,10 @@ class RemoteProfileViewTests(TestCase):
                 type="Create",
                 payload=payload,
             )
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_a_host_that_holds_no_server_is_not_found_rather_than_an_error(self):
         self.assertEqual(checked_addresses("https://a]/users/bob"), [])
@@ -262,27 +267,18 @@ class RemoteProfileViewTests(TestCase):
         self.assertContains(resp, "Fetching this account")
         self.assertEqual(queued.call_args.args[1], self.actor_id)
 
-    @override_settings(FEDI_DISCOVER_RATELIMIT=1)
     @patch("fedi.views.discover_actor")
-    def test_a_visitor_not_signed_in_discovers_accounts_within_a_budget(self, mock_discover):
-        FediRemoteActivity.objects.all().delete()
-        FediRemoteActor.objects.all().delete()
-        mock_discover.side_effect = [
-            discovered(),
-            ("https://remote.example/actors/carol", {"id": "x"}, "Carol", ""),
-        ]
+    def test_a_visitor_signs_in_before_an_account_is_looked_up(self, mock_discover):
+        self.client.logout()
+        page = reverse("remote_profile", args=["remote.example", "carol"])
 
-        with patch("fedi.views._queue") as queued:
-            first = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
-            second = self.client.get(reverse("remote_profile", args=["remote.example", "carol"]))
+        response = self.client.get(page)
 
-        self.assertEqual((first.status_code, second.status_code), (200, 429))
-        self.assertContains(second, "try again in an hour", status_code=429)
-        self.assertEqual(mock_discover.call_count, 1)
-        self.assertEqual(queued.call_count, 1)
+        self.assertRedirects(response, log_in_first(page), fetch_redirect_response=False)
+        mock_discover.assert_not_called()
 
-    @override_settings(FEDI_DISCOVER_RATELIMIT=0)
-    def test_a_visitor_not_signed_in_past_the_budget_has_no_outbox_walked(self):
+    def test_a_visitor_has_no_outbox_walked(self):
+        self.client.logout()
         FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
 
         with patch("fedi.views._queue") as queued:
@@ -291,10 +287,8 @@ class RemoteProfileViewTests(TestCase):
         self.assertEqual(page.status_code, 200)
         queued.assert_not_called()
 
-    @override_settings(FEDI_DISCOVER_RATELIMIT=0)
-    def test_a_member_has_an_outbox_walked_whatever_the_budget(self):
+    def test_a_member_has_an_outbox_walked(self):
         FediRemoteActor.objects.filter(pk=self.remote_actor.pk).update(last_synced_at=None)
-        self.client.force_login(get_user_model().objects.create_user(username="alice"))
 
         with patch("fedi.views._queue") as queued:
             self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))

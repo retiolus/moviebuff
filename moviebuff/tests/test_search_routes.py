@@ -14,6 +14,8 @@ class HashtagSearchTests(TestCase):
     """A ``#word`` is what posts are filed under, and opens that page."""
 
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
 
     def ask(self, query):

@@ -24,6 +24,7 @@ from moviebuff.shelves import (
     shelves_on,
     what_the_reader_made_of,
 )
+from moviebuff.throttle import log_in_first
 from movies.models import Movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvShow
@@ -122,6 +123,62 @@ def read_page(person, language, *, connector=None):
         return None
     _update_person(person, data)
     return _keep(person.tmdb_id, language, data)
+
+
+def held_page(person) -> dict:
+    """Return the person's page as the credits kept here tell it.
+
+    What a visitor is shown when no member has had the page read lately: a
+    visitor sets off no call to TMDB (:func:`moviebuff.throttle.may_reach_out`),
+    so the filmography is the titles this server holds, and nothing is said of
+    the person beyond their name and portrait. Credits on a season or an episode
+    stand for their series, as TMDB's own filmography lists them.
+    """
+    credits = person.credits.select_related(
+        "movie", "show", "season__show", "episode__season__show"
+    )
+    works = []
+    for credit in credits:
+        work = _held_work(credit)
+        if work is not None:
+            works.append(work)
+    return {
+        "biography": "",
+        "birthday": "",
+        "deathday": "",
+        "place_of_birth": "",
+        "imdb_id": "",
+        "works": works,
+    }
+
+
+def _held_work(credit) -> dict | None:
+    """Describe a credit kept here as :func:`_work` describes one TMDB lists."""
+    if credit.movie is not None:
+        kind, title, released = "movie", credit.movie, credit.movie.release_date
+    else:
+        show = credit.show or getattr(credit.season, "show", None)
+        if show is None and credit.episode is not None:
+            show = credit.episode.season.show
+        if show is None:
+            return None
+        kind, title, released = "tv", show, show.first_air_date
+    if not title.tmdb_id:
+        return None
+    played = credit.role in (credit.Role.CAST, credit.Role.GUEST)
+    return {
+        "kind": kind,
+        "tmdb_id": title.tmdb_id,
+        "title": title.display_title,
+        "date": released.isoformat() if released else "",
+        "poster_path": title.tmdb_poster_path,
+        "department": ACTING if played else credit.department or credit.job,
+        "character": credit.character if played else "",
+        "job": "" if played else credit.job,
+        "genres": list(title.genres or ()),
+        "votes": title.tmdb_vote_count or 0,
+        "vote_average": title.tmdb_vote_average or 0,
+    }
 
 
 def person_from_tmdb(tmdb_id, language, *, connector=None):
@@ -253,10 +310,24 @@ def seen_by(reader, cards) -> dict:
         shelves = on.get(title, set())
         card["shelf"] = WATCHED if WATCHED in shelves else WATCHING if WATCHING in shelves else ""
         held = (card["kind"], local.get(title))
+        card["held"] = title in local
         card["seen"] = seen.get(held)
         card["rating"] = graded.get(held)
         titles[title] = card["shelf"]
     return titles
+
+
+def sign_in_to_open(cards) -> None:
+    """Send a visitor who opens a title this server does not hold to sign in first.
+
+    Opening one catalogues it, a call to TMDB a visitor may not set off
+    (:func:`moviebuff.throttle.may_reach_out`), and a crawler is told not to
+    follow the link at all. Reads ``held``, which :func:`seen_by` writes.
+    """
+    for card in cards:
+        if not card.get("held"):
+            card["href"] = log_in_first(card["href"])
+            card["rel"] = "nofollow"
 
 
 def sections_of(page, known_for="") -> list[Section]:

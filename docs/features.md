@@ -31,6 +31,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Keep results to films, series or people.
 - Type `@name` to find accounts here or on other servers, `#word` to open a hashtag.
 - Paste a link to a post, an account or a title, and it opens here.
+- Without an account, the search finds what this server already holds: its titles, the people credited on them and the accounts it knows.
 
 ## A title's page
 
@@ -48,6 +49,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **A page for everyone credited**: portrait, biography, birth and death, and what they are known for.
 - **Their filmography**, sorted and filtered like a shelf, by role, decade, genre, films or series.
 - Each title shows whether you have watched it, and the character they played.
+- Without an account, a person's page shows the titles this server holds, or the whole filmography if a member opened it that day in the same language.
 
 ## Shelves and calendar
 
@@ -73,7 +75,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Like, boost and reply to posts across servers.
 - **Approve your followers** if you wish: requests wait under a Requests tab; you can also remove a follower.
 - **Three feeds**: people you follow, everyone on this server, and every server this one hears from about films and series.
-- Visitors without an account can read the feeds of this server and of every server.
+- Visitors without an account can read the feeds of this server and of every server. Their visits make no request to TMDB, to a ratings source or to another server: what this server does not hold yet opens after signing in.
 - **Hashtag pages** gather posts filed under a word, from here and elsewhere.
 - **Profiles and posts from other servers** open here; replies show what they answer, and threads are fetched as you read.
 - **Block or mute** any account; both lists are in Settings › Blocked and muted.

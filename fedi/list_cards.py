@@ -65,7 +65,9 @@ class ListPreview:
     host: str = ""  # the peer's server, where those stay
 
 
-def list_previews(posts: Iterable[tuple[str, dict]]) -> dict[tuple[str, str], ListPreview]:
+def list_previews(
+    posts: Iterable[tuple[str, dict]], *, reaches_out: bool
+) -> dict[tuple[str, str], ListPreview]:
     """Return what each card shows of the list its post carries, by ``(author, note id)``.
 
     ``posts`` pairs each note with the peer who sent it, or with ``""`` for one
@@ -76,7 +78,7 @@ def list_previews(posts: Iterable[tuple[str, dict]]) -> dict[tuple[str, str], Li
     Notes carrying no list cost nothing: a page without lists asks no query, and
     one with lists a fixed number, whatever its size. A peer's list whose author
     nobody here follows is asked after by a worker as it is drawn
-    (:func:`fedi.swr.schedule_list_checks`).
+    (:func:`fedi.swr.schedule_list_checks`), when ``reaches_out``.
     """
     ours, theirs = {}, set()
     for author, obj in posts:
@@ -97,7 +99,8 @@ def list_previews(posts: Iterable[tuple[str, dict]]) -> dict[tuple[str, str], Li
         drawn = [
             row for row in _with_previews(held) if (row.remote_actor_id, row.note_id) in theirs
         ]
-        schedule_list_checks(drawn)
+        if reaches_out:
+            schedule_list_checks(drawn)
         for row in drawn:
             reading, unreadable = how_far_read(row)
             previews[row.remote_actor_id, row.note_id] = ListPreview(

@@ -21,7 +21,7 @@ from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
-from moviebuff.throttle import client_address
+from moviebuff.throttle import client_address, log_in_first, may_reach_out
 from moviebuff.viewing_dates import written_as
 from moviebuff.visibility import default_for
 
@@ -68,7 +68,9 @@ def movie_details(request, movie_id):
         response["Vary"] = "Accept"
         return response
 
-    refresh_movie(movie)
+    reaches_out = may_reach_out(request)
+    if reaches_out:
+        refresh_movie(movie)
 
     in_watchlist = False
     watchlist_asks = False
@@ -149,7 +151,8 @@ def movie_details(request, movie_id):
             "fedi_reviews_next": fedi_reviews_next,
             "fedi_rating_average": fedi_average,
             "fedi_rating_count": fedi_rating_count,
-            "ratings_url": reverse("movie_ratings", args=[movie.id]),
+            # A visitor's page asks nobody for its outside scores.
+            "ratings_url": reverse("movie_ratings", args=[movie.id]) if reaches_out else "",
             "more_at": movie_more_at(movie),
             "where_to_watch": movie_where_to_watch(movie, request.user),
             "facts": movie_facts(movie),
@@ -243,7 +246,9 @@ def movie_ratings(request, movie_id):
     TMDB score the page already showed.
     """
     movie = get_object_or_404(Movie, id=movie_id)
-    badges = movie_ratings_fetch(movie, client_ip=client_address(request))
+    badges = movie_ratings_fetch(
+        movie, client_ip=client_address(request), reach_out=may_reach_out(request)
+    )
     return render(
         request,
         "moviebuff/components/rating_badges.html",
@@ -481,13 +486,16 @@ def handle_tmdb_redirect(request, tmdb_id):
     """Take a TMDB movie id to its local page, cataloguing the film the first time.
 
     The id is the client's to choose, so cataloguing one this server has never
-    held is an outbound call anybody can set off by counting — the same spend as
-    a search, and counted against the same budget. A film already here is found
-    without leaving the building and costs nothing, which is what keeps a reader
-    opening the same page twice out of a bound meant for a sweep.
+    held is an outbound call a client can set off by counting: a visitor is asked
+    to sign in first, and a member spends from the budget a search spends. A film
+    already here is found without leaving the building and costs nothing, which
+    is what keeps a reader opening the same page twice out of a bound meant for
+    a sweep.
     """
     movie = resolve_movie(PROVIDER_TMDB, tmdb_id)
     if movie is None:
+        if not may_reach_out(request):
+            return redirect(log_in_first(request.get_full_path()))
         if response := out_of_budget(request):
             return response
         movie = catalogue_movie(tmdb_id)

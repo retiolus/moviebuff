@@ -1914,14 +1914,14 @@ def _show_numbers(show, ids=None):
     return {"tmdb": show.tmdb_id, "imdb": ids.get("imdb"), "tvdb": ids.get("tvdb")}
 
 
-def tv_ratings_fetch(subject, level, *, client_ip):
-    """The fragment's badges: cache-first, and a cold fetch only if not throttled."""
+def tv_ratings_fetch(subject, level, *, client_ip, reach_out):
+    """The fragment's badges: cache-first, and a cold fetch only if allowed and not throttled."""
     if level == "season":
         return []
     cached = cache.get(tv_cache_key(level, subject.pk))
     if cached is not None:
         return cached
-    if not may_fetch(client_ip):
+    if not reach_out or not may_fetch(client_ip):
         return []
     return warm_tv_ratings(subject, level)
 

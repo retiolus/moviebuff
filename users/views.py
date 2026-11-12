@@ -54,7 +54,7 @@ from fedi.utils_remote import (
     peer_link,
     remote_profile_url,
 )
-from fedi.views import TIMELINE_PAGE_SIZE, acting_actor, may_discover, too_many_looked_up
+from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
 from lists.selectors import lists_on_profile, lists_shared_with
 from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
 from moviebuff.calendar_freshness import queue_warm
@@ -78,6 +78,7 @@ from moviebuff.shelves import (
     watching_cards,
     watchlist_cards,
 )
+from moviebuff.throttle import log_in_first, may_reach_out
 from moviebuff.visibility import narrowed, visible_to
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
@@ -298,8 +299,8 @@ def search_profiles(request, query=None):
     # Discover remote actor via WebFinger when no local data exist
     unreachable = ""
     if not results and username and host:
-        if not may_discover(request):
-            return too_many_looked_up(request)
+        if not may_reach_out(request):
+            return redirect(log_in_first(request.get_full_path()))
         try:
             actor_id, actor_data, display_name, avatar_url = discover_actor(username, host)
         except ServerUnreachable:
@@ -494,7 +495,10 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
-    lists = list_previews(("", act["payload"].get("object", {})) for act in page_obj.object_list)
+    lists = list_previews(
+        (("", act["payload"].get("object", {})) for act in page_obj.object_list),
+        reaches_out=False,
+    )
     activities = []
     for act in page_obj.object_list:
         obj = act["payload"].get("object", {})

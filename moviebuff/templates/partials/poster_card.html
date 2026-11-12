@@ -1,4 +1,4 @@
-<a href="{{ href }}" class="poster-card card h-100 shadow-sm overflow-hidden text-decoration-none">
+<a href="{{ href }}"{% if rel %} rel="{{ rel }}"{% endif %} class="poster-card card h-100 shadow-sm overflow-hidden text-decoration-none">
     <div class="ratio ratio-2x3">
         {% if poster_url %}
             {% comment %}Nothing is printed under the poster, so the title travels in the

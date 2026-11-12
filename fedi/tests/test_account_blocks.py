@@ -5,6 +5,7 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -404,6 +405,7 @@ class AccountBlockTests(TestCase):
     def test_a_suspended_account_found_by_visiting_its_profile_is_not_kept(self):
         zed = "https://fine.example/users/zed"
         self.kept(zed, SUSPEND)
+        self.client.force_login(get_user_model().objects.create_user(username="looking"))
 
         with patch("fedi.views.discover_actor", return_value=(zed, a_peer(zed, "zed"), "", "")):
             response = self.client.get(reverse("remote_profile", args=["fine.example", "zed"]))

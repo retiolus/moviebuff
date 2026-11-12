@@ -13,6 +13,7 @@ from unittest.mock import patch
 from urllib.parse import unquote
 
 import urllib3
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -225,6 +226,8 @@ class MovieRatingStripTests(TestCase):
 
 class MovieRatingsViewTests(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
         self.addCleanup(cache.clear)
         self.movie = complete_movie()

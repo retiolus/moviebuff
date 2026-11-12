@@ -4,7 +4,8 @@ A single field at the top of every page reaches here. It asks TMDB's films and
 series endpoints and merges them, so a title the reader half-remembers turns up
 whether it was a film or a series, in a single list ranked the same way for
 both — read as far as the reader scrolls, and kept a while for whoever asks the
-same thing next (:mod:`moviebuff.catalogue_search`). A query that begins with
+same thing next (:mod:`moviebuff.catalogue_search`); a visitor's search asks
+TMDB nothing and reads the catalogue held here. A query that begins with
 ``@`` is about people, not the catalogue, and is handed to the account search
 instead. A ``#word`` opens what is filed under that word. A query that is a web
 address is about whatever stands at it — a post, a film, a series — and opens
@@ -33,7 +34,7 @@ from moviebuff.pagination import (
     wants_page_fragment,
 )
 from moviebuff.shelves import shelves_on
-from moviebuff.throttle import client_address, within_budget
+from moviebuff.throttle import client_address, may_reach_out, within_budget
 from movies.models import Movie
 from movies.services import attach_extras
 from movies.utils import tmdb_poster_url
@@ -187,11 +188,13 @@ def search(request):
     # that reading a query generously can gain a reader a post but never cost
     # them a search.
     pasted_a_link = query.lower().startswith(("http://", "https://"))
+    reaches_out = may_reach_out(request)
     page = page_for_address(
         query,
         reader=request.user,
         client_ip=client_address(request),
-        allow_fetch=pasted_a_link,
+        allow_fetch=pasted_a_link and reaches_out,
+        may_catalogue=reaches_out,
     )
     if page:
         return redirect(page)
@@ -202,7 +205,11 @@ def search(request):
             {"query": query, "active_type": kind or "all", "asked_for_a_link": True},
         )
 
-    spend = catalogue_search.budget_of(lambda: may_search(client_address(request)))
+    spend = (
+        catalogue_search.budget_of(lambda: may_search(client_address(request)))
+        if reaches_out
+        else None
+    )
     found = _find(request, query, kind, spend)
     hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))
     results = [_card(hit) for hit in hits]
@@ -214,7 +221,8 @@ def search(request):
     # Directors and other titles cost a call per movie, so they are fetched only
     # for the movies on the ten results about to be shown — never for a page
     # nobody has scrolled to, and never for a show, which has neither to give.
-    _attach_movie_extras(page_obj.object_list)
+    if reaches_out:
+        _attach_movie_extras(page_obj.object_list)
     # Where the reader already has each one, so a title they logged last year
     # does not read as a stranger in the list.
     shelves = shelves_on(request.user, page_obj.object_list)
@@ -268,16 +276,20 @@ def _people_named(query, spend, limit) -> list:
     "brad pitt" is also an extra in one short; the bar is the one that keeps an
     obscure film from going ahead of the one everybody means by its title. Words
     ending on a year are a title looked for by when it came out, and nobody's name.
+    A ``spend`` of ``None`` asks TMDB nothing: only the people held here are named.
     """
     if catalogue_search.split_year(query)[1] is not None:
         return []
-    try:
-        answer = catalogue_search.tmdb_page(
-            catalogue_search.PEOPLE, query, 1, language=get_language(), spend=spend
-        )
-    except (catalogue_search.OutOfBudget, requests.RequestException, ValueError):
-        return []
-    named = [hit for hit in answer["results"] if catalogue_search.names_the_person(hit, query)]
+    if spend is None:
+        results = catalogue_search.people_here(query)
+    else:
+        try:
+            results = catalogue_search.tmdb_page(
+                catalogue_search.PEOPLE, query, 1, language=get_language(), spend=spend
+            )["results"]
+        except (catalogue_search.OutOfBudget, requests.RequestException, ValueError):
+            return []
+    named = [hit for hit in results if catalogue_search.names_the_person(hit, query)]
     if not named:
         return []
     floor = catalogue_search.RAISED_POPULARITY_SHARE * max(map(catalogue_search.popularity, named))
@@ -294,8 +306,16 @@ def _find(request, query, kind, spend) -> catalogue_search.Found:
     Films and series are asked apart and merged, or only the kind the reader
     narrowed the search to. Only a page nobody has asked for lately costs a search from this
     client's budget, and a search that reads several pages costs one — the people
-    above the titles included, which is why ``spend`` is the caller's.
+    above the titles included, which is why ``spend`` is the caller's. A ``spend``
+    of ``None`` asks TMDB nothing: the titles are the ones held here.
     """
+    if spend is None:
+        # Read from the database rather than TMDB, and so counted on the same
+        # budget: a visitor's search is still a scan of the catalogue.
+        if not may_search(client_address(request)):
+            messages.error(request, _("Too many searches at once. Wait a minute and try again."))
+            return catalogue_search.Found(cut_short=True)
+        return catalogue_search.find_here(query, kind)
     try:
         found = catalogue_search.find(
             query,
@@ -348,6 +368,16 @@ def _attach_movie_extras(cards):
         card["alternative_titles"] = extra["alternative_titles"]
 
 
+def _suggested(query, spend) -> catalogue_search.Found:
+    """The titles TMDB suggests for the words, or none when it cannot be asked."""
+    try:
+        return catalogue_search.find(
+            query, wanted=SUGGESTIONS, spend=spend, language=get_language()
+        )
+    except (requests.RequestException, ValueError):
+        return catalogue_search.Found()
+
+
 # How many suggestions the field offers, and how many letters it waits for:
 # two letters match half the catalogue, and a list longer than a screen's top
 # is a search results page, which the field already leads to.
@@ -365,6 +395,7 @@ def suggest(request):
     Asked by the field itself while a reader types (htmx, after a pause), and
     only ever an addition: the field is a form that submits to the full search
     with or without it. It answers from the same kept TMDB pages as the search,
+    or for a visitor from the catalogue held here,
     so a suggestion typed twice, or followed by the search, costs nothing more.
     Words that are not a title — a handle, a hashtag, a link — or too few of
     them get no suggestions, and neither does a client past its budget: an
@@ -373,17 +404,20 @@ def suggest(request):
     query = " ".join((request.GET.get("q") or "").split())
     suggestions = []
     if len(query) >= SUGGEST_MIN_LENGTH and not query.startswith(("@", "#", "http://", "https://")):
-        spend = catalogue_search.budget_of(
-            lambda: within_budget("search:suggest", client_address(request), SUGGEST_RATELIMIT)
-        )
-        try:
-            found = catalogue_search.find(
-                query, wanted=SUGGESTIONS, spend=spend, language=get_language()
-            )
-        except (requests.RequestException, ValueError):
-            found = catalogue_search.Found()
+
+        def allowed():
+            return within_budget("search:suggest", client_address(request), SUGGEST_RATELIMIT)
+
+        if may_reach_out(request):
+            spend = catalogue_search.budget_of(allowed)
+            found = _suggested(query, spend)
+            people = _people_named(query, spend, PEOPLE_SUGGESTED)
+        elif allowed():
+            found = catalogue_search.find_here(query)
+            people = _people_named(query, None, PEOPLE_SUGGESTED)
+        else:
+            found, people = catalogue_search.Found(), []
         hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))[:SUGGESTIONS]
-        people = _people_named(query, spend, PEOPLE_SUGGESTED)
         # Whoever the words name comes first: "brad pi" is somebody, before it is
         # any film with those letters in it.
         suggestions = people + [_card(hit) for hit in hits][: SUGGESTIONS - len(people)]

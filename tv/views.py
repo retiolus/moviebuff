@@ -39,7 +39,7 @@ from moviebuff.pagination import (
 )
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
-from moviebuff.throttle import client_address
+from moviebuff.throttle import client_address, log_in_first, may_reach_out
 from moviebuff.viewing_dates import written_as
 from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
@@ -137,14 +137,17 @@ def tv_tmdb_redirect(request, tmdb_id):
     """Take a TMDB show id to its local page, ingesting the show the first time.
 
     The id is the client's to choose, so ingesting one this server has never held
-    is an outbound call anybody can set off by counting — the same spend as a
-    search, and counted against the same budget. A show already here is found
-    without leaving the building and costs nothing; it is handed on however stale
-    it looks, because the page it lands on refreshes what it shows anyway, and a
-    refresh nobody is reading is not worth a client's say-so.
+    is an outbound call a client can set off by counting: a visitor is asked to
+    sign in first, and a member spends from the budget a search spends. A show
+    already here is found without leaving the building and costs nothing; it is
+    handed on however stale it looks, because the page it lands on refreshes what
+    it shows anyway, and a refresh nobody is reading is not worth a client's
+    say-so.
     """
     show = resolve_subject(PROVIDER_TMDB, tmdb_id)
     if show is None:
+        if not may_reach_out(request):
+            return redirect(log_in_first(request.get_full_path()))
         if response := out_of_budget(request):
             return response
         show = ensure_show(tmdb_id)
@@ -164,7 +167,7 @@ def tv_show(request, show_id):
     # title it was handed): answered from the row, never with a TMDB refresh.
     if request.method == "HEAD":
         return HttpResponse()
-    if show.tmdb_id:
+    if show.tmdb_id and may_reach_out(request):
         show = ensure_show(show.tmdb_id) or show
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
 
@@ -200,7 +203,7 @@ def tv_show(request, show_id):
             **_review_slices(request, show, "show", circle["circle"]),
             **circle,
             **_ratings(show),
-            "ratings_url": reverse("tv_ratings", args=["show", show.id]),
+            "ratings_url": _ratings_url(request, "show", show),
             "more_at": show_more_at(show, ids),
             "where_to_watch": show_where_to_watch(show, ids, request.user),
             "facts": show_facts(show),
@@ -218,7 +221,13 @@ def tv_season(request, show_id, season_number):
     if _wants_ap(request):
         season = get_object_or_404(TvSeason, show=show, season_number=season_number)
         return _ap_document(season, "season")
-    season = ensure_season(show, season_number)
+    if may_reach_out(request):
+        season = ensure_season(show, season_number)
+    else:
+        season = TvSeason.objects.filter(show=show, season_number=season_number).first()
+        if season is None and show.tmdb_id:
+            # Not read from TMDB yet: a member opening it would have it read.
+            return redirect(log_in_first(request.get_full_path()))
     if season is None:
         season = get_object_or_404(TvSeason, show=show, season_number=season_number)
 
@@ -253,7 +262,7 @@ def tv_season(request, show_id, season_number):
             **_review_slices(request, season, "season", circle["circle"]),
             **circle,
             **_ratings(season),
-            "ratings_url": reverse("tv_ratings", args=["season", season.id]),
+            "ratings_url": _ratings_url(request, "season", season),
             "more_at": season_more_at(season, request.user),
             **tv_rating_strip(season, "season"),
             **_mark_context(request.user, season, state, watched, total),
@@ -272,7 +281,7 @@ def tv_episode(request, episode_id):
     # for is read once more, which is what an episode opened straight from a
     # link, its season never visited since, needs to show them.
     show = episode.season.show
-    if not episode.season.credits_read and show.tmdb_id:
+    if not episode.season.credits_read and show.tmdb_id and may_reach_out(request):
         ensure_season(show, episode.season.season_number)
         episode.refresh_from_db()
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
@@ -298,7 +307,7 @@ def tv_episode(request, episode_id):
             **_review_slices(request, episode, "episode", circle["circle"]),
             **circle,
             **_ratings(episode),
-            "ratings_url": reverse("tv_ratings", args=["episode", episode.id]),
+            "ratings_url": _ratings_url(request, "episode", episode),
             "more_at": episode_more_at(episode, request.user),
             **tv_rating_strip(episode, "episode"),
             **_mark_context(request.user, episode, None, 0, 0),
@@ -313,7 +322,9 @@ def tv_ratings(request, level, subject_id):
     Rotten Tomatoes or TMDB; a reader without script keeps what the page showed.
     """
     subject = _get_subject(level, subject_id)
-    badges = tv_ratings_fetch(subject, level, client_ip=client_address(request))
+    badges = tv_ratings_fetch(
+        subject, level, client_ip=client_address(request), reach_out=may_reach_out(request)
+    )
     return render(
         request,
         "moviebuff/components/rating_badges.html",
@@ -1089,6 +1100,11 @@ def tv_review_page(request, level, subject_id, whose):
             "remote_reviews": [] if mine else page_obj.object_list,
         },
     )
+
+
+def _ratings_url(request, level, subject) -> str:
+    """Where a page fetches its outside scores; a visitor's page asks nobody for them."""
+    return reverse("tv_ratings", args=[level, subject.id]) if may_reach_out(request) else ""
 
 
 def _ratings(subject) -> dict:

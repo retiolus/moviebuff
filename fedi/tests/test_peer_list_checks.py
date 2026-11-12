@@ -7,6 +7,7 @@ outbox, or kept after the last follow went, is otherwise shown as it was for goo
 from datetime import timedelta
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -167,6 +168,8 @@ class AskingAfterAListNobodyFollowsTests(TestCase):
 )
 class DrawingAListNobodyFollowsTests(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
         self.addCleanup(cache.clear)
         FediRemoteActor.objects.create(
@@ -194,13 +197,15 @@ class DrawingAListNobodyFollowsTests(TestCase):
             ap_id=note_url(), kind=FediRemoteState.NOTE, next_retry_at__isnull=False
         ).exists()
 
-    def test_each_place_a_list_is_drawn_asks_after_it_for_a_worker(self):
-        places = {
+    def places(self):
+        return {
             "its page": self.row.get_absolute_url(),
             "the Lists tab": f"{self.profile}?tab=lists",
             "a card": self.profile,
         }
-        for place, url in places.items():
+
+    def test_each_place_a_list_is_drawn_asks_after_it_for_a_worker(self):
+        for place, url in self.places().items():
             with self.subTest(place):
                 FediRemoteState.objects.all().delete()
                 cache.clear()
@@ -208,6 +213,14 @@ class DrawingAListNobodyFollowsTests(TestCase):
                 self.draw(url)
 
                 self.assertTrue(self.asked())
+
+    def test_a_visitor_drawing_it_asks_nothing(self):
+        self.client.logout()
+        for place, url in self.places().items():
+            with self.subTest(place):
+                self.draw(url)
+
+                self.assertFalse(self.asked())
 
     def test_a_list_asked_about_within_the_day_is_not_asked_again(self):
         FediRemoteState.objects.create(
