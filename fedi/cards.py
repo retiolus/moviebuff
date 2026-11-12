@@ -23,7 +23,8 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from django.urls import reverse
-from django.utils.dateparse import parse_date
+from django.utils import timezone
+from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
@@ -191,6 +192,25 @@ def note_moment(obj: dict):
     if day is not None:
         return datetime.combine(day, time.min, tzinfo=UTC)
     return peer_moment(obj.get("published"))
+
+
+def _rated_later(obj: dict, rating, watched_date, published) -> bool:
+    """Whether a grade was posted on a later day than the viewing it is about.
+
+    Both days read on the clock the note was written on: its ``startTime``
+    carries the author's offset, and an evening in New York is already
+    tomorrow here, a morning in Tokyo still yesterday.
+    """
+    if rating is None or watched_date is None or published is None:
+        return False
+    raw = obj.get("startTime")
+    try:
+        moment = parse_datetime(raw) if isinstance(raw, str) else None
+    except ValueError:
+        moment = None
+    if moment is not None and timezone.is_aware(moment):
+        return published.astimezone(moment.tzinfo).date() > moment.date()
+    return timezone.localdate(published) > watched_date
 
 
 def note_published(obj: dict, received=None):
@@ -711,6 +731,7 @@ def _tv_card(
     rating = rating_of(obj)
     review = note_review(obj)
     watched_date = note_watched_date(obj)
+    published = note_published(obj, created)
 
     # The sentence is shown only when the card would otherwise say nothing — an
     # entry from a server that filled none of the fields in.
@@ -723,6 +744,10 @@ def _tv_card(
         "action": state or NOTE,
         "state": state,
         "kind": level,
+        # A grade posted on a later day than the viewing it is about: the member
+        # rating a season they finished last month, which "finished a season"
+        # would announce as tonight's news.
+        "rated_later": _rated_later(obj, rating, watched_date, published),
         "headline": headline,
         "title": title,
         "year": year,
@@ -751,7 +776,7 @@ def _tv_card(
         # What the note says, not when the row landed here. A feed is still
         # ordered by arrival — what is new to this server is what a timeline is
         # for — but a post is dated by whoever wrote it.
-        "created": note_published(obj, created),
+        "created": published,
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
         # See the movie card: empty when the show is not one of ours.

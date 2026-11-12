@@ -147,6 +147,53 @@ class EpisodeCardTests(TestCase):
         self.assertEqual(card["show_href"], self.show.get_absolute_url())
         self.assertEqual(card["href"], self.season.get_absolute_url())
 
+    def finished(self, level, *, published, rating=4.0, start="2026-10-03T21:40:00+02:00"):
+        """A season or a series finished on ``start``, posted on ``published``."""
+        obj = episode_note()
+        obj["tv"] = {"type": level, "tmdb_id": SHOW_TMDB}
+        if level == "season":
+            obj["tv"]["season_number"] = 14
+        obj["tag"][0]["type"] = "TVSeason" if level == "season" else "TVSeries"
+        obj["startTime"] = start
+        obj["published"] = published
+        if rating is not None:
+            obj["rating"] = rating
+        return obj
+
+    def test_a_grade_given_after_the_last_episode_says_it_was_rated(self):
+        later = "2026-11-12T23:06:00+01:00"
+        that_evening = "2026-10-03T22:10:00+02:00"
+        for level, rating, published, verb in (
+            ("season", 4.0, later, "rated a season"),
+            ("show", 4.0, later, "rated a series"),
+            ("season", 4.0, that_evening, "finished a season"),
+            ("show", 4.0, that_evening, "finished a series"),
+            # Logged late with nothing to say about it: still the finishing.
+            ("season", None, later, "finished a season"),
+        ):
+            with self.subTest(level=level, rating=rating, published=published):
+                said = self.said(self.finished(level, published=published, rating=rating))
+                self.assertIn(verb, said)
+
+    @override_settings(TIME_ZONE="Europe/Paris")
+    def test_a_sitting_elsewhere_is_read_on_its_own_clock(self):
+        # Finished and graded the same day where the author lives, which is
+        # already tomorrow in Paris for New York, still yesterday for Tokyo.
+        for start, published in (
+            ("2026-11-12T20:00:00-05:00", "2026-11-13T01:05:00Z"),
+            ("2026-11-12T00:00:00+09:00", "2026-11-12T01:00:00Z"),
+        ):
+            with self.subTest(start=start):
+                said = self.said(self.finished("season", start=start, published=published))
+                self.assertIn("finished a season", said)
+
+    def test_a_start_time_that_is_not_a_string_draws_a_card_all_the_same(self):
+        obj = self.finished("season", published="2026-11-12T23:06:00+01:00")
+        obj["startTime"] = 5
+        obj["content"] = "Watched a season on 2026-10-03."
+
+        self.assertIn("rated a season", self.said(obj))
+
     def test_a_series_this_server_does_not_hold_has_one_address_for_both(self):
         self.show.delete()
         card = build_card(episode_note())

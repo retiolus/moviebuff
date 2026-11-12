@@ -41,7 +41,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   not known yet, even when a namesake there is.
 - Grading or reviewing a season or a series whose every episode you had
   already watched no longer logs it as watched that day: the date offered is
-  the day of its last episode.
+  the day of its last episode, and the post says you rated it rather than
+  that you finished it.
 - A film TMDB has no budget, runtime or IMDb number for is no longer
   read from TMDB again at every visit, nor a season at every visit when TMDB
   lists no episodes for it: once a day for a film, once an hour for a season.

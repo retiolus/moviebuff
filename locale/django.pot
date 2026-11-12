@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 21:37+0100\n"
+"POT-Creation-Date: 2026-11-12 23:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8603,6 +8603,11 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
+msgid "rated a season"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
 msgid "finished a season"
 msgstr ""
 
@@ -8627,6 +8632,11 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "gave up on a season"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "rated a series"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 21:37+0100\n"
+"POT-Creation-Date: 2026-11-12 23:52+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8657,8 +8657,8 @@ msgid ""
 "<a href=\"%(login)s\">Log in</a> or <a href=\"%(register_url)s\">create an "
 "account</a> to see everything."
 msgstr ""
-"<a href=\"%(login)s\">Connectez-vous</a> ou <a href=\"%(register_url)s"
-"\">créez un compte</a> pour tout voir."
+"<a href=\"%(login)s\">Connectez-vous</a> ou <a "
+"href=\"%(register_url)s\">créez un compte</a> pour tout voir."
 
 #: moviebuff/templates/moviebuff/components/log_in_for_more.html
 #, python-format
@@ -9265,6 +9265,11 @@ msgstr "a regardé un épisode"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
+msgid "rated a season"
+msgstr "a noté une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
 msgid "finished a season"
 msgstr "a terminé une saison"
 
@@ -9290,6 +9295,11 @@ msgstr "a ajouté une saison"
 msgctxt "what somebody did"
 msgid "gave up on a season"
 msgstr "a abandonné une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "rated a series"
+msgstr "a noté une série"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
