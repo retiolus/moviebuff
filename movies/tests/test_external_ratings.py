@@ -12,6 +12,7 @@ import gzip
 from unittest.mock import patch
 from urllib.parse import unquote
 
+import urllib3
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -391,6 +392,24 @@ class SharedJsonFetchTests(SimpleTestCase):
             self.assertIsNone(request_json("GET", A_FEED))
 
         self.assertIsNone(response.raw.decoded)
+
+    def test_an_answer_cut_off_halfway_is_no_answer_rather_than_an_error(self):
+        # Read off urllib3 directly, so its errors are not the requests ones.
+        for error in (
+            urllib3.exceptions.ReadTimeoutError(None, A_FEED, "read timed out"),
+            urllib3.exceptions.ProtocolError("connection broken"),
+        ):
+
+            class _Cut(_Raw):
+                def stream(self, size, decode_content=False, error=error):
+                    yield b'{"ok"'
+                    raise error
+
+            response = _Response([])
+            response.raw = _Cut([])
+            patcher, _sent = answering(response)
+            with self.subTest(error=type(error).__name__), patcher:
+                self.assertIsNone(request_json("GET", A_FEED))
 
     def test_a_host_that_compresses_anyway_has_answered_something_unreadable(self):
         # Nothing here can be made to decompress it, and nothing needs to: an

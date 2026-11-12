@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import requests
+import urllib3
 
 # A rating payload is a few kilobytes; anything past this is not one, and reading
 # it whole would be the remote deciding how much memory we spend.
@@ -65,7 +66,8 @@ def fetch(
     For a caller that has to tell a refusal from an outage — a host asking it to
     come back later says so in a status and a header, which :func:`request_json`
     folds into the same ``None`` as everything else. A transport error or a body
-    past the cap is still ``None``: neither is an answer.
+    past the cap is still ``None``, and so is one cut off halfway: none of them
+    is an answer.
     """
     try:
         with requests.request(
@@ -89,7 +91,9 @@ def fetch(
             if body is None:
                 return None
             return Answer(response.status_code, response.headers, body)
-    except requests.RequestException:
+    # The body is read off urllib3 directly, so a timeout or a cut connection
+    # halfway through it is urllib3's error, which requests never gets to wrap.
+    except (requests.RequestException, urllib3.exceptions.HTTPError):
         return None
 
 
