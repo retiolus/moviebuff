@@ -36,7 +36,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 - A search beginning with `@` finds the accounts the same words find without
   it, by name as well as by handle and among every account the server knows,
-  listed whole with the exact handle first. A full handle such as
+  an account that follows or is followed by a member included, listed whole
+  with the exact handle first. A full handle such as
   `@alice@example.social` is asked of its server whenever that very account is
   not known yet, even when a namesake there is.
 - Grading or reviewing a season or a series whose every episode you had
@@ -63,6 +64,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   it is there. A visitor cannot have an account looked up any more.
 - If nginx answers `/robots.txt` itself, remove that rule: the application
   serves it.
+- Run `manage.py remember_follow_accounts` once, so that the accounts
+  following or followed by a member that this server never read are found by
+  the account search.
 
 ## 0.1.1 — 2026-11-12
 

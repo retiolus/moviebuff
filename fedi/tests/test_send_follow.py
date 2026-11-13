@@ -7,7 +7,7 @@ from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
-from fedi.models import FediFollowing
+from fedi.models import FediFollowing, FediRemoteActor
 from fedi.tasks import send_follow
 from fedi.utils import HttpSignatureError
 
@@ -45,6 +45,20 @@ class SendFollowTaskTests(TestCase):
         self.assertEqual(payload["type"], "Follow")
         self.assertEqual(payload["id"], self.following.follow_ap_id)
         self.assertEqual(payload["object"], REMOTE_ID)
+
+    @patch("fedi.tasks.post_activity")
+    @patch("fedi.tasks.fetch_actor")
+    def test_the_account_followed_is_one_this_server_knows(self, mock_fetch, mock_post):
+        mock_fetch.return_value = {
+            "id": REMOTE_ID,
+            "preferredUsername": "charlie",
+            "inbox": "https://remote.example/inbox",
+        }
+        mock_post.return_value = SimpleNamespace(status_code=202)
+
+        send_follow(self.following.id)
+
+        self.assertEqual(FediRemoteActor.objects.get(id=REMOTE_ID).username, "charlie")
 
     @patch("fedi.tasks.post_activity")
     @patch("fedi.tasks.fetch_actor")

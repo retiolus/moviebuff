@@ -689,7 +689,26 @@ def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
     except Exception as exc:
         log_evt("remote.record.actor.failed", remote_actor=actor_id, error=str(exc))
         return None
-    return FediRemoteActor.objects.create(id=actor_id, **actor_defaults(actor_id, data))
+    return remember_actor(actor_id, data)
+
+
+def remember_actor(actor_id: str, document: dict) -> FediRemoteActor | None:
+    """Keep the row for a peer's account from a profile already read, if none is kept.
+
+    For whoever reads the profile for a reason of their own — a follow coming
+    in, a follow going out — so that an account that ever followed or was
+    followed is one this server knows, and its account search finds, even if
+    it never posts anything this server reads. None for a suspended account.
+    """
+    if is_suspended(actor_id):
+        return None
+    remote_actor = FediRemoteActor.objects.filter(id=actor_id).first()
+    if remote_actor is not None:
+        return remote_actor
+    remote_actor, _ = FediRemoteActor.objects.get_or_create(
+        id=actor_id, defaults=actor_defaults(actor_id, document)
+    )
+    return remote_actor
 
 
 def delivered_blind(activity: dict, recipient: str) -> dict:

@@ -29,6 +29,7 @@ from fedi.tests.fakes import A_SIGNATURE, actor_response, resolving_publicly
 from fedi.utils import save_activity
 from notifications.models import Notification
 from notifications.tests.harness import a_member
+from users.selectors import accounts_named
 
 BOB = "https://remote.example/users/bob"
 FOLLOW_ID = "https://remote.example/users/bob#follows/1"
@@ -93,6 +94,16 @@ class ARemoteFollowerAsksTests(TestCase):
         self.assertEqual(self.answers("Accept"), [])
         self.assertTrue(
             Notification.objects.filter(recipient=self.alice, kind=Notification.REQUEST).exists()
+        )
+
+    def test_an_account_that_follows_is_one_the_account_search_finds(self):
+        # It may never post a thing this server reads, and the search reads the
+        # accounts this server knows.
+        self.follow()
+
+        self.assertEqual(FediRemoteActor.objects.get(id=BOB).username, "bob")
+        self.assertEqual(
+            [found["handle"] for found in accounts_named("bob")], ["@bob@remote.example"]
         )
 
     def test_accepting_sends_the_accept_of_that_follow(self):

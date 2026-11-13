@@ -171,6 +171,7 @@ Copy the whole directory: older Jellyfin versions need older builds.
 | `warm_calendar [--dry-run]` | catch up release dates (beat does it nightly) |
 | `backfill_wikidata_ids [--limit N] [--dry-run]` | file every identifier Wikidata gives the catalogue at once (beat does 1000 titles of each kind nightly) |
 | `backfill_genres` | once, on a server older than the genre filters |
+| `remember_follow_accounts` | once, on a server from before the account search read every account that follows or is followed |
 | `disable_two_factor <username>` | a member lost their phone and backup codes; check who is asking |
 
 - Erase an account from the admin, or with `users.services.erase_account(user)`, never `user.delete()`.

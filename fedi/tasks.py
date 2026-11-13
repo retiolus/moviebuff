@@ -49,7 +49,12 @@ from .services.profiles import (
 )
 from .services.remote_list_reading import claim_due, claimed_until, read_remote_list
 from .services.remote_lists import READ_TIME_LIMIT
-from .services.remote_sync import delivered_blind, forget_remote_object, record_remote_activity
+from .services.remote_sync import (
+    delivered_blind,
+    forget_remote_object,
+    record_remote_activity,
+    remember_actor,
+)
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
 from .services.servers import delivery_paused, heard_from
@@ -683,6 +688,8 @@ def process_inbox_activity(self, inbox_activity_id):
                 follower.last_http_status = None
                 follower.last_error = ""
                 brief = notify.remote_brief(remote_actor or signed_actor)
+                if remote_actor or signed_actor:
+                    remember_actor(remote_actor_id, remote_actor or signed_actor)
                 asked = asks_first(actor, follower)
                 follower.state = FediFollower.PENDING if asked else FediFollower.ACCEPTED
                 follower.save()
@@ -1112,6 +1119,7 @@ def send_follow(self, following_id):
             return _retry_follow(self, following, FediFollowing.SERVER_SILENT)
         return _retry_follow(self, following, FediFollowing.SERVER_REFUSED)
 
+    remember_actor(target, document)
     target_inbox = inbox_for(document)
     if not target_inbox:
         return _fail_follow(following, FediFollowing.SERVER_REFUSED)
