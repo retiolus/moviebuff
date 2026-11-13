@@ -481,6 +481,7 @@ FEDI_PUSH_UPDATES_ENABLED = env.bool("FEDI_PUSH_UPDATES_ENABLED", default=False)
 # never made rather than made and broken. Mint one with `manage.py webpush_keys`.
 # The contact is the address a push service complains to about this server; the
 # specification asks for one, and the services that enforce it refuse without.
+# Empty or refused, the server's own address is given (notifications.push).
 WEBPUSH_PUBLIC_KEY = env("WEBPUSH_PUBLIC_KEY", default="")
 WEBPUSH_PRIVATE_KEY = env("WEBPUSH_PRIVATE_KEY", default="")
 WEBPUSH_CONTACT = env("WEBPUSH_CONTACT", default="")

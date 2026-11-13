@@ -1,4 +1,4 @@
-"""What a device is shown, and in whose language.
+"""What a device is shown, in whose language, and who the push service may complain to.
 
 A worker has no request, so it has no language either. The words are rendered
 here under the reader's own — see ``connections.tasks._written_for``, which
@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import ngettext
 
+from connectors import webpush
 from fedi.utils import absolute_url
 
 from .models import Notification
@@ -38,6 +39,19 @@ SENTENCES = {
     Notification.REPLY: ("%(who)s answered your post.", "%(who)s answered your post."),
     Notification.MENTION: ("%(who)s mentioned you.", "%(who)s mentioned you."),
 }
+
+
+def push_contact() -> str:
+    """Return the address a push service is given to reach whoever runs this server.
+
+    The operator's own when the library accepts it, the server's address
+    otherwise: a contact it refuses fails every message, and says so only in
+    the worker's log.
+    """
+    given = settings.WEBPUSH_CONTACT
+    if given and webpush.accepts_contact(given):
+        return given
+    return settings.ACTIVITYPUB_DOMAIN
 
 
 def _language_of(user) -> str:

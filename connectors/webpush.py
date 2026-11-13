@@ -16,7 +16,9 @@ failure to retry. It is the only way anybody ever learns a device is finished.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 
+from py_vapid import Vapid02, VapidException
 from pywebpush import WebPushException, webpush
 
 # The same shape connectors/_http.py uses: a short patience for the handshake
@@ -37,6 +39,27 @@ class Sent:
     # and keeping it is worse: it is a row that fails for ever.
     gone: bool
     error: str = ""
+
+
+@cache
+def _throwaway_signer() -> Vapid02:
+    signer = Vapid02()
+    signer.generate_keys()
+    return signer
+
+
+def accepts_contact(contact: str) -> bool:
+    """Say whether the library will sign a message naming ``contact``.
+
+    Asked of the library itself rather than of a pattern copied out of it: it
+    refuses an address it does not like with "Missing 'sub'", on every message,
+    and a copy of its rule would drift from the rule it applies.
+    """
+    try:
+        _throwaway_signer().sign({"sub": contact, "aud": "https://push.invalid"})
+    except VapidException:
+        return False
+    return True
 
 
 def deliver(

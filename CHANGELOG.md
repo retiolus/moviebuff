@@ -37,6 +37,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- Push notifications reach devices again when `WEBPUSH_CONTACT` is an address
+  push services refuse, such as a web page with a path: the server's own
+  address is given instead, and `manage.py check` says so.
 - The calendar button beside the day a viewing was watched on opens wherever
   it is pressed, and from the keyboard.
 - A season watched one episode an evening now reaches NeoDB and other
@@ -64,6 +67,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Upgrading
 
+- If `WEBPUSH_CONTACT` is set, run `manage.py check`: a contact push services
+  refuse is reported there. Leave it empty to give the server's own address.
 - Restart beat: it gains a nightly look-up on Wikidata. `manage.py
   backfill_wikidata_ids` does the whole catalogue at once if you would rather
   not wait for the nights to get through it.

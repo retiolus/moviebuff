@@ -23,7 +23,7 @@ from moviebuff.logs import log_evt
 from users.models import HIDDEN_RESTRICTIONS
 
 from .models import Notification, PushDevice
-from .push import payload_for
+from .push import payload_for, push_contact
 
 MAX_RETRY = 2
 RETRY_DELAY = 300
@@ -123,7 +123,7 @@ def deliver_push(self, notification_id, device_id):
             auth=device.auth,
             payload=payload_for(row),
             private_key=settings.WEBPUSH_PRIVATE_KEY,
-            contact=settings.WEBPUSH_CONTACT,
+            contact=push_contact(),
             ttl=settings.WEBPUSH_TTL,
         )
     except Retry:  # pragma: no cover - nothing below retries, kept for the next hand

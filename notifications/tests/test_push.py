@@ -3,10 +3,12 @@
 import json
 from unittest.mock import patch
 
+from django.core.checks import run_checks
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from connectors.webpush import Sent
+from notifications.checks import push_contact_is_accepted
 from notifications.models import Notification, PushDevice
 from notifications.push import payload_for
 from notifications.services import follow_requested, reacted, remote_brief
@@ -139,6 +141,19 @@ class DeliveryTests(TestCase):
         self.assertEqual(sent.call_args.kwargs["private_key"], "a-private-key")
         self.assertEqual(sent.call_args.kwargs["endpoint"], ENDPOINT)
 
+    def test_the_contact_given_is_one_push_services_accept(self):
+        # A contact the library refuses fails every message, and says so only
+        # in the worker's log.
+        for configured, given in (
+            ("mailto:admin@example.com", "mailto:admin@example.com"),
+            ("", "https://example.com"),
+            ("https://code.example/someone/moviebuff", "https://example.com"),
+        ):
+            with self.subTest(configured=configured), override_settings(WEBPUSH_CONTACT=configured):
+                _, sent = self.send(Sent(ok=True, status=201, gone=False))
+
+                self.assertEqual(sent.call_args.kwargs["contact"], given)
+
     def test_a_device_its_service_says_is_gone_is_dropped(self):
         taken, _ = self.send(Sent(ok=False, status=410, gone=True))
 
@@ -172,6 +187,37 @@ class DeliveryTests(TestCase):
             self.assertFalse(deliver_push(self.row.pk, self.device.pk))
 
         sent.assert_not_called()
+
+
+@override_settings(**CONFIGURED)
+class ContactCheckTests(TestCase):
+    """What ``manage.py check`` says about the contact, before anything is sent."""
+
+    def warnings(self):
+        return [message.id for message in push_contact_is_accepted(None)]
+
+    def test_a_contact_push_services_accept_is_not_mentioned(self):
+        for contact in ("mailto:admin@example.com", "https://example.com", ""):
+            with self.subTest(contact=contact), override_settings(WEBPUSH_CONTACT=contact):
+                self.assertEqual(self.warnings(), [])
+
+    def test_a_contact_they_refuse_is_said_at_start_up(self):
+        with override_settings(WEBPUSH_CONTACT="https://code.example/someone/moviebuff"):
+            self.assertEqual(self.warnings(), ["notifications.W001"])
+
+    def test_a_server_whose_own_address_is_refused_is_told_to_give_one(self):
+        with override_settings(WEBPUSH_CONTACT="", ACTIVITYPUB_DOMAIN="https://localhost:8000"):
+            self.assertEqual(self.warnings(), ["notifications.W002"])
+
+    def test_a_server_that_sends_nothing_is_not_bothered(self):
+        with override_settings(WEBPUSH_ENABLED=False, WEBPUSH_CONTACT="nonsense"):
+            self.assertEqual(self.warnings(), [])
+
+    def test_the_check_runs_with_the_others(self):
+        with override_settings(WEBPUSH_CONTACT="nonsense"):
+            found = [message.id for message in run_checks()]
+
+        self.assertIn("notifications.W001", found)
 
 
 @override_settings(**CONFIGURED)

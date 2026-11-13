@@ -72,6 +72,7 @@ nginx -t && systemctl reload nginx
 | `EMAIL_HOST` and the other `EMAIL_*` | sends mail: address confirmation, answers to sign-ups and reports |
 | `EMAIL_TLS_SERVER_NAME` | the name a mail server on this machine (`EMAIL_HOST=127.0.0.1`) has on its certificate |
 | `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY` | push notifications; `manage.py webpush_keys` makes a pair |
+| `WEBPUSH_CONTACT` | a `mailto:` address, or an `https://` one with no path, that push services may write to; the server's address otherwise, and instead of one they refuse (`manage.py check` warns) |
 | `CELERY_PEER_READS_QUEUE` | a separate worker for reads from other servers (see Processes) |
 | `WIKIDATA_CONTACT` | an e-mail address or a page, named to Wikimedia in every request to Wikidata; the server's address otherwise |
 | `CACHE_DIR`, `EXPORT_DIR`, `JELLYFIN_PLUGIN_DIR` | to keep the cache, data exports and the Jellyfin plugin outside the code directory |
