@@ -4,9 +4,7 @@
 {% block page_title %}{{ show.display_title }} · {{ episode_code }}{% endblock %}
 
 {% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label show.get_absolute_url show.display_title season.get_absolute_url season_label as ancestors %}
+{% crumbs show.get_absolute_url show.display_title season.get_absolute_url season_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_code %}
 {% endblock %}
 

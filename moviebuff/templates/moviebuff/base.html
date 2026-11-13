@@ -75,8 +75,8 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
 
     {% include 'moviebuff/components/nav.html' %}
 
-    {% comment %}Where the bar cannot honestly point — a movie, a permalink,
-    somebody else's account — the page says for itself what it is under.{% endcomment %}
+    {% comment %}Only a page that sits under another one says what it is under:
+    see components/breadcrumb.html.{% endcomment %}
     {% block breadcrumb %}{% endblock %}
 
     <main id="main" class="container app-main">

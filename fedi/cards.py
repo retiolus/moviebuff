@@ -475,7 +475,6 @@ def _unreadable_card(
         "created": created,
         "visibility": (visibility or "").lower(),
         "author": author or {},
-        "local_href": "",
         "shared_by": shared_by or {},
         "answering": answering or {},
     }
@@ -646,11 +645,6 @@ def build_card(
         "created": note_published(obj, created),
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
-        # Empty unless this server holds the title, which is what tells a
-        # permalink whether the trail may step through it. ``href`` cannot: it
-        # falls back to the peer's own address, and a trail that walks off the
-        # site is worse than one that stops.
-        "local_href": movie_page,
         "shared_by": shared_by or {},
         "answering": answering or {},
     }
@@ -680,7 +674,7 @@ def _tv_card(
         title = show.display_title or tag_name
         year = show.first_air_date.year if show.first_air_date else None
         details = _tv_details(subject, level, show)
-        href = local_href = subject.get_absolute_url()
+        href = subject.get_absolute_url()
         # The series has a page of its own, and the title on the card is its
         # name — so that is where the name leads. What season or episode this
         # was is stated beside it, and that is what leads to the season or the
@@ -700,7 +694,6 @@ def _tv_card(
             "episode_code": episode_code(said["season_number"], said["episode_number"]),
         }
         href = _peer_address(obj, tag_href, note_id)
-        local_href = ""
         # A series this server does not hold has no page here for its name to
         # open; the one address the note gives serves for both.
         show_href = ""
@@ -779,8 +772,6 @@ def _tv_card(
         "created": published,
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
-        # See the movie card: empty when the show is not one of ours.
-        "local_href": local_href,
     }
 
 
@@ -854,8 +845,6 @@ def _list_card(
         "created": note_published(obj, created),
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
-        # The trail of the post's own page steps through the list.
-        "local_href": href,
     }
 
 

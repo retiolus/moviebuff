@@ -1,7 +1,11 @@
 {% load i18n %}
 {% comment %}
-Where a page is, for the pages the bar cannot honestly light: a movie, an
-episode, a permalink, somebody else's account, a form opened from one of them.
+Where a page is, for a page that sits under another one: a season in its
+series, an episode in its season, a form under the title it was opened from, a
+list among its owner's lists, a page of the settings or of the administration.
+A film, a series, a person, an account or a post is reached by a search or a
+link and sits under nothing, so it has no trail: a trail of one step is not
+drawn.
 
 The ancestors are fixed, never the page you happened to come from. A movie's
 address is also its name in the Fediverse — every server that dereferences it
@@ -14,6 +18,7 @@ must get the same page back, so it cannot vary by who arrived from where.
               the trail, so that a click anywhere on the words counts and a
               label too long for the line is cut — see app.css.
 {% endcomment %}
+{% if crumbs %}
 <nav class="app-breadcrumb" id="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
     <div class="container">
         <ol class="breadcrumb mb-0">
@@ -24,3 +29,4 @@ must get the same page back, so it cannot vary by who arrived from where.
         </ol>
     </div>
 </nav>
+{% endif %}

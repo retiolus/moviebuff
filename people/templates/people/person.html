@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static trail %}
+{% load i18n static %}
 
 {% block page_title %}{{ person.name }}{% endblock %}
 
@@ -13,13 +13,6 @@
 <meta property="og:image" content="{{ person.portrait_url_large }}">
 <meta property="og:image:alt" content="{% blocktranslate with name=person.name %}Portrait of {{ name }}{% endblocktranslate %}">
 {% endif %}
-{% endblock %}
-
-{% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=person.name %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}

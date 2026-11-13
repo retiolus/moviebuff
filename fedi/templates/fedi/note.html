@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n trail %}
+{% load i18n %}
 
 {% comment %}
 One activity on a page of its own, with what people said back. It used to call
@@ -23,19 +23,6 @@ the same thing drawn the same way — see `activity_replies.html`.
 {% comment %}Whoever holds the original holds the version worth indexing; ours
 is a copy, and says so.{% endcomment %}
 {% if card.origin_url %}<link rel="canonical" href="{{ card.origin_url }}">{% endif %}
-{% endblock %}
-
-{% block breadcrumb %}
-{% if card.author.url %}
-{% translate "Activity" as here %}
-{% comment %}The title used to end the trail, which is the one place a name is
-not a link — so a permalink about a film we hold said its name and refused to
-open it. It is a step now, and the activity itself is the end. A film this
-server does not hold has no local page to step through, and local_href is
-empty for it, which drops it rather than sending the trail off-site.{% endcomment %}
-{% crumbs card.author.url card.author.handle card.local_href card.headline as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
-{% endif %}
 {% endblock %}
 
 {% block content %}

@@ -2,7 +2,6 @@ import datetime
 
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
@@ -134,14 +133,14 @@ def subject_credits(request, kind, subject_id):
             "subject": subject,
             "trail": trail,
             # An episode's own step is only its code: the page says whose it is.
-            "subject_name": " · ".join(step["label"] for step in trail[1:]),
+            "subject_name": " · ".join(step["label"] for step in trail),
             "credits": credits_of(subject),
         },
     )
 
 
 def _trail(kind, subject) -> list[dict]:
-    """The pages above a title's full credits, from the search down to the title."""
+    """The pages above a title's full credits, the title itself last."""
     if kind in ("movie", "show"):
         steps = [(subject.get_absolute_url(), subject.display_title)]
     else:
@@ -153,6 +152,4 @@ def _trail(kind, subject) -> list[dict]:
         if kind == "episode":
             code = episode_code(season.season_number, subject.episode_number)
             steps.append((subject.get_absolute_url(), code))
-    return [
-        {"url": url, "label": label} for url, label in [(reverse("search"), _("Search")), *steps]
-    ]
+    return [{"url": url, "label": label} for url, label in steps]

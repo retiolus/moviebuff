@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n trail %}
+{% load i18n %}
 
 {% comment %}
 An account living on another server, drawn as much like a local one as what
@@ -9,13 +9,6 @@ opposite orders, with the counts on this page only.
 {% endcomment %}
 
 {% block page_title %}{{ remote_actor.display_name|default:remote_actor.username }}{% endblock %}
-
-{% block breadcrumb %}
-{% translate "Feed" as feed_label %}
-{% url 'local_timeline' as feed_url %}
-{% crumbs feed_url feed_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current="@"|add:remote_actor.username|add:"@"|add:remote_actor.host %}
-{% endblock %}
 
 {% block content %}
 {% include 'fedi/components/limited_banner.html' with address=remote_actor.id %}

@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n lists_tags people_tags static movie_tags trail viewing_dates %}
+{% load i18n lists_tags people_tags static movie_tags viewing_dates %}
 
 {% block page_title %}{{ movie.display_title }}{% endblock %}
 
@@ -13,13 +13,6 @@
 <meta property="og:image" content="{{ movie.poster_url_large }}">
 <meta property="og:image:alt" content="{% blocktranslate with title=movie.display_title %}Poster of {{ title }}{% endblocktranslate %}">
 {% endif %}
-{% endblock %}
-
-{% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=movie.display_title %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet"><link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}

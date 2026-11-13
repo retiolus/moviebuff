@@ -355,6 +355,7 @@ def retract_watchlist(request, movie_id):
     if not asks_before_retracting(entry):
         raise Http404("Nothing here needs confirming")
     if request.method != "POST":
+        page = reverse("movie_details", args=[movie.id])
         return render(
             request,
             "moviebuff/retract_confirm.html",
@@ -367,8 +368,8 @@ def retract_watchlist(request, movie_id):
                 "published_on": formats.date_format(
                     timezone.localtime(stated_at(entry)), "DATE_FORMAT"
                 ),
-                "back_url": reverse("movie_details", args=[movie.id]),
-                "trail": [],
+                "back_url": page,
+                "trail": [{"url": page, "label": movie.display_title}],
             },
         )
     forget = bool(request.POST.get("forget"))
@@ -419,6 +420,7 @@ def retract_watched(request, entry_id):
     if not asks_before_retracting(entry):
         raise Http404("Nothing here needs confirming")
     if request.method != "POST":
+        page = reverse("movie_details", args=[entry.movie_id])
         return render(
             request,
             "moviebuff/retract_confirm.html",
@@ -431,8 +433,8 @@ def retract_watched(request, entry_id):
                 "published_on": formats.date_format(
                     timezone.localtime(stated_at(entry)), "DATE_FORMAT"
                 ),
-                "back_url": reverse("movie_details", args=[entry.movie_id]),
-                "trail": [],
+                "back_url": page,
+                "trail": [{"url": page, "label": entry.movie.display_title}],
             },
         )
     forget = bool(request.POST.get("forget"))

@@ -38,6 +38,11 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - The day a viewing was watched on is written and read in figures, in the
   order of the country set in Settings: 13/11/2026, 11/2026 or 2026, and
   11/13/2026 in the United States.
+- The trail at the top of a page is drawn only where the page sits under
+  another one: a season under its series, an episode under its season, a form
+  under its title, a list under its owner's lists, a page of the settings or
+  of the moderation area. A film, a series, a person, an account or a post has
+  none, and no trail starts at Search any more.
 
 ### Fixed
 

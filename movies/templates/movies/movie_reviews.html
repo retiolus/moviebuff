@@ -12,10 +12,8 @@ are an address that can be sent.
 {% block page_title %}{% if whose == 'peers' %}{% blocktranslate with title=movie.display_title %}{{ title }} elsewhere{% endblocktranslate %}{% else %}{% blocktranslate with title=movie.display_title %}Reviews of {{ title }}{% endblocktranslate %}{% endif %}{% endblock %}
 
 {% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
 {% url 'movie_details' movie.id as movie_url %}
-{% crumbs search_url search_label movie_url movie.display_title as ancestors %}
+{% crumbs movie_url movie.display_title as ancestors %}
 {% if whose == 'peers' %}
   {% translate "From other servers" as here_label %}
 {% else %}

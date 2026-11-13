@@ -12,9 +12,9 @@ page said which show that season belonged to.
     {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 
 Pairs are read left to right, the root first. A pair missing either half is
-dropped rather than drawn as a gap or as a step that cannot be walked: a note
-about a title this server does not hold has nowhere local to point, and saying
-so with an empty crumb would be worse than not saying it.
+dropped rather than drawn as a gap or as a step that cannot be walked: an
+account this server cannot draw a page for has nowhere local to point, and
+saying so with an empty crumb would be worse than not saying it.
 """
 
 from django import template

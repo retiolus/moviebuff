@@ -126,7 +126,7 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(card["title"], TITLE)
         self.assertEqual(card["poster"], self.movie.poster_url_small)
-        self.assertEqual(card["local_href"], f"/movies/details/{self.movie.id}/")
+        self.assertEqual(card["href"], f"/movies/details/{self.movie.id}/")
         self.assertEqual(card["rating"], 4.5)
         self.assertEqual(card["state"], WATCHED)
 
@@ -309,5 +309,5 @@ class NeodbTvMarkTests(TestCase):
         self.resolve(neodb_tv_note(), season_entry())
         card = build_card(neodb_tv_note())
 
-        self.assertEqual(card["local_href"], self.season.get_absolute_url())
+        self.assertEqual(card["href"], self.season.get_absolute_url())
         self.assertEqual(card["state"], "watchlist")

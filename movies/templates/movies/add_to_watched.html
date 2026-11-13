@@ -6,9 +6,7 @@
 {% block breadcrumb %}
 {% url 'movie_details' movie.id as movie_url %}
 {% translate "Log this movie" as here %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label movie_url movie.display_title as ancestors %}
+{% crumbs movie_url movie.display_title as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 

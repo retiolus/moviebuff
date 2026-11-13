@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n people_tags static trail %}
+{% load i18n people_tags static %}
 
 {% block page_title %}{{ show.display_title }}{% endblock %}
 
@@ -13,16 +13,6 @@
 <meta property="og:image" content="{{ show.poster_url_large }}">
 <meta property="og:image:alt" content="{% blocktranslate with title=show.display_title %}Poster of {{ title }}{% endblocktranslate %}">
 {% endif %}
-{% endblock %}
-
-{% comment %}A show is a top-level catalogue page, and hangs off the one search
-the way a movie does — the seasons and episodes below it carry the rest of the
-trail back up to here.{% endcomment %}
-{% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=show.display_title %}
 {% endblock %}
 
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet"><link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}

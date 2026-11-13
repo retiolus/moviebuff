@@ -952,22 +952,19 @@ def _subject_trail(subject):
     episode and cannot tell which from the template, so the chain is worked out
     here — the one place that already knows the three apart.
     """
-    trail = [{"url": reverse("search"), "label": _("Search")}]
     if isinstance(subject, TvEpisode):
         season = subject.season
-        trail += [
+        return [
             _crumb(season.show, season.show.display_title),
             _crumb(season, _season_label(season)),
             _crumb(subject, _episode_code(subject)),
         ]
-    elif isinstance(subject, TvSeason):
-        trail += [
+    if isinstance(subject, TvSeason):
+        return [
             _crumb(subject.show, subject.show.display_title),
             _crumb(subject, _season_label(subject)),
         ]
-    else:
-        trail.append(_crumb(subject, subject.title))
-    return trail
+    return [_crumb(subject, subject.display_title)]
 
 
 def _own_log(request, subject):
