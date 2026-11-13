@@ -133,6 +133,14 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <script src="{% static 'js/local_time.js' %}" defer></script>
     <script src="{% static 'js/byline_fit.js' %}" defer></script>
     <script src="{% static 'js/post_menu.js' %}" defer></script>
+    {% comment %}The arrows js/tab_strip.js sets beside a strip of tabs too long
+    for the screen. Out of the tab order: a keyboard goes through the tabs
+    themselves, and the strip scrolls to whichever has the focus.{% endcomment %}
+    <template id="tab-strip-arrows">
+        <button type="button" class="app-tabs-arrow app-tabs-arrow-before" tabindex="-1" aria-label="{% translate 'Previous tabs' %}" data-no-swipe hidden><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="app-tabs-arrow app-tabs-arrow-after" tabindex="-1" aria-label="{% translate 'Next tabs' %}" data-no-swipe hidden><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    </template>
+    <script src="{% static 'js/tab_strip.js' %}" defer></script>
     <script src="{% static 'js/touch_navigation.js' %}" defer></script>
     <script src="{% static 'js/declared_behaviour.js' %}" defer></script>
     {% block scripts %}{% endblock %}

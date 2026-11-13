@@ -96,22 +96,6 @@
         return document.getElementById('tab-panel') || document.getElementById('main');
     }
 
-    /* The strip scrolls sideways on a phone, and a tab reached by sliding may
-       be one that was off its edge: the lit tab is the one it must show. */
-    function centre(smooth) {
-        var row = strip();
-        var lit = row.querySelector('.nav-link.active');
-        if (!lit) {
-            return;
-        }
-        var box = lit.getBoundingClientRect();
-        var frame = row.getBoundingClientRect();
-        row.scrollTo({
-            left: row.scrollLeft + box.left - frame.left - (frame.width - box.width) / 2,
-            behavior: smooth && !motionless() ? 'smooth' : 'instant',
-        });
-    }
-
     /* The strip answers at once, before the panel it names has arrived. */
     function light(link) {
         tabs().forEach(function (tab) {
@@ -123,10 +107,7 @@
                 tab.removeAttribute('aria-current');
             }
         });
-        centre(true);
     }
-
-    centre(false);
 
     /* A form being filled in is not left behind by a gesture that is easy to
        make by accident: the settings tabs are forms. Only a field that holds
@@ -301,7 +282,10 @@
             shown.className = 'app-tab-wait';
             shown.setAttribute('aria-hidden', 'true');
             shown.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-            strip().after(shown);
+            /* After the frame js/tab_strip.js puts round the strip, if it
+               has: inside, it would shift the arrows centred on the frame. */
+            var row = strip();
+            (row.closest('.app-tabs-frame') || row).after(shown);
         } else if (!on && shown) {
             shown.remove();
         }
@@ -436,7 +420,6 @@
             });
             swapped = true;
             waiting(false);
-            centre(false);
             if (onStrip || inPanel) {
                 refocus(onStrip);
             }

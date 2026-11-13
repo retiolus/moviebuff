@@ -41,6 +41,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- A strip of tabs too long for the screen, as in the moderation area, the
+  notifications or a profile on a phone, fades at the edge where more tabs
+  lie and has an arrow there to scroll on, so they are reached with a mouse
+  too; the tab being read is scrolled into view.
 - The account menu in the bar opens without JavaScript, so Settings, the
   moderation area and Logout are reached with scripting off too.
 - Push notifications reach devices again when `WEBPUSH_CONTACT` is an address

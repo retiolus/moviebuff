@@ -105,7 +105,7 @@ See [federation.md](federation.md) for what travels between servers.
 ## The app
 
 - **Installs like an app** from the browser, full screen from a phone's home screen, with an offline page.
-- On a phone, swipe sideways between tabs.
+- On a phone, swipe sideways between tabs. A strip of tabs wider than the screen fades where more lie beyond, with an arrow to scroll on.
 - **English or French**, chosen per account; titles and summaries are shown in your language when TMDB has them.
 - **Light or dark**, or follow your device, in Settings › Account.
 - A server can give MovieBuff a look of its own (see [theming.md](theming.md)).

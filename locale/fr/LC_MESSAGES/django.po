@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-13 09:42+0100\n"
+"POT-Creation-Date: 2026-11-13 15:27+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8535,6 +8535,14 @@ msgstr "Aller au contenu"
 #: tv/templates/tv/components/mark_watched_dialog.html
 msgid "Close"
 msgstr "Fermer"
+
+#: moviebuff/templates/moviebuff/base.html
+msgid "Previous tabs"
+msgstr "Onglets précédents"
+
+#: moviebuff/templates/moviebuff/base.html
+msgid "Next tabs"
+msgstr "Onglets suivants"
 
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
 msgid "Breadcrumb"

@@ -23,6 +23,9 @@ H1 = re.compile(r"<h1[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
 TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
 NAVBAR = re.compile(r'<nav class="[^"]*app-navbar[^"]*".*?</nav>', re.DOTALL)
 NAV_ACTIVE = re.compile(r'<a class="nav-link active"[^>]*>(.*?)</a>', re.DOTALL)
+TEMPLATE = re.compile(r'<template id="tab-strip-arrows">(.*?)</template>', re.DOTALL)
+BUTTON = re.compile(r"<button[^>]*>")
+LABEL = re.compile(r'aria-label="([^"]*)"')
 
 
 def words(html: str) -> str:
@@ -138,6 +141,26 @@ class EveryPageTests(TestCase):
                 self.assertEqual(body.count('id="tab-strip"'), 1)
                 self.assertEqual(body.count('id="tab-panel"'), 1)
                 self.assertLess(body.index('id="tab-strip"'), body.index('id="tab-panel"'))
+
+    def test_every_strip_of_tabs_is_handed_named_arrows_out_of_the_tab_order(self):
+        # js/tab_strip.js frames every `.app-tabs` and clones these beside it.
+        # Hidden until it has measured the strip: without it, the strip only
+        # scrolls, as it always did.
+        for language, names in (
+            ("en", ["Previous tabs", "Next tabs"]),
+            ("fr", ["Onglets précédents", "Onglets suivants"]),
+        ):
+            with self.subTest(language=language):
+                body = self.client.get(
+                    reverse("actor", args=["alice"]), HTTP_ACCEPT_LANGUAGE=language
+                ).content.decode()
+                self.assertIn('class="nav app-tabs', body)
+                self.assertEqual(body.count('<template id="tab-strip-arrows">'), 1)
+                arrows = BUTTON.findall(TEMPLATE.search(body).group(1))
+                self.assertEqual([LABEL.search(arrow).group(1) for arrow in arrows], names)
+                for arrow in arrows:
+                    self.assertIn('tabindex="-1"', arrow)
+                    self.assertRegex(arrow, r"\shidden\b")
 
     def test_an_account_elsewhere_has_a_panel_only_where_it_has_tabs(self):
         self.client.force_login(self.user)
