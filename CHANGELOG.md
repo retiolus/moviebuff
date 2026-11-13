@@ -43,6 +43,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   under its title, a list under its owner's lists, a page of the settings or
   of the moderation area. A film, a series, a person, an account or a post has
   none, and no trail starts at Search any more.
+- On the page of a post from another server, the note above its replies is one
+  line, "Partial conversation · View on server.example ↗", leading to the
+  original.
 
 ### Fixed
 

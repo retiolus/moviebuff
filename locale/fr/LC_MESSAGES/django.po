@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-13 17:02+0100\n"
+"POT-Creation-Date: 2026-11-13 17:36+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9182,7 +9182,6 @@ msgid "More"
 msgstr "Plus"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Open the original post"
 msgstr "Ouvrir le message d'origine"
 
@@ -9199,12 +9198,13 @@ msgid "Open the list"
 msgstr "Ouvrir la liste"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid ""
-"This post lives on its original server. Only the part of the conversation "
-"that reached this one is shown."
-msgstr ""
-"Ce message vit sur son serveur d'origine. Seule la partie de la conversation "
-"qui est parvenue jusqu'ici est affichée."
+msgid "Partial conversation"
+msgstr "Conversation partielle"
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#, python-format
+msgid "View on %(host)s"
+msgstr "Voir sur %(host)s"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 #, python-format

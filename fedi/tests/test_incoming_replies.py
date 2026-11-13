@@ -117,6 +117,8 @@ class IncomingReplyTests(TestCase):
         self.assertContains(page, "C VRAI.")
         self.assertContains(page, "1 reply")
         self.assertNotContains(page, "No replies yet")
+        # The post is ours, so the whole conversation is here.
+        self.assertNotContains(page, "Partial conversation")
 
     def test_an_answer_to_an_answer_hangs_from_it(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))

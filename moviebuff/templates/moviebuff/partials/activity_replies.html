@@ -37,8 +37,7 @@ a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
         to ours, and only the ones that happen to pass this way are here.
         {% endcomment %}
         <p class="activity-thread-partial">
-            {% translate "This post lives on its original server. Only the part of the conversation that reached this one is shown." %}
-            <a href="{{ card.origin_url }}" rel="nofollow noopener">{% translate "Open the original post" %}</a>
+            {% translate "Partial conversation" %} · <a href="{{ card.origin_url }}" rel="nofollow noopener noreferrer">{% blocktranslate with host=card.origin_host %}View on {{ host }}{% endblocktranslate %}<span aria-hidden="true"> &#x2197;&#xFE0E;</span></a>
         </p>
         {% endif %}
     {% elif card.replies > card.thread|length %}

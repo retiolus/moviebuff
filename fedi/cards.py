@@ -388,11 +388,13 @@ def note_addresses(obj: dict, local_url: str = "") -> dict:
     minted = obj.get("id") or ""
     note_id = normalize_ap_id(minted)
     if is_local_iri(note_id):
-        return {"note_id": note_id, "permalink": note_id, "origin_url": ""}
+        return {"note_id": note_id, "permalink": note_id, "origin_url": "", "origin_host": ""}
+    origin = peer_link(obj.get("url")) or peer_link(minted)
     return {
         "note_id": note_id,
         "permalink": local_url,
-        "origin_url": peer_link(obj.get("url")) or peer_link(minted),
+        "origin_url": origin,
+        "origin_host": urlparse(origin).hostname or "",
     }
 
 
@@ -449,6 +451,7 @@ def _unreadable_card(
 ) -> dict:
     """Return the card of a post nothing could be read off: who wrote it, and that much."""
     minted = obj.get("id") if isinstance(obj, dict) else None
+    origin = peer_link(minted)
     return {
         "action": NOTE,
         "state": "",
@@ -467,7 +470,8 @@ def _unreadable_card(
         # No address of its own, so nothing can be done to it from here.
         "note_id": "",
         "permalink": local_url,
-        "origin_url": peer_link(minted),
+        "origin_url": origin,
+        "origin_host": urlparse(origin).hostname or "",
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,

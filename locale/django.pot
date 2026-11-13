@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-13 17:02+0100\n"
+"POT-Creation-Date: 2026-11-13 17:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8524,7 +8524,6 @@ msgid "More"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
-#: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Open the original post"
 msgstr ""
 
@@ -8541,9 +8540,12 @@ msgid "Open the list"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid ""
-"This post lives on its original server. Only the part of the conversation "
-"that reached this one is shown."
+msgid "Partial conversation"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_replies.html
+#, python-format
+msgid "View on %(host)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
