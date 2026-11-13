@@ -52,6 +52,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- The moderation area quotes a post as its author wrote it: an apostrophe or
+  an ampersand no longer shows as `&#x27;` or `&amp;`, and paragraphs keep a
+  space between them.
 - A strip of tabs too long for the screen, as in the moderation area, the
   notifications or a profile on a phone, fades at the edge where more tabs
   lie and has an arrow there to scroll on, so they are reached with a mouse

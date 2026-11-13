@@ -200,6 +200,17 @@ def visible_text(markup) -> str:
     return _plain("".join(_read(markup).pieces)) if isinstance(markup, str) else ""
 
 
+def quoted_text(markup) -> str:
+    """The words a piece of a note's markup shows a reader, as one line, to quote it.
+
+    Each entity is read once, as a browser would: ``&amp;lt;`` is the text ``&lt;``.
+    :func:`visible_text` reads them twice, so that spam cannot hide a word that way.
+    """
+    if not isinstance(markup, str):
+        return ""
+    return " ".join(_storable("".join(_read(markup).pieces)).split())
+
+
 def _host_of(address: str) -> str:
     try:
         return (urlsplit(address).hostname or "").lower()

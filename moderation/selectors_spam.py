@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediInboxActivity
 from fedi.services.accounts import bare
-from fedi.services.spam import held_address, links_out, visible_text
+from fedi.services.spam import held_address, links_out, quoted_text
 from fedi.utils import actor_spellings
 
 REASON_WORDS = {
@@ -161,7 +161,7 @@ def held_groups(keys) -> list[dict]:
                 "rows": recs,
                 "sender": senders[-1],
                 "senders": sorted({sender["address"] for sender in senders} - {""}),
-                "text": visible_text(note.get("content") or note.get("name"))[:TEXT_MOST],
+                "text": quoted_text(note.get("content") or note.get("name"))[:TEXT_MOST],
                 "links": [
                     _drawable(link) for link in links_out(note, anchor.held_sender)[:LINKS_MOST]
                 ],

@@ -207,11 +207,13 @@ class EntryTests(LocalAccountsTestCase):
             parent_note_id="https://peer.example/notes/1",
             ap_id=f"https://example.com/notes/{self.alice.pk}-answer",
             author_actor_id=self.alice.fediactor.actor_id,
-            content_html="<p>Rude words</p>",
+            content_html="<p>Rude</p><p>words, isn&#x27;t it</p>",
             published=timezone.now(),
         )
 
-        self.assert_removed_and_told(f"answer:{reply.pk}", kind="answer", title="Rude words")
+        self.assert_removed_and_told(
+            f"answer:{reply.pk}", kind="answer", title="Rude words, isn't it"
+        )
 
         reply.refresh_from_db()
         self.assertIsNotNone(reply.deleted_at)

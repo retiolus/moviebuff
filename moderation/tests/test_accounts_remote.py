@@ -188,6 +188,27 @@ class PageTests(AccountsTestCase):
         self.assertEqual(len(page.context["open_reports"]), 1)
         self.assertContains(page, "Suspended")
 
+    def test_a_quote_reads_as_its_author_wrote_it_entities_and_paragraphs_included(self):
+        kept = a_peer_post(CAROL, words="The artist&#x27;s cut</p><p>is &lt;long&gt;")
+        removed = a_peer_post(CAROL, words="The editor&#x27;s cut")
+        FediRemovedPost.objects.create(note_id=removed, author_id=CAROL)
+        FediReply.objects.create(
+            parent_note_id="https://example.com/notes/1",
+            ap_id="https://bad.example/notes/answer",
+            author_actor_id=CAROL,
+            content_html="<p>Fish &amp; chips &amp;lt;b&amp;gt;</p>",
+            published=timezone.now(),
+        )
+
+        page = self.client.get(account_url())
+
+        self.assertEqual(page.context["posts"][0]["note_id"], kept)
+        self.assertEqual(page.context["posts"][0]["text"], "The artist's cut is <long>")
+        self.assertEqual(page.context["answers"][0]["text"], "Fish & chips &lt;b&gt;")
+        self.assertEqual(page.context["removed"][0]["text"], "The editor's cut")
+        self.assertContains(page, "The artist&#x27;s cut is &lt;long&gt;")
+        self.assertNotContains(page, "&amp;#x27;")
+
     def test_a_removed_post_is_listed_apart_with_a_button_to_restore_it(self):
         note_id = a_peer_post(CAROL, words="Spoils everything")
         FediRemovedPost.objects.create(note_id=note_id, author_id=CAROL)

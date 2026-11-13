@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 
 from django.db.models import CharField, F, Func, OuterRef, Q, Subquery, Value
-from django.utils.html import strip_tags
 
 from fedi.models import (
     FediAccountBlock,
@@ -19,6 +18,7 @@ from fedi.models import (
 )
 from fedi.selectors import described_account, newest_per_note
 from fedi.services.accounts import bare
+from fedi.services.spam import quoted_text
 from fedi.utils import actor_spellings, normalize_ap_id
 from fedi.utils_remote import peer_link
 
@@ -203,7 +203,7 @@ def open_reports_about(account: Account):
 
 
 def _text(html: str) -> str:
-    return " ".join(strip_tags(html or "").split())[:SNIPPET]
+    return quoted_text(html)[:SNIPPET]
 
 
 def recent_posts(account: Account) -> list[dict]:

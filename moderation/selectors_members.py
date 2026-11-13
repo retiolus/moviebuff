@@ -4,10 +4,10 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.urls import reverse
-from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediFollower, FediReply, FediReport
+from fedi.services.spam import quoted_text
 from fedi.services.tv import episode_code
 from fedi.utils import absolute_url, actor_spellings
 from lists.models import List
@@ -149,7 +149,7 @@ def _subject_title(subject) -> str:
 
 
 def _text(html: str) -> str:
-    return " ".join(strip_tags(html or "").split())[:SNIPPET]
+    return quoted_text(html)[:SNIPPET]
 
 
 def _described(kind: str, entry) -> dict:
