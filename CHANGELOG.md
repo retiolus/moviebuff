@@ -31,6 +31,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - The server answers `/robots.txt`: crawlers gathering pages for AI models are
   kept off the whole site, and every crawler off people's pages and the links
   that open a title by its TMDB number.
+- The day a viewing was watched on is written and read in figures, in the
+  order of the country set in Settings: 13/11/2026, 11/2026 or 2026, and
+  11/13/2026 in the United States.
 
 ### Fixed
 

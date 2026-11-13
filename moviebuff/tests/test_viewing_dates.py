@@ -1,6 +1,7 @@
 """A viewing's date at the precision the member gave it: stored, spelled, judged."""
 
 import datetime
+from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
 from django.template import Context, Template
@@ -10,6 +11,7 @@ from django.utils import timezone, translation
 from moviebuff.viewing_dates import (
     Precision,
     ViewingDateForm,
+    in_figures,
     is_catch_up,
     last_moment_of,
     on_the_wire,
@@ -22,6 +24,11 @@ from moviebuff.viewing_dates import (
 
 def at(day: str) -> datetime.datetime:
     return start_of(datetime.date.fromisoformat(day), Precision.DAY)
+
+
+def living_in(country: str) -> SimpleNamespace:
+    """A member who chose ``country`` in their settings."""
+    return SimpleNamespace(userprofile=SimpleNamespace(country=country))
 
 
 class StoringTests(SimpleTestCase):
@@ -74,6 +81,18 @@ class SpellingTests(SimpleTestCase):
             self.assertEqual(spelled(at("2015-03-01"), Precision.MONTH).lower(), "mars 2015")
             self.assertEqual(spelled(at("2015-01-01"), Precision.YEAR), "2015")
 
+    def test_the_box_is_filled_in_figures_in_the_countrys_order(self):
+        for order, day, month in (
+            ("dmy", "05/03/2015", "03/2015"),
+            ("mdy", "03/05/2015", "03/2015"),
+            ("ymd", "2015/03/05", "2015/03"),
+        ):
+            with self.subTest(order=order):
+                self.assertEqual(in_figures(at("2015-03-05"), Precision.DAY, order), day)
+                self.assertEqual(in_figures(at("2015-03-01"), Precision.MONTH, order), month)
+                self.assertEqual(in_figures(at("2015-01-01"), Precision.YEAR, order), "2015")
+                self.assertEqual(in_figures(None, Precision.UNKNOWN, order), "")
+
     def test_the_time_element_is_given_a_month_or_a_year(self):
         template = Template(
             "{% load viewing_dates %}{% viewing_time when precision %}|{{ when|viewing_iso:p }}"
@@ -106,27 +125,53 @@ class ReadingATypedDateTests(SimpleTestCase):
             ("  ", (None, Precision.UNKNOWN)),
         ):
             with self.subTest(typed=typed), translation.override("en"):
-                self.assertEqual(read_date(typed), expected)
+                self.assertEqual(read_date(typed, order="dmy"), expected)
 
-    def test_the_readers_own_language_is_read(self):
+    def test_figures_are_read_in_the_members_order(self):
+        for order, typed, expected in (
+            ("dmy", "12/03/2015", (datetime.date(2015, 3, 12), Precision.DAY)),
+            ("dmy", "12.03.2015", (datetime.date(2015, 3, 12), Precision.DAY)),
+            ("dmy", "12/3/15", (datetime.date(2015, 3, 12), Precision.DAY)),
+            ("mdy", "12/03/2015", (datetime.date(2015, 12, 3), Precision.DAY)),
+            ("ymd", "2015/03/12", (datetime.date(2015, 3, 12), Precision.DAY)),
+            ("dmy", "03/2015", (datetime.date(2015, 3, 1), Precision.MONTH)),
+            ("mdy", "03/2015", (datetime.date(2015, 3, 1), Precision.MONTH)),
+            ("ymd", "2015/03", (datetime.date(2015, 3, 1), Precision.MONTH)),
+        ):
+            with self.subTest(order=order, typed=typed):
+                self.assertEqual(read_date(typed, order=order), expected)
+
+    def test_a_month_in_the_readers_own_words_is_still_read(self):
         with translation.override("fr"):
-            self.assertEqual(read_date("12/03/2015"), (datetime.date(2015, 3, 12), Precision.DAY))
             self.assertEqual(
-                read_date("10 février 2015"), (datetime.date(2015, 2, 10), Precision.DAY)
+                read_date("10 février 2015", order="dmy"),
+                (datetime.date(2015, 2, 10), Precision.DAY),
             )
-            self.assertEqual(read_date("fév. 2015"), (datetime.date(2015, 2, 1), Precision.MONTH))
-            self.assertEqual(read_date("03/2015"), (datetime.date(2015, 3, 1), Precision.MONTH))
+            self.assertEqual(
+                read_date("fév. 2015", order="dmy"), (datetime.date(2015, 2, 1), Precision.MONTH)
+            )
 
     def test_what_cannot_be_a_date_is_refused(self):
-        for typed in ("yesterday", "12 2015", "March", "30 February 2015", "2999"):
-            with self.subTest(typed=typed), translation.override("en"):
+        for typed, order in (
+            ("yesterday", "dmy"),
+            ("12 2015", "dmy"),
+            ("March", "dmy"),
+            ("30 February 2015", "dmy"),
+            ("2999", "dmy"),
+            ("13/11/2026", "mdy"),
+            ("2026/11/13", "dmy"),
+            ("13/11/2999", "dmy"),
+            ("12/03/0015", "dmy"),
+            ("13/11/26", "ymd"),
+        ):
+            with self.subTest(typed=typed, order=order), translation.override("en"):
                 with self.assertRaises(ValidationError):
-                    read_date(typed)
+                    read_date(typed, order=order)
 
 
 class ViewingDateFormTests(SimpleTestCase):
     def test_the_box_writes_the_date_and_how_precise_it_is(self):
-        form = ViewingDateForm(data={"watched_date": "March 2015"})
+        form = ViewingDateForm(data={"watched_date": "March 2015"}, reader=None)
 
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.cleaned_data["watched_precision"], Precision.MONTH)
@@ -135,14 +180,14 @@ class ViewingDateFormTests(SimpleTestCase):
         )
 
     def test_an_empty_box_is_a_viewing_nobody_dated(self):
-        form = ViewingDateForm(data={"watched_date": ""})
+        form = ViewingDateForm(data={"watched_date": ""}, reader=None)
 
         self.assertTrue(form.is_valid(), form.errors)
         self.assertIsNone(form.cleaned_data["watched_date"])
         self.assertEqual(form.cleaned_data["watched_precision"], Precision.UNKNOWN)
 
     def test_an_unreadable_date_is_an_error_beside_the_box(self):
-        form = ViewingDateForm(data={"watched_date": "a while ago"})
+        form = ViewingDateForm(data={"watched_date": "a while ago"}, reader=None)
 
         self.assertFalse(form.is_valid())
         self.assertIn("watched_date", form.errors)
@@ -150,17 +195,66 @@ class ViewingDateFormTests(SimpleTestCase):
     @override_settings(LANGUAGE_CODE="en")
     def test_a_new_viewing_is_offered_today(self):
         with translation.override("en"):
-            form = ViewingDateForm()
+            form = ViewingDateForm(reader=None)
 
-        self.assertEqual(read_date(form.initial["watched_date"])[0], timezone.localdate())
+        self.assertEqual(
+            read_date(form.initial["watched_date"], order=form.date_order)[0],
+            timezone.localdate(),
+        )
 
     def test_reopening_a_viewing_offers_only_what_it_holds(self):
         def reopened(moment, precision):
             with translation.override("en"):
                 return ViewingDateForm(
-                    initial={"watched_date": moment, "watched_precision": precision}
+                    initial={"watched_date": moment, "watched_precision": precision},
+                    reader=living_in("FR"),
                 ).initial["watched_date"]
 
         self.assertEqual(reopened(None, Precision.UNKNOWN), "")
         self.assertEqual(reopened(at("2015-01-01"), Precision.YEAR), "2015")
-        self.assertEqual(reopened(at("2015-03-01"), Precision.MONTH), "March 2015")
+        self.assertEqual(reopened(at("2015-03-01"), Precision.MONTH), "03/2015")
+        self.assertEqual(reopened(at("2015-03-12"), Precision.DAY), "12/03/2015")
+
+    def test_a_box_is_read_in_the_order_its_page_was_drawn_in(self):
+        form = ViewingDateForm(
+            data={"watched_date": "08/11/2026", "date_order": "mdy"}, reader=living_in("FR")
+        )
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(
+            timezone.localdate(form.cleaned_data["watched_date"]), datetime.date(2026, 8, 11)
+        )
+
+    def test_an_order_the_page_could_not_have_drawn_is_ignored(self):
+        form = ViewingDateForm(
+            data={"watched_date": "08/11/2026", "date_order": "ydm"}, reader=living_in("FR")
+        )
+
+        self.assertEqual(form.date_order, "dmy")
+
+    def test_the_order_is_the_members_country_whatever_their_language(self):
+        today = timezone.localdate()
+        for country, language, order, pattern in (
+            ("FR", "en", "dmy", "dd/mm/yyyy"),
+            ("US", "fr", "mdy", "mm/jj/aaaa"),
+            ("JP", "en", "ymd", "yyyy/mm/dd"),
+            ("", "fr", "dmy", "jj/mm/aaaa"),
+            ("", "en", "mdy", "mm/dd/yyyy"),
+        ):
+            with self.subTest(country=country, language=language), translation.override(language):
+                form = ViewingDateForm(reader=living_in(country))
+                field = form.fields["watched_date"]
+
+                self.assertEqual(form.date_order, order)
+                self.assertEqual(form.initial["watched_date"], in_figures(today, "day", order))
+                self.assertEqual(field.widget.attrs["placeholder"], pattern)
+
+    def test_the_line_under_the_box_shows_each_precision_of_today(self):
+        today = timezone.localdate()
+        with translation.override("fr"):
+            form = ViewingDateForm(reader=living_in("FR"))
+
+        self.assertEqual(
+            form.fields["watched_date"].help_text,
+            f"{today:%d/%m/%Y}, {today:%m/%Y}, {today:%Y}, ou vide",
+        )

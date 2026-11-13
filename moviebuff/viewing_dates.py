@@ -18,17 +18,26 @@ import calendar
 import datetime
 import re
 import unicodedata
+from collections.abc import Iterator
 from contextlib import nullcontext
+from typing import TYPE_CHECKING
 
 from django import forms
 from django.db import models
 from django.db.models import F
-from django.utils import formats, timezone, translation
+from django.utils import timezone, translation
 from django.utils.dates import MONTHS, MONTHS_3, MONTHS_ALT, MONTHS_AP
 from django.utils.formats import date_format
+from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 from fedi.backfill import backfilling
+
+from .countries import DATE_ORDERS, date_order, reference_country
+
+if TYPE_CHECKING:
+    from django.contrib.auth.base_user import AbstractBaseUser
+    from django.contrib.auth.models import AnonymousUser
 
 
 class Precision(models.TextChoices):
@@ -122,6 +131,30 @@ def spelled(moment: datetime.date | None, precision: str) -> str:
     return date_format(day)
 
 
+def in_figures(moment: datetime.date | None, precision: str, order: str) -> str:
+    """The date as the member types it: figures and slashes, in their country's ``order``.
+
+    "13/11/2026", "11/2026" and "2026" where the day comes first; the box reads
+    back exactly what it is filled with.
+    """
+    if moment is None or precision == Precision.UNKNOWN:
+        return ""
+    day = local_day(moment)
+    if precision == Precision.YEAR:
+        return str(day.year)
+    if precision == Precision.MONTH:
+        parts = {"m": f"{day.month:02d}", "y": str(day.year)}
+    else:
+        parts = {"d": f"{day.day:02d}", "m": f"{day.month:02d}", "y": str(day.year)}
+    return "/".join(parts[letter] for letter in order if letter in parts)
+
+
+def figures_order(reader: AbstractBaseUser | AnonymousUser | None) -> str:
+    """The order ``reader`` writes a date in: their country's, else their language's."""
+    profile = getattr(reader, "userprofile", None)
+    return date_order(reference_country(profile, translation.get_language()))
+
+
 def on_the_wire(moment: datetime.date | None, precision: str) -> str:
     """The date as a note's sentence says it, in English like the rest of it.
 
@@ -164,7 +197,7 @@ def last_moment_of(moment: datetime.datetime, precision: str) -> datetime.dateti
     return min(end, timezone.now())
 
 
-UNREADABLE = _("Write it like 12 March 2015, March 2015 or 2015, or leave it empty.")
+UNREADABLE = _("This date could not be read.")
 
 
 # Words a typed date may carry around its parts: "the 1st of March", "le 1er mars".
@@ -187,21 +220,39 @@ def _month_numbers() -> dict[str, int]:
     return numbers
 
 
-def read_date(text: str) -> tuple[datetime.date | None, str]:
+def _day_patterns(order: str) -> Iterator[str]:
+    """Every way of writing a whole day in figures in ``order``, ISO's first.
+
+    A two-digit year is read only where the year comes last: put first, "13/11/26"
+    would be the 26th of November 2013 to a reader who meant 2026.
+    """
+    yield "%Y-%m-%d"
+    for year in ("%Y",) if order.startswith("y") else ("%Y", "%y"):
+        fields = {"d": "%d", "m": "%m", "y": year}
+        for separator in "/.-":
+            yield separator.join(fields[letter] for letter in order)
+
+
+def read_date(text: str, *, order: str) -> tuple[datetime.date | None, str]:
     """Read a typed date as precisely as it was typed: a day, a month, a year, or nothing.
 
-    Takes what the box shows ("10 November 2026", "Nov. 10, 2026"), what people
-    type ("12/03/2015", "March 2015", "2015") and the ISO day a page drawn before
-    this box existed sends. Raises :class:`~django.forms.ValidationError`.
+    Figures are read in the member's ``order``, so "12/03/2015" is the 12th of
+    March in France and the 3rd of December in the United States. Takes what
+    the box is filled with ("13/11/2026", "11/2026", "2015"), a month in words
+    ("March 2015", "10 février 2015", which pages drawn before held), and the
+    ISO day the calendar of such a page sends. Raises
+    :class:`~django.forms.ValidationError`.
     """
     text = text.strip()
     if not text:
         return None, Precision.UNKNOWN
-    for pattern in formats.get_format("DATE_INPUT_FORMATS"):
+    for pattern in _day_patterns(order):
         try:
-            return datetime.datetime.strptime(text, pattern).date(), Precision.DAY
+            whole = datetime.datetime.strptime(text, pattern).date()
         except ValueError:
             continue
+        _check_year(whole.year)
+        return whole, Precision.DAY
     year = month = day = None
     numbers = _month_numbers()
     for word in re.findall(r"[^\W\d_]+|\d+", _folded(text)):
@@ -218,8 +269,7 @@ def read_date(text: str) -> tuple[datetime.date | None, str]:
         month, day = day, None
     if year is None or (day is not None and month is None):
         raise forms.ValidationError(UNREADABLE)
-    if not EARLIEST_YEAR <= year <= timezone.localdate().year:
-        raise forms.ValidationError(_("That year is out of range."))
+    _check_year(year)
     if month is None:
         return datetime.date(year, 1, 1), Precision.YEAR
     if day is None:
@@ -230,12 +280,23 @@ def read_date(text: str) -> tuple[datetime.date | None, str]:
         raise forms.ValidationError(_("That month has no such day.")) from error
 
 
+def _check_year(year: int) -> None:
+    if not EARLIEST_YEAR <= year <= timezone.localdate().year:
+        raise forms.ValidationError(_("That year is out of range."))
+
+
 class ViewingDateForm(forms.Form):
     """The "when" of a log form: one date, as much of it as the member remembers.
 
     One box, filled with today for a new viewing, beside a calendar. Typing a
     month and a year, or only a year, or emptying the box is the whole of saying
     how precise the date is: there is nothing else to answer.
+
+    The box speaks figures in the order of ``reader``'s country, the one they
+    write dates in, whatever language they read the site in. The page posts the
+    order it was drawn in back, and that is the one read: "08/11/2026" filled in
+    month first means August, even if the member has switched to a day-first
+    country in another tab since.
 
     It writes ``watched_date`` and ``watched_precision`` onto the instance of a
     ModelForm, and leaves both in ``cleaned_data`` for a plain form.
@@ -247,22 +308,40 @@ class ViewingDateForm(forms.Form):
         label=_("Watched on"),
         required=False,
         max_length=40,
-        help_text=_("A date, “March 2015”, “2015”, or nothing if you don't remember."),
         widget=forms.TextInput(
             attrs={"class": "form-control", "autocomplete": "off", "spellcheck": "false"}
         ),
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, reader: AbstractBaseUser | AnonymousUser | None, **kwargs) -> None:
         super().__init__(*args, **kwargs)
+        drawn = self.data.get("date_order") if self.is_bound else None
+        self.date_order = drawn if drawn in DATE_ORDERS else figures_order(reader)
+        self._explain_the_box()
         moment, precision = self.held_date = self._held()
         # A ModelForm seeds self.initial from the instance and prefers it over a
         # field's own initial, so the box is filled here, in local time.
         if moment is None and precision != Precision.UNKNOWN:
             moment = timezone.now()
-        self.initial["watched_date"] = spelled(moment, precision)
+        self.initial["watched_date"] = in_figures(moment, precision, self.date_order)
         # What the calendar opens on: the day held, or today.
         self.calendar_day = local_day(moment or timezone.now()).isoformat()
+
+    def _explain_the_box(self) -> None:
+        """The pattern an empty box shows, and the line under it: today, as each precision."""
+        field = self.fields["watched_date"]
+        letters = {
+            "d": pgettext("date to type, day", "dd"),
+            "m": pgettext("date to type, month", "mm"),
+            "y": pgettext("date to type, year", "yyyy"),
+        }
+        field.widget.attrs["placeholder"] = "/".join(letters[part] for part in self.date_order)
+        today = timezone.now()
+        field.help_text = gettext("%(day)s, %(month)s, %(year)s, or empty") % {
+            "day": in_figures(today, Precision.DAY, self.date_order),
+            "month": in_figures(today, Precision.MONTH, self.date_order),
+            "year": in_figures(today, Precision.YEAR, self.date_order),
+        }
 
     def _held(self) -> tuple[datetime.datetime | None, str]:
         """The date already on the viewing, from the instance or from ``initial``.
@@ -279,7 +358,7 @@ class ViewingDateForm(forms.Form):
         return self.initial.get("watched_date"), self.initial["watched_precision"]
 
     def clean_watched_date(self):
-        return read_date(self.cleaned_data.get("watched_date") or "")
+        return read_date(self.cleaned_data.get("watched_date") or "", order=self.date_order)
 
     def clean(self):
         cleaned = super().clean()

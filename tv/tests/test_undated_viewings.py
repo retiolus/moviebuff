@@ -11,6 +11,7 @@ from moviebuff.viewing_dates import Precision
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch, marked_watched_on, subject_history, watched_shows
 from tv.services import set_watched
+from users.models import UserProfile
 
 
 class MarkingASeasonRoughlyTests(TestCase):
@@ -41,6 +42,13 @@ class MarkingASeasonRoughlyTests(TestCase):
         self.assertEqual(
             set(self.ticks().values_list("watched_precision", flat=True)), {Precision.YEAR}
         )
+
+    def test_a_season_dated_in_figures_is_read_in_the_members_country(self):
+        UserProfile.objects.filter(user=self.user).update(country="FR", language="en")
+
+        viewing = self.mark(watched_date="12/03/2015")
+
+        self.assertEqual(timezone.localdate(viewing.watched_date), datetime.date(2015, 3, 12))
 
     def test_a_season_nobody_dated_leaves_its_episodes_undated(self):
         viewing = self.mark(watched_date="")

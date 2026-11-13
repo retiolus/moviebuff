@@ -7,7 +7,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 
 - **Log a viewing** with a date, an optional half-star grade and a review.
 - **Watch it again, log it again**: each viewing is kept, nothing is overwritten.
-- **Dates as precise as you remember**: a day, a month, a year, or no date at all.
+- **Dates as precise as you remember**: a day, a month, a year, or no date at all, typed in figures in your country's order or picked from a calendar.
 - **History** on a title's page lists everything you did with it, each step undoable on its own.
 - **Choose who sees each entry**: public, unlisted, followers only, or only you; set the default in Settings › Privacy.
 - **Filling in the past** stays on your page and is not pushed into your followers' feeds.

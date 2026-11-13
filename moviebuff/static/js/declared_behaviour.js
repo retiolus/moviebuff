@@ -15,7 +15,8 @@
  *                           once it has.
  *   data-date-picker        around a typed date and a hidden native date input:
  *                           the calendar is shown, and the day picked in it is
- *                           written into the box in the reader's language.
+ *                           written into the box in figures, in the order
+ *                           data-date-order gives ("dmy", "mdy" or "ymd").
  *
  * And the messages the server drew as toasts are set going, so they leave on
  * their own.
@@ -65,18 +66,20 @@
         });
     }
 
-    var spelled = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
-    });
+    function orderOf(group) {
+        return (group.getAttribute('data-date-order') || 'dmy').split('');
+    }
 
     document.addEventListener('change', function (event) {
         var picker = event.target;
         var group = picker.closest && picker.closest('[data-date-picker]');
-        if (!group || picker.type !== 'date' || !picker.valueAsDate) {
+        if (!group || picker.type !== 'date' || !picker.value) {
             return;
         }
-        var box = group.querySelector('input:not([type=date])');
-        box.value = spelled.format(picker.valueAsDate);
+        var day = picker.value.split('-');
+        var parts = { y: day[0], m: day[1], d: day[2] };
+        var box = group.querySelector('input[type=text]');
+        box.value = orderOf(group).map(function (part) { return parts[part]; }).join('/');
         box.dispatchEvent(new Event('input', { bubbles: true }));
     });
 

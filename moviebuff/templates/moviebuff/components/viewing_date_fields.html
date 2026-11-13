@@ -4,13 +4,15 @@ When a viewing happened, asked the same way on every form that logs one: one
 box, as much of the date as the member remembers, and a calendar beside it.
 Takes `form`, a :class:`moviebuff.viewing_dates.ViewingDateForm`. The calendar
 is a native date input laid over the button; `declared_behaviour.js` shows it
-and writes the day it picks into the box. Without a script the box alone works.
+and writes the day it picks into the box, in figures, in `data-date-order`, the
+order sent back with the box. Without a script the box alone works.
 {% endcomment %}
 {% with field=form.watched_date %}
 <div class="mb-3">
   <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-  <div class="input-group" data-date-picker>
+  <div class="input-group" data-date-picker data-date-order="{{ form.date_order }}">
     {{ field }}
+    <input type="hidden" name="date_order" value="{{ form.date_order }}">
     <span class="input-group-text date-picker-button" hidden>
       <i class="bi bi-calendar3" aria-hidden="true"></i>
       <input type="date" class="date-picker-native" value="{{ form.calendar_day }}" tabindex="-1" aria-label="{% translate 'Pick a day' %}">

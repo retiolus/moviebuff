@@ -548,7 +548,7 @@ def tv_mark_watched(request, level, subject_id):
     if logged_watch(subject, request.user) is None and (refusal := _not_out_yet(request, subject)):
         return refusal
     if request.method == "POST":
-        form = TvMarkWatchedForm(request.POST)
+        form = TvMarkWatchedForm(request.POST, reader=request.user)
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
             dated = (form.cleaned_data["watched_date"], form.cleaned_data["watched_precision"])
@@ -583,7 +583,7 @@ def tv_mark_watched(request, level, subject_id):
             subject = ensure_show(subject.tmdb_id) or subject
         elif isinstance(subject, TvSeason):
             ensure_season(subject.show, subject.season_number)
-        form = TvMarkWatchedForm(initial=_mark_initial(request.user, subject))
+        form = TvMarkWatchedForm(initial=_mark_initial(request.user, subject), reader=request.user)
     # A row's Edit loads the picker into a dialog through HTMX; every other way in
     # gets the whole page, which is what a plain browser and a form re-render need.
     in_dialog = bool(request.headers.get("HX-Request"))
@@ -719,7 +719,7 @@ def _mark_context(user, subject, state, watched, total):
     is_watched = state == TvProgress.WATCHED or (not state and bool(total) and watched >= total)
     return {
         "mark_form": TvMarkWatchedForm(
-            initial=_mark_initial(user, subject, may_be_finished=is_watched)
+            initial=_mark_initial(user, subject, may_be_finished=is_watched), reader=user
         )
         if user.is_authenticated
         else None,
@@ -832,7 +832,7 @@ def _log_viewing(request, subject, entry):
             if entry is not None and entry.pk
             else None
         )
-        form = TvWatchForm(request.POST, instance=entry)
+        form = TvWatchForm(request.POST, instance=entry, reader=request.user)
         if form.is_valid():
             # One write: a season moved without the episodes it carries is the
             # correction undone by the next tick.
@@ -862,7 +862,7 @@ def _log_viewing(request, subject, entry):
             return redirect(_subject_url(subject))
         messages.error(request, _("Your log could not be saved, please check the form."))
     else:
-        form = TvWatchForm(instance=entry)
+        form = TvWatchForm(instance=entry, reader=request.user)
     return render(
         request,
         "tv/log_watch.html",

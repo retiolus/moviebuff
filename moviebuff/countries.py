@@ -48,6 +48,11 @@ COUNTRIES = (
     ("KR", _("South Korea")),
 )
 
+# The orders a date is written in, in figures, and the countries that do not
+# put the day first, from the Unicode CLDR's short date formats.
+DATE_ORDERS = ("dmy", "mdy", "ymd")
+COUNTRY_DATE_ORDERS = {"US": "mdy", "CA": "ymd", "JP": "ymd", "KR": "ymd", "SE": "ymd"}
+
 # Where a member who has never opened the setting is assumed to be reading from.
 # A guess, and the only one available: the language is the one thing they have
 # said, and a French reader is far likelier to want French release dates than
@@ -65,6 +70,11 @@ _SERVED_CACHE_SECONDS = 60 * 60
 def country_name(code):
     """The reader's word for a country, or the bare code for one nobody named."""
     return dict(COUNTRIES).get((code or "").upper(), code or "")
+
+
+def date_order(country: str) -> str:
+    """The order a date is written in, in figures, where ``country`` is: "dmy", "mdy" or "ymd"."""
+    return COUNTRY_DATE_ORDERS.get(country, "dmy")
 
 
 def reference_country(profile, language=""):

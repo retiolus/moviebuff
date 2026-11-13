@@ -135,7 +135,10 @@ def movie_details(request, movie_id):
             "watched_asks": len(diary) == 1 and asks_before_retracting(diary[0]),
             "last_rating": last_rating,
             "form": (
-                WatchedForm(instance=own_log or Watched(user=request.user, movie=movie))
+                WatchedForm(
+                    instance=own_log or Watched(user=request.user, movie=movie),
+                    reader=request.user,
+                )
                 if request.user.is_authenticated
                 else None
             ),
@@ -465,7 +468,7 @@ def edit_watched(request, entry_id):
 def _log_viewing(request, entry):
     """Create or correct one diary entry through the log form."""
     if request.method == "POST":
-        form = WatchedForm(request.POST, instance=entry)
+        form = WatchedForm(request.POST, instance=entry, reader=request.user)
         if form.is_valid():
             with written_as(entry.watched_date, entry.watched_precision, published=entry.activity):
                 form.save()
@@ -473,7 +476,7 @@ def _log_viewing(request, entry):
             return redirect("movie_details", movie_id=entry.movie_id)
         messages.error(request, _("Your log could not be saved, please check the form."))
     else:
-        form = WatchedForm(instance=entry)
+        form = WatchedForm(instance=entry, reader=request.user)
 
     return render(
         request,

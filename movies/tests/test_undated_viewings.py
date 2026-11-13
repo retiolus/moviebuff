@@ -14,6 +14,7 @@ from moviebuff.viewing_dates import Precision, start_of
 from movies.models import Watched
 from movies.selectors import movie_history
 from movies.tests.test_logging import complete_movie
+from users.models import UserProfile
 
 
 class LoggingWithoutADayTests(TestCase):
@@ -62,6 +63,23 @@ class LoggingWithoutADayTests(TestCase):
             with self.subTest(precision=entry.watched_precision, day=entry.watched_date):
                 self.assertTrue(entry.activity.backfilled)
             entry.delete()
+
+    def test_figures_are_read_in_the_members_country_not_their_language(self):
+        UserProfile.objects.filter(user=self.user).update(country="FR", language="en")
+
+        entry = self.log("12/03/2015")
+
+        self.assertEqual(timezone.localdate(entry.watched_date), datetime.date(2015, 3, 12))
+
+    def test_the_box_offers_today_in_figures(self):
+        UserProfile.objects.filter(user=self.user).update(country="FR", language="en")
+
+        page = self.client.get(reverse("add_to_watched", args=[self.movie.id]))
+
+        self.assertContains(page, f'value="{timezone.localdate():%d/%m/%Y}"')
+        self.assertContains(page, 'placeholder="dd/mm/yyyy"')
+        self.assertContains(page, 'data-date-order="dmy"')
+        self.assertContains(page, '<input type="hidden" name="date_order" value="dmy">')
 
     def test_last_nights_viewing_is_news(self):
         entry = self.log(timezone.localdate().isoformat())

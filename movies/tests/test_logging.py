@@ -190,7 +190,8 @@ class LoggedDateTests(TestCase):
         return re.search(r'name="watched_date" value="([^"]*)"', body).group(1)
 
     def test_the_date_box_is_filled_in_the_timezone_the_log_is_shown_in(self):
-        self.assertEqual(self.rendered_date(), "Aug. 11, 2026")
+        # Month first: the viewer has chosen no country and reads in English.
+        self.assertEqual(self.rendered_date(), "08/11/2026")
 
     def test_saving_a_viewing_untouched_leaves_it_where_it_was(self):
         self.client.post(

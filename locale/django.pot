@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 23:52+0100\n"
+"POT-Creation-Date: 2026-11-13 09:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8941,15 +8941,15 @@ msgid "I don't remember"
 msgstr ""
 
 #: moviebuff/viewing_dates.py
-msgid "Write it like 12 March 2015, March 2015 or 2015, or leave it empty."
-msgstr ""
-
-#: moviebuff/viewing_dates.py
-msgid "That year is out of range."
+msgid "This date could not be read."
 msgstr ""
 
 #: moviebuff/viewing_dates.py
 msgid "That month has no such day."
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgid "That year is out of range."
 msgstr ""
 
 #: moviebuff/viewing_dates.py movies/templates/movies/movie_details.html
@@ -8957,7 +8957,23 @@ msgid "Watched on"
 msgstr ""
 
 #: moviebuff/viewing_dates.py
-msgid "A date, “March 2015”, “2015”, or nothing if you don't remember."
+msgctxt "date to type, day"
+msgid "dd"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgctxt "date to type, month"
+msgid "mm"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+msgctxt "date to type, year"
+msgid "yyyy"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+#, python-format
+msgid "%(day)s, %(month)s, %(year)s, or empty"
 msgstr ""
 
 #: moviebuff/viewings.py
