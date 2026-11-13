@@ -19,11 +19,9 @@ costs a request — least of all inside one.
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 from uuid import uuid4
 
-import bleach
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.utils import timezone
@@ -35,6 +33,7 @@ from fedi.services.domains import is_suspended, unheard_by
 from fedi.services.pieces import list_envelope_in
 from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
+from fedi.services.spam import quoted_text
 from fedi.services.tv import tv_reference
 from fedi.utils import same_actor
 from fedi.utils_remote import account_name
@@ -49,7 +48,6 @@ GROUP_WINDOW = timedelta(hours=GROUP_WINDOW_HOURS)
 # and not enough for a peer to write a page of prose into somebody's sidebar.
 EXCERPT_CHARS = 160
 
-_WHITESPACE = re.compile(r"\s+")
 
 # What a line may be made to lead to. A mention carries the address its own
 # author wrote, and an ``href`` a stranger chose is a script waiting to be
@@ -131,9 +129,12 @@ def linkable(url) -> str:
 
 
 def excerpt(html: str | None) -> str:
-    """Return the first line of a post as the plain text a list can show."""
-    text = bleach.clean(html or "", tags=set(), strip=True)
-    text = _WHITESPACE.sub(" ", text).strip()
+    """Return the first line of a post as the plain text a list can show.
+
+    Plain text: each entity read once, so a page escapes it once and a push shows it
+    as it is, rather than ``it&#x27;s``.
+    """
+    text = quoted_text(html)
     return text if len(text) <= EXCERPT_CHARS else text[: EXCERPT_CHARS - 1].rstrip() + "…"
 
 

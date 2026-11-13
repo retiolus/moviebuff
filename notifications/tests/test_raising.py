@@ -1,9 +1,12 @@
 """Each of the six moments, by both roads: a peer's delivery and a member's tap."""
 
+from importlib import import_module
 from unittest.mock import patch
 
+from django.apps import apps as django_apps
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.actors.services import create_following
 from fedi.models import FediFollowing, FediReply
@@ -224,7 +227,7 @@ class InboundMomentsTests(TestCase):
                 "type": "Note",
                 "attributedTo": BOB,
                 "inReplyTo": self.note,
-                "content": "<p>Agreed.</p>",
+                "content": "<p>Agreed, it&#x27;s &lt;fine&gt; &amp;amp; good.</p><p>Really.</p>",
                 "published": "2026-08-21T09:00:00+00:00",
                 "to": [PUBLIC],
             },
@@ -233,8 +236,9 @@ class InboundMomentsTests(TestCase):
 
         row = Notification.objects.get()
         self.assertEqual(row.kind, Notification.REPLY)
-        # The words, not the markup they arrived in.
-        self.assertEqual(row.subject_text, "Agreed.")
+        # The words, not the markup they arrived in: each entity read once, as a
+        # reader saw it, for a page to escape once and a push to show as it is.
+        self.assertEqual(row.subject_text, "Agreed, it's <fine> &amp; good. Really.")
 
     def test_an_edited_answer_does_not_tell_us_twice(self):
         note = {
@@ -251,3 +255,31 @@ class InboundMomentsTests(TestCase):
 
         self.assertEqual(Notification.objects.count(), 1)
         self.assertEqual(FediReply.objects.get().edit_count, 1)
+
+
+class StoredWordsTests(TestCase):
+    def test_words_kept_with_their_entities_are_read_once(self):
+        migration = import_module("notifications.migrations.0006_read_entities_in_excerpts")
+        alice = a_member("alice")
+        kept = {
+            "reply-1": (Notification.REPLY, "It&#x27;s &lt;fine&gt; &amp;amp; good."),
+            "mention-1": (Notification.MENTION, "@alice look &amp; see"),
+            "like-1": (Notification.LIKE, "AT&amp;T Story"),
+        }
+        for ap_id, (kind, text) in kept.items():
+            Notification.objects.create(
+                recipient=alice,
+                kind=kind,
+                ap_id=ap_id,
+                subject_text=text,
+                group_key=ap_id,
+                group_opened_at=timezone.now(),
+            )
+
+        migration.read_entities(django_apps, None)
+
+        read = dict(Notification.objects.values_list("ap_id", "subject_text"))
+        self.assertEqual(read["reply-1"], "It's <fine> &amp; good.")
+        self.assertEqual(read["mention-1"], "@alice look & see")
+        # A title is kept as it came: only the words of an answer were stored escaped.
+        self.assertEqual(read["like-1"], "AT&amp;T Story")
