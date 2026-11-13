@@ -46,6 +46,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - On the page of a post from another server, the note above its replies is one
   line, "Partial conversation · View on server.example ↗", leading to the
   original.
+- The database is smaller and writing credits cheaper: four indexes on credits,
+  and one on answers, repeated an index already there (about a tenth of a
+  server that has read many credits).
 
 ### Fixed
 

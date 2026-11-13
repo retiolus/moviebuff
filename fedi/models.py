@@ -1195,7 +1195,6 @@ class FediReply(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=["parent_note_id"]),
             models.Index(fields=["published"]),
             models.Index(fields=["author_server"]),
         ]

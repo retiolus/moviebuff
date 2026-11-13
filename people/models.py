@@ -68,17 +68,40 @@ class Credit(models.Model):
         CREATOR = "creator", _("Creator")
 
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="credits")
+    # No index of their own: each subject leads its `uniq_credit_per_*` index,
+    # which every lookup by subject uses, the database's own foreign-key checks
+    # included. A second index on the same column was a tenth of the database.
     movie = models.ForeignKey(
-        "movies.Movie", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "movies.Movie",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     show = models.ForeignKey(
-        "tv.TvShow", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "tv.TvShow",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     season = models.ForeignKey(
-        "tv.TvSeason", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "tv.TvSeason",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     episode = models.ForeignKey(
-        "tv.TvEpisode", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "tv.TvEpisode",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     role = models.CharField(max_length=10, choices=Role.choices)
     # TMDB's English words ("Director", "Directing"): a page translates the ones
