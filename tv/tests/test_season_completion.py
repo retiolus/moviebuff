@@ -10,7 +10,7 @@ from django.utils import timezone, translation
 from django.utils.formats import date_format
 
 from fedi.models import FediActivity
-from moviebuff.viewing_dates import Precision, start_of
+from moviebuff.viewing_dates import Precision, read_date, start_of
 from moviebuff.visibility import Visibility
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
@@ -22,6 +22,11 @@ from tv.services import (
     set_watched,
     tick_episodes,
 )
+
+
+def offered(form) -> str:
+    """The day a log form's date box is filled with, as an ISO day."""
+    return read_date(form.initial["watched_date"], order=form.date_order)[0].isoformat()
 
 
 class SeasonFollowsItsEpisodesTests(TestCase):
@@ -98,10 +103,10 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         expected = timezone.localdate(self.finished).isoformat()
         for subject in (self.season, self.show):
             with self.subTest(subject=subject):
-                self.assertEqual(self.opened_log_form(subject).calendar_day, expected)
+                self.assertEqual(offered(self.opened_log_form(subject)), expected)
         self.client.force_login(self.user)
         picker = self.client.get(reverse("tv_mark_watched", args=["season", self.season.pk]))
-        self.assertEqual(picker.context["form"].calendar_day, expected)
+        self.assertEqual(offered(picker.context["form"]), expected)
 
     def test_a_season_rated_long_after_its_last_episode_is_published_not_pushed(self):
         # The rule for any viewing past thirty days: a record, not news.
@@ -159,14 +164,14 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
         form = self.opened_log_form(self.show)
 
-        self.assertEqual(form.calendar_day, timezone.localdate(self.started).isoformat())
+        self.assertEqual(offered(form), timezone.localdate(self.started).isoformat())
 
     def test_a_season_under_way_still_offers_today(self):
         self.watch(self.episodes[0], self.finished)
 
         form = self.opened_log_form(self.season)
 
-        self.assertEqual(form.calendar_day, timezone.localdate().isoformat())
+        self.assertEqual(offered(form), timezone.localdate().isoformat())
 
     def test_finishing_a_season_moves_its_standing_but_writes_no_viewing(self):
         for episode in self.episodes:

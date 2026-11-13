@@ -13,9 +13,10 @@
  *                           and the switch named by data-reset-toggle turned off.
  *   data-modal-body         on the body of a modal HTMX fills: the modal opens
  *                           once it has.
- *   data-date-picker        around a typed date and a hidden native date input:
- *                           the calendar is shown, and the day picked in it is
- *                           written into the box in figures, in the order
+ *   data-date-picker        around a typed date, a native date input and the
+ *                           button that opens its calendar: the button is shown
+ *                           where the browser can open one, and the day picked
+ *                           is written into the box in figures, in the order
  *                           data-date-order gives ("dmy", "mdy" or "ymd").
  *
  * And the messages the server drew as toasts are set going, so they leave on
@@ -60,14 +61,35 @@
         }
     });
 
+    /* A browser that cannot be asked to open a calendar keeps the box alone. */
+    var CAN_OPEN_CALENDARS = typeof HTMLInputElement.prototype.showPicker === 'function';
+
     function offerCalendars(root) {
-        root.querySelectorAll('[data-date-picker] [hidden]').forEach(function (button) {
+        if (!CAN_OPEN_CALENDARS) {
+            return;
+        }
+        root.querySelectorAll('[data-date-picker] button[hidden]').forEach(function (button) {
             button.hidden = false;
         });
     }
 
     function orderOf(group) {
         return (group.getAttribute('data-date-order') || 'dmy').split('');
+    }
+
+    /* The day a box holds, as a date input takes it, or '' for a month, a year,
+       nothing or anything else: the calendar then opens on today. */
+    function dayIn(box, order) {
+        var figures = box.value.trim().split('/');
+        var day = {};
+        order.forEach(function (part, index) {
+            day[part] = figures[index] || '';
+        });
+        if (figures.length !== 3 || !/^\d{4}$/.test(day.y)
+                || !/^\d{1,2}$/.test(day.m) || !/^\d{1,2}$/.test(day.d)) {
+            return '';
+        }
+        return day.y + '-' + day.m.padStart(2, '0') + '-' + day.d.padStart(2, '0');
     }
 
     document.addEventListener('change', function (event) {
@@ -83,17 +105,20 @@
         box.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    /* A click on the text part of a native date input opens nothing on a
-       desktop browser; asking it to is what makes the whole button a calendar. */
     document.addEventListener('click', function (event) {
-        var picker = event.target;
-        if (picker.classList && picker.classList.contains('date-picker-native')
-                && typeof picker.showPicker === 'function') {
-            try {
-                picker.showPicker();
-            } catch (error) {
-                /* Already open, or refused outside a gesture: the native click stands. */
-            }
+        var button = event.target.closest && event.target.closest('[data-date-picker] button');
+        if (!button) {
+            return;
+        }
+        var group = button.parentNode;
+        var calendar = group.querySelector('input[type=date]');
+        /* Set to the box's own day, or to none when the box holds less, so the
+           day picked is never one the calendar already held and fires no change. */
+        calendar.value = dayIn(group.querySelector('input[type=text]'), orderOf(group));
+        try {
+            calendar.showPicker();
+        } catch (error) {
+            /* Already open: the click has nothing left to do. */
         }
     });
 

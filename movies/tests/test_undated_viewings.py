@@ -71,7 +71,7 @@ class LoggingWithoutADayTests(TestCase):
 
         self.assertEqual(timezone.localdate(entry.watched_date), datetime.date(2015, 3, 12))
 
-    def test_the_box_offers_today_in_figures(self):
+    def test_the_box_offers_today_in_figures_and_a_calendar_button(self):
         UserProfile.objects.filter(user=self.user).update(country="FR", language="en")
 
         page = self.client.get(reverse("add_to_watched", args=[self.movie.id]))
@@ -80,6 +80,9 @@ class LoggingWithoutADayTests(TestCase):
         self.assertContains(page, 'placeholder="dd/mm/yyyy"')
         self.assertContains(page, 'data-date-order="dmy"')
         self.assertContains(page, '<input type="hidden" name="date_order" value="dmy">')
+        self.assertContains(
+            page, '<button type="button" class="input-group-text date-picker-button"'
+        )
 
     def test_last_nights_viewing_is_news(self):
         entry = self.log(timezone.localdate().isoformat())

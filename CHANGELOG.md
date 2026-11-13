@@ -37,6 +37,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- The calendar button beside the day a viewing was watched on opens wherever
+  it is pressed, and from the keyboard.
 - A season watched one episode an evening now reaches NeoDB and other
   catalogues: each episode's post is filed there under its season, under way
   from the first episode and seen once every episode is. A grade or a review

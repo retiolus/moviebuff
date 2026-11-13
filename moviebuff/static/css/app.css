@@ -2424,16 +2424,19 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
 
 @keyframes app-tab-wait-in { from { opacity: 0; } }
 
-/* The calendar beside a typed date: the native picker lies invisibly over the
-   button, so a tap anywhere on it opens the system's own calendar. */
+/* The calendar beside a typed date: the button opens the browser's own, which
+   the browser draws from the native input lying unseen under the button. */
 .date-picker-button {
-    position: relative;
     cursor: pointer;
 }
-.date-picker-native {
+.date-picker-anchor {
     position: absolute;
-    inset: 0;
-    width: 100%;
+    right: 0;
+    bottom: 0;
+    width: 2.75rem;
+    height: 100%;
+    padding: 0;
+    border: 0;
     opacity: 0;
-    cursor: pointer;
+    pointer-events: none;
 }

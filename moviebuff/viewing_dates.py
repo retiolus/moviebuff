@@ -324,8 +324,6 @@ class ViewingDateForm(forms.Form):
         if moment is None and precision != Precision.UNKNOWN:
             moment = timezone.now()
         self.initial["watched_date"] = in_figures(moment, precision, self.date_order)
-        # What the calendar opens on: the day held, or today.
-        self.calendar_day = local_day(moment or timezone.now()).isoformat()
 
     def _explain_the_box(self) -> None:
         """The pattern an empty box shows, and the line under it: today, as each precision."""

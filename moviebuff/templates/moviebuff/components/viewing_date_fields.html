@@ -2,10 +2,11 @@
 {% comment %}
 When a viewing happened, asked the same way on every form that logs one: one
 box, as much of the date as the member remembers, and a calendar beside it.
-Takes `form`, a :class:`moviebuff.viewing_dates.ViewingDateForm`. The calendar
-is a native date input laid over the button; `declared_behaviour.js` shows it
-and writes the day it picks into the box, in figures, in `data-date-order`, the
-order sent back with the box. Without a script the box alone works.
+Takes `form`, a :class:`moviebuff.viewing_dates.ViewingDateForm`. The button
+asks the browser to open its calendar from the native date input it covers, on
+the day the box holds, and `declared_behaviour.js` writes the day picked into
+the box, in figures, in `data-date-order`, the order sent back with the box. Without a script the button stays hidden and the box alone
+works.
 {% endcomment %}
 {% with field=form.watched_date %}
 <div class="mb-3">
@@ -13,10 +14,10 @@ order sent back with the box. Without a script the box alone works.
   <div class="input-group" data-date-picker data-date-order="{{ form.date_order }}">
     {{ field }}
     <input type="hidden" name="date_order" value="{{ form.date_order }}">
-    <span class="input-group-text date-picker-button" hidden>
+    <input type="date" class="date-picker-anchor" tabindex="-1" aria-hidden="true">
+    <button type="button" class="input-group-text date-picker-button" aria-label="{% translate 'Pick a day' %}" hidden>
       <i class="bi bi-calendar3" aria-hidden="true"></i>
-      <input type="date" class="date-picker-native" value="{{ form.calendar_day }}" tabindex="-1" aria-label="{% translate 'Pick a day' %}">
-    </span>
+    </button>
   </div>
   {# The id is the one Django points aria-describedby at. #}
   <div class="form-text" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>

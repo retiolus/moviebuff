@@ -201,12 +201,6 @@ class LoggedDateTests(TestCase):
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.watched_date, self.watched_at)
 
-    def test_the_calendar_opens_on_the_day_in_the_format_the_browser_expects(self):
-        # A date input only ever accepts yyyy-mm-dd, whatever the translation.
-        body = self.client.get(self.url, headers={"accept-language": "fr"}).content.decode()
-
-        self.assertIn('class="date-picker-native" value="2026-08-11"', body)
-
 
 class RemoveViewingTests(TestCase):
     @classmethod
