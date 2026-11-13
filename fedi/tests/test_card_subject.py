@@ -3,6 +3,7 @@
 from django.test import TestCase, override_settings
 
 from fedi.cards import MOVIE, build_card
+from fedi.services.tv import ensure_subject_from_note
 from movies.models import Movie
 from tv.models import TvEpisode, TvSeason, TvShow
 
@@ -149,3 +150,12 @@ class TvSubjectTests(TestCase):
         self.assertEqual(card["title"], "Severance")
         self.assertEqual(card["details"]["season_number"], 2)
         self.assertEqual(card["details"]["episode_number"], 7)
+
+    def test_an_episode_this_server_cannot_place_is_not_taken_for_its_season(self):
+        # Its note is tagged with the season, for a catalogue to file it there.
+        obj = tv_note("episode", season_number=2, episode_number=11)
+        obj["tag"][0].update(
+            type="TVSeason", href=f"https://example.com{self.season.get_absolute_url()}"
+        )
+
+        self.assertIsNone(ensure_subject_from_note(obj))

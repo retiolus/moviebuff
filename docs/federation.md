@@ -85,14 +85,14 @@ activity's) are trimmed:
 
 | Field | Meaning |
 | --- | --- |
-| `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`, `TVEpisode`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`). |
+| `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`). An episode's note names its season: a catalogue files no episode, and the `tv` object still says which episode it was. |
 | `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day, and `content` says "in March 2015" or "in 2015". Absent when undated. |
 | `movie` | `tmdb_id` (int) and `imdb_id` (string), each sent when known. Films only. |
 | `movieAction` | `watched` or `watchlist`. Films only. Older MovieBuff peers read this field. |
 | `rating` | 0.5 to 5 in half steps. Absent when no grade was given. |
 | `review` | Plain text, at most 500 characters sent (up to 2000 accepted). `content` carries the HTML. |
 | `summary`, `sensitive` | Only on a series review its author marked as a spoiler: `"Spoiler: <Show> S01E09"` (see below), and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
-| `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
+| `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
 
 **A film's watchlist entry** has `movieAction: "watchlist"`, `Status` `wishlist`, and no
 `startTime`, `rating`, `review` or hashtags.
@@ -325,7 +325,8 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
 
 ## Known limits
 
-- NeoDB refuses `TVEpisode`, so episode entries are lost there. Show and season entries arrive.
+- NeoDB refuses `TVEpisode`, so an episode's grade and review are lost there; its note reaches NeoDB as where its season stands.
+- NeoDB keeps one mark per season and drops it when the latest post linked to it is deleted: taking back the newest episode removes the season's mark there until the next episode is logged. Editing an older episode's note re-dates the mark to that note's `published`.
 - Only films and series are kept: catalogue entries about books, music or games are dropped.
 - NeoDB treats an unlisted list (`as:Public` in `cc`) as public.
 - A followers-only list over 40 KiB reaches NeoDB without its titles (NeoDB fetches pages as its

@@ -34,6 +34,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- A season watched one episode an evening now reaches NeoDB and other
+  catalogues: each episode's post is filed there under its season, under way
+  from the first episode and seen once every episode is. A grade or a review
+  of a single episode still stays off them.
 - A search beginning with `@` finds the accounts the same words find without
   it, by name as well as by handle and among every account the server knows,
   an account that follows or is followed by a member included, listed whole

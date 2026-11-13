@@ -518,6 +518,14 @@ def tv_reference(obj: dict) -> tuple[str, str]:
     return "", ""
 
 
+def _tagged_level(obj: dict) -> str:
+    """Return the level of the TV subject a note's ``tag`` names, or ``""``."""
+    for tag in tags_in(obj):
+        if type_of(tag) in TV_TAG_TYPES:
+            return TYPE_LEVELS[type_of(tag)]
+    return ""
+
+
 def is_tv_note(obj: dict) -> bool:
     """Whether a note is a TV entry — it names a TV subject one way or the other."""
     if isinstance(obj.get("tv"), dict):
@@ -752,6 +760,11 @@ def ensure_subject_from_note(obj: dict, *, allow_fetch: bool = False):
             )
             if subject is not None:
                 return subject
+    if level == "episode" and _tagged_level(obj) != "episode":
+        # An episode this server cannot place. Its note is tagged with the
+        # season, for a catalogue that files no episode to file it there; read
+        # as the season, it would say the whole season was watched.
+        return None
     href, _ = tv_reference(obj)
     if not href and not catalogue_href(obj):
         # A note that puts no work in ``tag`` may still name one in its pieces.

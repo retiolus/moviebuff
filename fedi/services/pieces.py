@@ -186,15 +186,26 @@ def related_pieces(note: dict, status: str) -> list[dict]:
     entry has to say, and the floor under everything else. ``Rating`` when a
     grade was given, ``Comment`` when something was written.
 
+    An episode's note is filed under its season, since a catalogue files no
+    episode (NeoDB refuses one outright): it says where the season stands, read
+    off the ``stands`` the note carries, and nothing else — a grade or words
+    about one episode are not the season's.
+
     A note naming no work gets none. A peer drops such a post before it looks
     at its pieces at all, and pieces regarding nothing would only be noise on a
     wire that already carries the sentence.
     """
     work = catalogue_href(note)
+    identity = note.get("tv")
+    of_an_episode = isinstance(identity, dict) and identity.get("type") == "episode"
+    if of_an_episode:
+        status = identity.get("stands") or ""
     if not work or status not in WIRE_STATES:
         return []
 
     pieces = [_piece(note, STATUS_TYPE, work, status=status)]
+    if of_an_episode:
+        return pieces
     rating = note.get("rating")
     if isinstance(rating, int | float) and not isinstance(rating, bool):
         pieces.append(

@@ -27,7 +27,11 @@ from fedi.cards import build_card
 from fedi.models import FediActivity, FediRemoteActor
 from fedi.services.remote_sync import _store
 from fedi.services.standings import absorb_removal
-from fedi.services.tv import forget_remote_tv_review, upsert_remote_tv_review
+from fedi.services.tv import (
+    forget_remote_tv_review,
+    tv_subject_label,
+    upsert_remote_tv_review,
+)
 from tv.models import (
     FediRemoteTvReview,
     TvEpisode,
@@ -324,7 +328,33 @@ class TvEntryFederationTests(TestCase):
                 "stands": "progress",
             },
         )
-        self.assertEqual(note["tag"][0]["type"], "TVEpisode")
+        # A catalogue files no episode: it is told about the season instead.
+        self.assertEqual(note["tag"][0]["type"], "TVSeason")
+        self.assertTrue(note["tag"][0]["href"].endswith(self.season.get_absolute_url()))
+        # Named for the episode all the same: it is what a reply or a
+        # notification about the post says it is about.
+        self.assertEqual(note["tag"][0]["name"], tv_subject_label(self.e1, "episode"))
+        self.assertEqual(
+            [(piece["type"], piece["status"]) for piece in note["relatedWith"]],
+            [("Status", "progress")],
+        )
+        self.assertEqual(note["relatedWith"][0]["withRegardTo"], note["tag"][0]["href"])
+
+    def test_the_episode_that_completes_a_season_tells_a_catalogue_it_is_seen(self):
+        # Seen whole once every episode is, whichever came last — and the grade
+        # given to that one episode is not the season's.
+        now = timezone.now()
+        TvWatch.objects.create(user=self.user, episode=self.e2, watched_date=now)
+        TvWatch.objects.create(user=self.user, episode=self.e1, watched_date=now, rating=4.0)
+
+        note = self.object_of(self.activities().order_by("pk").last())
+
+        self.assertEqual(note["tv"]["episode_number"], 1)
+        self.assertEqual(note["rating"], 4.0)
+        self.assertEqual(
+            [(piece["type"], piece["status"]) for piece in note["relatedWith"]],
+            [("Status", "complete")],
+        )
 
     def test_moving_a_viewing_to_another_day_updates_its_note(self):
         # The bug this guards: only a grade or a review counted as a change, so

@@ -172,10 +172,12 @@ def _upsert_tv_note(
         "tv": tv_identity(
             subject, level, watched, _stands_on(user, subject, level, row.visibility)
         ),
-        # The subject, and the words the sentence ends on: a hashtag is what a
-        # note declares, not what its text happens to spell.
+        # The work a catalogue files the entry under, and the words the sentence
+        # ends on: a hashtag is what a note declares, not what its text happens
+        # to spell.
         "tag": [
-            tv_tag(subject, level),
+            # Named for what the note is about, which is what a reader is shown.
+            {**tv_tag(*_filed_under(subject, level)), "name": tv_subject_label(subject, level)},
             *hashtag_tags(hashtags_for("TV", watched=watched_precision is not None, rating=rating)),
         ],
         WATCH_STATE_FIELD: wire_state,
@@ -633,6 +635,13 @@ def _stands_on(user, subject, level, visibility) -> str:
     # as an episode that finished the series — the one thing it may not say. The
     # episode they may read tells them the series is under way, and no more.
     return SHELF_STATE_TO_WIRE[TvProgress.WATCHING] if kept_back else ""
+
+
+def _filed_under(subject, level):
+    """The work and level a catalogue files an entry under: an episode's season."""
+    if level == "episode":
+        return subject.season, "season"
+    return subject, level
 
 
 def _is_watched(user, container, visibility=None) -> bool:
