@@ -255,25 +255,25 @@ def graded(user, read: Year, visible: tuple[str, ...] | None = None) -> list[dic
     page shows for the member, folded up from seasons and episodes.
     """
     rows = [
-        _graded(movie, MOVIE, viewing.rating)
+        graded_row(movie, MOVIE, viewing.rating)
         for movie, viewing in read.films
         if viewing.rating is not None
     ]
     shows = {show.pk: show for show, _ in read.episodes}
     for pk, grade in member_ratings(user, list(shows), visible).items():
-        rows.append(_graded(shows[pk], SERIES, grade))
+        rows.append(graded_row(shows[pk], SERIES, grade))
     return rows
 
 
 def seen(read: Year) -> list[dict]:
     """The year's films and series once each, in :func:`graded`'s shape, ungraded."""
     shows = {show.pk: show for show, _ in read.episodes}
-    return [_graded(movie, MOVIE, None) for movie, _ in read.films] + [
-        _graded(show, SERIES, None) for show in shows.values()
+    return [graded_row(movie, MOVIE, None) for movie, _ in read.films] + [
+        graded_row(show, SERIES, None) for show in shows.values()
     ]
 
 
-def _graded(title, kind: str, grade: float | None) -> dict:
+def graded_row(title, kind: str, grade: float | None) -> dict:
     href = reverse("movie_details", args=[title.pk]) if kind == MOVIE else title.get_absolute_url()
     return {"title": title, "kind": kind, "href": href, "mine": grade}
 
@@ -326,7 +326,19 @@ class SeriesYear:
     finished: bool = False
 
 
-def series(user, read: Year) -> tuple[list[SeriesYear], tuple | None]:
+def finished_shows(user, show_ids, visible: tuple[str, ...] | None = None) -> set[int]:
+    """Which of these series the member has seen to the end."""
+    return set(
+        narrowed(
+            TvProgress.objects.filter(
+                user=user, show_id__in=show_ids, state=TvProgress.WATCHED, removed_at__isnull=True
+            ),
+            visible,
+        ).values_list("show_id", flat=True)
+    )
+
+
+def series(read: Year, finished: set[int]) -> tuple[list[SeriesYear], tuple | None]:
     """Each series of the year with the months it was watched in, most watched first.
 
     Also the longest evening: the most episodes of one series seen on one day.
@@ -340,12 +352,7 @@ def series(user, read: Year) -> tuple[list[SeriesYear], tuple | None]:
             row.months.add(viewing.month)
         if viewing.day:
             evenings[(show.pk, viewing.day)] += 1
-    finished = set(
-        TvProgress.objects.filter(
-            user=user, show_id__in=by_show, state=TvProgress.WATCHED, removed_at__isnull=True
-        ).values_list("show_id", flat=True)
-    )
-    for pk in finished:
+    for pk in finished & by_show.keys():
         by_show[pk].finished = True
     rows = sorted(by_show.values(), key=lambda row: (-row.episodes, row.show.display_title))
     longest = None
@@ -377,11 +384,14 @@ def wall(read: Year) -> list:
     return sorted(read.films, key=lambda pair: pair[1].when)
 
 
-def caught_up(user, read: Year) -> tuple[list, datetime.datetime | None]:
+def caught_up(
+    user, read: Year, visible: tuple[str, ...] | None = None
+) -> tuple[list, datetime.datetime | None]:
     """The year's films that had been waiting on the watchlist, and the longest wait."""
     first_seen = {movie.pk: viewing.when for movie, viewing in read.films}
     waited = {}
-    for row in Watchlist.objects.filter(user=user, movie_id__in=first_seen).select_related("movie"):
+    rows = narrowed(Watchlist.objects.filter(user=user, movie_id__in=first_seen), visible)
+    for row in rows.select_related("movie"):
         seen_on = first_seen[row.movie_id]
         # Taken back off before it was seen, it had stopped waiting.
         still_waiting = row.removed_at is None or row.removed_at >= seen_on

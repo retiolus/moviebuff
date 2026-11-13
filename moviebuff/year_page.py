@@ -15,17 +15,15 @@ from django.utils.dates import WEEKDAYS
 from moviebuff import year_charts
 from moviebuff.catalogue_language import genre_name
 from moviebuff.year_against import against_others, best_by_others
+from moviebuff.year_facts import Facts, gather
 from moviebuff.year_review import (
     best_rated,
-    caught_up,
     days_watched,
     decades,
     favourite_weekday,
     genres,
-    graded,
     longest_run,
     most_seen_people,
-    read_year,
     seen,
     series,
     titles_by_day,
@@ -68,8 +66,8 @@ def _versus(compared: dict) -> dict:
     return compared
 
 
-def _series(user, read, until):
-    rows, longest = series(user, read)
+def _series(read, finished, until):
+    rows, longest = series(read, finished)
     drawn = []
     for row in rows:
         mark = None
@@ -114,51 +112,57 @@ def wall_size(films: int) -> str:
     return "is-tiny"
 
 
-def year_page(user, request, today: datetime.date) -> dict:
-    """Everything the year tab draws, for the member whose page it is."""
-    years = sorted({today.year, *years_logged(user)}, reverse=True)
-    year = asked_year(request, years, today)
-    until = today if year == today.year else None
-    read = read_year(user, year)
+def draw(facts: Facts, until: datetime.date | None = None) -> dict:
+    """Everything a year draws from its facts: the tab and a shared recap alike.
+
+    ``until`` is today while the year is still running, and greys out its rest.
+    """
+    read = facts.read
+    year = read.year
     figures = totals(read)
-    before = totals(read_year(user, year - 1)) if year - 1 in years else None
     days = days_watched(read)
     titles = titles_by_day(read)
     run, run_start = longest_run(days)
     weekday = favourite_weekday(days) if len(days) >= WEEKDAY_FROM else None
     eras, oldest, newest = decades(read)
     directors, actors = most_seen_people(read)
-    grades = graded(user, read)
-    caught, waiting_since = caught_up(user, read)
     return {
         "year": year,
-        "years": offered_years(years, year),
         "until": until,
         "empty": not (figures["films"] or figures["episodes"]),
         "totals": figures,
         "tiles": sum(bool(figures[key]) for key in ("films", "episodes", "hours", "reviews")),
-        "deltas": _deltas(figures, before),
+        "deltas": _deltas(figures, facts.before),
         "has_days": bool(days),
         "weeks": year_charts.calendar_weeks(year, days, until, titles),
         "months": year_charts.calendar_months(year, days, until, titles),
         "run": run,
         "run_start": run_start,
         "weekday": WEEKDAYS[weekday] if weekday is not None else "",
-        "versus": _versus(against_others(user, grades)),
+        "versus": _versus(against_others(facts.grades, facts.others)),
         "genres": _genres(read),
         "eras": year_charts.columns(eras),
         "oldest": oldest,
         "newest": newest,
-        "best": best_rated(grades),
-        "best_by_others": [] if grades else best_by_others(user, seen(read)),
+        "best": best_rated(facts.grades),
+        "best_by_others": [] if facts.grades else best_by_others(seen(read), facts.others),
         "directors": directors,
         "actors": actors,
         "faces": FACES,
-        "series": _series(user, read, until),
+        "series": _series(read, facts.finished, until),
         "month_starts": [datetime.date(year, month, 1) for month in range(1, 13)],
         "wall": wall(read),
         "wall_size": wall_size(figures["films"]),
-        "caught": caught,
-        "waiting_since": waiting_since,
-        "undated": undated(user),
+        "caught": facts.caught,
+        "waiting_since": facts.waiting_since,
     }
+
+
+def year_page(user, request, today: datetime.date) -> dict:
+    """Everything the year tab draws, for the member whose page it is."""
+    years = sorted({today.year, *years_logged(user)}, reverse=True)
+    year = asked_year(request, years, today)
+    page = draw(gather(user, year, before=year - 1 in years), today if year == today.year else None)
+    page["years"] = offered_years(years, year)
+    page["undated"] = undated(user)
+    return page

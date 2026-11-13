@@ -1,6 +1,7 @@
 """What a member's year counts, and what it leaves out."""
 
 import datetime
+import json
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -10,13 +11,15 @@ from fedi.audience import OPEN_VISIBILITIES, Visibility
 from fedi.services.blocks import block
 from moviebuff import year_charts
 from moviebuff.viewing_dates import Precision
-from moviebuff.year_against import against_others
+from moviebuff.year_against import against_others, others_for
+from moviebuff.year_facts import gather, revive, snapshot
 from moviebuff.year_page import offered_years, wall_size
 from moviebuff.year_review import (
     best_rated,
     caught_up,
     days_watched,
     favourite_weekday,
+    finished_shows,
     genres,
     graded,
     longest_run,
@@ -32,6 +35,10 @@ from movies.models import Movie, Watched, Watchlist
 from notifications.tests.harness import a_member
 from people.models import Credit, Person
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+
+
+def compare(user, rows):
+    return against_others(rows, others_for(user, rows))
 
 
 def at(year, month=1, day=1):
@@ -112,6 +119,32 @@ class YearCountsTests(TestCase):
         self.assertEqual(folded[-1], ("", 1))
 
 
+class SnapshotTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="kept", password="pwd")
+        cls.film = Movie.objects.create(title="Kept film", runtime="95", tmdb_vote_average=7.0)
+        cls.gone = Movie.objects.create(title="Leaves the catalogue")
+        show = TvShow.objects.create(title="Kept show", episode_runtime=40)
+        season = TvSeason.objects.create(show=show, season_number=1)
+        episode = TvEpisode.objects.create(season=season, episode_number=1)
+        Watched.objects.create(user=cls.user, movie=cls.film, watched_date=at(2025, 4), rating=4)
+        Watched.objects.create(user=cls.user, movie=cls.gone, watched_date=at(2025, 5))
+        TvWatch.objects.create(user=cls.user, episode=episode, watched_date=at(2025, 6))
+
+    def test_a_snapshot_read_back_draws_the_same_year(self):
+        facts = gather(self.user, 2025)
+        kept = revive(json.loads(json.dumps(snapshot(facts))))
+        self.assertEqual(totals(kept.read), totals(facts.read))
+        self.assertEqual(kept.grades[0]["mine"], 4)
+        self.assertEqual(kept.others, facts.others)
+
+    def test_a_title_gone_from_the_catalogue_drops_out_of_the_snapshot(self):
+        data = json.loads(json.dumps(snapshot(gather(self.user, 2025))))
+        self.gone.delete()
+        self.assertEqual([movie for movie, _ in revive(data).read.films], [self.film])
+
+
 class SeriesYearTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -142,7 +175,8 @@ class SeriesYearTests(TestCase):
         TvProgress.objects.update_or_create(
             user=self.user, show=self.show, defaults={"state": TvProgress.WATCHED}
         )
-        (row,), longest = series(self.user, read_year(self.user, 2026))
+        read = read_year(self.user, 2026)
+        (row,), longest = series(read, finished_shows(self.user, {self.show.pk}))
         self.assertEqual(row.months, {3, 4, 6})
         self.assertTrue(row.finished)
         self.assertEqual(longest, (self.show, datetime.date(2026, 3, 14), 3))
@@ -157,7 +191,7 @@ class SeriesYearTests(TestCase):
         Watched.objects.create(user=self.user, movie=film, watched_date=at(2026, 5, 2), rating=3)
         rows = graded(self.user, read_year(self.user, 2026))
         self.assertEqual([row["title"] for row in best_rated(rows)], [self.show, film])
-        compared = {row["title"]: row for row in against_others(self.user, rows)["rows"]}
+        compared = {row["title"]: row for row in compare(self.user, rows)["rows"]}
         self.assertEqual(compared[film]["others"], 3.0)
         self.assertNotIn(self.show, compared)
 
@@ -201,7 +235,7 @@ class AgainstOthersTests(TestCase):
         cls.unknown = Movie.objects.create(title="Nobody graded it")
 
     def compared(self):
-        return against_others(self.user, graded(self.user, read_year(self.user, 2026)))
+        return compare(self.user, graded(self.user, read_year(self.user, 2026)))
 
     def grade(self, user, movie, rating, **extra):
         Watched.objects.create(
@@ -229,7 +263,7 @@ class AgainstOthersTests(TestCase):
         Watched.objects.create(user=me, movie=self.unknown, watched_date=at(2026, 2), rating=4)
         self.grade(blocked, self.unknown, 1)
         block(me.fediactor, blocked.fediactor.actor_id)
-        rows = against_others(me, graded(me, read_year(me, 2026)))["rows"]
+        rows = compare(me, graded(me, read_year(me, 2026)))["rows"]
         self.assertEqual(rows, [])
 
     def test_a_grade_kept_private_by_somebody_else_is_not_counted(self):

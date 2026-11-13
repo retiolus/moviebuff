@@ -116,9 +116,11 @@ def others_for(user, rows: list[dict]) -> dict[tuple[str, int], float]:
     return {key: grade for key, grade in others.items() if grade is not None}
 
 
-def against_others(user, graded: list[dict]) -> dict:
-    """Where the member's grades part from everyone else's, widest gap first."""
-    others = others_for(user, graded)
+def against_others(graded: list[dict], others: dict[tuple[str, int], float]) -> dict:
+    """Where the member's grades part from everyone else's, widest gap first.
+
+    ``others`` is :func:`others_for` of at least the titles graded.
+    """
     rows = []
     for row in graded:
         theirs = others.get((row["kind"], row["title"].pk))
@@ -135,12 +137,13 @@ def against_others(user, graded: list[dict]) -> dict:
     }
 
 
-def best_by_others(user, seen: list[dict], keep: int = 5) -> list[dict]:
+def best_by_others(
+    seen: list[dict], others: dict[tuple[str, int], float], keep: int = 5
+) -> list[dict]:
     """The year's titles everyone else graded highest, for a member who graded none.
 
     Each row carries the others' grade as its own ``mine`` is empty.
     """
-    others = others_for(user, seen)
     rows = [
         {**row, "others": others[(row["kind"], row["title"].pk)]}
         for row in seen
