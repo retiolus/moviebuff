@@ -192,6 +192,22 @@ class PollingTests(TestCase):
         response = self.client.get(reverse("notification_count"), {"on": "list", "kind": "likes"})
 
         self.assertContains(response, f'href="{reverse("notifications")}?kind=likes"')
+        # Opening it marks every kind read, so a list of one kind never fills
+        # itself in: it waits to be asked.
+        self.assertNotContains(response, "data-fresh-lines")
+
+    def test_the_offer_reopens_the_whole_list_in_place(self):
+        # The page a visitor gets, not a slice: opening it is what marks the new
+        # arrivals read, and a request with htmx's headers is answered a slice.
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"), {"on": "list"})
+
+        self.assertContains(response, f'hx-get="{reverse("notifications")}"')
+        self.assertContains(response, """hx-request='{"noHeaders": true}'""")
+        self.assertContains(response, 'hx-select="#tab-panel"')
+        self.assertContains(response, "data-fresh-lines")
 
     def test_a_filter_nobody_offers_cannot_be_written_into_the_address(self):
         self.a_like()
@@ -209,8 +225,16 @@ class PollingTests(TestCase):
 
         elsewhere = self.client.get(reverse("local_timeline"))
         here = self.client.get(reverse("notifications"))
+        # A page whose own words are called "query" keeps them to itself.
+        searched = self.client.get(reverse("search"), {"q": "@jaws"})
+        self.assertContains(searched, f'hx-get="{reverse("notification_count")}"')
+        self.assertNotContains(searched, "count@jaws")
 
         self.assertContains(elsewhere, f'hx-get="{reverse("notification_count")}"')
         self.assertContains(here, f'hx-get="{reverse("notification_count")}?on=list')
+        for page in (elsewhere, here):
+            # Often enough that a like shows up while the page is read, and at
+            # once when the reader comes back to the tab.
+            self.assertContains(page, 'hx-trigger="every 15s, visibilitychange from:document"')
         # Somewhere to put the offer, empty until there is one.
         self.assertContains(here, 'id="notif-fresh"')

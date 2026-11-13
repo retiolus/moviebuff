@@ -98,27 +98,11 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     {% include 'moviebuff/components/tab_bar.html' %}
 
     {% if user.is_authenticated %}
-    {% comment %}
-    What keeps the count in the bar true while a page sits open. A poll and not
-    a stream: a stream is a connection held open per reader, which on a phone
-    that sleeps is a connection dropped and remade all day, and forty-five
-    seconds is the right order of magnitude for "somebody liked your review".
-
-    It asks only while the tab is being looked at — a browser with sixty tabs
-    open must not be sixty requests a minute — and the answer replaces the
-    counts by their ids rather than being swapped in here, which is why nothing
-    is swapped at this element at all.
-
-    A block so that a page which has more to refresh than the count can draw
-    its own; see the notifications page, which also asks whether anything has
-    arrived under the reader, from inside the panel a filter replaces.
-    {% endcomment %}
-    {% block badge_poll %}
-    <span class="visually-hidden" aria-hidden="true"
-          hx-get="{% url 'notification_count' %}"
-          hx-trigger="every 45s" data-poll="visible"
-          hx-swap="none"></span>
-    {% endblock %}
+    {% comment %}A poll and not a stream: a stream is a connection held open per
+    reader, which on a phone that sleeps is a connection dropped and remade all
+    day. A block so that the notifications page can ask for more, from inside
+    the panel a filter replaces.{% endcomment %}
+    {% block badge_poll %}{% include 'notifications/partials/poll.html' with query="" %}{% endblock %}
     {% endif %}
 
     {# Cleared of the fixed bar, which is otherwise what the first toast covers. #}
@@ -153,6 +137,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <script src="{% static 'js/declared_behaviour.js' %}" defer></script>
     {% block scripts %}{% endblock %}
     {% push_script %}
+    {% if user.is_authenticated %}<script src="{% static 'notifications/live.js' %}" defer></script>{% endif %}
     {% pwa_prompts %}
 </body>
 </html>

@@ -18,6 +18,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Changed
 
+- The notifications count is refreshed every 15 seconds while a page is open,
+  and as soon as you come back to its tab. On the notifications page, what
+  arrives while you are at the top of the list takes its place there on its
+  own; further down, a button still offers it.
 - An identifier learnt only from another server is still used to recognise a
   title here, but is no longer passed on to other servers: catalogues such as
   NeoDB file titles by these, and one server's mistake would become ours.

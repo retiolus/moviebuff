@@ -1,14 +1,23 @@
 {% load i18n %}{% comment %}
-Something arrived while this page was being read. Offered rather than inserted:
-a list that grows under the eye moves everything the reader was looking at, and
-the reader is the one who decides when to be interrupted.
+Something arrived while this page was being read. A reader at the very top of
+the whole list has it put in place on its own (`live.js`); one who has
+scrolled is offered it instead, because a list that grows under the eye moves
+everything they were looking at. So is one reading a single kind: opening the
+list marks every kind read, and what arrived may not be of that kind.
 
-A link and not a button — following it reloads the list, which is also what
-marks the new arrivals read. Present and empty when there is nothing, so the
-poll has something to swap into.
+Following the link reopens the list in place, which is also what marks the new
+arrivals read: the whole page is asked for, without htmx's headers, so that it
+is the page a visitor would get and not a slice of it. Present and empty when
+there is nothing, so the poll has something to swap into.
 {% endcomment %}<div id="notif-fresh" class="notif-fresh"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if count %}
-    <a class="notif-fresh-link btn btn-sm btn-primary" href="{% url 'notifications' %}{% if kind %}?kind={{ kind }}{% endif %}">
+    {% url 'notifications' as list_url %}
+    <a class="notif-fresh-link btn btn-sm btn-primary"{% if not kind %} data-fresh-lines{% endif %}
+       href="{{ list_url }}{% if kind %}?kind={{ kind }}{% endif %}"
+       hx-get="{{ list_url }}{% if kind %}?kind={{ kind }}{% endif %}"
+       hx-request='{"noHeaders": true}'
+       hx-target="#tab-panel" hx-select="#tab-panel" hx-swap="outerHTML show:window:top"
+       hx-select-oob="#nav-badge-notifications,#tab-badge-notifications">
         <i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>{% blocktranslate count total=count %}{{ total }} new notification{% plural %}{{ total }} new notifications{% endblocktranslate %}
     </a>
     {% endif %}
