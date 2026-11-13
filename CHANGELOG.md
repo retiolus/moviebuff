@@ -6,7 +6,7 @@ the people who use one. A release is a `vX.Y.Z` tag on `main`; versions follow
 release may change the schema or the wire format — **Upgrading** says what that
 asks of a server. The format follows [Keep a Changelog](https://keepachangelog.com).
 
-## Unreleased
+## 0.1.2 — 2026-11-13
 
 ### Added
 
@@ -93,20 +93,32 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Upgrading
 
-- If `WEBPUSH_CONTACT` is set, run `manage.py check`: a contact push services
-  refuse is reported there. Leave it empty to give the server's own address.
-- Restart beat: it gains a nightly look-up on Wikidata. `manage.py
-  backfill_wikidata_ids` does the whole catalogue at once if you would rather
-  not wait for the nights to get through it.
-- Optionally set `WIKIDATA_CONTACT` to an e-mail address or a page where
-  Wikimedia can reach you; the server's own address is given otherwise.
-- `FEDI_DISCOVER_RATELIMIT` is no longer read: delete the line from `.env` if
-  it is there. A visitor cannot have an account looked up any more.
-- If nginx answers `/robots.txt` itself, remove that rule: the application
-  serves it.
-- Run `manage.py remember_follow_accounts` once, so that the accounts
-  following or followed by a member that this server never read are found by
-  the account search.
+From 0.1.1, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.1.2
+sed -i '/^FEDI_DISCOVER_RATELIMIT=/d' .env
+venv/bin/pip install -r requirements.txt
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py fetch_frontend_assets
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py remember_follow_accounts
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
+
+- The last line restarts every MovieBuff service that runs, beat included,
+  which now looks titles up on Wikidata each night.
+- `migrate` drops five duplicate indexes and holds the credits table for a few
+  seconds.
+- `remember_follow_accounts` lets the account search find the accounts that
+  follow or are followed by a member and that this server never read.
+- `check --deploy` says whether `WEBPUSH_CONTACT` is an address push services
+  refuse; left empty, the server's own address is given.
 
 ## 0.1.1 — 2026-11-12
 
