@@ -41,6 +41,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 ### Fixed
 
+- The account menu in the bar opens without JavaScript, so Settings, the
+  moderation area and Logout are reached with scripting off too.
 - Push notifications reach devices again when `WEBPUSH_CONTACT` is an address
   push services refuse, such as a web page with a path: the server's own
   address is given instead, and `manage.py check` says so.

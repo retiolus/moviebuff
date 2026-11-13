@@ -752,6 +752,13 @@ a.activity-chip:focus-visible {
     right: 0;
 }
 
+/* Downwards and right-aligned, for a control at the right of a page's header:
+   opening from its left edge would run the menu off a phone's screen. */
+.menu-disclosure-end[open] > .dropdown-menu {
+    left: auto;
+    right: 0;
+}
+
 /* A submit inside the menu is one of its entries, not a button sitting in it. */
 .menu-disclosure .dropdown-item { cursor: pointer; }
 
@@ -1601,6 +1608,13 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     border-radius: 50%;
     background-color: var(--mb-danger);
 }
+
+.app-account-menu > summary:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+}
+
+.app-account-menu[open] > .dropdown-menu { margin-top: 0.5rem; }
 
 .app-tabbar-label {
     font-size: 0.6875rem;

@@ -1,5 +1,7 @@
 """Who is let into the moderation area, and what each of them is answered."""
 
+import re
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -119,3 +121,16 @@ class WayInTests(TestCase):
         page = self.client.get(reverse("actor", args=["mod"]))
 
         self.assertNotContains(page, reverse("moderation_home"))
+
+    def test_the_way_in_and_out_are_reached_without_scripting(self):
+        """The account menu is a disclosure, so it opens where no script runs."""
+        mod = staff("mod", a_role("Readers", 10, Capability.VIEW_AUDIT_LOG))
+        self.client.force_login(mod)
+
+        page = self.client.get(reverse("actor", args=["mod"])).content.decode()
+
+        menu = re.search(r'<details class="[^"]*app-account-menu.*?</details>', page, re.DOTALL)
+        self.assertIsNotNone(menu)
+        self.assertNotIn('data-bs-toggle="dropdown"', page)
+        self.assertIn(f'href="{reverse("moderation_home")}">Moderation</a>', menu.group(0))
+        self.assertIn(f'action="{reverse("logout")}"', menu.group(0))
