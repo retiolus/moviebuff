@@ -40,6 +40,12 @@
       <label class="form-label h6" for="recap-link">{% translate "Link" %}</label>
       <input class="form-control mb-2" id="recap-link" readonly value="{{ link }}">
       <a href="{{ recap.get_absolute_url }}">{% translate "See the recap" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      {% if recap.card_drawn_at %}
+      <img class="img-fluid rounded border my-3" src="{{ recap.get_card_url }}" alt="{% translate 'The picture shown when the link is pasted' %}" width="1200" height="630">
+      <a class="btn btn-outline-secondary btn-sm" href="{{ recap.get_card_url }}" download="moviebuff-{{ year }}.png"><i class="bi bi-download me-1" aria-hidden="true"></i>{% translate "Download the picture" %}</a>
+      {% else %}
+      <p class="small text-body-secondary my-3">{% translate "Its picture is being drawn; come back in a moment." %}</p>
+      {% endif %}
       <hr>
       <form method="post" action="{% url 'recap_revoke' year %}">{% csrf_token %}
         <button class="btn btn-link link-danger p-0" type="submit"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>{% translate "Take the link back" %}</button>

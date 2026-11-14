@@ -1,6 +1,7 @@
 """Making a recap of a year, and reading it by its link."""
 
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -12,6 +13,7 @@ from fedi.audience import Visibility
 from movies.models import Movie, Watched
 from recap.models import Recap
 from recap.services import make_recap, revoke_recap
+from recap.tasks import draw_card
 
 YEAR = 2025
 IN_JANUARY = datetime.date(2026, 1, 10)
@@ -110,3 +112,64 @@ class ReadingTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("recap_manage", args=[YEAR]))
         self.assertContains(response, self.recap.key)
+
+
+# The smallest JPEG worth decoding: one white pixel.
+PIXEL = bytes.fromhex(
+    "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c"
+    "140d0c0b0b0c1912130f141d1a1f1e1d1a1c1c20242e2720222c231c1c2837292c30313434341f27"
+    "393d38323c2e333432ffc0000b080001000101011100ffc4001f0000010501010101010100000000"
+    "000000000102030405060708090a0bffc400b5100002010303020403050504040000017d01020300"
+    "041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a161718191a"
+    "25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475"
+    "767778797a838485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9ba"
+    "c2c3c4c5c6c7c8c9cad2d3d4d5d6d7d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffda"
+    "0008010100003f00fbd3ffd9"
+)
+
+
+class CardTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="quinn", password="pwd")
+        for n in range(5):
+            movie = Movie.objects.create(title=f"Shown {n}", tmdb_poster_path=f"/p{n}.jpg")
+            Watched.objects.create(user=cls.user, movie=movie, watched_date=at(n + 1), rating=4)
+
+    def make(self):
+        with self.captureOnCommitCallbacks(execute=False):
+            return make_recap(
+                user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
+            )
+
+    def test_the_picture_is_drawn_with_the_posters_and_served_with_the_link(self):
+        recap = self.make()
+        self.assertEqual(self.client.get(recap.get_card_url()).status_code, 404)
+        with mock.patch("recap.card.poster", return_value=(PIXEL, "image/jpeg")) as read:
+            self.assertTrue(draw_card(recap.pk, recap.made_at.isoformat()))
+        self.assertEqual(read.call_count, 5)
+        response = self.client.get(recap.get_card_url())
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertTrue(response.content.startswith(b"\x89PNG"))
+        self.assertContains(self.client.get(recap.get_absolute_url()), "og:image")
+
+    def test_a_picture_is_drawn_even_when_no_poster_can_be_read(self):
+        recap = self.make()
+        with mock.patch("recap.card.poster", return_value=None):
+            self.assertTrue(draw_card(recap.pk, recap.made_at.isoformat()))
+
+    def test_a_task_for_facts_since_replaced_draws_nothing(self):
+        recap = self.make()
+        self.assertFalse(draw_card(recap.pk, "2001-01-01T00:00:00+00:00"))
+        recap.refresh_from_db()
+        self.assertIsNone(recap.card_drawn_at)
+
+    def test_making_the_recap_queues_its_picture(self):
+        with (
+            mock.patch("recap.services.draw_card.delay") as queued,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            recap = make_recap(
+                user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
+            )
+        queued.assert_called_once_with(recap.pk, recap.made_at.isoformat())

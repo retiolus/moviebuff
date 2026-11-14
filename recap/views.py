@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -22,7 +22,7 @@ from .services import can_make, can_remake, closes_on, make_recap, opens_on, rev
 def manage(request, year):
     """Where a member makes their recap of ``year``, finds its link, or takes it back."""
     today = timezone.localdate()
-    recap = Recap.objects.filter(user=request.user, year=year).first()
+    recap = Recap.objects.filter(user=request.user, year=year).defer("card").first()
     return render(
         request,
         "recap/manage.html",
@@ -61,18 +61,34 @@ def revoke(request, year):
     return redirect("recap_manage", year=year)
 
 
+def card(request, key):
+    """The recap's picture, for link previews and to download."""
+    recap = get_object_or_404(Recap.objects.select_related("user"), key=key, card__isnull=False)
+    if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
+        raise Http404
+    response = HttpResponse(bytes(recap.card), content_type="image/png")
+    response["X-Robots-Tag"] = "noindex, noarchive"
+    return response
+
+
 def shared(request, key):
     """A recap read by whoever was given its link, signed in or not.
 
     Kept out of search engines: a link handed to some is not a page for all.
     """
-    recap = get_object_or_404(Recap.objects.select_related("user"), key=key)
+    recap = get_object_or_404(Recap.objects.select_related("user").defer("card"), key=key)
     if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
+    card_url = request.build_absolute_uri(recap.get_card_url()) if recap.card_drawn_at else ""
     response = render(
         request,
         "recap/shared.html",
-        {"recap": recap, "owner": recap.user, "year": draw(revive(recap.facts))},
+        {
+            "recap": recap,
+            "owner": recap.user,
+            "year": draw(revive(recap.facts)),
+            "card_url": card_url,
+        },
     )
     response["X-Robots-Tag"] = "noindex, noarchive"
     return response

@@ -32,6 +32,10 @@ class Recap(models.Model):
     # moviebuff.year_facts.snapshot of the year, as it stood at made_at.
     facts = models.JSONField()
     made_at = models.DateTimeField()
+    # The picture a link preview shows, drawn after made_at by recap.tasks; empty
+    # until then, and whenever the posters it needs could not be drawn at all.
+    card = models.BinaryField(null=True, blank=True, editable=False)
+    card_drawn_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -49,6 +53,9 @@ class Recap(models.Model):
 
     def get_absolute_url(self):
         return reverse("recap", args=[self.key])
+
+    def get_card_url(self):
+        return reverse("recap_card", args=[self.key])
 
     @property
     def visible(self) -> tuple[str, ...] | None:

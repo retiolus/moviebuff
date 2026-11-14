@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 11:23+0100\n"
+"POT-Creation-Date: 2026-11-14 16:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9928,6 +9928,18 @@ msgid "See the recap"
 msgstr ""
 
 #: recap/templates/recap/manage.html
+msgid "The picture shown when the link is pasted"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Download the picture"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Its picture is being drawn; come back in a moment."
+msgstr ""
+
+#: recap/templates/recap/manage.html
 msgid "Take the link back"
 msgstr ""
 
@@ -9947,6 +9959,13 @@ msgid "%(counter)s film and %(episodes)s episodes on MovieBuff."
 msgid_plural "%(counter)s films and %(episodes)s episodes on MovieBuff."
 msgstr[0] ""
 msgstr[1] ""
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid ""
+"The year %(year)s of @%(name)s on MovieBuff: %(films)s films and "
+"%(episodes)s episodes, with the posters of the titles graded highest."
+msgstr ""
 
 #: recap/templates/recap/shared.html
 #, python-format

@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 from moviebuff.year_facts import gather, snapshot
 
 from .models import Recap
+from .tasks import draw_card
 
 # How few dated viewings a year can hold and still make a recap worth a link.
 FEWEST_VIEWINGS = 5
@@ -69,6 +70,8 @@ def make_recap(*, user, year: int, audience: str, today: datetime.date | None = 
     recap.made_at = timezone.now()
     recap.full_clean()
     recap.save()
+    made_at = recap.made_at.isoformat()
+    transaction.on_commit(lambda: draw_card.delay(recap.pk, made_at))
     return recap
 
 

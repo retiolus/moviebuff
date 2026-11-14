@@ -1,4 +1,4 @@
-"""A small, defensive JSON fetch shared by the rating clients.
+"""A small, defensive fetch shared by the rating clients and the poster reader.
 
 A rating badge is a nicety and the servers behind it are somebody else's, so the
 whole of this module exists to keep either of those facts from costing this one a
@@ -78,6 +78,43 @@ def request_json(
                 return None
         return _json.loads(body)
     except (requests.RequestException, ValueError):
+        return None
+
+
+def request_bytes(
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    json: Any = None,
+    timeout: tuple[float, float] = (CONNECT_TIMEOUT, READ_TIMEOUT),
+    max_bytes: int = MAX_BYTES,
+    content_types: tuple[str, ...] = (),
+) -> bytes | None:
+    """Return the raw body, bounded the same three ways, or ``None`` on any failure.
+
+    ``content_types``, when given, are the only types of answer taken.
+    """
+    try:
+        with requests.request(
+            method,
+            url,
+            headers={**(headers or {}), "Accept-Encoding": "identity"},
+            json=json,
+            timeout=timeout,
+            stream=True,
+            allow_redirects=False,
+        ) as response:
+            if response.status_code != 200:
+                return None
+            kind = response.headers.get("Content-Type", "").split(";")[0].strip()
+            if content_types and kind not in content_types:
+                return None
+            length = response.headers.get("Content-Length")
+            if length is not None and length.isdigit() and int(length) > max_bytes:
+                return None
+            return _read_capped(response, max_bytes)
+    except requests.RequestException:
         return None
 
 

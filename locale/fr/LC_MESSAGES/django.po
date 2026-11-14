@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 11:23+0100\n"
+"POT-Creation-Date: 2026-11-14 16:41+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10641,6 +10641,18 @@ msgid "See the recap"
 msgstr "Voir le récap"
 
 #: recap/templates/recap/manage.html
+msgid "The picture shown when the link is pasted"
+msgstr "L’image affichée quand le lien est collé"
+
+#: recap/templates/recap/manage.html
+msgid "Download the picture"
+msgstr "Télécharger l’image"
+
+#: recap/templates/recap/manage.html
+msgid "Its picture is being drawn; come back in a moment."
+msgstr "Son image est en cours de création ; revenez dans un instant."
+
+#: recap/templates/recap/manage.html
 msgid "Take the link back"
 msgstr "Révoquer le lien"
 
@@ -10660,6 +10672,15 @@ msgid "%(counter)s film and %(episodes)s episodes on MovieBuff."
 msgid_plural "%(counter)s films and %(episodes)s episodes on MovieBuff."
 msgstr[0] "%(counter)s film et %(episodes)s épisodes sur MovieBuff."
 msgstr[1] "%(counter)s films et %(episodes)s épisodes sur MovieBuff."
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid ""
+"The year %(year)s of @%(name)s on MovieBuff: %(films)s films and "
+"%(episodes)s episodes, with the posters of the titles graded highest."
+msgstr ""
+"L’année %(year)s de @%(name)s sur MovieBuff : %(films)s films et "
+"%(episodes)s épisodes, avec les affiches des titres les mieux notés."
 
 #: recap/templates/recap/shared.html
 #, python-format
