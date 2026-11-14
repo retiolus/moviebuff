@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 21:43+0100\n"
+"POT-Creation-Date: 2026-11-14 22:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1207,17 +1207,16 @@ msgstr ""
 msgid "Don't block"
 msgstr ""
 
-#: fedi/templates/fedi/components/account_controls.html
-msgid ""
-"You blocked this account. Neither of you sees the other here, and it can't "
-"follow you."
-msgstr ""
-
 #: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
 #: moderation/templates/moderation/partials/email_domain_rows.html
 #: moderation/templates/moderation/server.html
 #: moderation/templates/moderation/server_unblock.html
 msgid "Unblock"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgctxt "account menu"
+msgid "More"
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
@@ -1237,6 +1236,17 @@ msgstr ""
 #: lists/templates/lists/components/report_link.html
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Report…"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+#: moderation/templates/moderation/report.html
+msgid "Moderate this account"
+msgstr ""
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"You blocked this account. Neither of you sees the other here, and it can't "
+"follow you."
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html
@@ -5982,10 +5992,6 @@ msgstr ""
 
 #: moderation/templates/moderation/report.html
 msgid "An account no longer named"
-msgstr ""
-
-#: moderation/templates/moderation/report.html
-msgid "Moderate this account"
 msgstr ""
 
 #: moderation/templates/moderation/report.html

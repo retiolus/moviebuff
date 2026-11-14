@@ -40,7 +40,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
   {% if is_owner %}
     <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
   {% else %}
-    {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
+    {% if MODERATES.members %}{% url 'moderation_local_account' profile_user.username as moderate_url %}{% endif %}
     {% include 'fedi/components/account_controls.html' %}
   {% endif %}
 </header>

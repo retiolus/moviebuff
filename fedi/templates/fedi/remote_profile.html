@@ -22,8 +22,8 @@ opposite orders, with the counts on this page only.
       <h1 class="h3 mb-1">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
       <p class="text-secondary mb-0">@{{ remote_actor.username }}@{{ remote_actor.host }}</p>
     </div>
-    {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
-    {% include 'fedi/components/account_controls.html' %}
+    {% if MODERATES.accounts %}{% url 'moderation_remote_account' as moderate_url %}{% endif %}
+    {% include 'fedi/components/account_controls.html' with moderate_id=remote_actor.id %}
 </header>
 
 {% if summary_html %}

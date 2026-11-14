@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 21:43+0100\n"
+"POT-Creation-Date: 2026-11-14 22:40+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1339,20 +1339,17 @@ msgstr "Bloquer"
 msgid "Don't block"
 msgstr "Ne pas bloquer"
 
-#: fedi/templates/fedi/components/account_controls.html
-msgid ""
-"You blocked this account. Neither of you sees the other here, and it can't "
-"follow you."
-msgstr ""
-"Vous avez bloqué ce compte. Aucun de vous ne voit plus l'autre ici, et il ne "
-"peut pas vous suivre."
-
 #: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
 #: moderation/templates/moderation/partials/email_domain_rows.html
 #: moderation/templates/moderation/server.html
 #: moderation/templates/moderation/server_unblock.html
 msgid "Unblock"
 msgstr "Débloquer"
+
+#: fedi/templates/fedi/components/account_controls.html
+msgctxt "account menu"
+msgid "More"
+msgstr "Plus"
 
 #: fedi/templates/fedi/components/account_controls.html fedi/views_blocks.py
 msgid "Unmute"
@@ -1372,6 +1369,19 @@ msgstr "Bloquer…"
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Report…"
 msgstr "Signaler…"
+
+#: fedi/templates/fedi/components/account_controls.html
+#: moderation/templates/moderation/report.html
+msgid "Moderate this account"
+msgstr "Modérer ce compte"
+
+#: fedi/templates/fedi/components/account_controls.html
+msgid ""
+"You blocked this account. Neither of you sees the other here, and it can't "
+"follow you."
+msgstr ""
+"Vous avez bloqué ce compte. Aucun de vous ne voit plus l'autre ici, et il ne "
+"peut pas vous suivre."
 
 #: fedi/templates/fedi/components/account_controls.html
 msgid ""
@@ -6479,10 +6489,6 @@ msgstr "Compte signalé"
 #: moderation/templates/moderation/report.html
 msgid "An account no longer named"
 msgstr "Un compte qui n'est plus nommé"
-
-#: moderation/templates/moderation/report.html
-msgid "Moderate this account"
-msgstr "Modérer ce compte"
 
 #: moderation/templates/moderation/report.html
 #, python-format

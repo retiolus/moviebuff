@@ -388,6 +388,9 @@ class BlockPagesTests(TestCase):
         page = self.client.get(self.profile).content.decode()
         self.assertIn(reverse("unblock_account"), page)
         self.assertNotIn(reverse("follow_remote", args=["peer.example", "carol"]), page)
+        # Blocked, it can still be reported; muting it would change nothing.
+        self.assertIn(reverse("report_account"), page)
+        self.assertNotIn(reverse("mute_account"), page)
 
     def test_an_account_this_server_never_heard_of_is_refused(self):
         response = self.client.post(

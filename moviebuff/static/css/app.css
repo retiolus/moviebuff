@@ -718,9 +718,9 @@ a.activity-chip:focus-visible {
    scripting off; Bootstrap's menu classes are worn for their look, and these few
    rules are what stand in for the script that usually shows and places them.
 
-   Two of them exist — everything that can be done to a post, and where a member
-   stands on a series — and they were one shape drawn twice before this became a
-   name of its own. What differs is only the control they hang from and the
+   Everything that can be done to a post, where a member stands on a series, and
+   what a reader can do about an account all wear it; the first two were one
+   shape drawn twice before this became a name of its own. What differs is only the control they hang from and the
    direction they open in, so that is all a caller adds. */
 .menu-disclosure { position: relative; }
 
@@ -758,6 +758,11 @@ a.activity-chip:focus-visible {
     left: auto;
     right: 0;
 }
+
+/* Follow and the menu beside it, held to the right of an account's header even
+   when a narrow screen sends them to a line of their own, so the menu opening
+   leftwards from there stays on the screen. */
+.account-controls { margin-left: auto; }
 
 /* A submit inside the menu is one of its entries, not a button sitting in it. */
 .menu-disclosure .dropdown-item { cursor: pointer; }
