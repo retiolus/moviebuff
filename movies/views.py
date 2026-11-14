@@ -276,6 +276,10 @@ def _review_row(entry, strips, own=False):
         "watched_precision": entry.watched_precision,
         "rating": entry.rating,
         "review": entry.review,
+        # The author's own word that it gives the film away, which folds it for
+        # everybody else.
+        "warning": _("Marked as a spoiler by its author") if entry.spoiler and not own else "",
+        "says_spoiler": entry.spoiler and own,
         "own": own,
         **strips.get(note_address(entry), NO_STRIP),
     }

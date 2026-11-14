@@ -13,7 +13,14 @@ from activities.utils import build_activity_content, hashtags_for
 from fedi.audience import addressed_as
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
-from fedi.services.movies import ACTION_FIELD, ACTION_TO_WIRE, WATCHED, WATCHLIST, movie_tag
+from fedi.services.movies import (
+    ACTION_FIELD,
+    ACTION_TO_WIRE,
+    WATCHED,
+    WATCHLIST,
+    movie_tag,
+    release_date_of,
+)
 from fedi.services.notes import (
     hashtag_tags,
     note_collections,
@@ -121,6 +128,16 @@ def _upsert_review_note(user, movie, watched):
     if watched.review:
         # ActivityStreams 2.0 §5 allows custom extension properties
         note["review"] = watched.review
+        if watched.spoiler:
+            # The content warning every Mastodon-like server folds a post under,
+            # naming the film it spoils as the sentence does, by title and year,
+            # so a reader who has seen it can open it.
+            released = release_date_of(movie)
+            year = released.year if released else None
+            note["summary"] = (
+                f"Spoiler: {movie.title} ({year})" if year else f"Spoiler: {movie.title}"
+            )
+            note["sensitive"] = True
     if movie.poster_url_card:
         note["attachment"] = _build_attachment(movie.poster_url_card, movie)
 
@@ -332,6 +349,7 @@ def store_previous_watched(sender, instance, **kwargs):
     if not instance.pk:
         instance._prev_rating = None
         instance._prev_review = ""
+        instance._prev_spoiler = False
         instance._prev_date = None
         instance._prev_precision = None
         instance._prev_visibility = None
@@ -340,12 +358,14 @@ def store_previous_watched(sender, instance, **kwargs):
             prev = Watched.objects.get(pk=instance.pk)
             instance._prev_rating = prev.rating
             instance._prev_review = prev.review
+            instance._prev_spoiler = prev.spoiler
             instance._prev_date = prev.watched_date
             instance._prev_precision = prev.watched_precision
             instance._prev_visibility = prev.visibility
         except Watched.DoesNotExist:
             instance._prev_rating = None
             instance._prev_review = ""
+            instance._prev_spoiler = False
             instance._prev_date = None
             instance._prev_precision = None
             instance._prev_visibility = None
@@ -367,6 +387,8 @@ def watched_events(sender, instance, created, **kwargs):
     movie = instance.movie
     rating_changed = instance.rating != getattr(instance, "_prev_rating", None)
     review_changed = instance.review != getattr(instance, "_prev_review", "")
+    # The spoiler box is the warning the note is folded under.
+    spoiler_changed = instance.spoiler != getattr(instance, "_prev_spoiler", False)
     # The note names the day the film was seen, in its sentence and in its
     # startTime. Correcting that day and saying nothing leaves every reader —
     # here and on every server the note reached — with the wrong one.
@@ -376,7 +398,14 @@ def watched_events(sender, instance, created, **kwargs):
     )
     # Who may read it moved: the note is withdrawn and written anew for them.
     visibility_changed = instance.visibility != getattr(instance, "_prev_visibility", None)
-    if created or rating_changed or review_changed or date_changed or visibility_changed:
+    if (
+        created
+        or rating_changed
+        or review_changed
+        or spoiler_changed
+        or date_changed
+        or visibility_changed
+    ):
         _upsert_review_note(instance.user, movie, instance)
 
 

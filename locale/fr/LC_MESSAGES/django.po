@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-13 17:36+0100\n"
+"POT-Creation-Date: 2026-11-14 11:25+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9354,6 +9354,10 @@ msgstr "Abonnés"
 msgid "Delete this reply for everyone?"
 msgstr "Supprimer cette réponse pour tout le monde ?"
 
+#: moviebuff/templates/moviebuff/partials/says_spoiler.html
+msgid "Marked as a spoiler"
+msgstr "Signalé comme spoiler"
+
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 #, python-format
 msgid "Spoiler — you are at %(at)s"
@@ -9871,6 +9875,10 @@ msgstr "Critiques de %(title)s"
 #, python-format
 msgid "What other servers said about %(title)s"
 msgstr "Ce que les autres serveurs ont dit de %(title)s"
+
+#: movies/views.py tv/views.py
+msgid "Marked as a spoiler by its author"
+msgstr "Signalé comme spoiler par son auteur"
 
 #: movies/views.py tv/views.py
 #, python-format
@@ -10852,10 +10860,6 @@ msgstr ""
 #: tv/views.py
 msgid "Taken off."
 msgstr "Retiré."
-
-#: tv/views.py
-msgid "Marked as a spoiler by its author"
-msgstr "Signalé comme spoiler par son auteur"
 
 #: users/forms.py
 msgid "Display name"

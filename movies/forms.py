@@ -1,6 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.reviews import spoiler_form_field, spoils
 from moviebuff.viewing_dates import ViewingDateForm
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 
@@ -26,11 +27,12 @@ class WatchedForm(ViewingDateForm, forms.ModelForm):
         help_text=_("Optional, 500 characters at most."),
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
     )
+    spoiler = spoiler_form_field()
     visibility = visibility_form_field()
 
     class Meta:
         model = Watched
-        fields = ["rating", "review", "visibility"]
+        fields = ["rating", "review", "spoiler", "visibility"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -44,3 +46,8 @@ class WatchedForm(ViewingDateForm, forms.ModelForm):
 
     def clean_visibility(self):
         return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["spoiler"] = spoils(cleaned)
+        return cleaned

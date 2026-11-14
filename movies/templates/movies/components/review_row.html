@@ -55,8 +55,15 @@ the one band on it they already know.
         {% viewing_time review.watched_date review.watched_precision "text-secondary" %}
       {% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}
+      {% if review.says_spoiler %}{% include 'moviebuff/partials/says_spoiler.html' %}{% endif %}
     </p>
-    {% if review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% comment %}Folded when its author said it gives the film away.{% endcomment %}
+    {% if review.review and review.warning %}
+    <details class="activity-spoiler mb-1">
+      {% include 'moviebuff/partials/spoiler_summary.html' with warning=review.warning %}
+      <p class="mb-1">{{ review.review|linebreaksbr }}</p>
+    </details>
+    {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The strip a post carries in a feed, under a post that happens
       to be a review. Answering leads to the post's own page rather than opening

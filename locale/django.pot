@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-13 17:36+0100\n"
+"POT-Creation-Date: 2026-11-14 11:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8694,6 +8694,10 @@ msgstr ""
 msgid "Delete this reply for everyone?"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/partials/says_spoiler.html
+msgid "Marked as a spoiler"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 #, python-format
 msgid "Spoiler — you are at %(at)s"
@@ -9184,6 +9188,10 @@ msgstr ""
 #: tv/templates/tv/subject_reviews.html
 #, python-format
 msgid "What other servers said about %(title)s"
+msgstr ""
+
+#: movies/views.py tv/views.py
+msgid "Marked as a spoiler by its author"
 msgstr ""
 
 #: movies/views.py tv/views.py
@@ -10132,10 +10140,6 @@ msgstr ""
 
 #: tv/views.py
 msgid "Taken off."
-msgstr ""
-
-#: tv/views.py
-msgid "Marked as a spoiler by its author"
 msgstr ""
 
 #: users/forms.py

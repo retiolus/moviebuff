@@ -11,7 +11,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **History** on a title's page lists everything you did with it, each step undoable on its own.
 - **Choose who sees each entry**: public, unlisted, followers only, or only you; set the default in Settings › Privacy.
 - **Filling in the past** stays on your page and is not pushed into your followers' feeds.
-- Mark your own review as a spoiler, and it is hidden behind a warning everywhere it goes.
+- Mark your own review of a film or a series as a spoiler, and it is hidden behind a warning everywhere it goes.
 
 ## Films and series
 

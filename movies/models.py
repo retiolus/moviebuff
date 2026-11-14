@@ -303,6 +303,9 @@ class Watched(models.Model):
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)], null=True, blank=True
     )
     review = models.TextField(max_length=500, blank=True)
+    # The author saying the review gives the film away. It travels as a content
+    # warning, and folds the words here for every reader but them.
+    spoiler = models.BooleanField(default=False, db_default=False)
     # Where this viewing came from, on the terms :class:`~tv.models.TvWatch`
     # already had: an imported or scrobbled viewing carries the reference the
     # far side names it by, so the same file read twice lands on the same row

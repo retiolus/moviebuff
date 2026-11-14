@@ -120,7 +120,12 @@ class ArchiveCase(TestCase):
         cls.dune = Movie.objects.create(tmdb_id=1, title="Dune", overview="", tmdb_poster_path="")
         day = timezone.make_aware(datetime(2024, 3, 1))
         Watched.objects.create(
-            user=cls.user, movie=cls.heat, watched_date=day, rating=3.5, review="Cold and great."
+            user=cls.user,
+            movie=cls.heat,
+            watched_date=day,
+            rating=3.5,
+            review="Cold and great.",
+            spoiler=True,
         )
         Watched.objects.create(
             user=cls.user, movie=cls.heat, watched_date=day + timedelta(days=9), rating=4.26
@@ -336,7 +341,7 @@ class ArchiveContentTests(ArchiveCase):
         self.assertEqual(
             heat["film"], {"title": "Heat", "year": 1995, "tmdb_id": 949, "imdb_id": "tt0113277"}
         )
-        self.assertEqual(heat["rating"], 3.5)
+        self.assertEqual((heat["rating"], heat["spoiler"]), (3.5, True))
         dune = next(v for v in viewings if v["film"]["title"] == "Dune")
         self.assertIsNotNone(dune["removed_at"])
         self.assertEqual(len(films["watchlist"]), 2)

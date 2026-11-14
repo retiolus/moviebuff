@@ -181,6 +181,7 @@ def films(user) -> dict:
                 "watched_precision": row.watched_precision,
                 "rating": row.rating,
                 "review": row.review,
+                "spoiler": row.spoiler,
                 "visibility": row.visibility,
                 "source": row.source,
                 "note": row.ap_object_id or None,

@@ -6,6 +6,13 @@ the people who use one. A release is a `vX.Y.Z` tag on `main`; versions follow
 release may change the schema or the wire format — **Upgrading** says what that
 asks of a server. The format follows [Keep a Changelog](https://keepachangelog.com).
 
+## Unreleased
+
+### Added
+
+- A film review can be marked as a spoiler, as a series review can: it is folded
+  behind a warning for every other reader, here and on other servers.
+
 ## 0.1.2 — 2026-11-13
 
 ### Added
