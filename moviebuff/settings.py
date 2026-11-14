@@ -164,6 +164,8 @@ INSTALLED_APPS = [
     # After the apps it moderates: it reads their models, and no app imports it.
     "moderation",
     "moviebuff",
+    # After "moviebuff", whose year it keeps: a member's recap of a year.
+    "recap",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",

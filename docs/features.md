@@ -56,6 +56,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Dates for your country**, chosen in Settings, with the service that carries the title there.
 - Widen the calendar to your whole watchlist or to what you have already watched.
 - **My year**, a tab only you see: films, episodes, hours and reviews of any year; a calendar of the days you watched something; your grades beside everyone else's (members here, other servers, then TMDB); genres, decades, your best rated, the directors and actors you saw most, your series month by month, every film of the year in order, and the watchlist titles you finally saw. A film counts in the year you first saw it; a viewing without a date counts in none.
+- **A recap of the year** to share, once the year is over: a link nobody finds unless you hand it out, kept out of search engines, that counts your public entries, those for your followers too, or everything. It keeps the year as it stood when you made it; until 31 January you can update it with what you logged since, then it is final. Taking the link back stops it working.
 
 ## Lists
 

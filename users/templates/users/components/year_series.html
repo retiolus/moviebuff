@@ -1,0 +1,17 @@
+{% load i18n l10n %}
+{% if y.series.rows %}
+<section class="card shadow-sm mb-3"><div class="card-body">
+  <h3 class="h6 mb-3">{% translate "Series through the year" %}</h3>
+  <div class="tl-row tl-head" aria-hidden="true"><span></span><div class="tl-months">{% for month in y.month_starts %}<span>{{ month|date:"M" }}</span>{% endfor %}</div><span></span></div>
+  {% for drawn in y.series.rows %}{% include 'users/components/year_series_row.html' %}{% endfor %}
+  {% if y.series.more %}
+  <details>
+    <summary class="small">{% blocktranslate count counter=y.series.more|length %}{{ counter }} more series{% plural %}{{ counter }} more series{% endblocktranslate %}</summary>
+    {% for drawn in y.series.more %}{% include 'users/components/year_series_row.html' %}{% endfor %}
+  </details>
+  {% endif %}
+  {% if y.series.longest %}
+  <p class="small text-body-secondary mb-0 mt-2"><i class="bi bi-lightning-charge-fill tl-evening-ink" aria-hidden="true"></i> {% blocktranslate with count=y.series.longest.2 show=y.series.longest.0.display_title day=y.series.longest.1|date:"j F" %}longest evening: {{ count }} episodes of {{ show }}, on {{ day }}{% endblocktranslate %}</p>
+  {% endif %}
+</div></section>
+{% endif %}

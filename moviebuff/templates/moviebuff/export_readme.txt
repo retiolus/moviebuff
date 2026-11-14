@@ -7,6 +7,7 @@
 {% translate "films.json: every film viewing with its grade, review and visibility, the ones you took back included (they have a removed_at date), and your film watchlist." %}
 {% translate "series.json: the same for series, seasons and episodes, the standings you set by hand, and your watching sessions. The standings counted from your viewings are not repeated: your viewings already say them." %}
 {% translate "lists.json: the lists you made, with their entries, notes and who they are shared with, and the lists shared with you." %}
+{% translate "recaps.json: the recaps of a year you made, their link and the facts each one keeps." %}
 {% translate "social.json: the accounts you follow, those who follow you, those you blocked and those you muted, each by its address." %}
 {% translate "interactions.json: the likes and boosts you put on posts, and the replies you wrote." %}
 {% translate "connections.json: the media servers you connected, without any address or secret, and the imports you made." %}

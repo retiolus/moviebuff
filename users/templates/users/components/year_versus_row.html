@@ -1,7 +1,7 @@
 {% load i18n l10n %}
 <div class="vs-row">
   <a class="vs-name" href="{{ row.href }}">{% if row.title.poster_url_card %}<img src="{{ row.title.poster_url_card }}" alt="" loading="lazy">{% endif %}<span>{{ row.title.display_title }}</span></a>
-  {% localize off %}<svg class="vs-track" height="20" width="100%" role="img" aria-label="{% blocktranslate with mine=row.mine|floatformat:'-1' others=row.others|floatformat:1 %}you {{ mine }}, the others {{ others }}{% endblocktranslate %}">
+  {% localize off %}<svg class="vs-track" height="20" width="100%" role="img" aria-label="{% blocktranslate with mine=row.mine|floatformat:'-1' others=row.others|floatformat:1 %}graded {{ mine }}, the others {{ others }}{% endblocktranslate %}">
     <line x1="0" x2="100%" y1="10" y2="10" class="vs-axis"/>
     <line x1="{{ row.from_x }}%" x2="{{ row.to_x }}%" y1="10" y2="10" class="vs-gap{% if row.gap > 0 %} is-up{% else %} is-down{% endif %}"/>
     <circle cx="{{ row.others_x }}%" cy="10" r="6" class="vs-others"/>

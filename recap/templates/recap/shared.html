@@ -1,0 +1,48 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}A member's year as whoever holds the link reads it: the same blocks as
+their own year tab, with `public` set, behind a heading that says whose it is.
+Kept out of search engines by the view's header as well as by the tag below.{% endcomment %}
+
+{% block page_title %}{% blocktranslate with year=recap.year name=owner.username %}{{ year }} of @{{ name }}{% endblocktranslate %}{% endblock %}
+
+{% block head_extra %}
+<meta name="robots" content="noindex, noarchive">
+<meta property="og:title" content="{% blocktranslate with year=recap.year name=owner.username %}{{ year }} of @{{ name }} in films and series{% endblocktranslate %}">
+<meta property="og:description" content="{% blocktranslate count counter=year.totals.films with episodes=year.totals.episodes %}{{ counter }} film and {{ episodes }} episodes on MovieBuff.{% plural %}{{ counter }} films and {{ episodes }} episodes on MovieBuff.{% endblocktranslate %}">
+<link href="{% static 'users/year.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% with y=year public=True %}
+<section class="card shadow-sm mb-4 overflow-hidden year-hero">
+  <div class="row g-0 align-items-stretch">
+    <div class="col-lg-5 p-4 p-lg-5 d-flex flex-column justify-content-center">
+      <p class="small text-body-secondary mb-2"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>@{{ owner.username }}</p>
+      <h1 class="display-6 fw-bold mb-4">{% blocktranslate with year=y.year %}{{ year }} in films and series{% endblocktranslate %}</h1>
+      <div class="d-flex flex-wrap gap-4">
+        {% if y.totals.films %}<div><div class="year-figure">{{ y.totals.films }}</div><div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}film{% plural %}films{% endblocktranslate %}</div></div>{% endif %}
+        {% if y.totals.episodes %}<div><div class="year-figure">{{ y.totals.episodes }}</div><div class="text-body-secondary">{% blocktranslate count counter=y.totals.episodes %}episode{% plural %}episodes{% endblocktranslate %}</div></div>{% endif %}
+        {% if y.totals.hours %}<div><div class="year-figure">≈ {% blocktranslate with hours=y.totals.hours %}{{ hours }} h{% endblocktranslate %}</div><div class="text-body-secondary">{% translate "in front of the screen" %}</div></div>{% endif %}
+      </div>
+    </div>
+    {% if y.wall %}
+    <div class="col-lg-7 year-hero-wall"><div class="year-wall {{ y.wall_size }}">{% for movie, viewing in y.wall|slice:":84" %}{% if movie.poster_url_small %}<img src="{{ movie.poster_url_small }}" alt="" loading="lazy">{% endif %}{% endfor %}</div></div>
+    {% endif %}
+  </div>
+</section>
+
+{% include 'users/components/year_calendar.html' %}
+{% include 'users/components/year_middle.html' %}
+{% include 'users/components/year_podium.html' %}
+{% include 'users/components/year_people.html' %}
+{% include 'users/components/year_series.html' %}
+{% include 'users/components/year_caught.html' %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 my-4">
+  <span class="small text-body-secondary">{% blocktranslate with day=recap.made_at|date:"j F Y" %}As of {{ day }}{% endblocktranslate %} · {{ recap.get_audience_display }}</span>
+  {% if not user.is_authenticated %}<a class="btn btn-primary" href="{% url 'register' %}">{% translate "Join MovieBuff" %}</a>{% endif %}
+</div>
+{% endwith %}
+{% endblock %}

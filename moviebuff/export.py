@@ -43,6 +43,7 @@ from lists.models import List, ListMember
 from moderation.models import AccountDecision
 from movies.models import Watched, Watchlist
 from notifications.selectors import PUSH_SWITCH_FIELDS
+from recap.models import Recap
 from tv.models import TvProgress, TvWatch, TvWatchlist, TvWatchSession
 from users.models import EXPORT_KEPT_FOR, UserProfile
 
@@ -93,6 +94,7 @@ def write_archive(user, fileobj: IO[bytes], *, now: datetime | None = None) -> N
         "films.json": films(user),
         "series.json": series(user),
         "lists.json": lists(user),
+        "recaps.json": recaps(user),
         "social.json": social(actor),
         "interactions.json": interactions(actor),
         "connections.json": connections(user),
@@ -261,6 +263,19 @@ def series(user) -> dict:
             for row in sessions.order_by("opened_at", "pk")
         ],
     }
+
+
+def recaps(user) -> list[dict]:
+    return [
+        {
+            "year": recap.year,
+            "counts": recap.audience,
+            "link": absolute_url(recap.get_absolute_url()),
+            "made_at": recap.made_at,
+            "facts": recap.facts,
+        }
+        for recap in Recap.objects.filter(user=user).order_by("year")
+    ]
 
 
 def lists(user) -> dict:

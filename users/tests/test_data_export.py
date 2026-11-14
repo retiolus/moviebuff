@@ -302,6 +302,7 @@ class ArchiveContentTests(ArchiveCase):
                 "films.json",
                 "series.json",
                 "lists.json",
+                "recaps.json",
                 "social.json",
                 "interactions.json",
                 "connections.json",

@@ -1,0 +1,78 @@
+"""A member's recap of a year: made and taken back by them, read by whoever has its key."""
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
+
+from moviebuff.year_facts import revive
+from moviebuff.year_page import draw
+from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
+
+from .forms import RecapForm
+from .models import Recap
+from .services import can_make, can_remake, closes_on, make_recap, opens_on, revoke_recap
+
+
+@login_required
+def manage(request, year):
+    """Where a member makes their recap of ``year``, finds its link, or takes it back."""
+    today = timezone.localdate()
+    recap = Recap.objects.filter(user=request.user, year=year).first()
+    return render(
+        request,
+        "recap/manage.html",
+        {
+            "year": year,
+            "recap": recap,
+            "form": RecapForm(instance=recap),
+            "can_make": can_make(year, today),
+            "can_remake": can_remake(year, today),
+            "opens_on": opens_on(year),
+            "closes_on": closes_on(year),
+            "link": request.build_absolute_uri(recap.get_absolute_url()) if recap else "",
+        },
+    )
+
+
+@login_required
+@require_POST
+def make(request, year):
+    form = RecapForm(request.POST)
+    if form.is_valid():
+        try:
+            make_recap(user=request.user, year=year, audience=form.cleaned_data["audience"])
+        except ValidationError as error:
+            messages.error(request, " ".join(error.messages))
+        else:
+            messages.success(request, _("Your recap is ready."))
+    return redirect("recap_manage", year=year)
+
+
+@login_required
+@require_POST
+def revoke(request, year):
+    if revoke_recap(user=request.user, year=year):
+        messages.success(request, _("The link no longer works."))
+    return redirect("recap_manage", year=year)
+
+
+def shared(request, key):
+    """A recap read by whoever was given its link, signed in or not.
+
+    Kept out of search engines: a link handed to some is not a page for all.
+    """
+    recap = get_object_or_404(Recap.objects.select_related("user"), key=key)
+    if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
+        raise Http404
+    response = render(
+        request,
+        "recap/shared.html",
+        {"recap": recap, "owner": recap.user, "year": draw(revive(recap.facts))},
+    )
+    response["X-Robots-Tag"] = "noindex, noarchive"
+    return response

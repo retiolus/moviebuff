@@ -63,7 +63,7 @@ class YearTabTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Day by day")
         self.assertNotContains(response, "Your best rated")
-        self.assertContains(response, "The best of your year")
+        self.assertContains(response, "Best of the year")
         self.assertNotContains(response, "bi-chat-quote")
         self.assertEqual(response.context["year"]["tiles"], 1)
 
