@@ -56,7 +56,7 @@ from notifications.services import tell_member
 from users.selectors_restrictions import is_held_back
 
 from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
-from .known_services import service_named
+from .known_services import service_named, source_of
 from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
 from .preparing import prepare
@@ -239,7 +239,8 @@ def process(event: InboxEvent) -> InboxEvent:
     action, refused = _intent(event.connection, watch)
     if not action:
         return _settle(event, InboxEvent.IGNORED, summary, refused)
-    written = written_for(event.connection.user, watch) if action == TAKE_BACK else None
+    source = source_of(event.connection)
+    written = written_for(event.connection.user, watch, source) if action == TAKE_BACK else None
     if written is not None:
         subject, watch = written
         unplaceable = ""
@@ -254,7 +255,9 @@ def process(event: InboxEvent) -> InboxEvent:
     if subject is None:
         prepare(event, watch)
         return _hold(event, summary, unplaceable)
-    status, outcome = act(event.connection.user, action, subject, watch, event.created_at)
+    status, outcome = act(
+        event.connection.user, action, subject, watch, event.created_at, source=source
+    )
     return _settle(event, status, summary, outcome)
 
 

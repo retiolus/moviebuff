@@ -30,6 +30,8 @@ from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.viewings import SOURCE_JELLYFIN
+
 JELLYFIN = "jellyfin"
 
 
@@ -74,11 +76,14 @@ class Service:
     blurb: str = ""
     switches: tuple[Switch, ...] = ()
     setup_template: str = ""
+    # What a viewing it writes is filed under, one of :data:`moviebuff.viewings.SOURCE_CHOICES`.
+    source: str = ""
 
 
 JELLYFIN_SERVICE = Service(
     key=JELLYFIN,
     name="Jellyfin",
+    source=SOURCE_JELLYFIN,
     blurb=_("A Jellyfin of your own, telling this account what you watch."),
     setup_template="connections/components/setup/jellyfin.html",
     # Each help text earns its line or is not there. What a switch does is in its
@@ -128,4 +133,9 @@ def service_named(key: str) -> Service:
     known = KNOWN.get(key)
     if known is not None:
         return known
-    return Service(key=key, name=key or _("Unknown"))
+    return Service(key=key, name=key or _("Unknown"), source=key)
+
+
+def source_of(connection) -> str:
+    """Return what the viewings ``connection`` writes are filed under."""
+    return service_named(connection.service).source

@@ -28,7 +28,6 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.plugin_payload import EPISODE_ITEM, RATE, Watch, read
 from fedi.audience import Visibility, narrower
-from moviebuff.viewings import SOURCE_JELLYFIN
 from moviebuff.visibility import default_for
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.models import Movie, Watched
@@ -45,6 +44,7 @@ from tv.services import (
 )
 
 from .entries import GRADE, _reference, act, log_film
+from .known_services import source_of
 from .models import InboxEvent, MediaServerConnection, TitleLink
 from .preparing import open_what_a_suggestion_reads
 from .unplaced import (
@@ -114,7 +114,7 @@ def what_was_said(connection: MediaServerConnection, watch: Watch) -> Said:
     return Said(answers=True, subject=episode if episode and has_aired(episode) else None)
 
 
-def written_for(user, watch: Watch):
+def written_for(user, watch: Watch, source: str):
     """Return what this connection already wrote for a title, and the event as it found it.
 
     For a take-back, which is about that viewing and not about what the numbers mean
@@ -129,7 +129,7 @@ def written_for(user, watch: Watch):
             continue
         prefix = f"{reading.item_id}:"
         viewing = (
-            TvWatch.objects.filter(user=user, source=SOURCE_JELLYFIN, source_ref__startswith=prefix)
+            TvWatch.objects.filter(user=user, source=source, source_ref__startswith=prefix)
             .exclude(episode=None)
             .select_related("episode")
             .first()
@@ -137,7 +137,7 @@ def written_for(user, watch: Watch):
         if viewing is not None:
             return viewing.episode, reading
         film = (
-            Watched.objects.filter(user=user, source=SOURCE_JELLYFIN, source_ref__startswith=prefix)
+            Watched.objects.filter(user=user, source=source, source_ref__startswith=prefix)
             .select_related("movie")
             .first()
         )
@@ -204,11 +204,11 @@ def confirm_episodes(
         if whole_season and chosen:
             season_refused = not _remember_season(connection, chosen)
         withdrawn = _count_withdrawn(connection.user, chosen)
-        logged, runs = _log_past_episodes(connection.user, chosen)
+        logged, runs = _log_past_episodes(connection.user, chosen, source_of(connection))
         # Before any run speaks: a graded episode leaves its run to speak for itself,
         # and a run that had already said it would then be saying it twice.
         for item, episode in chosen:
-            _settle_ratings(connection.user, item, episode)
+            _settle_ratings(connection.user, item, episode, source_of(connection))
         for run_pk in runs:
             _let_it_speak(run_pk)
     return Landed(
@@ -278,7 +278,7 @@ def _remember_season(connection, chosen) -> bool:
     return True
 
 
-def _log_past_episodes(user, chosen) -> tuple[int, list]:
+def _log_past_episodes(user, chosen, source) -> tuple[int, list]:
     """Write the viewings, in one closed run per TMDB season, and return the runs."""
     seasons: dict = {}
     for item, episode in chosen:
@@ -291,7 +291,7 @@ def _log_past_episodes(user, chosen) -> tuple[int, list]:
     logged = 0
     runs = []
     for ticks in seasons.values():
-        run, written = _log_one_run(user, ticks)
+        run, written = _log_one_run(user, ticks, source)
         logged += written
         if run is not None:
             runs.append(run.pk)
@@ -311,7 +311,7 @@ def _already(rows):
     return _("This was already logged on your account.")
 
 
-def _log_one_run(user, ticks) -> tuple[TvWatchSession | None, int]:
+def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
     moments = [event.created_at for _item, _episode, event, _watch in ticks]
     latest = max(moments)
     visibility = audience_for(user, min(moments))
@@ -325,7 +325,7 @@ def _log_one_run(user, ticks) -> tuple[TvWatchSession | None, int]:
     )
     logged = 0
     for item, episode, event, watch in ticks:
-        if _tick(user, run, episode, event, watch, visibility):
+        if _tick(user, run, episode, event, watch, visibility, source):
             recompute_progress(user, episode)
             _settle_item(item, InboxEvent.PROCESSED, _("Logged as watched."))
             logged += 1
@@ -337,7 +337,7 @@ def _log_one_run(user, ticks) -> tuple[TvWatchSession | None, int]:
     return None, 0
 
 
-def _tick(user, run, episode, event, watch, visibility) -> bool:
+def _tick(user, run, episode, event, watch, visibility, source) -> bool:
     """Write one viewing under the name a live event would give it.
 
     The same name, so that the same event replayed later lands on this row. Only if
@@ -353,7 +353,7 @@ def _tick(user, run, episode, event, watch, visibility) -> bool:
                     episode=episode,
                     watched_date=event.created_at,
                     session=run,
-                    source=SOURCE_JELLYFIN,
+                    source=source,
                     source_ref=name,
                     visibility=visibility,
                 )
@@ -383,7 +383,7 @@ def _settle_item(item: Item, status, outcome) -> None:
     )
 
 
-def _settle_ratings(user, item, subject) -> None:
+def _settle_ratings(user, item, subject, source) -> None:
     """Fill in a rating that was waiting on this title, the way a live event does."""
     for event in item.events:
         watch = read(event.body)
@@ -392,7 +392,7 @@ def _settle_ratings(user, item, subject) -> None:
         if watch.rating is None:
             status, outcome = InboxEvent.IGNORED, _("No rating came with that.")
         else:
-            status, outcome = act(user, GRADE, subject, watch, event.created_at)
+            status, outcome = act(user, GRADE, subject, watch, event.created_at, source=source)
         InboxEvent.objects.filter(pk=event.pk).update(
             status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
         )
@@ -423,6 +423,7 @@ def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int)
                 movie,
                 named_by_link(watch),
                 event.created_at,
+                source=source_of(connection),
                 # By the date the viewing will carry, which may be long before it
                 # was reported.
                 visibility=audience_for(connection.user, watch.played_at or event.created_at),
@@ -431,7 +432,7 @@ def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int)
                 status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
             )
         _settle_item(item, InboxEvent.IGNORED, _("Nothing more to do for that film."))
-        _settle_ratings(connection.user, item, movie)
+        _settle_ratings(connection.user, item, movie, source_of(connection))
 
 
 def link_series(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int) -> None:

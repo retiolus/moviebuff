@@ -32,7 +32,6 @@ from connectors.plugin_payload import (
     SERIES_ITEM,
 )
 from moviebuff.shelf_rows import retract
-from moviebuff.viewings import SOURCE_JELLYFIN
 from moviebuff.visibility import default_for
 from movies.models import PROVIDER_IMDB as FILM_IMDB
 from movies.models import PROVIDER_TMDB as FILM_TMDB
@@ -152,13 +151,13 @@ def _number(value) -> int | None:
 # --- Writing it down ---------------------------------------------------------
 
 
-def act(user, action, subject, watch, stamped):
+def act(user, action, subject, watch, stamped, *, source):
     """Do what the event said, and return the status and the sentence for the row."""
     if action == TAKE_BACK:
-        return _take_back(user, subject, watch)
+        return _take_back(user, subject, watch, source)
     if action == GRADE:
         return _grade(user, subject, watch)
-    return _log(user, subject, watch, stamped)
+    return _log(user, subject, watch, stamped, source)
 
 
 def _reference(watch, stamped) -> str:
@@ -182,13 +181,13 @@ def _reference(watch, stamped) -> str:
     return f"{watch.item_id}:{day.isoformat()}"[:255]
 
 
-def _log(user, subject, watch, stamped):
+def _log(user, subject, watch, stamped, source):
     if isinstance(subject, Movie):
-        return log_film(user, subject, watch, stamped)
-    return _log_subject(user, subject, watch, stamped)
+        return log_film(user, subject, watch, stamped, source=source)
+    return _log_subject(user, subject, watch, stamped, source)
 
 
-def log_film(user, movie, watch, stamped, *, visibility=None):
+def log_film(user, movie, watch, stamped, *, source, visibility=None):
     """Write the viewing, and let the constraint answer for an event seen before."""
     reference = _reference(watch, stamped)
     try:
@@ -198,7 +197,7 @@ def log_film(user, movie, watch, stamped, *, visibility=None):
                 movie=movie,
                 watched_date=watch.played_at or stamped,
                 rating=watch.rating,
-                source=SOURCE_JELLYFIN,
+                source=source,
                 source_ref=reference,
                 visibility=visibility or default_for(user),
             )
@@ -209,12 +208,12 @@ def log_film(user, movie, watch, stamped, *, visibility=None):
         # default reader, so a replay would quietly write it a second time and
         # undo the member's retraction on their behalf.
         return InboxEvent.IGNORED, _refused(
-            Watched.all_viewings.filter(user=user, source=SOURCE_JELLYFIN, source_ref=reference)
+            Watched.all_viewings.filter(user=user, source=source, source_ref=reference)
         )
     return InboxEvent.PROCESSED, _("Logged as watched.")
 
 
-def _log_subject(user, subject, watch, stamped):
+def _log_subject(user, subject, watch, stamped, source):
     """Log a series subject through the same door a member's own tap goes through."""
     if logged_watch(subject, user) is not None:
         return InboxEvent.IGNORED, _("This was already logged on your account.")
@@ -226,10 +225,10 @@ def _log_subject(user, subject, watch, stamped):
             # episodes watched back to back publish one note instead of twelve —
             # which is the difference between a member's followers seeing an
             # evening and seeing a flood.
-            quick_watch(user, subject, source=SOURCE_JELLYFIN, source_ref=reference)
+            quick_watch(user, subject, source=source, source_ref=reference)
     except IntegrityError:
         return InboxEvent.IGNORED, _refused(
-            TvWatch.all_viewings.filter(user=user, source=SOURCE_JELLYFIN, source_ref=reference)
+            TvWatch.all_viewings.filter(user=user, source=source, source_ref=reference)
         )
     return InboxEvent.PROCESSED, _("Logged as watched.")
 
@@ -253,7 +252,7 @@ def _refused(rows) -> str:
     return str(_("This viewing was already recorded from your media server."))
 
 
-def _take_back(user, subject, watch):
+def _take_back(user, subject, watch, source):
     """Undo what this connection wrote, and nothing else.
 
     An unmark on a media server is about a file on somebody's disk. It is not them
@@ -270,13 +269,13 @@ def _take_back(user, subject, watch):
     """
     prefix = f"{watch.item_id}:"
     if isinstance(subject, Movie):
-        return _take_back_film(user, subject, prefix)
-    return _take_back_subject(user, subject, prefix)
+        return _take_back_film(user, subject, prefix, source)
+    return _take_back_subject(user, subject, prefix, source)
 
 
-def _take_back_film(user, movie, prefix):
+def _take_back_film(user, movie, prefix, source):
     ours = Watched.objects.filter(
-        user=user, movie=movie, source=SOURCE_JELLYFIN, source_ref__startswith=prefix
+        user=user, movie=movie, source=source, source_ref__startswith=prefix
     )
     if not ours.exists():
         return InboxEvent.IGNORED, _("Nothing this connection logged for that film is on record.")
@@ -288,9 +287,9 @@ def _take_back_film(user, movie, prefix):
     return InboxEvent.PROCESSED, _("Taken back off your watched films.")
 
 
-def _take_back_subject(user, subject, prefix):
+def _take_back_subject(user, subject, prefix, source):
     watches = TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
-    ours = watches.filter(source=SOURCE_JELLYFIN, source_ref__startswith=prefix)
+    ours = watches.filter(source=source, source_ref__startswith=prefix)
     if not ours.exists():
         return InboxEvent.IGNORED, _("Nothing this connection logged for that is on record.")
     # All four writes or none. What decides whether there is anything to do here
@@ -307,7 +306,7 @@ def _take_back_subject(user, subject, prefix):
         # a replay land on the row it already wrote would not let a season's worth
         # of episodes share it — so the name is what they are found by, and what
         # somebody ticked here by hand has another name and stays.
-        clear_ticks_from(user, subject, SOURCE_JELLYFIN)
+        clear_ticks_from(user, subject, source)
         if not isinstance(subject, TvEpisode) and not watches.exists():
             # Nothing of the member's is left standing on it, so the standing they
             # were put at by this connection goes too. With a viewing of their own
