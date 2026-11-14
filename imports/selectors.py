@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from imports.models import ImportItem, ImportJob
+from lists.models import List
 from moviebuff.catalogues import MOVIE
 
 
@@ -70,7 +71,20 @@ def review(job) -> dict:
         "applied": [row for row in rows if row.state == ImportItem.APPLIED],
         "unchanged": [row for row in rows if row.state == ImportItem.UNCHANGED],
         "failed": [row for row in rows if row.state == ImportItem.FAILED],
+        "made_lists": made_lists(job),
     }
+
+
+def made_lists(job) -> list[dict]:
+    """Return the lists the import made or added to, with what each had to leave out."""
+    drafts = [draft for draft in job.lists or [] if draft.get("list")]
+    held = List.objects.filter(owner=job.user, pk__in=[draft["list"] for draft in drafts])
+    by_pk = {lst.pk: lst for lst in held}
+    return [
+        {"list": by_pk[draft["list"]], "skipped": draft.get("skipped", 0)}
+        for draft in drafts
+        if draft["list"] in by_pk
+    ]
 
 
 def _place(row, half):

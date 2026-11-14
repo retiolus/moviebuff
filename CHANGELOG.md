@@ -13,6 +13,11 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - A film review can be marked as a spoiler, as a series review can: it is folded
   behind a warning for every other reader, here and on other servers.
 
+### Changed
+
+- An import never files a series you finished as dropped, and leaves out the
+  grade of a series or season you have not finished, saying so on the result.
+
 ## 0.1.2 — 2026-11-13
 
 ### Added

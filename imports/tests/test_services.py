@@ -20,6 +20,7 @@ from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.services import set_progress
 
 WATCHED_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
@@ -88,7 +89,7 @@ class StartTests(TestCase):
 
     def test_a_source_this_server_does_not_read_is_refused(self):
         with self.assertRaises(services.UnreadableExport):
-            services.start(self.user, "trakt", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+            services.start(self.user, "simkl", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
 
     def test_an_export_holding_nothing_is_said_rather_than_filed_empty(self):
         with self.assertRaises(services.UnreadableExport):
@@ -862,3 +863,336 @@ class MatcherContractTests(TestCase):
 
     def test_the_matcher_it_builds_by_default_is_the_real_one(self):
         self.assertIsInstance(Matcher(), Matcher)
+
+
+class ViewingByViewingTests(TestCase):
+    """A source that logs every viewing of a film, as Trakt does, rather than the film."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.movie = Movie.objects.create(
+            tmdb_id=949, title="Heat", overview="", tmdb_poster_path=""
+        )
+
+    def item(self, viewings, **fields):
+        job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+        return ImportItem.objects.create(
+            job=job,
+            source_ref="movie:1",
+            kind="movie",
+            title="Heat",
+            movie=self.movie,
+            shelf="watched",
+            viewings=viewings,
+            state=ImportItem.MATCHED,
+            selected=True,
+            **fields,
+        )
+
+    def days(self):
+        days = [
+            timezone.localtime(entry.watched_date).date() if entry.watched_date else None
+            for entry in Watched.objects.filter(user=self.user, movie=self.movie)
+        ]
+        return sorted(days, key=lambda day: (day is not None, day or datetime.date.min))
+
+    def logged(self, when=None, precision="day", **fields):
+        return Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.make_aware(when) if when else None,
+            watched_precision=precision,
+            **fields,
+        )
+
+    def test_every_viewing_is_a_viewing_of_its_own_and_the_grade_lands_once(self):
+        item = self.item([["11", "2021-10-29"], ["22", "2021-11-09"]], rating=4.0)
+
+        services.apply(item.job)
+
+        self.assertEqual(self.days(), [datetime.date(2021, 10, 29), datetime.date(2021, 11, 9)])
+        rows = Watched.objects.filter(user=self.user, movie=self.movie)
+        self.assertEqual(sorted(rows.values_list("source_ref", flat=True)), ["11", "22"])
+        self.assertEqual(rows.exclude(rating=None).count(), 1)
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.APPLIED)
+        self.assertEqual(item.outcome, "Logged 2 viewings.")
+
+    def test_the_same_export_read_again_writes_nothing(self):
+        services.apply(self.item([["11", "2021-10-29"], ["22", None]]).job)
+
+        again = self.item([["11", "2021-10-29"], ["22", None]])
+        services.apply(again.job)
+
+        self.assertEqual(Watched.objects.filter(user=self.user).count(), 2)
+        again.refresh_from_db()
+        self.assertEqual(again.state, ImportItem.UNCHANGED)
+
+    def test_a_viewing_already_logged_here_stands_for_one_arriving_and_no_more(self):
+        evening = datetime.date(2021, 10, 29)
+        cases = [
+            # (already logged, arriving, days afterwards)
+            (
+                [(datetime.datetime(2021, 10, 29, 21), "day")],
+                [["11", "2021-10-29"], ["12", "2021-10-29"], ["22", "2021-11-09"]],
+                [evening, evening, datetime.date(2021, 11, 9)],
+            ),
+            (
+                [(datetime.datetime(2021, 10, 29, 21), "day")],
+                [["0", None], ["11", "2021-10-29"]],
+                [None, evening],
+            ),
+            (
+                [(None, "unknown")],
+                [["11", "2021-10-29"], ["22", "2021-11-09"]],
+                [None, datetime.date(2021, 11, 9)],
+            ),
+            (
+                [(datetime.datetime(2021, 10, 1), "month")],
+                [["11", "2021-10-29"]],
+                [datetime.date(2021, 10, 1)],
+            ),
+            (
+                [(datetime.datetime(2021, 1, 1), "year")],
+                [["11", "2021-10-29"]],
+                [datetime.date(2021, 1, 1)],
+            ),
+            ([], [["0", None], ["1", None]], [None, None]),
+        ]
+        for logged, arriving, afterwards in cases:
+            with self.subTest(logged=logged, arriving=arriving):
+                Watched.all_viewings.filter(user=self.user).delete()
+                for when, precision in logged:
+                    self.logged(when, precision)
+
+                services.apply(self.item(arriving).job)
+
+                self.assertEqual(self.days(), afterwards)
+
+    def test_a_viewing_already_filed_under_another_film_is_not_written_again(self):
+        other = Movie.objects.create(tmdb_id=1, title="Thief", overview="", tmdb_poster_path="")
+        Watched.objects.create(
+            user=self.user,
+            movie=other,
+            watched_precision="unknown",
+            source="jellyfin",
+            source_ref="11",
+            removed_at=timezone.now(),
+        )
+        item = self.item([["11", "2021-10-29"]])
+
+        services.apply(item.job)
+
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.UNCHANGED)
+        self.assertFalse(Watched.objects.filter(user=self.user, movie=self.movie).exists())
+
+    def test_a_viewing_the_member_took_back_stays_taken_back(self):
+        services.apply(self.item([["11", "2021-10-29"]]).job)
+        Watched.objects.filter(user=self.user).update(removed_at=timezone.now())
+
+        services.apply(self.item([["11", "2021-10-29"]]).job)
+
+        self.assertFalse(Watched.objects.filter(user=self.user).exists())
+
+
+class EpisodeByEpisodeTests(TestCase):
+    """A source that dates every episode, and grades series, seasons and episodes."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        for number in range(1, 4):
+            TvEpisode.objects.create(season=cls.season, episode_number=number, name=f"E{number}")
+
+    def setUp(self):
+        self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+
+    def season_item(self, days, **fields):
+        return ImportItem.objects.create(
+            job=self.job,
+            source_ref="season:7:1",
+            kind="tv",
+            title="Severance",
+            show=self.show,
+            season=self.season,
+            shelf="",
+            season_number=1,
+            episodes_watched=len(days),
+            episode_numbers=sorted(int(number) for number in days),
+            episode_days=days,
+            state=ImportItem.MATCHED,
+            selected=True,
+            **fields,
+        )
+
+    def show_item(self, **fields):
+        return ImportItem.objects.create(
+            job=self.job,
+            source_ref="show:7",
+            kind="tv",
+            title="Severance",
+            show=self.show,
+            state=ImportItem.MATCHED,
+            selected=True,
+            **fields,
+        )
+
+    def ticked_on(self):
+        return {
+            watch.episode.episode_number: timezone.localtime(watch.watched_date).date()
+            for watch in TvWatch.objects.filter(user=self.user, episode__isnull=False)
+        }
+
+    def test_each_episode_is_ticked_on_its_own_day(self):
+        self.season_item({"1": "2022-02-18", "2": "2025-01-17"})
+
+        services.apply(self.job)
+
+        self.assertEqual(
+            self.ticked_on(), {1: datetime.date(2022, 2, 18), 2: datetime.date(2025, 1, 17)}
+        )
+
+    def test_part_of_a_season_gets_no_viewing_and_its_grade_is_said_to_be_left_out(self):
+        item = self.season_item({"1": "2022-02-18"}, rating=4.0, review="Eerie.")
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+        item.refresh_from_db()
+        self.assertIn("rating and review were left out", item.outcome)
+
+    def test_a_finished_season_takes_its_grade_on_the_day_of_its_last_episode(self):
+        self.season_item(
+            {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"},
+            rating=4.5,
+            review="Eerie.",
+            spoiler=True,
+        )
+
+        services.apply(self.job)
+
+        watch = TvWatch.objects.get(user=self.user, season=self.season)
+        self.assertEqual(watch.rating, 4.5)
+        self.assertTrue(watch.spoiler)
+        self.assertEqual(timezone.localtime(watch.watched_date).date(), datetime.date(2022, 3, 4))
+
+    def test_a_graded_episode_keeps_its_grade(self):
+        self.season_item({"1": "2022-02-18", "2": None}, episode_ratings={"2": 4.5})
+
+        services.apply(self.job)
+
+        graded = TvWatch.objects.get(user=self.user, episode__episode_number=2)
+        self.assertEqual(graded.rating, 4.5)
+        self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 2)
+
+    def test_an_unfinished_series_is_dropped_and_its_grade_left_out(self):
+        self.season_item({"1": "2022-02-18"})
+        item = self.show_item(shelf="dropped", rating=3.0)
+
+        services.apply(self.job)
+
+        self.assertEqual(
+            TvProgress.objects.get(user=self.user, show=self.show, derived=False).state,
+            TvProgress.DROPPED,
+        )
+        self.assertFalse(TvWatch.objects.filter(user=self.user, show=self.show).exists())
+        item.refresh_from_db()
+        self.assertIn("rating was left out", item.outcome)
+
+    def test_a_finished_series_is_not_dropped_and_takes_its_grade(self):
+        self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
+        self.show_item(shelf="dropped", rating=3.0)
+
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.filter(
+                user=self.user, show=self.show, state=TvProgress.DROPPED
+            ).exists()
+        )
+        self.assertEqual(TvWatch.objects.get(user=self.user, show=self.show).rating, 3.0)
+
+    def test_a_series_row_that_only_reports_a_left_out_grade_is_not_counted_as_added(self):
+        self.season_item({"1": "2022-02-18"})
+        item = self.show_item(shelf="", rating=3.0)
+
+        services.apply(self.job)
+
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.UNCHANGED)
+        self.assertIn("rating was left out", item.outcome)
+
+    def test_a_finished_series_is_never_called_dropped(self):
+        self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
+        self.show_item(shelf="dropped")
+
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.filter(
+                user=self.user, show=self.show, state=TvProgress.DROPPED
+            ).exists()
+        )
+
+    def test_a_review_filling_a_viewing_already_there_keeps_its_spoiler_warning(self):
+        TvWatch.objects.create(
+            user=self.user, season=self.season, rating=4.0, watched_precision="unknown"
+        )
+        self.season_item(
+            {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"},
+            review="The twist is X.",
+            spoiler=True,
+        )
+
+        services.apply(self.job)
+
+        watch = TvWatch.objects.get(user=self.user, season=self.season)
+        self.assertEqual(
+            (watch.rating, watch.review, watch.spoiler), (4.0, "The twist is X.", True)
+        )
+
+    def test_grading_an_episode_leaves_a_standing_the_member_typed(self):
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        set_progress(self.user, self.show, TvProgress.WATCHING)
+        self.season_item(
+            {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"}, episode_ratings={"2": 4.0}
+        )
+
+        services.apply(self.job)
+
+        typed = TvProgress.objects.filter(user=self.user, derived=False)
+        self.assertEqual(
+            sorted((bool(row.season_id), row.state) for row in typed),
+            [(False, TvProgress.WATCHING), (True, TvProgress.WATCHING)],
+        )
+
+    def test_a_finished_season_read_again_is_not_counted_as_added(self):
+        days = {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"}
+        self.season_item(days, rating=4.5)
+        services.apply(self.job)
+
+        self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+        again = self.season_item(days, rating=4.5)
+        services.apply(self.job)
+
+        again.refresh_from_db()
+        self.assertEqual(again.state, ImportItem.UNCHANGED)
+
+    def test_another_source_calling_a_finished_series_dropped_does_not_drop_it(self):
+        self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
+        services.apply(self.job)
+
+        self.job = ImportJob.objects.create(user=self.user, source="mal", total=1)
+        self.show_item(shelf="dropped", rating=2.0)
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.filter(
+                user=self.user, show=self.show, state=TvProgress.DROPPED
+            ).exists()
+        )
+        self.assertEqual(TvWatch.objects.get(user=self.user, show=self.show).rating, 2.0)

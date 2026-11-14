@@ -21,6 +21,9 @@ and nobody's feed is flooded with a decade of viewings. See that module.
 
 from __future__ import annotations
 
+import datetime
+from dataclasses import asdict
+
 import requests
 from django.conf import settings
 from django.db import transaction
@@ -31,9 +34,11 @@ from connectors.tmdb_connector import TMDbConnector
 from fedi.backfill import backfilling
 from imports.matching import Matcher
 from imports.models import ImportItem, ImportJob
+from imports.own_lists import write_lists
 from imports.sources import Entry, source
 from imports.writing.films import write_movie
 from imports.writing.series import write_series
+from imports.writing.shared import Unwritten
 from moviebuff.catalogues import MOVIE, TV
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
@@ -66,9 +71,16 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
         )
     if not entries:
         raise UnreadableExport(_("That export holds nothing to import."))
+    fileobj.seek(0)
+    extras = reader.extras(fileobj)
     with transaction.atomic():
         job = ImportJob.objects.create(
-            user=user, source=source_key, filename=filename[:255], total=len(entries)
+            user=user,
+            source=source_key,
+            filename=filename[:255],
+            total=len(entries),
+            lists=[asdict(draft) for draft in extras.lists],
+            partial=extras.partial,
         )
         ImportItem.objects.bulk_create(_items(job, entries))
     return job
@@ -97,6 +109,11 @@ def _items(job, entries):
             episodes_total=entry.episodes_total,
             season_number=entry.season_number,
             episode_numbers=list(entry.episode_numbers),
+            viewings=[[ref, _iso(day)] for ref, day in entry.viewings],
+            episode_days={str(number): _iso(day) for number, day in entry.episode_days},
+            episode_ratings={str(number): rating for number, rating in entry.episode_ratings},
+            spoiler=entry.spoiler,
+            lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
         )
 
@@ -329,6 +346,8 @@ def apply(job, *, limit=None) -> int:
         for item in list(rows[:limit] if limit else rows):
             _apply_one(job.user, item, job.source)
     left = _unwritten(job).count()
+    if not left:
+        write_lists(job)
     job.stats = counts(job)
     if not left:
         job.state = ImportJob.DONE
@@ -351,7 +370,10 @@ def _apply_one(user, item, source_key):
         item.state = ImportItem.FAILED
         item.outcome = str(error)[:255]
     else:
-        item.state = ImportItem.APPLIED if wrote else ImportItem.UNCHANGED
+        written = bool(wrote) and not isinstance(wrote, Unwritten)
+        item.state = ImportItem.APPLIED if written else ImportItem.UNCHANGED
+        if not wrote and item.lists:
+            wrote = _("Kept for your lists.")
         item.outcome = str(wrote or _("Already on your account."))[:255]
     item.save(update_fields=["state", "outcome", "updated_at"])
 
@@ -364,6 +386,10 @@ def _write(user, item, source_key):
     if isinstance(subject, TvShow | TvSeason | TvEpisode):
         return write_series(user, item, subject)
     return write_movie(user, item, subject, source_key)
+
+
+def _iso(day: datetime.date | None) -> str | None:
+    return day.isoformat() if day is not None else None
 
 
 def _mark(job, state):

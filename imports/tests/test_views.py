@@ -155,6 +155,14 @@ class ReviewTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
+    def test_an_export_its_source_did_not_finish_is_said_to_be_partial(self):
+        said = "did not finish this export"
+        self.assertNotContains(self.client.get(reverse("import_review", args=[self.job.pk])), said)
+
+        ImportJob.objects.filter(pk=self.job.pk).update(partial=True)
+
+        self.assertContains(self.client.get(reverse("import_review", args=[self.job.pk])), said)
+
     def test_the_page_puts_what_needs_a_decision_first(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 

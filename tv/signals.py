@@ -66,7 +66,12 @@ from moviebuff.visibility import sayable_in
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 from .selectors import session_episodes
-from .services import recompute_progress, taken_down, unsay_runs_about
+from .services import (
+    recompute_progress,
+    recount_around_what_was_typed,
+    taken_down,
+    unsay_runs_about,
+)
 
 # How each shelf standing reads as the opening verb of the sentence a peer with
 # no TV support falls back to showing.
@@ -455,8 +460,12 @@ def _watch_logged(sender, instance, created, **kwargs):
         # whoever did the writing because the write *is* what raises the note:
         # the log form counted afterwards and the picker never counted at all,
         # so an episode reached a peer with nothing saying whether the series was
-        # under way, over or given up on. See :func:`_stands_on`.
-        recompute_progress(instance.user, instance.episode)
+        # under way, over or given up on. See :func:`_stands_on`. A write that is
+        # only filling in, as an import does, leaves a standing the member typed.
+        if getattr(instance, "filling_in", False):
+            recount_around_what_was_typed(instance.user, instance.episode)
+        else:
+            recompute_progress(instance.user, instance.episode)
     profile = getattr(instance.user, "userprofile", None)
     _upsert_tv_note(
         instance.user,

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 13:24+0100\n"
+"POT-Creation-Date: 2026-11-14 15:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1784,6 +1784,10 @@ msgid ""
 "Nothing came back for %(year)s; this is the same title from another year."
 msgstr ""
 
+#: imports/own_lists.py
+msgid "Imported list"
+msgstr ""
+
 #: imports/services.py
 msgid "That is not a source this server can read."
 msgstr ""
@@ -1804,6 +1808,10 @@ msgstr ""
 
 #: imports/services.py
 msgid "Nothing here answers to this title."
+msgstr ""
+
+#: imports/services.py
+msgid "Kept for your lists."
 msgstr ""
 
 #: imports/services.py
@@ -1909,6 +1917,13 @@ msgstr ""
 #: imports/templates/imports/components/item_row.html
 msgid "Dropped"
 msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "%(counter)s viewing"
+msgid_plural "%(counter)s viewings"
+msgstr[0] ""
+msgstr[1] ""
 
 #: imports/templates/imports/components/item_row.html
 #, python-format
@@ -2036,6 +2051,12 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
+msgid ""
+"%(source)s did not finish this export: part of your history may be missing."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
 msgid "Looking your titles up — %(done)s of %(total)s so far."
 msgstr ""
 
@@ -2073,6 +2094,17 @@ msgstr ""
 #, python-format
 msgid "%(failed)s could not be written."
 msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Your lists"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s season, episode or person left out"
+msgid_plural "%(counter)s seasons, episodes or people left out"
+msgstr[0] ""
+msgstr[1] ""
 
 #: imports/templates/imports/review.html
 msgid "What could not be written"
@@ -2161,6 +2193,13 @@ msgid "Added to your watchlist."
 msgstr ""
 
 #: imports/writing/films.py
+#, python-format
+msgid "Logged %(count)s viewing."
+msgid_plural "Logged %(count)s viewings."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/writing/films.py
 msgid "Added the rating and the review you had not recorded."
 msgstr ""
 
@@ -2170,6 +2209,25 @@ msgstr ""
 
 #: imports/writing/series.py
 msgid "Put on your shelf."
+msgstr ""
+
+#: imports/writing/series.py
+#, python-format
+msgid "Added %(count)s episode rating."
+msgid_plural "Added %(count)s episode ratings."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/writing/series.py
+msgid "Not finished, so its rating and review were left out."
+msgstr ""
+
+#: imports/writing/series.py
+msgid "Not finished, so its rating was left out."
+msgstr ""
+
+#: imports/writing/series.py
+msgid "Not finished, so its review was left out."
 msgstr ""
 
 #: imports/writing/series.py

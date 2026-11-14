@@ -41,6 +41,7 @@ works with no script at all.{% endcomment %}
       {% elif item.shelf == 'watching' %}{% translate "Watching" %}
       {% elif item.shelf == 'dropped' %}{% translate "Dropped" %}
       {% endif %}
+      {% if item.viewings|length > 1 %} · {% blocktranslate count counter=item.viewings|length %}{{ counter }} viewing{% plural %}{{ counter }} viewings{% endblocktranslate %}{% endif %}
       {% if item.episodes_watched %}
         ·
         {% if item.episodes_total %}

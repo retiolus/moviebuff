@@ -5,13 +5,23 @@ Under the rule :mod:`imports.services` states: complete, never replace.
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST
-from imports.writing.shared import viewing_date
+from imports.writing.shared import Unwritten, day_of, joined, viewing_date
 from moviebuff.viewing_dates import Precision
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.models import (
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+    subject_field,
+)
 from tv.services import (
     ensure_season,
     last_episode_seen,
@@ -34,6 +44,8 @@ def write_series(user, item, subject):
     # far it got. Same writing: what counts is what ends up seen of TMDB's season.
     if not item.shelf and item.episodes_watched and isinstance(subject, TvSeason):
         return _write_watched(user, item, subject)
+    if isinstance(subject, TvShow) and not item.episodes_watched and item.shelf in ("", DROPPED):
+        return _write_series_said(user, item, subject)
     if item.shelf not in (WATCHLIST, WATCHING, DROPPED):
         return ""
 
@@ -44,7 +56,7 @@ def write_series(user, item, subject):
         # so the progress reads what happened rather than nothing at all.
         seen = _watched_under(subject, item)
         if seen:
-            ticked = tick_episodes(user, seen, **viewing_date(item.watched_date))
+            ticked = _tick(user, item, seen)
             if ticked:
                 done.append(_ticked_off(len(ticked)))
     # A standing the member set by hand is theirs. A list saying "dropped" about
@@ -59,6 +71,7 @@ def _write_watched(user, item, subject):
     """Write a row saying these were watched: a viewing, if it is about all of it."""
     seen = _watched_under(subject, item)
     dated = viewing_date(item.watched_date)
+    done = []
     if isinstance(subject, TvSeason):
         if not seen and (item.episode_numbers or item.episode_offset or not item.shelf):
             # It named episodes this season does not hold, or only said how far it got,
@@ -66,31 +79,149 @@ def _write_watched(user, item, subject):
             # nothing to tick as taking their word for the whole season.
             return ""
         if seen:
-            ticked = tick_episodes(user, seen, **dated)
+            ticked = _tick(user, item, seen)
+            done = [
+                _ticked_off(len(ticked)) if ticked else "",
+                _grade_episodes(user, item, subject),
+            ]
             if _finished(user, subject):
                 # The viewing speaks for all of it, whichever row got here last.
                 seen = list(subject.episodes.filter(pk__in=_ticks_in(user, subject)))
-                last = last_episode_seen(user, subject)
-                dated = {
-                    "watched_date": last,
-                    "watched_precision": Precision.DAY if last else Precision.UNKNOWN,
-                }
+                dated = _last_seen(user, subject)
+                done = done[1:]
+            elif not item.shelf:
+                # Only part of the season, so no viewing of it: one would say it was
+                # watched through. Its grade and review are left out, and said to be.
+                return _reported(done, _left_out(item))
             elif item.rating is None and not item.review:
                 # Watched all of itself is not all of a season TMDB files several of a
                 # source's under, and the note a viewing raises would say "Season 1" to
                 # everybody. So it stays ticks, unless it has a grade or a review to
                 # put somewhere, until the row that leaves nothing unseen.
-                return _ticked_off(len(ticked)) if ticked else ""
-    set_watched(
+                return joined(*done)
+    logged = _watch_through(
         user,
         subject,
         episodes_watched=seen,
         **dated,
         rating=item.rating,
         review=(item.review or "")[:TV_REVIEW_LIMIT],
-        fill_only=True,
+        spoiler=item.spoiler,
     )
-    return _("Logged as watched.")
+    return joined(logged, *done)
+
+
+def _write_series_said(user, item, show):
+    """Write what a source says of a series whose episodes came on its seasons.
+
+    Its seasons are written first (a source lists them before their series), so whether
+    the series is finished is known by now. A finished series takes the grade and
+    the review on its viewing and is never called dropped. One still under way may
+    be dropped, but gets no viewing: that would say it was watched through, so its
+    grade and its review are left out, and the result says so.
+    """
+    finished = (
+        TvProgress.objects.live().filter(user=user, show=show, state=TvProgress.WATCHED).exists()
+    )
+    done = []
+    if finished and (item.rating is not None or item.review):
+        done.append(
+            _watch_through(
+                user,
+                show,
+                **_last_seen(user, show),
+                rating=item.rating,
+                review=(item.review or "")[:TV_REVIEW_LIMIT],
+                spoiler=item.spoiler,
+            )
+        )
+    elif not finished:
+        if item.shelf == DROPPED and _put_on_shelf(user, show, DROPPED):
+            done.append(_("Put on your shelf."))
+        return _reported(done, _left_out(item))
+    return joined(*done)
+
+
+def _watch_through(user, subject, **viewing) -> str:
+    """Log ``subject`` as watched through, filling gaps only, and say so if it changed.
+
+    Read the same file again and nothing changes, which the result has to say
+    rather than claim the series was logged a second time.
+    """
+    before = _viewing_of(user, subject)
+    set_watched(user, subject, fill_only=True, **viewing)
+    return _("Logged as watched.") if _viewing_of(user, subject) != before else ""
+
+
+def _viewing_of(user, subject):
+    return (
+        TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
+        .values_list("pk", "rating", "review")
+        .first()
+    )
+
+
+def _tick(user, item, episodes):
+    """Tick episodes off, each on the day the source says it was first seen.
+
+    A source that dates the season as a whole has every episode take that date.
+    """
+    if not item.episode_days:
+        return tick_episodes(user, episodes, **viewing_date(item.watched_date))
+    by_day = defaultdict(list)
+    for episode in episodes:
+        number = str(episode.episode_number - item.episode_offset)
+        by_day[day_of(item.episode_days.get(number))].append(episode)
+    ticked = []
+    for day, group in by_day.items():
+        ticked += tick_episodes(user, group, **viewing_date(day))
+    return ticked
+
+
+def _grade_episodes(user, item, season) -> str:
+    """Put the grades given to single episodes on their viewings, where they have none."""
+    graded = 0
+    for number, rating in (item.episode_ratings or {}).items():
+        episode = season.episodes.filter(episode_number=int(number) + item.episode_offset).first()
+        if episode is None:
+            continue
+        if TvWatch.objects.filter(user=user, episode=episode, rating__isnull=False).exists():
+            continue
+        set_watched(
+            user,
+            episode,
+            **viewing_date(day_of(item.episode_days.get(number))),
+            rating=rating,
+            fill_only=True,
+        )
+        graded += 1
+    if not graded:
+        return ""
+    return ngettext(
+        "Added %(count)s episode rating.", "Added %(count)s episode ratings.", graded
+    ) % {"count": graded}
+
+
+def _left_out(item) -> str:
+    """Say which of a grade and a review an unfinished series or season did not take."""
+    if item.rating is not None and item.review:
+        return _("Not finished, so its rating and review were left out.")
+    if item.rating is not None:
+        return _("Not finished, so its rating was left out.")
+    if item.review:
+        return _("Not finished, so its review was left out.")
+    return ""
+
+
+def _last_seen(user, subject) -> dict:
+    last = last_episode_seen(user, subject)
+    return {"watched_date": last, "watched_precision": Precision.DAY if last else Precision.UNKNOWN}
+
+
+def _reported(done, said) -> str:
+    """Join what was written to what was not, marking a row that wrote nothing."""
+    text = joined(*done, said)
+    return text if any(done) else Unwritten(text)
 
 
 def _finished(user, season) -> bool:

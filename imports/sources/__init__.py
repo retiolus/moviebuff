@@ -70,10 +70,53 @@ class Entry:
     # three episodes are the first three of the season, and a member who watched
     # the last three would have three they never saw ticked off instead.
     episode_numbers: tuple[int, ...] = ()
+    # Every viewing of a film, for a source that logs each one rather than the
+    # title: the source's own reference for the viewing, and the day of it. What
+    # lets a film seen three times be three viewings here, and reading the export
+    # again land on the same three. Empty for a source that only says "seen".
+    viewings: tuple[tuple[str, datetime.date | None], ...] = ()
+    # The day each of ``episode_numbers`` was first seen, for a source that dates
+    # episodes one by one. Without it every episode of the season takes
+    # ``watched_date``, and a series watched over three years lands on one day.
+    episode_days: tuple[tuple[int, datetime.date | None], ...] = ()
+    # Grades given to single episodes of the season, out of five.
+    episode_ratings: tuple[tuple[int, float], ...] = ()
+    spoiler: bool = False
+    # The member's own lists the title is on: the list's reference among the
+    # source's :class:`ListDraft`, the title's place on it, and its note there.
+    lists: tuple[tuple[str, int, str], ...] = ()
 
     @property
     def is_movie(self) -> bool:
         return self.kind == MOVIE
+
+
+@dataclass(frozen=True)
+class ListDraft:
+    """One of the member's own lists, as the source names it, without its titles.
+
+    The titles are on the entries, which find their way into this catalogue one
+    by one; the list itself is only made once they have. ``skipped`` counts what
+    the list held that a list here cannot: a season, an episode, a person.
+    """
+
+    ref: str
+    title: str
+    description: str = ""
+    visibility: str = ""
+    skipped: int = 0
+
+
+@dataclass(frozen=True)
+class Extras:
+    """What a file says beside its titles: the member's own lists, and whether it is whole.
+
+    ``partial`` is the source's own word that it could not write everything out,
+    which only it can know and which the member should hear before trusting it.
+    """
+
+    lists: list[ListDraft] = field(default_factory=list)
+    partial: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,10 +132,16 @@ class Source:
     # handed — only a way to save the member from choosing an obvious wrong file.
     accepts: str
     read: object
+    # Reads what the same file says beside its titles, for a source that says more.
+    read_extras: object = None
 
     def entries(self, fileobj) -> list[Entry] | None:
         """Return what the file holds, or ``None`` if it is not this source's."""
         return self.read(fileobj)
+
+    def extras(self, fileobj) -> Extras:
+        """Return the lists the file holds and whether it is whole, if the source says."""
+        return self.read_extras(fileobj) if self.read_extras is not None else Extras()
 
 
 def _letterboxd() -> Source:
@@ -195,6 +244,8 @@ __all__ = [
     "WATCHING",
     "WATCHLIST",
     "Entry",
+    "Extras",
+    "ListDraft",
     "Source",
     "parse_date",
     "source",

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 13:24+0100\n"
+"POT-Creation-Date: 2026-11-14 15:04+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1967,6 +1967,10 @@ msgstr ""
 "Rien n'est revenu pour %(year)s ; voici le même titre, mais d'une autre "
 "année."
 
+#: imports/own_lists.py
+msgid "Imported list"
+msgstr "Liste importée"
+
 #: imports/services.py
 msgid "That is not a source this server can read."
 msgstr "Ce serveur ne sait pas lire cette source."
@@ -1988,6 +1992,10 @@ msgstr "Ce titre n'a pas pu être cherché : %(reason)s"
 #: imports/services.py
 msgid "Nothing here answers to this title."
 msgstr "Rien ici ne répond à ce titre."
+
+#: imports/services.py
+msgid "Kept for your lists."
+msgstr "Gardé pour vos listes."
 
 #: imports/services.py
 msgid "Already on your account."
@@ -2104,6 +2112,13 @@ msgstr "En cours"
 #: imports/templates/imports/components/item_row.html
 msgid "Dropped"
 msgstr "Abandonné"
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "%(counter)s viewing"
+msgid_plural "%(counter)s viewings"
+msgstr[0] "%(counter)s visionnage"
+msgstr[1] "%(counter)s visionnages"
 
 #: imports/templates/imports/components/item_row.html
 #, python-format
@@ -2242,6 +2257,14 @@ msgstr "Lu depuis votre export %(source)s."
 
 #: imports/templates/imports/review.html
 #, python-format
+msgid ""
+"%(source)s did not finish this export: part of your history may be missing."
+msgstr ""
+"%(source)s n'a pas terminé cet export : une partie de votre historique peut "
+"manquer."
+
+#: imports/templates/imports/review.html
+#, python-format
 msgid "Looking your titles up — %(done)s of %(total)s so far."
 msgstr "Recherche de vos titres — %(done)s sur %(total)s pour l'instant."
 
@@ -2281,6 +2304,17 @@ msgstr "%(kept)s y étaient déjà et ont été laissés tels quels."
 #, python-format
 msgid "%(failed)s could not be written."
 msgstr "%(failed)s n'ont pas pu être écrits."
+
+#: imports/templates/imports/review.html
+msgid "Your lists"
+msgstr "Vos listes"
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s season, episode or person left out"
+msgid_plural "%(counter)s seasons, episodes or people left out"
+msgstr[0] "%(counter)s saison, épisode ou personne laissé de côté"
+msgstr[1] "%(counter)s saisons, épisodes ou personnes laissés de côté"
 
 #: imports/templates/imports/review.html
 msgid "What could not be written"
@@ -2378,6 +2412,13 @@ msgid "Added to your watchlist."
 msgstr "Ajouté à votre liste à voir."
 
 #: imports/writing/films.py
+#, python-format
+msgid "Logged %(count)s viewing."
+msgid_plural "Logged %(count)s viewings."
+msgstr[0] "%(count)s visionnage consigné."
+msgstr[1] "%(count)s visionnages consignés."
+
+#: imports/writing/films.py
 msgid "Added the rating and the review you had not recorded."
 msgstr "La note et la critique qui manquaient ont été ajoutées."
 
@@ -2388,6 +2429,25 @@ msgstr "La critique qui manquait a été ajoutée."
 #: imports/writing/series.py
 msgid "Put on your shelf."
 msgstr "Rangé sur votre étagère."
+
+#: imports/writing/series.py
+#, python-format
+msgid "Added %(count)s episode rating."
+msgid_plural "Added %(count)s episode ratings."
+msgstr[0] "%(count)s note d'épisode ajoutée."
+msgstr[1] "%(count)s notes d'épisodes ajoutées."
+
+#: imports/writing/series.py
+msgid "Not finished, so its rating and review were left out."
+msgstr "Pas terminé : la note et la critique n'ont pas été reprises."
+
+#: imports/writing/series.py
+msgid "Not finished, so its rating was left out."
+msgstr "Pas terminé : la note n'a pas été reprise."
+
+#: imports/writing/series.py
+msgid "Not finished, so its review was left out."
+msgstr "Pas terminé : la critique n'a pas été reprise."
 
 #: imports/writing/series.py
 #, python-format

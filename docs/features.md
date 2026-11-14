@@ -94,6 +94,7 @@ See [federation.md](federation.md) for what travels between servers.
 ## Imports and Jellyfin
 
 - **Import your history** from Letterboxd, MyAnimeList or Jellyfin in Settings › Import, or pull it from your Jellyfin server.
+- A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
 - You review every title before anything is saved; doubtful matches arrive unticked.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten.
 - Imported viewings are not pushed into your followers' feeds.

@@ -54,6 +54,13 @@ class ImportJob(models.Model):
     scanned = models.PositiveIntegerField(default=0)
     total = models.PositiveIntegerField(default=0)
     stats = models.JSONField(default=dict, blank=True)
+    # The member's own lists the file held, as :class:`~imports.sources.ListDraft`
+    # fields, plus ``list`` once the list has been made here. Their titles are on
+    # the items; a list is only made when those have been written.
+    lists = models.JSONField(default=list, blank=True)
+    # The source said it could not write everything out, so part of the member's
+    # history may be missing from the file.
+    partial = models.BooleanField(default=False)
     # Why it stopped, in the member's language, ready to be shown.
     last_error = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -140,6 +147,17 @@ class ImportItem(models.Model):
     # reading of a list saying how far somebody got and the wrong one of a library
     # that knows exactly which files were played.
     episode_numbers = models.JSONField(default=list, blank=True)
+    # Every viewing of a film the source logged one by one, as ``[reference, day]``
+    # pairs, the day in ISO form or ``None``. See :attr:`imports.sources.Entry.viewings`.
+    viewings = models.JSONField(default=list, blank=True)
+    # The day each episode was first seen and the grades given to single episodes,
+    # both keyed by the source's episode number written as text, since that is what
+    # a JSON object's keys are.
+    episode_days = models.JSONField(default=dict, blank=True)
+    episode_ratings = models.JSONField(default=dict, blank=True)
+    spoiler = models.BooleanField(default=False)
+    # The member's own lists this title is on, as ``[list reference, place, note]``.
+    lists = models.JSONField(default=list, blank=True)
 
     # --- What this catalogue made of it --------------------------------------
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=UNMATCHED)

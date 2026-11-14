@@ -12,6 +12,9 @@
   {% blocktranslate with source=job.get_source_display %}Read from your {{ source }} export.{% endblocktranslate %}
   {% if job.filename %}<span class="d-block small">{{ job.filename }}</span>{% endif %}
 </p>
+{% if job.partial %}
+<div class="alert alert-warning" role="status">{% blocktranslate with source=job.get_source_display %}{{ source }} did not finish this export: part of your history may be missing.{% endblocktranslate %}</div>
+{% endif %}
 
 {% if job.state == 'scanning' %}
 {% comment %}Still looking things up. The page refreshes itself rather than
@@ -54,6 +57,17 @@ few seconds.{% endcomment %}
     {% blocktranslate with failed=counts.failed %}{{ failed }} could not be written.{% endblocktranslate %}
   {% endif %}
 </div>
+{% if made_lists %}
+<h2 class="h5 mt-4">{% translate "Your lists" %}</h2>
+<ul class="list-unstyled">
+  {% for made in made_lists %}
+  <li>
+    <a href="{{ made.list.get_absolute_url }}">{{ made.list.title }}</a>
+    {% if made.skipped %}<span class="small text-body-secondary"> · {% blocktranslate count counter=made.skipped %}{{ counter }} season, episode or person left out{% plural %}{{ counter }} seasons, episodes or people left out{% endblocktranslate %}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% if failed %}
 <h2 class="h5 mt-4">{% translate "What could not be written" %}</h2>
 <ul class="list-unstyled">

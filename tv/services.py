@@ -789,7 +789,7 @@ def _containers_of(subject):
     return []
 
 
-def _recount_around_what_was_typed(user, subject) -> None:
+def recount_around_what_was_typed(user, subject) -> None:
     """Recount for a write that only fills in, leaving every standing the member typed.
 
     A count is not them saying so: it has just been overtaken by these ticks, and two
@@ -1374,7 +1374,7 @@ def set_watched(
     # somewhere themselves is left there when this is only filling in.
     if not isinstance(subject, TvEpisode):
         if fill_only:
-            _recount_around_what_was_typed(user, subject)
+            recount_around_what_was_typed(user, subject)
         else:
             _take_back_giving_up(user, subject)
             recompute_progress(user, subject)
@@ -1458,7 +1458,7 @@ def restamp_the_sweep(
         .update(visibility=viewing.visibility)
     )
     if moved and fill_only:
-        _recount_around_what_was_typed(user, viewing.subject)
+        recount_around_what_was_typed(user, viewing.subject)
     elif moved:
         recompute_progress(user, viewing.subject)
 
@@ -1665,7 +1665,7 @@ def tick_episodes(user, episodes, watched_date=None, watched_precision=Precision
             visibility=held.visibility if held is not None else None,
             precision=watched_precision,
         )
-        _recount_around_what_was_typed(user, season)
+        recount_around_what_was_typed(user, season)
     return ticked
 
 
@@ -1790,11 +1790,16 @@ def _upsert_subject_watch(
         entry = TvWatch(user=user, visibility=default_for(user), **{field: subject})
     elif fill_only:
         # Only the gaps. A viewing the member already has keeps its date, and
-        # keeps whatever they graded or wrote about it.
+        # keeps whatever they graded or wrote about it. A review that fills one
+        # brings its spoiler warning with it: the warning is about those words.
         entry.rating = entry.rating if entry.rating is not None else rating
-        entry.review = entry.review or review or ""
+        if not entry.review and review:
+            entry.review = review
+            entry.spoiler = bool(spoiler)
+        entry.filling_in = True
         entry.save()
         return entry
+    entry.filling_in = fill_only
     was = (entry.watched_date, entry.watched_precision) if entry.pk else None
     entry.watched_date = watched_date
     entry.watched_precision = watched_precision
