@@ -38,12 +38,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
     </p>
   </div>
   {% if is_owner %}
-    <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
-      {% comment %}Here as well as in the account menu, which opens only with
-      script: this is the way in for a moderator browsing without it.{% endcomment %}
-      {% if MODERATION %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'moderation_home' %}"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>{% translate "Moderation" %}</a>{% endif %}
-    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
   {% else %}
     {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
     {% include 'fedi/components/account_controls.html' %}

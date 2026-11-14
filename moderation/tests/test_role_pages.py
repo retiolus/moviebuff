@@ -250,13 +250,14 @@ class RolePagesTests(TestCase):
 
 
 class WayInTests(TestCase):
-    def test_the_menu_and_the_profile_lead_staff_in(self):
+    def test_the_account_menu_alone_leads_staff_in(self):
         boss = a_role_manager()
         self.client.force_login(boss)
 
         page = self.client.get(reverse("actor", args=["boss"]))
 
-        self.assertContains(page, reverse("moderation_home"), count=2)
+        # A button beside Settings read as moderating the account on the page.
+        self.assertContains(page, reverse("moderation_home"), count=1)
 
     def test_a_member_is_shown_no_way_in(self):
         member = a_member("alice")

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 21:17+0100\n"
+"POT-Creation-Date: 2026-11-14 21:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2667,7 +2667,6 @@ msgstr ""
 #: moderation/templates/moderation/server.html
 #: moderation/templates/moderation/server_block.html
 #: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/users/user_profile.html
 msgid "Moderation"
 msgstr ""
 
