@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 15:04+0100\n"
+"POT-Creation-Date: 2026-11-14 19:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -194,6 +194,11 @@ msgid "A Jellyfin of your own, telling this account what you watch."
 msgstr ""
 
 #: connections/known_services.py
+msgid ""
+"The plugin is handed this when you type your code, so you never have to."
+msgstr ""
+
+#: connections/known_services.py
 msgid "What I watch to the end"
 msgstr ""
 
@@ -297,6 +302,74 @@ msgstr ""
 msgid "Something went wrong here while reading your library."
 msgstr ""
 
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Type this into your media server, under Settings and then MovieBuff:"
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "It stops working in fifteen minutes, and once it has been used."
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Forget this code"
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid ""
+"Install the MovieBuff plugin on your media server, then ask for a code and "
+"type it there. Nothing else to fill in, and you do not have to administer "
+"that server."
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Give me a code"
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Opening a title on your server"
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid ""
+"With this filled in, your own film and series pages offer a link that opens "
+"the title on your server. Nobody else sees it, and this server never asks "
+"yours whether it has anything — your browser does, when you click."
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+#: connections/templates/connections/components/connection.html
+#: lists/templates/lists/edit.html
+#: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/settings.html
+#: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/users/settings.html
+msgid "Save"
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+#, python-format
+msgid "Paired with %(name)s. Events for any other account there are refused."
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid ""
+"Nothing has arrived yet. The first event settles which account on your "
+"server this is paired with."
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+#, python-format
+msgid "Last heard from on %(when)s."
+msgstr ""
+
 #: connections/templates/connections/components/connection.html
 #: connections/templates/connections/to_sort.html
 msgid "Something this server could not read"
@@ -316,29 +389,6 @@ msgid "Sort them"
 msgstr ""
 
 #: connections/templates/connections/components/connection.html
-msgid "Type this into your media server, under Settings and then MovieBuff:"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "It stops working in fifteen minutes, and once it has been used."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Forget this code"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Install the MovieBuff plugin on your media server, then ask for a code and "
-"type it there. Nothing else to fill in, and you do not have to administer "
-"that server."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Give me a code"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
 msgid "The address your server posts to"
 msgstr ""
 
@@ -348,53 +398,8 @@ msgstr ""
 
 #: connections/templates/connections/components/connection.html
 msgid ""
-"The plugin is handed this when you type your code, so you never have to. "
 "Anyone holding it can write to your account — treat it like a password, and "
 "replace it below if it gets out."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Opening a title on your server"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"With this filled in, your own film and series pages offer a link that opens "
-"the title on your server. Nobody else sees it, and this server never asks "
-"yours whether it has anything — your browser does, when you click."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-#: lists/templates/lists/edit.html
-#: moderation/templates/moderation/about_form.html
-#: moderation/templates/moderation/account_block.html
-#: moderation/templates/moderation/announcement_form.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/role_form.html
-#: moderation/templates/moderation/rule_form.html
-#: moderation/templates/moderation/settings.html
-#: movies/templates/movies/components/log_form.html
-#: notifications/templates/notifications/settings_panel.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/users/settings.html
-msgid "Save"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid "Paired with %(name)s. Events for any other account there are refused."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Nothing has arrived yet. The first event settles which account on your "
-"server this is paired with."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid "Last heard from on %(when)s."
 msgstr ""
 
 #: connections/templates/connections/components/connection.html

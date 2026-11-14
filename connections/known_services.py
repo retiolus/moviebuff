@@ -63,10 +63,11 @@ class Switch:
 class Service:
     """One kind of media server, as the Connections panel needs it described.
 
-    ``setup_template`` is optional because not every kind has steps to give. A
-    server that needs a plugin installed by whoever administers it needs a
-    numbered list; one a member authorises by being sent to it and sent back
-    needs a button and no instructions at all.
+    ``card_template`` is what is particular to this kind of server on its card:
+    how it is set up and what it answers to. A server that runs a plugin of ours
+    is bound with a code; one a member authorises by being sent to it and sent
+    back needs a button instead. Everything every kind shares — the switches,
+    what is waiting, what arrived lately — is drawn around it.
     """
 
     key: str
@@ -75,7 +76,9 @@ class Service:
     name: str
     blurb: str = ""
     switches: tuple[Switch, ...] = ()
-    setup_template: str = ""
+    card_template: str = ""
+    # How the address a server posts to reaches it, said beside that address.
+    hook_help: str = ""
     # What a viewing it writes is filed under, one of :data:`moviebuff.viewings.SOURCE_CHOICES`.
     source: str = ""
 
@@ -85,7 +88,8 @@ JELLYFIN_SERVICE = Service(
     name="Jellyfin",
     source=SOURCE_JELLYFIN,
     blurb=_("A Jellyfin of your own, telling this account what you watch."),
-    setup_template="connections/components/setup/jellyfin.html",
+    card_template="connections/components/cards/jellyfin.html",
+    hook_help=_("The plugin is handed this when you type your code, so you never have to."),
     # Each help text earns its line or is not there. What a switch does is in its
     # label; what is written beside it is only what a member would otherwise get
     # wrong — when a play counts, that two scales are involved, and that one of

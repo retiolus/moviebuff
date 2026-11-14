@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 15:04+0100\n"
+"POT-Creation-Date: 2026-11-14 19:56+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -209,6 +209,13 @@ msgid "A Jellyfin of your own, telling this account what you watch."
 msgstr "Un Jellyfin à vous, qui dit à ce compte ce que vous regardez."
 
 #: connections/known_services.py
+msgid ""
+"The plugin is handed this when you type your code, so you never have to."
+msgstr ""
+"Le plugin la reçoit quand vous tapez votre code, vous n'avez donc jamais à "
+"le faire."
+
+#: connections/known_services.py
 msgid "What I watch to the end"
 msgstr "Ce que je regarde jusqu'au bout"
 
@@ -320,6 +327,86 @@ msgid "Something went wrong here while reading your library."
 msgstr ""
 "Quelque chose s'est mal passé ici pendant la lecture de votre bibliothèque."
 
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Type this into your media server, under Settings and then MovieBuff:"
+msgstr ""
+"Tapez ceci dans votre serveur multimédia, sous Réglages puis MovieBuff :"
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "It stops working in fifteen minutes, and once it has been used."
+msgstr ""
+"Il cesse de fonctionner au bout de quinze minutes, et une fois utilisé."
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Forget this code"
+msgstr "Oublier ce code"
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid ""
+"Install the MovieBuff plugin on your media server, then ask for a code and "
+"type it there. Nothing else to fill in, and you do not have to administer "
+"that server."
+msgstr ""
+"Installez le plugin MovieBuff sur votre serveur multimédia, puis demandez un "
+"code et tapez-le là-bas. Rien d'autre à remplir, et vous n'avez pas besoin "
+"d'administrer ce serveur."
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Give me a code"
+msgstr "Donnez-moi un code"
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Opening a title on your server"
+msgstr "Ouvrir un titre sur votre serveur"
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid ""
+"With this filled in, your own film and series pages offer a link that opens "
+"the title on your server. Nobody else sees it, and this server never asks "
+"yours whether it has anything — your browser does, when you click."
+msgstr ""
+"Une fois remplie, vos pages de films et de séries proposent un lien qui "
+"ouvre le titre sur votre serveur. Personne d'autre ne le voit, et ce serveur "
+"ne demande jamais au vôtre ce qu'il contient — c'est votre navigateur qui le "
+"fait, au moment du clic."
+
+#: connections/templates/connections/components/cards/jellyfin.html
+#: connections/templates/connections/components/connection.html
+#: lists/templates/lists/edit.html
+#: moderation/templates/moderation/about_form.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/settings.html
+#: movies/templates/movies/components/log_form.html
+#: notifications/templates/notifications/settings_panel.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/users/settings.html
+msgid "Save"
+msgstr "Enregistrer"
+
+#: connections/templates/connections/components/cards/jellyfin.html
+#, python-format
+msgid "Paired with %(name)s. Events for any other account there are refused."
+msgstr ""
+"Appairé avec %(name)s. Les événements de tout autre compte sont refusés."
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid ""
+"Nothing has arrived yet. The first event settles which account on your "
+"server this is paired with."
+msgstr ""
+"Rien n'est encore arrivé. Le premier événement fixera le compte auquel ceci "
+"est appairé sur votre serveur."
+
+#: connections/templates/connections/components/cards/jellyfin.html
+#, python-format
+msgid "Last heard from on %(when)s."
+msgstr "Dernières nouvelles le %(when)s."
+
 #: connections/templates/connections/components/connection.html
 #: connections/templates/connections/to_sort.html
 msgid "Something this server could not read"
@@ -342,34 +429,6 @@ msgid "Sort them"
 msgstr "Les trier"
 
 #: connections/templates/connections/components/connection.html
-msgid "Type this into your media server, under Settings and then MovieBuff:"
-msgstr ""
-"Tapez ceci dans votre serveur multimédia, sous Réglages puis MovieBuff :"
-
-#: connections/templates/connections/components/connection.html
-msgid "It stops working in fifteen minutes, and once it has been used."
-msgstr ""
-"Il cesse de fonctionner au bout de quinze minutes, et une fois utilisé."
-
-#: connections/templates/connections/components/connection.html
-msgid "Forget this code"
-msgstr "Oublier ce code"
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Install the MovieBuff plugin on your media server, then ask for a code and "
-"type it there. Nothing else to fill in, and you do not have to administer "
-"that server."
-msgstr ""
-"Installez le plugin MovieBuff sur votre serveur multimédia, puis demandez un "
-"code et tapez-le là-bas. Rien d'autre à remplir, et vous n'avez pas besoin "
-"d'administrer ce serveur."
-
-#: connections/templates/connections/components/connection.html
-msgid "Give me a code"
-msgstr "Donnez-moi un code"
-
-#: connections/templates/connections/components/connection.html
 msgid "The address your server posts to"
 msgstr "L'adresse à laquelle votre serveur poste"
 
@@ -379,64 +438,11 @@ msgstr "Où arrivent les événements"
 
 #: connections/templates/connections/components/connection.html
 msgid ""
-"The plugin is handed this when you type your code, so you never have to. "
 "Anyone holding it can write to your account — treat it like a password, and "
 "replace it below if it gets out."
 msgstr ""
-"Le plugin la reçoit quand vous tapez votre code, vous n'avez donc jamais à "
-"le faire. Quiconque la détient peut écrire sur votre compte — traitez-la "
-"comme un mot de passe, et remplacez-la ci-dessous si elle vous échappe."
-
-#: connections/templates/connections/components/connection.html
-msgid "Opening a title on your server"
-msgstr "Ouvrir un titre sur votre serveur"
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"With this filled in, your own film and series pages offer a link that opens "
-"the title on your server. Nobody else sees it, and this server never asks "
-"yours whether it has anything — your browser does, when you click."
-msgstr ""
-"Une fois remplie, vos pages de films et de séries proposent un lien qui "
-"ouvre le titre sur votre serveur. Personne d'autre ne le voit, et ce serveur "
-"ne demande jamais au vôtre ce qu'il contient — c'est votre navigateur qui le "
-"fait, au moment du clic."
-
-#: connections/templates/connections/components/connection.html
-#: lists/templates/lists/edit.html
-#: moderation/templates/moderation/about_form.html
-#: moderation/templates/moderation/account_block.html
-#: moderation/templates/moderation/announcement_form.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/role_form.html
-#: moderation/templates/moderation/rule_form.html
-#: moderation/templates/moderation/settings.html
-#: movies/templates/movies/components/log_form.html
-#: notifications/templates/notifications/settings_panel.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/users/settings.html
-msgid "Save"
-msgstr "Enregistrer"
-
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid "Paired with %(name)s. Events for any other account there are refused."
-msgstr ""
-"Appairé avec %(name)s. Les événements de tout autre compte sont refusés."
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Nothing has arrived yet. The first event settles which account on your "
-"server this is paired with."
-msgstr ""
-"Rien n'est encore arrivé. Le premier événement fixera le compte auquel ceci "
-"est appairé sur votre serveur."
-
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid "Last heard from on %(when)s."
-msgstr "Dernières nouvelles le %(when)s."
+"Quiconque la détient peut écrire sur votre compte — traitez-la comme un mot "
+"de passe, et remplacez-la ci-dessous si elle vous échappe."
 
 #: connections/templates/connections/components/connection.html
 msgid "What it may write here"
