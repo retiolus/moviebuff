@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 19:56+0100\n"
+"POT-Creation-Date: 2026-11-14 21:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8054,6 +8054,11 @@ msgstr ""
 msgid ""
 "MovieBuff is free and open-source software. It is licensed under the GNU "
 "General Public License Version 3."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid ""
+"This product uses the TMDB API but is not endorsed or certified by TMDB."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/footer.html

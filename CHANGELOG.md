@@ -12,6 +12,7 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 - A film review can be marked as a spoiler, as a series review can: it is folded
   behind a warning for every other reader, here and on other servers.
+- Every page credits TMDB in its footer, as TMDB's terms of use require.
 
 ### Changed
 

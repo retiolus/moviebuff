@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 19:56+0100\n"
+"POT-Creation-Date: 2026-11-14 21:17+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8661,6 +8661,12 @@ msgid ""
 msgstr ""
 "MovieBuff est un logiciel libre et open source, distribué sous licence GNU "
 "General Public License version 3."
+
+#: moviebuff/templates/moviebuff/components/footer.html
+msgid ""
+"This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgstr ""
+"Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB."
 
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid "Source code"
