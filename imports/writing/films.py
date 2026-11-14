@@ -37,12 +37,14 @@ def write_movie(user, item, movie, source_key):
         return _write_viewings(user, item, movie, source_key)
     entry = logged_entry(movie, user)
     if entry is None:
+        review = (item.review or "")[:MOVIE_REVIEW_LIMIT]
         Watched.objects.create(
             user=user,
             movie=movie,
             **viewing_date(item.watched_date),
             rating=item.rating,
-            review=(item.review or "")[:MOVIE_REVIEW_LIMIT],
+            review=review,
+            spoiler=bool(item.spoiler and review),
             source=source_key,
             source_ref=item.source_ref,
             visibility=default_for(user),
@@ -152,10 +154,13 @@ def _fill_in(entry, item, source_key, *, limit):
         filled.append("rating")
     if not entry.review and item.review:
         entry.review = item.review[:limit]
+        # The warning is about those words, so it comes with them, and only then.
+        entry.spoiler = bool(item.spoiler)
         filled.append("review")
     if not filled:
         return ""
-    entry.save(update_fields=[*filled, *_claim(entry, item, source_key)])
+    saved = [*filled, "spoiler"] if "review" in filled else filled
+    entry.save(update_fields=[*saved, *_claim(entry, item, source_key)])
     if len(filled) == 2:
         return _("Added the rating and the review you had not recorded.")
     if "rating" in filled:

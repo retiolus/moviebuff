@@ -303,6 +303,48 @@ class MovieWriteTests(TestCase):
 
         self.assertEqual(Watched.objects.get(user=self.user).review, "Mine.")
 
+    def test_a_film_logged_by_an_import_keeps_its_spoiler_warning(self):
+        self.item(review="Tyler is him.", spoiler=True)
+
+        services.apply(self.job)
+
+        self.assertTrue(Watched.objects.get(user=self.user, movie=self.movie).spoiler)
+
+    def test_a_spoiler_warning_over_no_words_is_not_kept(self):
+        self.item(rating=4.0, spoiler=True)
+
+        services.apply(self.job)
+
+        self.assertFalse(Watched.objects.get(user=self.user, movie=self.movie).spoiler)
+
+    def test_a_review_filling_a_viewing_already_there_keeps_its_spoiler_warning(self):
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
+        )
+        self.item(review="Tyler is him.", spoiler=True)
+
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertEqual((entry.review, entry.spoiler), ("Tyler is him.", True))
+
+    def test_the_spoiler_box_the_member_set_on_their_own_review_stands(self):
+        for theirs in (True, False):
+            with self.subTest(member_ticked_it=theirs):
+                Watched.objects.all().delete()
+                Watched.objects.create(
+                    user=self.user,
+                    movie=self.movie,
+                    watched_date=timezone.now(),
+                    review="Mine.",
+                    spoiler=theirs,
+                )
+                self.item(review="Theirs.", spoiler=not theirs, source_ref=f"ref-{theirs}")
+
+                services.apply(self.job)
+
+                self.assertIs(Watched.objects.get(user=self.user).spoiler, theirs)
+
     def test_a_rating_the_member_never_gave_is_added_to_what_they_had(self):
         Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine."
