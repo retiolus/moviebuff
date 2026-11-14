@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 11:25+0100\n"
+"POT-Creation-Date: 2026-11-14 13:24+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,7 +38,8 @@ msgstr ""
 msgid "This server has no shelf for that kind of item."
 msgstr ""
 
-#: connections/entries.py connections/links.py imports/services.py
+#: connections/entries.py connections/links.py imports/writing/films.py
+#: imports/writing/series.py
 msgid "Logged as watched."
 msgstr ""
 
@@ -78,7 +79,7 @@ msgstr ""
 msgid "You had already graded that here, so your grade stands."
 msgstr ""
 
-#: connections/entries.py imports/services.py
+#: connections/entries.py imports/writing/films.py
 msgid "Added the rating you had not recorded."
 msgstr ""
 
@@ -1809,29 +1810,6 @@ msgstr ""
 msgid "Already on your account."
 msgstr ""
 
-#: imports/services.py
-msgid "Added to your watchlist."
-msgstr ""
-
-#: imports/services.py
-msgid "Added the rating and the review you had not recorded."
-msgstr ""
-
-#: imports/services.py
-msgid "Added the review you had not recorded."
-msgstr ""
-
-#: imports/services.py
-msgid "Put on your shelf."
-msgstr ""
-
-#: imports/services.py
-#, python-format
-msgid "Ticked off %(count)s episode."
-msgid_plural "Ticked off %(count)s episodes."
-msgstr[0] ""
-msgstr[1] ""
-
 #: imports/sources/__init__.py
 msgid "Letterboxd"
 msgstr ""
@@ -2177,6 +2155,29 @@ msgstr ""
 #: imports/views.py
 msgid "The import was discarded."
 msgstr ""
+
+#: imports/writing/films.py
+msgid "Added to your watchlist."
+msgstr ""
+
+#: imports/writing/films.py
+msgid "Added the rating and the review you had not recorded."
+msgstr ""
+
+#: imports/writing/films.py
+msgid "Added the review you had not recorded."
+msgstr ""
+
+#: imports/writing/series.py
+msgid "Put on your shelf."
+msgstr ""
+
+#: imports/writing/series.py
+#, python-format
+msgid "Ticked off %(count)s episode."
+msgid_plural "Ticked off %(count)s episodes."
+msgstr[0] ""
+msgstr[1] ""
 
 #: lists/forms.py
 msgid "Anyone, on your profile and wherever lists are shown."

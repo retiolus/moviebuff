@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 11:25+0100\n"
+"POT-Creation-Date: 2026-11-14 13:24+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -35,7 +35,8 @@ msgstr "Une saison seule ne dit pas à quelle série elle appartient."
 msgid "This server has no shelf for that kind of item."
 msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
 
-#: connections/entries.py connections/links.py imports/services.py
+#: connections/entries.py connections/links.py imports/writing/films.py
+#: imports/writing/series.py
 msgid "Logged as watched."
 msgstr "Consigné comme vu."
 
@@ -77,7 +78,7 @@ msgstr "Il n'y a rien de consigné ici sur quoi poser cette note."
 msgid "You had already graded that here, so your grade stands."
 msgstr "Vous aviez déjà noté cela ici : votre note reste."
 
-#: connections/entries.py imports/services.py
+#: connections/entries.py imports/writing/films.py
 msgid "Added the rating you had not recorded."
 msgstr "La note qui manquait a été ajoutée."
 
@@ -1992,29 +1993,6 @@ msgstr "Rien ici ne répond à ce titre."
 msgid "Already on your account."
 msgstr "Déjà sur votre compte."
 
-#: imports/services.py
-msgid "Added to your watchlist."
-msgstr "Ajouté à votre liste à voir."
-
-#: imports/services.py
-msgid "Added the rating and the review you had not recorded."
-msgstr "La note et la critique qui manquaient ont été ajoutées."
-
-#: imports/services.py
-msgid "Added the review you had not recorded."
-msgstr "La critique qui manquait a été ajoutée."
-
-#: imports/services.py
-msgid "Put on your shelf."
-msgstr "Rangé sur votre étagère."
-
-#: imports/services.py
-#, python-format
-msgid "Ticked off %(count)s episode."
-msgid_plural "Ticked off %(count)s episodes."
-msgstr[0] "%(count)s épisode coché."
-msgstr[1] "%(count)s épisodes cochés."
-
 #: imports/sources/__init__.py
 msgid "Letterboxd"
 msgstr "Letterboxd"
@@ -2394,6 +2372,29 @@ msgstr "Laissé de côté."
 #: imports/views.py
 msgid "The import was discarded."
 msgstr "L'import a été abandonné."
+
+#: imports/writing/films.py
+msgid "Added to your watchlist."
+msgstr "Ajouté à votre liste à voir."
+
+#: imports/writing/films.py
+msgid "Added the rating and the review you had not recorded."
+msgstr "La note et la critique qui manquaient ont été ajoutées."
+
+#: imports/writing/films.py
+msgid "Added the review you had not recorded."
+msgstr "La critique qui manquait a été ajoutée."
+
+#: imports/writing/series.py
+msgid "Put on your shelf."
+msgstr "Rangé sur votre étagère."
+
+#: imports/writing/series.py
+#, python-format
+msgid "Ticked off %(count)s episode."
+msgid_plural "Ticked off %(count)s episodes."
+msgstr[0] "%(count)s épisode coché."
+msgstr[1] "%(count)s épisodes cochés."
 
 #: lists/forms.py
 msgid "Anyone, on your profile and wherever lists are shown."
