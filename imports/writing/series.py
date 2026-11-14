@@ -54,7 +54,7 @@ def write_series(user, item, subject):
         # How far they got is real, and the list is the only place it is written
         # down. A series dropped at nineteen of twenty-six keeps those nineteen,
         # so the progress reads what happened rather than nothing at all.
-        seen = _watched_under(subject, item)
+        seen = _not_taken_back(user, _watched_under(subject, item))
         if seen:
             ticked = _tick(user, item, seen)
             if ticked:
@@ -69,7 +69,10 @@ def write_series(user, item, subject):
 
 def _write_watched(user, item, subject):
     """Write a row saying these were watched: a viewing, if it is about all of it."""
-    seen = _watched_under(subject, item)
+    named = _watched_under(subject, item)
+    seen = _not_taken_back(user, named)
+    if named and not seen:
+        return ""
     dated = viewing_date(item.watched_date)
     done = []
     if isinstance(subject, TvSeason):
@@ -181,9 +184,10 @@ def _tick(user, item, episodes):
 def _grade_episodes(user, item, season) -> str:
     """Put the grades given to single episodes on their viewings, where they have none."""
     graded = 0
+    taken_back = _taken_back(user, season.episodes.all())
     for number, rating in (item.episode_ratings or {}).items():
         episode = season.episodes.filter(episode_number=int(number) + item.episode_offset).first()
-        if episode is None:
+        if episode is None or episode.pk in taken_back:
             continue
         if TvWatch.objects.filter(user=user, episode=episode, rating__isnull=False).exists():
             continue
@@ -200,6 +204,27 @@ def _grade_episodes(user, item, season) -> str:
     return ngettext(
         "Added %(count)s episode rating.", "Added %(count)s episode ratings.", graded
     ) % {"count": graded}
+
+
+def _taken_back(user, episodes) -> set[int]:
+    """Return the ids of the episodes whose viewing the member took back and never logged again.
+
+    Looked for among taken-back viewings, as a film's are: a viewing they removed
+    stays removed, however many times a file says they watched it. An episode ticked
+    off by an import carries no reference of its own to look for, so the episode is.
+    """
+    removed = TvWatch.all_viewings.filter(
+        user=user, episode__in=episodes, removed_at__isnull=False
+    ).values_list("episode_id", flat=True)
+    live = TvWatch.objects.filter(user=user, episode__in=episodes).values_list(
+        "episode_id", flat=True
+    )
+    return set(removed) - set(live)
+
+
+def _not_taken_back(user, episodes) -> list:
+    taken_back = _taken_back(user, episodes)
+    return [episode for episode in episodes if episode.pk not in taken_back]
 
 
 def _left_out(item) -> str:

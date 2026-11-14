@@ -18,6 +18,11 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - An import never files a series you finished as dropped, and leaves out the
   grade of a series or season you have not finished, saying so on the result.
 
+### Fixed
+
+- An episode you took off watched stays off when an import that lists it runs
+  again.
+
 ## 0.1.2 — 2026-11-13
 
 ### Added

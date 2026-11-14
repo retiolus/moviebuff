@@ -20,7 +20,7 @@ from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
-from tv.services import set_progress
+from tv.services import set_progress, unmark_watched
 
 WATCHED_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
@@ -1223,6 +1223,34 @@ class EpisodeByEpisodeTests(TestCase):
 
         again.refresh_from_db()
         self.assertEqual(again.state, ImportItem.UNCHANGED)
+
+    def test_an_episode_the_member_took_back_stays_taken_back(self):
+        cases = [
+            # (episode days, episode grades, season grade)
+            ({"1": "2022-02-18", "2": "2022-02-25"}, {}, None),
+            ({"1": "2022-02-18", "2": "2022-02-25"}, {"2": 4.0}, None),
+            ({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"}, {}, 4.5),
+        ]
+        for days, grades, rating in cases:
+            with self.subTest(days=days, grades=grades, rating=rating):
+                TvWatch.all_viewings.filter(user=self.user).delete()
+                TvProgress.objects.filter(user=self.user).delete()
+                self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+                self.season_item(days, episode_ratings=grades, rating=rating)
+                services.apply(self.job)
+                second = self.season.episodes.get(episode_number=2)
+                # Past the hour in which taking it back would destroy it outright.
+                TvWatch.objects.filter(user=self.user, episode=second).update(
+                    created_at=timezone.now() - datetime.timedelta(days=2)
+                )
+                unmark_watched(self.user, second)
+
+                self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+                self.season_item(days, episode_ratings=grades, rating=rating)
+                services.apply(self.job)
+
+                self.assertTrue(TvWatch.all_viewings.filter(user=self.user, episode=second))
+                self.assertFalse(TvWatch.objects.filter(user=self.user, episode=second))
 
     def test_another_source_calling_a_finished_series_dropped_does_not_drop_it(self):
         self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
