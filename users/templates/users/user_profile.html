@@ -32,9 +32,10 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
     {% if profile_user.userprofile.display_name %}
     <p class="text-body-secondary small mb-1">@{{ profile_user.username }}</p>
     {% endif %}
-    <p class="d-flex flex-wrap gap-3 small mb-0">
-      <a href="{% url 'following' profile_user.username %}">{% blocktranslate count counter=follow_counts.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}</a>
-      <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %}</a>
+    <p class="profile-counts small mb-0">
+      <a href="{% url 'following' profile_user.username %}">{% blocktranslate count counter=follow_counts.following %}<strong>{{ counter }}</strong> following{% plural %}<strong>{{ counter }}</strong> following{% endblocktranslate %}</a>
+      <span aria-hidden="true">·</span>
+      <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}<strong>{{ counter }}</strong> follower{% plural %}<strong>{{ counter }}</strong> followers{% endblocktranslate %}</a>
     </p>
   </div>
   {% if is_owner %}

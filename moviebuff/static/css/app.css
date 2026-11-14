@@ -1387,6 +1387,18 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .app-avatar-blank-lg { font-size: 4rem; line-height: 1; }
 .app-avatar-blank-md { font-size: 3rem; line-height: 1; }
 
+/* How many an account follows and is followed by: the figure is what is read,
+   so it carries the weight, and the underline comes only under the pointer. */
+.profile-counts a {
+    color: var(--mb-ink-muted);
+    text-decoration: none;
+}
+
+.profile-counts a:hover,
+.profile-counts a:focus-visible { text-decoration: underline; }
+
+.profile-counts strong { color: var(--mb-ink-strong); }
+
 .app-narrow { max-width: 42rem; }
 
 .text-pre-line { white-space: pre-line; }

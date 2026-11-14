@@ -251,8 +251,8 @@ class ProfileFollowLinksTests(TestCase):
         resp = self.client.get(self.url)
         self.assertContains(resp, reverse("following", args=["bob"]))
         self.assertContains(resp, reverse("followers", args=["bob"]))
-        self.assertContains(resp, "1 following")
-        self.assertContains(resp, "1 follower")
+        self.assertContains(resp, "<strong>1</strong> following")
+        self.assertContains(resp, "<strong>1</strong> follower")
 
     def test_a_pending_request_is_counted_for_its_author_only(self):
         FediFollowing.objects.create(
@@ -260,9 +260,9 @@ class ProfileFollowLinksTests(TestCase):
             remote_actor_id="https://remote.example/users/carol",
             state=FediFollowing.PENDING,
         )
-        self.assertContains(self.client.get(self.url), "0 following")
+        self.assertContains(self.client.get(self.url), "<strong>0</strong> following")
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(self.url), "1 following")
+        self.assertContains(self.client.get(self.url), "<strong>1</strong> following")
 
     def test_the_account_menu_leads_to_the_list(self):
         self.client.force_login(self.user)

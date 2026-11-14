@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 22:40+0100\n"
+"POT-Creation-Date: 2026-11-14 23:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10862,7 +10862,6 @@ msgid "Nobody found for “%(query)s”"
 msgstr ""
 
 #: users/templates/users/profile_search_results.html
-#: users/templates/users/user_profile.html
 #, python-format
 msgid "%(counter)s follower"
 msgid_plural "%(counter)s followers"
@@ -10870,7 +10869,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: users/templates/users/profile_search_results.html
-#: users/templates/users/user_profile.html
 #, python-format
 msgid "%(counter)s following"
 msgid_plural "%(counter)s following"
@@ -11237,6 +11235,20 @@ msgid ""
 "shown once. To be sure it is you, give your password and a code from your "
 "app, or one of your backup codes."
 msgstr ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "<strong>%(counter)s</strong> following"
+msgid_plural "<strong>%(counter)s</strong> following"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "<strong>%(counter)s</strong> follower"
+msgid_plural "<strong>%(counter)s</strong> followers"
+msgstr[0] ""
+msgstr[1] ""
 
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."

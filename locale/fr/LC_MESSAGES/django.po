@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 22:40+0100\n"
+"POT-Creation-Date: 2026-11-14 23:15+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11675,7 +11675,6 @@ msgid "Nobody found for “%(query)s”"
 msgstr "Aucun compte trouvé pour « %(query)s »"
 
 #: users/templates/users/profile_search_results.html
-#: users/templates/users/user_profile.html
 #, python-format
 msgid "%(counter)s follower"
 msgid_plural "%(counter)s followers"
@@ -11683,7 +11682,6 @@ msgstr[0] "%(counter)s abonné"
 msgstr[1] "%(counter)s abonnés"
 
 #: users/templates/users/profile_search_results.html
-#: users/templates/users/user_profile.html
 #, python-format
 msgid "%(counter)s following"
 msgid_plural "%(counter)s following"
@@ -12136,6 +12134,20 @@ msgstr ""
 "nouveaux sont affichés une seule fois. Pour s’assurer que c’est bien vous, "
 "donnez votre mot de passe et un code de votre application, ou l’un de vos "
 "codes de secours."
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "<strong>%(counter)s</strong> following"
+msgid_plural "<strong>%(counter)s</strong> following"
+msgstr[0] "<strong>%(counter)s</strong> abonnement"
+msgstr[1] "<strong>%(counter)s</strong> abonnements"
+
+#: users/templates/users/user_profile.html
+#, python-format
+msgid "<strong>%(counter)s</strong> follower"
+msgid_plural "<strong>%(counter)s</strong> followers"
+msgstr[0] "<strong>%(counter)s</strong> abonné"
+msgstr[1] "<strong>%(counter)s</strong> abonnés"
 
 #: users/templates/users/user_profile.html
 msgid "Nothing logged yet."
