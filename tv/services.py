@@ -992,29 +992,12 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     watched_date = timezone.now()
     if isinstance(subject, TvEpisode):
         # One at a time is a run, and a run raises one note between them all —
-        # see :class:`~tv.models.TvWatchSession`. The standing is counted before
-        # the run is settled, because the note the run raises reads it.
-        #
-        # All of it in one transaction, because the hold
-        # :func:`open_watch_session` takes on the run lasts as long as the
-        # transaction that took it and no longer. Ending it before the tick is
-        # written and the run settled would let a second tick in at exactly the
-        # moment the count is being read, which is the count the note publishes.
+        # see :class:`~tv.models.TvWatchSession`.
         with transaction.atomic():
-            session = open_watch_session(user, subject, watched_date)
-            entry = TvWatch.objects.create(
-                user=user,
-                episode=subject,
-                watched_date=watched_date,
-                session=session,
-                source=source,
-                source_ref=source_ref,
-                visibility=session.visibility,
+            entry = _tick_in_a_run(
+                user, subject, watched_date, source=source, source_ref=source_ref
             )
-            _take_back_giving_up(user, subject)
-            recompute_progress(user, subject)
-            carry_completion_up(user, subject)
-            settle_watch_session(session, watched_date)
+            settle_watch_session(entry.session, watched_date)
         return entry
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
     entry = TvWatch.objects.create(
@@ -1034,6 +1017,53 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     return entry
 
 
+def catch_up(user, episodes, *, watched_date, visibility=None):
+    """Tick off what aired since a show or a season was marked watched, as one evening.
+
+    Each episode joins a run the way a tick on the season page does, so the
+    evening raises one note naming them, not one each; the runs are settled once
+    the last of their episodes is in, rather than rewritten tick by tick.
+    """
+    current = None
+    with transaction.atomic():
+        for episode in sorted(episodes, key=lambda e: (e.season.season_number, e.episode_number)):
+            if TvWatch.objects.filter(user=user, episode=episode).exists():
+                continue
+            entry = _tick_in_a_run(user, episode, watched_date, visibility=visibility)
+            if current is not None and entry.session_id != current.pk:
+                settle_watch_session(current, watched_date)
+            current = entry.session
+        if current is not None:
+            settle_watch_session(current, watched_date)
+
+
+def _tick_in_a_run(
+    user, episode, when, *, visibility=None, source=SOURCE_MANUAL, source_ref=""
+) -> TvWatch:
+    """Log one episode inside the run it belongs to, leaving the run to be settled.
+
+    The standing is counted here, before the run is settled, because the note the
+    run raises reads it. The caller holds the transaction: the hold
+    :func:`open_watch_session` takes on the run lasts as long as it and no longer,
+    and ending it before the run is settled would let a second tick in at exactly
+    the moment the count is being read.
+    """
+    session = open_watch_session(user, episode, when, visibility=visibility)
+    entry = TvWatch.objects.create(
+        user=user,
+        episode=episode,
+        watched_date=when,
+        session=session,
+        source=source,
+        source_ref=source_ref,
+        visibility=session.visibility,
+    )
+    _take_back_giving_up(user, episode)
+    recompute_progress(user, episode)
+    carry_completion_up(user, episode)
+    return entry
+
+
 # --- A run of episodes ticked off in one sitting ----------------------------
 
 # How long a run stays open, measured from its last tick rather than its first,
@@ -1042,7 +1072,7 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
 BINGE_WINDOW = datetime.timedelta(hours=3)
 
 
-def open_watch_session(user, episode, when):
+def open_watch_session(user, episode, when, *, visibility=None):
     """Return the run this tick belongs to, opening one if the last has closed.
 
     Scoped to the series: two series watched the same evening are two runs, and
@@ -1050,8 +1080,9 @@ def open_watch_session(user, episode, when):
 
     Four things end a run. The window shutting is one; a tick landing in another
     season is another, which makes it the start of something rather than more of
-    the same — see :func:`_left_the_season_behind`; the member's default
-    visibility having moved, since a run is one note and a note has one audience;
+    the same — see :func:`_left_the_season_behind`; the audience having moved —
+    ``visibility``, or the member's default — since a run is one note and a note
+    has one audience;
     and its note having been taken down, since a run its author took down has
     nothing more to say — see :func:`taken_down`.
 
@@ -1064,13 +1095,14 @@ def open_watch_session(user, episode, when):
     rather than publishing a second post about the same sitting.
     """
     series = episode.season.show
+    audience = visibility or default_for(user)
     with transaction.atomic():
         session = _open_run(user, series)
         if session is not None:
             if (
                 session.last_tick_at >= when - BINGE_WINDOW
                 and not _left_the_season_behind(session, episode)
-                and session.visibility == default_for(user)
+                and session.visibility == audience
                 and not taken_down(session)
             ):
                 return session
@@ -1090,7 +1122,7 @@ def open_watch_session(user, episode, when):
                     series=series,
                     episode=episode,
                     last_tick_at=when,
-                    visibility=default_for(user),
+                    visibility=audience,
                 )
         except IntegrityError:
             # Somebody opened the evening between the read above and this insert.

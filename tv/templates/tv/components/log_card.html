@@ -162,9 +162,10 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
         {# A finished show that has aired more since: nudge, never a silent lie. #}
         <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
           <i class="bi bi-stars flex-shrink-0" aria-hidden="true"></i>
-          <span class="me-auto">{% blocktranslate count counter=new_episodes %}{{ counter }} new episode since you marked this watched{% plural %}{{ counter }} new episodes since you marked this watched{% endblocktranslate %}</span>
-          <a class="fw-semibold text-nowrap" href="{% url 'tv_mark_watched' level subject_id %}"
-             data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">{% translate "Catch up" %}</a>
+          <span class="me-auto">{% blocktranslate count counter=new_episodes %}{{ counter }} new episode{% plural %}{{ counter }} new episodes{% endblocktranslate %}</span>
+          {% url 'tv_catch_up' level subject_id as catch_up_url %}
+          <a class="btn btn-sm btn-info fw-semibold text-nowrap" href="{{ catch_up_url }}"
+             hx-get="{{ catch_up_url }}" hx-target="#tv-catch-up-dialog-body" hx-swap="innerHTML">{% translate "Catch up" %}</a>
         </div>
       {% endif %}
 

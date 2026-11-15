@@ -76,6 +76,11 @@ urlpatterns = [
         name="tv_mark_watched",
     ),
     path(
+        "catch-up/<str:level>/<int:subject_id>/",
+        views.tv_catch_up,
+        name="tv_catch_up",
+    ),
+    path(
         "watched/<str:level>/<int:subject_id>/remove/",
         views.tv_unmark_watched,
         name="tv_unmark_watched",

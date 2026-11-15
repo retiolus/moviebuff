@@ -4,7 +4,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.reviews import spoiler_form_field, spoils
-from moviebuff.viewing_dates import ViewingDateForm
+from moviebuff.viewing_dates import Precision, ViewingDateForm
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 
 from .models import TvProgress, TvWatch
@@ -88,6 +88,26 @@ class TvMarkWatchedForm(ViewingDateForm):
     )
     spoiler = spoiler_form_field()
     visibility = visibility_form_field()
+
+
+class TvCatchUpForm(ViewingDateForm):
+    """The day and audience of an evening spent on what aired since a viewing.
+
+    A day and nothing vaguer: the episodes join a run, and a run is one evening.
+    The boxes naming the episodes are read straight off the POST, as the picker's are.
+    """
+
+    visibility = visibility_form_field()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["watched_date"].help_text = ""
+
+    def clean(self):
+        cleaned = super().clean()
+        if "watched_date" not in self.errors and cleaned["watched_precision"] != Precision.DAY:
+            self.add_error("watched_date", _("Give the day you watched them."))
+        return cleaned
 
 
 class TvProgressForm(forms.Form):

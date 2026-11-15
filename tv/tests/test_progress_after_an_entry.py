@@ -55,7 +55,7 @@ class ProgressAfterAViewingTests(TestCase):
 
         self.assertIn("state-watched", body)
         self.assertNotIn("0 of 4 episodes", body)
-        self.assertNotIn("new episodes since you marked", body)
+        self.assertNotIn("new episode", body)
 
     def test_a_season_that_aired_after_the_viewing_is_still_a_reason_to_catch_up(self):
         self.mark()
@@ -107,7 +107,7 @@ class ProgressAfterAViewingTests(TestCase):
         self.assertEqual(new_episodes_for(self.user, self.season), 1)
         response = self.client.get(self.season.get_absolute_url())
         self.assertContains(response, "2 of 3 episodes")
-        self.assertContains(response, "1 new episode since")
+        self.assertContains(response, "1 new episode<")
 
     def test_a_show_nobody_marked_still_counts_only_what_was_ticked(self):
         episode = TvEpisode.objects.create(season=self.season, episode_number=1)
@@ -195,7 +195,7 @@ class AViewingThatCameWithAPickerTests(TestCase):
 
         self.assertIn("3 of 6 episodes", body)
         self.assertNotIn("6 of 6 episodes", body)
-        self.assertNotIn("new episodes since you marked", body)
+        self.assertNotIn("new episode", body)
 
     def test_the_last_boxes_ticked_finish_it_after_all(self):
         self.mark_the_boxes_ticked(self.seen.episodes.all())

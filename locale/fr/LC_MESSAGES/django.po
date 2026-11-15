@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 22:48+0100\n"
+"POT-Creation-Date: 2026-11-15 23:05+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -468,6 +468,7 @@ msgstr "Ouvrir un titre sur votre serveur"
 #: moderation/templates/moderation/settings.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
+#: tv/templates/tv/components/catch_up_form.html
 #: tv/templates/tv/components/log_form.html
 #: tv/templates/tv/components/mark_watched_form.html
 #: users/templates/users/settings.html
@@ -2690,6 +2691,7 @@ msgstr "Ajouter"
 #: moderation/templates/moderation/server_unblock.html
 #: moviebuff/templates/moviebuff/partials/activity_compose.html
 #: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/catch_up_form.html
 #: tv/templates/tv/components/log_form.html
 #: tv/templates/tv/components/mark_watched_form.html
 #: users/templates/registration/password_change_form.html
@@ -8647,6 +8649,7 @@ msgstr "Aller au contenu"
 
 #: moviebuff/templates/moviebuff/base.html
 #: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/catch_up_dialog.html
 #: tv/templates/tv/components/episode_dialog.html
 #: tv/templates/tv/components/mark_watched_dialog.html
 msgid "Close"
@@ -10790,6 +10793,26 @@ msgstr[1] "Tout afficher (%(counter)s)"
 msgid "That person could not be found."
 msgstr "Cette personne est introuvable."
 
+#: tv/forms.py
+msgid "Give the day you watched them."
+msgstr "Indiquez le jour où vous les avez vus."
+
+#: tv/templates/tv/catch_up.html
+#, python-format
+msgid "Catch up on %(label)s"
+msgstr "Rattraper %(label)s"
+
+#: tv/templates/tv/catch_up.html
+#: tv/templates/tv/components/catch_up_dialog.html
+#: tv/templates/tv/components/log_card.html
+msgid "Catch up"
+msgstr "Rattraper"
+
+#: tv/templates/tv/components/catch_up_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+msgid "Which episodes have you watched?"
+msgstr "Quels épisodes avez-vous vus ?"
+
 #: tv/templates/tv/components/episode_dialog.html
 msgid "Log this episode"
 msgstr "Enregistrer cet épisode"
@@ -10866,15 +10889,10 @@ msgstr "Épisodes vus"
 
 #: tv/templates/tv/components/log_card.html
 #, python-format
-msgid "%(counter)s new episode since you marked this watched"
-msgid_plural "%(counter)s new episodes since you marked this watched"
-msgstr[0] "%(counter)s nouvel épisode depuis que vous l’avez marquée comme vue"
-msgstr[1] ""
-"%(counter)s nouveaux épisodes depuis que vous l’avez marquée comme vue"
-
-#: tv/templates/tv/components/log_card.html
-msgid "Catch up"
-msgstr "Rattraper"
+msgid "%(counter)s new episode"
+msgid_plural "%(counter)s new episodes"
+msgstr[0] "%(counter)s nouvel épisode"
+msgstr[1] "%(counter)s nouveaux épisodes"
 
 #: tv/templates/tv/components/log_card.html
 msgid "This is not out yet, so there is nothing to mark watched."
@@ -10900,10 +10918,6 @@ msgstr "Marquer comme vu"
 #: tv/templates/tv/components/mark_watched_form.html
 msgid "Which seasons have you watched?"
 msgstr "Quelles saisons avez-vous vues ?"
-
-#: tv/templates/tv/components/mark_watched_form.html
-msgid "Which episodes have you watched?"
-msgstr "Quels épisodes avez-vous vus ?"
 
 #: tv/templates/tv/components/season_row.html
 #, python-format
@@ -11048,6 +11062,10 @@ msgstr "Votre visionnage a été enregistré."
 msgid "Your viewing could not be saved, please check the form."
 msgstr ""
 "Votre visionnage n'a pas pu être enregistré, veuillez vérifier le formulaire."
+
+#: tv/views.py
+msgid "Tick the episodes you watched."
+msgstr "Cochez les épisodes que vous avez vus."
 
 #: tv/views.py
 msgid "Taken off."

@@ -45,11 +45,12 @@ from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
 
-from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
+from .forms import TvCatchUpForm, TvMarkWatchedForm, TvProgressForm, TvWatchForm
 from .models import PROVIDER_TMDB, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from .selectors import (
     claims_whole,
     episode_logs,
+    episodes_to_catch_up,
     in_watchlist,
     logged_watch,
     member_rating,
@@ -73,6 +74,7 @@ from .services import (
     asks_before_retracting,
     carry_completion_up,
     carry_the_sweep,
+    catch_up,
     clear_progress,
     clear_watchlist,
     ensure_season,
@@ -630,6 +632,84 @@ def tv_mark_watched(request, level, subject_id):
             "in_dialog": in_dialog,
         },
     )
+
+
+@login_required
+def tv_catch_up(request, level, subject_id):
+    """Tick off what aired since a show or a season was marked watched.
+
+    Only those episodes, each ticked and free to untick: somebody who saw the
+    first of three new ones had not caught up on the season. The page's dialog
+    loads this through HTMX; on its own it is the page a plain browser gets.
+    """
+    subject = _get_container(level, subject_id)
+    if request.method == "GET" and may_reach_out(request):
+        _read_unopened_seasons(subject)
+    episodes = episodes_to_catch_up(request.user, subject)
+    in_dialog = bool(request.headers.get("HX-Request"))
+    auto_id = "catch_up_%s" if in_dialog else "id_%s"
+    if request.method == "POST":
+        form = TvCatchUpForm(request.POST, reader=request.user, auto_id=auto_id)
+        chosen = set(request.POST.getlist("episode"))
+        picked = [episode for episode in episodes if str(episode.pk) in chosen]
+        if form.is_valid() and not picked:
+            form.add_error(None, _("Tick the episodes you watched."))
+        if form.is_valid():
+            dated = (form.cleaned_data["watched_date"], form.cleaned_data["watched_precision"])
+            with written_as(*dated, announce=form.cleaned_data.get("announce", False)):
+                catch_up(
+                    request.user,
+                    picked,
+                    watched_date=form.cleaned_data["watched_date"],
+                    visibility=form.cleaned_data["visibility"],
+                )
+            messages.success(request, _("Your viewing has been saved."))
+            return redirect(_subject_url(subject))
+    else:
+        chosen = {str(episode.pk) for episode in episodes}
+        form = TvCatchUpForm(
+            initial={
+                "visibility": default_for(request.user),
+                "watched_date": timezone.now(),
+                "watched_precision": Precision.DAY,
+            },
+            reader=request.user,
+            auto_id=auto_id,
+        )
+    rows = [
+        {
+            "value": episode.pk,
+            "code": episode_code(episode.season.season_number, episode.episode_number),
+            "name": episode.display_name,
+            "checked": str(episode.pk) in chosen,
+        }
+        for episode in episodes
+    ]
+    context = {
+        "form": form,
+        "level": level,
+        "subject_id": subject_id,
+        "subject_label": _subject_label(subject),
+        "trail": _subject_trail(subject),
+        "rows": rows,
+        "back_url": _subject_url(subject),
+        "in_dialog": in_dialog,
+    }
+    template = "tv/components/catch_up_form.html" if in_dialog else "tv/catch_up.html"
+    return render(request, template, context)
+
+
+def _read_unopened_seasons(subject):
+    """Read the episodes of a season that has aired but was never opened.
+
+    The count the banner gives includes them, from the season's declared size;
+    the dialog lists rows, and would otherwise come up short of its own banner.
+    """
+    seasons = [subject] if isinstance(subject, TvSeason) else subject.seasons.all()
+    today = timezone.localdate()
+    for season in seasons:
+        if season.air_date and season.air_date <= today and not season.episodes.exists():
+            ensure_season(season.show, season.season_number)
 
 
 @login_required

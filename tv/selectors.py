@@ -958,6 +958,28 @@ def new_episodes_for(user, subject):
     return max(0, _out_total(seasons) - _progress_under(user, subject))
 
 
+def episodes_to_catch_up(user, subject):
+    """List what came out since the member marked ``subject`` watched and is not logged.
+
+    The rows behind :func:`new_episodes_for`'s count, which the catch-up dialog
+    offers one by one: somebody may have seen the first of three, not all three.
+    """
+    seasons = _seasons_under(user, subject)
+    claimed_on = _claimed_whole_on(user, subject) if seasons is not None else None
+    if claimed_on is None:
+        return []
+    return list(
+        TvEpisode.objects.filter(
+            season__in=seasons,
+            air_date__gt=timezone.localtime(claimed_on).date(),
+            air_date__lte=timezone.localdate(),
+        )
+        .exclude(watches__user=user)
+        .select_related("season__show")
+        .order_by("season__season_number", "episode_number")
+    )
+
+
 def _out_total(seasons):
     """Count the episodes of ``seasons`` that are out today.
 
