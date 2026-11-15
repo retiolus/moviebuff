@@ -1,0 +1,4 @@
+{% comment %}
+The newest line a page left in the background rings for. Empty until the first
+answer fills it, and never shown: `live.js` reads it.
+{% endcomment %}<span id="notif-ring" hidden data-ring="{{ ring|default:'' }}"{% if oob %} hx-swap-oob="true"{% endif %}></span>

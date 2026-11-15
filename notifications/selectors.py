@@ -34,8 +34,10 @@ from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
 from moviebuff.visibility import readable
 from movies.models import Movie
+from users.models import NotificationSound
 
 from .models import Notification
+from .push import kinds_worth_interrupting, sound_url
 from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
 
 # How many people a line names before it starts counting the rest. Three is
@@ -179,6 +181,23 @@ def unread_count(user) -> int:
     if marker is not None:
         rows = rows.filter(created_at__gt=marker)
     return rows.order_by().values("group_key").distinct().count()
+
+
+def newest_worth_a_sound(user) -> int:
+    """Return the newest line a page left in the background should ring for, or 0.
+
+    Read lines are left out, so one read on another device never rings. Zero
+    when there is nothing to ring for, or the member hears nothing at all,
+    which also spares the query.
+    """
+    profile = getattr(user, "userprofile", None)
+    kinds = kinds_worth_interrupting(profile) if profile and profile.plays_sound else []
+    if not kinds:
+        return 0
+    rows = heard_by(user).filter(kind__in=kinds)
+    if profile.notifications_seen_at is not None:
+        rows = rows.filter(created_at__gt=profile.notifications_seen_at)
+    return rows.aggregate(newest=Max("pk"))["newest"] or 0
 
 
 def faces_for(user, keys, limit: int = FACES) -> dict:
@@ -464,4 +483,14 @@ def push_panel(user) -> dict:
             for entry in PUSH_SWITCHES
         ],
         "push_devices": list(PushDevice.objects.filter(user=user)),
+        "plays_sound": bool(getattr(profile, "plays_sound", True)),
+        "sounds": [
+            {
+                "value": value,
+                "label": label,
+                "src": sound_url(value),
+                "on": value == getattr(profile, "notification_sound", NotificationSound.DING),
+            }
+            for value, label in NotificationSound.choices
+        ],
     }

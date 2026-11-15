@@ -39,6 +39,15 @@ class Appearance(models.TextChoices):
     DARK = "dark", _("Dark")
 
 
+class NotificationSound(models.TextChoices):
+    """What a page left open in a background tab plays when a notification arrives."""
+
+    DING = "ding", _("Ding")
+    POP = "pop", _("Pop")
+    MARIMBA = "marimba", _("Marimba")
+    REEL = "reel", _("Reel")
+
+
 # How much an applicant may say about why they want to join: a few lines for a
 # moderator to read, not a letter.
 SIGN_UP_NOTE_MAX = 500
@@ -354,6 +363,12 @@ class UserProfile(models.Model):
     push_on_accept = models.BooleanField(default=False)
     push_on_moderation = models.BooleanField(default=True)
     push_on_unplaced = models.BooleanField(default=True)
+    # Rung by a page left open in a background tab, for the kinds switched on
+    # above: a tab in view needs no sound, and a closed one gets the push.
+    plays_sound = models.BooleanField(default=True)
+    notification_sound = models.CharField(
+        max_length=10, choices=NotificationSound.choices, default=NotificationSound.DING
+    )
 
     def __str__(self):
         return f"Profile of {self.user}"

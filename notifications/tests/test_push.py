@@ -11,9 +11,9 @@ from django.urls import reverse
 from connectors.webpush import Sent
 from notifications.checks import push_contact_is_accepted
 from notifications.models import Notification, PushDevice
-from notifications.push import payload_for
+from notifications.push import payload_for, wanted
 from notifications.services import follow_requested, reacted, remote_brief
-from notifications.tasks import deliver_push, wake_devices, wanted
+from notifications.tasks import deliver_push, wake_devices
 
 from .harness import a_member, a_peer, a_post
 

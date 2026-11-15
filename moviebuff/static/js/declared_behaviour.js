@@ -9,6 +9,8 @@
  *   data-poll="idle"        the same, and none while the reader has something
  *                           focused, ticked or unfolded inside it, which the
  *                           redraw would throw away.
+ *   data-poll="hidden"      the other way round: no request while the tab is
+ *                           being looked at.
  *   data-reset-on-success   on an HTMX form: emptied once the server took it,
  *                           and the switch named by data-reset-toggle turned off.
  *   data-modal-body         on the body of a modal HTMX fills: the modal opens
@@ -43,8 +45,9 @@
         if (!when) {
             return;
         }
-        if (document.visibilityState !== 'visible'
-                || (when === 'idle' && element.querySelector(BUSY))) {
+        var inView = document.visibilityState === 'visible';
+        if (when === 'hidden' ? inView
+                : !inView || (when === 'idle' && element.querySelector(BUSY))) {
             event.preventDefault();
         }
     });

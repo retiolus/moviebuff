@@ -6,10 +6,10 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from notifications.models import Notification, PushDevice
-from notifications.push import payload_for
+from notifications.push import payload_for, wanted
 from notifications.selectors import group_stream, lines_for, unread_count
 from notifications.services import tell_member
-from notifications.tasks import wake_devices, wanted
+from notifications.tasks import wake_devices
 
 from .harness import a_member
 

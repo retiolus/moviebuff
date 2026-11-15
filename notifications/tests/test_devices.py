@@ -192,6 +192,47 @@ class PanelTests(TestCase):
         # switch can ever be turned back off again.
         self.assertFalse(profile.push_on_reply)
 
+    def test_the_sound_starts_on_with_the_ding(self):
+        response = self.panel()
+
+        self.assertContains(response, 'name="plays_sound" checked')
+        ding = 'value="ding" data-src="/static/notifications/sounds/ding.mp3"'
+        self.assertContains(response, ding)
+        self.assertContains(response, " selected>Ding</option>")
+        # Played by a script, so offered only once one is there to play it.
+        self.assertContains(response, 'data-sound-try="id_notification_sound" hidden')
+
+    def test_the_sound_is_read_from_what_the_form_says(self):
+        self.client.post(
+            reverse("settings"), {"tab": "notifications", "notification_sound": "reel"}
+        )
+        self.client.post(
+            reverse("settings"), {"tab": "notifications", "notification_sound": "/etc/passwd"}
+        )
+
+        profile = self.alice.userprofile
+        profile.refresh_from_db()
+        self.assertFalse(profile.plays_sound)
+        self.assertEqual(profile.notification_sound, "reel")
+
+    def test_every_page_carries_the_sound_chosen_and_none_once_it_is_off(self):
+        profile = self.alice.userprofile
+        profile.notification_sound = "marimba"
+        profile.save()
+
+        page = self.client.get(reverse("local_timeline"))
+
+        self.assertContains(page, 'id="notif-sound" preload="none"')
+        self.assertContains(page, "/static/notifications/sounds/marimba.mp3")
+        self.assertContains(page, "notifications/live.js")
+        # Asked from a tab in the background too, but only from there.
+        self.assertContains(page, f'hx-get="{reverse("notification_count")}?away=1"')
+        self.assertContains(page, 'hx-trigger="every 60s" data-poll="hidden"')
+
+        profile.plays_sound = False
+        profile.save()
+        self.assertNotContains(self.client.get(reverse("local_timeline")), 'id="notif-sound"')
+
     def test_a_device_is_listed_and_can_be_removed_from_here(self):
         PushDevice.objects.create(
             user=self.alice,
@@ -225,4 +266,7 @@ class PanelTests(TestCase):
     def test_a_guest_is_offered_no_script(self):
         self.client.logout()
 
-        self.assertNotContains(self.client.get(reverse("local_timeline")), "notifications/push.js")
+        page = self.client.get(reverse("local_timeline"))
+
+        self.assertNotContains(page, "notifications/push.js")
+        self.assertNotContains(page, "notifications/live.js")

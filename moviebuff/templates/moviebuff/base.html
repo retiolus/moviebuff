@@ -145,8 +145,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <script src="{% static 'js/declared_behaviour.js' %}" defer></script>
     {% block scripts %}{% endblock %}
     {% push_script %}
-    {% if user.is_authenticated %}<script src="{% static 'notifications/live.js' %}" defer
-            data-left-url="{% url 'notification_page_left' %}" data-csrf="{{ csrf_token }}"></script>{% endif %}
+    {% live_notifications %}
     {% pwa_prompts %}
 </body>
 </html>

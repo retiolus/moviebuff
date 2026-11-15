@@ -13,6 +13,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - A film review can be marked as a spoiler, as a series review can: it is folded
   behind a warning for every other reader, here and on other servers.
 - Every page credits TMDB in its footer, as TMDB's terms of use require.
+- A page of MovieBuff left open in a background tab plays a short sound when
+  a notification arrives, for the kinds you have chosen to be interrupted for.
+  Settings › Notifications turns it off, or picks one of four sounds and plays
+  it for you to hear.
 
 ### Changed
 

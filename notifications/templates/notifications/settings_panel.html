@@ -53,7 +53,7 @@ offered. The switches below are an ordinary form and work either way.
     <fieldset class="border-top pt-3">
         <legend class="h6">{% translate "What is worth interrupting you for" %}</legend>
         <p class="form-text mt-0 mb-3">
-            {% translate "Only these reach a device with MovieBuff closed. Everything turns up on the notifications page either way." %}
+            {% translate "Only these reach a device with MovieBuff closed, or ring in a tab left in the background. Everything turns up on the notifications page either way." %}
         </p>
         {% for switch in push_switches %}
         <div class="form-check form-switch mb-2">
@@ -62,6 +62,24 @@ offered. The switches below are an ordinary form and work either way.
             <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
         </div>
         {% endfor %}
+        {% comment %}The Play button needs a script, so it ships hidden and
+        `live.js` shows it.{% endcomment %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="id_plays_sound"
+                       name="plays_sound" {% if plays_sound %}checked{% endif %}>
+                <label class="form-check-label" for="id_plays_sound">{% translate "Sound" %}</label>
+            </div>
+            <select class="form-select form-select-sm w-auto" id="id_notification_sound"
+                    name="notification_sound" aria-label="{% translate 'Which sound' %}">
+                {% for sound in sounds %}
+                <option value="{{ sound.value }}" data-src="{{ sound.src }}"{% if sound.on %} selected{% endif %}>{{ sound.label }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-sound-try="id_notification_sound" hidden>
+                <i class="bi bi-play-fill me-1" aria-hidden="true"></i>{% translate "Play" context "a sound" %}
+            </button>
+        </div>
     </fieldset>
 
     <button type="submit" class="btn btn-primary mt-3">{% translate "Save" %}</button>

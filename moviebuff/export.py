@@ -65,6 +65,8 @@ SETTINGS_FIELDS = (
     "hides_spoilers",
     "feed_shows_own_posts",
     *PUSH_SWITCH_FIELDS,
+    "plays_sound",
+    "notification_sound",
 )
 # What of a media server a member is told of: never its address, its pairing or a secret.
 CONNECTION_FIELDS = (

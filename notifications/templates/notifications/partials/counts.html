@@ -4,7 +4,9 @@ stand. Nothing is swapped at the element that asked — every piece here names
 the element it replaces, because the two bars are in different corners of the
 page and the reader is looking at one of them.
 
-The list adds a third piece; see `fresh.html`.
+The newest line worth a sound comes back with them (`ring.html`), and the list
+adds one piece more; see `fresh.html`.
 {% endcomment %}{% include 'moviebuff/components/nav_badge.html' with dom_id='nav-badge-notifications' css_class='app-nav-badge' count=count label=label oob=True %}
 {% include 'moviebuff/components/nav_badge.html' with dom_id='tab-badge-notifications' css_class='app-tabbar-badge' count=count label=label oob=True %}
 {% if on_list %}{% include 'notifications/partials/fresh.html' with count=count kind=kind oob=True %}{% endif %}
+{% include 'notifications/partials/ring.html' with ring=ring oob=True %}

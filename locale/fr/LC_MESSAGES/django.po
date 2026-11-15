@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 12:31+0100\n"
+"POT-Creation-Date: 2026-11-15 14:43+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10204,11 +10204,25 @@ msgstr "Ce qui mérite de vous déranger"
 
 #: notifications/templates/notifications/settings_panel.html
 msgid ""
-"Only these reach a device with MovieBuff closed. Everything turns up on the "
-"notifications page either way."
+"Only these reach a device with MovieBuff closed, or ring in a tab left in "
+"the background. Everything turns up on the notifications page either way."
 msgstr ""
-"Seuls ceux-ci atteignent un appareil quand MovieBuff est fermé. Tout "
-"apparaît de toute façon sur la page des notifications."
+"Seuls ceux-ci atteignent un appareil quand MovieBuff est fermé, ou sonnent "
+"dans un onglet laissé en arrière-plan. Tout apparaît de toute façon sur la "
+"page des notifications."
+
+#: notifications/templates/notifications/settings_panel.html people/crafts.py
+msgid "Sound"
+msgstr "Son"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Which sound"
+msgstr "Quel son"
+
+#: notifications/templates/notifications/settings_panel.html
+msgctxt "a sound"
+msgid "Play"
+msgstr "Écouter"
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "Devices being notified"
@@ -10343,10 +10357,6 @@ msgstr "Montage"
 #: people/crafts.py
 msgid "Production"
 msgstr "Production"
-
-#: people/crafts.py
-msgid "Sound"
-msgstr "Son"
 
 #: people/crafts.py
 msgid "Camera"
@@ -11078,6 +11088,22 @@ msgstr "Clair"
 #: users/models.py
 msgid "Dark"
 msgstr "Sombre"
+
+#: users/models.py
+msgid "Ding"
+msgstr "Ding"
+
+#: users/models.py
+msgid "Pop"
+msgstr "Bulle"
+
+#: users/models.py
+msgid "Marimba"
+msgstr "Marimba"
+
+#: users/models.py
+msgid "Reel"
+msgstr "Bobine"
 
 #: users/models.py
 msgid "Open: anybody can make an account"

@@ -28,44 +28,12 @@ from users.models import HIDDEN_RESTRICTIONS
 
 from .models import Notification, PushDevice
 from .presence import in_view
-from .push import payload_for, push_contact
+from .push import payload_for, push_contact, wanted
 
 MAX_RETRY = 2
 RETRY_DELAY = 300
 # Long enough for a page in view to have asked for its counts twice.
 PUSH_DELAY = 30
-
-# Which switch on the profile governs which kind. Written out rather than
-# derived from the name, because a typo in a name that is derived is a kind
-# that silently stops pushing and nothing says so.
-SWITCH_FOR = {
-    Notification.FOLLOW: "push_on_follow",
-    # Somebody asking is somebody following, held at the door.
-    Notification.REQUEST: "push_on_follow",
-    Notification.ACCEPT: "push_on_accept",
-    Notification.LIKE: "push_on_like",
-    Notification.BOOST: "push_on_boost",
-    Notification.REPLY: "push_on_reply",
-    Notification.MENTION: "push_on_mention",
-    # One switch for everything the server says about the member's account.
-    Notification.DECISION: "push_on_moderation",
-    Notification.OUTCOME: "push_on_moderation",
-    Notification.APPEAL: "push_on_moderation",
-    Notification.EXPORT: "push_on_moderation",
-    Notification.UNPLACED: "push_on_unplaced",
-}
-
-
-def wanted(row: Notification) -> bool:
-    """Say whether this member asked to be interrupted for this kind of thing."""
-    switch = SWITCH_FOR.get(row.kind)
-    # Answered before the member is looked at: a kind nothing maps to is one
-    # nobody has a switch for, and reading a switch that does not exist off a
-    # profile is how a new kind would quietly start pushing to everybody.
-    if switch is None:
-        return False
-    profile = getattr(row.recipient, "userprofile", None)
-    return bool(profile and getattr(profile, switch, False))
 
 
 def _suspended(row: Notification) -> bool:

@@ -22,6 +22,7 @@ from .selectors import (
     filter_named,
     group_stream,
     lines_for,
+    newest_worth_a_sound,
     seen_at,
     unread_count,
 )
@@ -128,10 +129,12 @@ def notification_count(request):
     it is resolved through ``filter_named`` rather than trusted, because it ends
     up in an address.
 
-    Asked only by a page in view, so it is also what says the member is here,
-    and that a push about what it brings back would be one too many.
+    A page in view asking is the member being here, and a push about what it
+    brings back would be one too many. A page in a background tab asks too,
+    less often and with ``away``, to know when to ring; that is not being here.
     """
-    seen_in_view(request.user.pk, page_named(request.GET.get("page_id")))
+    if request.GET.get("away") != "1":
+        seen_in_view(request.user.pk, page_named(request.GET.get("page_id")))
     return render(
         request,
         "notifications/partials/counts.html",
@@ -140,6 +143,7 @@ def notification_count(request):
             "label": "99+" if waiting > 99 else str(waiting),
             "on_list": request.GET.get("on") == "list",
             "kind": filter_named(request.GET.get("kind", "")),
+            "ring": newest_worth_a_sound(request.user),
         },
     )
 

@@ -150,6 +150,28 @@ class PollingTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response["Location"])
 
+    def test_the_answer_replaces_both_counts_where_they_stand(self):
+        self.a_like()
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notification_count"))
+
+        body = response.content.decode()
+        self.assertIn('id="nav-badge-notifications"', body)
+        self.assertIn('id="tab-badge-notifications"', body)
+        # Nothing is swapped where the poll sits, so every piece has to say
+        # which element it is replacing.
+        self.assertEqual(body.count('hx-swap-oob="true"'), 3)
+
+    def test_a_page_in_view_is_the_member_being_here_and_one_behind_is_not(self):
+        self.client.force_login(self.alice)
+
+        self.client.get(reverse("notification_count"), {"away": "1"})
+        self.assertFalse(in_view(self.alice.pk))
+
+        self.client.get(reverse("notification_count"))
+        self.assertTrue(in_view(self.alice.pk))
+
     def test_a_page_going_out_of_view_stops_holding_pushes_unless_another_is_in_view(self):
         self.client.force_login(self.alice)
         count, left = reverse("notification_count"), reverse("notification_page_left")
@@ -167,18 +189,33 @@ class PollingTests(TestCase):
 
         self.assertEqual(self.client.get(reverse("notification_page_left")).status_code, 405)
 
-    def test_the_answer_replaces_both_counts_where_they_stand(self):
-        self.a_like()
+    def test_the_answer_names_the_newest_line_worth_a_sound(self):
         self.client.force_login(self.alice)
+        profile = self.alice.userprofile
 
-        response = self.client.get(reverse("notification_count"))
+        def ring():
+            body = self.client.get(reverse("notification_count"), {"away": "1"}).content
+            return body.decode().split('data-ring="')[1].split('"')[0]
 
-        body = response.content.decode()
-        self.assertIn('id="nav-badge-notifications"', body)
-        self.assertIn('id="tab-badge-notifications"', body)
-        # Nothing is swapped where the poll sits, so every piece has to say
-        # which element it is replacing.
-        self.assertEqual(body.count('hx-swap-oob="true"'), 2)
+        self.a_like()
+        # The same switches as a push: a like is off out of the box.
+        self.assertEqual(ring(), "")
+
+        profile.push_on_like = True
+        profile.save()
+        newest = Notification.objects.get(recipient=self.alice).pk
+        self.assertEqual(ring(), str(newest))
+
+        # Read on another device: nothing left to ring for.
+        self.client.get(reverse("notifications"))
+        self.assertEqual(ring(), "")
+        self.a_like(ap_id="https://peer.example/likes/2")
+        self.assertEqual(ring(), str(Notification.objects.latest("pk").pk))
+
+        profile.refresh_from_db()
+        profile.plays_sound = False
+        profile.save()
+        self.assertEqual(ring(), "")
 
     def test_an_empty_answer_hides_the_counts_rather_than_dropping_them(self):
         self.client.force_login(self.alice)

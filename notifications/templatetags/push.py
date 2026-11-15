@@ -1,7 +1,9 @@
-"""The one tag that puts the push script on a page, with what it needs."""
+"""The tags that put the notification scripts on a page, with what they need."""
 
 from django import template
 from django.conf import settings
+
+from notifications.push import sound_url
 
 register = template.Library()
 
@@ -20,5 +22,18 @@ def push_script(context):
     return {
         "offered": bool(settings.WEBPUSH_ENABLED and getattr(user, "is_authenticated", False)),
         "public_key": settings.WEBPUSH_PUBLIC_KEY,
+        "csrf_token": context.get("csrf_token", ""),
+    }
+
+
+@register.inclusion_tag("notifications/live.html", takes_context=True)
+def live_notifications(context):
+    """Return what a signed-in page needs to ring from a background tab."""
+    user = getattr(context.get("request"), "user", None)
+    signed_in = getattr(user, "is_authenticated", False)
+    profile = getattr(user, "userprofile", None) if signed_in else None
+    return {
+        "signed_in": profile is not None,
+        "sound": sound_url(profile.notification_sound) if profile and profile.plays_sound else "",
         "csrf_token": context.get("csrf_token", ""),
     }

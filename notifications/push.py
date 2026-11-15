@@ -1,4 +1,4 @@
-"""What a device is shown, in whose language, and who the push service may complain to.
+"""What is worth interrupting a member for, what a device is shown, and in whose language.
 
 A worker has no request, so it has no language either. The words are rendered
 here under the reader's own — see ``connections.tasks._written_for``, which
@@ -14,12 +14,14 @@ from __future__ import annotations
 import json
 
 from django.conf import settings
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import ngettext
 
 from connectors import webpush
 from fedi.utils import absolute_url
+from users.models import NotificationSound
 
 from .models import Notification
 from .told import TOLD_BY_THE_SERVER, said_by_the_server
@@ -39,6 +41,52 @@ SENTENCES = {
     Notification.REPLY: ("%(who)s answered your post.", "%(who)s answered your post."),
     Notification.MENTION: ("%(who)s mentioned you.", "%(who)s mentioned you."),
 }
+
+
+# Which switch on the profile governs which kind. Written out rather than
+# derived from the name, because a typo in a name that is derived is a kind
+# that silently stops pushing and nothing says so.
+SWITCH_FOR = {
+    Notification.FOLLOW: "push_on_follow",
+    # Somebody asking is somebody following, held at the door.
+    Notification.REQUEST: "push_on_follow",
+    Notification.ACCEPT: "push_on_accept",
+    Notification.LIKE: "push_on_like",
+    Notification.BOOST: "push_on_boost",
+    Notification.REPLY: "push_on_reply",
+    Notification.MENTION: "push_on_mention",
+    # One switch for everything the server says about the member's account.
+    Notification.DECISION: "push_on_moderation",
+    Notification.OUTCOME: "push_on_moderation",
+    Notification.APPEAL: "push_on_moderation",
+    Notification.EXPORT: "push_on_moderation",
+    Notification.UNPLACED: "push_on_unplaced",
+}
+
+
+def kinds_worth_interrupting(profile) -> list[str]:
+    """Return the kinds this member switched on, which both push and ring."""
+    return [kind for kind, switch in SWITCH_FOR.items() if getattr(profile, switch, False)]
+
+
+def sound_url(name: str) -> str:
+    """Return where one of the sounds is served, the first one for a name that is none."""
+    if name not in NotificationSound.values:
+        name = NotificationSound.DING
+    # MP3, the one format every browser plays: Safari has no Ogg Vorbis.
+    return static(f"notifications/sounds/{name}.mp3")
+
+
+def wanted(row: Notification) -> bool:
+    """Say whether this member asked to be interrupted for this kind of thing."""
+    switch = SWITCH_FOR.get(row.kind)
+    # Answered before the member is looked at: a kind nothing maps to is one
+    # nobody has a switch for, and reading a switch that does not exist off a
+    # profile is how a new kind would quietly start pushing to everybody.
+    if switch is None:
+        return False
+    profile = getattr(row.recipient, "userprofile", None)
+    return bool(profile and getattr(profile, switch, False))
 
 
 def push_contact() -> str:

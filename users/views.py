@@ -86,7 +86,13 @@ from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
 
 from .forms import DefaultVisibilityForm, ProfileForm
-from .models import HIDDEN_RESTRICTIONS, Appearance, UserProfile, get_or_create_profile
+from .models import (
+    HIDDEN_RESTRICTIONS,
+    Appearance,
+    NotificationSound,
+    UserProfile,
+    get_or_create_profile,
+)
 from .selectors import accounts_named
 from .views_two_factor import security_panel
 
@@ -709,11 +715,15 @@ def settings_view(request):
             # is what is here rather than what is missing from it.
             from notifications.selectors import PUSH_SWITCH_FIELDS
 
-            for field in PUSH_SWITCH_FIELDS:
+            for field in (*PUSH_SWITCH_FIELDS, "plays_sound"):
                 value = field in request.POST
                 if getattr(profile, field) != value:
                     setattr(profile, field, value)
                     updated_fields.append(field)
+            sound = request.POST.get("notification_sound")
+            if sound in NotificationSound.values and profile.notification_sound != sound:
+                profile.notification_sound = sound
+                updated_fields.append("notification_sound")
         elif tab == "account":
             profile_form = ProfileForm(request.POST, instance=profile)
             if not profile_form.is_valid():

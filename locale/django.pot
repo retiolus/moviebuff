@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 12:31+0100\n"
+"POT-Creation-Date: 2026-11-15 14:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9502,8 +9502,21 @@ msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
 msgid ""
-"Only these reach a device with MovieBuff closed. Everything turns up on the "
-"notifications page either way."
+"Only these reach a device with MovieBuff closed, or ring in a tab left in "
+"the background. Everything turns up on the notifications page either way."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html people/crafts.py
+msgid "Sound"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Which sound"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgctxt "a sound"
+msgid "Play"
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
@@ -9629,10 +9642,6 @@ msgstr ""
 
 #: people/crafts.py
 msgid "Production"
-msgstr ""
-
-#: people/crafts.py
-msgid "Sound"
 msgstr ""
 
 #: people/crafts.py
@@ -10343,6 +10352,22 @@ msgstr ""
 
 #: users/models.py
 msgid "Dark"
+msgstr ""
+
+#: users/models.py
+msgid "Ding"
+msgstr ""
+
+#: users/models.py
+msgid "Pop"
+msgstr ""
+
+#: users/models.py
+msgid "Marimba"
+msgstr ""
+
+#: users/models.py
+msgid "Reel"
 msgstr ""
 
 #: users/models.py
