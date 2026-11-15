@@ -1,70 +1,35 @@
 # Changelog
 
-What changed from one release to the next, for the people who run a server and
-the people who use one. A release is a `vX.Y.Z` tag on `main`; versions follow
-[Semantic Versioning](https://semver.org), and while they start with 0 any
-release may change the schema or the wire format — **Upgrading** says what that
-asks of a server. The format follows [Keep a Changelog](https://keepachangelog.com).
-
 ## Unreleased
 
 ### Added
 
-- A film review can be marked as a spoiler, as a series review can: it is folded
-  behind a warning for every other reader, here and on other servers.
-- Every page credits TMDB in its footer, as TMDB's terms of use require.
-- A page of MovieBuff left open in a background tab plays a short sound when
-  a notification arrives, for the kinds you have chosen to be interrupted for.
-  Settings › Notifications turns it off, or picks one of four sounds and plays
-  it for you to hear.
-- A season's and an episode's page have a Where to watch row of their own:
-  your Jellyfin first, opened at that season or episode, then the services
-  that carry the series. More at lists catalogues only: a series gains
-  Wikidata, TVmaze, Trakt, AlloCiné, MyAnimeList and AniList, a season Trakt
-  and its anime numbers, an episode Trakt, each wherever the number there is
-  known.
-- A viewing logged by hand from more than 30 days ago, or dated to a month or
-  a year, can be sent to your followers: tick Send to my followers under its
-  date. Left unticked, it stays on your page without reaching their feeds, as
-  before.
+- Film reviews can be marked as spoilers.
+- Every page credits TMDB in its footer.
+- A notification can ring in a background tab, with four sounds to choose from.
+- Season and episode pages show where to watch and link to more catalogues.
+- A past viewing can be sent to your followers.
 
 ### Changed
 
-- An import never files a series you finished as dropped, and leaves out the
-  grade of a series or season you have not finished, saying so on the result.
-- An account's page gathers Mute, Block… and Report… in a ⋯ menu beside Follow,
-  where moderators also find the way to that account's moderation page; your
-  own page loses its Moderation button, which stays in the account menu. Every
-  list of accounts draws each one alike, picture always shown, with a Follow
-  button in the search for `@someone` too, which no longer counts followers.
-- A push notification waits half a minute, and is not sent if by then you
-  have MovieBuff open in front of you, on any device, or have read it.
-- An account without a picture shows the MovieBuff mark in grey instead of a
-  blank face, and other servers show it too: Mastodon and the rest no longer
-  put their own default on a member of MovieBuff. An account elsewhere without
-  a picture shows the Fediverse's mark, or MovieBuff's when its server runs it.
-  The top bar keeps a person's outline for the member's own account, so it is
-  not taken for the site's logo.
-- Import and Connections start from one tile per service, each leading to
-  one simple page.
+- An import never files a finished series as dropped, nor grades an unfinished one.
+- Mute, block and report sit in a ⋯ menu on an account's page.
+- Every list of accounts looks the same and has a Follow button.
+- A push notification is dropped if you are already on MovieBuff or have read it.
+- Accounts without a picture show the MovieBuff or Fediverse mark, here and elsewhere.
+- Import and Connections start from one tile per service, each leading to one page.
 - A finished import still lists what it added and what was already there.
-- The sign-up page is shorter, and a new username takes up to 30 letters,
-  digits and underscores.
+- The sign-up page is shorter, and usernames take up to 30 characters.
 
 ### Fixed
 
-- An episode you took off watched stays off when an import that lists it runs
-  again.
-- The import review pages are as wide as the rest of the site and lead back to
-  their service.
-- When your Jellyfin cannot be reached or refuses, you are told why and what to
-  do in your own language.
+- An episode taken off watched stays off when an import runs again.
+- Import review pages are as wide as the rest of the site.
+- Jellyfin connection errors say why and what to do, in your language.
 
 ### Upgrading
 
-- Run `manage.py announce_default_avatars` once (`--dry-run` names who first),
-  so that the followers of members without a picture are sent the profile that
-  now carries the MovieBuff mark.
+- `python manage.py announce_default_avatars`
 
 ## 0.1.2 — 2026-11-13
 
