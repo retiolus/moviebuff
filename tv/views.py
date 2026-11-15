@@ -77,6 +77,7 @@ from .services import (
     ensure_show,
     episode_more_at,
     episode_where_to_watch,
+    external_ids_of,
     finished_on,
     has_aired,
     leave_watch_session,
@@ -89,7 +90,6 @@ from .services import (
     set_progress,
     set_watched,
     set_watchlist,
-    show_external_ids,
     show_more_at,
     show_where_to_watch,
     speaks_on_its_own,
@@ -185,7 +185,7 @@ def tv_show(request, show_id):
     watched, total = show_progress(request.user, show)
     state = progress_state(request.user, show)
     circle = _circle(request, show)
-    ids = show_external_ids(show)
+    ids = external_ids_of(show)
     return render(
         request,
         "tv/show_detail.html",
@@ -244,7 +244,7 @@ def tv_season(request, show_id, season_number):
     watched, total = season_progress(request.user, season)
     state = progress_state(request.user, season)
     circle = _circle(request, season)
-    show_ids = show_external_ids(show)
+    show_ids = external_ids_of(show)
     return render(
         request,
         "tv/season_detail.html",
@@ -267,7 +267,7 @@ def tv_season(request, show_id, season_number):
             **circle,
             **_ratings(season),
             "ratings_url": _ratings_url(request, "season", season),
-            "more_at": season_more_at(season),
+            "more_at": season_more_at(season, show_ids),
             "where_to_watch": season_where_to_watch(season, show_ids, request.user),
             **tv_rating_strip(season, "season"),
             **_mark_context(request.user, season, state, watched, total),
@@ -291,7 +291,7 @@ def tv_episode(request, episode_id):
         episode.refresh_from_db()
     episode.still_url = tmdb_poster_url(episode.tmdb_still_path, size="w300")
     circle = _circle(request, episode)
-    show_ids = show_external_ids(show)
+    show_ids = external_ids_of(show)
     return render(
         request,
         "tv/episode_detail.html",
@@ -314,7 +314,7 @@ def tv_episode(request, episode_id):
             **circle,
             **_ratings(episode),
             "ratings_url": _ratings_url(request, "episode", episode),
-            "more_at": episode_more_at(episode),
+            "more_at": episode_more_at(episode, show_ids),
             "where_to_watch": episode_where_to_watch(episode, show_ids, request.user),
             **tv_rating_strip(episode, "episode"),
             **_mark_context(request.user, episode, None, 0, 0),

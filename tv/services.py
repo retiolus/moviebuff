@@ -1885,37 +1885,59 @@ def tv_rating_strip(subject, level):
     return {"rating_badges": badges, "ratings_warm": False}
 
 
-def show_external_ids(show):
-    """The catalogue numbers a show is filed under, as provider to value."""
-    return {e.provider: e.value for e in show.external_ids.all()}
+def external_ids_of(subject):
+    """The catalogue numbers a show, season or episode is filed under, as provider to value.
+
+    A subject can hold several numbers in one catalogue: the anime ones number
+    each part of a season aired in parts. The earliest is kept, the part a
+    reader starts from.
+    """
+    ids = {}
+    for external in subject.external_ids.all():
+        held = ids.get(external.provider)
+        if held is None or _number_order(external.value) < _number_order(held):
+            ids[external.provider] = external.value
+    return ids
+
+
+def _number_order(value):
+    # Numbers stored as text, compared as numbers: "9999" comes before "10001".
+    return (len(value), value)
 
 
 def show_more_at(show, ids):
-    """The 'More at' links for a show — TMDB, plus IMDb or TheTVDB when known.
+    """The 'More at' links for a show: TMDB, then every catalogue that numbers it.
 
-    ``ids`` is :func:`show_external_ids`, read once by the page for this row and
-    the one above it.
+    ``ids`` is :func:`external_ids_of` of the show, read once by the page for this
+    row and the one above it.
     """
-    return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
+    return show_links(tmdb_id=show.tmdb_id, ids=ids)
 
 
-def season_more_at(season):
+def season_more_at(season, show_ids):
     """The 'More at' links for a season.
 
     A season is asked for on the far side by its show's numbers and its own
-    place under it, never by a number of its own: TMDB is the only catalogue that
-    files a season as a thing at all, and even there it is a path under the show.
+    place under it, except by the anime catalogues, which number each season as
+    a work of its own. ``show_ids`` is :func:`external_ids_of` of its show.
     """
-    return season_links(tmdb_id=season.show.tmdb_id, season_number=season.season_number)
+    return season_links(
+        tmdb_id=season.show.tmdb_id,
+        season_number=season.season_number,
+        trakt_slug=show_ids.get("trakt"),
+        ids=external_ids_of(season),
+    )
 
 
-def episode_more_at(episode):
-    """The 'More at' links for an episode, under its show and its two numbers."""
+def episode_more_at(episode, show_ids):
+    """The 'More at' links for an episode: under its show and its two numbers, then its own."""
     season = episode.season
     return episode_links(
         tmdb_id=season.show.tmdb_id,
         season_number=season.season_number,
         episode_number=episode.episode_number,
+        trakt_slug=show_ids.get("trakt"),
+        ids=external_ids_of(episode),
     )
 
 

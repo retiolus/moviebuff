@@ -19,7 +19,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   it for you to hear.
 - A season's and an episode's page have a Where to watch row of their own:
   your Jellyfin first, opened at that season or episode, then the services
-  that carry the series.
+  that carry the series. More at lists catalogues only: a series gains
+  Wikidata, TVmaze, Trakt, AlloCiné, MyAnimeList and AniList, a season Trakt
+  and its anime numbers, an episode Trakt, each wherever the number there is
+  known.
 
 ### Changed
 

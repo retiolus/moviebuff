@@ -10,26 +10,97 @@ from django.test import TestCase
 from django.urls import reverse
 
 from moviebuff.ratings import make_badge, tv_cache_key
-from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
-from tv.services import show_external_ids, show_more_at, tv_rating_strip, warm_tv_ratings
+from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow, subject_field
+from tv.services import (
+    episode_more_at,
+    external_ids_of,
+    season_more_at,
+    show_more_at,
+    tv_rating_strip,
+    warm_tv_ratings,
+)
 
 
-class ShowMoreAtTests(TestCase):
-    def test_a_show_links_out_to_tmdb_imdb_and_thetvdb_when_their_ids_are_known(self):
-        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        TvExternalId.objects.create(show=show, provider="imdb", value="tt0903747")
-        TvExternalId.objects.create(show=show, provider="tvdb", value="81189")
-        links = show_more_at(show, show_external_ids(show))
-        self.assertEqual([link["source"] for link in links], ["tmdb", "imdb", "tvdb"])
-        self.assertEqual(links[0]["url"], "https://www.themoviedb.org/tv/1396")
-        self.assertEqual(links[1]["url"], "https://www.imdb.com/title/tt0903747/")
-        self.assertEqual(links[2]["url"], "https://thetvdb.com/dereferrer/series/81189")
+class MoreAtTests(TestCase):
+    """The catalogues a series, a season and an episode link out to, from the numbers held."""
 
-    def test_a_show_with_no_outside_ids_still_links_to_tmdb(self):
-        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        self.assertEqual(
-            [link["source"] for link in show_more_at(show, show_external_ids(show))], ["tmdb"]
-        )
+    @classmethod
+    def setUpTestData(cls):
+        cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=5)
+        cls.bare = TvShow.objects.create(tmdb_id=1397, title="Nothing known")
+        cls.bare_season = TvSeason.objects.create(show=cls.bare, season_number=1)
+        cls.bare_episode = TvEpisode.objects.create(season=cls.bare_season, episode_number=1)
+        for subject, provider, value in (
+            (cls.show, "imdb", "tt0903747"),
+            (cls.show, "wikidata", "Q1079"),
+            (cls.show, "tvdb", "81189"),
+            (cls.show, "tvmaze", "169"),
+            (cls.show, "trakt", "breaking-bad"),
+            (cls.show, "allocine", "3517"),
+            (cls.show, "mal", "100"),
+            (cls.show, "anilist", "200"),
+            (cls.show, "anidb", "300"),
+            (cls.show, "P1234", "kept-unlinked"),
+            # A season aired in parts holds a number per part: its first is linked.
+            (cls.season, "mal", "1010"),
+            (cls.season, "mal", "101"),
+            (cls.season, "mal", "205"),
+            (cls.season, "anilist", "201"),
+            (cls.season, "anilist", "330"),
+            (cls.season, "imdb", "tt0000002"),
+            (cls.episode, "imdb", "tt1232248"),
+            (cls.episode, "tvdb_episode", "349232"),
+        ):
+            TvExternalId.objects.create(
+                provider=provider, value=value, **{subject_field(subject): subject}
+            )
+
+    def links(self, subject):
+        if isinstance(subject, TvShow):
+            return show_more_at(subject, external_ids_of(subject))
+        more_at = season_more_at if isinstance(subject, TvSeason) else episode_more_at
+        return more_at(subject, external_ids_of(subject.show))
+
+    def test_each_level_links_to_the_catalogues_that_number_it(self):
+        expected = {
+            self.show: [
+                ("tmdb", "https://www.themoviedb.org/tv/1396"),
+                ("imdb", "https://www.imdb.com/title/tt0903747/"),
+                ("wikidata", "https://www.wikidata.org/wiki/Q1079"),
+                ("tvdb", "https://thetvdb.com/dereferrer/series/81189"),
+                ("tvmaze", "https://www.tvmaze.com/shows/169"),
+                ("trakt", "https://trakt.tv/shows/breaking-bad"),
+                ("allocine", "https://www.allocine.fr/series/ficheserie_gen_cserie=3517.html"),
+                ("mal", "https://myanimelist.net/anime/100"),
+                ("anilist", "https://anilist.co/anime/200"),
+            ],
+            # The series' own numbers name the whole of it: a season keeps the
+            # anime numbers filed on it, and never the series' IMDb or Wikidata.
+            self.season: [
+                ("tmdb", "https://www.themoviedb.org/tv/1396/season/2"),
+                ("trakt", "https://trakt.tv/shows/breaking-bad/seasons/2"),
+                ("mal", "https://myanimelist.net/anime/101"),
+                ("anilist", "https://anilist.co/anime/201"),
+            ],
+            self.episode: [
+                ("tmdb", "https://www.themoviedb.org/tv/1396/season/2/episode/5"),
+                ("imdb", "https://www.imdb.com/title/tt1232248/"),
+                ("tvdb", "https://thetvdb.com/dereferrer/episode/349232"),
+                ("trakt", "https://trakt.tv/shows/breaking-bad/seasons/2/episodes/5"),
+            ],
+        }
+        for subject, links in expected.items():
+            with self.subTest(level=subject_field(subject)):
+                self.assertEqual(
+                    [(link["source"], link["url"]) for link in self.links(subject)], links
+                )
+
+    def test_a_catalogue_without_a_number_here_is_not_linked(self):
+        for subject in (self.bare, self.bare_season, self.bare_episode):
+            with self.subTest(level=subject_field(subject)):
+                self.assertEqual([link["source"] for link in self.links(subject)], ["tmdb"])
 
 
 class TvRatingStripTests(TestCase):

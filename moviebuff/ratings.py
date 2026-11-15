@@ -22,6 +22,7 @@ from django.conf import settings
 from connectors.radarr_ratings_connector import RadarrRatingsConnector
 from connectors.rottentomatoes_connector import RottenTomatoesConnector
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.catalogues import TV, catalogue_url
 from moviebuff.throttle import within_budget
 
 # A fetched strip is kept a fortnight; a miss — nothing matched, or a source was
@@ -113,10 +114,6 @@ def letterboxd_url(tmdb_id):
     return f"https://letterboxd.com/tmdb/{tmdb_id}" if tmdb_id else None
 
 
-def tvdb_url(tvdb_id):
-    return f"https://thetvdb.com/dereferrer/series/{tvdb_id}" if tvdb_id else None
-
-
 def person_links(*, tmdb_id, imdb_id):
     """The 'More at' row for a person: their pages on TMDB and IMDb."""
     links = [
@@ -136,32 +133,78 @@ def movie_links(*, tmdb_id, imdb_id):
     return [link for link in links if link]
 
 
-def show_links(*, tmdb_id, imdb_id=None, tvdb_id=None):
-    """The 'More at' row for a show: TMDB, and IMDb or TheTVDB when their id is known."""
+# The catalogues a series links to after TMDB, in the order a reader meets them.
+# The anime ones close the row: only an anime has their numbers, and a season of
+# one carries its own.
+_ANIME_CATALOGUES = (("mal", "MyAnimeList"), ("anilist", "AniList"))
+_SERIES_CATALOGUES = (
+    ("imdb", "IMDb"),
+    ("wikidata", "Wikidata"),
+    ("tvdb", "TheTVDB"),
+    ("tvmaze", "TVmaze"),
+    ("trakt", "Trakt"),
+    ("allocine", "AlloCiné"),
+    *_ANIME_CATALOGUES,
+)
+
+
+def show_links(*, tmdb_id, ids):
+    """The 'More at' row for a show: TMDB, then every catalogue whose number is held.
+
+    ``ids`` maps a provider to the show's number there, as read from the database:
+    a catalogue the show has no number in is left out rather than searched.
+    """
+    links = [_link("tmdb", "TMDB", tmdb_show_url(tmdb_id))]
+    links += [_catalogue_link(provider, name, ids) for provider, name in _SERIES_CATALOGUES]
+    return [link for link in links if link]
+
+
+def season_links(*, tmdb_id, season_number, trakt_slug=None, ids=None):
+    """The 'More at' row for a season: TMDB and Trakt under the show, and its anime numbers.
+
+    TMDB and Trakt address a season as a path under the show. The anime
+    catalogues number each season as a work of its own, so a season carries its
+    own number there. The series' other numbers name the whole of it and are left
+    to the series' page.
+    """
     links = [
-        _link("tmdb", "TMDB", tmdb_show_url(tmdb_id)),
-        _link("imdb", "IMDb", imdb_url(imdb_id)),
-        _link("tvdb", "TheTVDB", tvdb_url(tvdb_id)),
+        _link("tmdb", "TMDB", tmdb_season_url(tmdb_id, season_number)),
+        _link("trakt", "Trakt", _trakt_url(trakt_slug, season_number)),
+    ]
+    links += [_catalogue_link(provider, name, ids or {}) for provider, name in _ANIME_CATALOGUES]
+    return [link for link in links if link]
+
+
+def episode_links(*, tmdb_id, season_number, episode_number, trakt_slug=None, ids=None):
+    """The 'More at' row for an episode: TMDB and Trakt under the show, then its own numbers.
+
+    IMDb and TheTVDB give an episode a number of its own, kept apart from the
+    series'; an episode holding none of theirs is not linked to either.
+    """
+    ids = ids or {}
+    links = [
+        _link("tmdb", "TMDB", tmdb_episode_url(tmdb_id, season_number, episode_number)),
+        _catalogue_link("imdb", "IMDb", ids),
+        _link("tvdb", "TheTVDB", _tvdb_episode_url(ids.get("tvdb_episode"))),
+        _link("trakt", "Trakt", _trakt_url(trakt_slug, season_number, episode_number)),
     ]
     return [link for link in links if link]
 
 
-def season_links(*, tmdb_id, season_number):
-    """The 'More at' row for a season, which only TMDB files as a thing of its own.
-
-    One entry and a list anyway, so the row a season page draws is the row every
-    other page draws. TheTVDB numbers seasons under a show rather than giving them
-    an address, and IMDb has no page for one at all.
-    """
-    return [
-        link for link in [_link("tmdb", "TMDB", tmdb_season_url(tmdb_id, season_number))] if link
-    ]
+def _catalogue_link(provider, name, ids):
+    return _link(provider, name, catalogue_url(TV, provider, ids.get(provider)))
 
 
-def episode_links(*, tmdb_id, season_number, episode_number):
-    """The 'More at' row for an episode: TMDB, under its show and its numbers."""
-    url = tmdb_episode_url(tmdb_id, season_number, episode_number)
-    return [link for link in [_link("tmdb", "TMDB", url)] if link]
+def _trakt_url(slug, season_number, episode_number=None):
+    show = catalogue_url(TV, "trakt", slug)
+    if show is None or season_number is None:
+        return None
+    url = f"{show}/seasons/{season_number}"
+    return url if episode_number is None else f"{url}/episodes/{episode_number}"
+
+
+def _tvdb_episode_url(tvdb_id):
+    return f"https://thetvdb.com/dereferrer/episode/{tvdb_id}" if tvdb_id else None
 
 
 def _link(source, name, url):
