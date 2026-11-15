@@ -41,7 +41,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - A review its author marked as a spoiler, here or on another server, stays folded behind its warning until you open it.
 - **Outside scores** from Rotten Tomatoes, IMDb, Metacritic, Trakt and TMDB.
 - **Details**: status, release dates, runtime, budget and takings, language, countries, studios or networks.
-- **Where to watch**: the streaming services that carry it in your country, by subscription or for free.
+- **Where to watch**: the streaming services that carry it in your country, by subscription or for free; a season or an episode is offered where its series streams. Your own Jellyfin leads the row, opened at that film, series, season or episode.
 - **Cast and crew**: who directed or created it, the cast as portraits, the crew by department, and a full credits page; on seasons and episodes too.
 
 ## People

@@ -17,6 +17,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   a notification arrives, for the kinds you have chosen to be interrupted for.
   Settings › Notifications turns it off, or picks one of four sounds and plays
   it for you to hear.
+- A season's and an episode's page have a Where to watch row of their own:
+  your Jellyfin first, opened at that season or episode, then the services
+  that carry the series.
 
 ### Changed
 

@@ -1899,68 +1899,73 @@ def show_more_at(show, ids):
     return show_links(tmdb_id=show.tmdb_id, imdb_id=ids.get("imdb"), tvdb_id=ids.get("tvdb"))
 
 
-def show_where_to_watch(show, ids, viewer=None):
-    """Where the reader can watch a series: their own media server first, then TMDB's list.
-
-    Only the show's page draws this. A season is watched where its show is, and
-    its page keeps the reader's server in 'More at'.
-    """
-    return where_to_watch(
-        show.watch_providers,
-        tmdb_page=tmdb_show_url(show.tmdb_id),
-        viewer=viewer,
-        own=browse.open_at(viewer, browse.SHOW, title=show.title, ids=_show_numbers(show, ids)),
-    )
-
-
-def season_more_at(season, viewer=None):
+def season_more_at(season):
     """The 'More at' links for a season.
 
     A season is asked for on the far side by its show's numbers and its own
     place under it, never by a number of its own: TMDB is the only catalogue that
     files a season as a thing at all, and even there it is a path under the show.
     """
-    show = season.show
-    own = browse.open_at(
-        viewer,
-        browse.SEASON,
-        title=show.title,
-        ids=_show_numbers(show),
-        season=season.season_number,
-    )
-    links = season_links(tmdb_id=show.tmdb_id, season_number=season.season_number)
-    return [*links, *([own] if own else [])]
+    return season_links(tmdb_id=season.show.tmdb_id, season_number=season.season_number)
 
 
-def episode_more_at(episode, viewer=None):
+def episode_more_at(episode):
     """The 'More at' links for an episode, under its show and its two numbers."""
     season = episode.season
-    show = season.show
-    own = browse.open_at(
-        viewer,
-        browse.EPISODE,
-        title=show.title,
-        ids=_show_numbers(show),
-        season=season.season_number,
-        episode=episode.episode_number,
-    )
-    links = episode_links(
-        tmdb_id=show.tmdb_id,
+    return episode_links(
+        tmdb_id=season.show.tmdb_id,
         season_number=season.season_number,
         episode_number=episode.episode_number,
     )
-    return [*links, *([own] if own else [])]
 
 
-def _show_numbers(show, ids=None):
-    """The numbers a show is filed under, for a catalogue that is not this one.
+def show_where_to_watch(show, ids, viewer=None):
+    """Where the reader can watch a series: their own media server first, then TMDB's list."""
+    return _where_to_watch(show, ids, viewer, browse.SHOW)
+
+
+def season_where_to_watch(season, show_ids, viewer=None):
+    """Where the reader can watch a season: their server opened at it, then the series' services.
+
+    TMDB lists the services of a series, not of a season, so a season is offered
+    where its series streams.
+    """
+    return _where_to_watch(
+        season.show, show_ids, viewer, browse.SEASON, season=season.season_number
+    )
+
+
+def episode_where_to_watch(episode, show_ids, viewer=None):
+    """Where the reader can watch an episode: their server opened at it, then the series'."""
+    season = episode.season
+    return _where_to_watch(
+        season.show,
+        show_ids,
+        viewer,
+        browse.EPISODE,
+        season=season.season_number,
+        episode=episode.episode_number,
+    )
+
+
+def _where_to_watch(show, show_ids, viewer, kind, **place):
+    return where_to_watch(
+        show.watch_providers,
+        tmdb_page=tmdb_show_url(show.tmdb_id),
+        viewer=viewer,
+        own=browse.open_at(
+            viewer, kind, title=show.title, ids=_show_numbers(show, show_ids), **place
+        ),
+    )
+
+
+def _show_numbers(show, ids):
+    """The numbers a show is filed under, for a media server's library.
 
     Three of them because a media server's library is built from whichever
-    provider its owner pointed it at, and the three that matter here are the
-    three this catalogue keeps. Which one answers is the far side's business.
+    provider its owner pointed it at, and these are the three Jellyfin reads.
+    Which one answers is the far side's business.
     """
-    if ids is None:
-        ids = show_external_ids(show)
     return {"tmdb": show.tmdb_id, "imdb": ids.get("imdb"), "tvdb": ids.get("tvdb")}
 
 
