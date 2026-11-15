@@ -38,7 +38,7 @@ from django.utils import timezone
 
 from connections import services, tasks
 from connections.models import PULL_DEADLINE, MediaServerConnection
-from connectors.media_server import UnreachableServer
+from connectors.media_server import Refusal, UnreachableServer
 from imports.models import ImportJob
 from imports.services import UnreadableExport
 
@@ -128,15 +128,14 @@ class BackfillTaskTests(TestCase):
         self.assertEqual(row.pull_error, "")
 
     def test_a_server_that_cannot_be_read_leaves_a_reason_and_no_credential(self):
-        refused = UnreachableServer("Your media server refused that access token.")
+        refused = UnreachableServer(Refusal.KEY_REFUSED)
 
         with patch("connections.services.JellyfinConnector", side_effect=refused):
             tasks.pull_library(self.connection.pk)
 
         row = self.row()
-        # The half of the sentence only their server knows stays in it: which of
-        # the two things they typed was wrong is not something this side can say.
-        self.assertIn("refused that access token", row.pull_error)
+        # Which of the two things they typed was wrong is the whole of the remedy.
+        self.assertIn("Check your key", row.pull_error)
         self.assertFalse(row.is_pulling)
         self.assertEqual(row.pull_token, "")
         self.assertFalse(ImportJob.objects.exists())
@@ -186,7 +185,7 @@ class BackfillTaskTests(TestCase):
         # actually stopped with a complaint about a row that is not there.
         def dialled(base_url, token, **named):
             MediaServerConnection.objects.filter(pk=self.connection.pk).delete()
-            raise UnreachableServer("Your media server refused that access token.")
+            raise UnreachableServer(Refusal.KEY_REFUSED)
 
         with patch("connections.services.JellyfinConnector", side_effect=dialled):
             tasks.pull_library(self.connection.pk)
@@ -348,7 +347,7 @@ class PullViewTests(TestCase):
         # The one thing the form now judges that it once left to the connector.
         # The refusal is worth a round trip: a minute of silence and a line in a
         # panel is a poor way to learn about a typo.
-        refused = UnreachableServer("The address points at a private network.")
+        refused = UnreachableServer(Refusal.PRIVATE_ADDRESS, host="192.168.1.4")
         with (
             patch("connections.forms.safe_base_url", side_effect=refused),
             patch("connections.views.tasks.queue_pull") as queued,
@@ -361,7 +360,7 @@ class PullViewTests(TestCase):
         # Drawn again rather than redirected, so the complaint stands beside the
         # field that earned it and the address they typed is still in the form.
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "points at a private network")
+        self.assertContains(response, "is on a private network")
         self.assertContains(response, "https://192.168.1.4")
         queued.assert_not_called()
         row = MediaServerConnection.objects.get(pk=self.connection.pk)
@@ -372,7 +371,7 @@ class PullViewTests(TestCase):
         # The other half of drawing it again: what comes back must not include
         # the key. A settings page left open is a page with that key in its
         # markup for as long as it stays open.
-        refused = UnreachableServer("The address points at a private network.")
+        refused = UnreachableServer(Refusal.PRIVATE_ADDRESS, host="192.168.1.4")
         with patch("connections.forms.safe_base_url", side_effect=refused):
             response = self.client.post(
                 reverse("connection_pull", args=[self.connection.pk]),

@@ -51,12 +51,12 @@ service included, is reachable at all, and certificates are verified, so an
 internal listener answering in the member's place presents a name that is not the
 one asked for.
 
-What leaves here on failure is an :class:`UnreachableServer` carrying one plain
-English sentence a member can act on — the address is wrong, the token was
-refused, the server said nothing. Putting it in their language is the view's
-business, not this module's: nothing under ``connectors/`` imports Django, and a
-client that reached for :func:`gettext` would drag the whole framework into a
-package that is meant to be readable on its own.
+What leaves here on failure is an :class:`UnreachableServer` carrying a
+:class:`Refusal` — the address is wrong, the key was refused, the server said
+nothing — and never a sentence. Wording it is the caller's business, in the
+member's language: nothing under ``connectors/`` imports Django, and a client
+that reached for :func:`gettext` would drag the whole framework into a package
+that is meant to be readable on its own.
 
 The read is bounded the way every other outbound call in this project is — a
 connect and read timeout, a capped body, no redirect chain — and given a
@@ -74,6 +74,7 @@ import json
 import socket
 import threading
 import time
+from enum import StrEnum
 from urllib.parse import urlparse
 
 import requests
@@ -95,8 +96,48 @@ READ_CHUNK = 64 * 1024
 RESOLVE_SECONDS = 5
 
 
+class Refusal(StrEnum):
+    """Why a member's media server could not be used, one per thing they could do about it.
+
+    Each is a different remedy rather than a different fault: two failures a
+    member answers the same way are one reason, and one failure with two answers
+    is two.
+    """
+
+    NOT_AN_ADDRESS = "not_an_address"
+    NOT_HTTPS = "not_https"
+    NO_HOST = "no_host"
+    UNKNOWN_NAME = "unknown_name"
+    LOOKUP_TOO_SLOW = "lookup_too_slow"
+    PRIVATE_ADDRESS = "private_address"
+    NO_ANSWER = "no_answer"
+    KEY_REFUSED = "key_refused"
+    REDIRECTED = "redirected"
+    NOT_FOUND = "not_found"
+    ERROR_STATUS = "error_status"
+    TOO_LARGE = "too_large"
+    TOO_SLOW = "too_slow"
+    UNREADABLE = "unreadable"
+    NOT_JELLYFIN = "not_jellyfin"
+    QUICK_CONNECT_OFF = "quick_connect_off"
+    TOO_OLD = "too_old"
+    CODE_NOT_HONOURED = "code_not_honoured"
+    NO_ACCOUNT = "no_account"
+    UNSUPPORTED_KIND = "unsupported_kind"
+
+
 class UnreachableServer(Exception):
-    """A member's media server could not be used, and why, in one sentence."""
+    """A member's media server could not be used, and why.
+
+    ``host`` is the name the address gave, for the reasons that are about it, and
+    ``status`` the code a server answered with, for the one that is about that.
+    """
+
+    def __init__(self, reason: Refusal, *, host: str = "", status: int | None = None):
+        super().__init__(f"{reason} {host}".strip() if host else str(reason))
+        self.reason = reason
+        self.host = host
+        self.status = status
 
 
 class ServerRefused(UnreachableServer):
@@ -111,9 +152,8 @@ class ServerRefused(UnreachableServer):
     and a code looked up with ``404`` means it lapsed while nobody was typing.
     """
 
-    def __init__(self, message: str, status: int):
-        super().__init__(message)
-        self.status = status
+    def __init__(self, status: int):
+        super().__init__(_answered_badly(status), status=status)
 
 
 _Address = ipaddress.IPv4Address | ipaddress.IPv6Address
@@ -176,20 +216,17 @@ def _resolved_addresses(host: str, port: int) -> list[_Address]:
     address is spelled perfectly and whose nameserver is asleep, and trying again
     is the only thing that answers it.
     """
-    unknown = f"No server could be found at the name {host}, so check the address for a typo."
     infos, failure = _lookup(host, port)
     if failure is not None:
-        raise UnreachableServer(unknown) from failure
+        raise UnreachableServer(Refusal.UNKNOWN_NAME, host=host) from failure
     if infos is None:
-        raise UnreachableServer(
-            f"Looking up the name {host} took too long, so try again in a moment."
-        )
+        raise UnreachableServer(Refusal.LOOKUP_TOO_SLOW, host=host)
     try:
         addresses = [ipaddress.ip_address(info[4][0]) for info in infos if info[4]]
     except (ValueError, IndexError) as error:
-        raise UnreachableServer(unknown) from error
+        raise UnreachableServer(Refusal.UNKNOWN_NAME, host=host) from error
     if not addresses:
-        raise UnreachableServer(unknown)
+        raise UnreachableServer(Refusal.UNKNOWN_NAME, host=host)
     return addresses
 
 
@@ -217,10 +254,7 @@ def _reachable_addresses(host: str, port: int) -> list[str]:
     addresses = [written] if written is not None else _resolved_addresses(host, port)
     for address in addresses:
         if not _is_public(address):
-            raise UnreachableServer(
-                f"The address {host} points at a private network that this server cannot reach, "
-                "so a media server it can import from has to be one reachable from the internet."
-            )
+            raise UnreachableServer(Refusal.PRIVATE_ADDRESS, host=host)
     return [str(address) for address in addresses]
 
 
@@ -246,7 +280,7 @@ def checked_base_url(url: str) -> tuple[str, list[str]]:
         host = parsed.hostname
         port = parsed.port
     except ValueError as error:
-        raise UnreachableServer("That address could not be read as a web address.") from error
+        raise UnreachableServer(Refusal.NOT_AN_ADDRESS) from error
     if parsed.scheme != "https":
         # Plain http is refused rather than carried. The address has already been
         # made to be a public one — a private answer is turned away above — so
@@ -254,14 +288,9 @@ def checked_base_url(url: str) -> tuple[str, list[str]]:
         # carries the member's own access token in a header. There is no version
         # of that worth sending in the clear, and a member whose server has no
         # certificate can still save its answer out of a browser and upload it.
-        raise UnreachableServer(
-            "A media server address has to start with https:// — the key you gave "
-            "travels with the request, and nothing here will send one unencrypted."
-        )
+        raise UnreachableServer(Refusal.NOT_HTTPS)
     if not host:
-        raise UnreachableServer(
-            "That address names no server, so give the host and port of your media server."
-        )
+        raise UnreachableServer(Refusal.NO_HOST)
     addresses = _reachable_addresses(host, port or (443 if parsed.scheme == "https" else 80))
     # A resolved IPv6 host comes back from urlparse without its brackets, and the
     # colons in it would be read as a port if they went back in bare.
@@ -271,29 +300,15 @@ def checked_base_url(url: str) -> tuple[str, list[str]]:
     return f"{parsed.scheme}://{netloc}{parsed.path.rstrip('/')}", addresses
 
 
-def _too_much() -> str:
-    """Say that an answer was too large, without naming a number to a member."""
-    return (
-        "Your media server sent more at once than can be read here, "
-        "so import it in smaller libraries if you can."
-    )
-
-
-def _answered_badly(status: int) -> str:
+def _answered_badly(status: int) -> Refusal:
     """Say what a status code means to somebody who typed an address into a form."""
     if status in (401, 403):
-        return "Your media server refused that access token, so check it and make a new one."
+        return Refusal.KEY_REFUSED
     if 300 <= status < 400:
-        return (
-            "Your media server redirected the request, which is not followed here, "
-            "so give the address it redirects to instead."
-        )
+        return Refusal.REDIRECTED
     if status == 404:
-        return (
-            "Nothing at that address answered as a media server, "
-            "so check the address, including any path it is served under."
-        )
-    return f"Your media server answered {status} rather than the library it was asked for."
+        return Refusal.NOT_FOUND
+    return Refusal.ERROR_STATUS
 
 
 def fetch_json(
@@ -305,9 +320,6 @@ def fetch_json(
     timeout,
     deadline: float,
     max_bytes: int,
-    unreachable: str,
-    unreadable: str,
-    too_slow: str,
     body: dict | None = None,
 ):
     """Fetch one JSON document from a checked address, bounded, or say why not.
@@ -315,9 +327,9 @@ def fetch_json(
     Shaped after :mod:`connectors._http`, which answers every failure with
     ``None``. That is right for a rating badge that can simply not appear, and
     wrong here: a member who mistyped one of two fields has to be told which, so
-    each way of failing raises its own sentence. Three of them are the caller's,
-    because only the caller knows what the remedy is on the software it reads —
-    a Jellyfin library can be saved out of a browser, a Plex one cannot.
+    each way of failing raises its own :class:`Refusal`. What to do about one is
+    said where it is worded, since the remedy depends on the software read — a
+    Jellyfin library can be saved out of a browser, a Plex one cannot.
 
     The answer is asked for uncompressed and read as it came. A compressed one
     would have to be expanded before it could be measured, and expanding is
@@ -327,7 +339,7 @@ def fetch_json(
     """
     left = deadline - time.monotonic()
     if left <= 0:
-        raise UnreachableServer(too_slow)
+        raise UnreachableServer(Refusal.TOO_SLOW)
     try:
         # Bounded as a whole as well as read by read: a timeout only says how
         # long one read off the socket may take, and a server sending a byte just
@@ -344,20 +356,20 @@ def fetch_json(
             allow_redirects=False,
         ) as response:
             if response.status_code != 200:
-                raise ServerRefused(_answered_badly(response.status_code), response.status_code)
+                raise ServerRefused(response.status_code)
             length = response.headers.get("Content-Length")
             if length is not None and length.isdigit() and int(length) > max_bytes:
-                raise UnreachableServer(_too_much())
-            read = _read_bounded(response, deadline, max_bytes, too_slow)
+                raise UnreachableServer(Refusal.TOO_LARGE)
+            read = _read_bounded(response, deadline, max_bytes)
     except requests.RequestException as error:
-        raise UnreachableServer(unreachable) from error
+        raise UnreachableServer(Refusal.NO_ANSWER, host=urlparse(url).hostname or "") from error
     try:
         return json.loads(read)
     except ValueError as error:
-        raise UnreachableServer(unreadable) from error
+        raise UnreachableServer(Refusal.UNREADABLE) from error
 
 
-def _read_bounded(response, deadline: float, max_bytes: int, too_slow: str) -> bytes:
+def _read_bounded(response, deadline: float, max_bytes: int) -> bytes:
     """Read an answer a piece at a time, and stop at whichever bound comes first.
 
     Both bounds have to be asked about while the body is still arriving. A size
@@ -372,7 +384,7 @@ def _read_bounded(response, deadline: float, max_bytes: int, too_slow: str) -> b
         read.append(chunk)
         size += len(chunk)
         if size > max_bytes:
-            raise UnreachableServer(_too_much())
+            raise UnreachableServer(Refusal.TOO_LARGE)
         if time.monotonic() > deadline:
-            raise UnreachableServer(too_slow)
+            raise UnreachableServer(Refusal.TOO_SLOW)
     return b"".join(read)

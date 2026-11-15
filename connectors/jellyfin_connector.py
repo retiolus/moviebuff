@@ -25,6 +25,7 @@ import time
 from urllib.parse import urlencode
 
 from .media_server import (
+    Refusal,
     ServerRefused,
     UnreachableServer,
     checked_base_url,
@@ -201,21 +202,12 @@ class JellyfinConnector:
             data = self._post("/QuickConnect/Initiate")
         except ServerRefused as refusal:
             if refusal.status in (401, 403):
-                raise UnreachableServer(
-                    "Your media server has Quick Connect switched off. Whoever administers it "
-                    "turns it back on under Dashboard, then General."
-                ) from refusal
+                raise UnreachableServer(Refusal.QUICK_CONNECT_OFF) from refusal
             if refusal.status in (404, 405):
-                raise UnreachableServer(
-                    "Your media server is too old to be paired this way, so use an access "
-                    "token instead."
-                ) from refusal
+                raise UnreachableServer(Refusal.TOO_OLD) from refusal
             raise
         if not isinstance(data, dict) or not data.get("Secret") or not data.get("Code"):
-            raise UnreachableServer(
-                "Your media server answered something that is not a Quick Connect request, "
-                "so check that the address points at Jellyfin."
-            )
+            raise UnreachableServer(Refusal.NOT_JELLYFIN)
         return data
 
     def quick_connect_state(self, secret: str) -> dict | None:
@@ -253,9 +245,7 @@ class JellyfinConnector:
             if isinstance(account, dict):
                 user_id = str(account.get("Id") or "")
         if not token:
-            raise UnreachableServer(
-                "Your media server did not hand back a way in for that code, so start again."
-            )
+            raise UnreachableServer(Refusal.CODE_NOT_HONOURED)
         return token, user_id
 
     def sign_out(self) -> None:
@@ -378,10 +368,7 @@ class JellyfinConnector:
         )
         found = data.get("Items") if isinstance(data, dict) else None
         if not isinstance(found, list):
-            raise UnreachableServer(
-                "Your media server answered something that is not a library, "
-                "so check that the address points at Jellyfin."
-            )
+            raise UnreachableServer(Refusal.NOT_JELLYFIN)
         return found
 
     def _get(self, path: str, params: dict | None = None, *, deadline: float | None = None):
@@ -407,7 +394,7 @@ class JellyfinConnector:
         body: dict | None = None,
         deadline: float | None = None,
     ):
-        """Fetch one JSON document, bounded, and say plainly when it does not come."""
+        """Fetch one JSON document, bounded, and say why when it does not come."""
         url = f"{self.base_url}{path}"
         if params:
             url = f"{url}?{urlencode(params)}"
@@ -420,16 +407,4 @@ class JellyfinConnector:
             timeout=self.timeout,
             deadline=deadline if deadline is not None else time.monotonic() + TOTAL_SECONDS,
             max_bytes=MAX_PAGE_BYTES,
-            unreachable=(
-                f"Nothing answered at {self.base_url}, so check that the server is running "
-                "and that it can be reached from outside your home network."
-            ),
-            unreadable=(
-                "Your media server answered something that could not be read, "
-                "so check that the address points at Jellyfin."
-            ),
-            too_slow=(
-                "Your media server took too long to send its library, so save it from your "
-                "own browser and upload the file instead."
-            ),
         )

@@ -38,7 +38,7 @@ from connections import services, tasks
 from connections.models import CODE_DEADLINE, MediaServerConnection
 from connectors import jellyfin_connector
 from connectors.jellyfin_connector import JellyfinConnector
-from connectors.media_server import ServerRefused, UnreachableServer
+from connectors.media_server import Refusal, ServerRefused, UnreachableServer
 from imports.models import ImportJob
 
 from .test_backfill import A_FILM, AN_ADDRESS, THEIR_ACCOUNT
@@ -138,17 +138,12 @@ class AskingForACodeTests(TestCase):
         # The one refusal a member can act on without being an administrator:
         # somebody else has to turn it back on, and they have to know that.
         refused = a_server(
-            open_quick_connect=Mock(
-                side_effect=UnreachableServer(
-                    "Your media server has Quick Connect switched off. Whoever administers it "
-                    "turns it back on under Dashboard, then General."
-                )
-            )
+            open_quick_connect=Mock(side_effect=UnreachableServer(Refusal.QUICK_CONNECT_OFF))
         )
 
         response = self.ask(refused)
 
-        self.assertContains(self.client.get(response.url), "Quick Connect switched off")
+        self.assertContains(self.client.get(response.url), "Quick Connect is off")
         self.assertEqual(self.row().pull_code, "")
 
     def test_a_code_older_than_the_far_side_keeps_it_is_not_shown(self):
@@ -259,7 +254,7 @@ class SpendingTests(TestCase):
         self.assertEqual(self.row().pull_secret, "")
 
     def test_a_fetch_that_fails_still_hands_the_way_in_back(self):
-        server = a_server(library=Mock(side_effect=UnreachableServer("It stopped.")))
+        server = a_server(library=Mock(side_effect=UnreachableServer(Refusal.NO_ANSWER)))
         with patch("connections.services.JellyfinConnector", return_value=server):
             tasks.pull_library(self.connection.pk)
 
@@ -343,7 +338,7 @@ class RefusalTests(SimpleTestCase):
             return JellyfinConnector(AN_ADDRESS)
 
     def refusing(self, status):
-        return patch.object(JellyfinConnector, "_call", side_effect=ServerRefused("no", status))
+        return patch.object(JellyfinConnector, "_call", side_effect=ServerRefused(status))
 
     def test_quick_connect_switched_off_is_told_apart_from_a_server_too_old(self):
         with self.refusing(401), self.assertRaises(UnreachableServer) as off:
@@ -353,8 +348,8 @@ class RefusalTests(SimpleTestCase):
 
         # Two different remedies: somebody turns a setting back on, or nobody can
         # do anything and the member uses a token instead.
-        self.assertIn("switched off", str(off.exception))
-        self.assertIn("too old", str(old.exception))
+        self.assertEqual(off.exception.reason, Refusal.QUICK_CONNECT_OFF)
+        self.assertEqual(old.exception.reason, Refusal.TOO_OLD)
 
     def test_a_code_the_server_has_forgotten_is_an_answer_rather_than_a_failure(self):
         with self.refusing(404):

@@ -21,7 +21,7 @@ from django.test import SimpleTestCase
 
 from connectors import jellyfin_connector, media_server
 from connectors.jellyfin_connector import MAX_PAGE_BYTES, JellyfinConnector
-from connectors.media_server import UnreachableServer
+from connectors.media_server import Refusal, UnreachableServer
 
 AN_ADDRESS = "https://jellyfin.example.org"
 # Where that name was judged to live, which is what the connector dials.
@@ -142,7 +142,7 @@ class PagingTests(SimpleTestCase):
         with patcher, self.assertRaises(UnreachableServer) as refused:
             a_connector().library("someone")
 
-        self.assertIn("Jellyfin", str(refused.exception))
+        self.assertEqual(refused.exception.reason, Refusal.NOT_JELLYFIN)
 
 
 class BodyTests(SimpleTestCase):
@@ -154,7 +154,7 @@ class BodyTests(SimpleTestCase):
         with patcher, self.assertRaises(UnreachableServer) as refused:
             a_connector().whoami()
 
-        self.assertIn("more at once", str(refused.exception))
+        self.assertEqual(refused.exception.reason, Refusal.TOO_LARGE)
 
     def test_the_answer_is_asked_for_uncompressed(self):
         # A compressed answer would have to be expanded before it could be
@@ -187,4 +187,4 @@ class BodyTests(SimpleTestCase):
         with patcher, clock, self.assertRaises(UnreachableServer) as refused:
             a_connector().whoami()
 
-        self.assertIn("too long", str(refused.exception))
+        self.assertEqual(refused.exception.reason, Refusal.TOO_SLOW)

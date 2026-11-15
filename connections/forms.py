@@ -43,6 +43,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.media_server import UnreachableServer, safe_base_url
 
+from . import refusals
 from .browse import safe_browse_url
 from .known_services import JELLYFIN
 
@@ -68,10 +69,9 @@ class AddressForm(forms.Form):
     def clean_base_url(self):
         """Settle the address here, and hand back the normalised form of it.
 
-        The sentence a refusal carries is the connector's own, in English, and it
-        is passed through rather than replaced: only that sentence knows whether
-        the address named nothing, pointed inside this network, or was not
-        ``https`` at all, and a member can act on each of those differently.
+        The refusal says which of its reasons it is — the address named nothing,
+        pointed inside a private network, or was not ``https`` at all — and each
+        is worded apart, since a member acts on each of them differently.
 
         What comes back is what the connector would have made of the address
         anyway — scheme, host, port and path, without the trailing slash — so
@@ -81,7 +81,7 @@ class AddressForm(forms.Form):
         try:
             return safe_base_url(self.cleaned_data["base_url"])
         except UnreachableServer as error:
-            raise forms.ValidationError(str(error)) from error
+            raise forms.ValidationError(refusals.said(error)) from error
 
 
 class JellyfinPairForm(AddressForm):

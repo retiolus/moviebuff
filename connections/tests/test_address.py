@@ -21,7 +21,7 @@ from django.test import SimpleTestCase
 
 from connectors import media_server
 from connectors.jellyfin_connector import JellyfinConnector
-from connectors.media_server import UnreachableServer, safe_base_url
+from connectors.media_server import Refusal, UnreachableServer, safe_base_url
 
 
 def resolving_to(*addresses):
@@ -35,12 +35,19 @@ class SchemeTests(SimpleTestCase):
         with self.assertRaises(UnreachableServer) as refused:
             safe_base_url("http://jellyfin.example.org")
 
-        self.assertIn("https", str(refused.exception))
+        self.assertEqual(refused.exception.reason, Refusal.NOT_HTTPS)
 
     def test_something_that_is_not_a_web_address_at_all_is_refused(self):
-        for written in ("file:///etc/passwd", "jellyfin.example.org", "https://", ""):
-            with self.subTest(written=written), self.assertRaises(UnreachableServer):
+        for written, reason in (
+            ("file:///etc/passwd", Refusal.NOT_HTTPS),
+            ("jellyfin.example.org", Refusal.NOT_HTTPS),
+            ("", Refusal.NOT_HTTPS),
+            ("https://", Refusal.NO_HOST),
+            ("https://jellyfin.example.org:99999", Refusal.NOT_AN_ADDRESS),
+        ):
+            with self.subTest(written=written), self.assertRaises(UnreachableServer) as refused:
                 safe_base_url(written)
+            self.assertEqual(refused.exception.reason, reason)
 
 
 class InsideTests(SimpleTestCase):
@@ -63,9 +70,10 @@ class InsideTests(SimpleTestCase):
         )
         for written in inside:
             with self.subTest(written=written), patch("socket.getaddrinfo") as looked_up:
-                with self.assertRaises(UnreachableServer):
+                with self.assertRaises(UnreachableServer) as refused:
                     safe_base_url(written)
                 looked_up.assert_not_called()
+            self.assertEqual(refused.exception.reason, Refusal.PRIVATE_ADDRESS)
 
     def test_a_name_answering_from_inside_is_refused(self):
         with resolving_to("127.0.0.1"), self.assertRaises(UnreachableServer):
@@ -79,8 +87,11 @@ class InsideTests(SimpleTestCase):
 
     def test_a_name_that_answers_to_nothing_is_refused_rather_than_carried(self):
         with patch("socket.getaddrinfo", side_effect=socket.gaierror):
-            with self.assertRaises(UnreachableServer):
+            with self.assertRaises(UnreachableServer) as refused:
                 safe_base_url("https://jellyfin.example.org")
+
+        self.assertEqual(refused.exception.reason, Refusal.UNKNOWN_NAME)
+        self.assertEqual(refused.exception.host, "jellyfin.example.org")
 
 
 class SlowResolverTests(SimpleTestCase):
@@ -109,7 +120,7 @@ class SlowResolverTests(SimpleTestCase):
         # And told apart from a name that answers with nothing: "check it for a
         # typo" is the wrong thing to say to somebody whose address is spelled
         # perfectly and whose nameserver is asleep.
-        self.assertIn("too long", str(refused.exception))
+        self.assertEqual(refused.exception.reason, Refusal.LOOKUP_TOO_SLOW)
 
 
 class NormaliseTests(SimpleTestCase):

@@ -40,7 +40,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from connectors.jellyfin_connector import CONNECT_TIMEOUT, JellyfinConnector
-from connectors.media_server import UnreachableServer
+from connectors.media_server import Refusal, UnreachableServer
 from imports.models import ImportJob
 from imports.services import start
 
@@ -532,9 +532,7 @@ def pull(connection) -> ImportJob:
         # step earlier, by :data:`connections.forms.PULL_FORMS`; this is what
         # catches the day those two stop agreeing. Giving another kind a fetch
         # means a connector of its own here, not a branch inside this one.
-        raise UnreachableServer(
-            "This server does not know how to read a library from that kind of media server."
-        )
+        raise UnreachableServer(Refusal.UNSUPPORTED_KIND)
     base_url, token, remote_user_id, borrowed = _credentials_for(connection)
     connector = JellyfinConnector(
         base_url, token, device=device_name(), device_id=device_id_for(connection)
@@ -545,10 +543,7 @@ def pull(connection) -> ImportJob:
             # not know their own user id to be asked for theirs.
             remote_user_id = str((connector.whoami() or {}).get("Id") or "")
         if not remote_user_id:
-            raise UnreachableServer(
-                "Your media server did not say which account that token belongs to, "
-                "so give the user id shown on its dashboard."
-            )
+            raise UnreachableServer(Refusal.NO_ACCOUNT)
         library = connector.library(remote_user_id)
     finally:
         if borrowed:

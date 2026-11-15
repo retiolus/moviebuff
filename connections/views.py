@@ -32,7 +32,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from connections import ingest, known_services, selectors, services, tasks
+from connections import ingest, known_services, refusals, selectors, services, tasks
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
 from connections.rows import form_ids
@@ -438,11 +438,7 @@ def _pair(request, connection):
     try:
         services.open_pairing(connection, base_url=form.cleaned_data["base_url"])
     except UnreachableServer as refusal:
-        # The connector's own sentence, in English, passed through the way the
-        # address field passes one through: only it knows whether Quick Connect
-        # was switched off, the server is too old, or nothing answered at all,
-        # and a member acts differently on each.
-        messages.error(request, str(refusal))
+        messages.error(request, refusals.said(refusal))
         return _back(connection)
     messages.success(request, _("Your server gave a code. Approve it there, then come back here."))
     return _back(connection)
@@ -481,7 +477,7 @@ def connection_claim(request, pk):
     try:
         standing = services.pairing_state(connection)
     except UnreachableServer as refusal:
-        messages.error(request, str(refusal))
+        messages.error(request, refusals.said(refusal))
         return _back(connection)
 
     if standing == services.PAIRING_LAPSED:

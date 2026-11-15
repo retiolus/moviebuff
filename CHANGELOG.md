@@ -55,6 +55,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   again.
 - The import review pages are as wide as the rest of the site and lead back to
   their service.
+- When your Jellyfin cannot be reached or refuses, you are told why and what to
+  do in your own language.
 
 ### Upgrading
 

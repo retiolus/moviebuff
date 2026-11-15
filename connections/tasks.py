@@ -36,9 +36,10 @@ from celery import shared_task
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import translation
+from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 
-from connections import ingest, links, preparing, services
+from connections import ingest, links, preparing, refusals, services
 from connections.models import InboxEvent, MediaServerConnection
 from connectors.media_server import UnreachableServer
 from imports import tasks as import_tasks
@@ -340,17 +341,11 @@ def queue_pull(connection) -> bool:
 def _refusal(connection, error) -> str:
     """Say why a fetch stopped, in something the member can act on.
 
-    Half of this cannot be translated, and it is the half that matters. Nothing
-    under ``connectors/`` imports Django, so the sentence an unreachable server
-    raises arrives in English — and only that sentence knows which of the two
-    things the member typed was refused. What this side can put in their language
-    is the lead-in around it, and the whole of an unreadable answer, which was one
-    of ours to begin with.
+    Worded only once the member's language is active, since the connector hands
+    over a reason and never a sentence.
     """
     if isinstance(error, UnreachableServer):
-        return _written_for(
-            connection, _("Your media server could not be read. %(reason)s"), reason=error
-        )
+        return _written_for(connection, lazy(refusals.said, str)(error))
     # An unreadable answer already raises one of this server's own sentences, so
     # there is nothing to wrap it in — resolving it is the whole of the work.
     return _written_for(connection, error)
