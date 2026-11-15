@@ -1,0 +1,48 @@
+{% load i18n %}
+{% comment %}A Jellyfin library brought across by Quick Connect: the member's
+server shows a code, they approve it there, and this server reads the library
+once. No key, and no need to administer that server — but it has to be reachable
+from here. Takes `row`.{% endcomment %}
+<h3 class="h6">{% translate "With a code from Jellyfin" %}</h3>
+{% if row.connection.is_pulling %}
+<p role="status" class="mb-1"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% translate "Your library is being fetched." %}</p>
+<p class="small text-body-secondary">
+  {% blocktranslate with when=row.connection.pull_started_at|date:"DATETIME_FORMAT" %}Asked for on {{ when }}. If nothing has arrived in a quarter of an hour, this page will offer to ask again.{% endblocktranslate %}
+</p>
+{% elif row.connection.is_pairing and row.connection.pull_code %}
+<div class="svc-card text-center mb-3">
+  <p class="svc-code mb-1" role="status">{{ row.connection.pull_code }}</p>
+  <p class="small text-body-secondary mb-0">{% translate "Jellyfin → Settings → Quick Connect · ten minutes" %}</p>
+</div>
+<div class="d-flex flex-wrap gap-2">
+  <form method="post" action="{% url 'connection_claim' row.connection.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">{% translate "I have approved it" %}</button>
+  </form>
+  <form method="post" action="{% url 'connection_unpair' row.connection.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-link">{% translate "Drop this code" %}</button>
+  </form>
+</div>
+{% else %}
+{% if row.connection.pull_went_quiet %}
+<p class="small text-warning-emphasis"><strong>{% translate "The last attempt never finished." %}</strong> {% translate "Nothing was written to your account. Asking again replaces it." %}</p>
+{% endif %}
+{% if row.connection.pull_error %}
+<p class="small text-warning-emphasis"><strong>{% translate "The last attempt stopped." %}</strong> {{ row.connection.pull_error }}</p>
+{% endif %}
+{% if row.connection %}{% url 'connection_pair' row.connection.pk as pair_url %}{% else %}{% url 'connection_start' row.service.key as pair_url %}{% endif %}
+<form method="post" action="{{ pair_url }}">
+  {% csrf_token %}
+  <input type="hidden" name="then" value="pair">
+  {% for field in row.pair_form %}
+  <div class="mb-2">
+    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+    {{ field }}
+    {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  <p class="form-text">{% translate "Your server has to be reachable from the internet." %}</p>
+  <button type="submit" class="btn btn-primary">{% translate "Ask my server for a code" %}</button>
+</form>
+{% endif %}

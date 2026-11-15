@@ -18,6 +18,8 @@ from imports.models import ImportItem, ImportJob
 from movies.models import Movie
 from tv.models import TvShow
 
+LETTERBOXD = reverse("bring_from", args=["letterboxd"])
+
 DIARY_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
     "2023-11-02,Parasite,2019,https://boxd.it/a,4,,,2019-12-01\n"
@@ -63,7 +65,7 @@ class UploadTests(TestCase):
 
         response, queued = self.post(export=wrong)
 
-        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
+        self.assertRedirects(response, LETTERBOXD)
         self.assertFalse(ImportJob.objects.exists())
         queued.assert_not_called()
 
@@ -73,7 +75,7 @@ class UploadTests(TestCase):
         response, queued = self.post()
 
         self.assertEqual(ImportJob.objects.count(), 1)
-        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
+        self.assertRedirects(response, LETTERBOXD)
         queued.assert_not_called()
 
     def test_a_stranger_cannot_upload(self):
@@ -247,7 +249,7 @@ class ReviewTests(TestCase):
     def test_discarding_takes_the_proposal_away(self):
         response = self.client.post(reverse("import_discard", args=[self.job.pk]))
 
-        self.assertRedirects(response, f"{reverse('settings')}?tab=import")
+        self.assertRedirects(response, LETTERBOXD)
         self.assertFalse(ImportJob.objects.filter(pk=self.job.pk).exists())
 
 
@@ -397,12 +399,52 @@ class SettingsPanelTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_the_panel_offers_every_source_and_says_where_to_find_the_file(self):
+    def test_the_tab_offers_every_service_and_each_page_says_where_the_file_is(self):
+        response = self.client.get(f"{reverse('settings')}?tab=import")
+        page = self.client.get(LETTERBOXD)
+
+        for service in ("letterboxd", "mal", "jellyfin"):
+            self.assertContains(response, reverse("bring_from", args=[service]))
+        self.assertContains(page, "Export your data")
+        self.assertContains(page, "https://letterboxd.com/settings/data/")
+        self.assertContains(page, 'name="export"')
+        self.assertContains(page, 'value="letterboxd"')
+
+    def test_each_tile_says_what_came_of_the_last_import_and_the_tab_lists_them(self):
+        ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.DONE)
+        ImportJob.objects.create(user=self.user, source="mal", state=ImportJob.FAILED)
+
         response = self.client.get(f"{reverse('settings')}?tab=import")
 
-        self.assertContains(response, "Letterboxd")
-        self.assertContains(response, "MyAnimeList")
-        self.assertContains(response, "Export your data")
+        self.assertContains(response, "Imported on")
+        self.assertContains(response, "The last import stopped")
+        self.assertContains(response, "Imports you have run")
+
+    def test_a_refused_file_says_why_on_its_service_page(self):
+        too_big = io.BytesIO(b"x")
+        too_big.name = "export.zip"
+
+        with patch("imports.forms.MAX_UPLOAD_BYTES", 0):
+            response = self.client.post(
+                reverse("import_start"), {"source": "letterboxd", "export": too_big}, follow=True
+            )
+
+        self.assertRedirects(response, LETTERBOXD)
+        self.assertContains(response, "larger than")
+        self.assertFalse(ImportJob.objects.exists())
+
+    def test_once_imported_a_page_says_when_and_folds_the_way_in(self):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.DONE)
+
+        page = self.client.get(LETTERBOXD)
+
+        self.assertContains(page, "Imported on")
+        self.assertContains(page, reverse("import_review", args=[job.pk]))
+        self.assertContains(page, "Import again</summary>")
+        self.assertContains(page, 'name="export"')
+
+    def test_a_service_nothing_answers_to_has_no_page(self):
+        self.assertEqual(self.client.get(reverse("bring_from", args=["simkl"])).status_code, 404)
 
     def test_an_import_already_going_is_offered_instead_of_a_second_one(self):
         job = ImportJob.objects.create(
@@ -410,6 +452,8 @@ class SettingsPanelTests(TestCase):
         )
 
         response = self.client.get(f"{reverse('settings')}?tab=import")
+        page = self.client.get(LETTERBOXD)
 
         self.assertContains(response, reverse("import_review", args=[job.pk]))
-        self.assertNotContains(response, 'name="export"')
+        self.assertContains(page, reverse("import_review", args=[job.pk]))
+        self.assertNotContains(page, 'name="export"')

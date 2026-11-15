@@ -125,8 +125,8 @@ class Source:
 
     key: str
     label: str
-    # What the member is looking for on the other service's own site, said in
-    # their words rather than ours: an import fails most often at the download.
+    # The path to the export on the other service's own site, in the member's
+    # words rather than ours: an import fails most often at the download.
     hint: str
     # What the file picker offers. Not a check — the readers sniff what they are
     # handed — only a way to save the member from choosing an obvious wrong file.
@@ -134,6 +134,19 @@ class Source:
     read: object
     # Reads what the same file says beside its titles, for a source that says more.
     read_extras: object = None
+    # The service a member knows this file from, which is the page it is offered
+    # on. Several sources can share one: a media server read live and read from a
+    # file is still one service to the member.
+    service: str = ""
+    # Where the other service hands the export out, opened from the first step.
+    export_url: str = ""
+    # What draws this way in on the service's page. A file by default; a source
+    # reached by signing in somewhere draws its own.
+    road_template: str = "imports/components/roads/file.html"
+
+    @property
+    def service_key(self) -> str:
+        return self.service or self.key
 
     def entries(self, fileobj) -> list[Entry] | None:
         """Return what the file holds, or ``None`` if it is not this source's."""
@@ -150,10 +163,8 @@ def _letterboxd() -> Source:
     return Source(
         key="letterboxd",
         label=_("Letterboxd"),
-        hint=_(
-            "On Letterboxd, open Settings → Data → Export your data. Upload the "
-            "ZIP file it downloads, without unpacking it."
-        ),
+        hint=_("Settings → Data → Export your data"),
+        export_url="https://letterboxd.com/settings/data/",
         accepts=".zip",
         read=read,
     )
@@ -165,10 +176,8 @@ def _myanimelist() -> Source:
     return Source(
         key="mal",
         label=_("MyAnimeList"),
-        hint=_(
-            "On MyAnimeList, open your profile → Export, choose the anime list, "
-            "and upload the file it downloads."
-        ),
+        hint=_("Profile → Export → Anime list"),
+        export_url="https://myanimelist.net/panel.php?go=export",
         accepts=".xml,.gz",
         read=read,
     )
@@ -180,21 +189,12 @@ def _jellyfin() -> Source:
     return Source(
         key="jellyfin",
         label=_("Jellyfin"),
-        # The easy road first, and the long one after it. Making a key means
-        # opening a dashboard only an administrator of that server can reach, so
-        # a hint that led with the URL was addressed to a minority of members
-        # without saying so.
-        hint=_(
-            "Jellyfin has no export. Simplest: pair with a code on the Connections "
-            "tab and this server fetches your library for you. By hand instead — open "
-            "your server's address followed by this in a browser on your own network, "
-            "and upload what it answers, with your key or access token in the last "
-            "field: /Items?userId=YOUR-USER-ID&recursive=true&includeItemTypes=Movie,"
-            "Series,Season,Episode&fields=ProviderIds,ParentIndexNumber,IndexNumber,"
-            "ProductionYear,ChildCount&enableUserData=true&api_key=YOUR-KEY"
-        ),
+        # Jellyfin has no export: the file is what its own API answers, which
+        # only the road's template can say how to ask for.
+        hint="",
         accepts=".json",
         read=read,
+        road_template="imports/components/roads/jellyfin_file.html",
     )
 
 
@@ -220,6 +220,11 @@ def source(key: str) -> Source | None:
 def sources() -> list[Source]:
     """Return every source, in the order the picker offers them."""
     return [_BUILDERS[key]() for key, _label in SOURCE_CHOICES]
+
+
+def sources_of(service: str) -> list[Source]:
+    """Return the sources a member reaches from ``service``'s page, in picker order."""
+    return [found for found in sources() if found.service_key == service]
 
 
 def parse_date(value: str) -> datetime.date | None:

@@ -66,6 +66,9 @@ class PageCase(TestCase):
         return self.client.get(reverse("unplaced_list"))
 
     def panel(self):
+        return self.client.get(reverse("bring_from", args=["jellyfin"]))
+
+    def tab(self):
         return self.client.get(reverse("settings"), {"tab": "connections"})
 
 
@@ -351,7 +354,7 @@ class WaitingCountTests(PageCase):
         self.stranded()
         self.stranded(s22(9))
 
-        page = self.panel().content.decode()
+        page = self.tab().content.decode()
 
         self.assertIn("app-account-dot", page)
         self.assertIn("Your account, 2 titles to sort", page)

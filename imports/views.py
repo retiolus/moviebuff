@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from imports import selectors, services, tasks
+from imports import selectors, services, sources, tasks
 from imports.forms import UploadForm
 from imports.models import ImportItem, ImportJob
 from moviebuff.catalogues import MOVIE, TV
@@ -37,16 +37,20 @@ def _job_of(request, job_id) -> ImportJob:
 def start(request):
     """Read an uploaded export and send it off to be looked up."""
     form = UploadForm(request.POST, request.FILES)
+    found = sources.source(form["source"].value() or "")
+    if found is None:
+        # Nothing on any page posts a source this server cannot read.
+        return redirect(f"{reverse('settings')}?tab=import")
     if not form.is_valid():
         for error in form.errors.values():
             messages.error(request, error[0])
-        return redirect(f"{reverse('settings')}?tab=import")
+        return redirect("bring_from", key=found.service_key)
     if selectors.unfinished_job(request.user) is not None:
         messages.error(
             request,
             _("Finish or discard the import you already have before starting another."),
         )
-        return redirect(f"{reverse('settings')}?tab=import")
+        return redirect("bring_from", key=found.service_key)
 
     upload = form.cleaned_data["export"]
     try:
@@ -58,7 +62,7 @@ def start(request):
         )
     except services.UnreadableExport as error:
         messages.error(request, str(error))
-        return redirect(f"{reverse('settings')}?tab=import")
+        return redirect("bring_from", key=found.service_key)
 
     tasks.queue_scan(job)
     return redirect("import_review", job_id=job.pk)
@@ -196,6 +200,9 @@ def skip(request, item_id):
 def discard(request, job_id):
     """Throw the whole proposal away. Nothing it wrote is undone by this."""
     job = _job_of(request, job_id)
+    found = sources.source(job.source)
     job.delete()
     messages.success(request, _("The import was discarded."))
-    return redirect(f"{reverse('settings')}?tab=import")
+    if found is None:
+        return redirect(f"{reverse('settings')}?tab=import")
+    return redirect("bring_from", key=found.service_key)

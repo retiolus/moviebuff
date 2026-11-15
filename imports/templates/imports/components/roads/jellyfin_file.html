@@ -1,0 +1,17 @@
+{% load i18n %}
+{% comment %}A Jellyfin library brought across as a file. Jellyfin has no export:
+the file is what its API answers, so the one thing to say is where to ask.
+Takes `road`, as `file.html` does.{% endcomment %}
+<h3 class="h6">{% translate "With a file" %}</h3>
+<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ road.form.source }}
+  <label class="form-label small" for="id_jellyfin_items">{% translate "Save what your server answers at this address, after its own:" %}</label>
+  <input type="text" readonly class="form-control form-control-sm font-monospace mb-3" id="id_jellyfin_items"
+         value="/Items?userId=YOUR-USER-ID&amp;recursive=true&amp;includeItemTypes=Movie,Series,Season,Episode&amp;fields=ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear,ChildCount&amp;enableUserData=true&amp;api_key=YOUR-KEY">
+  <label class="form-label small" for="{{ road.form.export.id_for_label }}">{% translate "Choose the file" %}</label>
+  <input type="file" name="{{ road.form.export.html_name }}" id="{{ road.form.export.id_for_label }}"
+         class="form-control mb-3" accept="{{ road.source.accepts }}" required>
+  {% for error in road.form.export.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+  <button type="submit" class="btn btn-outline-primary">{% translate "Read the file" %}</button>
+</form>

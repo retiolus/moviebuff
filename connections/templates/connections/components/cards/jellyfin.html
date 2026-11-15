@@ -1,75 +1,46 @@
 {% load i18n %}
-{% comment %}What a Jellyfin connection draws between its name and its switches:
-the code its plugin is bound with, where to get the plugin, where the member
-reads their server, and whom it is paired with. Drawn from
-`Service.card_template` by `connection.html`, which owns everything every kind of
-server shares. Takes `row`, as that page does.
-{% endcomment %}
-{% comment %}The code road first, because it is the only one that asks nothing of
-the member's server: no address, no key, and — the part that matters most — no
-way in from here. A media server on a home network can post outward all day and
-cannot be dialled at all, so for a great many members this is not the easiest
-road, it is the only one.
-
-The hand-wiring below it is folded, not dropped. Somebody already running the
-other plugin is connected and working, and nothing here should make them redo a
-setup that works.{% endcomment %}
-{% if row.connection.is_binding %}
-<div class="mb-3">
-  <p class="mb-1">{% translate "Type this into your media server, under Settings and then MovieBuff:" %}</p>
-  <p class="font-monospace fs-3 mb-1">{{ row.connection.bind_code }}</p>
-  <p class="form-text mb-2">{% translate "It stops working in fifteen minutes, and once it has been used." %}</p>
-  <form method="post" action="{% url 'connection_drop_code' row.connection.pk %}">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Forget this code" %}</button>
-  </form>
-</div>
-{% else %}
-<div class="mb-3">
-  <p class="mb-2">
-    {% translate "Install the MovieBuff plugin on your media server, then ask for a code and type it there. Nothing else to fill in, and you do not have to administer that server." %}
-  </p>
-  <form method="post" action="{% url 'connection_bind' row.connection.pk %}">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-primary">{% translate "Give me a code" %}</button>
-  </form>
-</div>
-{% endif %}
-
-{% include "connections/components/setup/jellyfin.html" %}
-
-{% comment %}Folded like the hook address under the card, and for the same reason: it
-fills itself in when a member types their code, so the usual member never opens
-this at all. What it is here for is the two cases that cannot fill themselves in
-— somebody who reads their server at one address from the sofa and another from
-the train, and somebody who would rather their film pages said nothing about what
-they run at home.{% endcomment %}
-<details class="small mb-3">
-  <summary>{% translate "Opening a title on your server" %}</summary>
-  <p class="mt-2 text-body-secondary">
-    {% translate "With this filled in, your own film and series pages offer a link that opens the title on your server. Nobody else sees it, and this server never asks yours whether it has anything — your browser does, when you click." %}
-  </p>
-  <form method="post" action="{% url 'connection_browse' row.connection.pk %}">
-    {% csrf_token %}
-    {% for field in row.browse_form %}
-    <div class="mb-2">
-      <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
-      {{ field }}
-      {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+{% comment %}How a Jellyfin is linked: our plugin on it, and a code typed into the
+plugin. The only road that asks nothing of the member's server — no address, no
+key, no way in from here — so it works for one on a home network, which can post
+out all day and can never be dialled. Takes `row`.{% endcomment %}
+<ol class="svc-steps">
+  <li>
+    <span class="svc-step-title">{% translate "The MovieBuff plugin on your Jellyfin" %}</span>
+    <details class="svc-fold py-0">
+      <summary class="small py-0">{% translate "Not installed yet?" %}</summary>
+      {% if row.plugin_published %}
+      <p class="small mt-2 mb-2">
+        {% blocktranslate %}Whoever runs your Jellyfin adds it once for everyone: Dashboard → Plugins → Repositories, this address, then install <strong>MovieBuff</strong> and restart.{% endblocktranslate %}
+      </p>
+      <input type="text" class="form-control form-control-sm font-monospace" readonly
+             aria-label="{% translate 'The plugin repository to add in Jellyfin' %}"
+             value="{{ request.scheme }}://{{ request.get_host }}{% url 'plugin_manifest' %}">
+      {% else %}
+      <p class="small mt-2 mb-0">
+        {% translate "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it." %}
+      </p>
+      {% endif %}
+    </details>
+  </li>
+  <li>
+    {% if row.connection.is_binding %}
+    <span class="svc-step-title">{% translate "Type it into Jellyfin" %}</span>
+    <div class="svc-card text-center mb-2">
+      <p class="svc-code mb-1" role="status">{{ row.connection.bind_code }}</p>
+      <p class="small text-body-secondary mb-0">{% translate "Jellyfin → Settings → MovieBuff · fifteen minutes" %}</p>
     </div>
-    {% endfor %}
-    <button type="submit" class="btn btn-outline-primary btn-sm">{% translate "Save" %}</button>
-  </form>
-</details>
-
-<p class="small text-body-secondary">
-  {% if row.connection.remote_user_name %}
-    {% blocktranslate with name=row.connection.remote_user_name %}Paired with {{ name }}. Events for any other account there are refused.{% endblocktranslate %}
-  {% else %}
-    {% translate "Nothing has arrived yet. The first event settles which account on your server this is paired with." %}
-  {% endif %}
-  {% if row.connection.last_event_at %}
-    {% blocktranslate with when=row.connection.last_event_at|date:"DATETIME_FORMAT" %}Last heard from on {{ when }}.{% endblocktranslate %}
-  {% endif %}
-</p>
+    <form method="post" action="{% url 'connection_drop_code' row.connection.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-link btn-sm px-0">{% translate "Forget this code" %}</button>
+    </form>
+    {% else %}
+    <span class="svc-step-title">{% translate "Get a code for Jellyfin" %}</span>
+    {% if row.connection %}{% url 'connection_bind' row.connection.pk as bind_url %}{% else %}{% url 'connection_start' row.service.key as bind_url %}{% endif %}
+    <form method="post" action="{{ bind_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="then" value="bind">
+      <button type="submit" class="btn btn-primary">{% translate "Give me a code" %}</button>
+    </form>
+    {% endif %}
+  </li>
+</ol>

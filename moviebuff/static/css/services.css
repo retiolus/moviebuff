@@ -1,0 +1,169 @@
+/* The services a member brings their films from: the grid they pick one from,
+   and the page of the one they picked. Loaded by Settings as a whole, because
+   its tabs open in place and the head is never swapped. */
+
+.svc-tiles {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: .75rem;
+}
+
+@media (min-width: 576px) {
+  .svc-tiles { grid-template-columns: 1fr 1fr; }
+}
+
+.svc-tile {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding: .875rem 1rem;
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-radius-lg);
+  background: var(--mb-surface);
+  color: var(--mb-ink-strong);
+  text-decoration: none;
+}
+
+.svc-tile:hover,
+.svc-tile:focus-visible {
+  border-color: var(--mb-accent);
+  color: var(--mb-ink-strong);
+}
+
+.svc-tile-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.svc-tile-name {
+  display: block;
+  font-weight: 600;
+}
+
+.svc-tile-line {
+  display: block;
+  font-size: .875rem;
+  color: var(--mb-ink-muted);
+}
+
+.svc-tile-line.is-waiting {
+  color: var(--bs-warning-text-emphasis);
+  font-weight: 600;
+}
+
+.svc-logo {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--mb-radius);
+}
+
+/* A service with no logo of its own is drawn with its initial. */
+.svc-initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mb-accent-tint);
+  color: var(--mb-accent-strong);
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+
+.svc-logo-lg {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.svc-on {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--mb-state-watched-ink);
+  background: var(--mb-state-watched-tint);
+  border-radius: var(--mb-radius-pill);
+  padding: .1rem .6rem;
+  white-space: nowrap;
+}
+
+/* Numbered steps down a line, so that what to do first is read before how. */
+.svc-steps {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 0;
+}
+
+.svc-steps > li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 2.75rem;
+  padding-bottom: 1.5rem;
+}
+
+.svc-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -.1rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--mb-accent);
+  color: var(--mb-accent-contrast);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .95rem;
+}
+
+.svc-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: .93rem;
+  top: 2rem;
+  bottom: .2rem;
+  width: 2px;
+  background: var(--mb-border);
+}
+
+.svc-step-title {
+  display: block;
+  font-weight: 600;
+  color: var(--mb-ink-strong);
+  margin-bottom: .5rem;
+}
+
+.svc-code {
+  font-family: var(--bs-font-monospace);
+  font-size: 2rem;
+  letter-spacing: .12em;
+  font-weight: 700;
+  color: var(--mb-ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.svc-card {
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-radius-lg);
+  background: var(--mb-surface);
+  padding: 1rem 1.125rem;
+}
+
+.svc-fold > summary {
+  cursor: pointer;
+  color: var(--mb-ink-muted);
+  padding: .75rem 0;
+}
+
+.svc-fold[open] > summary {
+  color: var(--mb-ink-strong);
+}
+
+.svc-road + .svc-road {
+  border-top: 1px solid var(--mb-border);
+  padding-top: 1rem;
+  margin-top: 1rem;
+}

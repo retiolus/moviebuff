@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 21:18+0100\n"
+"POT-Creation-Date: 2026-11-15 21:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -190,20 +190,7 @@ msgid "This server does not act on that kind of event."
 msgstr ""
 
 #: connections/known_services.py
-msgid "A Jellyfin of your own, telling this account what you watch."
-msgstr ""
-
-#: connections/known_services.py
-msgid ""
-"The plugin is handed this when you type your code, so you never have to."
-msgstr ""
-
-#: connections/known_services.py
 msgid "What I watch to the end"
-msgstr ""
-
-#: connections/known_services.py
-msgid "logged at nine tenths played"
 msgstr ""
 
 #: connections/known_services.py
@@ -212,10 +199,6 @@ msgstr ""
 
 #: connections/known_services.py
 msgid "The ratings I give there"
-msgstr ""
-
-#: connections/known_services.py
-msgid "out of ten there, out of five here"
 msgstr ""
 
 #: connections/known_services.py
@@ -275,6 +258,18 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
+#: connections/rows.py
+#, python-format
+msgid "%(count)d title to sort"
+msgid_plural "%(count)d titles to sort"
+msgstr[0] ""
+msgstr[1] ""
+
+#: connections/rows.py moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Last heard from %(when)s"
+msgstr ""
+
 #: connections/tasks.py
 msgid "Something went wrong here while reading that event."
 msgstr ""
@@ -302,42 +297,26 @@ msgstr ""
 msgid "Something went wrong here while reading your library."
 msgstr ""
 
-#: connections/templates/connections/components/cards/jellyfin.html
-msgid "Type this into your media server, under Settings and then MovieBuff:"
+#: connections/templates/connections/components/advanced.html
+#: connections/templates/connections/to_sort.html
+msgid "Something this server could not read"
 msgstr ""
 
-#: connections/templates/connections/components/cards/jellyfin.html
-msgid "It stops working in fifteen minutes, and once it has been used."
+#: connections/templates/connections/components/advanced.html
+msgctxt "service"
+msgid "Settings"
 msgstr ""
 
-#: connections/templates/connections/components/cards/jellyfin.html
-msgid "Forget this code"
+#: connections/templates/connections/components/advanced.html
+msgid "Link again"
 msgstr ""
 
-#: connections/templates/connections/components/cards/jellyfin.html
-msgid ""
-"Install the MovieBuff plugin on your media server, then ask for a code and "
-"type it there. Nothing else to fill in, and you do not have to administer "
-"that server."
-msgstr ""
-
-#: connections/templates/connections/components/cards/jellyfin.html
-msgid "Give me a code"
-msgstr ""
-
-#: connections/templates/connections/components/cards/jellyfin.html
+#: connections/templates/connections/components/advanced.html
 msgid "Opening a title on your server"
 msgstr ""
 
-#: connections/templates/connections/components/cards/jellyfin.html
-msgid ""
-"With this filled in, your own film and series pages offer a link that opens "
-"the title on your server. Nobody else sees it, and this server never asks "
-"yours whether it has anything — your browser does, when you click."
-msgstr ""
-
-#: connections/templates/connections/components/cards/jellyfin.html
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/advanced.html
+#: connections/templates/connections/components/live.html
 #: lists/templates/lists/edit.html
 #: moderation/templates/moderation/about_form.html
 #: moderation/templates/moderation/account_block.html
@@ -354,209 +333,151 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
+#: connections/templates/connections/components/advanced.html
+msgid "Secret address"
+msgstr ""
+
+#: connections/templates/connections/components/advanced.html
+msgid "Anyone holding it can write to your account."
+msgstr ""
+
+#: connections/templates/connections/components/advanced.html
+msgid ""
+"Change the address? Your server stops being heard until you have given it "
+"the new one."
+msgstr ""
+
+#: connections/templates/connections/components/advanced.html
+msgid "Change the address"
+msgstr ""
+
+#: connections/templates/connections/components/advanced.html
+msgid "Lately"
+msgstr ""
+
+#: connections/templates/connections/components/advanced.html
+msgid "What you have linked"
+msgstr ""
+
+#: connections/templates/connections/components/advanced.html
+msgid "Forget"
+msgstr ""
+
 #: connections/templates/connections/components/cards/jellyfin.html
-#, python-format
-msgid "Paired with %(name)s. Events for any other account there are refused."
+msgid "The MovieBuff plugin on your Jellyfin"
+msgstr ""
+
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Not installed yet?"
 msgstr ""
 
 #: connections/templates/connections/components/cards/jellyfin.html
 msgid ""
-"Nothing has arrived yet. The first event settles which account on your "
-"server this is paired with."
+"Whoever runs your Jellyfin adds it once for everyone: Dashboard → Plugins → "
+"Repositories, this address, then install <strong>MovieBuff</strong> and "
+"restart."
 msgstr ""
 
 #: connections/templates/connections/components/cards/jellyfin.html
-#, python-format
-msgid "Last heard from on %(when)s."
+msgid "The plugin repository to add in Jellyfin"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-#: connections/templates/connections/to_sort.html
-msgid "Something this server could not read"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid "%(total)s title your server sent is waiting for you to say what it is."
-msgid_plural ""
-"%(total)s titles your server sent are waiting for you to say what they are."
-msgstr[0] ""
-msgstr[1] ""
-
-#: connections/templates/connections/components/connection.html
-#: notifications/told.py
-msgid "Sort them"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "The address your server posts to"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Where events arrive"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/cards/jellyfin.html
 msgid ""
-"Anyone holding it can write to your account — treat it like a password, and "
-"replace it below if it gets out."
+"This server has no Jellyfin plugin to offer yet, so there is no repository "
+"to add. Ask whoever runs MovieBuff here to publish it; until then, what you "
+"watch on Jellyfin is not sent here as you watch it."
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "What it may write here"
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Type it into Jellyfin"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "What you watched before today"
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Jellyfin → Settings → MovieBuff · fifteen minutes"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid ""
-"A connection only hears what happens from now on. Bring the rest across "
-"once, from here or from the <a href=\"%(settings_url)s?tab=import\">Import "
-"tab</a>."
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Forget this code"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-#, python-format
-msgid ""
-"Your library is being fetched. It will wait on the <a "
-"href=\"%(settings_url)s?tab=import\">Import tab</a> for you to look at."
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Get a code for Jellyfin"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/cards/jellyfin.html
+msgid "Give me a code"
+msgstr ""
+
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "With a code from Jellyfin"
+msgstr ""
+
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "Your library is being fetched."
+msgstr ""
+
+#: connections/templates/connections/components/history/jellyfin_code.html
 #, python-format
 msgid ""
 "Asked for on %(when)s. If nothing has arrived in a quarter of an hour, this "
 "page will offer to ask again."
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "The last attempt never finished."
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "Jellyfin → Settings → Quick Connect · ten minutes"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "Nothing was written to your account. Asking again replaces it."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "The last attempt stopped."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Type this into your server, under Settings → Quick Connect."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"It runs out in ten minutes. Nothing is written to your account until you "
-"have reviewed the import."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/history/jellyfin_code.html
 msgid "I have approved it"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Drop this code"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Your server shows a code, you approve it there. No key needed, and it works "
-"whether or not you administer it."
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "The last attempt never finished."
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "Ask my server for a code"
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "Nothing was written to your account. Asking again replaces it."
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "The last attempt stopped."
+msgstr ""
+
+#: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Your server has to be reachable from the internet."
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "Or use a key you already have"
+#: connections/templates/connections/components/history/jellyfin_code.html
+msgid "Ask my server for a code"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/history/jellyfin_key.html
+msgid "With a key you already have"
+msgstr ""
+
+#: connections/templates/connections/components/history/jellyfin_key.html
 msgid "Your key is not kept: it is wiped before your server is called."
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
+#: connections/templates/connections/components/history/jellyfin_key.html
 msgid "Fetch my library"
 msgstr ""
 
-#: connections/templates/connections/components/connection.html
-msgid "What you have linked"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Forget"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Lately"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid ""
-"Change the address? Your server stops being heard until you have given it "
-"the new one."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Change the address"
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Disconnect this media server? What it already wrote here stays."
-msgstr ""
-
-#: connections/templates/connections/components/connection.html
-msgid "Disconnect"
+#: connections/templates/connections/components/live.html
+msgid "What it may write here"
 msgstr ""
 
 #: connections/templates/connections/components/settings_panel.html
-msgid ""
-"Your media server tells this account what you watch, as you watch it. "
-"Nothing goes the other way."
+msgid "Where do you watch?"
 msgstr ""
 
 #: connections/templates/connections/components/settings_panel.html
-msgid "Connect something else"
-msgstr ""
-
-#: connections/templates/connections/components/settings_panel.html
-msgid "Connect a media server"
-msgstr ""
-
-#: connections/templates/connections/components/settings_panel.html
-msgid "Connect"
-msgstr ""
-
-#: connections/templates/connections/components/settings_panel.html
-msgid "This server does not know how to talk to any media server yet."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid "The plugin repository to add in Jellyfin"
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"Dashboard → Plugins → Repositories, add that address, install "
-"<strong>MovieBuff</strong>, restart. An administrator does this once for the "
-"whole server — after that everyone binds their own account with a code, and "
-"nobody has to ask them for anything again."
-msgstr ""
-
-#: connections/templates/connections/components/setup/jellyfin.html
-msgid ""
-"This server has no Jellyfin plugin to offer yet, so there is no repository "
-"to add. Ask whoever runs MovieBuff here to publish it; until then, what you "
-"watch on Jellyfin is not sent here as you watch it."
+msgid "What you watch there arrives here on its own."
 msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
@@ -663,6 +584,7 @@ msgstr ""
 
 #: connections/templates/connections/to_sort.html moderation/sections.py
 #: moderation/templates/moderation/settings.html
+#: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/registration/password_change_form.html
 #: users/templates/users/components/two_factor_crumbs.html
@@ -672,6 +594,7 @@ msgid "Settings"
 msgstr ""
 
 #: connections/templates/connections/to_sort.html
+#: moviebuff/templates/moviebuff/bring_from.html
 #: users/templates/users/settings.html
 msgid "Connections"
 msgstr ""
@@ -816,6 +739,10 @@ msgstr ""
 msgid "That link was already gone."
 msgstr ""
 
+#: connections/views.py imports/views.py
+msgid "Finish or discard the import you already have before starting another."
+msgstr ""
+
 #: connections/views.py moderation/views/settings.py users/views.py
 msgid "Settings saved."
 msgstr ""
@@ -851,10 +778,6 @@ msgid ""
 "of an hour, this page will offer to ask again."
 msgstr ""
 
-#: connections/views.py imports/views.py
-msgid "Finish or discard the import you already have before starting another."
-msgstr ""
-
 #: connections/views.py
 msgid ""
 "This server could not start that just now. Nothing was kept — try again "
@@ -863,8 +786,7 @@ msgstr ""
 
 #: connections/views.py
 msgid ""
-"Your library is being fetched. When it has arrived it waits on the Import "
-"tab, where you look at it before anything is written to your account."
+"Your library is being fetched. You look at it here before anything is added."
 msgstr ""
 
 #: connections/views.py
@@ -1339,7 +1261,7 @@ msgstr ""
 
 #: fedi/templates/fedi/components/remote_list_row.html
 #: fedi/templates/fedi/remote_list.html
-#: imports/templates/imports/components/settings_panel.html
+#: imports/templates/imports/components/waiting.html
 #: lists/templates/lists/components/list_row.html
 #: lists/templates/lists/detail.html
 #: moviebuff/templates/moviebuff/partials/activity_list.html
@@ -1735,14 +1657,6 @@ msgid "You unmuted %(handle)s."
 msgstr ""
 
 #: imports/forms.py
-msgid "Where it came from"
-msgstr ""
-
-#: imports/forms.py
-msgid "The file you downloaded"
-msgstr ""
-
-#: imports/forms.py
 #, python-format
 msgid "That file is larger than %(limit)s, which no export should be."
 msgstr ""
@@ -1803,6 +1717,25 @@ msgstr ""
 msgid "Imported list"
 msgstr ""
 
+#: imports/selectors.py moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Imported on %(day)s"
+msgstr ""
+
+#: imports/selectors.py
+msgid "The last import stopped"
+msgstr ""
+
+#: imports/selectors.py
+#: imports/templates/imports/components/settings_panel.html
+msgid "Waiting for you"
+msgstr ""
+
+#: imports/selectors.py
+#: imports/templates/imports/components/settings_panel.html
+msgid "In progress"
+msgstr ""
+
 #: imports/services.py
 msgid "That is not a source this server can read."
 msgstr ""
@@ -1838,9 +1771,7 @@ msgid "Letterboxd"
 msgstr ""
 
 #: imports/sources/__init__.py
-msgid ""
-"On Letterboxd, open Settings → Data → Export your data. Upload the ZIP file "
-"it downloads, without unpacking it."
+msgid "Settings → Data → Export your data"
 msgstr ""
 
 #: imports/sources/__init__.py
@@ -1848,24 +1779,11 @@ msgid "MyAnimeList"
 msgstr ""
 
 #: imports/sources/__init__.py
-msgid ""
-"On MyAnimeList, open your profile → Export, choose the anime list, and "
-"upload the file it downloads."
+msgid "Profile → Export → Anime list"
 msgstr ""
 
 #: imports/sources/__init__.py
 msgid "Jellyfin"
-msgstr ""
-
-#: imports/sources/__init__.py
-msgid ""
-"Jellyfin has no export. Simplest: pair with a code on the Connections tab "
-"and this server fetches your library for you. By hand instead — open your "
-"server's address followed by this in a browser on your own network, and "
-"upload what it answers, with your key or access token in the last field: /"
-"Items?userId=YOUR-USER-"
-"ID&recursive=true&includeItemTypes=Movie,Series,Season,Episode&fields=ProviderIds,ParentIndexNumber,IndexNumber,ProductionYear,ChildCount&enableUserData=true&api_key=YOUR-"
-"KEY"
 msgstr ""
 
 #: imports/tasks.py
@@ -1979,41 +1897,65 @@ msgstr ""
 msgid "Nothing is moving — start it again"
 msgstr ""
 
-#: imports/templates/imports/components/settings_panel.html
-msgid ""
-"Bring what you have logged elsewhere onto this account. Nothing is written "
-"until you have looked at what was found."
+#: imports/templates/imports/components/roads/file.html
+msgid "Download your export"
 msgstr ""
 
-#: imports/templates/imports/components/settings_panel.html
-msgid "An import is waiting for you"
+#: imports/templates/imports/components/roads/file.html
+#, python-format
+msgid "Open %(name)s"
 msgstr ""
 
-#: imports/templates/imports/components/settings_panel.html
-msgid "See how it is going"
+#: imports/templates/imports/components/roads/file.html
+#: imports/templates/imports/components/roads/jellyfin_file.html
+msgid "Choose the file"
 msgstr ""
 
-#: imports/templates/imports/components/settings_panel.html
-msgid "Look at what was found"
-msgstr ""
-
-#: imports/templates/imports/components/settings_panel.html
-msgid "Discard it"
-msgstr ""
-
-#: imports/templates/imports/components/settings_panel.html
+#: imports/templates/imports/components/roads/file.html
+#: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Read the file"
 msgstr ""
 
+#: imports/templates/imports/components/roads/jellyfin_file.html
+msgid "With a file"
+msgstr ""
+
+#: imports/templates/imports/components/roads/jellyfin_file.html
+msgid "Save what your server answers at this address, after its own:"
+msgstr ""
+
 #: imports/templates/imports/components/settings_panel.html
-msgid ""
-"What an import writes stays on your account and is published to nobody: it "
-"is a record of what you watched, not an announcement that you watched it "
-"today."
+msgid "Where do your films come from?"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
 msgid "Imports you have run"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgctxt "import"
+msgid "Done"
+msgstr ""
+
+#: imports/templates/imports/components/settings_panel.html
+msgctxt "import"
+msgid "Stopped"
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
+msgid "An import is waiting for you"
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
+msgid "See how it is going"
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
+msgid "Look at what was found"
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
+msgid "Discard it"
 msgstr ""
 
 #: imports/templates/imports/find.html
@@ -8007,6 +7949,55 @@ msgstr ""
 msgid "Next tabs"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/bring_from.html
+#: users/templates/users/settings.html
+msgid "Import"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+#: moviebuff/templates/moviebuff/components/service_tiles.html
+msgid "Linked"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "%(total)s title your server sent is waiting for you to say what it is."
+msgid_plural ""
+"%(total)s titles your server sent are waiting for you to say what they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/bring_from.html notifications/told.py
+msgid "Sort them"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Link %(name)s"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+msgid "See it"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+msgid "Import again"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+msgid "Bring your history across"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Disconnect %(name)s? What it already wrote here stays."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Disconnect %(name)s"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
 msgid "Breadcrumb"
 msgstr ""
@@ -8284,6 +8275,14 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 msgid "Log in to see everything"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/service_roads.html
+msgid "Other ways"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/service_roads.html
+msgid "Nothing is added until you have looked at it."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
@@ -10959,10 +10958,6 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "Federation"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Import"
 msgstr ""
 
 #: users/templates/users/settings.html

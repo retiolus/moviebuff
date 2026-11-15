@@ -25,7 +25,7 @@ from connections.models import MediaServerConnection
 from movies.tests.test_logging import complete_movie
 from tv.models import TvEpisode, TvSeason, TvShow
 
-PANEL = f"{reverse('settings')}?tab=connections"
+PANEL = reverse("bring_from", args=["jellyfin"])
 CLAIM = reverse("plugin_claim")
 HOME = "http://192.168.1.10:8096"
 
@@ -136,7 +136,11 @@ class SayingWhereYouWatchTests(TestCase):
         cls.member = get_user_model().objects.create_user(username="casey", password="secret")
 
     def setUp(self):
-        self.connection = MediaServerConnection.objects.create(user=self.member)
+        # Linked: where a member watches is set from the settings of a server that
+        # has spoken, which is the only kind the page draws them for.
+        self.connection = MediaServerConnection.objects.create(
+            user=self.member, remote_user_name="kaonashi"
+        )
         self.client.force_login(self.member)
 
     def saving(self, said):

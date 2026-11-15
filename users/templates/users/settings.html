@@ -1,7 +1,9 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block page_title %}{% translate "Settings" %}{% endblock %}
+{% comment %}Whatever the tab: tabs open in place, and the head is never swapped.{% endcomment %}
+{% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <h1 class="h3 mb-4">{% translate "Settings" %}</h1>

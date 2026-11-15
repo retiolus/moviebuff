@@ -6,7 +6,7 @@ from django import forms
 from django.template.defaultfilters import filesizeformat
 from django.utils.translation import gettext_lazy as _
 
-from imports.sources import SOURCE_CHOICES, sources
+from imports.sources import SOURCE_CHOICES
 
 # What a member's own export can plausibly weigh. A Letterboxd zip of a decade
 # is a few hundred kilobytes and a MyAnimeList list a few dozen; this is room to
@@ -17,15 +17,11 @@ MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 class UploadForm(forms.Form):
     """Which service the file came from, and the file."""
 
-    source = forms.ChoiceField(
-        label=_("Where it came from"),
-        choices=SOURCE_CHOICES,
-        widget=forms.Select(attrs={"class": "form-select"}),
-    )
-    export = forms.FileField(
-        label=_("The file you downloaded"),
-        widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
-    )
+    # Hidden: each service's page says which file it asks for, so the member
+    # never has to say it again.
+    source = forms.ChoiceField(choices=SOURCE_CHOICES, widget=forms.HiddenInput)
+    # Drawn by each service's own way in, which names the step it is part of.
+    export = forms.FileField()
 
     def clean_export(self):
         export = self.cleaned_data["export"]
@@ -35,16 +31,3 @@ class UploadForm(forms.Form):
                 % {"limit": filesizeformat(MAX_UPLOAD_BYTES)}
             )
         return export
-
-    @property
-    def hints(self) -> list[dict]:
-        """Where to find the file on each service, for the picker to show."""
-        return [
-            {
-                "key": source.key,
-                "label": source.label,
-                "hint": source.hint,
-                "accepts": source.accepts,
-            }
-            for source in sources()
-        ]

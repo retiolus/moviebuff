@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}The import a member has on the go, which every other way in waits
+behind. Takes `import_job`.{% endcomment %}
+<div class="svc-card mb-4">
+  <h2 class="h6">{% translate "An import is waiting for you" %}</h2>
+  <p class="small text-body-secondary mb-3">
+    {{ import_job.get_source_display }} —
+    {% blocktranslate count counter=import_job.total %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}
+  </p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'import_review' import_job.pk %}">
+      {% if import_job.state == 'scanning' %}{% translate "See how it is going" %}{% else %}{% translate "Look at what was found" %}{% endif %}
+    </a>
+    <form method="post" action="{% url 'import_discard' import_job.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary">{% translate "Discard it" %}</button>
+    </form>
+  </div>
+</div>

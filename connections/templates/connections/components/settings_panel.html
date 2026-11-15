@@ -1,43 +1,7 @@
 {% load i18n %}
-{% comment %}The Connections panel of the settings page, which is a list and not
-a form. Takes `connection_rows` — one per server the member has connected, built
-by `connections.views._row` — and `services_to_add`, the kinds they have not
-connected yet. Neither the number of servers nor which kinds exist is written
-down here: a kind added to `connections.known_services` is drawn by this page
-without the page being touched, which is the whole reason it is shaped this way.
-{% endcomment %}
-
-<p class="text-body-secondary">
-  {% translate "Your media server tells this account what you watch, as you watch it. Nothing goes the other way." %}
-</p>
-
-{% for row in connection_rows %}
-{% include "connections/components/connection.html" %}
-{% endfor %}
-
-{% if services_to_add %}
-<section class="border-top pt-3 mt-4">
-  <h2 class="h6">
-    {% if connection_rows %}{% translate "Connect something else" %}{% else %}{% translate "Connect a media server" %}{% endif %}
-  </h2>
-  <ul class="list-unstyled mb-0">
-    {% for service in services_to_add %}
-    <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-3">
-      <span>
-        <strong>{{ service.name }}</strong>
-        {% if service.blurb %}<span class="d-block small text-body-secondary">{{ service.blurb }}</span>{% endif %}
-      </span>
-      <form method="post" action="{% url 'connection_start' service.key %}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-primary">{% translate "Connect" %}</button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% elif not connection_rows %}
-{% comment %}Only reachable if every kind were taken out of the register at once,
-and said out loud anyway: a tab that draws nothing at all reads as broken.
-{% endcomment %}
-<p class="text-body-secondary">{% translate "This server does not know how to talk to any media server yet." %}</p>
-{% endif %}
+{% comment %}The Connections tab of Settings: the media servers a member can link,
+each with what it has said lately. Takes `tiles`; a kind added to
+`connections.known_services` is drawn without this page being touched.{% endcomment %}
+<h2 class="h4 mb-1">{% translate "Where do you watch?" %}</h2>
+<p class="text-body-secondary mb-3">{% translate "What you watch there arrives here on its own." %}</p>
+{% include 'moviebuff/components/service_tiles.html' with origin='connections' %}

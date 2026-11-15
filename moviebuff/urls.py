@@ -6,7 +6,7 @@ from django.urls import include, path
 from django.views.generic.base import RedirectView, TemplateView
 
 from moderation.views import report_form, standing
-from moviebuff import plugin_release
+from moviebuff import bring_from, plugin_release
 from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
 
@@ -46,6 +46,9 @@ urlpatterns = [
         RedirectView.as_view(url=static("img/pwa/favicon.ico")),
         name="favicon",
     ),
+    # One page per service a member brings their films from, reached from the
+    # Import and Connections tabs and, being whole on its own, from anywhere else.
+    path("settings/from/<slug:key>/", bring_from.bring_from, name="bring_from"),
     path("", include("users.urls")),
     # What happened to a member while they were away. At the root, beside the
     # feed, because it is one of the three places the bar leads.

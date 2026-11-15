@@ -8,9 +8,9 @@ kind arrives, and the ones easiest to miss are the worst of them: a switch whose
 help text describes a blind spot in one particular plugin, a paragraph telling a
 member to open a dashboard that another server does not have.
 
-So the page reads this instead. A service is a name a member recognises, a
-sentence saying what connecting it does, the steps for setting it up kept as its
-own template, and the list of what it may be allowed to write here. Adding the
+So the page reads this instead. A service is a name a member recognises, the
+steps for linking it and for bringing its history across kept as templates of
+their own, and the list of what it may be allowed to write here. Adding the
 next kind is an entry here, a template beside it, a reader under ``connectors``
 and a form in :mod:`connections.forms` — and nothing at all in the panel, which
 is the point.
@@ -63,22 +63,25 @@ class Switch:
 class Service:
     """One kind of media server, as the Connections panel needs it described.
 
-    ``card_template`` is what is particular to this kind of server on its card:
-    how it is set up and what it answers to. A server that runs a plugin of ours
-    is bound with a code; one a member authorises by being sent to it and sent
-    back needs a button instead. Everything every kind shares — the switches,
-    what is waiting, what arrived lately — is drawn around it.
+    ``card_template`` is how this kind of server is linked, drawn on its page
+    until it has been: a server that runs a plugin of ours is bound with a code;
+    one a member authorises by being sent to it and sent back needs a button
+    instead. Everything every kind shares — the switches, what is waiting, what
+    arrived lately — is drawn around it once it is linked.
+
+    ``history_templates`` are the ways this server can be asked, once, for what
+    the member watched before linking it, first one first. The page offers the
+    first and folds the rest, followed by any file the import sources read for
+    the same service.
     """
 
     key: str
     # The brand, never translated and never localised: a member matches this
     # against what is written on the software they are running.
     name: str
-    blurb: str = ""
     switches: tuple[Switch, ...] = ()
     card_template: str = ""
-    # How the address a server posts to reaches it, said beside that address.
-    hook_help: str = ""
+    history_templates: tuple[str, ...] = ()
     # What a viewing it writes is filed under, one of :data:`moviebuff.viewings.SOURCE_CHOICES`.
     source: str = ""
 
@@ -87,25 +90,18 @@ JELLYFIN_SERVICE = Service(
     key=JELLYFIN,
     name="Jellyfin",
     source=SOURCE_JELLYFIN,
-    blurb=_("A Jellyfin of your own, telling this account what you watch."),
     card_template="connections/components/cards/jellyfin.html",
-    hook_help=_("The plugin is handed this when you type your code, so you never have to."),
+    history_templates=(
+        "connections/components/history/jellyfin_code.html",
+        "connections/components/history/jellyfin_key.html",
+    ),
     # Each help text earns its line or is not there. What a switch does is in its
     # label; what is written beside it is only what a member would otherwise get
-    # wrong — when a play counts, that two scales are involved, and that one of
-    # these four cannot work live however it is set.
+    # wrong — that one of these four cannot work live however it is set.
     switches=(
-        Switch(
-            "record_plays",
-            _("What I watch to the end"),
-            _("logged at nine tenths played"),
-        ),
+        Switch("record_plays", _("What I watch to the end")),
         Switch("record_marks", _("What I mark watched or unwatched there")),
-        Switch(
-            "record_ratings",
-            _("The ratings I give there"),
-            _("out of ten there, out of five here"),
-        ),
+        Switch("record_ratings", _("The ratings I give there")),
         Switch(
             "record_favourites",
             _("What I star there"),

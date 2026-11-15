@@ -14,9 +14,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from django.utils import formats, timezone
+from django.utils.translation import gettext as _
+
 from imports.models import ImportItem, ImportJob
+from imports.sources import sources
 from lists.models import List
 from moviebuff.catalogues import MOVIE
+from moviebuff.service_tiles import Tile
 
 
 @dataclass
@@ -114,11 +119,6 @@ def _group_for(row, half) -> SeriesGroup:
     return group
 
 
-def jobs_of(user):
-    """Return a member's imports, most recent first."""
-    return user.import_jobs.all()
-
-
 def unfinished_job(user):
     """Return the import a member has on the go, if there is one.
 
@@ -132,3 +132,50 @@ def unfinished_job(user):
         .order_by("-created_at", "-pk")
         .first()
     )
+
+
+def latest_jobs(user) -> dict[str, ImportJob]:
+    """Return the member's most recent import of each source, keyed by source."""
+    newest = user.import_jobs.order_by("source", "-created_at", "-pk").distinct("source")
+    return {job.source: job for job in newest}
+
+
+def latest_job_of(user, sources) -> ImportJob | None:
+    """Return the member's most recent import of any of ``sources``."""
+    keys = [source.key for source in sources]
+    return user.import_jobs.filter(source__in=keys).order_by("-created_at", "-pk").first()
+
+
+def tiles(user) -> list[Tile]:
+    """Return one tile per service a history can be brought from, in picker order.
+
+    The line under each says what came of the member's last import from it, so a
+    member coming back sees at a glance what they have already brought across.
+    """
+    latest = latest_jobs(user)
+    found: dict[str, Tile] = {}
+    newest: dict[str, ImportJob] = {}
+    for source in sources():
+        key = source.service_key
+        if key not in found:
+            found[key] = Tile(key=key, name=str(source.label))
+        job = latest.get(source.key)
+        if job is not None and (key not in newest or job.created_at > newest[key].created_at):
+            newest[key] = job
+    return [
+        Tile(key=tile.key, name=tile.name, line=_job_line(newest.get(key)))
+        for key, tile in found.items()
+    ]
+
+
+def _job_line(job) -> str:
+    if job is None:
+        return ""
+    if job.state == ImportJob.DONE:
+        day = formats.date_format(timezone.localtime(job.updated_at), "DATE_FORMAT")
+        return _("Imported on %(day)s") % {"day": day}
+    if job.state == ImportJob.FAILED:
+        return _("The last import stopped")
+    if job.state == ImportJob.REVIEW:
+        return _("Waiting for you")
+    return _("In progress")

@@ -1,0 +1,26 @@
+{% load i18n %}
+{% comment %}A history brought across as a file the member downloads from the
+other service. Takes `road`: its `source` and its `form`.{% endcomment %}
+<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ road.form.source }}
+  <ol class="svc-steps">
+    <li>
+      <span class="svc-step-title">{% translate "Download your export" %}</span>
+      {% if road.source.hint %}<p class="small text-body-secondary mb-2">{{ road.source.hint }}</p>{% endif %}
+      {% if road.source.export_url %}
+      <a class="btn btn-outline-primary" href="{{ road.source.export_url }}" target="_blank" rel="noopener noreferrer">
+        {% blocktranslate with name=road.source.label %}Open {{ name }}{% endblocktranslate %}
+        <i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+    </li>
+    <li>
+      <label class="svc-step-title" for="{{ road.form.export.id_for_label }}">{% translate "Choose the file" %}</label>
+      <input type="file" name="{{ road.form.export.html_name }}" id="{{ road.form.export.id_for_label }}"
+             class="form-control mb-3" accept="{{ road.source.accepts }}" required>
+      {% for error in road.form.export.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+      <button type="submit" class="btn btn-primary">{% translate "Read the file" %}</button>
+    </li>
+  </ol>
+</form>

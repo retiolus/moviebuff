@@ -1,15 +1,15 @@
-"""The panel a member wires their own media server up from, and the address it calls.
+"""The buttons a member wires their own media server up with, and the address it calls.
 
 Two kinds of request arrive here and they have nothing in common but this file.
-Five of them are a member in a browser: signed in, on the Connections panel,
+Most of them are a member in a browser: signed in, on their server's page,
 pressing a button. Those are thin the way views here are — work out who is
 asking, check that the row is theirs, hand the rest to
-:mod:`connections.services`, and come back to the panel they were pressed on.
+:mod:`connections.services`, and come back to the page they were pressed on.
 Come back to it by redirect, except where what was typed has to come back too:
-one of them carries a form, and a form with a complaint on it is drawn again
-rather than thrown away and announced from the top of a fresh page.
+a form with a complaint on it is drawn again rather than thrown away and
+announced from the top of a fresh page.
 
-The sixth is a machine in somebody's living room, and everything careful below
+The last is a machine in somebody's living room, and everything careful below
 is about that one. It arrives with no session, no CSRF token and nobody signed
 in, so the secret in its address is the whole of what it has to say who it
 speaks for. It also cannot be kept waiting: a media server whose hook hangs
@@ -26,29 +26,20 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from connections import ingest, known_services, selectors, services, tasks, unplaced
+from connections import ingest, known_services, selectors, services, tasks
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
+from connections.rows import form_ids
 from connectors.media_server import UnreachableServer
 from imports.selectors import unfinished_job
-from moviebuff import plugin_release
+from moviebuff.bring_from import render_page
 from moviebuff.throttle import client_address, within_budget
-
-# Which panel of Settings these views belong to, and so where all but one of
-# them come back to. Named once because a redirect that forgets the tab lands a
-# member on the account panel, several screens away from the button they pressed.
-PANEL = "connections"
-
-# The page this panel is one tab of. Named from here because a form that came
-# back with a complaint on it has to be redrawn where it was typed, and the only
-# thing that draws it is the settings page next door.
-SETTINGS_TEMPLATE = "users/settings.html"
 
 # How many codes one address may spend in a minute. Small on purpose and for a
 # different reason from every other budget here: a code is eight characters, and
@@ -85,114 +76,23 @@ PULL_RATELIMIT = 4
 PULL_BUDGET = "connections:pull"
 
 
-def _panel():
-    """Come back to the panel that was pressed, rather than to the first tab."""
-    return redirect(f"{reverse('settings')}?tab={PANEL}")
+def _back(connection):
+    """Come back to the page of the service that was pressed."""
+    return redirect("bring_from", key=connection.service)
 
 
-# How much of one connection's history the panel shows. Small on purpose: what
-# this list answers is "is any of this working at all", and a page that answers
-# it in five rows answers it, while one that answers it in fifty is a log.
-EVENTS_SHOWN = 5
+def _import_waiting(request, connection) -> bool:
+    """Say so and answer ``True`` when an import is already waiting on the member.
 
-
-def panel(user, *, service_key="", pull_form=None, pair_form=None, browse_form=None) -> dict:
-    """What the Connections panel is drawn from, whoever is drawing it.
-
-    It lives here rather than with the settings view that includes it because
-    there are two callers and only one of them is that view. The other is a pull
-    form that came back with something wrong on it: answering that with a
-    redirect throws away both the complaint and what was typed, and one of the
-    two fields is a key no browser will fill back in — so a mistyped address
-    would cost a member a walk back to their server's dashboard. That second
-    caller is why ``service_key`` exists: with more than one server drawn on the
-    page, a rejected form has to be handed back to the one it was typed in and
-    not to whichever section happens to be first.
-
-    What comes back is one row per connected server and the list of kinds not yet
-    connected — never a single connection, and never a flag saying whether there
-    is one. A template built on those two would have to be taken apart again the
-    day a member connects a second kind, which is the whole of what this page was
-    asked to stop being.
+    Checked before a form is judged: the page draws the waiting import in place
+    of every way in, so a complaint drawn beside a field would be drawn nowhere.
     """
-    connections = selectors.connections_of(user)
-    return {
-        "connection_rows": [
-            _row(
-                connection,
-                pull_form=pull_form if connection.service == service_key else None,
-                pair_form=pair_form if connection.service == service_key else None,
-                browse_form=browse_form if connection.service == service_key else None,
-            )
-            for connection in connections
-        ],
-        "services_to_add": [
-            service
-            for key, service in known_services.KNOWN.items()
-            if key not in {connection.service for connection in connections}
-        ],
-        # The plugin is a build artefact a server may not hold, and a repository
-        # address that answers 404 sends an administrator hunting on their side.
-        "plugin_published": plugin_release.published(),
-    }
-
-
-def _ids(connection, road: str = "") -> str:
-    """The pattern one form's fields on one connection are given ids from.
-
-    Two things collide on this page and both are answered here. Two servers each
-    draw a form with the same field names in it, and the two roads into one
-    server — a code, or a key typed in — both begin by asking for the address. In
-    separate ``<form>`` elements the names are harmless, since each POST carries
-    only its own; the ids are one namespace for the whole document, and a
-    duplicate is a label that puts the cursor in somebody else's field.
-    """
-    return f"id_{road}%s_{connection.pk}" if road else f"id_%s_{connection.pk}"
-
-
-def _row(connection, *, pull_form=None, pair_form=None, browse_form=None) -> dict:
-    """One connected server, with everything the panel draws for it beside it.
-
-    Assembled here rather than in the template because two of the three things a
-    template cannot do are needed. It cannot read an attribute whose name is in a
-    variable, which is what a switch list described elsewhere amounts to, and it
-    cannot build a form. Doing either in the page would mean writing the field
-    names back into it — which is the arrangement this whole shape exists to
-    undo.
-
-    Two queries per connection for the history, and deliberately not one join. A
-    member has one or two of these; the day that stops being true is the day this
-    is worth the trouble, and the page will say so by being slow rather than by
-    being wrong.
-    """
-    service = known_services.service_named(connection.service)
-    if pull_form is None:
-        pull_form = pull_form_for(service, auto_id=_ids(connection))
-    if pair_form is None:
-        pair_form = pair_form_for(service, auto_id=_ids(connection, "pair_"))
-    if browse_form is None:
-        browse_form = BrowseAddressForm(
-            initial={"browse_url": connection.browse_url}, auto_id=_ids(connection, "browse_")
-        )
-    return {
-        "connection": connection,
-        "service": service,
-        "switches": [
-            {
-                "field": switch.field,
-                "label": switch.label,
-                "help_text": switch.help_text,
-                "on": getattr(connection, switch.field, False),
-            }
-            for switch in service.switches
-        ],
-        "pull_form": pull_form,
-        "pair_form": pair_form,
-        "browse_form": browse_form,
-        "waiting": unplaced.titles_waiting(connection),
-        "links": unplaced.link_rows(connection),
-        "recent_events": selectors.recent_events(connection, limit=EVENTS_SHOWN),
-    }
+    if unfinished_job(request.user) is None:
+        return False
+    messages.error(
+        request, _("Finish or discard the import you already have before starting another.")
+    )
+    return True
 
 
 def _own(request, pk) -> MediaServerConnection:
@@ -203,19 +103,25 @@ def _own(request, pk) -> MediaServerConnection:
 @login_required
 @require_POST
 def connection_start(request, service):
-    """Make the member a connection of one kind, and with it the address it calls.
+    """Make the member a connection of one kind, then take the gesture that asked for it.
+
+    A member never presses anything that only makes a connection: they ask for a
+    code, or for their library, and the connection is what those need first. So
+    the page sends here, naming the gesture in ``then``, until there is one; once
+    there is, it sends to that gesture's own address.
 
     The kind comes from the address and is checked against the register before
     anything is written. Taken on trust it would be a way of putting any string
     at all into the column — a connection this code has no description for, no
-    switches for and no reader for, drawn on the panel as a nameless card with a
-    secret behind it. An unknown kind is a 404 rather than a message, because
+    switches for and no reader for, drawn as a nameless page with a secret
+    behind it. An unknown kind is a 404 rather than a message, because
     nothing on the page offers one and the only way to ask for one is by hand.
     """
     if service not in known_services.KNOWN:
         raise Http404
-    services.connect(request.user, service=service)
-    return _panel()
+    connection = services.connect(request.user, service=service)
+    gesture = {"bind": _bind, "pair": _pair, "pull": _pull}.get(request.POST.get("then", ""))
+    return gesture(request, connection) if gesture else _back(connection)
 
 
 @login_required
@@ -235,7 +141,7 @@ def connection_save(request, pk):
         setattr(connection, field, bool(form.cleaned_data.get(field)))
     connection.save(update_fields=[*switches, "updated_at"])
     messages.success(request, _("Settings saved."))
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -255,16 +161,9 @@ def connection_browse(request, pk):
     retyping it from memory to find out what was wrong with it.
     """
     connection = _own(request, pk)
-    form = BrowseAddressForm(request.POST, auto_id=_ids(connection, "browse_"))
+    form = BrowseAddressForm(request.POST, auto_id=form_ids(connection.service, "browse_"))
     if not form.is_valid():
-        return render(
-            request,
-            SETTINGS_TEMPLATE,
-            {
-                "tab": PANEL,
-                **panel(request.user, service_key=connection.service, browse_form=form),
-            },
-        )
+        return render_page(request, connection.service, browse_form=form)
     connection.browse_url = form.cleaned_data["browse_url"]
     connection.save(update_fields=["browse_url", "updated_at"])
     messages.success(
@@ -273,7 +172,7 @@ def connection_browse(request, pk):
         if connection.browse_url
         else _("Forgotten. Your pages no longer offer to open anything on your server."),
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -293,7 +192,7 @@ def connection_regenerate(request, pk):
         request,
         _("The address changed. Give the new one to your media server, or it stops being heard."),
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -306,7 +205,9 @@ def connection_delete(request, pk):
         request,
         _("Your media server is disconnected. Nothing it already wrote here was removed."),
     )
-    return _panel()
+    # To the tab rather than the server's page, which may not exist any more: a
+    # kind taken out of the register has a page only while a connection holds it.
+    return redirect(f"{reverse('settings')}?tab=connections")
 
 
 @login_required
@@ -337,9 +238,12 @@ def connection_pull(request, pk):
     form back and this lets them through again. A worker killed outright never
     runs the ``finally`` that clears the stamp, so something had to.
     """
-    connection = _own(request, pk)
+    return _pull(request, _own(request, pk))
+
+
+def _pull(request, connection):
     service = known_services.service_named(connection.service)
-    form = pull_form_for(service, request.POST, auto_id=_ids(connection))
+    form = pull_form_for(service, request.POST, auto_id=form_ids(connection.service))
     if form is None:
         # A kind of server this one cannot go and ask. Nothing on the panel
         # offers this, so a request that reached it was made by hand, and the
@@ -350,7 +254,7 @@ def connection_pull(request, pk):
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if connection.is_pulling:
         messages.error(
             request,
@@ -359,25 +263,14 @@ def connection_pull(request, pk):
                 "an hour, this page will offer to ask again."
             ),
         )
-        return _panel()
+        return _back(connection)
+    if _import_waiting(request, connection):
+        return _back(connection)
     if not form.is_valid():
-        # Rendered rather than redirected, the way the account panel answers a
-        # form it cannot accept: the complaint belongs beside the field that
-        # caused it, and what a redirect drops here includes a key that no
-        # browser will put back. Handed back by kind, so that on a page drawing
-        # several servers the complaint lands under the one it was typed in.
-        return render(
-            request,
-            SETTINGS_TEMPLATE,
-            {"tab": PANEL, **panel(request.user, service_key=connection.service, pull_form=form)},
-        )
-    if unfinished_job(request.user) is not None:
-        messages.error(
-            request,
-            _("Finish or discard the import you already have before starting another."),
-        )
-        return _panel()
-
+        # Rendered rather than redirected: the complaint belongs beside the field
+        # that caused it, and what a redirect drops here includes a key that no
+        # browser will put back.
+        return render_page(request, connection.service, pull_form=form)
     services.arm_backfill(
         connection,
         base_url=form.cleaned_data["base_url"],
@@ -391,15 +284,12 @@ def connection_pull(request, pk):
             request,
             _("This server could not start that just now. Nothing was kept — try again shortly."),
         )
-        return _panel()
+        return _back(connection)
     messages.success(
         request,
-        _(
-            "Your library is being fetched. When it has arrived it waits on the Import tab, "
-            "where you look at it before anything is written to your account."
-        ),
+        _("Your library is being fetched. You look at it here before anything is added."),
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -417,20 +307,23 @@ def connection_bind(request, pk):
     machine behind a domestic router cannot be dialled — it can only ever call
     out.
     """
-    connection = _own(request, pk)
+    return _bind(request, _own(request, pk))
+
+
+def _bind(request, connection):
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if not services.open_binding(connection):
         messages.error(request, _("A code could not be made just now, so try again in a moment."))
-        return _panel()
+        return _back(connection)
     messages.success(
         request, _("Type this code into your media server, under Settings and then MovieBuff.")
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -439,7 +332,7 @@ def connection_drop_code(request, pk):
     """Forget a code the member has decided not to use."""
     connection = _own(request, pk)
     services.drop_binding(connection)
-    return _panel()
+    return _back(connection)
 
 
 @csrf_exempt
@@ -521,9 +414,12 @@ def connection_pair(request, pk):
     the form. The library fetch that follows is still a worker's, and still for
     the same reasons as ever.
     """
-    connection = _own(request, pk)
+    return _pair(request, _own(request, pk))
+
+
+def _pair(request, connection):
     service = known_services.service_named(connection.service)
-    form = pair_form_for(service, request.POST, auto_id=_ids(connection, "pair_"))
+    form = pair_form_for(service, request.POST, auto_id=form_ids(connection.service, "pair_"))
     if form is None:
         raise Http404
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
@@ -531,16 +427,14 @@ def connection_pair(request, pk):
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if connection.is_pulling:
         messages.error(request, _("Your library is already being fetched."))
-        return _panel()
+        return _back(connection)
+    if _import_waiting(request, connection):
+        return _back(connection)
     if not form.is_valid():
-        return render(
-            request,
-            SETTINGS_TEMPLATE,
-            {"tab": PANEL, **panel(request.user, service_key=connection.service, pair_form=form)},
-        )
+        return render_page(request, connection.service, pair_form=form)
     try:
         services.open_pairing(connection, base_url=form.cleaned_data["base_url"])
     except UnreachableServer as refusal:
@@ -549,9 +443,9 @@ def connection_pair(request, pk):
         # was switched off, the server is too old, or nothing answered at all,
         # and a member acts differently on each.
         messages.error(request, str(refusal))
-        return _panel()
+        return _back(connection)
     messages.success(request, _("Your server gave a code. Approve it there, then come back here."))
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -574,26 +468,26 @@ def connection_claim(request, pk):
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if connection.is_pulling:
         messages.error(request, _("Your library is already being fetched."))
-        return _panel()
+        return _back(connection)
     if unfinished_job(request.user) is not None:
         messages.error(
             request,
             _("Finish or discard the import you already have before starting another."),
         )
-        return _panel()
+        return _back(connection)
     try:
         standing = services.pairing_state(connection)
     except UnreachableServer as refusal:
         messages.error(request, str(refusal))
-        return _panel()
+        return _back(connection)
 
     if standing == services.PAIRING_LAPSED:
         services.cancel_pairing(connection)
         messages.error(request, _("That code has run out. Ask for another one."))
-        return _panel()
+        return _back(connection)
     if standing == services.PAIRING_WAITING:
         messages.error(
             request,
@@ -602,7 +496,7 @@ def connection_claim(request, pk):
                 "then Quick Connect, and press this again."
             ),
         )
-        return _panel()
+        return _back(connection)
 
     services.arm_fetch(connection)
     if not tasks.queue_pull(connection):
@@ -610,15 +504,12 @@ def connection_claim(request, pk):
             request,
             _("This server could not start that just now. Nothing was kept — try again shortly."),
         )
-        return _panel()
+        return _back(connection)
     messages.success(
         request,
-        _(
-            "Your library is being fetched. When it has arrived it waits on the Import tab, "
-            "where you look at it before anything is written to your account."
-        ),
+        _("Your library is being fetched. You look at it here before anything is added."),
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -628,7 +519,7 @@ def connection_unpair(request, pk):
     connection = _own(request, pk)
     services.cancel_pairing(connection)
     messages.success(request, _("That code was dropped. You can ask for another one."))
-    return _panel()
+    return _back(connection)
 
 
 @csrf_exempt

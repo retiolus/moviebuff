@@ -45,6 +45,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   a picture shows the Fediverse's mark, or MovieBuff's when its server runs it.
   The top bar keeps a person's outline for the member's own account, so it is
   not taken for the site's logo.
+- Import and Connections start from one tile per service, each leading to
+  one simple page.
 
 ### Fixed
 

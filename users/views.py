@@ -852,36 +852,30 @@ def _account_panel() -> dict:
     }
 
 
-def _import_panel(user) -> dict:
-    """What the Import panel needs: the form, and any import already going.
+# How many past imports the Import tab lists, all services together.
+PAST_IMPORTS_SHOWN = 10
 
-    Read only when that panel is the one being drawn — every other panel would
-    otherwise pay two queries for something it does not show.
+
+def _import_panel(user) -> dict:
+    """What the Import tab needs: the services to pick from, and the imports run.
+
+    Read only when that tab is the one being drawn — every other tab would
+    otherwise pay for something it does not show.
     """
-    from imports.forms import UploadForm
-    from imports.selectors import jobs_of, unfinished_job
+    from imports.selectors import tiles, unfinished_job
 
     return {
-        "upload_form": UploadForm(),
+        "tiles": tiles(user),
         "import_job": unfinished_job(user),
-        "past_jobs": jobs_of(user)[:5],
+        "past_jobs": user.import_jobs.all()[:PAST_IMPORTS_SHOWN],
     }
 
 
 def _connections_panel(user) -> dict:
-    """What the Connections panel needs, which that app is the one to say.
+    """What the Connections tab needs: one tile per kind of server, with its state."""
+    from connections.rows import tiles
 
-    Read only when that panel is the one being drawn, for the same reason the
-    import one is: the lists of events are queries that every other panel would
-    otherwise pay for and then not show. What is in them is asked of
-    :func:`connections.views.panel`, because the same context is drawn a second
-    time from over there — a pull form that came back with a complaint on it is
-    rendered rather than redirected, and two callers assembling the same page
-    from two lists of keys is how one of them ends up missing something.
-    """
-    from connections.views import panel
-
-    return panel(user)
+    return {"tiles": tiles(user)}
 
 
 @require_POST

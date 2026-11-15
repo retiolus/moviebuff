@@ -23,7 +23,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from connections import known_services, links, preparing, selectors, tasks, unplaced
 from connections.forms import ConfirmEpisodesForm, FindTitleForm, NameTitleForm
-from connections.views import _own, _panel
+from connections.views import _back, _own
 from fedi.services.tv import episode_code
 from moviebuff import catalogue_search
 from moviebuff.search import may_search
@@ -65,7 +65,7 @@ def unplaced_list(request):
                 }
             )
     if not rows:
-        return _panel()
+        return redirect(f"{reverse('settings')}?tab=connections")
     return render(request, "connections/to_sort.html", {"rows": rows})
 
 
@@ -157,7 +157,8 @@ def unplaced_set_aside(request, pk, event_pk):
 @require_POST
 def link_forget(request, pk, link_pk):
     """Forget a link. What it already added stays, and the message says where that goes."""
-    if links.unlink(connection=_own(request, pk), link_pk=link_pk):
+    connection = _own(request, pk)
+    if links.unlink(connection=connection, link_pk=link_pk):
         messages.success(
             request,
             _(
@@ -167,7 +168,7 @@ def link_forget(request, pk, link_pk):
         )
     else:
         messages.info(request, _("That link was already gone."))
-    return _panel()
+    return _back(connection)
 
 
 @login_required

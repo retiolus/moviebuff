@@ -43,7 +43,7 @@ from imports.models import ImportJob
 
 from .test_backfill import A_FILM, AN_ADDRESS, THEIR_ACCOUNT
 
-PANEL = f"{reverse('settings')}?tab=connections"
+PANEL = reverse("bring_from", args=["jellyfin"])
 A_CODE = "K7M2Q9"
 A_SECRET = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 A_TOKEN = "0f9e8d7c6b5a493827160f5e4d3c2b1a"

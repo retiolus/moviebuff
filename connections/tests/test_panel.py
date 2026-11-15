@@ -1,9 +1,9 @@
-"""The Connections panel, and the four buttons on it that write.
+"""The Connections tab, a media server's own page, and the buttons on it that write.
 
-Everything a member does to their own connection happens through a POST from this
-one tab, which makes the tab's own rendering worth pinning: a panel that raised
-on an account with no connection, or on one that has never been heard from, would
-take the whole settings page down with it.
+Everything a member does to their own connection happens through a POST from the
+server's page, which makes its rendering worth pinning: a page that raised on an
+account with no connection, or on one that has never been heard from, would leave
+a member no way to link anything.
 
 The rest of this module is about the two things that can go wrong with a
 connection rather than with a viewing. The first is the address itself, which is
@@ -15,8 +15,8 @@ so every view that writes is checked from a stranger's session as well as from
 the owner's — and each of them answers 404 rather than 403, because a refusal
 that admits the row exists has already said more than a stranger is owed.
 
-The last class is about the shape of the page rather than about any one server.
-Nothing in the panel names Jellyfin, and the way to hold it to that is to put a
+The last class is about the shape of the pages rather than about any one server.
+Nothing in them names Jellyfin, and the way to hold it to that is to put a
 second kind in the register and check that the page draws it — its own name, its
 own switches, its own absence of a fetch — without a line of it having been
 written for that kind. A test that only ever ran against one kind would pass just
@@ -36,11 +36,20 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from connections import forms, services, views
+from connections import services, views
 from connections.known_services import JELLYFIN, KNOWN, Service, Switch
 from connections.models import PULL_DEADLINE, InboxEvent, MediaServerConnection
+from imports.models import ImportJob
 
 PANEL = f"{reverse('settings')}?tab=connections"
+PAGE = reverse("bring_from", args=[JELLYFIN])
+
+
+def heard_from(connection):
+    """Say the member's server has spoken, which is what a linked connection is."""
+    MediaServerConnection.objects.filter(pk=connection.pk).update(remote_user_name="kaonashi")
+    connection.refresh_from_db()
+    return connection
 
 
 class PanelTests(TestCase):
@@ -51,18 +60,50 @@ class PanelTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_the_connections_panel_renders_before_anything_is_wired_up(self):
-        response = self.client.get(PANEL)
+    def test_the_connections_tab_and_page_render_before_anything_is_wired_up(self):
+        tab = self.client.get(PANEL)
+        page = self.client.get(PAGE)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "connections/components/settings_panel.html")
+        self.assertEqual(tab.status_code, 200)
+        self.assertTemplateUsed(tab, "connections/components/settings_panel.html")
+        self.assertContains(tab, PAGE)
+        self.assertEqual(page.status_code, 200)
+        # The first gesture makes the connection: nothing is written by looking.
+        self.assertContains(page, reverse("connection_start", args=[JELLYFIN]))
+        self.assertFalse(MediaServerConnection.objects.exists())
 
-    def test_the_panel_shows_the_address_once_a_server_is_connected(self):
+    def test_the_address_and_the_way_out_wait_until_the_server_has_spoken(self):
+        # Asking for a code makes the connection; nothing is linked yet, so there
+        # is nothing to set and nothing to disconnect.
         connection = services.connect(self.user)
+        hook = reverse("connection_hook", args=[connection.secret])
+        leave = reverse("connection_delete", args=[connection.pk])
 
-        response = self.client.get(PANEL)
+        waiting = self.client.get(PAGE)
+        heard_from(connection)
+        linked = self.client.get(PAGE)
 
-        self.assertContains(response, reverse("connection_hook", args=[connection.secret]))
+        self.assertNotContains(waiting, hook)
+        self.assertNotContains(waiting, leave)
+        self.assertContains(linked, hook)
+        self.assertContains(linked, leave)
+
+    def test_a_server_heard_from_is_said_to_be_linked_with_its_account_and_its_name(self):
+        connection = services.connect(self.user)
+        self.assertNotContains(self.client.get(PAGE), "kaonashi")
+
+        heard_from(connection)
+        MediaServerConnection.objects.filter(pk=connection.pk).update(
+            browse_url="https://jellyfin.example.org/web/"
+        )
+        response = self.client.get(PAGE)
+        tab = self.client.get(PANEL)
+
+        self.assertContains(response, "kaonashi · jellyfin.example.org")
+        self.assertContains(tab, "jellyfin.example.org")
+        self.assertContains(response, 'name="record_plays"')
+        # A server reinstalled or replaced is linked again without disconnecting.
+        self.assertContains(response, reverse("connection_bind", args=[connection.pk]))
 
     def test_the_plugin_repository_is_offered_where_this_server_publishes_one(self):
         held = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -70,7 +111,7 @@ class PanelTests(TestCase):
         services.connect(self.user)
 
         with override_settings(JELLYFIN_PLUGIN_DIR=held):
-            response = self.client.get(PANEL)
+            response = self.client.get(PAGE)
 
         self.assertContains(response, reverse("plugin_manifest"))
         self.assertNotContains(response, "no Jellyfin plugin to offer yet")
@@ -82,7 +123,7 @@ class PanelTests(TestCase):
         services.connect(self.user)
 
         with override_settings(JELLYFIN_PLUGIN_DIR=empty):
-            response = self.client.get(PANEL)
+            response = self.client.get(PAGE)
 
         self.assertNotContains(response, reverse("plugin_manifest"))
         self.assertContains(response, "no Jellyfin plugin to offer yet")
@@ -96,7 +137,7 @@ class PanelTests(TestCase):
             override_settings(JELLYFIN_PLUGIN_DIR=held),
             self.assertLogs("moviebuff.plugin_release"),
         ):
-            response = self.client.get(PANEL)
+            response = self.client.get(PAGE)
 
         self.assertNotContains(response, reverse("plugin_manifest"))
 
@@ -112,7 +153,7 @@ class PanelTests(TestCase):
             override_settings(JELLYFIN_PLUGIN_DIR=locked),
             self.assertLogs("moviebuff.plugin_release"),
         ):
-            response = self.client.get(PANEL)
+            response = self.client.get(PAGE)
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "no Jellyfin plugin to offer yet")
@@ -168,10 +209,102 @@ class PanelTests(TestCase):
         connection = services.connect(self.user)
         InboxEvent.objects.create(connection=connection, body="{}")
 
-        self.client.post(reverse("connection_delete", args=[connection.pk]))
+        response = self.client.post(reverse("connection_delete", args=[connection.pk]))
 
+        self.assertRedirects(response, PANEL)
         self.assertFalse(MediaServerConnection.objects.exists())
         self.assertFalse(InboxEvent.objects.exists())
+
+
+class FirstGestureTests(TestCase):
+    """A member never presses anything that only makes a connection."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_asking_for_a_code_makes_the_connection_and_shows_the_code(self):
+        response = self.client.post(
+            reverse("connection_start", args=[JELLYFIN]), {"then": "bind"}, follow=True
+        )
+
+        connection = MediaServerConnection.objects.get(user=self.user)
+        self.assertRedirects(response, PAGE)
+        self.assertTrue(connection.is_binding)
+        self.assertContains(response, connection.bind_code)
+        # The page looks again by itself until the server has spoken.
+        self.assertContains(response, 'http-equiv="refresh"')
+        heard_from(connection)
+        self.assertNotContains(self.client.get(PAGE), 'http-equiv="refresh"')
+
+    def test_an_address_refused_on_the_first_gesture_comes_back_beside_the_field(self):
+        response = self.client.post(
+            reverse("connection_start", args=[JELLYFIN]),
+            {"then": "pair", "base_url": "not an address"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "moviebuff/bring_from.html")
+        self.assertContains(response, "invalid-feedback")
+        self.assertContains(response, 'value="not an address"')
+
+    def test_a_refused_key_is_drawn_unfolded_beside_its_field(self):
+        response = self.client.post(
+            reverse("connection_start", args=[JELLYFIN]),
+            {"then": "pull", "base_url": "not an address", "token": "a-key"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<details class="svc-fold" open>')
+        self.assertContains(response, "invalid-feedback")
+
+    def test_with_an_import_waiting_a_form_is_refused_where_the_member_can_read_it(self):
+        # The page draws the waiting import in place of every way in, so a
+        # complaint drawn beside a field would be drawn nowhere.
+        ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.REVIEW)
+
+        for then in ("pair", "pull"):
+            response = self.client.post(
+                reverse("connection_start", args=[JELLYFIN]),
+                {"then": then, "base_url": "not an address"},
+                follow=True,
+            )
+            self.assertRedirects(response, PAGE)
+            self.assertContains(response, "Finish or discard the import")
+
+    def test_a_gesture_nobody_offers_only_makes_the_connection(self):
+        response = self.client.post(reverse("connection_start", args=[JELLYFIN]), {"then": "x"})
+
+        self.assertRedirects(response, PAGE)
+        self.assertFalse(MediaServerConnection.objects.get(user=self.user).is_binding)
+
+
+class WayBackTests(TestCase):
+    """A service's page leads back to the tab the member came from."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def back_link(self, address):
+        page = self.client.get(address).content.decode()
+        return re.search(r'href="/settings/\?tab=(\w+)"', page).group(1)
+
+    def test_with_nothing_said_a_media_server_leads_back_to_connections(self):
+        self.assertEqual(self.back_link(PAGE), "connections")
+
+    def test_the_tab_a_tile_was_pressed_on_is_kept_for_that_service(self):
+        self.assertEqual(self.back_link(f"{PAGE}?from=import"), "import")
+        # Every button on the page comes back by redirect, which says nothing.
+        self.assertEqual(self.back_link(PAGE), "import")
+        self.assertEqual(self.back_link(f"{PAGE}?from=connections"), "connections")
+        self.assertEqual(self.back_link(f"{PAGE}?from=elsewhere"), "connections")
 
 
 class BackfillBudgetTests(TestCase):
@@ -279,11 +412,11 @@ class OwnershipTests(TestCase):
 
 
 class FetchingPanelTests(TestCase):
-    """What the panel says while a library is on its way, and after one stopped.
+    """What the page says while a library is on its way, and after one stopped.
 
     The member is not in front of this when it matters. They pressed a button,
     the page came back, and the fetch ends in a worker minutes later with nothing
-    to say it to — so the panel is where both answers have to live: that one is
+    to say it to — so the page is where both answers have to live: that one is
     running, and why the last one is not.
     """
 
@@ -300,7 +433,7 @@ class FetchingPanelTests(TestCase):
             self.connection, base_url="https://jellyfin.example.org", token="a-key"
         )
 
-        response = self.client.get(PANEL)
+        response = self.client.get(PAGE)
 
         self.assertContains(response, "being fetched")
         # Offering it again would arm a second key over the first, and answers
@@ -312,13 +445,13 @@ class FetchingPanelTests(TestCase):
             self.connection, error="Your media server refused that access token."
         )
 
-        response = self.client.get(PANEL)
+        response = self.client.get(PAGE)
 
         self.assertContains(response, "refused that access token")
         self.assertContains(response, "Fetch my library")
 
     def test_a_connection_nobody_has_asked_anything_of_shows_only_the_form(self):
-        response = self.client.get(PANEL)
+        response = self.client.get(PAGE)
 
         self.assertContains(response, "Fetch my library")
         self.assertNotContains(response, "being fetched")
@@ -331,7 +464,7 @@ class FetchingPanelTests(TestCase):
             self.connection, base_url="https://jellyfin.example.org", token="a-key"
         )
 
-        response = self.client.get(PANEL)
+        response = self.client.get(PAGE)
 
         self.assertNotContains(response, "was wiped")
         self.assertNotContains(response, "a-key")
@@ -348,7 +481,7 @@ class FetchingPanelTests(TestCase):
             pull_started_at=timezone.now() - PULL_DEADLINE - timedelta(minutes=1)
         )
 
-        response = self.client.get(PANEL)
+        response = self.client.get(PAGE)
 
         self.assertContains(response, "never finished")
         self.assertContains(response, "Fetch my library")
@@ -362,7 +495,6 @@ class FetchingPanelTests(TestCase):
 A_SECOND_KIND = Service(
     key="tapedeck",
     name="Tapedeck",
-    blurb="Something else entirely.",
     switches=(Switch("record_plays", "What I watch to the end"),),
 )
 
@@ -382,60 +514,55 @@ class SeveralKindsTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_what_is_not_connected_is_offered_and_what_is_connected_is_not(self):
+    def test_every_kind_is_offered_and_each_leads_to_its_own_page(self):
         services.connect(self.user, service=JELLYFIN)
 
         with patch.dict(KNOWN, {A_SECOND_KIND.key: A_SECOND_KIND}):
             response = self.client.get(PANEL)
+            theirs = self.client.get(reverse("bring_from", args=[A_SECOND_KIND.key]))
 
-        self.assertContains(response, reverse("connection_start", args=[A_SECOND_KIND.key]))
-        # Offering it again would be offering a member a second row the database
-        # refuses to write, so the button is simply not there.
-        self.assertNotContains(response, reverse("connection_start", args=[JELLYFIN]))
+        self.assertContains(response, "Tapedeck")
+        self.assertContains(response, reverse("bring_from", args=[A_SECOND_KIND.key]))
+        self.assertContains(response, PAGE)
+        self.assertEqual(theirs.status_code, 200)
+        self.assertContains(theirs, "Tapedeck")
 
-    def test_two_connected_servers_are_each_drawn_under_their_own_name(self):
-        first = services.connect(self.user, service=JELLYFIN)
-        second = services.connect(self.user, service=A_SECOND_KIND.key)
+    def test_two_connected_servers_each_keep_their_address_on_their_own_page(self):
+        first = heard_from(services.connect(self.user, service=JELLYFIN))
+        second = heard_from(services.connect(self.user, service=A_SECOND_KIND.key))
 
         with patch.dict(KNOWN, {A_SECOND_KIND.key: A_SECOND_KIND}):
-            response = self.client.get(PANEL)
+            tab = self.client.get(PANEL)
+            mine = self.client.get(PAGE)
+            theirs = self.client.get(reverse("bring_from", args=[A_SECOND_KIND.key]))
 
-        self.assertContains(response, "Jellyfin")
-        self.assertContains(response, "Tapedeck")
-        # Each with its own address, which is the one string a member has to
-        # carry to the machine it belongs to.
-        self.assertContains(response, reverse("connection_hook", args=[first.secret]))
-        self.assertContains(response, reverse("connection_hook", args=[second.secret]))
+        self.assertContains(tab, "Jellyfin")
+        self.assertContains(tab, "Tapedeck")
+        self.assertContains(mine, reverse("connection_hook", args=[first.secret]))
+        self.assertNotContains(mine, reverse("connection_hook", args=[second.secret]))
+        self.assertContains(theirs, reverse("connection_hook", args=[second.secret]))
 
-    def test_two_servers_on_one_page_share_no_field_id(self):
-        # An id is one namespace for the whole document. Two servers drawing the
-        # same form means a label whose `for` points at the other one's field —
-        # a member clicks "The address of your server" under the second and the
-        # cursor lands in the first.
-        first = services.connect(self.user, service=JELLYFIN)
-        second = services.connect(self.user, service=A_SECOND_KIND.key)
+    def test_the_forms_on_one_page_share_no_field_id(self):
+        # An id is one namespace for the whole document. The code road and the
+        # key road both ask for the address, and a shared id is a label whose
+        # `for` puts the cursor in the other one's field.
+        heard_from(services.connect(self.user, service=JELLYFIN))
 
-        with (
-            patch.dict(KNOWN, {A_SECOND_KIND.key: A_SECOND_KIND}),
-            patch.dict(forms.PULL_FORMS, {A_SECOND_KIND.key: forms.JellyfinPullForm}),
-        ):
-            page = self.client.get(PANEL).content.decode()
+        page = self.client.get(PAGE).content.decode()
 
-        drawn = re.findall(
-            r'id="(id_(?:hook_url|base_url|token|remote_user_id|record_)[^"]*)"', page
-        )
+        drawn = re.findall(r'id="(id_[^"]*)"', page)
         self.assertGreater(len(drawn), 8)
         self.assertEqual(len(drawn), len(set(drawn)))
-        self.assertIn(f"id_base_url_{first.pk}", drawn)
-        self.assertIn(f"id_base_url_{second.pk}", drawn)
+        self.assertIn("id_jellyfin_base_url", drawn)
+        self.assertIn("id_pair_jellyfin_base_url", drawn)
 
     def test_a_kind_is_drawn_and_saved_only_the_switches_it_answers_for(self):
-        connection = services.connect(self.user, service=A_SECOND_KIND.key)
+        connection = heard_from(services.connect(self.user, service=A_SECOND_KIND.key))
         # Off to begin with, so that a POST turning it on has something to prove.
         MediaServerConnection.objects.filter(pk=connection.pk).update(record_ratings=False)
 
         with patch.dict(KNOWN, {A_SECOND_KIND.key: A_SECOND_KIND}):
-            response = self.client.get(PANEL)
+            response = self.client.get(reverse("bring_from", args=[A_SECOND_KIND.key]))
             self.client.post(
                 reverse("connection_save", args=[connection.pk]),
                 {"record_plays": "on", "record_ratings": "on"},
@@ -454,7 +581,7 @@ class SeveralKindsTests(TestCase):
         connection = services.connect(self.user, service=A_SECOND_KIND.key)
 
         with patch.dict(KNOWN, {A_SECOND_KIND.key: A_SECOND_KIND}):
-            response = self.client.get(PANEL)
+            response = self.client.get(reverse("bring_from", args=[A_SECOND_KIND.key]))
             refused = self.client.post(
                 reverse("connection_pull", args=[connection.pk]),
                 {"base_url": "https://tapedeck.example.org", "token": "a-key"},
@@ -483,8 +610,13 @@ class SeveralKindsTests(TestCase):
         # panel that raised on it would take the whole settings page down.
         connection = services.connect(self.user, service="gone-from-here")
 
-        response = self.client.get(PANEL)
+        tab = self.client.get(PANEL)
+        response = self.client.get(reverse("bring_from", args=["gone-from-here"]))
 
+        self.assertContains(tab, reverse("bring_from", args=["gone-from-here"]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("connection_delete", args=[connection.pk]))
         self.assertContains(response, reverse("connection_regenerate", args=[connection.pk]))
+        # And leaving it does not end on a page that no longer exists.
+        gone = self.client.post(reverse("connection_delete", args=[connection.pk]), follow=True)
+        self.assertEqual(gone.status_code, 200)
