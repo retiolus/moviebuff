@@ -66,10 +66,11 @@
 .year-podium li:first-child b { background: var(--mb-star); width: 2.5rem; height: 2.5rem; font-size: 1.15rem; }
 
 /* Faces of the people seen most. */
-.year-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 1rem 0.5rem; text-align: center; }
+.year-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; column-gap: 0.5rem; overflow: hidden; text-align: center; }
+.year-faces .year-face { padding-bottom: 0.5rem; }
 .year-face { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; color: var(--mb-ink); text-decoration: none; line-height: 1.2; }
 .year-face-img { position: relative; flex: none; width: 5rem; height: 5rem; color: var(--mb-ink-faint); }
-.year-face-img img { display: block; width: 5rem; height: 5rem; border-radius: 50%; object-fit: cover; border: 3px solid var(--mb-surface); box-shadow: var(--mb-shadow-sm); }
+.year-face-img img { display: block; width: 5rem; height: 5rem; border-radius: 50%; object-fit: cover; border: 3px solid var(--mb-surface); outline: 1px solid var(--mb-border); }
 .year-face-img .bi { font-size: 5rem; line-height: 1; }
 .year-face-img b { position: absolute; right: -0.2rem; bottom: -0.1rem; min-width: 1.6rem; height: 1.6rem; padding: 0 0.35rem; border-radius: var(--mb-radius-pill); background: var(--mb-accent); color: var(--mb-accent-contrast); font-size: 0.8rem; display: grid; place-items: center; border: 2px solid var(--mb-surface); }
 .year-people { columns: 2; margin: 0.5rem 0 0; padding-left: 1.2rem; }
@@ -105,6 +106,7 @@
 .year-caught img:first-child { margin-left: 0; }
 
 @media (max-width: 767.98px) {
+    .year-faces { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); grid-template-rows: auto auto; }
     .tl-month-long { display: none; }
     .tl-month-short { display: inline; }
     .year-hero-wall .year-wall { grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 3px; }
@@ -122,3 +124,16 @@
 /* A recap shared by link: the year's films behind the title. */
 .year-hero { background: linear-gradient(120deg, var(--mb-surface) 45%, var(--mb-accent-tint)); }
 .year-hero-wall { padding: 0.75rem; background: var(--mb-surface-sunken); }
+
+/* The owner's page of a recap: its picture large, what to do with it beside. */
+.recap-card { display: block; width: 100%; aspect-ratio: 1200 / 630; }
+.recap-card-waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding: 2rem; background: var(--mb-surface-sunken); color: var(--mb-ink-muted); text-align: center; }
+
+/* What a reader without an account is offered at the foot of a recap. */
+.recap-join { background: linear-gradient(120deg, var(--mb-surface) 40%, var(--mb-accent-tint)); border-color: var(--mb-accent-edge); }
+.recap-join-kicker { color: var(--mb-accent); letter-spacing: 0.08em; }
+.recap-join-art { position: relative; height: 18rem; }
+.recap-join-poster { position: absolute; top: 50%; width: 8.5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius); border: 3px solid var(--mb-surface); box-shadow: var(--mb-shadow-lg); }
+.recap-join-poster.is-1 { left: 12%; transform: translateY(-50%) rotate(-8deg); }
+.recap-join-poster.is-2 { left: 34%; transform: translateY(-55%) rotate(2deg); z-index: 1; }
+.recap-join-poster.is-3 { left: 56%; transform: translateY(-48%) rotate(9deg); }

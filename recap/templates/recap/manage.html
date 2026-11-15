@@ -1,7 +1,9 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load static i18n %}
 
 {% block page_title %}{% blocktranslate %}Your {{ year }} recap{% endblocktranslate %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'users/year.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <nav aria-label="{% translate 'Breadcrumb' %}"><ol class="breadcrumb small">
@@ -17,9 +19,44 @@
 {% if not can_make %}
 <p class="text-secondary">{% blocktranslate with day=opens_on|date:"j F Y" %}Your recap can be made from {{ day }}.{% endblocktranslate %}</p>
 {% else %}
-<div class="row g-4">
-  {% if not recap or can_remake %}
-  <div class="col-lg-6">
+<div class="row g-4 align-items-start">
+  <div class="col-lg-7">
+    {% if recap.card_drawn_at %}
+    <img class="img-fluid rounded-4 border shadow-sm recap-card" src="{{ recap.get_card_url }}" alt="{% translate 'The picture shown when the link is pasted' %}" width="1200" height="630">
+    {% else %}
+    <div class="recap-card recap-card-waiting rounded-4 border">
+      <i class="bi bi-image fs-1" aria-hidden="true"></i>
+      <span>{% if recap %}{% translate "Its picture is being drawn; come back in a moment." %}{% else %}{% translate "The picture shown when the link is pasted appears here." %}{% endif %}</span>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5 d-flex flex-column gap-3">
+    {% if recap %}
+    <section class="card shadow-sm"><div class="card-body">
+      <label class="form-label h6" for="recap-link">{% translate "Link" %}</label>
+      <input class="form-control mb-2" id="recap-link" readonly value="{{ link }}">
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-primary" href="{{ recap.get_absolute_url }}"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>{% translate "See the recap" %}</a>
+        {% if recap.card_drawn_at %}<a class="btn btn-sm btn-outline-secondary" href="{{ recap.get_card_url }}" download="moviebuff-{{ year }}.png"><i class="bi bi-download me-1" aria-hidden="true"></i>{% translate "Download the picture" %}</a>{% endif %}
+      </div>
+      <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>{% translate "Visible to whoever has the link, not indexed." %}</p>
+    </div></section>
+
+    <form class="card shadow-sm" method="post" action="{% url 'recap_publish' year %}">{% csrf_token %}
+      <div class="card-body">
+        <label class="form-label h6" for="{{ publish.text.id_for_label }}">{% translate "Post it on MovieBuff" %}</label>
+        {{ publish.text }}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <label class="visually-hidden" for="{{ publish.visibility.id_for_label }}">{{ publish.visibility.label }}</label>
+          {{ publish.visibility }}
+          <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% translate "Post" %}</button>
+        </div>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if not recap or can_remake %}
     <form class="card shadow-sm" method="post" action="{% url 'recap_make' year %}">{% csrf_token %}
       <div class="card-body">
         <fieldset class="mb-3">
@@ -28,41 +65,17 @@
           <div class="form-check">{{ choice.tag }}<label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>
           {% endfor %}
         </fieldset>
-        <button class="btn btn-primary" type="submit"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% if recap %}{% translate "Update the recap" %}{% else %}{% translate "Make the link" %}{% endif %}</button>
-        <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>{% translate "Visible to whoever has the link, not indexed." %}</p>
+        <button class="btn {% if recap %}btn-outline-primary{% else %}btn-primary{% endif %}" type="submit"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% if recap %}{% translate "Update the recap" %}{% else %}{% translate "Make the link" %}{% endif %}</button>
       </div>
     </form>
+    {% endif %}
+
+    {% if recap %}
+    <form method="post" action="{% url 'recap_revoke' year %}">{% csrf_token %}
+      <button class="btn btn-link link-danger p-0 small" type="submit"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>{% translate "Take the link back" %}</button>
+    </form>
+    {% endif %}
   </div>
-  {% endif %}
-  {% if recap %}
-  <div class="col-lg-6">
-    <section class="card shadow-sm"><div class="card-body">
-      <label class="form-label h6" for="recap-link">{% translate "Link" %}</label>
-      <input class="form-control mb-2" id="recap-link" readonly value="{{ link }}">
-      <a href="{{ recap.get_absolute_url }}">{% translate "See the recap" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-      {% if recap.card_drawn_at %}
-      <img class="img-fluid rounded border my-3" src="{{ recap.get_card_url }}" alt="{% translate 'The picture shown when the link is pasted' %}" width="1200" height="630">
-      <a class="btn btn-outline-secondary btn-sm" href="{{ recap.get_card_url }}" download="moviebuff-{{ year }}.png"><i class="bi bi-download me-1" aria-hidden="true"></i>{% translate "Download the picture" %}</a>
-      {% else %}
-      <p class="small text-body-secondary my-3">{% translate "Its picture is being drawn; come back in a moment." %}</p>
-      {% endif %}
-      <hr>
-      <form method="post" action="{% url 'recap_publish' year %}">{% csrf_token %}
-        <label class="form-label h6" for="{{ publish.text.id_for_label }}">{% translate "Post it on MovieBuff" %}</label>
-        {{ publish.text }}
-        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-          <label class="visually-hidden" for="{{ publish.visibility.id_for_label }}">{{ publish.visibility.label }}</label>
-          {{ publish.visibility }}
-          <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% translate "Post" %}</button>
-        </div>
-      </form>
-      <hr>
-      <form method="post" action="{% url 'recap_revoke' year %}">{% csrf_token %}
-        <button class="btn btn-link link-danger p-0" type="submit"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>{% translate "Take the link back" %}</button>
-      </form>
-    </div></section>
-  </div>
-  {% endif %}
 </div>
 {% endif %}
 {% endblock %}

@@ -47,9 +47,24 @@ Kept out of search engines by the view's header as well as by the tag below.{% e
 {% include 'users/components/year_series.html' %}
 {% include 'users/components/year_caught.html' %}
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 my-4">
-  <span class="small text-body-secondary">{% blocktranslate with day=recap.made_at|date:"j F Y" %}As of {{ day }}{% endblocktranslate %} · {{ recap.get_audience_display }}</span>
-  {% if not user.is_authenticated %}<a class="btn btn-primary" href="{% url 'register' %}">{% translate "Join MovieBuff" %}</a>{% endif %}
-</div>
+<p class="small text-body-secondary my-4">{% blocktranslate with day=recap.made_at|date:"j F Y" %}As of {{ day }}{% endblocktranslate %} · {{ recap.get_audience_display }}</p>
+
+{% if not user.is_authenticated %}
+<section class="card shadow-sm overflow-hidden recap-join mb-4">
+  <div class="row g-0 align-items-center">
+    <div class="col-md-7 p-4 p-lg-5">
+      <p class="small fw-semibold text-uppercase recap-join-kicker mb-2"><i class="bi bi-film me-1" aria-hidden="true"></i>MovieBuff</p>
+      <h2 class="h3 fw-bold mb-2">{% translate "Your year deserves its recap too" %}</h2>
+      <p class="text-body-secondary mb-4">{% translate "Log the films and series you watch, follow your friends, and watch your own year take shape as you go. Free and without ads." %}</p>
+      <a class="btn btn-primary btn-lg" href="{% url 'register' %}">{% translate "Join MovieBuff" %}</a>
+    </div>
+    {% if y.wall %}
+    <div class="col-md-5 recap-join-art d-none d-md-block" aria-hidden="true">
+      {% for movie, viewing in y.wall|slice:":3" %}{% if movie.poster_url_card %}<img class="recap-join-poster is-{{ forloop.counter }}" src="{{ movie.poster_url_card }}" alt="" loading="lazy">{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 {% endwith %}
 {% endblock %}

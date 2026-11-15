@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 10:58+0100\n"
+"POT-Creation-Date: 2026-11-15 17:14+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10670,20 +10670,16 @@ msgid "Your recap can be made from %(day)s."
 msgstr "Votre récap pourra être créé à partir du %(day)s."
 
 #: recap/templates/recap/manage.html
-msgid "Count"
-msgstr "Compter"
+msgid "The picture shown when the link is pasted"
+msgstr "L’image affichée quand le lien est collé"
 
 #: recap/templates/recap/manage.html
-msgid "Update the recap"
-msgstr "Mettre à jour le récap"
+msgid "Its picture is being drawn; come back in a moment."
+msgstr "Son image est en cours de création ; revenez dans un instant."
 
 #: recap/templates/recap/manage.html
-msgid "Make the link"
-msgstr "Créer le lien"
-
-#: recap/templates/recap/manage.html
-msgid "Visible to whoever has the link, not indexed."
-msgstr "Visible par qui a le lien, non indexé."
+msgid "The picture shown when the link is pasted appears here."
+msgstr "L’image affichée quand le lien est collé apparaîtra ici."
 
 #: recap/templates/recap/manage.html
 msgid "Link"
@@ -10694,16 +10690,12 @@ msgid "See the recap"
 msgstr "Voir le récap"
 
 #: recap/templates/recap/manage.html
-msgid "The picture shown when the link is pasted"
-msgstr "L’image affichée quand le lien est collé"
-
-#: recap/templates/recap/manage.html
 msgid "Download the picture"
 msgstr "Télécharger l’image"
 
 #: recap/templates/recap/manage.html
-msgid "Its picture is being drawn; come back in a moment."
-msgstr "Son image est en cours de création ; revenez dans un instant."
+msgid "Visible to whoever has the link, not indexed."
+msgstr "Visible par qui a le lien, non indexé."
 
 #: recap/templates/recap/manage.html
 msgid "Post it on MovieBuff"
@@ -10712,6 +10704,18 @@ msgstr "Le publier sur MovieBuff"
 #: recap/templates/recap/manage.html
 msgid "Post"
 msgstr "Publier"
+
+#: recap/templates/recap/manage.html
+msgid "Count"
+msgstr "Compter"
+
+#: recap/templates/recap/manage.html
+msgid "Update the recap"
+msgstr "Mettre à jour le récap"
+
+#: recap/templates/recap/manage.html
+msgid "Make the link"
+msgstr "Créer le lien"
 
 #: recap/templates/recap/manage.html
 msgid "Take the link back"
@@ -10756,6 +10760,18 @@ msgstr "%(hours)s h"
 #: recap/templates/recap/shared.html users/templates/users/components/year.html
 msgid "in front of the screen"
 msgstr "devant l’écran"
+
+#: recap/templates/recap/shared.html
+msgid "Your year deserves its recap too"
+msgstr "Votre année mérite aussi son récap"
+
+#: recap/templates/recap/shared.html
+msgid ""
+"Log the films and series you watch, follow your friends, and watch your own "
+"year take shape as you go. Free and without ads."
+msgstr ""
+"Notez les films et séries que vous regardez, suivez vos amis, et voyez votre "
+"propre année se dessiner au fil des jours. Gratuit et sans publicité."
 
 #: recap/templates/recap/shared.html
 msgid "Join MovieBuff"

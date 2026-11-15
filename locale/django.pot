@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 10:58+0100\n"
+"POT-Creation-Date: 2026-11-15 17:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9957,19 +9957,15 @@ msgid "Your recap can be made from %(day)s."
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "Count"
+msgid "The picture shown when the link is pasted"
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "Update the recap"
+msgid "Its picture is being drawn; come back in a moment."
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "Make the link"
-msgstr ""
-
-#: recap/templates/recap/manage.html
-msgid "Visible to whoever has the link, not indexed."
+msgid "The picture shown when the link is pasted appears here."
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -9981,15 +9977,11 @@ msgid "See the recap"
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "The picture shown when the link is pasted"
-msgstr ""
-
-#: recap/templates/recap/manage.html
 msgid "Download the picture"
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "Its picture is being drawn; come back in a moment."
+msgid "Visible to whoever has the link, not indexed."
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -9998,6 +9990,18 @@ msgstr ""
 
 #: recap/templates/recap/manage.html
 msgid "Post"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Count"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Update the recap"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Make the link"
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -10040,6 +10044,16 @@ msgstr ""
 
 #: recap/templates/recap/shared.html users/templates/users/components/year.html
 msgid "in front of the screen"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+msgid "Your year deserves its recap too"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+msgid ""
+"Log the films and series you watch, follow your friends, and watch your own "
+"year take shape as you go. Free and without ads."
 msgstr ""
 
 #: recap/templates/recap/shared.html
