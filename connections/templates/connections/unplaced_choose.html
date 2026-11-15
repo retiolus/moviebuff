@@ -6,7 +6,7 @@
   <p class="small"><a href="{% url 'unplaced_list' %}">{% translate "Back to titles to sort" %}</a></p>
   <h1 class="h4">{% translate "Say what this is" %}</h1>
   <p class="text-body-secondary">
-    {% if watch.is_movie %}{% blocktranslate with title=watch.title %}Your server reported the film “{{ title }}”.{% endblocktranslate %}
+    {% if watch.is_movie %}{% blocktranslate with title=watch.title %}Your server reported the movie “{{ title }}”.{% endblocktranslate %}
     {% else %}{% blocktranslate with series=watch.series_title code=code %}Your server reported {{ series }} {{ code }}.{% endblocktranslate %}{% if watch.title %} <span>{{ watch.title }}</span>{% endif %}
     {% endif %}
   </p>

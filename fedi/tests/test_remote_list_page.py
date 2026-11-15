@@ -303,7 +303,7 @@ class APeersListPageTests(TestCase):
         body = self.page(row).content.decode()
 
         self.assertIn(
-            "2 other items on this list are not films or whole series and stay on remote.example.",
+            "2 other items on this list are not movies or whole series and stay on remote.example.",
             body,
         )
         self.assertIn("1 title could not be read from remote.example.", body)
@@ -640,11 +640,11 @@ class APeersListPageTests(TestCase):
         body = self.client.get(reverse("subscribed_timeline")).content.decode()
 
         self.assertIn(
-            "3 other items on this list are not films or whole series and stay on remote.example.",
+            "3 other items on this list are not movies or whole series and stay on remote.example.",
             body,
         )
         self.assertIn(
-            "2 other items on this list are not films or whole series and stay on remote.example.",
+            "2 other items on this list are not movies or whole series and stay on remote.example.",
             body,
         )
         self.assertIn("1 title", body)
@@ -655,7 +655,7 @@ class APeersListPageTests(TestCase):
 
         self.assertContains(
             self.tab(),
-            "3 other items on this list are not films or whole series and stay on remote.example.",
+            "3 other items on this list are not movies or whole series and stay on remote.example.",
         )
 
     def test_a_card_and_a_tab_row_say_what_could_not_be_read(self):

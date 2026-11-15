@@ -75,7 +75,7 @@ class EntryTests(LocalAccountsTestCase):
         with translation.override("fr"):
             in_french = str(ENTRY_LABELS["film"])
         with translation.override("en"):
-            in_english = gettext("Film viewing")
+            in_english = gettext("Movie viewing")
         self.assertNotEqual(in_french, in_english)
 
         with (

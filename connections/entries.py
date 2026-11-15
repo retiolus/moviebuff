@@ -76,7 +76,7 @@ def subject_of(watch):
     than a wrong one nobody notices.
     """
     if watch.is_movie:
-        return _film(watch.ids), str(_("Nothing in this catalogue answers to that film."))
+        return _film(watch.ids), str(_("Nothing in this catalogue answers to that movie."))
     if watch.item_kind == EPISODE_ITEM:
         return _episode(watch), str(_("Nothing in this catalogue answers to that episode."))
     if watch.item_kind == SERIES_ITEM:
@@ -278,13 +278,13 @@ def _take_back_film(user, movie, prefix, source):
         user=user, movie=movie, source=source, source_ref__startswith=prefix
     )
     if not ours.exists():
-        return InboxEvent.IGNORED, _("Nothing this connection logged for that film is on record.")
+        return InboxEvent.IGNORED, _("Nothing this connection logged for that movie is on record.")
     if Watched.objects.filter(user=user, movie=movie).exclude(pk__in=ours.values("pk")).exists():
         for entry in ours:
             retract(entry)
     else:
         unlog_movie(user, movie)
-    return InboxEvent.PROCESSED, _("Taken back off your watched films.")
+    return InboxEvent.PROCESSED, _("Taken back off your watched movies.")
 
 
 def _take_back_subject(user, subject, prefix, source):

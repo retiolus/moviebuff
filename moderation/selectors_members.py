@@ -24,8 +24,8 @@ SNIPPET = 160
 
 # What each kind of entry is called, which is also what a removal keeps of it.
 ENTRY_LABELS = {
-    "film": _("Film viewing"),
-    "film_watchlist": _("Film on the watchlist"),
+    "film": _("Movie viewing"),
+    "film_watchlist": _("Movie on the watchlist"),
     "show_viewing": _("Series viewing"),
     "show_watchlist": _("Series on the watchlist"),
     "show_standing": _("Series standing"),

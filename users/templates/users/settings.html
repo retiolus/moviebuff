@@ -75,7 +75,7 @@
       <option value="{{ entry.code }}"{% if entry.code == profile.country %} selected{% endif %}>{{ entry.flag }} {{ entry.name }}</option>
       {% endfor %}
     </select>
-    <div class="form-text">{% translate "A film opens on a different day in each country. This is the one your calendar counts from." %}</div>
+    <div class="form-text">{% translate "A movie opens on a different day in each country. This is the one your calendar counts from." %}</div>
   </div>
   <fieldset class="border-top pt-3 mt-4 mb-3">
     <legend class="h6">{% translate "Tracking" %}</legend>
@@ -102,7 +102,7 @@
 
 <section class="border-top pt-3 mt-4" aria-labelledby="export-title">
   <h2 class="h6" id="export-title">{% translate "Your data" %}</h2>
-  <p class="text-body-secondary small">{% translate "Get a copy of what is yours here: your films, series and lists, who you follow, what you posted, and your films for Letterboxd." %}</p>
+  <p class="text-body-secondary small">{% translate "Get a copy of what is yours here: your movies, series and lists, who you follow, what you posted, and your movies for Letterboxd." %}</p>
   <a class="btn btn-outline-secondary" href="{% url 'data_export' %}">{% translate "Export my data" %}</a>
 </section>
 

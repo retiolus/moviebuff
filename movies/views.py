@@ -516,5 +516,5 @@ def handle_tmdb_redirect(request, tmdb_id):
     if movie is None:
         # A film out of reach is a page that cannot be shown, not a crash — the
         # same answer a show's own redirect gives.
-        raise Http404(_("That film could not be found."))
+        raise Http404(_("That movie could not be found."))
     return redirect("movie_details", movie_id=movie.id)

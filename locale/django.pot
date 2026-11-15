@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 22:29+0100\n"
+"POT-Creation-Date: 2026-11-15 22:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
 #: connections/entries.py
-msgid "Nothing in this catalogue answers to that film."
+msgid "Nothing in this catalogue answers to that movie."
 msgstr ""
 
 #: connections/entries.py
@@ -56,11 +56,11 @@ msgid "This viewing was already recorded from your media server."
 msgstr ""
 
 #: connections/entries.py
-msgid "Nothing this connection logged for that film is on record."
+msgid "Nothing this connection logged for that movie is on record."
 msgstr ""
 
 #: connections/entries.py
-msgid "Taken back off your watched films."
+msgid "Taken back off your watched movies."
 msgstr ""
 
 #: connections/entries.py
@@ -230,7 +230,7 @@ msgid "No rating came with that."
 msgstr ""
 
 #: connections/links.py
-msgid "Nothing more to do for that film."
+msgid "Nothing more to do for that movie."
 msgstr ""
 
 #: connections/links.py
@@ -595,11 +595,11 @@ msgid "Season %(number)s on your server"
 msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Is it one of these films?"
+msgid "Is it one of these movies?"
 msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
-msgid "Pick the film"
+msgid "Pick the movie"
 msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
@@ -719,7 +719,7 @@ msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
 #, python-format
-msgid "Your server reported the film “%(title)s”."
+msgid "Your server reported the movie “%(title)s”."
 msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
@@ -1390,8 +1390,8 @@ msgstr ""
 
 #: fedi/templates/fedi/feed.html
 msgid ""
-"Posts about films and series filed under this word, from this server and the "
-"ones it has heard from."
+"Posts about movies and series filed under this word, from this server and "
+"the ones it has heard from."
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
@@ -1527,10 +1527,10 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/list_left_elsewhere.html
 #, python-format
 msgid ""
-"%(counter)s other item on this list is not a film or a whole series and "
+"%(counter)s other item on this list is not a movie or a whole series and "
 "stays on %(host)s."
 msgid_plural ""
-"%(counter)s other items on this list are not films or whole series and stay "
+"%(counter)s other items on this list are not movies or whole series and stay "
 "on %(host)s."
 msgstr[0] ""
 msgstr[1] ""
@@ -1569,7 +1569,7 @@ msgstr ""
 #, python-format
 msgid ""
 "%(host)s does not run MovieBuff, so this page only shows what this account "
-"said here about films and series: its posts naming one, and its answers in "
+"said here about movies and series: its posts naming one, and its answers in "
 "conversations about one. The rest stays on its server. You can still follow "
 "it, and it will receive what you post."
 msgstr ""
@@ -1582,7 +1582,7 @@ msgstr ""
 #, python-format
 msgid ""
 "%(host)s keeps a catalogue of its own, so what this account watched shows "
-"here. Only films and series do: anything else it logs stays on its server."
+"here. Only movies and series do: anything else it logs stays on its server."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1644,7 +1644,7 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 msgid ""
-"Nothing from this account about a film or a series has reached this server "
+"Nothing from this account about a movie or a series has reached this server "
 "yet."
 msgstr ""
 
@@ -1770,7 +1770,7 @@ msgstr ""
 
 #: imports/matching.py
 msgid ""
-"Your list calls this a film and the correspondence table places it under a "
+"Your list calls this a movie and the correspondence table places it under a "
 "series, or the other way round. Check it is the right title."
 msgstr ""
 
@@ -1789,11 +1789,11 @@ msgid "Nothing on TMDB answers to this title."
 msgstr ""
 
 #: imports/matching.py
-msgid "Your export named this a film, and this is a series of that name."
+msgid "Your export named this a movie, and this is a series of that name."
 msgstr ""
 
 #: imports/matching.py
-msgid "Your export named this a series, and this is a film of that name."
+msgid "Your export named this a series, and this is a movie of that name."
 msgstr ""
 
 #: imports/matching.py
@@ -1916,7 +1916,9 @@ msgid "This is the one"
 msgstr ""
 
 #: imports/templates/imports/components/half.html
-msgid "Films"
+#: moviebuff/templates/moviebuff/components/kind_choice.html
+#: moviebuff/templates/moviebuff/search_results.html
+msgid "Movies"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
@@ -2022,7 +2024,7 @@ msgid "Save what your server answers at this address, after its own:"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
-msgid "Where do your films come from?"
+msgid "Where do your movies come from?"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
@@ -2072,7 +2074,7 @@ msgstr ""
 
 #: imports/templates/imports/find.html
 msgid ""
-"Your export named this film, and this server was not sure which one it is."
+"Your export named this movie, and this server was not sure which one it is."
 msgstr ""
 
 #: imports/templates/imports/find.html
@@ -2082,8 +2084,8 @@ msgstr ""
 
 #: imports/templates/imports/find.html
 msgid ""
-"Films and series are both offered: an export that files everything as a film "
-"is not the last word on it."
+"Movies and series are both offered: an export that files everything as a "
+"movie is not the last word on it."
 msgstr ""
 
 #: imports/templates/imports/find.html
@@ -3687,11 +3689,11 @@ msgstr ""
 
 #: moderation/selectors_members.py
 #: moderation/tests/test_accounts_local_entries.py
-msgid "Film viewing"
+msgid "Movie viewing"
 msgstr ""
 
 #: moderation/selectors_members.py
-msgid "Film on the watchlist"
+msgid "Movie on the watchlist"
 msgstr ""
 
 #: moderation/selectors_members.py
@@ -8201,11 +8203,6 @@ msgctxt "movies and series"
 msgid "All"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/components/kind_choice.html
-#: moviebuff/templates/moviebuff/search_results.html
-msgid "Movies"
-msgstr ""
-
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: users/templates/users/settings.html
 msgid "Language"
@@ -8268,7 +8265,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "a film, a series, an actor…"
+msgid "a movie, a series, an actor…"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -8530,8 +8527,8 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid ""
-"films.json: every film viewing with its grade, review and visibility, the "
-"ones you took back included (they have a removed_at date), and your film "
+"films.json: every movie viewing with its grade, review and visibility, the "
+"ones you took back included (they have a removed_at date), and your movie "
 "watchlist."
 msgstr ""
 
@@ -8580,7 +8577,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid ""
-"letterboxd/: your films as the files Letterboxd imports (diary.csv, "
+"letterboxd/: your movies as the files Letterboxd imports (diary.csv, "
 "watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to "
 "Letterboxd. Series are not in Letterboxd's format: they are only in "
 "series.json."
@@ -8590,7 +8587,7 @@ msgstr ""
 msgid ""
 "In these files, a title or review that starts with =, + or @ has an "
 "apostrophe in front, so that a spreadsheet shows it rather than computing "
-"it. Take the apostrophe off before importing such a film, or it will not be "
+"it. Take the apostrophe off before importing such a movie, or it will not be "
 "recognised."
 msgstr ""
 
@@ -9028,7 +9025,7 @@ msgid ""
 "Type a movie or series title, or the name of someone who acted in or made "
 "one. To look for accounts instead, begin with @ — <code>@alice</code> on "
 "this server, <code>@alice@example.social</code> anywhere else. Paste a link "
-"to open the post, the film or the series it names."
+"to open the post, the movie or the series it names."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -9079,13 +9076,13 @@ msgid "Look for every account instead"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "Look for everyone in film instead"
+msgid "Look for everyone in movies instead"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid ""
 "A link opens a post this server has received — one written here, or one from "
-"an account somebody here follows — and it opens a film or a series that a "
+"an account somebody here follows — and it opens a movie or a series that a "
 "catalogue's address names. This one is neither: follow the account whose "
 "posts you want, or look the title up by its name."
 msgstr ""
@@ -9419,7 +9416,7 @@ msgid "Your log could not be saved, please check the form."
 msgstr ""
 
 #: movies/views.py
-msgid "That film could not be found."
+msgid "That movie could not be found."
 msgstr ""
 
 #: notifications/forms.py
@@ -10773,9 +10770,9 @@ msgstr ""
 
 #: users/templates/users/data_export.html
 msgid ""
-"Get a copy of what is yours here, in one zip file: your account, your films "
+"Get a copy of what is yours here, in one zip file: your account, your movies "
 "and series, your lists, who you follow and who follows you, what you posted "
-"to the Fediverse, and your films as files Letterboxd can import. A README "
+"to the Fediverse, and your movies as files Letterboxd can import. A README "
 "inside says what each file holds."
 msgstr ""
 
@@ -11135,7 +11132,7 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid ""
-"A film opens on a different day in each country. This is the one your "
+"A movie opens on a different day in each country. This is the one your "
 "calendar counts from."
 msgstr ""
 
@@ -11169,8 +11166,8 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid ""
-"Get a copy of what is yours here: your films, series and lists, who you "
-"follow, what you posted, and your films for Letterboxd."
+"Get a copy of what is yours here: your movies, series and lists, who you "
+"follow, what you posted, and your movies for Letterboxd."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11437,7 +11434,7 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid ""
-"Put a film on your watchlist or start a series, and this is where you will "
+"Put a movie on your watchlist or start a series, and this is where you will "
 "see when the next one arrives."
 msgstr ""
 

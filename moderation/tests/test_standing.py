@@ -58,7 +58,7 @@ class StandingTests(LocalAccountsTestCase):
 
         page = self.client.get(self.standing)
 
-        self.assertContains(page, "Film viewing")
+        self.assertContains(page, "Movie viewing")
         self.assertContains(page, "Dune")
         self.assertContains(page, "Spoilers.")
         self.assertNotContains(page, "@mod")

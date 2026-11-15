@@ -279,7 +279,7 @@ class MappingTests(TestCase):
 
         self.assertEqual(match.show.tmdb_id, 30991)
         self.assertFalse(match.certain)
-        self.assertIn("film", str(match.note))
+        self.assertIn("movie", str(match.note))
 
     def test_the_kinds_agreeing_is_what_makes_it_certain(self):
         mapping = {"5": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "5"}, season_number=2)}
@@ -460,7 +460,7 @@ class CrossKindTests(TestCase):
 
         self.assertEqual(match.movie.tmdb_id, 129)
         self.assertFalse(match.certain)
-        self.assertIn("film", str(match.note))
+        self.assertIn("movie", str(match.note))
 
     def test_neither_catalogue_answering_is_still_nothing_found(self):
         match = Matcher(connector=a_connector()).match(movie_entry("Zzzzz", 1899))

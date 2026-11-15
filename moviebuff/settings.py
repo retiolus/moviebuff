@@ -458,7 +458,7 @@ WIKIDATA_CONTACT = env("WIKIDATA_CONTACT", default="")
 NODEINFO_NODE_NAME = env("NODEINFO_NODE_NAME", default="MovieBuff")
 NODEINFO_NODE_DESCRIPTION = env(
     "NODEINFO_NODE_DESCRIPTION",
-    default="A federated social network for film and TV lovers.",
+    default="A federated social network for movie and TV lovers.",
 )
 # Who may make an account: anybody ("open"), anybody a moderator then accepts
 # ("approval"), or nobody ("closed"). Read by the sign-up page and by NodeInfo,

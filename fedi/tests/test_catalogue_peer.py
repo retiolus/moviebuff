@@ -205,7 +205,7 @@ class CataloguePeerPageTests(TestCase):
     def test_the_page_says_what_it_will_not_be_showing(self):
         response = self.page()
 
-        self.assertContains(response, "Only films and series")
+        self.assertContains(response, "Only movies and series")
 
     def test_its_shelves_are_drawn_from_what_it_logged(self):
         stored = FediRemoteActivity.objects.create(

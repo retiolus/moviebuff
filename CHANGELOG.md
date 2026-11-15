@@ -4,7 +4,7 @@
 
 ### Added
 
-- Film reviews can be marked as spoilers.
+- Movie reviews can be marked as spoilers.
 - Every page credits TMDB in its footer.
 - A notification can ring in a background tab, with four sounds to choose from.
 - Season and episode pages show where to watch and link to more catalogues.
@@ -20,6 +20,7 @@
 - Import and Connections start from one tile per service, each leading to one page.
 - A finished import still lists what it added and what was already there.
 - The sign-up page is shorter, and usernames take up to 30 characters.
+- The English interface says “movie” throughout, never “film”.
 
 ### Fixed
 

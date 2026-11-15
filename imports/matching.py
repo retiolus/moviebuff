@@ -290,7 +290,7 @@ class Matcher:
             ""
             if agreed
             else _(
-                "Your list calls this a film and the correspondence table places it "
+                "Your list calls this a movie and the correspondence table places it "
                 "under a series, or the other way round. Check it is the right title."
             )
         )
@@ -531,9 +531,9 @@ def _why(entry, results, found, *, is_movie, exact) -> str:
     said = []
     if is_movie != entry.is_movie:
         said.append(
-            _("Your export named this a film, and this is a series of that name.")
+            _("Your export named this a movie, and this is a series of that name.")
             if entry.is_movie
-            else _("Your export named this a series, and this is a film of that name.")
+            else _("Your export named this a series, and this is a movie of that name.")
         )
     if not exact:
         said.append(_("No exact match; this is the closest."))

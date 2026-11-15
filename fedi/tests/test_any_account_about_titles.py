@@ -119,4 +119,4 @@ class AnyAccountAboutTitlesTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_it_says_what_it_shows_and_what_it_leaves_out(self):
-        self.assertContains(self.page(), "about films and series")
+        self.assertContains(self.page(), "about movies and series")

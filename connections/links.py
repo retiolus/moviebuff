@@ -431,7 +431,7 @@ def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int)
             InboxEvent.objects.filter(pk=event.pk).update(
                 status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
             )
-        _settle_item(item, InboxEvent.IGNORED, _("Nothing more to do for that film."))
+        _settle_item(item, InboxEvent.IGNORED, _("Nothing more to do for that movie."))
         _settle_ratings(connection.user, item, movie, source_of(connection))
 
 
