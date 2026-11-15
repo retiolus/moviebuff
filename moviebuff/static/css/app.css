@@ -1400,6 +1400,50 @@ a:has(> .app-avatar-blank) { text-decoration: none; }
 .app-avatar-48 { width: 3rem; height: 3rem; font-size: 3rem; }
 .app-avatar-64 { width: 4rem; height: 4rem; font-size: 4rem; }
 
+/* One account in a list of them (components/account_row.html): face, name and
+   handle, and what can be done about it held against the far edge. Where the
+   two do not fit side by side, the actions go under, still to the right. */
+.account-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.account-row-who {
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.account-row-name {
+    font-weight: 600;
+    color: var(--mb-ink-strong);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+a.account-row-name:hover,
+a.account-row-name:focus-visible { text-decoration: underline; }
+
+.account-row-handle {
+    font-size: 0.875rem;
+    color: var(--mb-ink-muted);
+    overflow-wrap: anywhere;
+}
+
+.account-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
 /* How many an account follows and is followed by: the figure is what is read,
    so it carries the weight, and the underline comes only under the pointer. */
 .profile-counts a {
@@ -1758,7 +1802,11 @@ a:has(> .app-avatar-blank) { text-decoration: none; }
 
 /* In a list the follow button keeps to its own column; left to itself the note
    under a pending request would stretch the panel across the whole row. */
-.follow-row .follow-panel { max-width: 24rem; justify-content: flex-end; }
+.account-row-actions .follow-panel { max-width: 24rem; justify-content: flex-end; }
+
+/* Held to the same edge as the buttons it explains: once the actions go under
+   the name on a phone, a note starting at the left reads as a line of its own. */
+.account-row-actions .follow-panel > p { text-align: right; }
 
 /* Lists are read by scrolling them, so every list on the site ends the same
    way: with the marker below, which is what asks for the rest. */

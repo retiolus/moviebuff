@@ -1,0 +1,18 @@
+{% comment %}
+One account in a list of them — who follows whom, a search for people, who is
+blocked or muted, who shares a list: its face, its name leading to its page, its
+handle under it, and what can be done about it at the far end. Every such list
+draws its rows here, so they read alike wherever they are.
+
+Takes `name`, `handle`, `url` (empty for an account with no page here),
+`avatar`, `key`, which marks the row for a list read a page at a time, and
+`actions`, the template drawing that far end. The include passes the whole
+context on, so `actions` reads the caller's own loop variable.
+{% endcomment %}<li class="account-row"{% if key %} data-item-key="{{ key }}"{% endif %}>
+  {% include 'moviebuff/components/avatar.html' with src=avatar size=48 %}
+  <div class="account-row-who">
+    {% if url %}<a class="account-row-name" href="{{ url }}">{{ name }}</a>{% else %}<span class="account-row-name">{{ name }}</span>{% endif %}
+    <span class="account-row-handle">{{ handle }}</span>
+  </div>
+  {% if actions %}<div class="account-row-actions">{% include actions %}</div>{% endif %}
+</li>

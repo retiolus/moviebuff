@@ -25,23 +25,8 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
 
 {% if results %}
 <ul class="list-unstyled mb-0">
-    {% for prof in results %}
-    <li class="d-flex align-items-center gap-3 py-3 border-bottom">
-        {% include 'moviebuff/components/avatar.html' with src=prof.avatar_url size=48 %}
-        <div class="min-w-0">
-            <a class="link-body-emphasis fw-semibold" href="{{ prof.url }}">{{ prof.name }}</a>
-            <div class="text-secondary small">{{ prof.handle }}</div>
-            {% comment %}Counted only for an account held here. Another
-            server's figures are that server's to publish, and asking it for
-            them is a walk per row of this page.{% endcomment %}
-            {% if prof.is_local %}
-            <div class="text-secondary small">
-                {% blocktranslate count counter=prof.followers %}{{ counter }} follower{% plural %}{{ counter }} followers{% endblocktranslate %} ·
-                {% blocktranslate count counter=prof.following %}{{ counter }} following{% plural %}{{ counter }} following{% endblocktranslate %}
-            </div>
-            {% endif %}
-        </div>
-    </li>
+    {% for row in results %}
+    {% include 'moviebuff/components/account_row.html' with name=row.name handle=row.handle url=row.url avatar=row.avatar_url actions='fedi/components/follow_row_actions.html' %}
     {% endfor %}
 </ul>
 {% elif unreachable %}

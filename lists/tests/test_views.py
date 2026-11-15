@@ -551,7 +551,15 @@ class SharingAListTests(ListPagesTestCase):
 
     def test_the_owner_changes_a_role_and_removes_someone(self):
         viewer = self.lst.members.get(user=self.viewer)
+        # A face of their own, so the stand-in can only be the one on the row.
+        self.owner.userprofile.avatar_url = "https://example.com/owner.png"
+        self.owner.userprofile.save()
         self.client.force_login(self.owner)
+        page = self.client.get(reverse("list_share", args=[self.lst.pk]))
+        self.assertContains(page, reverse("list_member_role", args=[self.lst.pk, viewer.pk]))
+        self.assertContains(page, reverse("actor", args=[self.viewer.username]))
+        # Drawn as every other list of accounts is, face included.
+        self.assertContains(page, "app-avatar-blank")
         self.client.post(
             reverse("list_member_role", args=[self.lst.pk, viewer.pk]), {"role": "editor"}
         )

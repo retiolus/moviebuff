@@ -78,7 +78,8 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Visitors without an account can read the feeds of this server and of every server. Their visits make no request to TMDB, to a ratings source or to another server: what this server does not hold yet opens after signing in, and the pages showing only what is held say that logging in shows everything.
 - **Hashtag pages** gather posts filed under a word, from here and elsewhere.
 - **Profiles and posts from other servers** open here; replies show what they answer, and threads are fetched as you read.
-- **Block or mute** any account; both lists are in Settings › Blocked and muted.
+- **Block, mute or report** any account from the ⋯ menu beside its Follow button; moderators also find there the way to that account's moderation page. Both lists are in Settings › Blocked and muted.
+- Every list of accounts — followers, following, requests, a search for `@someone`, who is blocked or muted, who shares a list — shows each one the same way: picture, name, handle, and a Follow button where there is one to offer.
 
 See [federation.md](federation.md) for what travels between servers.
 

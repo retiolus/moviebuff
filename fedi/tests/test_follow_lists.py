@@ -83,9 +83,13 @@ class FollowListTests(TestCase):
         self.assertContains(resp, "Charlie Chaplin")
 
     def test_a_local_account_is_linked_to_its_profile(self):
+        self.bob.userprofile.display_name = "Bob Dylan"
+        self.bob.userprofile.save()
         self._follows(self.bob.fediactor.actor_id)
         resp = self.client.get(self.following_url)
         self.assertContains(resp, reverse("actor", args=["bob"]))
+        # The name they chose, over the handle, as on their own page.
+        self.assertContains(resp, "Bob Dylan")
         self.assertContains(resp, "@bob")
 
     def test_an_account_never_looked_up_is_named_from_its_address(self):

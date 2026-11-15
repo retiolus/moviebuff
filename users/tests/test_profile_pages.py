@@ -420,31 +420,11 @@ class ProfileSearchTests(TestCase):
         )
         mock_discover.assert_not_called()
 
-    def test_a_member_is_listed_with_the_follows_their_page_counts(self):
-        FediFollower.objects.create(
-            actor=self.user.fediactor,
-            remote_actor_id="https://remote.example/actors/alice",
-            inbox="https://remote.example/inbox",
-            state=FediFollower.ACCEPTED,
-        )
-        FediFollower.objects.create(
-            actor=self.user.fediactor,
-            remote_actor_id="https://remote.example/actors/bob",
-            inbox="https://remote.example/inbox",
-            state=FediFollower.PENDING,
-        )
-
-        for n in (1, 2):
-            FediFollowing.objects.create(
-                actor=self.user.fediactor,
-                remote_actor_id=f"https://remote.example/actors/f{n}",
-                state=FediFollowing.ACCEPTED,
-            )
-
+    def test_each_account_found_can_be_followed_from_the_list(self):
         resp = self.client.get(reverse("search"), {"q": "@carol"})
 
-        self.assertContains(resp, "1 follower ·")
-        self.assertContains(resp, "2 following")
+        self.assertContains(resp, reverse("follow_user", args=["carol"]))
+        self.assertContains(resp, "account-row")
 
     def test_listing_members_costs_the_same_however_many_there_are(self):
         User = get_user_model()
@@ -580,18 +560,6 @@ class ProfileSearchTests(TestCase):
         # The two were the wrong way round as well: this row is somebody here
         # following alice, and it was printed as alice following somebody.
         self.assertNotContains(resp, "1 following")
-
-    def test_an_account_held_here_still_says_how_many_it_has(self):
-        FediFollower.objects.create(
-            actor=self.user.fediactor,
-            remote_actor_id="https://remote.example/actors/alice",
-            inbox="https://remote.example/inbox",
-            state=FediFollower.ACCEPTED,
-        )
-
-        resp = self.client.get(reverse("search"), {"q": "@carol"})
-
-        self.assertContains(resp, "1 follower")
 
 
 @override_settings(

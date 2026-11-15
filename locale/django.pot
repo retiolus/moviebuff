@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 23:15+0100\n"
+"POT-Creation-Date: 2026-11-15 12:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1315,12 +1315,12 @@ msgstr ""
 msgid "Follow"
 msgstr ""
 
-#: fedi/templates/fedi/components/follow_rows.html
+#: fedi/templates/fedi/components/follow_row_actions.html
 #, python-format
 msgid "Remove %(who)s from your followers"
 msgstr ""
 
-#: fedi/templates/fedi/components/follow_rows.html
+#: fedi/templates/fedi/components/follow_row_actions.html
 msgctxt "a follower"
 msgid "Remove"
 msgstr ""
@@ -2370,11 +2370,11 @@ msgstr ""
 msgid "Private"
 msgstr ""
 
-#: lists/models.py lists/templates/lists/share.html
+#: lists/models.py lists/templates/lists/components/member_actions.html
 msgid "Can view"
 msgstr ""
 
-#: lists/models.py lists/templates/lists/share.html
+#: lists/models.py lists/templates/lists/components/member_actions.html
 msgid "Can edit"
 msgstr ""
 
@@ -2471,6 +2471,33 @@ msgstr ""
 msgid "Only the owner decides who can see this list."
 msgstr ""
 
+#: lists/templates/lists/components/member_actions.html
+#, python-format
+msgid "What @%(name)s can do"
+msgstr ""
+
+#: lists/templates/lists/components/member_actions.html
+#: moderation/templates/moderation/figures.html
+#: moderation/templates/moderation/server.html
+#: moderation/templates/moderation/sign_ups.html
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr ""
+
+#: lists/templates/lists/components/member_actions.html
+#: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+#: notifications/templates/notifications/settings_panel.html
+msgid "Remove"
+msgstr ""
+
+#: lists/templates/lists/components/member_actions.html
+#, python-format
+msgid "Remove @%(name)s"
+msgstr ""
+
 #: lists/templates/lists/components/on_lists.html
 msgid "Add to a list…"
 msgstr ""
@@ -2563,33 +2590,6 @@ msgstr ""
 
 #: lists/templates/lists/share.html
 msgid "People on this list"
-msgstr ""
-
-#: lists/templates/lists/share.html
-#, python-format
-msgid "What @%(name)s can do"
-msgstr ""
-
-#: lists/templates/lists/share.html
-#: moderation/templates/moderation/figures.html
-#: moderation/templates/moderation/server.html
-#: moderation/templates/moderation/sign_ups.html
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-msgid "Change"
-msgstr ""
-
-#: lists/templates/lists/share.html
-#: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/local_account.html
-#: moderation/templates/moderation/local_decide.html
-#: notifications/templates/notifications/settings_panel.html
-msgid "Remove"
-msgstr ""
-
-#: lists/templates/lists/share.html
-#, python-format
-msgid "Remove @%(name)s"
 msgstr ""
 
 #: lists/templates/lists/share.html
@@ -10860,20 +10860,6 @@ msgstr ""
 #, python-format
 msgid "Nobody found for “%(query)s”"
 msgstr ""
-
-#: users/templates/users/profile_search_results.html
-#, python-format
-msgid "%(counter)s follower"
-msgid_plural "%(counter)s followers"
-msgstr[0] ""
-msgstr[1] ""
-
-#: users/templates/users/profile_search_results.html
-#, python-format
-msgid "%(counter)s following"
-msgid_plural "%(counter)s following"
-msgstr[0] ""
-msgstr[1] ""
 
 #: users/templates/users/profile_search_results.html
 #, python-format

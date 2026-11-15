@@ -33,10 +33,13 @@ from fedi.models import (
 )
 from fedi.selectors import (
     account_controls,
+    approvals_of,
     follow_counts,
+    follow_offer,
     follow_panel,
     newest_per_note,
     reactions_for,
+    relations_of,
     replies_under,
 )
 from fedi.services.domains import is_suspended
@@ -121,7 +124,7 @@ def search_profiles(request, query=None):
 
     username, _, host = query[1:].strip().partition("@")
     host = host.lower()
-    results = accounts_named(username, host=host, limit=ACCOUNTS_SHOWN, counted=True)
+    results = accounts_named(username, host=host, limit=ACCOUNTS_SHOWN)
 
     # A full handle names one account, which its server can be asked about when
     # this one has not met it — even when others there share part of its name.
@@ -137,11 +140,31 @@ def search_profiles(request, query=None):
             others = [found for found in results if found["url"] != discovered["url"]]
             results = [discovered, *others]
 
+    _offer_to_follow(request, results)
     return render(
         request,
         "users/profile_search_results.html",
         {"results": results, "query": query, "unreachable": unreachable},
     )
+
+
+def _offer_to_follow(request, accounts) -> None:
+    """Put a follow button on each account found, reading the reader's follows once for all."""
+    if not request.user.is_authenticated:
+        return
+    ids = [found["actor_id"] for found in accounts if found["actor_id"]]
+    relations = relations_of(request.user, ids)
+    approvals = approvals_of(ids)
+    here = request.get_full_path()
+    for found in accounts:
+        found["follow"] = follow_offer(
+            request.user,
+            found["actor_id"],
+            found["handle"],
+            next_url=here,
+            relation=relations.get(found["actor_id"]),
+            approves=approvals.get(found["actor_id"], False),
+        )
 
 
 def _discovered(username, host) -> tuple[dict | None, str]:
@@ -173,6 +196,7 @@ def _discovered(username, host) -> tuple[dict | None, str]:
         },
     )
     return {
+        "actor_id": actor_id,
         "name": display_name or username,
         "handle": f"@{username}@{discovered_host}",
         "url": remote_profile_url(discovered_host, username),

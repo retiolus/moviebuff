@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 23:15+0100\n"
+"POT-Creation-Date: 2026-11-15 12:31+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1455,12 +1455,12 @@ msgstr "Demander à suivre"
 msgid "Follow"
 msgstr "S'abonner"
 
-#: fedi/templates/fedi/components/follow_rows.html
+#: fedi/templates/fedi/components/follow_row_actions.html
 #, python-format
 msgid "Remove %(who)s from your followers"
 msgstr "Retirer %(who)s de vos abonnés"
 
-#: fedi/templates/fedi/components/follow_rows.html
+#: fedi/templates/fedi/components/follow_row_actions.html
 msgctxt "a follower"
 msgid "Remove"
 msgstr "Retirer"
@@ -2595,11 +2595,11 @@ msgstr "Abonnés seulement"
 msgid "Private"
 msgstr "Privée"
 
-#: lists/models.py lists/templates/lists/share.html
+#: lists/models.py lists/templates/lists/components/member_actions.html
 msgid "Can view"
 msgstr "Peut voir"
 
-#: lists/models.py lists/templates/lists/share.html
+#: lists/models.py lists/templates/lists/components/member_actions.html
 msgid "Can edit"
 msgstr "Peut modifier"
 
@@ -2695,6 +2695,33 @@ msgstr "Retirer %(title)s de la liste"
 #: lists/templates/lists/components/list_fields.html
 msgid "Only the owner decides who can see this list."
 msgstr "Seul le propriétaire décide qui peut voir cette liste."
+
+#: lists/templates/lists/components/member_actions.html
+#, python-format
+msgid "What @%(name)s can do"
+msgstr "Ce que @%(name)s peut faire"
+
+#: lists/templates/lists/components/member_actions.html
+#: moderation/templates/moderation/figures.html
+#: moderation/templates/moderation/server.html
+#: moderation/templates/moderation/sign_ups.html
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+msgid "Change"
+msgstr "Changer"
+
+#: lists/templates/lists/components/member_actions.html
+#: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_decide.html
+#: notifications/templates/notifications/settings_panel.html
+msgid "Remove"
+msgstr "Retirer"
+
+#: lists/templates/lists/components/member_actions.html
+#, python-format
+msgid "Remove @%(name)s"
+msgstr "Retirer @%(name)s"
 
 #: lists/templates/lists/components/on_lists.html
 msgid "Add to a list…"
@@ -2795,33 +2822,6 @@ msgstr ""
 #: lists/templates/lists/share.html
 msgid "People on this list"
 msgstr "Personnes sur cette liste"
-
-#: lists/templates/lists/share.html
-#, python-format
-msgid "What @%(name)s can do"
-msgstr "Ce que @%(name)s peut faire"
-
-#: lists/templates/lists/share.html
-#: moderation/templates/moderation/figures.html
-#: moderation/templates/moderation/server.html
-#: moderation/templates/moderation/sign_ups.html
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-msgid "Change"
-msgstr "Changer"
-
-#: lists/templates/lists/share.html
-#: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/local_account.html
-#: moderation/templates/moderation/local_decide.html
-#: notifications/templates/notifications/settings_panel.html
-msgid "Remove"
-msgstr "Retirer"
-
-#: lists/templates/lists/share.html
-#, python-format
-msgid "Remove @%(name)s"
-msgstr "Retirer @%(name)s"
 
 #: lists/templates/lists/share.html
 msgid "Nobody yet."
@@ -11673,20 +11673,6 @@ msgstr "Pas de réponse de %(unreachable)s"
 #, python-format
 msgid "Nobody found for “%(query)s”"
 msgstr "Aucun compte trouvé pour « %(query)s »"
-
-#: users/templates/users/profile_search_results.html
-#, python-format
-msgid "%(counter)s follower"
-msgid_plural "%(counter)s followers"
-msgstr[0] "%(counter)s abonné"
-msgstr[1] "%(counter)s abonnés"
-
-#: users/templates/users/profile_search_results.html
-#, python-format
-msgid "%(counter)s following"
-msgid_plural "%(counter)s following"
-msgstr[0] "%(counter)s abonnement"
-msgstr[1] "%(counter)s abonnements"
 
 #: users/templates/users/profile_search_results.html
 #, python-format

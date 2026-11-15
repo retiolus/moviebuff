@@ -413,10 +413,16 @@ class BlockPagesTests(TestCase):
         self.assertIn(reverse("login"), response["Location"])
 
     def test_settings_list_what_was_blocked_and_muted_and_take_each_back(self):
+        # A face of her own, so the stand-in can only be the one on the row.
+        self.alice.userprofile.avatar_url = "https://example.com/alice.png"
+        self.alice.userprofile.save()
         mute(self.actor, CAROL)
         settings_page = f"{reverse('settings')}?tab=blocks"
 
-        self.assertContains(self.client.get(settings_page), "@carol@peer.example")
+        listed = self.client.get(settings_page)
+        self.assertContains(listed, "@carol@peer.example")
+        # No picture, and the row keeps its shape all the same.
+        self.assertContains(listed, "app-avatar-blank")
 
         self.client.post(reverse("unmute_account"), {"account": CAROL, "next": settings_page})
 

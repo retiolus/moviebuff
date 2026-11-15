@@ -212,7 +212,7 @@ def list_share(request, list_id):
     return render(
         request,
         "lists/share.html",
-        {"lst": lst, "form": form, "members": lst.members.all()},
+        {"lst": lst, "form": form, "members": lst.members.select_related("user__userprofile")},
     )
 
 

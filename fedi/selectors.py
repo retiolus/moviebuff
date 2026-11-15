@@ -349,10 +349,9 @@ def follow_offer(
 ):
     """Return the follow button for an account named only by its id and handle.
 
-    Where a page holds accounts rather than rows of a collection — the
-    notifications list — this is what turns the two strings such a row carries
-    into the three addresses the button posts to. A follow list has richer rows
-    and builds them from those; see ``_row_follow_panel`` in ``fedi/views.py``.
+    Wherever a page lists accounts — who follows whom, a search for people,
+    the notifications — this is what turns the two strings a row carries into
+    the three addresses the button posts to.
 
     ``None`` when there is nobody to offer it to, or when the handle says
     nothing this server can address.
@@ -657,7 +656,8 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
             "username": user.username,
             "host": "",
             "handle": f"@{user.username}",
-            "display_name": user.username,
+            "display_name": profile.name if profile else user.username,
+            "url": reverse("actor", args=[user.username]),
             "avatar_url": getattr(profile, "avatar_url", "") or "",
             "approves": bool(getattr(profile, "approves_followers", False)),
         }
@@ -674,16 +674,18 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
     # subscribed, which is all we have for an account nobody here looked up.
     display_name = display_name or getattr(row, "display_name", "") or username
     avatar_url = avatar_url or getattr(row, "avatar_url", "")
+    # An IRI with no name in it cannot be turned back into a follow URL, and
+    # neither can a name no address can hold. Removing them needs neither.
+    url = remote_profile_url(host, username) if username and host else ""
     return {
         "actor_id": actor_id,
         "is_local": False,
-        # An IRI with no name in it cannot be turned back into a follow URL, and
-        # neither can a name no address can hold. Removing them needs neither.
-        "actionable": bool(username and host and remote_profile_url(host, username)),
+        "actionable": bool(url),
         "username": username,
         "host": host,
         "handle": f"@{username}@{host}" if username and host else actor_id,
         "display_name": display_name or actor_id,
+        "url": url,
         "avatar_url": peer_link(avatar_url),
         "approves": bool(getattr(remote_actor, "approves_followers", False)),
     }

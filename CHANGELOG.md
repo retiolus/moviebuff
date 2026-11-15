@@ -18,6 +18,11 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 - An import never files a series you finished as dropped, and leaves out the
   grade of a series or season you have not finished, saying so on the result.
+- An account's page gathers Mute, Block… and Report… in a ⋯ menu beside Follow,
+  where moderators also find the way to that account's moderation page; your
+  own page loses its Moderation button, which stays in the account menu. Every
+  list of accounts draws each one alike, picture always shown, with a Follow
+  button in the search for `@someone` too, which no longer counts followers.
 
 ### Fixed
 

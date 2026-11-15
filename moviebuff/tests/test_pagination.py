@@ -182,7 +182,7 @@ class ScrollingAFeedTests(TestCase):
     def test_a_list_of_accounts_continues_inside_its_own_list(self):
         response = self.scroll(reverse("followers", args=["alice"]))
 
-        self.assertContains(response, "follow-row")
+        self.assertContains(response, "account-row")
         self.assertNotContains(response, "<html")
         # Twenty-four at a time: the marker closing the list is an <li>, because
         # the list it closes is a <ul>.

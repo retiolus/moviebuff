@@ -48,6 +48,7 @@ from fedi.selectors import (
     audiences_readable_by,
     flatten_thread,
     follow_counts,
+    follow_offer,
     follow_panel,
     follow_rows,
     may_read_post,
@@ -1430,30 +1431,6 @@ def _wants_collection_json(request) -> bool:
     return "application/activity+json" in accept or "application/ld+json" in accept
 
 
-def _row_follow_panel(request, row, *, next_url, relation):
-    """Return the button for one row of a follow list."""
-    if row["is_local"]:
-        args = [row["username"]]
-        names = ("follow_user", "unfollow_user", "follow_state_user")
-    else:
-        args = [row["host"], row["username"]]
-        names = ("follow_remote", "unfollow_remote", "follow_state_remote")
-    follow_url, unfollow_url, state_url = (reverse(n, args=args) for n in names)
-    return follow_panel(
-        request.user,
-        row["actor_id"],
-        follow_url=follow_url,
-        unfollow_url=unfollow_url,
-        state_url=state_url,
-        handle=row["handle"],
-        next_url=next_url,
-        # One poll per pending row would turn a page into a burst of requests.
-        live=False,
-        relation=relation,
-        approves=row["approves"],
-    )
-
-
 def _follow_collection_page(request, username, *, kind):
     """Render the readable side of a followers or following collection."""
     User = get_user_model()
@@ -1471,23 +1448,20 @@ def _follow_collection_page(request, username, *, kind):
     here = request.get_full_path()
     relations = relations_of(request.user, [r["actor_id"] for r in page_obj.object_list])
     for row in page_obj.object_list:
-        row["is_self"] = (
-            row["is_local"]
-            and request.user.is_authenticated
-            and row["username"] == request.user.username
-        )
         # The member's own say over who follows them: let in or turn away who is
         # asking, and send away who is already there.
         row["answer"] = is_owner and kind == REQUESTS
         row["removable"] = is_owner and kind == FOLLOWERS
         row["follow"] = (
             None
-            if row["is_self"] or not row["actionable"] or row["answer"]
-            else _row_follow_panel(
-                request,
-                row,
+            if not row["actionable"] or row["answer"]
+            else follow_offer(
+                request.user,
+                row["actor_id"],
+                row["handle"],
                 next_url=here,
                 relation=relations.get(row["actor_id"]),
+                approves=row["approves"],
             )
         )
     return paged_render(
