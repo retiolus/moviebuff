@@ -30,8 +30,9 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - A push notification waits half a minute, and is not sent if by then you
   have MovieBuff open in front of you, on any device, or have read it.
 - An account without a picture shows the MovieBuff mark in grey instead of a
-  blank face. An account elsewhere without a picture shows the Fediverse's
-  mark, or MovieBuff's when its server runs it.
+  blank face, and other servers show it too: Mastodon and the rest no longer
+  put their own default on a member of MovieBuff. An account elsewhere without
+  a picture shows the Fediverse's mark, or MovieBuff's when its server runs it.
   The top bar keeps a person's outline for the member's own account, so it is
   not taken for the site's logo.
 

@@ -80,7 +80,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Profiles and posts from other servers** open here; replies show what they answer, and threads are fetched as you read.
 - **Block, mute or report** any account from the ⋯ menu beside its Follow button; moderators also find there the way to that account's moderation page. Both lists are in Settings › Blocked and muted.
 - Every list of accounts — followers, following, requests, a search for `@someone`, who is blocked or muted, who shares a list — shows each one the same way: picture, name, handle, and a Follow button where there is one to offer.
-- An account without a picture, or whose picture does not load, shows the MovieBuff mark in grey; one elsewhere shows the Fediverse's, unless its server runs MovieBuff. The top bar shows a person's outline for the member's own account instead, so it is not taken for the site's logo.
+- An account without a picture, or whose picture does not load, shows the MovieBuff mark in grey, here and on other servers; one elsewhere shows the Fediverse's, unless its server runs MovieBuff. The top bar shows a person's outline for the member's own account instead, so it is not taken for the site's logo.
 
 See [federation.md](federation.md) for what travels between servers.
 

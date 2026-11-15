@@ -11,13 +11,16 @@ asked for it.
 from __future__ import annotations
 
 import mimetypes
+from urllib.parse import urljoin
 
 from django.conf import settings
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.html import escape
 
 from fedi.models import FediInstanceActor
 from fedi.utils import absolute_url
+from moviebuff.avatars import MOVIEBUFF_STAND_IN
 
 # Terms this document uses that the ActivityStreams context does not define. A
 # JSON-LD reader expands a document before reading it and drops every term it
@@ -60,6 +63,15 @@ def summary_html(text: str) -> str:
     if not text:
         return ""
     return "<p>" + escape(text).replace("\n", "<br>") + "</p>"
+
+
+def stand_in_url() -> str:
+    """Return the address of the picture a member who chose none goes out with.
+
+    Without one, every server shows its own default, and a member of this one
+    looks like an account nobody finished setting up.
+    """
+    return urljoin(absolute_url("/"), static(MOVIEBUFF_STAND_IN))
 
 
 def _icon(avatar_url: str) -> dict:
@@ -154,10 +166,9 @@ def actor_document(user, *, profile=None, actor=None) -> dict:
             **{name: document[name] for name in SUSPENDED_KEEPS},
             "suspended": True,
         }
-    if profile.avatar_url:
-        # ActivityStreams 2.0 Vocabulary §2.3 allows Actors to expose an
-        # ``icon`` image representing the user.
-        document["icon"] = _icon(profile.avatar_url)
+    # ActivityStreams 2.0 Vocabulary §2.3 allows Actors to expose an ``icon``
+    # image representing the user.
+    document["icon"] = _icon(profile.avatar_url or stand_in_url())
     attachment = _attachment(profile)
     # Absent rather than empty: a reader that prints every attachment prints an
     # empty row for an empty list.
