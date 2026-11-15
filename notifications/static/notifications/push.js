@@ -29,6 +29,16 @@
         'PushManager' in window &&
         'Notification' in window;
 
+    /* Safari on iPhone and iPad pushes only to a site added to the Home Screen
+     * and opened from there; in a tab it offers nothing to subscribe with.
+     * iPadOS calls itself a Mac, so a Mac with a touch screen is one. */
+    var navigator = window.navigator;
+    var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var fromHomeScreen = navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+    var homeScreenFirst = apple && !fromHomeScreen;
+
     var shown = null;
 
     function show(name) {
@@ -156,6 +166,10 @@
         offer(possible);
     });
 
+    if (homeScreenFirst && publicKey) {
+        show('install');
+        return;
+    }
     if (!possible) {
         show('unsupported');
         return;

@@ -253,6 +253,13 @@ class PanelTests(TestCase):
 
         self.assertContains(response, "has no key for sending notifications")
         self.assertNotContains(response, "data-push-enable")
+        self.assertNotContains(response, 'data-push-state="install"')
+
+    def test_an_iphone_in_a_tab_can_be_told_to_add_the_home_screen_first(self):
+        response = self.panel()
+
+        self.assertContains(response, 'data-push-state="install" hidden')
+        self.assertContains(response, "only work from the Home Screen")
 
     def test_the_script_is_on_the_page_only_where_it_can_work(self):
         elsewhere = self.client.get(reverse("local_timeline"))

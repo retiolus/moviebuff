@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 23:05+0100\n"
+"POT-Creation-Date: 2026-11-15 23:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9601,6 +9601,12 @@ msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "This browser cannot show notifications while MovieBuff is closed."
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid ""
+"On iPhone and iPad, notifications only work from the Home Screen: tap Share, "
+"then Add to Home Screen, and switch them on from there."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
