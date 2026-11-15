@@ -47,6 +47,16 @@
       <p class="small text-body-secondary my-3">{% translate "Its picture is being drawn; come back in a moment." %}</p>
       {% endif %}
       <hr>
+      <form method="post" action="{% url 'recap_publish' year %}">{% csrf_token %}
+        <label class="form-label h6" for="{{ publish.text.id_for_label }}">{% translate "Post it on MovieBuff" %}</label>
+        {{ publish.text }}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <label class="visually-hidden" for="{{ publish.visibility.id_for_label }}">{{ publish.visibility.label }}</label>
+          {{ publish.visibility }}
+          <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% translate "Post" %}</button>
+        </div>
+      </form>
+      <hr>
       <form method="post" action="{% url 'recap_revoke' year %}">{% csrf_token %}
         <button class="btn btn-link link-danger p-0" type="submit"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>{% translate "Take the link back" %}</button>
       </form>

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-14 16:41+0100\n"
+"POT-Creation-Date: 2026-11-15 10:58+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2155,7 +2155,7 @@ msgstr "%(watched)s épisodes sur %(total)s"
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: people/templates/people/components/credit_row.html
 #: people/templates/people/components/credits.html
-#: tv/templates/tv/components/season_row.html
+#: recap/templates/recap/shared.html tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
 msgid "%(counter)s episode"
@@ -10562,6 +10562,51 @@ msgstr[1] "Tout afficher (%(counter)s)"
 msgid "That person could not be found."
 msgstr "Cette personne est introuvable."
 
+#: recap/card.py
+#, python-format
+msgid "The year of @%(name)s"
+msgstr "L’année de @%(name)s"
+
+#: recap/card.py
+#, python-format
+msgid "%(year)s in films"
+msgstr "%(year)s en films"
+
+#: recap/card.py
+msgid "and in series"
+msgstr "et en séries"
+
+#: recap/card.py recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
+msgid "film"
+msgid_plural "films"
+msgstr[0] "film"
+msgstr[1] "films"
+
+#: recap/card.py recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
+msgid "episode"
+msgid_plural "episodes"
+msgstr[0] "épisode"
+msgstr[1] "épisodes"
+
+#: recap/card.py
+msgid "watched"
+msgstr "de visionnage"
+
+#: recap/card.py
+#, python-format
+msgid "Genre of the year: %(genre)s"
+msgstr "Genre de l’année : %(genre)s"
+
+#: recap/forms.py
+msgid "Words before the link"
+msgstr "Texte avant le lien"
+
+#: recap/forms.py
+msgid "Who sees the post"
+msgstr "Qui voit le post"
+
 #: recap/models.py
 msgid "Public entries"
 msgstr "Entrées publiques"
@@ -10585,6 +10630,14 @@ msgstr "Ce récap est définitif et ne peut plus changer."
 #: recap/services.py
 msgid "Too little was dated in this year to make a recap of it."
 msgstr "Trop peu de visionnages datés cette année pour en faire un récap."
+
+#: recap/services.py
+msgid "This recap is already being made."
+msgstr "Ce récap est déjà en cours de création."
+
+#: recap/services.py
+msgid "Make the recap before posting it."
+msgstr "Créez le récap avant de le publier."
 
 #: recap/templates/recap/manage.html users/templates/users/components/year.html
 #, python-format
@@ -10653,6 +10706,14 @@ msgid "Its picture is being drawn; come back in a moment."
 msgstr "Son image est en cours de création ; revenez dans un instant."
 
 #: recap/templates/recap/manage.html
+msgid "Post it on MovieBuff"
+msgstr "Le publier sur MovieBuff"
+
+#: recap/templates/recap/manage.html
+msgid "Post"
+msgstr "Publier"
+
+#: recap/templates/recap/manage.html
 msgid "Take the link back"
 msgstr "Révoquer le lien"
 
@@ -10668,36 +10729,24 @@ msgstr "L’année %(year)s de @%(name)s en films et séries"
 
 #: recap/templates/recap/shared.html
 #, python-format
-msgid "%(counter)s film and %(episodes)s episodes on MovieBuff."
-msgid_plural "%(counter)s films and %(episodes)s episodes on MovieBuff."
-msgstr[0] "%(counter)s film et %(episodes)s épisodes sur MovieBuff."
-msgstr[1] "%(counter)s films et %(episodes)s épisodes sur MovieBuff."
+msgid "%(counter)s film"
+msgid_plural "%(counter)s films"
+msgstr[0] "%(counter)s film"
+msgstr[1] "%(counter)s films"
 
 #: recap/templates/recap/shared.html
 #, python-format
 msgid ""
-"The year %(year)s of @%(name)s on MovieBuff: %(films)s films and "
-"%(episodes)s episodes, with the posters of the titles graded highest."
+"The year %(year)s of @%(name)s on MovieBuff: %(films)s films, %(episodes)s "
+"episodes, %(hours)s hours watched."
 msgstr ""
-"L’année %(year)s de @%(name)s sur MovieBuff : %(films)s films et "
-"%(episodes)s épisodes, avec les affiches des titres les mieux notés."
+"L’année %(year)s de @%(name)s sur MovieBuff : %(films)s films, %(episodes)s "
+"épisodes, %(hours)s heures de visionnage."
 
 #: recap/templates/recap/shared.html
 #, python-format
 msgid "%(year)s in films and series"
 msgstr "%(year)s en films et en séries"
-
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
-msgid "film"
-msgid_plural "films"
-msgstr[0] "film"
-msgstr[1] "films"
-
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
-msgid "episode"
-msgid_plural "episodes"
-msgstr[0] "épisode"
-msgstr[1] "épisodes"
 
 #: recap/templates/recap/shared.html users/templates/users/components/year.html
 #, python-format
@@ -10713,8 +10762,21 @@ msgid "Join MovieBuff"
 msgstr "Rejoindre MovieBuff"
 
 #: recap/views.py
+#, python-format
+msgid "My %(year)s in films and series 🎬"
+msgstr "Mon année %(year)s en films et en séries 🎬"
+
+#: recap/views.py
 msgid "Your recap is ready."
 msgstr "Votre récap est prêt."
+
+#: recap/views.py
+msgid "Posted on your profile."
+msgstr "Publié sur votre profil."
+
+#: recap/views.py
+msgid "The post could not be written: check its words."
+msgstr "Le post n’a pas pu être écrit : vérifiez son texte."
 
 #: recap/views.py
 msgid "The link no longer works."

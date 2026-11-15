@@ -6,7 +6,8 @@ It reads posters from TMDB, and a request never waits on a remote server.
 import logging
 
 from celery import shared_task
-from django.utils import timezone
+from django.conf import settings
+from django.utils import timezone, translation
 
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
@@ -18,7 +19,9 @@ from .models import Recap
 logger = logging.getLogger(__name__)
 
 
-@shared_task
+# A handful of posters and one render: a minute is plenty, and a TMDB that
+# trickles its bytes does not hold a worker for longer than that.
+@shared_task(soft_time_limit=60, time_limit=90)
 def draw_card(recap_id: int, made_at: str) -> bool:
     """Draw the picture of the recap made at ``made_at``; whether it was drawn.
 
@@ -29,8 +32,9 @@ def draw_card(recap_id: int, made_at: str) -> bool:
     if recap is None or recap.made_at.isoformat() != made_at:
         return False
     try:
-        page = draw(revive(recap.facts))
-        language = get_or_create_profile(recap.user).language or "en"
+        language = get_or_create_profile(recap.user).language or settings.LANGUAGE_CODE
+        with translation.override(language):
+            page = draw(revive(recap.facts))
         png = render(card_svg(recap.user, page, read_posters(chosen_titles(page)), language))
     except Exception:
         # A picture is a nicety on top of a recap that already works without it.

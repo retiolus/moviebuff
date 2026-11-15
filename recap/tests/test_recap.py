@@ -10,7 +10,13 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import Visibility
+from fedi.models import FediActivity
+from moviebuff.year_facts import revive
+from moviebuff.year_page import draw
 from movies.models import Movie, Watched
+from notifications.tests.harness import a_member
+from recap.card import card_svg
+from recap.forms import PublishForm
 from recap.models import Recap
 from recap.services import make_recap, revoke_recap
 from recap.tasks import draw_card
@@ -158,6 +164,24 @@ class CardTests(TestCase):
         with mock.patch("recap.card.poster", return_value=None):
             self.assertTrue(draw_card(recap.pk, recap.made_at.isoformat()))
 
+    def test_making_it_again_drops_the_picture_of_the_facts_it_replaced(self):
+        recap = self.make()
+        with mock.patch("recap.card.poster", return_value=(PIXEL, "image/jpeg")):
+            draw_card(recap.pk, recap.made_at.isoformat())
+        with self.captureOnCommitCallbacks(execute=False):
+            make_recap(
+                user=self.user, year=YEAR, audience=Recap.Audience.EVERYTHING, today=IN_JANUARY
+            )
+        self.assertEqual(self.client.get(recap.get_card_url()).status_code, 404)
+        self.assertNotContains(self.client.get(recap.get_absolute_url()), "og:image")
+
+    def test_the_picture_speaks_the_language_it_is_drawn_in(self):
+        recap = self.make()
+        page = draw(revive(recap.facts))
+        svg = card_svg(self.user, page, [], "fr")
+        self.assertIn("L’année de @quinn", svg)
+        self.assertIn(">de visionnage<", svg)
+
     def test_a_task_for_facts_since_replaced_draws_nothing(self):
         recap = self.make()
         self.assertFalse(draw_card(recap.pk, "2001-01-01T00:00:00+00:00"))
@@ -173,3 +197,45 @@ class CardTests(TestCase):
                 user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
             )
         queued.assert_called_once_with(recap.pk, recap.made_at.isoformat())
+
+
+class PublishingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = a_member("sami")
+        for n in range(5):
+            movie = Movie.objects.create(title=f"Posted {n}")
+            Watched.objects.create(user=cls.user, movie=movie, watched_date=at(n + 1))
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def post(self):
+        return self.client.post(
+            reverse("recap_publish", args=[YEAR]),
+            {"text": "My year", "visibility": Visibility.PUBLIC},
+        )
+
+    def test_a_year_nothing_could_be_watched_in_opens_nothing(self):
+        self.assertEqual(self.client.get(reverse("recap_manage", args=[9999])).status_code, 404)
+        made = self.client.post(reverse("recap_make", args=[1]), {"audience": "public"})
+        self.assertEqual(made.status_code, 404)
+
+    def test_a_post_addressed_to_nobody_is_not_offered(self):
+        offered = {value for value, _label in PublishForm().fields["visibility"].choices}
+        self.assertNotIn(Visibility.DIRECT, offered)
+
+    def test_a_recap_not_made_yet_cannot_be_posted(self):
+        self.assertEqual(self.post().status_code, 404)
+
+    def test_posting_writes_a_note_that_links_the_recap_and_shows_on_the_profile(self):
+        recap = make_recap(
+            user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
+        )
+        self.assertEqual(self.post().status_code, 302)
+        posted = FediActivity.objects.filter(
+            actor=self.user.fediactor, payload__object__content__icontains=recap.key
+        )
+        self.assertEqual(posted.count(), 1)
+        profile = self.client.get(reverse("actor", args=["sami"]))
+        self.assertContains(profile, recap.key)

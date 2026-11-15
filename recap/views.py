@@ -9,18 +9,41 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from fedi.audience import Visibility
+from fedi.utils import absolute_url
+from moviebuff.visibility import default_for
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
 from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
-from .forms import RecapForm
+from .forms import PublishForm, RecapForm
 from .models import Recap
-from .services import can_make, can_remake, closes_on, make_recap, opens_on, revoke_recap
+from .services import (
+    can_make,
+    can_remake,
+    closes_on,
+    known_year,
+    make_recap,
+    opens_on,
+    publish_recap,
+    revoke_recap,
+)
+
+
+def shareable(visibility: str) -> str:
+    """The member's usual visibility, unless it is one nobody else reads."""
+    return Visibility.PUBLIC if visibility == Visibility.DIRECT else visibility
+
+
+def _known(year: int) -> None:
+    if not known_year(year, timezone.localdate()):
+        raise Http404
 
 
 @login_required
 def manage(request, year):
     """Where a member makes their recap of ``year``, finds its link, or takes it back."""
+    _known(year)
     today = timezone.localdate()
     recap = Recap.objects.filter(user=request.user, year=year).defer("card").first()
     return render(
@@ -34,7 +57,13 @@ def manage(request, year):
             "can_remake": can_remake(year, today),
             "opens_on": opens_on(year),
             "closes_on": closes_on(year),
-            "link": request.build_absolute_uri(recap.get_absolute_url()) if recap else "",
+            "link": absolute_url(recap.get_absolute_url()) if recap else "",
+            "publish": PublishForm(
+                initial={
+                    "text": _("My %(year)s in films and series 🎬") % {"year": year},
+                    "visibility": shareable(default_for(request.user)),
+                }
+            ),
         },
     )
 
@@ -42,6 +71,7 @@ def manage(request, year):
 @login_required
 @require_POST
 def make(request, year):
+    _known(year)
     form = RecapForm(request.POST)
     if form.is_valid():
         try:
@@ -55,7 +85,28 @@ def make(request, year):
 
 @login_required
 @require_POST
+def publish(request, year):
+    _known(year)
+    recap = get_object_or_404(Recap.objects.defer("card"), user=request.user, year=year)
+    form = PublishForm(request.POST)
+    if form.is_valid():
+        publish_recap(
+            user=request.user,
+            year=year,
+            text=form.cleaned_data["text"],
+            visibility=form.cleaned_data["visibility"],
+            link=absolute_url(recap.get_absolute_url()),
+        )
+        messages.success(request, _("Posted on your profile."))
+    else:
+        messages.error(request, _("The post could not be written: check its words."))
+    return redirect("recap_manage", year=year)
+
+
+@login_required
+@require_POST
 def revoke(request, year):
+    _known(year)
     if revoke_recap(user=request.user, year=year):
         messages.success(request, _("The link no longer works."))
     return redirect("recap_manage", year=year)
@@ -79,7 +130,7 @@ def shared(request, key):
     recap = get_object_or_404(Recap.objects.select_related("user").defer("card"), key=key)
     if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
-    card_url = request.build_absolute_uri(recap.get_card_url()) if recap.card_drawn_at else ""
+    card_url = absolute_url(recap.get_card_url()) if recap.card_drawn_at else ""
     response = render(
         request,
         "recap/shared.html",

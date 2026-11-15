@@ -32,6 +32,7 @@ from lists.models import List, ListEntry, ListMember, Role
 from moderation.models import AccountDecision, AccountNote, Appeal
 from movies.models import Movie, Watched, Watchlist
 from notifications.models import Notification, PushDevice
+from recap.models import Recap
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 from users.models import (
     EXPORT_EVERY,
@@ -353,6 +354,20 @@ class ArchiveContentTests(ArchiveCase):
         self.assertEqual(len(series["watchlist"]), 1)
         self.assertTrue(TvProgress.objects.filter(user=self.user, derived=True).exists())
         self.assertEqual([s["state"] for s in series["standings"]], ["dropped"])
+
+    def test_a_recap_comes_with_its_link_and_its_facts(self):
+        Recap.objects.create(
+            user=self.user,
+            year=2020,
+            key="kept-key-1",
+            facts={"year": 2020, "films": []},
+            made_at=timezone.now(),
+            card=b"png",
+        )
+        (recap,) = self.read_json(self.archive(), "recaps.json")
+        self.assertEqual((recap["year"], recap["counts"]), (2020, "public"))
+        self.assertTrue(recap["link"].endswith("/recap/kept-key-1/"))
+        self.assertNotIn("card", recap)
 
     def test_the_lists_owned_and_shared(self):
         lists = self.read_json(self.archive(), "lists.json")

@@ -274,7 +274,7 @@ def recaps(user) -> list[dict]:
             "made_at": recap.made_at,
             "facts": recap.facts,
         }
-        for recap in Recap.objects.filter(user=user).order_by("year")
+        for recap in Recap.objects.filter(user=user).defer("card").order_by("year")
     ]
 
 

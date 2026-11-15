@@ -10,12 +10,12 @@ Kept out of search engines by the view's header as well as by the tag below.{% e
 {% block head_extra %}
 <meta name="robots" content="noindex, noarchive">
 <meta property="og:title" content="{% blocktranslate with year=recap.year name=owner.username %}{{ year }} of @{{ name }} in films and series{% endblocktranslate %}">
-<meta property="og:description" content="{% blocktranslate count counter=year.totals.films with episodes=year.totals.episodes %}{{ counter }} film and {{ episodes }} episodes on MovieBuff.{% plural %}{{ counter }} films and {{ episodes }} episodes on MovieBuff.{% endblocktranslate %}">
+<meta property="og:description" content="{% blocktranslate count counter=year.totals.films %}{{ counter }} film{% plural %}{{ counter }} films{% endblocktranslate %} · {% blocktranslate count counter=year.totals.episodes %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}">
 {% if card_url %}
 <meta property="og:image" content="{{ card_url }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="{% blocktranslate with year=recap.year name=owner.username films=year.totals.films episodes=year.totals.episodes %}The year {{ year }} of @{{ name }} on MovieBuff: {{ films }} films and {{ episodes }} episodes, with the posters of the titles graded highest.{% endblocktranslate %}">
+<meta property="og:image:alt" content="{% blocktranslate with year=recap.year name=owner.username films=year.totals.films episodes=year.totals.episodes hours=year.totals.hours %}The year {{ year }} of @{{ name }} on MovieBuff: {{ films }} films, {{ episodes }} episodes, {{ hours }} hours watched.{% endblocktranslate %}">
 <meta name="twitter:card" content="summary_large_image">
 {% endif %}
 <link href="{% static 'users/year.css' %}" rel="stylesheet">

@@ -6,10 +6,12 @@ import datetime
 import secrets
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from fedi.services.recap_notes import write_recap_note
+from moviebuff.viewing_dates import EARLIEST_YEAR
 from moviebuff.year_facts import gather, snapshot
 
 from .models import Recap
@@ -30,6 +32,11 @@ def closes_on(year: int) -> datetime.date:
     January leaves time to log the films seen over the holidays.
     """
     return datetime.date(year + 1, 1, 31)
+
+
+def known_year(year: int, today: datetime.date) -> bool:
+    """Whether ``year`` is one anything could have been watched in, up to this one."""
+    return EARLIEST_YEAR < year <= today.year
 
 
 def can_make(year: int, today: datetime.date) -> bool:
@@ -61,15 +68,26 @@ def make_recap(*, user, year: int, audience: str, today: datetime.date | None = 
     recap = Recap.objects.select_for_update().filter(user=user, year=year).first()
     if recap is not None and not can_remake(year, today):
         raise ValidationError(_("This recap is final and can no longer change."))
-    recap = recap or Recap(user=user, year=year, key=new_key())
+    if recap is None:
+        # Two first clicks at once both find nothing to lock: the second insert
+        # waits on the first and then fails the uniqueness, so it is told so.
+        recap = Recap(user=user, year=year, key=new_key())
     recap.audience = audience
     facts = gather(user, year, recap.visible)
     if len(facts.read.films) + len(facts.read.episodes) < FEWEST_VIEWINGS:
         raise ValidationError(_("Too little was dated in this year to make a recap of it."))
     recap.facts = snapshot(facts)
     recap.made_at = timezone.now()
-    recap.full_clean()
-    recap.save()
+    # The picture of facts no longer kept must not outlive them: it may show what
+    # the new audience leaves out. The task queued below draws the new one.
+    recap.card = None
+    recap.card_drawn_at = None
+    recap.full_clean(validate_unique=False)
+    try:
+        with transaction.atomic():
+            recap.save()
+    except IntegrityError as error:
+        raise ValidationError(_("This recap is already being made.")) from error
     made_at = recap.made_at.isoformat()
     transaction.on_commit(lambda: draw_card.delay(recap.pk, made_at))
     return recap
@@ -79,3 +97,10 @@ def revoke_recap(*, user, year: int) -> bool:
     """Take a recap back: its link stops working. Whether there was one."""
     deleted, _rows = Recap.objects.filter(user=user, year=year).delete()
     return bool(deleted)
+
+
+def publish_recap(*, user, year: int, text: str, visibility: str, link: str):
+    """Post the recap's link from the member's account, worded as they wrote it."""
+    if not Recap.objects.filter(user=user, year=year).exists():
+        raise ValidationError(_("Make the recap before posting it."))
+    return write_recap_note(owner=user, text=text, link=link, visibility=visibility)

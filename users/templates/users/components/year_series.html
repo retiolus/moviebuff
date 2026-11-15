@@ -2,7 +2,7 @@
 {% if y.series.rows %}
 <section class="card shadow-sm mb-3"><div class="card-body">
   <h3 class="h6 mb-3">{% translate "Series through the year" %}</h3>
-  <div class="tl-row tl-head" aria-hidden="true"><span></span><div class="tl-months">{% for month in y.month_starts %}<span>{{ month|date:"M" }}</span>{% endfor %}</div><span></span></div>
+  <div class="tl-row tl-head" aria-hidden="true"><span></span><div class="tl-months">{% for month in y.month_starts %}<span><span class="tl-month-long">{{ month|date:"M" }}</span><span class="tl-month-short">{{ month|date:"M"|slice:":1" }}</span></span>{% endfor %}</div><span></span></div>
   {% for drawn in y.series.rows %}{% include 'users/components/year_series_row.html' %}{% endfor %}
   {% if y.series.more %}
   <details>
