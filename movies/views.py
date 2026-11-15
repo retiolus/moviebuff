@@ -476,7 +476,12 @@ def _log_viewing(request, entry):
     if request.method == "POST":
         form = WatchedForm(request.POST, instance=entry, reader=request.user)
         if form.is_valid():
-            with written_as(entry.watched_date, entry.watched_precision, published=entry.activity):
+            with written_as(
+                entry.watched_date,
+                entry.watched_precision,
+                published=entry.activity,
+                announce=form.cleaned_data.get("announce", False),
+            ):
                 form.save()
             messages.success(request, _("Your log has been saved."))
             return redirect("movie_details", movie_id=entry.movie_id)

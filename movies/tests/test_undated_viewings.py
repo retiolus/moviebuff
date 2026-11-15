@@ -23,8 +23,10 @@ class LoggingWithoutADayTests(TestCase):
         self.user = User.objects.create_user("viewer", password="pass-for-tests")
         self.client.force_login(self.user)
 
-    def log(self, typed=""):
-        self.client.post(reverse("add_to_watched", args=[self.movie.id]), {"watched_date": typed})
+    def log(self, typed="", **more):
+        self.client.post(
+            reverse("add_to_watched", args=[self.movie.id]), {"watched_date": typed, **more}
+        )
         return Watched.objects.get(user=self.user, movie=self.movie)
 
     def test_not_remembering_logs_the_viewing_without_a_date(self):
@@ -63,6 +65,39 @@ class LoggingWithoutADayTests(TestCase):
             with self.subTest(precision=entry.watched_precision, day=entry.watched_date):
                 self.assertTrue(entry.activity.backfilled)
             entry.delete()
+
+    def test_filling_in_the_past_reaches_followers_when_the_member_asks(self):
+        old_day = (timezone.localdate() - datetime.timedelta(days=60)).isoformat()
+
+        for entry in (
+            self.log(announce="on"),
+            self.log("2015", announce="on"),
+            self.log(old_day, announce="on"),
+        ):
+            with self.subTest(precision=entry.watched_precision, day=entry.watched_date):
+                self.assertFalse(entry.activity.backfilled)
+            entry.delete()
+
+    def test_only_a_viewing_with_nothing_published_offers_to_send_it(self):
+        page = self.client.get(reverse("add_to_watched", args=[self.movie.id]))
+        self.assertContains(page, 'name="announce"')
+        self.assertContains(page, "data-catch-up-only")
+
+        entry = self.log("2015")
+        page = self.client.get(reverse("edit_watched", args=[entry.id]))
+        self.assertNotContains(page, 'name="announce"')
+
+    def test_a_record_already_published_stays_one_whatever_the_edit_asks(self):
+        entry = self.log("2015")
+
+        self.client.post(
+            reverse("edit_watched", args=[entry.id]),
+            {"watched_date": "2014", "visibility": "unlisted", "announce": "on"},
+        )
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.visibility, "unlisted")
+        self.assertTrue(entry.activity.backfilled)
 
     def test_figures_are_read_in_the_members_country_not_their_language(self):
         UserProfile.objects.filter(user=self.user).update(country="FR", language="en")

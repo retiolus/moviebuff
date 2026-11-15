@@ -551,15 +551,27 @@ def tv_mark_watched(request, level, subject_id):
     Served as a full page as well, so marking watched works with no script.
     """
     subject = _get_subject(level, subject_id)
-    if logged_watch(subject, request.user) is None and (refusal := _not_out_yet(request, subject)):
+    held = logged_watch(subject, request.user)
+    if held is None and (refusal := _not_out_yet(request, subject)):
         return refusal
+    # A row's Edit loads the picker into a dialog through HTMX; every other way in
+    # gets the whole page, which is what a plain browser and a form re-render need.
+    in_dialog = bool(request.headers.get("HX-Request"))
+    # The dialog shares its page with the page's own picker, whose labels would
+    # otherwise tick the boxes of whichever form came first.
+    auto_id = "dialog_%s" if in_dialog else "id_%s"
     if request.method == "POST":
-        form = TvMarkWatchedForm(request.POST, reader=request.user)
+        form = TvMarkWatchedForm(
+            request.POST, reader=request.user, logged=held is not None, auto_id=auto_id
+        )
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
             dated = (form.cleaned_data["watched_date"], form.cleaned_data["watched_precision"])
-            held = logged_watch(subject, request.user)
-            with written_as(*dated, published=held.activity if held is not None else None):
+            with written_as(
+                *dated,
+                published=held.activity if held is not None else None,
+                announce=form.cleaned_data.get("announce", False),
+            ):
                 set_watched(
                     request.user,
                     subject,
@@ -589,10 +601,12 @@ def tv_mark_watched(request, level, subject_id):
             subject = ensure_show(subject.tmdb_id) or subject
         elif isinstance(subject, TvSeason):
             ensure_season(subject.show, subject.season_number)
-        form = TvMarkWatchedForm(initial=_mark_initial(request.user, subject), reader=request.user)
-    # A row's Edit loads the picker into a dialog through HTMX; every other way in
-    # gets the whole page, which is what a plain browser and a form re-render need.
-    in_dialog = bool(request.headers.get("HX-Request"))
+        form = TvMarkWatchedForm(
+            initial=_mark_initial(request.user, subject, held),
+            reader=request.user,
+            logged=held is not None,
+            auto_id=auto_id,
+        )
     return render(
         request,
         "tv/components/mark_watched_form.html" if in_dialog else "tv/mark_watched.html",
@@ -723,9 +737,12 @@ def _mark_context(user, subject, state, watched, total):
     # progress reads as watched too. A standing the member set by hand (watching,
     # dropped) is left to speak for itself rather than overridden by the count.
     is_watched = state == TvProgress.WATCHED or (not state and bool(total) and watched >= total)
+    held = logged_watch(subject, user) if user.is_authenticated else None
     return {
         "mark_form": TvMarkWatchedForm(
-            initial=_mark_initial(user, subject, may_be_finished=is_watched), reader=user
+            initial=_mark_initial(user, subject, held, may_be_finished=is_watched),
+            reader=user,
+            logged=held is not None,
         )
         if user.is_authenticated
         else None,
@@ -799,13 +816,12 @@ def _episode_children(user, season):
     return rows
 
 
-def _mark_initial(user, subject, *, may_be_finished=True):
-    """Prefill the mark form from the member's existing viewing of the subject.
+def _mark_initial(user, subject, entry, *, may_be_finished=True):
+    """Prefill the mark form from ``entry``, the member's viewing of the subject, if any.
 
     ``may_be_finished`` is false when the page has already counted that some
     episode is unseen, which spares it asking again season by season.
     """
-    entry = logged_watch(subject, user)
     if entry is None:
         initial = {"visibility": default_for(user)}
         if may_be_finished and (finished := finished_on(user, subject)):
@@ -848,6 +864,7 @@ def _log_viewing(request, subject, entry):
                     form.instance.watched_date,
                     form.instance.watched_precision,
                     published=form.instance.activity,
+                    announce=form.cleaned_data.get("announce", False),
                 ),
             ):
                 form.save()

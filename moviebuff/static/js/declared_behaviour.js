@@ -23,6 +23,9 @@
  *                           where the browser can open one, and the day picked
  *                           is written into the box in figures, in the order
  *                           data-date-order gives ("dmy", "mdy" or "ymd").
+ *   data-catch-up-only      on a part of a form that has a date picker:
+ *                           hidden while its box holds a day after the one
+ *                           data-news-after gives, a day that is news anyway.
  *
  * And the messages the server drew as toasts are set going, so they leave on
  * their own.
@@ -119,6 +122,28 @@
         return day.y + '-' + day.m.padStart(2, '0') + '-' + day.d.padStart(2, '0');
     }
 
+    function followTheDate(part) {
+        var form = part.closest('form');
+        var group = form && form.querySelector('[data-date-picker]');
+        if (!group) {
+            return;
+        }
+        var day = dayIn(group.querySelector('input[type=text]'), orderOf(group));
+        part.hidden = day !== '' && day > part.getAttribute('data-news-after');
+    }
+
+    function followDates(root) {
+        root.querySelectorAll('[data-catch-up-only]').forEach(followTheDate);
+    }
+
+    document.addEventListener('input', function (event) {
+        var group = event.target.closest && event.target.closest('[data-date-picker]');
+        var form = group && group.closest('form');
+        if (form) {
+            followDates(form);
+        }
+    });
+
     document.addEventListener('change', function (event) {
         var picker = event.target;
         var group = picker.closest && picker.closest('[data-date-picker]');
@@ -150,9 +175,11 @@
     });
 
     offerCalendars(document);
+    followDates(document);
 
     document.addEventListener('htmx:afterSwap', function (event) {
         offerCalendars(event.target);
+        followDates(event.target);
         if (event.target.hasAttribute('data-modal-body')) {
             window.bootstrap.Modal.getOrCreateInstance(event.target.closest('.modal')).show();
         }

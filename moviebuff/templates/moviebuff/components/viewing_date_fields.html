@@ -7,6 +7,11 @@ asks the browser to open its calendar from the native date input it covers, on
 the day the box holds, and `declared_behaviour.js` writes the day picked into
 the box, in figures, in `data-date-order`, the order sent back with the box. Without a script the button stays hidden and the box alone
 works.
+
+The box to send a catch-up to the member's followers is there only while nothing
+has been published for the viewing. The script hides it while the box holds a day
+after `data-news-after`, which is news anyway; without one it stays, and the
+server reads it only for a catch-up.
 {% endcomment %}
 {% with field=form.watched_date %}
 <div class="mb-3">
@@ -24,3 +29,9 @@ works.
   {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
 </div>
 {% endwith %}
+{% if "announce" in form.fields %}
+<div class="form-check mb-3" data-catch-up-only data-news-after="{{ form.news_after }}">
+  {{ form.announce }}
+  <label class="form-check-label" for="{{ form.announce.id_for_label }}">{{ form.announce.label }}</label>
+</div>
+{% endif %}

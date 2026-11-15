@@ -92,7 +92,9 @@ def is_catch_up(moment: datetime.datetime | None, precision: str, now=None) -> b
     return moment < (now or timezone.now()) - NEWS_WINDOW
 
 
-def written_as(moment: datetime.datetime | None, precision: str, *, published=None):
+def written_as(
+    moment: datetime.datetime | None, precision: str, *, published=None, announce: bool = False
+):
     """The block a viewing is written in: as news, or as a record of the past.
 
     A record is published all the same — on the member's page, in their outbox,
@@ -104,11 +106,15 @@ def written_as(moment: datetime.datetime | None, precision: str, *, published=No
     again, and doing that as a record would take a post its followers received
     away from them with nothing in its place — or announce as news a record
     nobody was ever sent.
+
+    ``announce`` is the member asking for a viewing of their past to reach their
+    followers all the same. Only a viewing with nothing published yet can be:
+    a note already written keeps what it was.
     """
     if published is not None:
         catch_up = published.backfilled
     else:
-        catch_up = is_catch_up(moment, precision)
+        catch_up = is_catch_up(moment, precision) and not announce
     return backfilling() if catch_up else nullcontext()
 
 
@@ -299,7 +305,8 @@ class ViewingDateForm(forms.Form):
     country in another tab since.
 
     It writes ``watched_date`` and ``watched_precision`` onto the instance of a
-    ModelForm, and leaves both in ``cleaned_data`` for a plain form.
+    ModelForm, and leaves both in ``cleaned_data`` for a plain form. ``logged``
+    says a plain form's viewing is already on the books; a ModelForm reads its instance.
     """
 
     # Named as the date box was before it took text, so a page drawn back then —
@@ -313,8 +320,25 @@ class ViewingDateForm(forms.Form):
         ),
     )
 
-    def __init__(self, *args, reader: AbstractBaseUser | AnonymousUser | None, **kwargs) -> None:
+    # Drawn only while the date typed makes a catch-up, and read only then.
+    announce = forms.BooleanField(
+        label=_("Send to my followers"),
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+
+    def __init__(
+        self,
+        *args,
+        reader: AbstractBaseUser | AnonymousUser | None,
+        logged: bool = False,
+        **kwargs,
+    ) -> None:
         super().__init__(*args, **kwargs)
+        if logged or getattr(getattr(self, "instance", None), "pk", None):
+            # Only a viewing logged now is the member's to send: one on the books
+            # may have come from an import, or ridden silently under another.
+            del self.fields["announce"]
         drawn = self.data.get("date_order") if self.is_bound else None
         self.date_order = drawn if drawn in DATE_ORDERS else figures_order(reader)
         self._explain_the_box()
@@ -354,6 +378,11 @@ class ViewingDateForm(forms.Form):
         if "watched_precision" not in self.initial:
             return None, Precision.DAY
         return self.initial.get("watched_date"), self.initial["watched_precision"]
+
+    @property
+    def news_after(self) -> str:
+        """The last day a viewing is a catch-up on, which the page's script compares with."""
+        return timezone.localdate(timezone.now() - NEWS_WINDOW).isoformat()
 
     def clean_watched_date(self):
         return read_date(self.cleaned_data.get("watched_date") or "", order=self.date_order)

@@ -62,6 +62,51 @@ class MarkingASeasonRoughlyTests(TestCase):
         self.assertTrue(viewing.activity.backfilled)
         self.assertIn("in 2015.", viewing.activity.payload["object"]["content"])
 
+    def test_a_season_of_the_past_reaches_followers_when_the_member_asks(self):
+        viewing = self.mark(watched_date="2015", announce="on")
+
+        self.assertFalse(viewing.activity.backfilled)
+        self.assertIn("in 2015.", viewing.activity.payload["object"]["content"])
+
+    def test_an_episode_of_the_past_logged_alone_reaches_followers_when_asked(self):
+        self.client.post(
+            reverse("tv_log", args=["episode", self.episodes[0].id]),
+            {"watched_date": "2015", "review": "Still the best.", "announce": "on"},
+        )
+
+        self.assertFalse(logged_watch(self.episodes[0], self.user).activity.backfilled)
+
+    def test_an_episode_ticked_under_a_season_stays_a_record_when_logged_again(self):
+        self.mark(watched_date="2015")
+
+        self.client.post(
+            reverse("tv_log", args=["episode", self.episodes[0].id]),
+            {"watched_date": "2015", "review": "Still the best.", "announce": "on"},
+        )
+        page = self.client.get(reverse("tv_log", args=["episode", self.episodes[1].id]))
+
+        self.assertTrue(logged_watch(self.episodes[0], self.user).activity.backfilled)
+        self.assertNotContains(page, 'name="announce"')
+
+    def test_the_dialog_box_is_labelled_apart_from_the_pages_own_picker(self):
+        dialog = self.client.get(
+            reverse("tv_mark_watched", args=["episode", self.episodes[0].id]),
+            HTTP_HX_REQUEST="true",
+        )
+
+        self.assertContains(dialog, 'id="dialog_announce"')
+        self.assertContains(dialog, 'for="dialog_announce"')
+        self.assertNotContains(dialog, 'id="id_announce"')
+
+    def test_a_season_already_published_stays_a_record_and_is_not_offered_again(self):
+        self.mark(watched_date="2015")
+
+        viewing = self.mark(watched_date="2014", announce="on")
+        page = self.client.get(reverse("tv_mark_watched", args=["season", self.season.id]))
+
+        self.assertTrue(viewing.activity.backfilled)
+        self.assertNotContains(page, 'name="announce"')
+
     def test_forgetting_the_date_of_a_season_takes_its_episodes_along(self):
         viewing = self.mark(watched_date="2020-05-05")
 

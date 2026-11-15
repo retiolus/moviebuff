@@ -23,6 +23,10 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   Wikidata, TVmaze, Trakt, AlloCiné, MyAnimeList and AniList, a season Trakt
   and its anime numbers, an episode Trakt, each wherever the number there is
   known.
+- A viewing logged by hand from more than 30 days ago, or dated to a month or
+  a year, can be sent to your followers: tick Send to my followers under its
+  date. Left unticked, it stays on your page without reaching their feeds, as
+  before.
 
 ### Changed
 

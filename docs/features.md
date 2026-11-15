@@ -10,7 +10,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Dates as precise as you remember**: a day, a month, a year, or no date at all, typed in figures in your country's order or picked from a calendar.
 - **History** on a title's page lists everything you did with it, each step undoable on its own.
 - **Choose who sees each entry**: public, unlisted, followers only, or only you; set the default in Settings › Privacy.
-- **Filling in the past** stays on your page and is not pushed into your followers' feeds.
+- **Filling in the past** — a viewing from more than 30 days ago, or dated to a month or a year — stays on your page and is not pushed into your followers' feeds, unless you tick Send to my followers when you log it.
 - Mark your own review of a film or a series as a spoiler, and it is hidden behind a warning everywhere it goes.
 
 ## Films and series

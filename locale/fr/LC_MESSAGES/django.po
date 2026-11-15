@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 14:43+0100\n"
+"POT-Creation-Date: 2026-11-15 21:18+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -7184,7 +7184,7 @@ msgid ""
 "member follows are never held."
 msgstr ""
 "Une publication d'un autre serveur qui mentionne des membres d'ici est mise "
-"en attente pour les modérateurs, sous En attente, quand elle ressemble à du "
+"en attente pour les modérateurs, sous Retenus, quand elle ressemble à du "
 "spam. Les publications des comptes qu'un membre suit ne sont jamais mises en "
 "attente."
 
@@ -9724,6 +9724,10 @@ msgstr "Cette année n'est pas possible."
 #: moviebuff/viewing_dates.py movies/templates/movies/movie_details.html
 msgid "Watched on"
 msgstr "Vu le"
+
+#: moviebuff/viewing_dates.py
+msgid "Send to my followers"
+msgstr "Envoyer à mes abonnés"
 
 #: moviebuff/viewing_dates.py
 msgctxt "date to type, day"
