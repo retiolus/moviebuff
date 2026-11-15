@@ -33,6 +33,7 @@
 - Jellyfin connection errors say why and what to do, in your language.
 - Tapping a push notification opens what it is about instead of a missing page.
 - On a phone, an episode page shows its picture and your tracking first.
+- Breadcrumbs, details panels and a person's figures fit a phone's width.
 
 ### Upgrading
 

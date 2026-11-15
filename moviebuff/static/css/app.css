@@ -1483,6 +1483,9 @@ a.account-row-name:focus-visible { text-decoration: underline; }
 .app-breadcrumb .breadcrumb {
     --bs-breadcrumb-divider: '›';
     --bs-breadcrumb-item-padding-x: 0.4rem;
+    /* One line on a phone too: a long title is cut below, never sent to a
+       second line that starts with a divider. */
+    flex-wrap: nowrap;
 }
 
 /* Loud enough to be read as a step, quiet enough not to be read as a word. */
@@ -1514,7 +1517,16 @@ a.account-row-name:focus-visible { text-decoration: underline; }
 .app-breadcrumb .breadcrumb-item {
     display: flex;
     align-items: center;
+    min-width: 0;
     max-width: 22rem;
+}
+
+.app-breadcrumb .breadcrumb-item::before { flex-shrink: 0; }
+
+/* The ancestors give way first: the step a reader is on keeps its name. */
+.app-breadcrumb .breadcrumb-item.active {
+    flex-shrink: 0;
+    max-width: 55%;
 }
 
 /* A title long enough to fill the line is cut rather than allowed to push the
@@ -2131,13 +2143,12 @@ a.rating-badge:focus-visible {
    "United States of America" or it spills past the card. */
 .media-facts-values {
     min-width: 0;
-    margin-left: auto;
+    margin: 0 0 0 auto;
     overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.15rem;
-    margin: 0;
     text-align: right;
     color: var(--mb-ink-muted);
 }

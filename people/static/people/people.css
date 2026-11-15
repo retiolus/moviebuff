@@ -321,10 +321,11 @@
 }
 
 /* The tally, in the tiles the rating card draws its figures with. */
-/* Four to a row on a phone, none wider than its figure needs on a screen. */
+/* Three to a row on a phone, wide enough for a label such as "Production", and
+   none wider than its figure needs on a screen. */
 .person-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
     gap: 0.5rem;
     margin: 0 0 1rem;
 }
@@ -365,12 +366,11 @@ a.person-stat-box:focus-visible {
     font-weight: 600;
 }
 
+/* A label may take two lines, never be cut: "Producti…" names nothing. */
 .person-stat-label {
-    overflow: hidden;
     color: var(--mb-ink-muted);
     font-size: 0.75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
 }
 
 .person-seen-bar {
