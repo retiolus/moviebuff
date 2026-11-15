@@ -116,12 +116,8 @@ def sentence_for(row: Notification) -> str:
     return ngettext(one, many, 1) % {"who": row.actor_name or row.actor_handle}
 
 
-def _where_it_leads(row: Notification) -> str:
-    """Return the address tapping the notification should open.
-
-    The thing it is about when there is one, and the list otherwise. Absolute,
-    because a service worker opens a window and a window needs a whole address.
-    """
+def where_it_leads(row: Notification) -> str:
+    """Return the address a notification is about: the thing itself, or the list."""
     if row.kind == Notification.REQUEST:
         # Where it can be answered; the requester's profile has no say in it.
         return absolute_url(reverse("follow_requests", args=[row.recipient.username]))
@@ -142,7 +138,10 @@ def payload_for(row: Notification) -> str:
             "title": sentence_for(row),
             # What these rows keep there is a code for the title, not words.
             "body": "" if row.kind in TOLD_BY_THE_SERVER else row.subject_text,
-            "url": _where_it_leads(row),
+            # Through this server first, so that opening it marks it read;
+            # absolute, because a service worker opens a window and a window
+            # needs a whole address.
+            "url": absolute_url(reverse("open_notification", args=[row.pk])),
             # One notification per event, which is what was asked for: the tag
             # is the row's own id, so nothing collapses into anything else —
             # and a delivery retried after a timeout replaces its own attempt

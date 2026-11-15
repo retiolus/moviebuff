@@ -44,7 +44,7 @@ def _suspended(row: Notification) -> bool:
 
 def _already_told(row: Notification) -> bool:
     """Say whether the member has seen this on the site, or is there to see it."""
-    if in_view(row.recipient_id):
+    if row.read_at is not None or in_view(row.recipient_id):
         return True
     profile = getattr(row.recipient, "userprofile", None)
     seen = getattr(profile, "notifications_seen_at", None)

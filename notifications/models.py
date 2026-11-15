@@ -95,6 +95,9 @@ class Notification(models.Model):
     group_opened_at = models.DateTimeField()
 
     created_at = models.DateTimeField(auto_now_add=True)
+    # Read on its own, by opening it from a push, before the list was opened.
+    # Everything older than ``UserProfile.notifications_seen_at`` is read too.
+    read_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]

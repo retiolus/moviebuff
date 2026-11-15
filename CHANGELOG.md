@@ -17,6 +17,7 @@
 - Every list of accounts looks the same and has a Follow button.
 - A push notification is dropped if you are already on MovieBuff or have read it.
 - On iPhone and iPad, notification settings say to add MovieBuff to the Home Screen first.
+- Opening a push notification marks it read.
 - Accounts without a picture show the MovieBuff or Fediverse mark, here and elsewhere.
 - Import and Connections start from one tile per service, each leading to one page.
 - A finished import still lists what it added and what was already there.

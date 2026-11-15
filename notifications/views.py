@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -16,6 +16,7 @@ from users.models import UserProfile
 
 from .forms import DeviceForm, ForgetDeviceForm
 from .presence import left_view, page_named, seen_in_view
+from .push import where_it_leads
 from .selectors import (
     FILTERS,
     KINDS_BY_FILTER,
@@ -26,6 +27,7 @@ from .selectors import (
     seen_at,
     unread_count,
 )
+from .services import linkable, notification_opened
 
 # One line per pile, so a screenful here covers far more than a screenful of a
 # feed does.
@@ -113,6 +115,19 @@ def notifications(request):
             "next_page_url": next_page_url,
         },
     )
+
+
+@login_required
+def open_notification(request, pk: int):
+    """Go where a push is about, marking that one notification read on the way.
+
+    A GET, because a tapped notification opens a window and can do nothing
+    else; it moves a read marker, as opening the list does.
+    """
+    row = notification_opened(user=request.user, pk=pk)
+    if row is None:
+        raise Http404
+    return redirect(linkable(where_it_leads(row)) or reverse("notifications"))
 
 
 @login_required

@@ -11,7 +11,7 @@ from django.urls import reverse
 from connectors.webpush import Sent
 from notifications.checks import push_contact_is_accepted
 from notifications.models import Notification, PushDevice
-from notifications.push import payload_for, wanted
+from notifications.push import payload_for, wanted, where_it_leads
 from notifications.services import follow_requested, reacted, remote_brief
 from notifications.tasks import deliver_push, wake_devices
 
@@ -189,14 +189,21 @@ class DeliveryTests(TestCase):
         sent.assert_not_called()
 
     def test_a_notification_already_read_is_not_rung(self):
+        # Read with the list, or on its own from a push on another device.
         self.client.force_login(self.alice)
-        self.client.get(reverse("notifications"))
-        cache.clear()
+        for opened in (reverse("notifications"), reverse("open_notification", args=[self.row.pk])):
+            with self.subTest(opened=opened):
+                Notification.objects.filter(pk=self.row.pk).update(read_at=None)
+                self.alice.userprofile.__class__.objects.filter(user=self.alice).update(
+                    notifications_seen_at=None
+                )
+                self.client.get(opened)
+                cache.clear()
 
-        taken, sent = self.send(Sent(ok=True, status=201, gone=False))
+                taken, sent = self.send(Sent(ok=True, status=201, gone=False))
 
-        self.assertFalse(taken)
-        sent.assert_not_called()
+                self.assertFalse(taken)
+                sent.assert_not_called()
 
     def test_a_device_that_has_gone_between_queueing_and_running(self):
         self.device.delete()
@@ -281,7 +288,14 @@ class PayloadTests(TestCase):
             with self.subTest(kept=kept):
                 self.row.subject_url = kept
 
-                self.assertEqual(json.loads(payload_for(self.row))["url"], opened)
+                self.assertEqual(where_it_leads(self.row), opened)
+
+    def test_tapping_it_goes_through_this_server_to_be_marked_read(self):
+        url = json.loads(payload_for(self.row))["url"]
+
+        self.assertEqual(
+            url, f"https://example.com{reverse('open_notification', args=[self.row.pk])}"
+        )
 
     def test_nothing_collapses_into_anything_else(self):
         other = reacted(
@@ -301,7 +315,7 @@ class PayloadTests(TestCase):
         body = json.loads(payload_for(row))
 
         self.assertEqual(body["title"], "Bob asked to follow you.")
-        self.assertTrue(body["url"].endswith(reverse("follow_requests", args=["alice"])))
+        self.assertTrue(where_it_leads(row).endswith(reverse("follow_requests", args=["alice"])))
 
 
 class UnknownKindTests(SimpleTestCase):

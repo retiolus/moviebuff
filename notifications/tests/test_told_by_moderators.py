@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from notifications.models import Notification, PushDevice
-from notifications.push import payload_for, wanted
+from notifications.push import payload_for, wanted, where_it_leads
 from notifications.selectors import group_stream, lines_for, unread_count
 from notifications.services import tell_member
 from notifications.tasks import wake_devices
@@ -195,18 +195,19 @@ class PushedForModerationTests(TestCase):
                 self.assertEqual(wake_devices(row.pk), 0)
 
     def test_the_push_names_no_one_and_carries_no_code(self):
-        body = json.loads(payload_for(self.told()))
+        row = self.told()
+        body = json.loads(payload_for(row))
 
         self.assertEqual(body["title"], "The moderators warned you.")
         self.assertEqual(body["body"], "")
-        self.assertEqual(body["url"], f"https://example.com{STANDING}")
+        self.assertEqual(where_it_leads(row), f"https://example.com{STANDING}")
 
     def test_an_outcome_opens_the_notifications(self):
         row = self.told(Notification.OUTCOME, "action_taken")
         row.subject_url = reverse("notifications")
         row.save()
 
-        self.assertEqual(json.loads(payload_for(row))["url"], "https://example.com/notifications/")
+        self.assertEqual(where_it_leads(row), "https://example.com/notifications/")
 
     def test_the_settings_panel_offers_the_switch_and_saves_it(self):
         self.client.force_login(self.alice)

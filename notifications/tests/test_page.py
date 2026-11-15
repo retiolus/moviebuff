@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from notifications.models import Notification
 from notifications.presence import in_view
+from notifications.selectors import unread_count
 from notifications.services import followed, reacted, remote_brief
 
 from .harness import a_member, a_peer, a_post
@@ -101,6 +102,38 @@ class NotificationPageTests(TestCase):
         self.assertIsNotNone(self.alice.userprofile.notifications_seen_at)
         response = self.client.get(reverse("notifications"))
         self.assertFalse(response.context["lines"][0]["unread"])
+
+    def test_a_push_opened_marks_that_one_read_and_leads_where_it_is_about(self):
+        tapped = self.a_like()
+        other = reacted(
+            "Like",
+            a_post(self.alice, title="Arrival (2016)"),
+            self.bob,
+            ap_id="https://peer.example/likes/2",
+        )
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("open_notification", args=[tapped.pk]))
+
+        self.assertRedirects(response, tapped.subject_url, fetch_redirect_response=False)
+        tapped.refresh_from_db()
+        self.assertIsNotNone(tapped.read_at)
+        self.assertEqual(unread_count(self.alice), 1)
+        lines = self.client.get(reverse("notifications")).context["lines"]
+        self.assertEqual(
+            {line["subject_url"]: line["unread"] for line in lines},
+            {tapped.subject_url: False, other.subject_url: True},
+        )
+
+    def test_a_push_opens_only_its_own_members_notification(self):
+        row = self.a_like()
+        self.client.force_login(a_member("mallory"))
+
+        response = self.client.get(reverse("open_notification", args=[row.pk]))
+
+        self.assertEqual(response.status_code, 404)
+        row.refresh_from_db()
+        self.assertIsNone(row.read_at)
 
     def test_reading_further_back_does_not_mark_anything_read(self):
         for index in range(40):

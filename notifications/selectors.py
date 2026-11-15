@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
-from django.db.models import Count, F, Max, Window
+from django.db.models import Count, F, Max, Q, Window
 from django.db.models.functions import RowNumber
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
@@ -163,7 +163,12 @@ def group_stream(user, kinds=()):
     return (
         rows.order_by()
         .values("group_key")
-        .annotate(latest=Max("created_at"), total=Count("id"))
+        .annotate(
+            latest=Max("created_at"),
+            total=Count("id"),
+            # Rows opened one by one from a push are read whatever the marker says.
+            latest_unread=Max("created_at", filter=Q(read_at__isnull=True)),
+        )
         .order_by("-latest", "-group_key")
     )
 
@@ -176,7 +181,7 @@ def unread_count(user) -> int:
     """
     if not getattr(user, "is_authenticated", False):
         return 0
-    rows = heard_by(user)
+    rows = heard_by(user).filter(read_at__isnull=True)
     marker = seen_at(user)
     if marker is not None:
         rows = rows.filter(created_at__gt=marker)
@@ -194,7 +199,7 @@ def newest_worth_a_sound(user) -> int:
     kinds = kinds_worth_interrupting(profile) if profile and profile.plays_sound else []
     if not kinds:
         return 0
-    rows = heard_by(user).filter(kind__in=kinds)
+    rows = heard_by(user).filter(kind__in=kinds, read_at__isnull=True)
     if profile.notifications_seen_at is not None:
         rows = rows.filter(created_at__gt=profile.notifications_seen_at)
     return rows.aggregate(newest=Max("pk"))["newest"] or 0
@@ -438,7 +443,8 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "total": group["total"],
                 "who": who_did_it(faces, group["total"]),
                 "latest": group["latest"],
-                "unread": marker is None or group["latest"] > marker,
+                "unread": (unread := group["latest_unread"]) is not None
+                and (marker is None or unread > marker),
                 "preview": previews.get(newest.pk, dict(NO_PREVIEW)),
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,

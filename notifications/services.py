@@ -437,6 +437,18 @@ def tell_member(recipient, *, kind: str, key: str, url: str, detail: str = "") -
     return made
 
 
+# --- Reading one -------------------------------------------------------------
+
+
+def notification_opened(*, user, pk: int) -> Notification | None:
+    """Mark one of ``user``'s notifications read, and return it; ``None`` if it is not theirs."""
+    row = Notification.objects.filter(pk=pk, recipient=user).select_related("recipient").first()
+    if row is not None and row.read_at is None:
+        row.read_at = timezone.now()
+        Notification.objects.filter(pk=row.pk).update(read_at=row.read_at)
+    return row
+
+
 # --- Taking one back ---------------------------------------------------------
 
 
