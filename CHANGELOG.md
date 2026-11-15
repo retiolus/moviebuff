@@ -52,6 +52,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 
 - An episode you took off watched stays off when an import that lists it runs
   again.
+- The import review pages are as wide as the rest of the site and lead back to
+  their service.
 
 ### Upgrading
 

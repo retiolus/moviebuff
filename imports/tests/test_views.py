@@ -246,6 +246,15 @@ class ReviewTests(TestCase):
         nothing.refresh_from_db()
         self.assertFalse(nothing.selected)
 
+    def test_the_review_and_its_search_sit_under_their_service(self):
+        review = self.client.get(reverse("import_review", args=[self.job.pk]))
+        find = self.client.get(reverse("import_find", args=[self.doubtful.pk]), {"q": ""})
+
+        for page in (review, find):
+            self.assertContains(page, f'href="{LETTERBOXD}"')
+            self.assertContains(page, f"{reverse('settings')}?tab=import")
+        self.assertContains(find, reverse("import_review", args=[self.job.pk]))
+
     def test_discarding_takes_the_proposal_away(self):
         response = self.client.post(reverse("import_discard", args=[self.job.pk]))
 

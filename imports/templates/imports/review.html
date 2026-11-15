@@ -1,12 +1,20 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static %}
+{% load i18n static trail %}
 
 {% block page_title %}{% translate "Review your import" %}{% endblock %}
 
 {% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% endblock %}
 
+{% block breadcrumb %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
+{% if service_key %}{% url 'bring_from' service_key as service_url %}{% endif %}
+{% crumbs settings_url settings_label settings_url|add:'?tab=import' import_label service_url service_name as ancestors %}
+{% translate "Review your import" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
 {% block content %}
-<div class="import-page container-lg">
+<div class="import-page">
 <h1 class="h3 mb-1">{% translate "Review your import" %}</h1>
 <p class="text-body-secondary">
   {% blocktranslate with source=job.get_source_display %}Read from your {{ source }} export.{% endblocktranslate %}

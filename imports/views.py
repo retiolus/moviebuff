@@ -27,6 +27,14 @@ from moviebuff.pagination import page_of, paged_render
 PER_PAGE = 10
 
 
+def _trail(job) -> dict:
+    """The service a job's pages sit under in the breadcrumb, when it is still known."""
+    found = sources.source(job.source)
+    if found is None:
+        return {}
+    return {"service_key": found.service_key, "service_name": found.label}
+
+
 def _job_of(request, job_id) -> ImportJob:
     """Return the member's own job, or 404. An id is not an access control."""
     return get_object_or_404(ImportJob, pk=job_id, user=request.user)
@@ -77,6 +85,7 @@ def review(request, job_id):
         "imports/review.html",
         {
             "job": job,
+            **_trail(job),
             "counts": services.counts(job),
             "progress": services.progress(job),
             **selectors.review(job),
@@ -156,6 +165,7 @@ def find(request, item_id):
         {
             "item": item,
             "job": item.job,
+            **_trail(item.job),
             "query": query,
             "page_obj": page_obj,
             "next_page_url": next_page_url,

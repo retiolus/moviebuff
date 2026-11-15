@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 21:34+0100\n"
+"POT-Creation-Date: 2026-11-15 21:56+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -626,8 +626,9 @@ msgstr "Celui-ci"
 msgid "Titles to sort"
 msgstr "Titres à trier"
 
-#: connections/templates/connections/to_sort.html moderation/sections.py
-#: moderation/templates/moderation/settings.html
+#: connections/templates/connections/to_sort.html
+#: imports/templates/imports/find.html imports/templates/imports/review.html
+#: moderation/sections.py moderation/templates/moderation/settings.html
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/registration/password_change_form.html
@@ -2117,6 +2118,16 @@ msgstr "L'abandonner"
 msgid "Find “%(title)s”"
 msgstr "Retrouver « %(title)s »"
 
+#: imports/templates/imports/find.html imports/templates/imports/review.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#: users/templates/users/settings.html
+msgid "Import"
+msgstr "Importer"
+
+#: imports/templates/imports/find.html imports/templates/imports/review.html
+msgid "Review your import"
+msgstr "Vérifier votre import"
+
 #: imports/templates/imports/find.html
 msgid ""
 "Your export named this film, and this server was not sure which one it is."
@@ -2156,10 +2167,6 @@ msgstr "Retour à la liste"
 #: imports/templates/imports/find.html
 msgid "Leave this one out"
 msgstr "Laisser celui-ci de côté"
-
-#: imports/templates/imports/review.html
-msgid "Review your import"
-msgstr "Vérifier votre import"
 
 #: imports/templates/imports/review.html
 #, python-format
@@ -8504,11 +8511,6 @@ msgstr "Onglets précédents"
 #: moviebuff/templates/moviebuff/base.html
 msgid "Next tabs"
 msgstr "Onglets suivants"
-
-#: moviebuff/templates/moviebuff/bring_from.html
-#: users/templates/users/settings.html
-msgid "Import"
-msgstr "Importer"
 
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/service_tiles.html
