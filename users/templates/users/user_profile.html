@@ -19,11 +19,7 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
 
 {% block content %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
-  {% if profile_user.userprofile.avatar_url %}
-  <img class="rounded-circle app-avatar" src="{{ profile_user.userprofile.avatar_url }}" alt="" width="64" height="64">
-  {% else %}
-  <i class="bi bi-person-circle text-body-secondary app-avatar-blank-lg" aria-hidden="true"></i>
-  {% endif %}
+  {% include 'moviebuff/components/avatar.html' with src=profile_user.userprofile.avatar_url size=64 eager=True %}
   <div class="me-auto min-w-0">
     {% comment %}The name a member chose leads, and the handle stays under it:
     the handle is what anybody has to type to reach them from another server,

@@ -52,11 +52,7 @@ anything first.
         The number and the way to it are in the menu.{% endcomment %}
         <details class="menu-disclosure menu-disclosure-end app-account-menu order-lg-3">
             <summary class="d-block lh-1 rounded-circle position-relative" aria-label="{% if TO_SORT %}{% blocktranslate count total=TO_SORT %}Your account, {{ total }} title to sort{% plural %}Your account, {{ total }} titles to sort{% endblocktranslate %}{% else %}{% translate 'Your account' %}{% endif %}">
-                {% if user.userprofile.avatar_url %}
-                <img class="rounded-circle app-avatar" src="{{ user.userprofile.avatar_url }}" alt="" width="32" height="32">
-                {% else %}
-                <i class="bi bi-person-circle fs-4 text-body-secondary" aria-hidden="true"></i>
-                {% endif %}
+                {% include 'moviebuff/components/avatar.html' with src=user.userprofile.avatar_url size=32 eager=True %}
                 {% if TO_SORT %}<span class="app-account-dot" aria-hidden="true"></span>{% endif %}
             </summary>
             <ul class="dropdown-menu">

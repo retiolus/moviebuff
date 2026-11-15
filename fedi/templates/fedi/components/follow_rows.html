@@ -4,9 +4,7 @@ row was scrolled in from: a redirect to "?page=2" is the second page on its
 own, with the first one gone.
 {% endcomment %}{% for row in rows %}
 <li class="follow-row d-flex flex-wrap align-items-center gap-3 py-3 border-bottom" data-item-key="{{ row.actor_id }}">
-  {% if row.avatar_url %}
-  <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="48" height="48" loading="lazy">
-  {% endif %}
+  {% include 'moviebuff/components/avatar.html' with src=row.avatar_url size=48 %}
   <div class="me-auto">
     {% if row.actionable %}
       {% if row.is_local %}

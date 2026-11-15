@@ -1,0 +1,7 @@
+{% comment %}
+An account's picture, or what stands in for it when there is none. This is the
+one place that stand-in is drawn, so every page shows the same one and changing
+it is changing this file. Takes `src`, which may be empty, `size`, the width in
+pixels: one of the sizes `app-avatar-*` defines in app.css, and `eager` for a
+picture in sight as the page opens, which waiting would only delay.
+{% endcomment %}{% if src %}<img class="app-avatar app-avatar-{{ size }}" src="{{ src }}" alt="" width="{{ size }}" height="{{ size }}"{% if not eager %} loading="lazy"{% endif %}>{% else %}<span class="app-avatar app-avatar-{{ size }} app-avatar-blank" aria-hidden="true"><i class="bi bi-person-circle"></i></span>{% endif %}

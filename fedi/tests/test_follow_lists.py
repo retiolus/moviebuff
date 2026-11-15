@@ -72,6 +72,8 @@ class FollowListTests(TestCase):
         self.assertTemplateUsed(resp, "fedi/follow_list.html")
         self.assertContains(resp, "Charlie Chaplin")
         self.assertContains(resp, "@charlie@remote.example")
+        # No picture, and the row keeps its shape all the same.
+        self.assertContains(resp, "app-avatar-blank")
 
     # --- what each list holds ------------------------------------------------
 

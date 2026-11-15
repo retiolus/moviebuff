@@ -38,11 +38,7 @@ still refuses it, but the reader hears about it before the round trip.
         the box is the next answer in the thread, and lining it up with them is
         what says so.{% endcomment %}
         <span class="activity-reply-avatar" aria-hidden="true">
-            {% if request.user.userprofile.avatar_url %}
-                <img src="{{ request.user.userprofile.avatar_url }}" alt="" width="32" height="32">
-            {% else %}
-                <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-            {% endif %}
+            {% include 'moviebuff/components/avatar.html' with src=request.user.userprofile.avatar_url size=32 %}
         </span>
         {% translate "Say something back" as say_label %}
         <label class="visually-hidden" for="{{ field_id }}">{{ say_label }}</label>

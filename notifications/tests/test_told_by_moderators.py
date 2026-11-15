@@ -93,7 +93,6 @@ class ToldByTheServerTests(TestCase):
 
                 self.assertContains(response, words)
                 self.assertNotContains(response, "notif-face")
-                self.assertNotContains(response, "bi-person-fill")
                 # The code the row keeps is not a word a reader is shown.
                 if detail:
                     self.assertNotContains(response, f">{detail}<")

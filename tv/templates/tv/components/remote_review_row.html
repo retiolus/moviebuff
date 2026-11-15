@@ -16,11 +16,7 @@ peer's entry says what it claims about the subject, and "watching" and "watched"
 are not the same statement.
 {% endcomment %}
 <article class="tv-review d-flex gap-3 py-3 border-bottom">
-  {% if review.avatar_url %}
-    <img src="{{ review.avatar_url }}" class="tv-review-avatar rounded-circle flex-shrink-0" alt="" loading="lazy">
-  {% else %}
-    <span class="tv-review-avatar rounded-circle flex-shrink-0 bg-body-secondary d-flex align-items-center justify-content-center" aria-hidden="true"><i class="bi bi-person"></i></span>
-  {% endif %}
+  {% include 'moviebuff/components/avatar.html' with src=review.avatar_url size=40 %}
   <div class="flex-grow-1">
     <p class="mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>

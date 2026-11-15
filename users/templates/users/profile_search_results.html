@@ -27,11 +27,7 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
 <ul class="list-unstyled mb-0">
     {% for prof in results %}
     <li class="d-flex align-items-center gap-3 py-3 border-bottom">
-        {% if prof.avatar_url %}
-        <img src="{{ prof.avatar_url }}" alt="" class="rounded-circle app-avatar flex-shrink-0" width="48" height="48">
-        {% else %}
-        <i class="bi bi-person-circle text-body-secondary flex-shrink-0 app-avatar-blank-md" aria-hidden="true"></i>
-        {% endif %}
+        {% include 'moviebuff/components/avatar.html' with src=prof.avatar_url size=48 %}
         <div class="min-w-0">
             <a class="link-body-emphasis fw-semibold" href="{{ prof.url }}">{{ prof.name }}</a>
             <div class="text-secondary small">{{ prof.handle }}</div>

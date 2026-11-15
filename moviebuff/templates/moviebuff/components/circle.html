@@ -34,12 +34,7 @@ and an order that explains itself nowhere reads as no order at all.
     <ul class="circle-list list-unstyled mb-0">
       {% for row in circle %}
         <li class="circle-row">
-          {% if row.avatar %}
-            <img src="{{ row.avatar }}" class="circle-avatar rounded-circle" alt=""
-                 width="32" height="32" loading="lazy">
-          {% else %}
-            <span class="circle-avatar circle-avatar-none rounded-circle" aria-hidden="true"><i class="bi bi-person"></i></span>
-          {% endif %}
+          <span class="circle-avatar">{% include 'moviebuff/components/avatar.html' with src=row.avatar size=32 %}</span>
           <div class="circle-who">
             <span class="circle-name">
               {% if row.url %}<a href="{{ row.url }}" title="{{ row.name }}">{{ row.name }}</a>{% else %}<span class="circle-name-text" title="{{ row.name }}">{{ row.name }}</span>{% endif %}

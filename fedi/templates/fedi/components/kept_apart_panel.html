@@ -10,9 +10,7 @@ Reads sections (fedi.views_blocks.panel).
 <ul class="list-unstyled mb-4">
   {% for row in section.rows %}
   <li class="follow-row d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
-    {% if row.avatar_url %}
-    <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="40" height="40" loading="lazy">
-    {% endif %}
+    {% include 'moviebuff/components/avatar.html' with src=row.avatar_url size=48 %}
     <div class="me-auto min-w-0">
       {% if row.actionable %}
         {% if row.is_local %}

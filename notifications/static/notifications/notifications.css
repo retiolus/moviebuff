@@ -73,24 +73,11 @@
     margin: 0 0 0.35rem;
 }
 
-.notif-face,
-.notif-face img {
-    width: 2rem;
-    height: 2rem;
-    border-radius: 50%;
-}
-
 .notif-face {
     display: flex;
-    align-items: center;
-    justify-content: center;
     flex-shrink: 0;
-    background-color: var(--mb-surface-hover);
-    color: var(--mb-ink-muted);
-    overflow: hidden;
+    border-radius: 50%;
 }
-
-.notif-face img { object-fit: cover; }
 
 .notif-sentence {
     margin: 0;

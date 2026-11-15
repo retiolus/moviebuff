@@ -80,12 +80,6 @@
     --bs-btn-hover-color: var(--mb-danger);
 }
 
-.tv-review-avatar {
-    width: 2.5rem;
-    height: 2.5rem;
-    object-fit: cover;
-}
-
 /* Rating input: a half-star radio group, no script. Every half is drawn filled
    and the stylesheet swaps in the hollow star for the halves after the checked
    radio. Shared shape with the movie log; kept here so a TV page needs only its

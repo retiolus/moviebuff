@@ -164,21 +164,13 @@
     gap: 0.625rem;
 }
 
-.activity-avatar,
-.activity-avatar img,
-.activity-avatar-blank {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 50%;
-}
-
 .activity-avatar {
-    display: block;
+    display: flex;
     flex-shrink: 0;
 }
 
-.activity-avatar img { object-fit: cover; }
-
+/* What stands where the author's face would be on an answer the moderators
+   removed. */
 .activity-avatar-blank {
     display: flex;
     align-items: center;
@@ -524,20 +516,16 @@ a.activity-chip:focus-visible {
     gap: 0.5rem;
 }
 
-.activity-reply-avatar,
-.activity-reply-avatar img,
+.activity-reply-avatar {
+    display: flex;
+    flex-shrink: 0;
+}
+
 .activity-reply-avatar > .activity-avatar-blank {
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
 }
-
-.activity-reply-avatar {
-    display: block;
-    flex-shrink: 0;
-}
-
-.activity-reply-avatar img { object-fit: cover; }
 
 /* What was said and what has been put on it, stacked. Held to the width of the
    words rather than the width of the thread, so the shape below sits under the
@@ -1381,11 +1369,36 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     border-radius: var(--mb-radius-sm);
 }
 
-.app-avatar { object-fit: cover; }
+/* An account's picture, drawn by components/avatar.html: round, never squeezed
+   by the row it sits in, and the same size whether it is a picture or the icon
+   standing in for one. */
+.app-avatar {
+    display: inline-block;
+    flex-shrink: 0;
+    border-radius: 50%;
+    object-fit: cover;
+}
 
-/* The icon standing in for an account with no picture, at the picture's size. */
-.app-avatar-blank-lg { font-size: 4rem; line-height: 1; }
-.app-avatar-blank-md { font-size: 3rem; line-height: 1; }
+.app-avatar-blank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mb-ink-muted);
+    line-height: 1;
+}
+
+/* The icon is a glyph, and a link around it would underline it like a word. */
+a:has(> .app-avatar-blank) { text-decoration: none; }
+
+/* A block, so the icon font's own baseline shift does not push it off centre. */
+.app-avatar-blank > .bi,
+.app-avatar-blank > .bi::before { display: block; }
+
+.app-avatar-32 { width: 2rem; height: 2rem; font-size: 2rem; }
+.app-avatar-40 { width: 2.5rem; height: 2.5rem; font-size: 2.5rem; }
+.app-avatar-44 { width: 2.75rem; height: 2.75rem; font-size: 2.75rem; }
+.app-avatar-48 { width: 3rem; height: 3rem; font-size: 3rem; }
+.app-avatar-64 { width: 4rem; height: 4rem; font-size: 4rem; }
 
 /* How many an account follows and is followed by: the figure is what is read,
    so it carries the weight, and the underline comes only under the pointer. */
@@ -2222,17 +2235,7 @@ button.standing-chip:hover .state-badge,
 
 .circle-avatar {
     grid-area: face;
-    width: 2rem;
-    height: 2rem;
-    object-fit: cover;
-}
-
-.circle-avatar-none {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background-color: var(--mb-surface-hover);
-    color: var(--mb-ink-muted);
+    display: flex;
 }
 
 /* A name and a handle hold one line each and end in an ellipsis, with the whole
