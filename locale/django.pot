@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 21:56+0100\n"
+"POT-Creation-Date: 2026-11-15 22:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2010,7 +2010,12 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "Read from your %(source)s export."
+msgid "%(source)s: done"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Read from %(source)s."
 msgstr ""
 
 #: imports/templates/imports/review.html
@@ -2074,8 +2079,30 @@ msgstr[1] ""
 msgid "What could not be written"
 msgstr ""
 
+#: imports/templates/imports/review.html
+msgid "To take a title back off, open its page."
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s added"
+msgid_plural "%(counter)s added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s already there"
+msgid_plural "%(counter)s already there"
+msgstr[0] ""
+msgstr[1] ""
+
 #: imports/templates/imports/review.html notifications/told.py
 msgid "See your account"
+msgstr ""
+
+#: imports/templates/imports/review.html
+msgid "Import something else"
 msgstr ""
 
 #: imports/templates/imports/review.html

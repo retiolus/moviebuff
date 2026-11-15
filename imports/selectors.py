@@ -73,11 +73,22 @@ def review(job) -> dict:
     return {
         "doubtful": doubtful,
         "ready": ready,
-        "applied": [row for row in rows if row.state == ImportItem.APPLIED],
-        "unchanged": [row for row in rows if row.state == ImportItem.UNCHANGED],
+        # What a finished import wrote and what it found already there, drawn
+        # the same way, so that a member can still read what came across.
+        "written": _half_of(rows, ImportItem.APPLIED),
+        "kept_as_is": _half_of(rows, ImportItem.UNCHANGED),
         "failed": [row for row in rows if row.state == ImportItem.FAILED],
         "made_lists": made_lists(job),
     }
+
+
+def _half_of(rows, state) -> Half:
+    half = Half()
+    for row in rows:
+        if row.state == state:
+            _place(row, half)
+    half.series.sort(key=lambda group: (group.title or "").casefold())
+    return half
 
 
 def made_lists(job) -> list[dict]:

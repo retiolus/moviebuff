@@ -47,6 +47,7 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   not taken for the site's logo.
 - Import and Connections start from one tile per service, each leading to
   one simple page.
+- A finished import still lists what it added and what was already there.
 
 ### Fixed
 

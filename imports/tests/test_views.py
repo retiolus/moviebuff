@@ -246,6 +246,21 @@ class ReviewTests(TestCase):
         nothing.refresh_from_db()
         self.assertFalse(nothing.selected)
 
+    def test_a_finished_import_still_shows_what_it_wrote_and_what_was_there(self):
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.DONE)
+        ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.APPLIED)
+        ImportItem.objects.filter(pk=self.doubtful.pk).update(state=ImportItem.UNCHANGED)
+
+        response = self.client.get(reverse("import_review", args=[self.job.pk]))
+
+        self.assertContains(response, "Letterboxd: done")
+        self.assertContains(response, "1 added")
+        self.assertContains(response, "1 already there")
+        self.assertContains(response, "Parasite")
+        self.assertContains(response, "Jujutsu Kaisen")
+        # Nothing to tick once it is written.
+        self.assertNotContains(response, 'name="keep"')
+
     def test_the_review_and_its_search_sit_under_their_service(self):
         review = self.client.get(reverse("import_review", args=[self.job.pk]))
         find = self.client.get(reverse("import_find", args=[self.doubtful.pk]), {"q": ""})

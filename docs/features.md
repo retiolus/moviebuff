@@ -101,7 +101,7 @@ See [federation.md](federation.md) for what travels between servers.
 - **Each service has one page**, whichever tab led to it: a few numbered steps and one button, with any other way in and the technical details folded away. Jellyfin's page holds both its live link and your history.
 - **Import your history** from Letterboxd, MyAnimeList or Jellyfin, or pull it from your Jellyfin server; every import you ran stays listed under the tiles.
 - A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
-- You review every title before anything is saved; doubtful matches arrive unticked.
+- You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added and what was already there.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten.
 - Imported viewings are not pushed into your followers' feeds.
 - **Connect your Jellyfin server** with MovieBuff's own plugin: what you watch there is logged here as you watch it.

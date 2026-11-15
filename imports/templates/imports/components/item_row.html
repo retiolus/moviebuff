@@ -1,9 +1,9 @@
 {% load i18n tv_tags %}
-{% comment %}One proposed entry. Takes `item`, and `nested` when it sits under a
-series. The tick is a plain checkbox in the page's one form, so the whole review
+{% comment %}One proposed entry. Takes `item`, `nested` when it sits under a
+series, and `readonly` once the import is written and there is nothing to tick. The tick is a plain checkbox in the page's one form, so the whole review
 works with no script at all.{% endcomment %}
 <li class="import-row d-flex gap-3 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}">
-  {% if item.state == 'unmatched' %}
+  {% if readonly or item.state == 'unmatched' %}
   <span class="import-tick" aria-hidden="true"></span>
   {% else %}
   <input class="form-check-input import-tick mt-1" type="checkbox" name="keep" value="{{ item.pk }}"
@@ -15,7 +15,7 @@ works with no script at all.{% endcomment %}
     row the member is being asked about, the two are exactly what they need to
     compare — and showing only the match leaves them agreeing to a title with
     nothing to weigh it against.{% endcomment %}
-    <label class="fw-semibold d-block" {% if item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
+    <label class="fw-semibold d-block" {% if not readonly and item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
       {{ item.title }}
       {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
     </label>
@@ -70,7 +70,7 @@ works with no script at all.{% endcomment %}
     {% endif %}
   </div>
 
-  {% if item.needs_review %}
+  {% if item.needs_review and not readonly %}
   <div class="d-flex flex-column gap-1 flex-shrink-0">
     <a class="btn btn-sm btn-outline-primary" href="{% url 'import_find' item.pk %}">
       {% translate "Find it" %}

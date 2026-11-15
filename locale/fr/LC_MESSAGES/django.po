@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 21:56+0100\n"
+"POT-Creation-Date: 2026-11-15 22:01+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2170,8 +2170,13 @@ msgstr "Laisser celui-ci de côté"
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "Read from your %(source)s export."
-msgstr "Lu depuis votre export %(source)s."
+msgid "%(source)s: done"
+msgstr "%(source)s : c'est fait"
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "Read from %(source)s."
+msgstr "Lu depuis %(source)s."
 
 #: imports/templates/imports/review.html
 #, python-format
@@ -2238,9 +2243,31 @@ msgstr[1] "%(counter)s saisons, épisodes ou personnes laissés de côté"
 msgid "What could not be written"
 msgstr "Ce qui n'a pas pu être écrit"
 
+#: imports/templates/imports/review.html
+msgid "To take a title back off, open its page."
+msgstr "Pour retirer un titre, ouvrez sa page."
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s added"
+msgid_plural "%(counter)s added"
+msgstr[0] "%(counter)s ajouté"
+msgstr[1] "%(counter)s ajoutés"
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s already there"
+msgid_plural "%(counter)s already there"
+msgstr[0] "%(counter)s déjà là"
+msgstr[1] "%(counter)s déjà là"
+
 #: imports/templates/imports/review.html notifications/told.py
 msgid "See your account"
 msgstr "Voir votre compte"
+
+#: imports/templates/imports/review.html
+msgid "Import something else"
+msgstr "Importer autre chose"
 
 #: imports/templates/imports/review.html
 #, python-format
