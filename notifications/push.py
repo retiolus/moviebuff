@@ -12,6 +12,7 @@ that the catalogue gains nothing new to translate.
 from __future__ import annotations
 
 import json
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.templatetags.static import static
@@ -124,7 +125,9 @@ def _where_it_leads(row: Notification) -> str:
     if row.kind == Notification.REQUEST:
         # Where it can be answered; the requester's profile has no say in it.
         return absolute_url(reverse("follow_requests", args=[row.recipient.username]))
-    return absolute_url(row.subject_url or reverse("notifications"))
+    where = row.subject_url or reverse("notifications")
+    # A post's or an account's address is kept whole; only a path is this server's.
+    return where if urlparse(where).scheme else absolute_url(where)
 
 
 def payload_for(row: Notification) -> str:

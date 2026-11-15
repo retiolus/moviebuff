@@ -271,9 +271,17 @@ class PayloadTests(TestCase):
         self.assertEqual(body["title"], "Bob a aimé votre publication.")
 
     def test_it_leads_to_a_whole_address(self):
-        body = json.loads(payload_for(self.row))
+        # What a notification is about is kept as a whole address already, a
+        # post's own id; a path, as an alert keeps, is made whole on this server.
+        cases = [
+            (self.row.subject_url, self.row.subject_url),
+            ("/moderation/reports/", "https://example.com/moderation/reports/"),
+        ]
+        for kept, opened in cases:
+            with self.subTest(kept=kept):
+                self.row.subject_url = kept
 
-        self.assertTrue(body["url"].startswith("https://example.com/"))
+                self.assertEqual(json.loads(payload_for(self.row))["url"], opened)
 
     def test_nothing_collapses_into_anything_else(self):
         other = reacted(

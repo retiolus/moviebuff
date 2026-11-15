@@ -27,6 +27,7 @@
 - An episode taken off watched stays off when an import runs again.
 - Import review pages are as wide as the rest of the site.
 - Jellyfin connection errors say why and what to do, in your language.
+- Tapping a push notification opens what it is about instead of a missing page.
 
 ### Upgrading
 
