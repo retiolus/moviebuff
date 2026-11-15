@@ -1,11 +1,19 @@
 import re
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm
+from django.contrib.auth import password_validation
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    UserCreationForm,
+    UsernameField,
+)
 from django.contrib.auth.models import User
+from django.core.validators import RegexValidator
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from fedi.models import FediInstanceActor
 
@@ -124,19 +132,46 @@ RESERVED_USERNAMES = frozenset(
 )
 
 
+# What a new name may be made of: Mastodon's rule for its own accounts. Its
+# mentions match no other character, so a name spelled otherwise could not be
+# written to from there, and an "@" in it would split the address WebFinger is
+# asked for. Accounts named before the rule keep their names.
+NEW_USERNAME_MAX = 30
+NEW_USERNAME_CHARACTERS = RegexValidator(
+    r"\A[A-Za-z0-9_]+\Z",
+    message=_("Only letters without accents, digits and _."),
+    code="invalid",
+)
+
+
+def _password_length_help() -> str:
+    """The one password rule worth reading before typing; the others speak as errors."""
+    for validator in password_validation.get_default_password_validators():
+        if isinstance(validator, password_validation.MinimumLengthValidator):
+            count = validator.min_length
+            return ngettext(
+                "At least %(count)d character", "At least %(count)d characters", count
+            ) % {"count": count}
+    return ""
+
+
 class RegisterForm(UserCreationForm):
+    username = UsernameField(
+        label=_("Username"),
+        help_text=_("Letters, digits and _"),
+        max_length=NEW_USERNAME_MAX,
+        validators=[NEW_USERNAME_CHARACTERS],
+    )
     # Labelled here because the placeholder below is read off the label, and a
     # field declared without one has none yet: it said "None".
     email = forms.EmailField(label=_("Email"), required=True)
     note = forms.CharField(
         label=_("Why do you want to join?"),
-        help_text=_("A moderator reads this before accepting your account."),
         max_length=SIGN_UP_NOTE_MAX,
-        required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
+    # Labelled by the page itself, which links the rules and the terms.
     agree = forms.BooleanField(
-        label=_("I agree to this server's rules and terms of service."),
         error_messages={"required": _("An account here comes with agreeing to them.")},
     )
 
@@ -176,14 +211,16 @@ class RegisterForm(UserCreationForm):
             )
         return email
 
-    def __init__(self, *args, asks_why: bool = False, why_required: bool = False, **kwargs):
-        """``asks_why`` on a server where a moderator accepts each account; ``why_required``
-        when its moderators want an answer."""
+    def __init__(self, *args, asks_why: bool = False, confirms: bool = False, **kwargs):
+        """``asks_why`` where the moderators want each applicant to say why they join;
+        ``confirms`` where the server mails a link to confirm the address."""
         super().__init__(*args, **kwargs)
         if not asks_why:
             del self.fields["note"]
-        elif why_required:
-            self.fields["note"].required = True
+        if confirms:
+            self.fields["email"].help_text = _("We will send a confirmation link there.")
+        self.fields["password1"].help_text = _password_length_help()
+        self.fields["password2"].help_text = ""
         # Apply Bootstrap classes to widgets
         for name, field in self.fields.items():
             if name == "agree":

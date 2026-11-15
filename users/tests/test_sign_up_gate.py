@@ -433,6 +433,14 @@ class ModeTests(TestCase):
         self.assertIn("note", bare.context["form"].errors)
         self.assertEqual(given.status_code, 302)
 
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_no_reason_is_asked_unless_the_moderators_want_one(self):
+        SignUpSettings.objects.create(pk=1, reason_required=False)
+
+        self.assertNotContains(self.client.get(reverse("register")), 'name="note"')
+        self.assertEqual(asking(self.client, note="Ignored.").status_code, 302)
+        self.assertEqual(SignUpRequest.objects.get().note, "")
+
     @override_settings(REGISTRATION_MODE="open")
     def test_a_reason_is_never_asked_where_nobody_reads_it(self):
         SignUpSettings.objects.create(pk=1, reason_required=True)
@@ -481,10 +489,10 @@ class AbuseTests(TestCase):
     @MAILS
     def test_the_link_says_nothing_the_stranger_typed(self):
         with self.captureOnCommitCallbacks(execute=True):
-            asking(self.client, "claim-your-refund.example")
+            asking(self.client, "claim_your_refund")
 
-        self.assertNotIn("claim-your-refund", mail.outbox[0].body)
-        self.assertNotIn("claim-your-refund", mail.outbox[0].subject)
+        self.assertNotIn("claim_your_refund", mail.outbox[0].body)
+        self.assertNotIn("claim_your_refund", mail.outbox[0].subject)
 
     @MAILS
     def test_signing_up_opens_no_two_week_session(self):

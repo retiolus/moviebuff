@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 22:16+0100\n"
+"POT-Creation-Date: 2026-11-15 22:27+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3010,7 +3010,6 @@ msgstr "Facultatif. Affiché sous la règle sur la page À propos."
 #: moderation/forms.py
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/about.html
-#: users/templates/users/register.html
 msgid "About this server"
 msgstr "À propos de ce serveur"
 
@@ -3072,7 +3071,6 @@ msgstr ""
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/terms.html
 #: moviebuff/templates/moviebuff/components/footer.html
-#: users/templates/users/register.html
 msgid "Terms of service"
 msgstr "Conditions d’utilisation"
 
@@ -3080,7 +3078,6 @@ msgstr "Conditions d’utilisation"
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/privacy.html
 #: moviebuff/templates/moviebuff/components/footer.html
-#: users/templates/users/register.html
 msgid "Privacy policy"
 msgstr "Politique de confidentialité"
 
@@ -3407,9 +3404,9 @@ msgstr "Nombre de comptes qu'elle peut créer"
 msgid "Who can sign up"
 msgstr "Qui peut s'inscrire"
 
-#: moderation/forms_sign_ups.py moderation/views/log.py
-msgid "Applicants must say why they want to join"
-msgstr "Les candidats doivent dire pourquoi ils veulent nous rejoindre"
+#: moderation/forms_sign_ups.py
+msgid "Ask applicants why they want to join"
+msgstr "Demander aux candidats pourquoi ils veulent nous rejoindre"
 
 #: moderation/forms_sign_ups.py
 msgid "Only when a moderator accepts each account."
@@ -7686,8 +7683,12 @@ msgid "Who can sign up: %(old)s → %(new)s"
 msgstr "Qui peut s'inscrire : %(old)s → %(new)s"
 
 #: moderation/views/log.py
-msgid "Applicants may leave out why they want to join"
-msgstr "Les candidats peuvent ne pas dire pourquoi ils veulent nous rejoindre"
+msgid "Applicants are asked why they want to join"
+msgstr "Les candidats doivent dire pourquoi ils veulent nous rejoindre"
+
+#: moderation/views/log.py
+msgid "Applicants are not asked why they want to join"
+msgstr "On ne demande pas aux candidats pourquoi ils veulent nous rejoindre"
 
 #: moderation/views/log.py
 msgid "Message while sign-ups are closed changed"
@@ -11105,6 +11106,25 @@ msgstr ""
 "Un nom Gravatar se compose de lettres, de chiffres, de points, de tirets et "
 "de tirets bas."
 
+#: users/forms.py
+msgid "Only letters without accents, digits and _."
+msgstr "Seulement des lettres sans accent, des chiffres et _."
+
+#: users/forms.py
+#, python-format
+msgid "At least %(count)d character"
+msgid_plural "At least %(count)d characters"
+msgstr[0] "%(count)d caractère minimum"
+msgstr[1] "%(count)d caractères minimum"
+
+#: users/forms.py
+msgid "Username"
+msgstr "Nom d’utilisateur"
+
+#: users/forms.py
+msgid "Letters, digits and _"
+msgstr "Lettres, chiffres et _"
+
 #: users/forms.py users/templates/users/settings.html
 msgid "Email"
 msgstr "Adresse e-mail"
@@ -11112,14 +11132,6 @@ msgstr "Adresse e-mail"
 #: users/forms.py
 msgid "Why do you want to join?"
 msgstr "Pourquoi voulez-vous nous rejoindre ?"
-
-#: users/forms.py
-msgid "A moderator reads this before accepting your account."
-msgstr "Un modérateur le lit avant d'accepter votre compte."
-
-#: users/forms.py
-msgid "I agree to this server's rules and terms of service."
-msgstr "J’accepte les règles et les conditions d’utilisation de ce serveur."
 
 #: users/forms.py
 msgid "An account here comes with agreeing to them."
@@ -11133,6 +11145,10 @@ msgstr "Ce nom est réservé au serveur et à son équipe. Choisissez-en un autr
 msgid "Accounts with an address from this provider are not taken here."
 msgstr ""
 "Les comptes avec une adresse de ce fournisseur ne sont pas acceptés ici."
+
+#: users/forms.py
+msgid "We will send a confirmation link there."
+msgstr "Nous y enverrons un lien de confirmation."
 
 #: users/forms.py
 msgid "Confirm your e-mail address first, with the link we sent to it."
@@ -11843,11 +11859,6 @@ msgstr ""
 "Fédivers."
 
 #: users/templates/users/register.html
-msgid "Join MovieBuff to track, rate, and share what you watch."
-msgstr ""
-"Rejoignez MovieBuff pour suivre, noter et partager ce que vous regardez."
-
-#: users/templates/users/register.html
 #, python-format
 msgid ""
 "You were invited by %(name)s: your account is made without waiting for a "
@@ -11857,25 +11868,19 @@ msgstr ""
 "modérateur."
 
 #: users/templates/users/register.html
-msgid ""
-"A moderator accepts each new account here. Once yours is accepted, you sign "
-"in with the name and password you choose below."
-msgstr ""
-"Ici, un modérateur accepte chaque nouveau compte. Une fois le vôtre accepté, "
-"vous vous connectez avec le nom et le mot de passe que vous choisissez ci-"
-"dessous."
+msgid "A moderator approves each new account."
+msgstr "Un modérateur valide chaque compte."
 
 #: users/templates/users/register.html
+#, python-format
 msgid ""
-"We will send a link to your e-mail address: follow it to confirm the address "
-"is yours."
+"I agree to the <a href=\"%(rules)s\" target=\"_blank\" "
+"rel=\"noopener\">rules</a> and the <a href=\"%(terms)s\" target=\"_blank\" "
+"rel=\"noopener\">terms of service</a>"
 msgstr ""
-"Nous enverrons un lien à votre adresse e-mail : suivez-le pour confirmer que "
-"l'adresse est bien la vôtre."
-
-#: users/templates/users/register.html
-msgid "This server's rules"
-msgstr "Les règles de ce serveur"
+"J’accepte les <a href=\"%(rules)s\" target=\"_blank\" "
+"rel=\"noopener\">règles</a> et les <a href=\"%(terms)s\" target=\"_blank\" "
+"rel=\"noopener\">conditions d’utilisation</a>"
 
 #: users/templates/users/register.html
 msgid "Ask for an account"

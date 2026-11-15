@@ -187,9 +187,9 @@ def _sign_up_changes(data: dict) -> list[str]:
     required = data.get("reason_required")
     if isinstance(required, list):
         said.append(
-            _("Applicants must say why they want to join")
+            _("Applicants are asked why they want to join")
             if required[1]
-            else _("Applicants may leave out why they want to join")
+            else _("Applicants are not asked why they want to join")
         )
     if "closed_message" in data:
         said.append(_("Message while sign-ups are closed changed"))

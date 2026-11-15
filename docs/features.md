@@ -128,9 +128,10 @@ See [federation.md](federation.md) for what travels between servers.
 ## Joining a server
 
 - **Each server chooses** whether sign-ups are open, need a moderator's approval, or are closed.
-- On approval, you say why you want to join and are told the answer.
+- A new username is up to 30 letters without accents, digits and `_`, as on Mastodon, so any server can mention it; accounts named before keep their names.
+- On approval, you are told the answer, and say why you want to join when the moderators ask.
 - Where the server sends e-mail, you confirm your address first.
-- You agree to the server's rules and terms when signing up.
+- You agree to the server's rules and terms, linked from one checkbox, when signing up.
 - **Invitation links** create an account without waiting for approval, even when sign-ups are closed.
 
 See [deployment.md](deployment.md) to run a server of your own.

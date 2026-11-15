@@ -77,9 +77,11 @@ def register(request):
         return render(request, "users/register.html", context)
     approval = mode == RegistrationMode.APPROVAL and invite is None
     form = RegisterForm(
-        request.POST or None, asks_why=approval, why_required=approval and gate.reason_required
+        request.POST or None,
+        asks_why=approval and gate.reason_required,
+        confirms=mail.can_send(),
     )
-    context.update(form=form, approval=approval, confirms=mail.can_send())
+    context.update(form=form, approval=approval)
     if request.method == "POST" and form.is_valid():
         if not within_rolling_budget(
             "users:sign-up", client_address(request), SIGN_UPS_PER_HOUR, window=3600

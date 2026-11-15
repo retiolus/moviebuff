@@ -107,7 +107,7 @@ class StaffMember(models.Model):
 
 
 class ServerRule(models.Model):
-    """One of this server's rules, shown on the About page and at sign-up.
+    """One of this server's rules, shown on the About page, which sign-up links to.
 
     Retired rather than deleted, so that the log's account of it still reads.
     """

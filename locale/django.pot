@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 22:16+0100\n"
+"POT-Creation-Date: 2026-11-15 22:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2802,7 +2802,6 @@ msgstr ""
 #: moderation/forms.py
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/about.html
-#: users/templates/users/register.html
 msgid "About this server"
 msgstr ""
 
@@ -2857,7 +2856,6 @@ msgstr ""
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/terms.html
 #: moviebuff/templates/moviebuff/components/footer.html
-#: users/templates/users/register.html
 msgid "Terms of service"
 msgstr ""
 
@@ -2865,7 +2863,6 @@ msgstr ""
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/public/privacy.html
 #: moviebuff/templates/moviebuff/components/footer.html
-#: users/templates/users/register.html
 msgid "Privacy policy"
 msgstr ""
 
@@ -3167,8 +3164,8 @@ msgstr ""
 msgid "Who can sign up"
 msgstr ""
 
-#: moderation/forms_sign_ups.py moderation/views/log.py
-msgid "Applicants must say why they want to join"
+#: moderation/forms_sign_ups.py
+msgid "Ask applicants why they want to join"
 msgstr ""
 
 #: moderation/forms_sign_ups.py
@@ -7132,7 +7129,11 @@ msgid "Who can sign up: %(old)s → %(new)s"
 msgstr ""
 
 #: moderation/views/log.py
-msgid "Applicants may leave out why they want to join"
+msgid "Applicants are asked why they want to join"
+msgstr ""
+
+#: moderation/views/log.py
+msgid "Applicants are not asked why they want to join"
 msgstr ""
 
 #: moderation/views/log.py
@@ -10396,20 +10397,31 @@ msgid ""
 "A Gravatar name is made of letters, digits, dots, dashes and underscores."
 msgstr ""
 
+#: users/forms.py
+msgid "Only letters without accents, digits and _."
+msgstr ""
+
+#: users/forms.py
+#, python-format
+msgid "At least %(count)d character"
+msgid_plural "At least %(count)d characters"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/forms.py
+msgid "Username"
+msgstr ""
+
+#: users/forms.py
+msgid "Letters, digits and _"
+msgstr ""
+
 #: users/forms.py users/templates/users/settings.html
 msgid "Email"
 msgstr ""
 
 #: users/forms.py
 msgid "Why do you want to join?"
-msgstr ""
-
-#: users/forms.py
-msgid "A moderator reads this before accepting your account."
-msgstr ""
-
-#: users/forms.py
-msgid "I agree to this server's rules and terms of service."
 msgstr ""
 
 #: users/forms.py
@@ -10422,6 +10434,10 @@ msgstr ""
 
 #: users/forms.py
 msgid "Accounts with an address from this provider are not taken here."
+msgstr ""
+
+#: users/forms.py
+msgid "We will send a confirmation link there."
 msgstr ""
 
 #: users/forms.py
@@ -11043,10 +11059,6 @@ msgid ""
 msgstr ""
 
 #: users/templates/users/register.html
-msgid "Join MovieBuff to track, rate, and share what you watch."
-msgstr ""
-
-#: users/templates/users/register.html
 #, python-format
 msgid ""
 "You were invited by %(name)s: your account is made without waiting for a "
@@ -11054,19 +11066,15 @@ msgid ""
 msgstr ""
 
 #: users/templates/users/register.html
-msgid ""
-"A moderator accepts each new account here. Once yours is accepted, you sign "
-"in with the name and password you choose below."
+msgid "A moderator approves each new account."
 msgstr ""
 
 #: users/templates/users/register.html
+#, python-format
 msgid ""
-"We will send a link to your e-mail address: follow it to confirm the address "
-"is yours."
-msgstr ""
-
-#: users/templates/users/register.html
-msgid "This server's rules"
+"I agree to the <a href=\"%(rules)s\" target=\"_blank\" "
+"rel=\"noopener\">rules</a> and the <a href=\"%(terms)s\" target=\"_blank\" "
+"rel=\"noopener\">terms of service</a>"
 msgstr ""
 
 #: users/templates/users/register.html

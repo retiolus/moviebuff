@@ -48,6 +48,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - Import and Connections start from one tile per service, each leading to
   one simple page.
 - A finished import still lists what it added and what was already there.
+- The sign-up page is shorter, and a new username takes up to 30 letters,
+  digits and underscores.
 
 ### Fixed
 

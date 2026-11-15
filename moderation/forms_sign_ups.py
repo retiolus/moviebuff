@@ -116,7 +116,7 @@ class SignUpSettingsForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     reason_required = forms.BooleanField(
-        label=_("Applicants must say why they want to join"),
+        label=_("Ask applicants why they want to join"),
         help_text=_("Only when a moderator accepts each account."),
         required=False,
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
