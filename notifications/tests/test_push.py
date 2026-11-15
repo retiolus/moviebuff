@@ -3,6 +3,7 @@
 import json
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.core.checks import run_checks
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -61,10 +62,12 @@ class WhoIsToldTests(TestCase):
         profile.save()
         row = self.a_like()
 
-        with patch("notifications.tasks.deliver_push.delay") as queued:
+        with patch("notifications.tasks.deliver_push.apply_async") as queued:
             self.assertEqual(wake_devices(row.pk), 2)
 
         self.assertEqual(queued.call_count, 2)
+        # Held long enough for a page the member has open to have told them.
+        self.assertEqual({call.kwargs["countdown"] for call in queued.call_args_list}, {30})
 
     def test_a_server_with_no_key_pushes_nothing(self):
         profile = self.alice.userprofile
@@ -84,7 +87,7 @@ class WhoIsToldTests(TestCase):
         profile.save()
 
         with (
-            patch("notifications.tasks.deliver_push.delay") as queued,
+            patch("notifications.tasks.deliver_push.apply_async") as queued,
             self.captureOnCommitCallbacks(execute=True),
         ):
             self.a_like()
@@ -99,7 +102,7 @@ class WhoIsToldTests(TestCase):
         profile.save()
 
         with (
-            patch("notifications.tasks.deliver_push.delay") as queued,
+            patch("notifications.tasks.deliver_push.apply_async") as queued,
             self.captureOnCommitCallbacks(execute=True),
         ):
             self.a_like()
@@ -173,6 +176,27 @@ class DeliveryTests(TestCase):
 
         self.device.refresh_from_db()
         self.assertEqual(self.device.last_error, "service down")
+
+    def test_a_member_on_the_site_is_not_rung(self):
+        # Any page of theirs in view, on any device, asked for its counts a
+        # moment ago: the page has told them already.
+        self.client.force_login(self.alice)
+        self.client.get(reverse("notification_count"))
+
+        taken, sent = self.send(Sent(ok=True, status=201, gone=False))
+
+        self.assertFalse(taken)
+        sent.assert_not_called()
+
+    def test_a_notification_already_read_is_not_rung(self):
+        self.client.force_login(self.alice)
+        self.client.get(reverse("notifications"))
+        cache.clear()
+
+        taken, sent = self.send(Sent(ok=True, status=201, gone=False))
+
+        self.assertFalse(taken)
+        sent.assert_not_called()
 
     def test_a_device_that_has_gone_between_queueing_and_running(self):
         self.device.delete()

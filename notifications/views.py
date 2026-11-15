@@ -15,6 +15,7 @@ from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from users.models import UserProfile
 
 from .forms import DeviceForm, ForgetDeviceForm
+from .presence import left_view, page_named, seen_in_view
 from .selectors import (
     FILTERS,
     KINDS_BY_FILTER,
@@ -126,7 +127,11 @@ def notification_count(request):
     with it so that the offer to show it leads back to the list being read, and
     it is resolved through ``filter_named`` rather than trusted, because it ends
     up in an address.
+
+    Asked only by a page in view, so it is also what says the member is here,
+    and that a push about what it brings back would be one too many.
     """
+    seen_in_view(request.user.pk, page_named(request.GET.get("page_id")))
     return render(
         request,
         "notifications/partials/counts.html",
@@ -137,6 +142,14 @@ def notification_count(request):
             "kind": filter_named(request.GET.get("kind", "")),
         },
     )
+
+
+@require_POST
+@login_required
+def notification_page_left(request):
+    """Hear that a page went out of view, so that a push is no longer held for it."""
+    left_view(request.user.pk, page_named(request.POST.get("page_id")))
+    return HttpResponse(status=204)
 
 
 # --- Devices -----------------------------------------------------------------

@@ -9,6 +9,10 @@ the page still holds every word of it.
 
 One task per device rather than one per notification: a phone whose service is
 down must not hold up the desk next to it.
+
+Held half a minute first, and dropped if by then the member is on the site or
+has opened the list: the page has already told them, and a phone ringing about
+what is on the screen in front of them is noise.
 """
 
 from __future__ import annotations
@@ -23,10 +27,13 @@ from moviebuff.logs import log_evt
 from users.models import HIDDEN_RESTRICTIONS
 
 from .models import Notification, PushDevice
+from .presence import in_view
 from .push import payload_for, push_contact
 
 MAX_RETRY = 2
 RETRY_DELAY = 300
+# Long enough for a page in view to have asked for its counts twice.
+PUSH_DELAY = 30
 
 # Which switch on the profile governs which kind. Written out rather than
 # derived from the name, because a typo in a name that is derived is a kind
@@ -67,6 +74,15 @@ def _suspended(row: Notification) -> bool:
     return profile is not None and profile.restriction in HIDDEN_RESTRICTIONS
 
 
+def _already_told(row: Notification) -> bool:
+    """Say whether the member has seen this on the site, or is there to see it."""
+    if in_view(row.recipient_id):
+        return True
+    profile = getattr(row.recipient, "userprofile", None)
+    seen = getattr(profile, "notifications_seen_at", None)
+    return seen is not None and seen >= row.created_at
+
+
 def wake_devices(notification_id: int) -> int:
     """Hand a notification to every device its member is on. Returns how many.
 
@@ -85,16 +101,16 @@ def wake_devices(notification_id: int) -> int:
         return 0
     devices = list(PushDevice.objects.filter(user=row.recipient_id).values_list("pk", flat=True))
     for device_id in devices:
-        _queue(deliver_push, notification_id, device_id)
+        _queue(deliver_push, notification_id, device_id, countdown=PUSH_DELAY)
     if devices:
         log_evt("push.queued", kind=row.kind, devices=len(devices), user=row.recipient_id)
     return len(devices)
 
 
-def _queue(task, *args) -> None:
+def _queue(task, *args, countdown: int) -> None:
     """Run through the broker, or say so in the log when there is none to run through."""
     try:
-        task.delay(*args)
+        task.apply_async(args, countdown=countdown)
     except Exception as exc:  # pragma: no cover - broker outage
         log_evt("push.enqueue.failed", error_class=type(exc).__name__, error_msg=str(exc))
 
@@ -114,6 +130,9 @@ def deliver_push(self, notification_id, device_id):
     # is dropped when the post it is about is deleted, and a device is dropped
     # the first time its service says so.
     if row is None or device is None or _suspended(row):
+        return False
+    if _already_told(row):
+        log_evt("push.held", kind=row.kind, device_id=device.pk, user=row.recipient_id)
         return False
 
     try:

@@ -289,7 +289,7 @@ class PushStandsDownTests(TestCase):
     def test_a_suspended_member_is_sent_nothing(self):
         restrict(self.alice, restriction=Restriction.SUSPENDED)
 
-        with patch("notifications.tasks.deliver_push.delay") as queued:
+        with patch("notifications.tasks.deliver_push.apply_async") as queued:
             self.assertEqual(wake_devices(self.row.pk), 0)
         with patch("notifications.tasks.webpush.deliver") as delivered:
             self.assertFalse(deliver_push(self.row.pk, self.device.pk))
@@ -300,5 +300,5 @@ class PushStandsDownTests(TestCase):
     def test_a_frozen_member_is_still_woken(self):
         restrict(self.alice, restriction=Restriction.FROZEN)
 
-        with patch("notifications.tasks.deliver_push.delay"):
+        with patch("notifications.tasks.deliver_push.apply_async"):
             self.assertEqual(wake_devices(self.row.pk), 1)

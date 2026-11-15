@@ -4,12 +4,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from notifications.models import Notification
+from notifications.presence import in_view
 from notifications.services import followed, reacted, remote_brief
 
 from .harness import a_member, a_peer, a_post
 
 BOB = "https://peer.example/users/bob"
 CAROL = "https://third.example/users/carol"
+POLL_EVERY = "every 15s, visibilitychange from:document"
 
 
 @override_settings(
@@ -148,6 +150,23 @@ class PollingTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login/", response["Location"])
 
+    def test_a_page_going_out_of_view_stops_holding_pushes_unless_another_is_in_view(self):
+        self.client.force_login(self.alice)
+        count, left = reverse("notification_count"), reverse("notification_page_left")
+        self.client.get(count, {"page_id": "phone"})
+        self.client.get(count, {"page_id": "desk"})
+
+        self.assertEqual(self.client.post(left, {"page_id": "phone"}).status_code, 204)
+        self.assertTrue(in_view(self.alice.pk))
+
+        self.client.post(left, {"page_id": "desk"})
+        self.assertFalse(in_view(self.alice.pk))
+
+    def test_a_page_says_it_left_only_by_post(self):
+        self.client.force_login(self.alice)
+
+        self.assertEqual(self.client.get(reverse("notification_page_left")).status_code, 405)
+
     def test_the_answer_replaces_both_counts_where_they_stand(self):
         self.a_like()
         self.client.force_login(self.alice)
@@ -233,8 +252,8 @@ class PollingTests(TestCase):
         self.assertContains(elsewhere, f'hx-get="{reverse("notification_count")}"')
         self.assertContains(here, f'hx-get="{reverse("notification_count")}?on=list')
         for page in (elsewhere, here):
-            # Often enough that a like shows up while the page is read, and at
-            # once when the reader comes back to the tab.
-            self.assertContains(page, 'hx-trigger="every 15s, visibilitychange from:document"')
+            # As a page opens, often enough after that a like shows up while it
+            # is read, and at once when the reader comes back to the tab.
+            self.assertContains(page, f'hx-trigger="load, {POLL_EVERY}"')
         # Somewhere to put the offer, empty until there is one.
         self.assertContains(here, 'id="notif-fresh"')

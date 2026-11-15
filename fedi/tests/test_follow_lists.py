@@ -1,5 +1,6 @@
 """A member must be able to see who they follow, and who follows them."""
 
+import re
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -159,7 +160,8 @@ class FollowListTests(TestCase):
         # Exactly one poll, and it is the bar's count — one per page, whoever
         # is looking at whatever. Two rows waiting must not be two more. (The
         # search field's trigger answers typing, and polls nothing.)
-        self.assertContains(resp, 'hx-trigger="every ', count=1)
+        polls = re.findall(r'hx-trigger="[^"]*every ', resp.content.decode())
+        self.assertEqual(len(polls), 1)
         self.assertNotContains(resp, 'hx-trigger="every 5s"')
 
     # --- privacy and cost ----------------------------------------------------

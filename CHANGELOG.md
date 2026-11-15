@@ -23,6 +23,8 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
   own page loses its Moderation button, which stays in the account menu. Every
   list of accounts draws each one alike, picture always shown, with a Follow
   button in the search for `@someone` too, which no longer counts followers.
+- A push notification waits half a minute, and is not sent if by then you
+  have MovieBuff open in front of you, on any device, or have read it.
 
 ### Fixed
 

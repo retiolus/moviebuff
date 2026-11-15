@@ -1,11 +1,13 @@
 {% comment %}
-What keeps the counts true while a page sits open, asked every fifteen seconds
-and again the moment the tab is looked at, never while it is not: a browser
-with sixty tabs open must not be sixty requests a minute. Nothing is swapped
-here; the answer names the elements it replaces.
+What keeps the counts true while a page sits open, asked as the page opens,
+every fifteen seconds after and again the moment the tab is looked at, never
+while it is not: a browser with sixty tabs open must not be sixty requests a
+minute. Asked in view, it is also what tells the server the member is here,
+and somebody going from page to page faster than that is here too. Nothing is
+swapped here; the answer names the elements it replaces.
 
 Takes `query`, for a page that wants more than the counts back.
 {% endcomment %}<span class="visually-hidden" aria-hidden="true"
       hx-get="{% url 'notification_count' %}{{ query }}"
-      hx-trigger="every 15s, visibilitychange from:document" data-poll="visible"
+      hx-trigger="load, every 15s, visibilitychange from:document" data-poll="visible"
       hx-swap="none"></span>
