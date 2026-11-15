@@ -14,6 +14,7 @@ from fedi.selectors import panel_id_for
 
 CHARLIE = "https://remote.example/users/charlie"
 DANA = "https://remote.example/users/dana"
+ELLEN = "https://films.example/users/ellen"
 
 
 @override_settings(
@@ -73,8 +74,24 @@ class FollowListTests(TestCase):
         self.assertTemplateUsed(resp, "fedi/follow_list.html")
         self.assertContains(resp, "Charlie Chaplin")
         self.assertContains(resp, "@charlie@remote.example")
-        # No picture, and the row keeps its shape all the same.
-        self.assertContains(resp, "app-avatar-blank")
+        # No picture, on a server that is not MovieBuff: the Fediverse's mark
+        # stands in, and the row keeps its shape all the same.
+        self.assertContains(resp, 'src="/static/img/avatar-fediverse.svg"')
+
+    def test_an_account_of_another_moviebuff_without_a_picture_wears_its_mark(self):
+        # A face of her own, so the mark can only be the one on the row.
+        self.alice.userprofile.avatar_url = "https://example.com/alice.png"
+        self.alice.userprofile.save()
+        FediRemoteActor.objects.create(
+            id=ELLEN, username="ellen", host="films.example", is_moviebuff=True
+        )
+        self._follows(ELLEN)
+        self._follows(CHARLIE)
+
+        resp = self.client.get(self.following_url)
+
+        self.assertContains(resp, 'src="/static/img/avatar-default.png"', count=1)
+        self.assertContains(resp, 'src="/static/img/avatar-fediverse.svg"', count=1)
 
     # --- what each list holds ------------------------------------------------
 

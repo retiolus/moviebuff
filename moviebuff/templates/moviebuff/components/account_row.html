@@ -9,7 +9,7 @@ Takes `name`, `handle`, `url` (empty for an account with no page here),
 `actions`, the template drawing that far end. The include passes the whole
 context on, so `actions` reads the caller's own loop variable.
 {% endcomment %}<li class="account-row"{% if key %} data-item-key="{{ key }}"{% endif %}>
-  {% include 'moviebuff/components/avatar.html' with src=avatar size=48 %}
+  {% include 'moviebuff/components/avatar.html' with src=avatar of=handle size=48 %}
   <div class="account-row-who">
     {% if url %}<a class="account-row-name" href="{{ url }}">{{ name }}</a>{% else %}<span class="account-row-name">{{ name }}</span>{% endif %}
     <span class="account-row-handle">{{ handle }}</span>

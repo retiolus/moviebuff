@@ -13,6 +13,9 @@
  *                           being looked at.
  *   data-reset-on-success   on an HTMX form: emptied once the server took it,
  *                           and the switch named by data-reset-toggle turned off.
+ *   data-stand-in="…"       on an account's picture: shown instead when the
+ *                           picture does not load, so a blocked or vanished
+ *                           one leaves the account's mark rather than a hole.
  *   data-modal-body         on the body of a modal HTMX fills: the modal opens
  *                           once it has.
  *   data-date-picker        around a typed date, a native date input and the
@@ -61,6 +64,27 @@
         var toggle = document.getElementById(form.getAttribute('data-reset-toggle'));
         if (toggle) {
             toggle.checked = false;
+        }
+    });
+
+    function standIn(picture) {
+        var instead = picture.getAttribute('data-stand-in');
+        if (instead && picture.getAttribute('src') !== instead) {
+            picture.src = instead;
+        }
+    }
+
+    /* Capturing, because a picture's error does not bubble; and the ones that
+       failed before this file ran are looked for once. */
+    document.addEventListener('error', function (event) {
+        var picture = event.target;
+        if (picture.tagName === 'IMG' && picture.hasAttribute('data-stand-in')) {
+            standIn(picture);
+        }
+    }, true);
+    document.querySelectorAll('img[data-stand-in]').forEach(function (picture) {
+        if (picture.complete && picture.naturalWidth === 0) {
+            standIn(picture);
         }
     });
 

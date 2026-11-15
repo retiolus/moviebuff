@@ -1,7 +1,19 @@
 {% comment %}
 An account's picture, or what stands in for it when there is none. This is the
-one place that stand-in is drawn, so every page shows the same one and changing
-it is changing this file. Takes `src`, which may be empty, `size`, the width in
-pixels: one of the sizes `app-avatar-*` defines in app.css, and `eager` for a
+one place that stand-in is chosen, so every page shows the same one and changing
+it is changing this file. Takes `src`, which may be empty, `of`, the account's
+handle, which says whose stand-in it is (none for one of ours), `size`, the width
+in pixels: one of the sizes `app-avatar-*` defines in app.css, and `eager` for a
 picture in sight as the page opens, which waiting would only delay.
-{% endcomment %}{% if src %}<img class="app-avatar app-avatar-{{ size }}" src="{{ src }}" alt="" width="{{ size }}" height="{{ size }}"{% if not eager %} loading="lazy"{% endif %}>{% else %}<span class="app-avatar app-avatar-{{ size }} app-avatar-blank" aria-hidden="true"><i class="bi bi-person-circle"></i></span>{% endif %}
+
+A picture that is given may still never arrive — blocked by the reader's
+browser, or gone from the server that kept it — and a broken picture with no
+words draws nothing at all, a hole where a face goes. It carries its stand-in
+for declared_behaviour.js to put in its place — the Fediverse's mark for any
+account elsewhere, since asking which servers run MovieBuff for every picture
+on the page, against the rare one that fails, is a query too many.
+
+`yours` draws a person instead of the mark where the reader looks for their own
+account: in the top bar, the MovieBuff mark beside the site's own logo reads as
+the logo twice, not as "you".
+{% endcomment %}{% load avatars %}{% if yours and not src %}<span class="app-avatar app-avatar-{{ size }} app-avatar-blank" aria-hidden="true"><i class="bi bi-person-circle"></i></span>{% elif src %}{% stand_in of "" as instead %}<img class="app-avatar app-avatar-{{ size }}" src="{{ src }}" data-stand-in="{{ instead }}" alt="" width="{{ size }}" height="{{ size }}"{% if not eager %} loading="lazy"{% endif %}>{% else %}<img class="app-avatar app-avatar-{{ size }}" src="{% stand_in of MOVIEBUFF_HOSTS %}" alt="" width="{{ size }}" height="{{ size }}"{% if not eager %} loading="lazy"{% endif %}>{% endif %}

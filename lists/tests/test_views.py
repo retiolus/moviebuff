@@ -559,7 +559,7 @@ class SharingAListTests(ListPagesTestCase):
         self.assertContains(page, reverse("list_member_role", args=[self.lst.pk, viewer.pk]))
         self.assertContains(page, reverse("actor", args=[self.viewer.username]))
         # Drawn as every other list of accounts is, face included.
-        self.assertContains(page, "app-avatar-blank")
+        self.assertContains(page, 'src="/static/img/avatar-default.png"')
         self.client.post(
             reverse("list_member_role", args=[self.lst.pk, viewer.pk]), {"role": "editor"}
         )

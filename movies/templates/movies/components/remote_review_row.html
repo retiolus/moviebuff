@@ -11,7 +11,7 @@ rest of the site draws a control, offering the far side while saying nothing of
 the copy here, which is where a reply or a like of ours hangs from.
 {% endcomment %}
 <article class="movie-review d-flex gap-3 py-3 border-bottom">
-  {% include 'moviebuff/components/avatar.html' with src=review.avatar_url size=40 %}
+  {% include 'moviebuff/components/avatar.html' with src=review.avatar_url of=review.handle size=40 %}
   <div class="flex-grow-1">
     <p class="mb-1 small">
       <a class="fw-semibold link-body-emphasis text-decoration-none" href="{{ review.profile_url }}">{{ review.display_name }}</a>

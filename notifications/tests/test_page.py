@@ -46,6 +46,15 @@ class NotificationPageTests(TestCase):
         self.assertContains(response, "Dune (2021)")
         self.assertContains(response, "Bob")
 
+    def test_a_peer_named_by_no_handle_wears_the_fediverse_mark(self):
+        # Nothing to read its server off but its address.
+        self.a_like(remote_brief({"id": BOB, "type": "Person"}))
+        self.client.force_login(self.alice)
+
+        response = self.client.get(reverse("notifications"))
+
+        self.assertContains(response, 'src="/static/img/avatar-fediverse.svg"')
+
     def test_an_empty_page_says_so_rather_than_showing_nothing(self):
         self.client.force_login(self.alice)
 

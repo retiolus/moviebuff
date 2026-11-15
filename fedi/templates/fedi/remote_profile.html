@@ -13,7 +13,7 @@ opposite orders, with the counts on this page only.
 {% block content %}
 {% include 'fedi/components/limited_banner.html' with address=remote_actor.id %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    {% include 'moviebuff/components/avatar.html' with src=avatar_link size=64 eager=True %}
+    {% include 'moviebuff/components/avatar.html' with src=avatar_link of="@"|add:remote_actor.username|add:"@"|add:remote_actor.host size=64 eager=True %}
     <div class="me-auto min-w-0">
       <h1 class="h3 mb-1">{{ remote_actor.display_name|default:remote_actor.username }}</h1>
       <p class="text-secondary mb-0">@{{ remote_actor.username }}@{{ remote_actor.host }}</p>

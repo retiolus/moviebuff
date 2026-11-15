@@ -1,5 +1,7 @@
 from django.utils.functional import SimpleLazyObject
 
+from fedi.selectors import moviebuff_hosts
+
 from .navigation import items_for
 from .version import REPOSITORY, running_version
 
@@ -13,6 +15,15 @@ def navigation(request):
     left undone until a template actually asks for it.
     """
     return {"PRIMARY_NAV": SimpleLazyObject(lambda: items_for(request))}
+
+
+def peers(request):
+    """Name the servers known to run MovieBuff, for what stands in for a missing picture.
+
+    Asked only when a page draws that stand-in for an account elsewhere
+    (:func:`moviebuff.avatars.stand_in_for`), and then once for the whole page.
+    """
+    return {"MOVIEBUFF_HOSTS": SimpleLazyObject(moviebuff_hosts)}
 
 
 def csp_nonce(request):

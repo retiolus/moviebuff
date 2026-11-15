@@ -536,9 +536,12 @@ class ProfileSearchTests(TestCase):
         # A row used to fall back to a Gravatar keyed on a hash of the member's
         # address, which handed that hash to a third party for every stranger
         # who searched — for members who had never asked for a picture. The
-        # drawn placeholder their own page uses stands in instead.
+        # stand-in their own page uses is shown instead.
         self.assertNotIn("gravatar.com", resp.content.decode())
-        self.assertContains(resp, "bi-person-circle")
+        self.assertRegex(
+            resp.content.decode(),
+            r'class="account-row"[^>]*>\s*<img[^>]*src="/static/img/avatar-default\.png"',
+        )
 
     def test_a_remote_account_is_given_no_follower_count(self):
         # What used to be printed was how many rows here name that account —

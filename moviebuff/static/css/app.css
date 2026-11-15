@@ -1370,8 +1370,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 }
 
 /* An account's picture, drawn by components/avatar.html: round, never squeezed
-   by the row it sits in, and the same size whether it is a picture or the icon
-   standing in for one. */
+   by the row it sits in. */
 .app-avatar {
     display: inline-block;
     flex-shrink: 0;
@@ -1386,9 +1385,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     color: var(--mb-ink-muted);
     line-height: 1;
 }
-
-/* The icon is a glyph, and a link around it would underline it like a word. */
-a:has(> .app-avatar-blank) { text-decoration: none; }
 
 /* A block, so the icon font's own baseline shift does not push it off centre. */
 .app-avatar-blank > .bi,

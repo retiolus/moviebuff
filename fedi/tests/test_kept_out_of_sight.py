@@ -422,7 +422,7 @@ class BlockPagesTests(TestCase):
         listed = self.client.get(settings_page)
         self.assertContains(listed, "@carol@peer.example")
         # No picture, and the row keeps its shape all the same.
-        self.assertContains(listed, "app-avatar-blank")
+        self.assertContains(listed, 'src="/static/img/avatar-fediverse.svg"')
 
         self.client.post(reverse("unmute_account"), {"account": CAROL, "next": settings_page})
 

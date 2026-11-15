@@ -39,7 +39,7 @@ belongs, against the verb it qualifies.
     {% comment %}Hidden from the keyboard and from a screen reader: it points at
     the page the name beside it already points at.{% endcomment %}
     <a class="activity-avatar" href="{{ author.url }}" tabindex="-1" aria-hidden="true">
-        {% include 'moviebuff/components/avatar.html' with src=author.avatar size=44 %}
+        {% include 'moviebuff/components/avatar.html' with src=author.avatar of=author.handle size=44 %}
     </a>
     <div class="activity-byline-text">
         <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>

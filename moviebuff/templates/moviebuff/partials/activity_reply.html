@@ -34,7 +34,7 @@ anything to do to it.
     {% comment %}Hidden from the keyboard and from a screen reader: it points at
     the page the name beside it already points at.{% endcomment %}
     <a class="activity-reply-avatar" href="{{ reply.author.url }}" tabindex="-1" aria-hidden="true">
-        {% include 'moviebuff/components/avatar.html' with src=reply.author.avatar size=32 %}
+        {% include 'moviebuff/components/avatar.html' with src=reply.author.avatar of=reply.author.handle size=32 %}
     </a>
     <div class="activity-reply-column">
         {% comment %}The switch the reply control beside the words throws. A

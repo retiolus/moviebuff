@@ -34,12 +34,12 @@ list of them stays a list.{% endcomment %}
             {% for face in line.faces %}
             {% if face.actor_url %}
             <a class="notif-face" href="{{ face.actor_url }}">
-                {% include 'moviebuff/components/avatar.html' with src=face.actor_avatar_url size=32 %}
+                {% include 'moviebuff/components/avatar.html' with src=face.actor_avatar_url of=face.actor_handle|default:face.actor_id size=32 %}
                 <span class="visually-hidden">{{ face.actor_handle }}</span>
             </a>
             {% else %}
             <span class="notif-face">
-                {% include 'moviebuff/components/avatar.html' with src=face.actor_avatar_url size=32 %}
+                {% include 'moviebuff/components/avatar.html' with src=face.actor_avatar_url of=face.actor_handle|default:face.actor_id size=32 %}
             </span>
             {% endif %}
             {% endfor %}

@@ -547,6 +547,16 @@ def described_account(actor_id: str) -> dict:
     return _describe([SimpleNamespace(remote_actor_id=actor_id)])[0]
 
 
+def moviebuff_hosts() -> frozenset[str]:
+    """Return the servers of the accounts known here that run MovieBuff."""
+    return frozenset(
+        FediRemoteActor.objects.filter(is_moviebuff=True)
+        .order_by()
+        .values_list("host", flat=True)
+        .distinct()
+    )
+
+
 def approves_followers(actor_id: str) -> bool:
     """Whether the account at ``actor_id`` answers each follow itself."""
     return approvals_of([actor_id]).get(actor_id, False)

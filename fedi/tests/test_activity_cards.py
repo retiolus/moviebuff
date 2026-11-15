@@ -247,9 +247,12 @@ class RenderedCardTests(TestCase):
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, 'class="activity-name"')
         self.assertContains(response, "@alice")
-        # Nothing to show for an account with no picture, so a shape stands in
-        # rather than a broken image.
-        self.assertContains(response, "app-avatar-blank")
+        # Nothing to show for an account with no picture, so the mark of
+        # MovieBuff stands in rather than a broken image.
+        self.assertRegex(
+            response.content.decode(),
+            r'class="activity-avatar"[^>]*>\s*<img[^>]*src="/static/img/avatar-default\.png"',
+        )
 
     def test_the_menu_offers_a_post_of_ours_no_second_place_to_read_it(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
