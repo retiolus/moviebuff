@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 22:27+0100\n"
+"POT-Creation-Date: 2026-11-15 22:29+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8855,8 +8855,8 @@ msgstr "Principale"
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "a title, a person, or @account"
-msgstr "un titre, une personne, ou @compte"
+msgid "a film, a series, an actor…"
+msgstr "un film, une série, un acteur…"
 
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid ""
