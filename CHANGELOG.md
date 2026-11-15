@@ -41,6 +41,12 @@ asks of a server. The format follows [Keep a Changelog](https://keepachangelog.c
 - An episode you took off watched stays off when an import that lists it runs
   again.
 
+### Upgrading
+
+- Run `manage.py announce_default_avatars` once (`--dry-run` names who first),
+  so that the followers of members without a picture are sent the profile that
+  now carries the MovieBuff mark.
+
 ## 0.1.2 — 2026-11-13
 
 ### Added
