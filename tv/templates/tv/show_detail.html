@@ -58,8 +58,8 @@
             {% if seasons %}
               <li class="list-inline-item">{% blocktranslate count counter=seasons|length %}{{ counter }} season{% plural %}{{ counter }} seasons{% endblocktranslate %}</li>
             {% endif %}
-            {% if progress_total %}
-              <li class="list-inline-item">{% blocktranslate count counter=progress_total %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
+            {% if episode_count %}
+              <li class="list-inline-item">{% blocktranslate count counter=episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
             {% endif %}
             {% if show.original_language %}
               <li class="list-inline-item">{{ show.original_language|upper }}</li>

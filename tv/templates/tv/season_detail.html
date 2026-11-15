@@ -43,8 +43,8 @@
           {% if season.display_overview %}<p class="tv-synopsis mb-0">{{ season.display_overview }}</p>{% endif %}
 
           <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
-            {% if progress_total %}
-              <li class="list-inline-item">{% blocktranslate count counter=progress_total %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
+            {% if episode_count %}
+              <li class="list-inline-item">{% blocktranslate count counter=episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
             {% endif %}
             {% if season.air_date %}
               <li class="list-inline-item">{% blocktranslate with aired=season.air_date|date:"DATE_FORMAT" %}First aired {{ aired }}{% endblocktranslate %}</li>

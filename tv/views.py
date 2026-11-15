@@ -48,6 +48,7 @@ from movies.utils import tmdb_poster_url
 from .forms import TvMarkWatchedForm, TvProgressForm, TvWatchForm
 from .models import PROVIDER_TMDB, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from .selectors import (
+    claims_whole,
     episode_logs,
     in_watchlist,
     logged_watch,
@@ -55,6 +56,7 @@ from .selectors import (
     new_episodes_for,
     own_rating,
     progress_entry,
+    progress_includes_specials,
     progress_state,
     remote_rating,
     remote_reviews,
@@ -200,6 +202,12 @@ def tv_show(request, show_id):
             **_retract_flags(request.user, show),
             "progress_watched": watched,
             "progress_total": total,
+            # Every episode announced, out or not, unlike the progress measured against what is out.
+            "episode_count": sum(
+                season.episode_total
+                for season in seasons
+                if season.season_number or progress_includes_specials(request.user)
+            ),
             "own_log": _own_log(request, show),
             "own_rating": own_rating(request.user, show),
             "history": subject_history(show, request.user),
@@ -260,6 +268,7 @@ def tv_season(request, show_id, season_number):
             **_retract_flags(request.user, season),
             "progress_watched": watched,
             "progress_total": total,
+            "episode_count": max(season.episode_count, len(episodes)),
             "own_log": _own_log(request, season),
             "own_rating": own_rating(request.user, season),
             "history": subject_history(season, request.user),
@@ -733,10 +742,10 @@ def _mark_context(user, subject, state, watched, total):
     the member marked it watched and are still unticked. The shelf stays as the member
     left it — the nudge is the prompt, not an automatic downgrade.
     """
-    # A season watched through the show carries no shelf of its own, so a complete
-    # progress reads as watched too. A standing the member set by hand (watching,
-    # dropped) is left to speak for itself rather than overridden by the count.
-    is_watched = state == TvProgress.WATCHED or (not state and bool(total) and watched >= total)
+    # A season watched through the show carries no shelf of its own, so the show's
+    # standing or a complete progress reads as watched too. A standing the member
+    # set by hand (watching, dropped) is left to speak for itself.
+    is_watched = claims_whole(user, subject) or (not state and bool(total) and watched >= total)
     held = logged_watch(subject, user) if user.is_authenticated else None
     return {
         "mark_form": TvMarkWatchedForm(

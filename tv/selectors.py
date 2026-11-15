@@ -837,15 +837,15 @@ def _seasons_under(user, subject):
     return seasons
 
 
-def _out_by(seasons, cutoff, *, count_undated):
+def _out_by(seasons, cutoff):
     """Count the episodes of ``seasons`` that had come out by ``cutoff``.
 
     Read from the episode rows where there are any, and from the season's own
     declared count where there are none — episodes ingest lazily, so a season
     nobody has opened would otherwise read as empty rather than as unopened. A
     row with no date is one the catalogue already lists, so it counts as out; a
-    whole season with no date is only counted when ``count_undated`` says the
-    cutoff is now, because a date nobody knows cannot be shown to have passed.
+    whole season with no date is not, because a date nobody knows cannot be shown
+    to have passed.
     """
     rows = TvEpisode.objects.filter(season__in=seasons)
     ingested = dict(rows.values("season").annotate(n=Count("pk")).values_list("season", "n"))
@@ -861,15 +861,13 @@ def _out_by(seasons, cutoff, *, count_undated):
             counted += out.get(season_id, 0)
         elif air_date is not None and air_date <= cutoff:
             counted += declared
-        elif air_date is None and count_undated:
-            counted += declared
     return counted
 
 
-def _ticked(user, seasons):
+def _ticked(user, seasons, **only):
     """Count the episodes of these seasons the member has logged one by one."""
     return (
-        TvWatch.objects.filter(user=user, episode__season__in=seasons)
+        TvWatch.objects.filter(user=user, episode__season__in=seasons, **only)
         .values("episode")
         .distinct()
         .count()
@@ -892,9 +890,32 @@ def _claimed_whole_on(user, subject):
     for — or when the count of what is ticked agrees, and only then may a viewing
     speak for the episodes nobody ticked one by one.
     """
-    if progress_state(user, subject) != TvProgress.WATCHED:
+    entry = progress_entry(user, subject)
+    if isinstance(subject, TvSeason) and _inherits_show_standing(user, subject, entry):
+        subject = subject.show
+        entry = progress_entry(user, subject)
+    if entry is None or entry.state != TvProgress.WATCHED:
         return None
     return marked_watched_on(user, subject)
+
+
+def _inherits_show_standing(user, season, entry):
+    """Whether a season is spoken for by its show's standing rather than its own.
+
+    A series marked watched is watched season by season too, or its season pages
+    would read as barely started. Unless the member said otherwise of the season
+    itself: a standing counted from its ticks is not saying otherwise, it is the
+    episode caught up since. The specials only when the member counts them, as
+    the show's own progress does.
+    """
+    if entry is not None and (entry.state == TvProgress.WATCHED or not entry.derived):
+        return False
+    return season.season_number != 0 or progress_includes_specials(user)
+
+
+def claims_whole(user, subject) -> bool:
+    """Whether the member's standing says the whole of ``subject`` is watched."""
+    return _claimed_whole_on(user, subject) is not None
 
 
 def _progress_under(user, subject):
@@ -906,16 +927,17 @@ def _progress_under(user, subject):
     right above it. A viewing therefore claims everything that had come out on the
     day it was made — never anything that had not, so a run still airing is not
     counted as seen to its end, and never at all unless the standing says the
-    whole thing is watched (see :func:`_claimed_whole_on`).
+    whole thing is watched (see :func:`_claimed_whole_on`). What aired after
+    that day counts as it is ticked off.
     """
     seasons = _seasons_under(user, subject)
     if not user.is_authenticated or seasons is None:
         return 0
-    ticked = _ticked(user, seasons)
     claimed_on = _claimed_whole_on(user, subject)
     if claimed_on is None:
-        return ticked
-    return max(ticked, _out_by(seasons, timezone.localtime(claimed_on).date(), count_undated=False))
+        return _ticked(user, seasons)
+    claimed_day = timezone.localtime(claimed_on).date()
+    return _out_by(seasons, claimed_day) + _ticked(user, seasons, episode__air_date__gt=claimed_day)
 
 
 def new_episodes_for(user, subject):
@@ -933,46 +955,53 @@ def new_episodes_for(user, subject):
     claimed_on = _claimed_whole_on(user, subject)
     if claimed_on is None:
         return 0
-    out_now = _out_by(seasons, timezone.localdate(), count_undated=True)
-    return max(0, out_now - _progress_under(user, subject))
+    return max(0, _out_total(seasons) - _progress_under(user, subject))
+
+
+def _out_total(seasons):
+    """Count the episodes of ``seasons`` that are out today.
+
+    What TMDB says a season holds, or the rows catalogued when that is more, less
+    the rows dated ahead: an episode still to come is not one anybody is missing.
+    A season nobody has opened is left out whole while its own date is ahead.
+    """
+    today = timezone.localdate()
+    rows = seasons.annotate(
+        ingested=Count("episodes"),
+        ahead=Count("episodes", filter=Q(episodes__air_date__gt=today)),
+    ).values("air_date", "episode_count", "ingested", "ahead")
+    counted = 0
+    for row in rows:
+        if not row["ingested"] and row["air_date"] is not None and row["air_date"] > today:
+            continue
+        counted += max(row["episode_count"], row["ingested"]) - row["ahead"]
+    return counted
+
+
+def _progress_and_total(user, seasons, subject):
+    watched = _progress_under(user, subject)
+    return watched, max(watched, _out_total(seasons))
 
 
 def season_progress(user, season):
-    """Return how many of a season's episodes a member logged, and how many exist.
+    """Return how many of a season's episodes a member logged, and how many are out.
 
     The total is what TMDB says the season holds, not how many rows happen to be
     catalogued — episodes ingest lazily, so counting rows would call a
-    half-browsed season complete. It falls back to the row count only when TMDB
-    gave no count.
+    half-browsed season complete — less what has not aired yet.
     """
-    return _progress_under(user, season), season.episode_count or season.episodes.count()
+    return _progress_and_total(user, TvSeason.objects.filter(pk=season.pk), season)
 
 
 def show_progress(user, show):
-    """Return how many of a show's episodes a member logged, and how many exist.
+    """Return how many of a show's episodes a member logged, and how many are out.
 
-    The total sums each season's declared episode count (see
-    :func:`season_progress` for why rows would lie), so it stands for the whole
-    show even when only some seasons have been opened. The specials (season 0) are
-    counted or not by the member's own setting, so a show watched but for its
-    specials can read complete.
+    Summed season by season as :func:`season_progress` counts them, so it stands
+    for the whole show even when only some seasons have been opened. The specials
+    (season 0) are counted or not by the member's own setting, so a show watched
+    but for its specials can read complete.
     """
-    include_specials = progress_includes_specials(user)
-    total = show_episode_total(show, include_specials=include_specials)
-    return _progress_under(user, show), total
-
-
-def show_episode_total(show, *, include_specials=True):
-    """Sum a show's episodes as TMDB counts them, falling back to rows per season.
-
-    The specials are dropped when ``include_specials`` is off, so the total a
-    member's progress is measured against matches what they mean to track.
-    """
-    rows = TvSeason.objects.filter(show=show)
-    if not include_specials:
-        rows = rows.exclude(season_number=0)
-    rows = rows.annotate(ingested=Count("episodes")).values("episode_count", "ingested")
-    return sum(max(row["episode_count"], row["ingested"]) for row in rows)
+    return _progress_and_total(user, _seasons_under(user, show), show)
 
 
 def progress_includes_specials(user):
@@ -1123,8 +1152,8 @@ def remote_ratings(actor, show_ids):
 def episode_totals(show_ids):
     """Map each show to how many episodes it holds, TMDB's count per season.
 
-    :func:`show_episode_total` for a whole shelf at once, and by the same rule:
-    what TMDB says a season holds, or the rows catalogued when that is more.
+    What TMDB says a season holds, or the rows catalogued when that is more,
+    episodes still to air included.
     The specials count — how long a series runs is a fact about the series, not
     about what a particular member means to track.
     """

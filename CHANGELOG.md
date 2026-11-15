@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- A series' progress counts only episodes already out, and season pages offer to catch up.
 - An episode taken off watched stays off when an import runs again.
 - Import review pages are as wide as the rest of the site.
 - Jellyfin connection errors say why and what to do, in your language.

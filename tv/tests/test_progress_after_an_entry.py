@@ -81,19 +81,33 @@ class ProgressAfterAViewingTests(TestCase):
 
         self.assertEqual(new_episodes_for(self.user, self.show), 0)
 
-    def test_a_run_still_airing_is_not_claimed_to_its_end(self):
-        # Episodes catalogued, half of them out: a viewing logged today speaks for
-        # what has aired, not for what the schedule promises.
+    def air_weekly(self, *days_from_today):
         today = timezone.localdate()
-        for number, day in enumerate([-14, -7, 7, 14], start=1):
+        for number, day in enumerate(days_from_today, start=1):
             TvEpisode.objects.create(
                 season=self.season,
                 episode_number=number,
                 air_date=today + datetime.timedelta(days=day),
             )
+
+    def test_a_run_still_airing_is_not_claimed_to_its_end(self):
+        # Episodes catalogued, half of them out: a viewing logged today speaks for
+        # what has aired, and what has not aired is nothing to be short of.
+        self.air_weekly(-14, -7, 7, 14)
         self.mark(timezone.now())
 
-        self.assertEqual(show_progress(self.user, self.show), (2, 4))
+        self.assertEqual(show_progress(self.user, self.show), (2, 2))
+        self.assertEqual(season_progress(self.user, self.season), (2, 2))
+
+    def test_a_season_page_catches_up_on_what_aired_since_the_show_was_marked(self):
+        self.air_weekly(-14, -7, -1, 7)
+        self.mark(timezone.now() - datetime.timedelta(days=3))
+
+        self.assertEqual(season_progress(self.user, self.season), (2, 3))
+        self.assertEqual(new_episodes_for(self.user, self.season), 1)
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, "2 of 3 episodes")
+        self.assertContains(response, "1 new episode since")
 
     def test_a_show_nobody_marked_still_counts_only_what_was_ticked(self):
         episode = TvEpisode.objects.create(season=self.season, episode_number=1)
