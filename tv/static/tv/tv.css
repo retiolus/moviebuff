@@ -31,6 +31,31 @@
     font-size: 0.8em;
 }
 
+/* An episode page on a phone: title, picture, the reader's own card, then the
+   rest. On a screen the cards stand beside the picture and what follows it.
+   Margins rather than a row gap, so a missing picture leaves no gap twice. */
+.tv-episode-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "still" "side" "body";
+}
+
+.tv-episode-head { grid-area: head; margin-bottom: 0.5rem; }
+.tv-episode-still { grid-area: still; margin-bottom: 1.5rem; }
+.tv-episode-side { grid-area: side; margin-bottom: 1.5rem; }
+.tv-episode-body { grid-area: body; }
+
+@media (min-width: 992px) {
+    .tv-episode-layout {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "head head" "still side" "body side";
+        column-gap: 3rem;
+    }
+
+    .tv-episode-side { margin-bottom: 0; }
+}
+
 .tv-synopsis {
     max-width: 62ch;
     line-height: 1.65;

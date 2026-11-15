@@ -13,9 +13,9 @@
 {% block content %}
 {% subject_credits episode as credits %}
 <div class="tv-page container-lg">
-  <div class="row g-4 g-lg-5">
+  <div class="tv-episode-layout">
 
-    <div class="col-12 col-lg-8">
+    <div class="tv-episode-head">
       {% comment %}The show and the season are both steps of the trail above;
       this line was what stood in for a trail that could hold neither.{% endcomment %}
       <h1 class="tv-title h2 mb-3">
@@ -23,13 +23,15 @@
         {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
       </h1>
       {% include 'people/components/byline.html' %}
+    </div>
 
-      {% if episode.still_url %}
-        <div class="ratio ratio-16x9 mb-4">
-          <img src="{{ episode.still_url }}" class="w-100 h-100 object-fit-cover rounded shadow-sm" alt="" loading="lazy">
-        </div>
-      {% endif %}
+    {% if episode.still_url %}
+      <div class="tv-episode-still ratio ratio-16x9">
+        <img src="{{ episode.still_url }}" class="w-100 h-100 object-fit-cover rounded shadow-sm" alt="" loading="lazy">
+      </div>
+    {% endif %}
 
+    <div class="tv-episode-body">
       {% if episode.display_overview %}<p class="tv-synopsis mb-0">{{ episode.display_overview }}</p>{% endif %}
 
       <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
@@ -59,7 +61,7 @@
       {% include 'tv/components/remote_reviews.html' %}
     </div>
 
-    <div class="col-12 col-lg-4">
+    <div class="tv-episode-side">
       {% include 'tv/components/log_card.html' %}
       {% include 'moviebuff/components/circle.html' %}
       {% include 'tv/components/rating_summary.html' %}
