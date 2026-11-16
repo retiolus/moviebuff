@@ -268,3 +268,4 @@ class SpoilerOnTheWireTests(TestCase):
         response = self.client.get(self.episode.get_absolute_url())
 
         self.assertNotContains(response, "Marked as a spoiler by its author")
+        self.assertContains(response, 'title="Marked as a spoiler"')

@@ -1152,6 +1152,7 @@ def _review_row(entry, strips, own=False):
         # The author's own word that it gives the episode away, which folds it
         # for everybody else whatever they have seen.
         "warning": _("Marked as a spoiler by its author") if entry.spoiler and not own else "",
+        "says_spoiler": entry.spoiler and own,
         "own": own,
         **strips.get(note_address(entry), NO_STRIP),
     }

@@ -49,6 +49,7 @@ band on it they already know. The film page carries the same row — see
       {% endif %}
       {% if review.source %}<span class="quiet-badge">{{ review.source }}</span>{% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}
+      {% if review.says_spoiler %}{% include 'moviebuff/partials/says_spoiler.html' %}{% endif %}
     </p>
     {% comment %}Folded when the subject is past the episode the reader has
     reached — see tv/spoilers.py — or when its author said it spoils it.

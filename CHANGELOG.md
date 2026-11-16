@@ -36,6 +36,7 @@
 - Breadcrumbs, details panels and a person's figures fit a phone's width.
 - Notified devices are listed by browser and system.
 - A follower whose address holds no name is no longer named by a number.
+- Your own review marked as a spoiler shows the mark others see.
 
 ### Upgrading
 
