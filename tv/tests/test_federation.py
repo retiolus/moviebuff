@@ -378,6 +378,71 @@ class TvEntryFederationTests(TestCase):
         quick_watch(self.user, self.e1)
         self.assertEqual(self.activities().filter(type__in=["Create", "Update"]).count(), 1)
 
+    def test_a_season_seen_in_part_names_the_episodes_it_covered(self):
+        # "Watched Season 1" over two of its three episodes would claim it
+        # finished, and its card would read like a bare "Watching".
+        TvEpisode.objects.create(season=self.season, episode_number=3)
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2])
+
+        note = self.object_of(self.activities().get())
+        self.assertEqual(note["watchState"], "progress")
+        self.assertEqual(note["tv"]["watched"], [{"season_number": 1, "first": 1, "last": 2}])
+        self.assertIn("Watched S01E01–E02 of", note["content"])
+        self.assertEqual(build_card(note)["details"]["episode_spans"], note["tv"]["watched"])
+
+    def test_a_season_seen_whole_names_no_episodes(self):
+        for mark in (
+            lambda: set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2]),
+            lambda: quick_watch(self.user, self.season),
+        ):
+            with self.subTest(mark=mark):
+                TvWatch.all_viewings.filter(user=self.user).delete()
+                TvProgress.objects.filter(user=self.user).delete()
+                FediActivity.objects.all().delete()
+
+                mark()
+
+                note = self.object_of(self.activities().get())
+                self.assertEqual(note["watchState"], "complete")
+                self.assertNotIn("watched", note["tv"])
+                self.assertTrue(note["content"].startswith("Watched <a"))
+
+    def test_episodes_already_ticked_in_an_evening_are_named_too(self):
+        TvEpisode.objects.create(season=self.season, episode_number=3)
+        quick_watch(self.user, self.e1)
+        quick_watch(self.user, self.e2)
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=4.0)
+
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+        self.assertIn("Watched S01E01–E02 of", self.object_of(viewing.activity)["content"])
+
+    def test_a_rewatch_under_way_names_the_season_not_its_episodes(self):
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2])
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+
+        viewing.rating = 4.0
+        viewing.save()
+
+        viewing.refresh_from_db()
+        self.assertNotIn("watched", self.object_of(viewing.activity)["tv"])
+
+    def test_ticking_more_of_a_season_rewrites_the_episodes_its_note_names(self):
+        TvEpisode.objects.create(season=self.season, episode_number=3)
+        day = datetime(2026, 11, 15, 20, tzinfo=UTC)
+        set_watched(self.user, self.season, episodes_watched=[self.e1], watched_date=day)
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], watched_date=day)
+
+        activity = self.activities().get()
+        self.assertEqual(activity.type, "Update")
+        self.assertEqual(
+            self.object_of(activity)["tv"]["watched"],
+            [{"season_number": 1, "first": 1, "last": 2}],
+        )
+
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TvFanoutGateTests(TestCase):

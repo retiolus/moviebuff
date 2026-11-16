@@ -19,7 +19,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Every identifier Wikidata knows** for a film or a series is kept beside TMDB's — Wikidata's own, IMDb, TheTVDB, TVmaze, Letterboxd, AlloCiné, Douban, Bangumi, Rotten Tomatoes, Metacritic, Trakt, the anime catalogues and every other one its item carries — so a title stays recognisable whichever of them another service or server knows it by. Read in the background, a minute after a title is first opened and every night after that; an item edited in the last 24 hours waits until it has stood a day, and Wikidata's word never overrides TMDB's or the anime correspondence tables'.
 - **Mark a whole series or season** as watched, choosing which seasons in a checklist.
 - Progress ("12 of 40 episodes") is counted from what you ticked off, against the episodes already out; a season of a series marked watched reads as watched too, and offers to catch up on what aired since: those episodes alone, each ticked, logged as one evening.
-- **An evening is one post** that says which episodes you watched, such as "S01E10–E11".
+- **An evening is one post** that says which episodes you watched, such as "S01E10–E11"; so does a season or a series logged with only some of its episodes ticked.
 - A season you finish is dated to the day you watched its last episode, and so is a grade given to it afterwards; the post then says you rated it.
 - **No spoilers**: comments on episodes past the one you reached stay folded until you open them; a switch in Settings turns this off.
 

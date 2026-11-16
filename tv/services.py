@@ -18,7 +18,7 @@ from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.dispatch import Signal
 from django.utils import timezone
 
@@ -1000,7 +1000,11 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
             settle_watch_session(entry.session, watched_date)
         return entry
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
-    entry = TvWatch.objects.create(
+    # Settled before the viewing is written, as :func:`set_watched` does: its
+    # note reads the standing to say whether the season was finished.
+    _take_back_giving_up(user, subject)
+    recompute_progress(user, subject)
+    entry = TvWatch(
         user=user,
         watched_date=watched_date,
         source=source,
@@ -1008,11 +1012,11 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         visibility=default_for(user),
         **{field: subject},
     )
+    entry.sweeping = ticked
+    entry.save()
     # What it ticked is the viewing's, as a picker's is: narrowing it later
     # takes those episodes with it, and none ticked before it.
     _record_the_sweep(user, entry, ticked)
-    _take_back_giving_up(user, subject)
-    recompute_progress(user, subject)
     carry_completion_up(user, subject)
     return entry
 
@@ -1429,6 +1433,7 @@ def set_watched(
         spoiler=spoiler,
         fill_only=fill_only,
         visibility=visibility,
+        sweeping=episodes_watched,
     )
     _record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
@@ -1517,6 +1522,27 @@ def _record_the_sweep(user, viewing, episodes) -> None:
         review="",
         activity__isnull=True,
     ).update(swept_by=viewing)
+
+
+def episodes_covered(viewing: TvWatch) -> list[tuple[int, int]]:
+    """The episodes a viewing of a season or a series covered, as season/number pairs.
+
+    Those it swept in, and those the member ticked in its picker as it was saved
+    (``viewing.sweeping``) — an episode already ticked in an evening of its own is
+    claimed by nobody's sweep, and is still one this viewing says was seen.
+    """
+    if viewing.pk is None or viewing.episode_id is not None:
+        return []
+    covered = Q(swept_by=viewing)
+    picked = list(getattr(viewing, "sweeping", ()))
+    if picked:
+        covered |= Q(episode__in=picked)
+    return list(
+        TvWatch.objects.filter(covered, user=viewing.user)
+        .order_by("episode__season__season_number", "episode__episode_number")
+        .values_list("episode__season__season_number", "episode__episode_number")
+        .distinct()
+    )
 
 
 def _already_tracked(user, subject, **only) -> bool:
@@ -1810,17 +1836,20 @@ def _upsert_subject_watch(
     spoiler=False,
     fill_only=False,
     visibility=None,
+    sweeping=(),
 ):
     """Create or update the one viewing that federates on a subject's behalf.
 
     ``visibility`` is what the member chose, if they chose; a new viewing that
     names none takes their default, and an existing one keeps its own.
+    ``sweeping`` are the episodes ticked in its picker, which its note names.
     """
     field = subject_field(subject)
     entry = _subject_watch(user, subject)
     if entry is None:
         entry = TvWatch(user=user, visibility=default_for(user), **{field: subject})
-    elif fill_only:
+    entry.sweeping = sweeping
+    if fill_only and entry.pk:
         # Only the gaps. A viewing the member already has keeps its date, and
         # keeps whatever they graded or wrote about it. A review that fills one
         # brings its spoiler warning with it: the warning is about those words.

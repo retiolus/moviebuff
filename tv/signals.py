@@ -49,10 +49,12 @@ from fedi.services.tv import (
     SHELF_STATE_TO_WIRE,
     SPELLED_OUT_SPANS,
     WATCH_STATE_FIELD,
+    WATCHED_EPISODES_FIELD,
     WIRE_COMPLETE,
     WIRE_PROGRESS,
     episode_labels,
     episode_spans,
+    episodes_in,
     show_of,
     tv_identity,
     tv_spoiler_label,
@@ -67,8 +69,10 @@ from moviebuff.visibility import sayable_in
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 from .selectors import session_episodes
 from .services import (
+    episodes_covered,
     recompute_progress,
     recount_around_what_was_typed,
+    released_episodes_under,
     taken_down,
     unsay_runs_about,
 )
@@ -440,7 +444,8 @@ def _watch_logged(sender, instance, created, **kwargs):
         instance.visibility,
         instance.watched_precision,
     )
-    if not created and prev == said:
+    spans = _episodes_named(instance)
+    if not created and prev == said and spans == _spans_said(instance):
         return
     # A bare tick inside a run says nothing on its own: the run's note speaks for
     # every episode in it, which is the whole reason a run exists. Grading or
@@ -467,14 +472,16 @@ def _watch_logged(sender, instance, created, **kwargs):
         else:
             recompute_progress(instance.user, instance.episode)
     profile = getattr(instance.user, "userprofile", None)
+    verb = _session_verb(instance.level, spans, episodes_in(spans), False) if spans else "Watched"
     _upsert_tv_note(
         instance.user,
         instance,
         wire_state=_watch_wire_state(instance),
-        verb="Watched",
+        verb=verb,
         watched_date=instance.watched_date,
         watched_precision=instance.watched_precision,
         publish=_publish_watch(profile),
+        watched=spans,
     )
     if instance.episode_id and prev[4] not in (None, instance.visibility):
         unsay_runs_about(instance)
@@ -569,6 +576,34 @@ def restate_watch_session(session) -> bool:
         watched=spans,
     )
     return True
+
+
+def _episodes_named(viewing) -> list[dict]:
+    """The stretches a viewing of a season or a series names, when it covered only part.
+
+    "Watched Season 3" over two of its twelve episodes would claim it finished,
+    so a viewing that leaves the subject under way says which episodes it was, as
+    an evening of them does. One that covered every episode out says the subject:
+    a rewatch under way is not two episodes of it. A viewing saved again with no
+    picker behind it, an edit of its grade or its date, keeps the episodes its
+    note already named.
+    """
+    if viewing.episode_id or _watch_wire_state(viewing) != WIRE_PROGRESS:
+        return []
+    covered = episodes_covered(viewing)
+    if not covered and not hasattr(viewing, "sweeping"):
+        return _spans_said(viewing)
+    if not covered or len(covered) >= len(released_episodes_under(viewing.subject)):
+        return []
+    return episode_spans(covered)
+
+
+def _spans_said(row) -> list:
+    """The episodes the note ``row`` published last named, as it named them."""
+    if row.activity is None:
+        return []
+    identity = row.activity.payload.get("object", {}).get("tv") or {}
+    return identity.get(WATCHED_EPISODES_FIELD, [])
 
 
 def _session_verb(level, spans, ticks, complete) -> str:

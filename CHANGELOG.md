@@ -42,6 +42,7 @@
 - Notifications say when a like, share or answer was on your reply, and show it.
 - A post whose reply shows just above it in a feed still links to that reply.
 - A mention, even a private one, opens on MovieBuff instead of its author's server.
+- A season or series marked watched in part says which episodes were watched.
 
 ### Upgrading
 

@@ -111,7 +111,8 @@ object:
   `wikidata`, `tvdb`, `tvmaze`, `trakt`, `allocine`, `rottentomatoes`, `metacritic`, `mal`, `anidb`,
   `anilist`, `kitsu`.
 - `watched` lists the episodes covered by one sitting, as runs within a season, at most 60 runs
-  (omitted beyond that). Never present on an episode's own note.
+  (omitted beyond that). A season or series logged with only some of its episodes ticked carries
+  them too; one seen whole does not. Never present on an episode's own note.
 - `stands` appears on an episode's note only: the `Status` word of its season or series.
 - A review marked as a spoiler adds `summary: "Spoiler: <Show> S01E09"` and `sensitive: true`, named
   by number, never by the episode's title.
