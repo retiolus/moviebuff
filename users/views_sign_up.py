@@ -11,6 +11,7 @@ from django.utils import timezone, translation
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from moviebuff import mail
@@ -62,6 +63,7 @@ def _invite_from(request):
     return code, usable_invite(code)
 
 
+@sensitive_post_parameters()
 def register(request):
     """Make an account, ask a moderator for one, or say that nobody can, per the server's mode.
 

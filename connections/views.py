@@ -30,6 +30,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from connections import ingest, known_services, refusals, selectors, services, tasks
@@ -210,6 +211,7 @@ def connection_delete(request, pk):
     return redirect(f"{reverse('settings')}?tab=connections")
 
 
+@sensitive_post_parameters("token")
 @login_required
 @require_POST
 def connection_pull(request, pk):

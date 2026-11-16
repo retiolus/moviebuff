@@ -35,6 +35,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from django.views.debug import SafeExceptionReporterFilter
 
 from connections import services, tasks
 from connections.models import PULL_DEADLINE, MediaServerConnection
@@ -379,6 +380,15 @@ class PullViewTests(TestCase):
             )
 
         self.assertNotContains(response, A_KEY)
+
+    def test_the_key_is_masked_in_error_reports(self):
+        with patch("connections.views.tasks.queue_pull", return_value=True):
+            response = self.press()
+
+        reporter = SafeExceptionReporterFilter()
+        posted = reporter.get_post_parameters(response.wsgi_request)
+        self.assertEqual(posted["token"], reporter.cleansed_substitute)
+        self.assertEqual(posted["base_url"], AN_ADDRESS)
 
     def test_pressing_again_while_one_is_running_is_refused_rather_than_armed_twice(self):
         services.arm_backfill(self.connection, base_url=AN_ADDRESS, token=A_KEY)

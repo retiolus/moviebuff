@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from .forms import PasswordAndCodeForm, PasswordCheckForm
@@ -51,6 +52,7 @@ def _leave_page(request, form, *, kept_back: str = "", status: int = 200):
     )
 
 
+@sensitive_post_parameters()
 @login_required
 def account_leave(request):
     """Ask for the password, and a code with two-step sign-in, then hide the account to erase it."""

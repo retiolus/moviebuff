@@ -20,6 +20,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django_otp import login as otp_login
 from django_otp.plugins.otp_static.models import StaticDevice
 
@@ -111,6 +112,7 @@ def _pending_user(request):
     return user, pending, False
 
 
+@sensitive_post_parameters()
 @never_cache
 def login_verify(request):
     user, pending, timed_out = _pending_user(request)
@@ -162,6 +164,7 @@ def _say_codes_left(request, user) -> None:
     messages.warning(request, f"{said} {advice}")
 
 
+@sensitive_post_parameters()
 @never_cache
 @login_required
 def two_factor_enrol(request):
@@ -234,6 +237,7 @@ def _password_and_code(request, template: str, on_success):
     return render(request, template, {"form": form}, status=400)
 
 
+@sensitive_post_parameters()
 @never_cache
 @login_required
 def two_factor_codes(request):
@@ -247,6 +251,7 @@ def two_factor_codes(request):
     return _password_and_code(request, "users/two_factor_renew.html", renewed)
 
 
+@sensitive_post_parameters()
 @login_required
 def two_factor_off(request):
     """Turn the second step off, with the password and a code from it."""
