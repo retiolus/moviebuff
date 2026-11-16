@@ -41,9 +41,12 @@ def _host_of(handle: str) -> str:
     """Return the server in ``@name@server``, none for one of ours (``@name``).
 
     An account whose address held no name to write a handle with is named by
-    the address itself, and the server is read off that.
+    that address, or by its server alone (``server``), and the server is read
+    off either.
     """
     if "://" in handle:
         return urlparse(handle).hostname or ""
+    if handle and not handle.startswith("@"):
+        return handle
     _, at, host = handle.lstrip("@").partition("@")
     return host if at else ""

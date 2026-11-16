@@ -9,12 +9,14 @@ from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from fedi.models import FediFollower, FediFollowing, FediRemoteActor
+from fedi.models import FediFollower, FediFollowing, FediRemoteActor, FediRemoteState
 from fedi.selectors import panel_id_for
+from fedi.services.refresher import refresh_actor
 
 CHARLIE = "https://remote.example/users/charlie"
 DANA = "https://remote.example/users/dana"
 ELLEN = "https://films.example/users/ellen"
+NUMBERED = "https://toot.example/ap/users/117118364126089957"
 
 
 @override_settings(
@@ -115,6 +117,52 @@ class FollowListTests(TestCase):
         resp = self.client.get(self.following_url)
         self.assertContains(resp, "@erin@elsewhere.example")
 
+    def test_an_address_ending_in_a_number_gives_no_name_to_link(self):
+        self._followed_by(NUMBERED)
+        resp = self.client.get(self.followers_url)
+        self.assertNotContains(resp, "@117118364126089957")
+        self.assertNotContains(resp, reverse("remote_profile", args=["toot.example", "117118"]))
+        self.assertNotContains(resp, "/remote/toot.example/")
+        self.assertContains(resp, "Unknown account")
+        self.assertContains(resp, ">toot.example</span>")
+
+    def test_a_member_has_the_accounts_never_looked_up_read_again(self):
+        self._followed_by(NUMBERED)
+        self._followed_by(CHARLIE)
+        self.client.force_login(self.bob)
+        with patch("fedi.views.schedule_revalidation") as schedule:
+            self.client.get(self.followers_url)
+        self.assertEqual(list(schedule.call_args.args[0]), [(NUMBERED, FediRemoteState.ACTOR)])
+
+    def test_an_account_is_asked_after_only_once(self):
+        self._followed_by(NUMBERED)
+        self.client.force_login(self.bob)
+        self.client.get(self.followers_url)
+        with patch("fedi.views.schedule_revalidation") as schedule:
+            self.client.get(self.followers_url)
+        self.assertEqual(list(schedule.call_args.args[0]), [])
+
+    def test_a_visitor_has_nothing_read_again(self):
+        self._followed_by(NUMBERED)
+        with patch("fedi.views.schedule_revalidation") as schedule:
+            self.client.get(self.followers_url)
+        schedule.assert_not_called()
+
+    def test_reading_a_follower_again_names_it_on_the_list(self):
+        self._followed_by(NUMBERED)
+        document = {
+            "id": NUMBERED,
+            "type": "Person",
+            "preferredUsername": "gwen",
+            "name": "Gwen",
+            "inbox": f"{NUMBERED}/inbox",
+        }
+        with patch("fedi.services.refresher._http_get_ap", return_value=(200, document, None)):
+            refresh_actor(NUMBERED)
+        resp = self.client.get(self.followers_url)
+        self.assertContains(resp, "@gwen@toot.example")
+        self.assertContains(resp, reverse("remote_profile", args=["toot.example", "gwen"]))
+
     # --- a request nobody answered is nobody else's business -----------------
 
     def test_a_pending_request_is_shown_to_the_member_who_made_it(self):
@@ -200,6 +248,7 @@ class FollowListTests(TestCase):
     def test_a_longer_list_does_not_cost_more_queries(self):
         self.client.force_login(self.alice)
         self._follows(CHARLIE)
+        self._follows(DANA)
         # Once before counting, so that what a first page reads and then keeps
         # (the running announcements) is not counted against the shorter list.
         self.client.get(self.following_url)
@@ -207,6 +256,9 @@ class FollowListTests(TestCase):
             self.client.get(self.following_url)
         for index in range(8):
             self._follows(f"https://remote.example/users/extra{index}")
+        # Once more for the same reason: the first sight of an account never
+        # looked up asks after it, and only the first.
+        self.client.get(self.following_url)
         with CaptureQueriesContext(connection) as long:
             self.client.get(self.following_url)
         self.assertEqual(len(long), len(short))

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 10:04+0100\n"
+"POT-Creation-Date: 2026-11-16 10:06+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1289,6 +1289,10 @@ msgid "This server's moderators have stopped deliveries to theirs for now."
 msgstr ""
 "Les modérateurs de ce serveur ont arrêté les livraisons vers le sien pour "
 "l'instant."
+
+#: fedi/selectors.py
+msgid "Unknown account"
+msgstr "Compte inconnu"
 
 #: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"

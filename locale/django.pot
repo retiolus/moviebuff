@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 10:04+0100\n"
+"POT-Creation-Date: 2026-11-16 10:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1176,6 +1176,10 @@ msgstr ""
 
 #: fedi/selectors.py
 msgid "This server's moderators have stopped deliveries to theirs for now."
+msgstr ""
+
+#: fedi/selectors.py
+msgid "Unknown account"
 msgstr ""
 
 #: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html

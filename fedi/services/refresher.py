@@ -19,13 +19,20 @@ from django.utils import timezone
 
 from fedi import remote_state
 from fedi.audience import PUBLIC_AUDIENCE, as_fetched, carrying_addressing
-from fedi.models import FediRemoteActivity, FediRemoteList, FediRemoteState, FediReply
+from fedi.models import (
+    FediFollower,
+    FediFollowing,
+    FediRemoteActivity,
+    FediRemoteList,
+    FediRemoteState,
+    FediReply,
+)
 from fedi.services.domains import is_suspended
 from fedi.services.host_budget import HOST_BUDGET
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
 from fedi.services.remote_lists import LIST_CHECK_EVERY, followed_here, forget_carried_list
-from fedi.services.remote_sync import record_remote_activity
+from fedi.services.remote_sync import record_remote_activity, remember_actor
 from fedi.services.replies import forget_notifications_of
 from fedi.sse import broadcast
 from fedi.utils import (
@@ -393,7 +400,8 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
 def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> FetchResult:
     """Refresh remote actor to update profile fields/inboxes on our side.
 
-    Currently updates matching FediFollower rows (display name, avatar, inboxes).
+    Updates matching FediFollower rows (display name, avatar, inboxes), and keeps
+    the account's own row when someone here follows it or is followed by it.
     """
     actor_iri = normalize_ap_id(actor_iri)
     if is_suspended(actor_iri):
@@ -480,6 +488,13 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
     # Whether the profile was fetched because it was due or pushed by its own
     # server, what it says about the followers pointing at it is the same.
     updated = refresh_follower_records(actor_iri, data)
+    # A follow whose account was never kept here leaves it named only by its
+    # address on every list it is in.
+    if (
+        FediFollower.objects.filter(remote_actor_id=actor_iri).exists()
+        or FediFollowing.objects.filter(remote_actor_id=actor_iri).exists()
+    ):
+        remember_actor(actor_iri, data)
     fp = remote_state.compute_fingerprint(data)
     remote_state.mark_success(state, now=now, fingerprint=fp)
     if updated:

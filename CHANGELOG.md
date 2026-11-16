@@ -35,6 +35,7 @@
 - On a phone, an episode page shows its picture and your tracking first.
 - Breadcrumbs, details panels and a person's figures fit a phone's width.
 - Notified devices are listed by browser and system.
+- A follower whose address holds no name is no longer named by a number.
 
 ### Upgrading
 

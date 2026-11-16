@@ -33,6 +33,8 @@ class StandInTests(SimpleTestCase):
             # An account named by its address, for want of a name to write.
             ("https://peer.example/users/x", FEDIVERSE),
             ("https://films.example/users/x", MOVIEBUFF),
+            # One whose address held no name either: its server alone.
+            ("peer.example", FEDIVERSE),
         ):
             with self.subTest(handle=handle):
                 self.assertEqual(stand_in_for(handle, hosts), expected)

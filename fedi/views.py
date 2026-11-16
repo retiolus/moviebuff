@@ -1431,6 +1431,24 @@ def _wants_collection_json(request) -> bool:
     return "application/activity+json" in accept or "application/ld+json" in accept
 
 
+def _ask_after_unknown_accounts(rows) -> None:
+    """Have a worker read the profile of each account in ``rows`` never kept here.
+
+    Such an account is named only by its address until somebody does. Asked
+    once: the sweep that reads profiles again keeps at it from there, so a list
+    opened again costs one query however many of them it holds.
+    """
+    unknown = {normalize_ap_id(row["actor_id"]) for row in rows if not row["known"]}
+    if not unknown:
+        return
+    asked = set(
+        FediRemoteState.objects.filter(kind=FediRemoteState.ACTOR, ap_id__in=unknown).values_list(
+            "ap_id", flat=True
+        )
+    )
+    schedule_revalidation((actor_id, FediRemoteState.ACTOR) for actor_id in sorted(unknown - asked))
+
+
 def _follow_collection_page(request, username, *, kind):
     """Render the readable side of a followers or following collection."""
     User = get_user_model()
@@ -1445,6 +1463,8 @@ def _follow_collection_page(request, username, *, kind):
     actor = getattr(user, "fediactor", None)
     rows = follow_rows(actor, kind, include_pending=is_owner)
     page_obj, next_page_url = page_of(request, rows, FOLLOW_LIST_PAGE_SIZE)
+    if may_reach_out(request):
+        _ask_after_unknown_accounts(page_obj.object_list)
     here = request.get_full_path()
     relations = relations_of(request.user, [r["actor_id"] for r in page_obj.object_list])
     for row in page_obj.object_list:

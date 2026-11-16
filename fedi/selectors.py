@@ -662,6 +662,7 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
         return {
             "actor_id": actor_id,
             "is_local": True,
+            "known": True,
             "actionable": True,
             "username": user.username,
             "host": "",
@@ -690,11 +691,15 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
     return {
         "actor_id": actor_id,
         "is_local": False,
+        "known": remote_actor is not None,
         "actionable": bool(url),
         "username": username,
         "host": host,
-        "handle": f"@{username}@{host}" if username and host else actor_id,
-        "display_name": display_name or actor_id,
+        # An account that never said its name, and that no name could be read
+        # off, is known by its server alone: its address is a string of
+        # digits nobody reads.
+        "handle": f"@{username}@{host}" if username and host else host or actor_id,
+        "display_name": display_name or (_("Unknown account") if host else actor_id),
         "url": url,
         "avatar_url": peer_link(avatar_url),
         "approves": bool(getattr(remote_actor, "approves_followers", False)),
@@ -709,10 +714,14 @@ def _handle_of(actor_id: str) -> tuple[str, str]:
     whole of that last segment read as a name gives ``alice@their.host``. No
     fediverse name may hold an ``@``, so what follows the first one is the host
     saying itself twice.
+
+    A segment of digits alone is a number, not a name: Mastodon addresses its
+    accounts ``/ap/users/117118364126089957`` too, and a page asked for that
+    "name" is one WebFinger never finds.
     """
     parsed = urlparse(actor_id)
-    username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
-    return username.split("@", 1)[0], parsed.hostname or ""
+    username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@").split("@", 1)[0]
+    return ("" if username.isdigit() else username), parsed.hostname or ""
 
 
 # How many answers a card shows before it gives up and points at the thread.
