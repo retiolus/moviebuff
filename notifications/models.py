@@ -19,6 +19,7 @@ from django.conf import settings
 from django.db import models
 
 from fedi.models import NOTE_ID_MAX
+from notifications.devices import device_name
 
 # How far apart two events of the same kind, about the same thing, may be and
 # still read as one. Measured from the moment the pile was opened, never from
@@ -153,8 +154,9 @@ class PushDevice(models.Model):
     # subscription hands them over.
     p256dh = models.CharField(max_length=255)
     auth = models.CharField(max_length=255)
-    # Enough of what asked to tell two devices apart in a list. Somebody else's
-    # string, shown escaped and never parsed.
+    # Enough of what asked to tell two devices apart in a list: the User-Agent,
+    # somebody else's string, kept as sent and read only for the names of a
+    # browser and a system (see :attr:`name`).
     described_as = models.CharField(max_length=255, blank=True, default="")
     last_sent_at = models.DateTimeField(null=True, blank=True)
     # Why the last attempt failed, so a device that has quietly stopped working
@@ -171,3 +173,8 @@ class PushDevice(models.Model):
 
     def __str__(self):  # pragma: no cover - trivial
         return f"PushDevice<{self.user_id}> {self.endpoint[:40]}"
+
+    @property
+    def name(self) -> str:
+        """What the member's list calls this device: "Safari on iPhone"."""
+        return device_name(self.described_as)

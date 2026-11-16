@@ -34,6 +34,7 @@
 - Tapping a push notification opens what it is about instead of a missing page.
 - On a phone, an episode page shows its picture and your tracking first.
 - Breadcrumbs, details panels and a person's figures fit a phone's width.
+- Notified devices are listed by browser and system.
 
 ### Upgrading
 

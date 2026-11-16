@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 23:13+0100\n"
+"POT-Creation-Date: 2026-11-16 10:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9420,6 +9420,11 @@ msgstr ""
 
 #: movies/views.py
 msgid "That movie could not be found."
+msgstr ""
+
+#: notifications/devices.py
+#, python-format
+msgid "%(browser)s on %(system)s"
 msgstr ""
 
 #: notifications/forms.py

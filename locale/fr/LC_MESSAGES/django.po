@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 23:13+0100\n"
+"POT-Creation-Date: 2026-11-16 10:04+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10089,6 +10089,11 @@ msgstr "Votre visionnage n'a pas pu être enregistré, vérifiez le formulaire."
 #: movies/views.py
 msgid "That movie could not be found."
 msgstr "Ce film est introuvable."
+
+#: notifications/devices.py
+#, python-format
+msgid "%(browser)s on %(system)s"
+msgstr "%(browser)s sur %(system)s"
 
 #: notifications/forms.py
 msgid "That is not an address this server will write to."

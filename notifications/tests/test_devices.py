@@ -247,6 +247,36 @@ class PanelTests(TestCase):
         self.assertContains(response, "Firefox on Android")
         self.assertContains(response, reverse("forget_device"))
 
+    def test_a_device_is_named_by_its_browser_and_system(self):
+        named = {
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 "
+            "(KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1": "Safari on iPhone",
+            "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0": (
+                "Firefox on Linux"
+            ),
+            "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/142.0.0.0 Mobile Safari/537.36": "Chrome on Android",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0": "Edge on Windows",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+            "(KHTML, like Gecko) Version/26.1 Safari/605.1.15": "Safari on macOS",
+            "a client of its own": "a client of its own",
+        }
+        for agent, name in named.items():
+            with self.subTest(name):
+                PushDevice.objects.all().delete()
+                PushDevice.objects.create(
+                    user=self.alice,
+                    endpoint=ENDPOINT,
+                    p256dh="pub",
+                    auth="secret",
+                    described_as=agent,
+                )
+                response = self.panel()
+                self.assertContains(response, name)
+                if name != agent:
+                    self.assertNotContains(response, "Mozilla/5.0")
+
     def test_a_server_with_no_key_says_so_rather_than_offering_a_dead_button(self):
         with override_settings(WEBPUSH_ENABLED=False):
             response = self.panel()

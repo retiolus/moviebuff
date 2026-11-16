@@ -94,8 +94,7 @@ offered. The switches below are an ordinary form and work either way.
     {% for device in push_devices %}
     <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
         <div class="me-auto">
-            {# Somebody else's string only in the sense that a browser wrote it: shown, never parsed. #}
-            <div>{{ device.described_as|default:_("An unnamed browser")|truncatechars:70 }}</div>
+            <div>{{ device.name|default:_("An unnamed browser")|truncatechars:70 }}</div>
             <div class="text-secondary small">
                 {% if device.last_sent_at %}
                     {% blocktranslate with when=device.last_sent_at|date:"DATE_FORMAT" %}Last notified {{ when }}{% endblocktranslate %}
