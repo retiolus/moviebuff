@@ -105,6 +105,9 @@
 
 .activity-post { padding: 1rem; }
 
+/* The post opens from anywhere on it once card_open.js runs, and says so. */
+[data-scripted] .activity-post:has(a.moment-link) { cursor: pointer; }
+
 /* Why the post is here, above who wrote it. Quiet on purpose: it is a note
    about the card and not part of it, and it is set in the column the avatar
    below occupies so the two names never line up as one. */

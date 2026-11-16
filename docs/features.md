@@ -74,6 +74,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 
 - **Follow anyone on the Fediverse**, on any ActivityPub server, and be followed back.
 - Like, boost and reply to posts across servers.
+- **A click anywhere on a post opens it** with its whole conversation, as the date in its byline does; a feed shows its last replies under it, and a link to the rest.
 - **Approve your followers** if you wish: requests wait under a Requests tab; you can also remove a follower.
 - **Three feeds**: people you follow, everyone on this server, and every server this one hears from about films and series.
 - Visitors without an account can read the feeds of this server and of every server. Their visits make no request to TMDB, to a ratings source or to another server: what this server does not hold yet opens after signing in, and the pages showing only what is held say that logging in shows everything.

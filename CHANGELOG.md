@@ -24,6 +24,7 @@
 - The sign-up page is shorter, and usernames take up to 30 characters.
 - The English interface says “movie” throughout, never “film”.
 - Catch up offers only the episodes out since, each one to tick.
+- A click anywhere on a post opens it.
 
 ### Fixed
 
