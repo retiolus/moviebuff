@@ -42,12 +42,13 @@ from tv.models import (
     TvWatch,
     TvWatchlist,
 )
-from tv.selectors import in_watchlist, progress_state
+from tv.selectors import in_watchlist, progress_state, subject_history
 from tv.services import (
     CORRECTION_WINDOW,
     clear_progress,
     clear_watchlist,
     quick_watch,
+    recompute_progress,
     set_progress,
     set_watched,
     set_watchlist,
@@ -429,6 +430,203 @@ class TvEntryFederationTests(TestCase):
 
         viewing.refresh_from_db()
         self.assertNotIn("watched", self.object_of(viewing.activity)["tv"])
+
+    def finish_in_an_evening(self):
+        """Finish the season one episode at a time, the evening's note saying so."""
+        quick_watch(self.user, self.e1)
+        quick_watch(self.user, self.e2)
+        return self.activities().count()
+
+    def pieces(self, activity):
+        return [piece["type"] for piece in self.object_of(activity).get("relatedWith", [])]
+
+    def posted_as(self, subject_field, subject):
+        viewing = TvWatch.objects.get(user=self.user, **{subject_field: subject})
+        return viewing, self.object_of(viewing.activity)
+
+    def test_grading_a_season_already_finished_posts_a_rating(self):
+        before = self.finish_in_an_evening()
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=3.5)
+
+        self.assertEqual(self.activities().count(), before + 1)
+        viewing, note = self.posted_as("season", self.season)
+        self.assertTrue(note["content"].startswith("Rated <a"))
+        self.assertIn("3.5/5", note["content"].split("<br>")[0])
+        self.assertNotIn("#Watched", note["content"])
+        self.assertEqual(note["tv"]["post"], "rating")
+        # A catalogue keeps its mark finished whatever this server says on top.
+        self.assertEqual(self.pieces(viewing.activity), ["Status", "Rating"])
+        self.assertEqual(note["watchState"], "complete")
+        self.assertEqual(build_card(note)["afterwards"], "rating")
+        rows = subject_history(self.season, self.user)
+        self.assertEqual([r["state"] for r in rows if r["kind"] == "watch"], ["rating"])
+
+    def test_words_on_a_series_already_finished_post_a_review(self):
+        self.finish_in_an_evening()
+
+        set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2], review="Superb.")
+
+        viewing, note = self.posted_as("show", self.show)
+        self.assertTrue(note["content"].startswith("Reviewed <a"))
+        self.assertEqual(note["tv"]["post"], "review")
+        self.assertEqual(self.pieces(viewing.activity), ["Status", "Comment"])
+        self.assertEqual(build_card(note)["afterwards"], "review")
+
+    def test_a_rating_moved_to_another_day_stays_a_rating(self):
+        self.finish_in_an_evening()
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=3.5)
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+
+        viewing.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
+        viewing.save()
+
+        viewing.refresh_from_db()
+        self.assertEqual(viewing.activity.type, "Update")
+        self.assertEqual(self.object_of(viewing.activity)["tv"]["post"], "rating")
+
+    def test_a_grade_with_no_finish_told_before_it_is_the_finish(self):
+        # An import ticks the episodes without a word, a standing set by hand
+        # publishes nothing, and an evening kept to its author told nobody: the
+        # graded viewing is the first anyone hears, so it says it was finished.
+        for how in ("import", "by hand", "only me"):
+            with self.subTest(how=how):
+                TvWatch.all_viewings.filter(user=self.user).delete()
+                TvProgress.objects.filter(user=self.user).delete()
+                FediActivity.objects.all().delete()
+                if how == "import":
+                    TvWatch.objects.bulk_create(
+                        TvWatch(user=self.user, episode=e, watched_date=timezone.now())
+                        for e in (self.e1, self.e2)
+                    )
+                    set_watched(
+                        self.user,
+                        self.season,
+                        episodes_watched=[self.e1, self.e2],
+                        rating=4.0,
+                        fill_only=True,
+                    )
+                elif how == "by hand":
+                    set_progress(self.user, self.season, TvProgress.WATCHED)
+                    set_watched(self.user, self.season, rating=4.0)
+                else:
+                    self.finish_in_an_evening()
+                    self.activities().update(visibility="direct")
+                    set_watched(
+                        self.user, self.season, episodes_watched=[self.e1, self.e2], rating=4.0
+                    )
+
+                viewing, note = self.posted_as("season", self.season)
+                self.assertNotIn("post", note["tv"])
+                self.assertTrue(note["content"].startswith("Watched"))
+
+    def test_one_tap_after_an_episode_alone_still_tells_the_season_finished(self):
+        # The evening of one episode says "complete" about that episode, never
+        # about its season: the tap that finishes the season has to speak.
+        quick_watch(self.user, self.e1)
+
+        quick_watch(self.user, self.season)
+
+        viewing, note = self.posted_as("season", self.season)
+        self.assertEqual(note["watchState"], "complete")
+        self.assertNotIn("post", note["tv"])
+
+    def test_a_series_with_a_season_never_told_finished_is_finished_by_its_grade(self):
+        self.finish_in_an_evening()
+        second = TvSeason.objects.create(show=self.show, season_number=2)
+        e3 = TvEpisode.objects.create(season=second, episode_number=1)
+        TvWatch.objects.bulk_create(
+            [TvWatch(user=self.user, episode=e3, watched_date=timezone.now())]
+        )
+        recompute_progress(self.user, e3)
+
+        set_watched(self.user, self.show, rating=4.0)
+
+        viewing, note = self.posted_as("show", self.show)
+        self.assertNotIn("post", note["tv"])
+
+    def test_widening_a_rating_to_readers_never_told_the_finish_makes_it_the_finish(self):
+        self.finish_in_an_evening()
+        self.activities().update(visibility="followers")
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=[self.e1, self.e2],
+            rating=3.5,
+            visibility="followers",
+        )
+        viewing, note = self.posted_as("season", self.season)
+        self.assertEqual(note["tv"]["post"], "rating")
+
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=[self.e1, self.e2],
+            rating=3.5,
+            visibility="public",
+        )
+
+        viewing, note = self.posted_as("season", self.season)
+        self.assertNotIn("post", note["tv"])
+
+    def test_grading_with_no_picker_after_finishing_posts_a_rating(self):
+        self.finish_in_an_evening()
+
+        viewing = TvWatch.objects.create(
+            user=self.user, season=self.season, watched_date=timezone.now(), rating=4.0
+        )
+
+        viewing.refresh_from_db()
+        self.assertEqual(self.object_of(viewing.activity)["tv"]["post"], "rating")
+
+    def test_emptying_a_rating_takes_its_post_down_for_good(self):
+        before = self.finish_in_an_evening()
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=3.5)
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+        rating = viewing.activity
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=None)
+
+        rating.refresh_from_db()
+        viewing.refresh_from_db()
+        self.assertEqual(rating.type, "Delete")
+        self.assertIsNone(viewing.activity)
+        # Moving the bare viewing that is left says nothing: the evening already
+        # told the season was finished.
+        viewing.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
+        viewing.save()
+        self.assertEqual(self.activities().exclude(type="Delete").count(), before)
+
+    def test_unticking_while_grading_is_no_rating(self):
+        self.finish_in_an_evening()
+
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=[self.e1],
+            episodes_unwatched=[self.e2],
+            rating=3.0,
+        )
+
+        viewing, note = self.posted_as("season", self.season)
+        self.assertEqual(note["watchState"], "progress")
+        self.assertNotIn("post", note["tv"])
+
+    def test_finishing_a_season_with_a_grade_is_still_a_finish(self):
+        for earlier in ("nothing", "a viewing of the whole season"):
+            with self.subTest(earlier=earlier):
+                TvWatch.all_viewings.filter(user=self.user).delete()
+                TvProgress.objects.filter(user=self.user).delete()
+                FediActivity.objects.all().delete()
+                if earlier != "nothing":
+                    quick_watch(self.user, self.season)
+
+                set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=4.0)
+
+                viewing, note = self.posted_as("season", self.season)
+                self.assertNotIn("post", note["tv"])
+                self.assertEqual(self.pieces(viewing.activity), ["Status", "Rating"])
+                self.assertTrue(note["content"].startswith("Watched"))
 
     def test_ticking_more_of_a_season_rewrites_the_episodes_its_note_names(self):
         TvEpisode.objects.create(season=self.season, episode_number=3)

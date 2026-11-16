@@ -114,6 +114,12 @@ object:
   (omitted beyond that). A season or series logged with only some of its episodes ticked carries
   them too; one seen whole does not. Never present on an episode's own note.
 - `stands` appears on an episode's note only: the `Status` word of its season or series.
+- `post` appears on a season's or series' note only, as `rating` or `review`: a grade or words
+  given to it after its finish was already told (an earlier note said `complete` to the same
+  readers). Everything else is unchanged — `watchState` and `Status` stay `complete`, `Rating`
+  and `Comment` as usual — so a reader that ignores `post` files it as before. `content` opens on
+  `Rated <title> 3.5/5` or `Reviewed <title>`, without `#Watched`. A reader that knows `post`
+  shows the note as a rating or a review rather than as a second finish.
 - A review marked as a spoiler adds `summary: "Spoiler: <Show> S01E09"` and `sensitive: true`, named
   by number, never by the episode's title.
 - A sitting that grows during an evening is one note, rewritten with `Update`.

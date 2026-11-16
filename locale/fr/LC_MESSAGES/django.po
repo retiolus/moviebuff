@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 10:16+0100\n"
+"POT-Creation-Date: 2026-11-16 11:08+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9452,6 +9452,11 @@ msgstr "a regardé un épisode"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
+msgid "reviewed a season"
+msgstr "a critiqué une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
 msgid "rated a season"
 msgstr "a noté une saison"
 
@@ -9482,6 +9487,11 @@ msgstr "a ajouté une saison"
 msgctxt "what somebody did"
 msgid "gave up on a season"
 msgstr "a abandonné une saison"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "reviewed a series"
+msgstr "a critiqué une série"
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
@@ -9566,6 +9576,16 @@ msgstr "Spoiler — vous n'avez pas commencé cette série"
 msgctxt "activity badge"
 msgid "Dropped"
 msgstr "Abandonné"
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Rating"
+msgstr "Note"
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Review"
+msgstr "Critique"
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html

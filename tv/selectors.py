@@ -12,7 +12,7 @@ from django.utils import timezone
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
-from fedi.services.tv import episode_code
+from fedi.services.tv import episode_code, rated_or_reviewed
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, last_moment_of, recency
@@ -304,7 +304,7 @@ def subject_history(subject, user):
     folded_into, run_ticks, swept_ticks = _folded_ticks(subject, user, in_scope)
 
     for entry in TvWatch.all_viewings.filter(_under(subject), user=user).select_related(
-        "show", "season", "season__show", "episode", "episode__season"
+        "show", "season", "season__show", "episode", "episode__season", "activity"
     ):
         if entry.pk in folded_into:
             continue
@@ -316,7 +316,7 @@ def subject_history(subject, user):
                 entry.watched_date,
                 page=subject,
                 precision=entry.watched_precision,
-                state=TvProgress.WATCHED,
+                state=_viewing_badge(entry),
                 rating=entry.rating,
                 review=entry.review,
                 children=_tick_rows(swept_ticks.get(entry.pk, [])),
@@ -389,6 +389,21 @@ def subject_history(subject, user):
     # the order is the same on every page load rather than whatever the merge did.
     rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]))
     return rows
+
+
+def published_as(viewing) -> str:
+    """Whether a viewing's post went out as a rating or a review, read off that post.
+
+    ``"rating"`` or ``"review"`` for a grade or words given to something already
+    finished, ``""`` for a viewing — and for one with no post standing.
+    """
+    said = viewing.activity.payload.get("object") if viewing.activity else None
+    return rated_or_reviewed(said) if isinstance(said, dict) else ""
+
+
+def _viewing_badge(entry) -> str:
+    """The badge a viewing's row wears: the one its post wears in a feed."""
+    return published_as(entry) or TvProgress.WATCHED
 
 
 def _speaks(tick) -> bool:

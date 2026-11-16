@@ -46,6 +46,8 @@ from fedi.services.notes import (
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.services.tv import (
+    RATING_POST,
+    REVIEW_POST,
     SHELF_STATE_TO_WIRE,
     SPELLED_OUT_SPANS,
     WATCH_STATE_FIELD,
@@ -67,9 +69,10 @@ from moviebuff.viewing_dates import Precision, on_the_wire
 from moviebuff.visibility import sayable_in
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
-from .selectors import session_episodes
+from .selectors import published_as, session_episodes
 from .services import (
     episodes_covered,
+    finish_already_said,
     recompute_progress,
     recount_around_what_was_typed,
     released_episodes_under,
@@ -128,13 +131,25 @@ def _publish_watch(profile) -> bool:
 
 
 def _upsert_tv_note(
-    user, row, *, wire_state, verb, watched_date, publish, watched=(), watched_precision=None
+    user,
+    row,
+    *,
+    wire_state,
+    verb,
+    watched_date,
+    publish,
+    watched=(),
+    watched_precision=None,
+    post="",
 ):
     """Create or update the note that carries ``row``, and fan it out.
 
     ``watched_precision`` is set for a viewing and left out for a standing, which
-    is a shelf rather than something seen on a day.
+    is a shelf rather than something seen on a day. ``post`` names a grade or
+    words given to something already finished — see :func:`_said_afterwards`.
     """
+    afterwards = bool(post)
+    seen_that_day = watched_precision is not None and not afterwards
     actor = getattr(user, "fediactor", None)
     if not actor:
         return None
@@ -164,8 +179,10 @@ def _upsert_tv_note(
         # read back from the database — a season redated by its last episode is
         # assigned a Max() straight off it — and .date() on that is the day before
         # for anything watched after midnight.
-        when=on_the_wire(watched_date, watched_precision or Precision.DAY),
-        watched=watched_precision is not None,
+        # Not on a grading: the day would read as the day of the grade.
+        when="" if afterwards else on_the_wire(watched_date, watched_precision or Precision.DAY),
+        watched=seen_that_day,
+        graded_in_sentence=afterwards and not review,
     )
     note = {
         "id": note_id,
@@ -179,7 +196,7 @@ def _upsert_tv_note(
         # episodes a sitting covered, and the standing the entry records — none of
         # the three left to the prose.
         "tv": tv_identity(
-            subject, level, watched, _stands_on(user, subject, level, row.visibility)
+            subject, level, watched, _stands_on(user, subject, level, row.visibility), post
         ),
         # The work a catalogue files the entry under, and the words the sentence
         # ends on: a hashtag is what a note declares, not what its text happens
@@ -187,7 +204,7 @@ def _upsert_tv_note(
         "tag": [
             # Named for what the note is about, which is what a reader is shown.
             {**tv_tag(*_filed_under(subject, level)), "name": tv_subject_label(subject, level)},
-            *hashtag_tags(hashtags_for("TV", watched=watched_precision is not None, rating=rating)),
+            *hashtag_tags(hashtags_for("TV", watched=seen_that_day, rating=rating)),
         ],
         WATCH_STATE_FIELD: wire_state,
     }
@@ -447,6 +464,23 @@ def _watch_logged(sender, instance, created, **kwargs):
     spans = _episodes_named(instance)
     if not created and prev == said and spans == _spans_said(instance):
         return
+    if published_as(instance) and instance.rating is None and not instance.review:
+        # A rating or a review emptied of its grade and its words says nothing,
+        # and rewritten it would announce the season finished a second time.
+        withdraw_note(instance.user, instance.activity, instance.ap_object_id)
+        forget_note(instance)
+        return
+    if (
+        not instance.episode_id
+        and instance.activity is None
+        and instance.rating is None
+        and not instance.review
+        and _finish_told_before(instance)
+    ):
+        # Nothing graded and nothing written about a season whose finish was
+        # told already: there is nothing new to say, and saying it would post
+        # that finish a second time.
+        return
     # A bare tick inside a run says nothing on its own: the run's note speaks for
     # every episode in it, which is the whole reason a run exists. Grading or
     # reviewing one, or giving it an audience of its own, takes it out of the
@@ -473,7 +507,15 @@ def _watch_logged(sender, instance, created, **kwargs):
             recompute_progress(instance.user, instance.episode)
     profile = getattr(instance.user, "userprofile", None)
     published = _publish_watch(profile)
-    verb = _session_verb(instance.level, spans, episodes_in(spans), False) if spans else "Watched"
+    post = ""
+    if _said_afterwards(instance, moved=prev[4] not in (None, instance.visibility)):
+        post = REVIEW_POST if instance.review else RATING_POST
+    if post:
+        verb = "Reviewed" if post == REVIEW_POST else "Rated"
+    elif spans:
+        verb = _session_verb(instance.level, spans, episodes_in(spans), False)
+    else:
+        verb = "Watched"
     note = _upsert_tv_note(
         instance.user,
         instance,
@@ -483,6 +525,7 @@ def _watch_logged(sender, instance, created, **kwargs):
         watched_precision=instance.watched_precision,
         publish=published,
         watched=spans,
+        post=post,
     )
     _unsay_watching_said_just_now(instance, note, published=published)
     if instance.episode_id and prev[4] not in (None, instance.visibility):
@@ -580,6 +623,39 @@ def restate_watch_session(session) -> bool:
         watched=spans,
     )
     return True
+
+
+def _said_afterwards(viewing, *, moved=False) -> bool:
+    """Whether a viewing of a season or a series grades or reviews it after the fact.
+
+    A season finished one episode at a time already said "Finished" in the
+    evening that ended it; a grade or words given to it afterwards are a rating
+    or a review of it, and saying "finished" again posted the same season twice.
+    Decided once, when its note is first written — by whether the standing was
+    already "watched" before this viewing (``viewing.finished_before``) — and
+    read back off that note at every later rewrite, so that correcting a date
+    does not turn a review into a second finish, or a finish into a review.
+    Nothing graded and nothing written is no rating and no review, and a season
+    no longer seen whole is not finished: either way the viewing speaks as one.
+    """
+    if viewing.episode_id or (viewing.rating is None and not viewing.review):
+        return False
+    if _watch_wire_state(viewing) != WIRE_COMPLETE:
+        return False
+    # A note moving to another audience is written anew for it, and what was told
+    # to the old one is not what the new one has read.
+    said = viewing.activity.payload.get("object") if viewing.activity else None
+    if isinstance(said, dict) and not moved:
+        return bool(published_as(viewing))
+    return _finish_told_before(viewing)
+
+
+def _finish_told_before(viewing) -> bool:
+    """Whether the finish of a viewing's subject had been told before this viewing was written."""
+    if hasattr(viewing, "finished_before"):
+        return viewing.finished_before
+    # Logged with no picker: nothing was ticked, so now is as it was before.
+    return finish_already_said(viewing.user, viewing.subject, viewing.visibility)
 
 
 def _episodes_named(viewing) -> list[dict]:

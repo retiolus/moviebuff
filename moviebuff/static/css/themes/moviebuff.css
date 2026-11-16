@@ -93,6 +93,19 @@
     --mb-state-untracked-tint: transparent;
     --mb-state-untracked-edge: var(--mb-border);
     --mb-state-untracked-ink: var(--mb-ink-muted);
+
+    /* A post that grades or reviews something already finished: a deeper gold
+       than the amber of a run under way, and a slate blue apart from the indigo
+       of the list. */
+    --mb-state-rating: #a8740a;
+    --mb-state-rating-tint: #fbf4e4;
+    --mb-state-rating-edge: #ecd7a6;
+    --mb-state-rating-ink: #6b4a06;
+
+    --mb-state-review: #3c78b4;
+    --mb-state-review-tint: #eaf2fa;
+    --mb-state-review-edge: #bcd4ec;
+    --mb-state-review-ink: #1f4a73;
 }
 
 /* The same theme at night. Only what differs is restated: the shelves, the
@@ -139,4 +152,14 @@
     --mb-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
     --mb-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
     --mb-shadow-lg: 0 14px 36px rgb(0 0 0 / 0.55);
+
+    --mb-state-rating: #e0a83a;
+    --mb-state-rating-tint: #2a2316;
+    --mb-state-rating-edge: #56461f;
+    --mb-state-rating-ink: #f2cf82;
+
+    --mb-state-review: #7aaee0;
+    --mb-state-review-tint: #16222f;
+    --mb-state-review-edge: #2b4560;
+    --mb-state-review-ink: #c2dcf4;
 }

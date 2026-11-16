@@ -76,6 +76,15 @@ WATCHED_EPISODES_FIELD = "watched"
 # puts its badge beside. See :func:`stands_of`.
 STANDS_FIELD = "stands"
 
+# What a note about a season or a series is, when it is not a viewing: a grade
+# (``rating``) or words (``review``) given to something its author had already
+# finished and said so. The ``Status`` piece still says "complete" for any
+# catalogue that keeps a mark; this is what tells a MovieBuff reader the post is
+# not a second finish. See :func:`rated_or_reviewed`.
+POST_FIELD = "post"
+RATING_POST = "rating"
+REVIEW_POST = "review"
+
 # Past this many separate stretches, what is being described is not a sitting.
 # The field is then left off rather than cut short: a card reading half a run
 # would state that half as the whole of it.
@@ -118,7 +127,7 @@ def show_of(subject, level):
     return subject.season.show
 
 
-def tv_identity(subject, level, watched=(), stands="") -> dict:
+def tv_identity(subject, level, watched=(), stands="", post="") -> dict:
     """Return the ``tv`` extension: the show's TMDB id and the numbers under it.
 
     A season or an episode has no identifier of its own that a peer would share;
@@ -156,7 +165,22 @@ def tv_identity(subject, level, watched=(), stands="") -> dict:
     # to disagree.
     if stands and level == "episode":
         identity[STANDS_FIELD] = stands
+    if post in (RATING_POST, REVIEW_POST) and level != "episode":
+        identity[POST_FIELD] = post
     return identity
+
+
+def rated_or_reviewed(obj: dict) -> str:
+    """Return :data:`RATING_POST` or :data:`REVIEW_POST` for a note that is one, else ``""``.
+
+    Remote data: only the two words this server writes are read, and only on a
+    season or a series.
+    """
+    identity = obj.get("tv")
+    if not isinstance(identity, dict) or identity.get("type") not in ("season", "show"):
+        return ""
+    said = identity.get(POST_FIELD)
+    return said if said in (RATING_POST, REVIEW_POST) else ""
 
 
 def episode_spans(episodes) -> list[dict]:

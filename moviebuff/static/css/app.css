@@ -78,6 +78,22 @@
     --state-ink: var(--mb-state-untracked-ink);
 }
 
+/* Not shelves either: a post that only grades or reviews something already
+   finished. Gold beside the stars it shows, slate blue for written words. */
+.state-rating {
+    --state-icon: var(--mb-state-rating);
+    --state-tint: var(--mb-state-rating-tint);
+    --state-edge: var(--mb-state-rating-edge);
+    --state-ink: var(--mb-state-rating-ink);
+}
+
+.state-review {
+    --state-icon: var(--mb-state-review);
+    --state-tint: var(--mb-state-review-tint);
+    --state-edge: var(--mb-state-review-edge);
+    --state-ink: var(--mb-state-review-ink);
+}
+
 /* The same colours where there is no room for a badge — a tab label, a line in a
    panel — so an icon on its own still says which state it names. */
 .state-ink-watched { color: var(--mb-state-watched); }

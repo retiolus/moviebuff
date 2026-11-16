@@ -12,7 +12,7 @@ reachable rather than one of them being a caption.
 
 from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
-from django.utils import translation
+from django.utils import timezone, translation
 
 from fedi.cards import NOTE, build_card, note_action
 from fedi.services.movies import WATCHED, WATCHING
@@ -174,6 +174,36 @@ class EpisodeCardTests(TestCase):
             with self.subTest(level=level, rating=rating, published=published):
                 said = self.said(self.finished(level, published=published, rating=rating))
                 self.assertIn(verb, said)
+
+    def test_a_rating_or_a_review_says_so_rather_than_finished(self):
+        # Graded and reviewed minutes after the evening that finished it: the
+        # note says so, not the clock.
+        that_evening = "2026-10-03T22:10:00+02:00"
+        for level, post, verb, badge in (
+            ("season", "rating", "rated a season", "state-rating"),
+            ("show", "review", "reviewed a series", "state-review"),
+            ("season", "review", "reviewed a season", "state-review"),
+            ("season", None, "finished a season", "state-watched"),
+            ("season", "something else", "finished a season", "state-watched"),
+        ):
+            with self.subTest(level=level, post=post):
+                obj = self.finished(level, published=that_evening)
+                if post:
+                    obj["tv"]["post"] = post
+                self.assertIn(verb, self.said(obj))
+                self.assertIn(badge, self.badge(obj))
+
+    def badge(self, obj):
+        with translation.override("en"):
+            return render_to_string(
+                "moviebuff/partials/activity_byline.html",
+                {
+                    "card": build_card(obj),
+                    "author": {"url": "/", "name": "alice", "handle": "@alice"},
+                    "visibility": "public",
+                    "created": timezone.now(),
+                },
+            )
 
     @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_sitting_elsewhere_is_read_on_its_own_clock(self):

@@ -44,6 +44,7 @@
 - A mention, even a private one, opens on MovieBuff instead of its author's server.
 - A season or series marked watched in part says which episodes were watched.
 - A Watching posted just before a viewing of the same season gives way to it.
+- Grading or reviewing a finished season or series posts a rating or review, not a second finish.
 
 ### Upgrading
 

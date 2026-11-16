@@ -80,7 +80,15 @@ def build_activity_content(watched) -> str:
 
 
 def build_tv_activity_content(
-    *, label: str, url: str, verb: str, rating=None, review: str = "", when: str = "", watched=False
+    *,
+    label: str,
+    url: str,
+    verb: str,
+    rating=None,
+    review: str = "",
+    when: str = "",
+    watched=False,
+    graded_in_sentence=False,
 ) -> str:
     """Return sanitized HTML content for a TV entry — a shelf change or a viewing.
 
@@ -91,15 +99,21 @@ def build_tv_activity_content(
     ``Want to watch``…); ``url`` is the absolute address of the subject's page;
     ``when`` is the date as :func:`~moviebuff.viewing_dates.on_the_wire` spells it,
     and ``watched`` says the entry is a viewing rather than a standing.
+    ``graded_in_sentence`` puts the grade in the opening sentence, for a note
+    whose verb is the grading itself: "Rated … 3.5/5" said once, not twice.
     """
     label_html = escape(label)
-    parts = [f'{verb} <a href="{url}">{label_html}</a>{f" {when}" if when else ""}.']
-
+    graded = ""
     if rating is not None:
         stars = "⭐️" * int(floor(rating))
         if rating - floor(rating) >= 0.5:
             stars += "½"
-        parts.append(f"Rated {rating}/5 {stars}")
+        graded = f"{rating}/5 {stars}"
+    said_after = f" {graded}" if graded and graded_in_sentence else f" {when}" if when else ""
+    parts = [f'{verb} <a href="{url}">{label_html}</a>{said_after}.']
+
+    if graded and not graded_in_sentence:
+        parts.append(f"Rated {graded}")
 
     if review:
         parts.append(f"<p>{escape(review).replace(chr(10), '<br>')}</p>")

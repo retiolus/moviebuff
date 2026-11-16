@@ -22,6 +22,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **An evening is one post** that says which episodes you watched, such as "S01E10–E11"; so does a season or a series logged with only some of its episodes ticked.
 - A "Watching" set less than an hour before you log what you saw of that season or series is taken down, and the viewing's post stands in its place — unless that post reaches fewer readers or is not sent to your followers.
 - A season you finish is dated to the day you watched its last episode, and so is a grade given to it afterwards; the post then says you rated it.
+- A grade or a review given to a season or series you had already finished posts as a rating or a review, with its own badge, in feeds and in the title's history.
 - **No spoilers**: comments on episodes past the one you reached stay folded until you open them; a switch in Settings turns this off.
 
 ## Search

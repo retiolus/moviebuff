@@ -53,7 +53,7 @@ belongs, against the verb it qualifies.
         {% if card.state or card.kind == 'list' %}
         <span class="activity-what">
             {% include 'moviebuff/partials/activity_verb.html' with card=card %}
-            {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            {% include 'moviebuff/partials/state_badge.html' with state=card.afterwards|default:card.state %}
         </span>
         {% endif %}
         <p class="activity-byline-sub">

@@ -26,6 +26,7 @@ from connections import browse
 from connectors.tmdb_connector import TMDbConnector
 from fedi.audience import Visibility, narrower, widest
 from fedi.services.notes import withdraw_note
+from fedi.services.pieces import WIRE_COMPLETE
 from moviebuff.catalogue_language import spoken, translations_from
 from moviebuff.catalogues import SOURCE_PEER, SOURCE_TMDB, outranks
 from moviebuff.countries import served_countries
@@ -52,7 +53,7 @@ from moviebuff.shelf_rows import (
 )
 from moviebuff.viewing_dates import NEWEST_FIRST, Precision
 from moviebuff.viewings import SOURCE_MANUAL
-from moviebuff.visibility import default_for
+from moviebuff.visibility import default_for, sayable_in
 from moviebuff.where_to_watch import where_to_watch
 from movies.releases import tmdb_providers
 
@@ -69,7 +70,7 @@ from .models import (
     container_field,
     subject_field,
 )
-from .selectors import logged_watch, progress_includes_specials
+from .selectors import logged_watch, progress_includes_specials, progress_state
 
 # A show already read from TMDB within this window is served from the database
 # rather than fetched again, the way the movie page treats its own freshness.
@@ -1398,6 +1399,8 @@ def set_watched(
     # episodes ticked under an "only me" season are not public ticks.
     held = _subject_watch(user, subject)
     chosen = visibility or (held.visibility if held is not None else default_for(user))
+    # Before anything is ticked: what this gesture finishes, it did not grade afterwards.
+    finished_before = not fill_only and finish_already_said(user, subject, chosen)
     _tick_episodes(
         user, episodes_watched, watched_date, visibility=chosen, precision=watched_precision
     )
@@ -1434,6 +1437,7 @@ def set_watched(
         fill_only=fill_only,
         visibility=visibility,
         sweeping=episodes_watched,
+        finished_before=finished_before,
     )
     _record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
@@ -1542,6 +1546,52 @@ def episodes_covered(viewing: TvWatch) -> list[tuple[int, int]]:
         .order_by("episode__season__season_number", "episode__episode_number")
         .values_list("episode__season__season_number", "episode__episode_number")
         .distinct()
+    )
+
+
+def finish_already_said(user, subject, visibility) -> bool:
+    """Whether the member finished ``subject`` and told so to whoever ``visibility`` reaches.
+
+    What makes a grade or words given now a rating or a review of it rather than
+    the post that finishes it. Watched is not enough: a standing set by hand, or
+    counted from an import's ticks, published nothing. Told means a note still
+    standing, readable by everyone the new one reaches, that said this very
+    subject finished — a season by its own evening or episode notes, a series by
+    an evening over it or by every one of its seasons.
+    """
+    if isinstance(subject, TvEpisode) or progress_state(user, subject) != TvProgress.WATCHED:
+        return False
+    told = {
+        "user": user,
+        "activity__deleted_at__isnull": True,
+        "activity__visibility__in": sayable_in(visibility),
+    }
+    if isinstance(subject, TvSeason):
+        return _season_finish_told(subject, told)
+    if TvWatchSession.objects.filter(
+        **told, show=subject, activity__payload__object__watchState=WIRE_COMPLETE
+    ).exists():
+        return True
+    seasons = _seasons_counted(user, subject).filter(episodes__isnull=False).distinct()
+    return seasons.exists() and all(_season_finish_told(season, told) for season in seasons)
+
+
+def _season_finish_told(season, told) -> bool:
+    """Whether a note matching ``told`` said ``season`` was finished.
+
+    An evening over the season says it in its own ``watchState``; an episode,
+    alone or as an evening of one, says where its season stood in ``stands``; a
+    viewing of the season says it in its own ``watchState``. An evening of one
+    episode is always "complete" about that episode, so its ``watchState`` says
+    nothing about the season.
+    """
+    complete = {"activity__payload__object__watchState": WIRE_COMPLETE}
+    stood = {"activity__payload__object__tv__stands": WIRE_COMPLETE}
+    return (
+        TvWatchSession.objects.filter(**told, season=season, **complete).exists()
+        or TvWatch.objects.filter(**told, season=season, **complete).exists()
+        or TvWatch.objects.filter(**told, episode__season=season, **stood).exists()
+        or TvWatchSession.objects.filter(**told, episode__season=season, **stood).exists()
     )
 
 
@@ -1837,18 +1887,22 @@ def _upsert_subject_watch(
     fill_only=False,
     visibility=None,
     sweeping=(),
+    finished_before=False,
 ):
     """Create or update the one viewing that federates on a subject's behalf.
 
     ``visibility`` is what the member chose, if they chose; a new viewing that
     names none takes their default, and an existing one keeps its own.
-    ``sweeping`` are the episodes ticked in its picker, which its note names.
+    ``sweeping`` are the episodes ticked in its picker, which its note names;
+    ``finished_before`` is whether the subject was already watched, which makes
+    a grade or words given now a rating or a review of it.
     """
     field = subject_field(subject)
     entry = _subject_watch(user, subject)
     if entry is None:
         entry = TvWatch(user=user, visibility=default_for(user), **{field: subject})
     entry.sweeping = sweeping
+    entry.finished_before = finished_before
     if fill_only and entry.pk:
         # Only the gaps. A viewing the member already has keeps its date, and
         # keeps whatever they graded or wrote about it. A review that fills one

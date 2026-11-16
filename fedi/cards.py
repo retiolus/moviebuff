@@ -56,6 +56,7 @@ from .services.tv import (
     is_tv_note,
     level_of,
     note_subject,
+    rated_or_reviewed,
     show_of,
     stands_of,
     tv_reference,
@@ -745,6 +746,9 @@ def _tv_card(
         # rating a season they finished last month, which "finished a season"
         # would announce as tonight's news.
         "rated_later": _rated_later(obj, rating, watched_date, published),
+        # A grade or words given to something the author had already finished:
+        # a rating or a review of it, not another finish.
+        "afterwards": rated_or_reviewed(obj),
         "headline": headline,
         "title": title,
         "year": year,

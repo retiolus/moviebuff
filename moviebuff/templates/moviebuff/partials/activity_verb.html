@@ -44,7 +44,8 @@ talking, and the card lets them talk rather than inventing a verb for them.
     {% elif card.details.episode_number and card.details.episode_code %}{% blocktranslate with episodes=card.details.episode_code context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
     {% else %}{% translate "watched an episode" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'season' %}
-    {% if card.state == 'watched' and card.rated_later %}{% translate "rated a season" context "what somebody did" as said %}
+    {% if card.afterwards == 'review' %}{% translate "reviewed a season" context "what somebody did" as said %}
+    {% elif card.afterwards == 'rating' or card.state == 'watched' and card.rated_later %}{% translate "rated a season" context "what somebody did" as said %}
     {% elif card.state == 'watched' %}{% translate "finished a season" context "what somebody did" as said %}
     {% elif card.state == 'watching' %}
         {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
@@ -53,7 +54,8 @@ talking, and the card lets them talk rather than inventing a verb for them.
     {% elif card.state == 'watchlist' %}{% translate "added a season" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a season" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'show' %}
-    {% if card.state == 'watched' and card.rated_later %}{% translate "rated a series" context "what somebody did" as said %}
+    {% if card.afterwards == 'review' %}{% translate "reviewed a series" context "what somebody did" as said %}
+    {% elif card.afterwards == 'rating' or card.state == 'watched' and card.rated_later %}{% translate "rated a series" context "what somebody did" as said %}
     {% elif card.state == 'watched' %}{% translate "finished a series" context "what somebody did" as said %}
     {% elif card.state == 'watching' %}
         {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}

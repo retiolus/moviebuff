@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 10:16+0100\n"
+"POT-Creation-Date: 2026-11-16 11:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8810,6 +8810,11 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
+msgid "reviewed a season"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
 msgid "rated a season"
 msgstr ""
 
@@ -8839,6 +8844,11 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
 msgctxt "what somebody did"
 msgid "gave up on a season"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+msgctxt "what somebody did"
+msgid "reviewed a series"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_verb.html
@@ -8923,6 +8933,16 @@ msgstr ""
 #: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Dropped"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Rating"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/partials/state_badge.html
+msgctxt "activity badge"
+msgid "Review"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/state_badge.html
