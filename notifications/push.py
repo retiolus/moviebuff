@@ -22,7 +22,8 @@ from django.utils.translation import ngettext
 
 from connectors import webpush
 from fedi.models import FediReply
-from fedi.utils import absolute_url
+from fedi.selectors import post_pages
+from fedi.utils import absolute_url, address_in
 from users.models import NotificationSound
 
 from .models import Notification
@@ -135,6 +136,10 @@ def where_it_leads(row: Notification) -> str:
         # Where it can be answered; the requester's profile has no say in it.
         return absolute_url(reverse("follow_requests", args=[row.recipient.username]))
     where = row.subject_url or reverse("notifications")
+    if row.kind == Notification.MENTION and row.object_id:
+        # Opened here when held here, as the page's line is: see previews_for.
+        address = address_in(row.object_id)
+        where = (post_pages([address]).get(address) if address else "") or where
     # A post's or an account's address is kept whole; only a path is this server's.
     return where if urlparse(where).scheme else absolute_url(where)
 

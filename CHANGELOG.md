@@ -40,6 +40,7 @@
 - Your own review marked as a spoiler shows the mark others see.
 - Notifications say when a like, share or answer was on your reply, and show it.
 - A post whose reply shows just above it in a feed still links to that reply.
+- A mention, even a private one, opens on MovieBuff instead of its author's server.
 
 ### Upgrading
 

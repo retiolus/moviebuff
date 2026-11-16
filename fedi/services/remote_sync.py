@@ -50,6 +50,7 @@ from fedi.services.tv import (
 )
 from fedi.utils import (
     actor_spellings,
+    address_in,
     fetch_actor,
     holds_unstorable_text,
     is_catalogue_actor,
@@ -154,6 +155,23 @@ def _note_of(activity) -> tuple[str, dict] | None:
     return ap_id, activity
 
 
+def _theirs_to_store(actor_id: str, host: str, ap_id: str, payload: dict) -> bool:
+    """Whether a peer's activity may be kept under their name at all."""
+    if is_suspended(actor_id):
+        log_evt("remote.record.refused", remote_actor=actor_id, reason="suspended")
+        return False
+    # An outbox is not a licence to publish under someone else's name.
+    if not host or not peer_link(ap_id) or urlparse(ap_id).hostname != host:
+        return False
+    if holds_unstorable_text(payload):
+        log_evt("remote.record.refused", remote_actor=actor_id, ap_id=ap_id, reason="unstorable")
+        return False
+    if not written_by(actor_id, payload.get("object")):
+        log_evt("remote.record.not_theirs", remote_actor=actor_id, ap_id=ap_id)
+        return False
+    return True
+
+
 def _store(
     remote_actor: FediRemoteActor,
     ap_id: str,
@@ -172,19 +190,7 @@ def _store(
     filing nobody is left to wait on, and a note already waited on is not read, or
     a document failing for good would stop every note after it on each pass.
     """
-    if is_suspended(remote_actor.id):
-        log_evt("remote.record.refused", remote_actor=remote_actor.id, reason="suspended")
-        return False
-    # An outbox is not a licence to publish under someone else's name.
-    if not peer_link(ap_id) or urlparse(ap_id).hostname != remote_actor.host:
-        return False
-    if holds_unstorable_text(payload):
-        log_evt(
-            "remote.record.refused", remote_actor=remote_actor.id, ap_id=ap_id, reason="unstorable"
-        )
-        return False
-    if not written_by(remote_actor.id, payload.get("object")):
-        log_evt("remote.record.not_theirs", remote_actor=remote_actor.id, ap_id=ap_id)
+    if not _theirs_to_store(remote_actor.id, remote_actor.host, ap_id, payload):
         return False
     if not _for_us(remote_actor, payload.get("object")):
         return False
@@ -757,6 +763,66 @@ def record_remote_activity(remote_actor_id: str, activity: dict, *, chase_answer
     if stored:
         log_evt("remote.record.stored", remote_actor=remote_actor_id, ap_id=ap_id)
     return FediRemoteActivity.objects.filter(ap_id=ap_id).first()
+
+
+def keep_mention(
+    remote_actor_id: str, activity: dict, document: dict, *, addressed_to: str = ""
+) -> FediRemoteActivity | None:
+    """Keep a note speaking to a member, from an account nobody here follows.
+
+    A row and nothing more. Not filed under a title, hung in a thread, kept as a
+    list or followed up its conversation: each of those would put a stranger's
+    words on a page others read, or reach out, on nobody's word but theirs. Its
+    page here reads it under the rule every peer's post is read by, which is
+    what the member it was written to needs. See :mod:`fedi.services.mentions`.
+
+    ``addressed_to`` is the member it has to name in its addressing, spelled as
+    that rule spells them: a note naming them otherwise is one their page would
+    refuse them. The account is known by the ``document`` that signed the
+    delivery, and only once the note is kept.
+    """
+    parsed = _note_of(activity)
+    if parsed is None:
+        return None
+    ap_id, payload = parsed
+    if addressed_to and addressed_to not in addressed(payload):
+        return None
+    try:
+        host = urlparse(remote_actor_id).hostname or ""
+    except ValueError:
+        return None
+    if not _theirs_to_store(remote_actor_id, host, ap_id, payload):
+        return None
+    remote_actor = remember_actor(remote_actor_id, document)
+    if remote_actor is None:
+        return None
+    kept, _ = FediRemoteActivity.objects.update_or_create(
+        ap_id=ap_id,
+        defaults={
+            "remote_actor": remote_actor,
+            "type": payload.get("type", "Create"),
+            "payload": payload,
+        },
+    )
+    # What saving read off the note would put it on timelines and hashtag
+    # pages: kept for the member it speaks to, it is listed there by nobody
+    # until somebody here follows its author, whose next copy says otherwise.
+    FediRemoteActivity.objects.filter(pk=kept.pk).update(
+        listed=False, about_a_title=False, hashtags=""
+    )
+    log_evt("remote.mention.kept", remote_actor=remote_actor_id, ap_id=ap_id)
+    return kept
+
+
+def holds_note(remote_actor_id: str, note_id) -> bool:
+    """Whether a peer's note is kept here, so that their edit of it is too."""
+    address = address_in(note_id)
+    return (
+        bool(address)
+        and FediRemoteActivity.objects.filter(
+            remote_actor_id__in=actor_spellings(remote_actor_id), object_id=address
+        ).exists()
+    )
 
 
 def forget_remote_object(remote_actor_id: str, object_id: str) -> int:

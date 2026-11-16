@@ -106,6 +106,17 @@ class PruneTests(TestCase):
         self.assertFalse(FediReply.objects.exists())
         self.assertEqual(gone["posts"], 1)
 
+    def test_a_stranger_s_post_addressed_to_a_member_stays(self):
+        # A mention: the member's notification opens it here, as on Mastodon.
+        note_id = self.post(self.stranger)
+        row = FediRemoteActivity.objects.get(object_id=note_id)
+        row.payload["object"]["to"] = [self.actor.actor_id]
+        row.save()
+
+        prune(orphans())
+
+        self.assertTrue(self.held(note_id))
+
     def test_a_post_by_somebody_followed_stays(self):
         note_id = self.post(self.friend)
 

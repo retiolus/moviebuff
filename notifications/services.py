@@ -385,10 +385,9 @@ def replied(reply, actor: dict) -> list[Notification]:
 def mentioned(user, actor: dict, note: dict) -> Notification | None:
     """A peer named ``user`` in something that answers nothing of ours.
 
-    The note itself is not kept. Storing it would mean any server on the
-    network could write rows into this one's tables by naming somebody, so what
-    is kept is a line of it and the address it was written at, and the whole of
-    it stays where its author put it.
+    The line keeps a piece of it and the address it was written at; the note
+    itself is kept by the inbox (see :mod:`fedi.services.mentions`), and the
+    line opens on its page here when it is.
     """
     note = note if isinstance(note, dict) else {}
     note_id = note.get("id") or ""

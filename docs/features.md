@@ -88,7 +88,7 @@ See [federation.md](federation.md) for what travels between servers.
 
 ## Notifications
 
-- Follows, replies, likes, boosts, mentions and accepted follow requests, from this server or any other.
+- Follows, replies, likes, boosts, mentions and accepted follow requests, from this server or any other. A mention opens here, with its conversation, even one written to you alone.
 - **Grouped**: thirty likes on one review make one line, not thirty.
 - **Each line shows the post it is about**, with its poster and title, and a follow-back button for new followers. A like, boost or answer to one of your replies says so, and shows your words under the post.
 - A line marks where you stopped reading; the count updates every 15 seconds while a page is open, and the list fills itself in while you are at its top.

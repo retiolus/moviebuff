@@ -1,10 +1,14 @@
 """A peer naming a member in something that answers nothing we hold."""
 
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
-from fedi.models import FediRemoteActivity, FediReply
+from fedi.models import FediBlocking, FediRemoteActivity, FediRemoteReview, FediReply
 from fedi.services.mentions import speaks_to
+from movies.models import Movie
 from notifications.models import Notification
+from notifications.push import where_it_leads
+from notifications.selectors import group_stream, lines_for
 from notifications.tests.harness import AS2, PUBLIC, a_member, a_peer, a_post, deliver
 
 ALICE = "https://example.com/users/alice"
@@ -106,18 +110,82 @@ class InboundMentionTests(TestCase):
         # The line leads back to where the words actually are.
         self.assertEqual(row.subject_url, "https://peer.example/@bob/1")
 
-    def test_the_note_itself_is_not_kept(self):
+    def test_the_note_is_kept_and_opened_here_by_whoever_it_names(self):
+        # Kept to Alice alone, it reads nowhere else for her: her origin is not
+        # where she is signed in.
+        private = self.a_mention(cc=[])
+        private["cc"] = []
+        deliver(private, to="alice", signed_by=self.bob)
+
+        kept = FediRemoteActivity.objects.get()
+        self.assertFalse(FediReply.objects.exists())
+        page = reverse("remote_note", args=[kept.pk])
+        row = Notification.objects.get()
+        (line,) = lines_for(list(group_stream(self.alice)), self.alice)
+        self.assertEqual(line["preview"]["href"], page)
+        self.assertEqual(where_it_leads(row), f"https://example.com{page}")
+
+        self.client.force_login(self.alice)
+        self.assertContains(self.client.get(page), "you were right about Dune")
+        self.client.force_login(a_member("eve"))
+        self.assertEqual(self.client.get(page).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(page).status_code, 404)
+
+    def test_a_kept_mention_is_put_on_no_page_anybody_else_reads(self):
+        # Filed under no title and shown in no timeline: naming a member is not
+        # a way into the pages of this server.
+        Movie.objects.create(tmdb_id=438631, title="Dune", overview="")
+        deliver(
+            self.a_mention(
+                movie={"tmdb_id": 438631},
+                tag=[
+                    {"type": "Mention", "href": self.alice.fediactor.actor_id},
+                    {"type": "Hashtag", "name": "#dune", "href": "https://peer.example/tags/dune"},
+                ],
+            ),
+            to="alice",
+            signed_by=self.bob,
+        )
+
+        kept = FediRemoteActivity.objects.get()
+        self.assertFalse(kept.about_a_title or kept.listed or kept.hashtags)
+        self.assertFalse(FediRemoteReview.objects.exists())
+        self.assertNotContains(self.client.get(reverse("network_timeline")), "right about Dune")
+
+    def test_an_account_the_member_blocked_is_not_kept(self):
+        FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=BOB)
         deliver(self.a_mention(), to="alice", signed_by=self.bob)
 
-        # Nobody here follows Bob, so nothing of his is stored — a mention is
-        # not a way of writing into this server's tables.
+        self.assertFalse(Notification.objects.exists())
         self.assertFalse(FediRemoteActivity.objects.exists())
-        self.assertFalse(FediReply.objects.exists())
 
-    def test_a_note_that_only_arrives_tells_nobody(self):
+    def test_an_edit_of_a_kept_mention_is_kept_even_once_it_names_nobody(self):
+        deliver(self.a_mention(), to="alice", signed_by=self.bob)
+        edit = self.a_mention(content="<p>never mind</p>", tag=[])
+        edit.update(id="https://peer.example/activities/2", type="Update")
+        deliver(edit, to="alice", signed_by=self.bob)
+
+        # An edit is kept beside the post, and its page reads the newest.
+        first = FediRemoteActivity.objects.get(type="Create")
+        self.client.force_login(self.alice)
+        self.assertContains(self.client.get(reverse("remote_note", args=[first.pk])), "never mind")
+
+    def test_an_address_nothing_can_read_leaves_the_line_at_its_origin(self):
+        deliver(self.a_mention(id="https://[x/1"), to="alice", signed_by=self.bob)
+
+        row = Notification.objects.get()
+        (line,) = lines_for(list(group_stream(self.alice)), self.alice)
+        self.assertEqual(line["preview"]["href"], "https://peer.example/@bob/1")
+        self.assertEqual(where_it_leads(row), "https://peer.example/@bob/1")
+        self.client.force_login(self.alice)
+        self.assertEqual(self.client.get(reverse("notifications")).status_code, 200)
+
+    def test_a_note_that_only_arrives_tells_nobody_and_is_not_kept(self):
         deliver(self.a_mention(tag=[]), to="alice", signed_by=self.bob)
 
         self.assertFalse(Notification.objects.exists())
+        self.assertFalse(FediRemoteActivity.objects.exists())
 
     def test_the_same_mention_twice_tells_them_once(self):
         deliver(self.a_mention(), to="alice", signed_by=self.bob)

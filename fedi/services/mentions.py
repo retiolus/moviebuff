@@ -1,10 +1,19 @@
 """Somebody naming one of this server's accounts in something they wrote.
 
 A mention that answers nothing is the one thing a peer can send here that
-concerns a member and hangs from nothing we hold. It is read, whoever was named
-is told, and that is the whole of it: the note itself is not stored. Keeping it
-would mean any server on the network could write rows into this one's tables by
-writing somebody's name, and the note is already whole where its author put it.
+concerns a member and hangs from nothing we hold. Whoever was named is told, and
+the note is kept, whether or not anybody here follows its author — as Mastodon
+keeps it. Left where its author put it, a note written to the few it names is
+one the member can read nowhere: their origin server shows it only to whoever
+is signed in there. Kept, it opens on a page of this server's own, read under
+the rule every peer's post is (``fedi.audience``), and is answered from there.
+
+Kept as a row and no more (``fedi.services.remote_sync.keep_mention``): a
+stranger's note is filed under no title, hung in no thread and shown in no
+timeline, so naming a member never puts their words on a page anybody else
+reads. A held one waits for a moderator first (``fedi.services.spam``), and
+one from an account the member muted or blocked tells them nothing and is not
+kept at all.
 
 Two things have to be true together, and neither alone will do. A ``Mention``
 tag is what the rest of the Fediverse builds a notification out of; the

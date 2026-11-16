@@ -52,6 +52,8 @@ from .services.remote_lists import READ_TIME_LIMIT
 from .services.remote_sync import (
     delivered_blind,
     forget_remote_object,
+    holds_note,
+    keep_mention,
     record_remote_activity,
     remember_actor,
 )
@@ -329,25 +331,32 @@ def take_post(
         # answer is both a line in a thread and a post in the feed.
         forget_remote_object(remote_actor_id or "", obj_id or "")
 
-    # Somebody talking to a member from a server nobody here follows.
-    # None of the note is kept — see fedi.services.mentions for why.
-    named = False
-    if activity_type in ("Create", "Update") and not answered and isinstance(obj, dict):
-        named = speaks_to(activity, obj, actor_url) and (
-            notify.mentioned(actor.user, notify.remote_brief(signed_actor), obj) is not None
-        )
-
-    # A post, on the other hand, is only kept when somebody here
-    # follows its author. Anything else is an open invitation to fill
-    # the database with strangers' posts.
+    # A post is kept when somebody here follows its author. Anything more is
+    # an open invitation to fill the database with strangers' posts.
     followed = (
         bool(remote_actor_id)
         and FediFollowing.objects.filter(
             remote_actor_id=remote_actor_id, state=FediFollowing.ACCEPTED
         ).exists()
     )
-    if followed and activity_type in ("Create", "Update") and not answered:
+    taken = activity_type in ("Create", "Update") and not answered and isinstance(obj, dict)
+    if followed and taken:
         record_remote_activity(remote_actor_id, activity)
+
+    # Somebody talking to a member: they are told, and the note is kept as
+    # Mastodon keeps it, though nobody here follows its author — see
+    # fedi.services.mentions. Only once the member was told, so that a muted or
+    # blocked account writes nothing; an edit of one already kept follows it.
+    named = (
+        taken
+        and speaks_to(activity, obj, actor_url)
+        and notify.mentioned(actor.user, notify.remote_brief(signed_actor), obj) is not None
+    )
+    if taken and not followed:
+        if named:
+            keep_mention(remote_actor_id, activity, signed_actor, addressed_to=actor_url)
+        elif activity_type == "Update" and holds_note(remote_actor_id, obj_id):
+            keep_mention(remote_actor_id, activity, signed_actor)
     return {
         "type": activity_type,
         "remote_actor_id": remote_actor_id,

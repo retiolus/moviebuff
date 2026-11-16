@@ -14,6 +14,7 @@ any of these holds:
 - somebody here follows its author, or has asked to;
 - a member liked it or passed it on;
 - a member answered it;
+- it is addressed to a member, as a mention of them is — Mastodon keeps those too;
 - an account somebody here follows passed it on;
 - a post that stays answers it, however far up — it is what that one is about;
 - it came in less than ``days`` ago.
@@ -32,6 +33,7 @@ from django.utils import timezone
 
 from fedi.models import (
     FediActivity,
+    FediActor,
     FediBoost,
     FediFollowing,
     FediReaction,
@@ -63,11 +65,17 @@ def orphans(*, days: int = PRUNE_AFTER_DAYS, now=None) -> dict[str, _Note]:
     """Return, by note address, the peers' posts nothing here holds on to."""
     cutoff = (now or timezone.now()) - timedelta(days=days)
     notes: dict[str, _Note] = {}
-    for object_id, author, answers, created_at, payload in (
+    members = set(FediActor.objects.values_list("actor_id", flat=True))
+    spoken_to = set()
+    for object_id, author, answers, created_at, payload, addressees in (
         FediRemoteActivity.objects.exclude(object_id="")
-        .values_list("object_id", "remote_actor_id", "answers", "created_at", "payload")
+        .values_list(
+            "object_id", "remote_actor_id", "answers", "created_at", "payload", "addressees"
+        )
         .iterator()
     ):
+        if members.intersection(addressees.split()):
+            spoken_to.add(object_id)
         note = notes.setdefault(object_id, _Note())
         note.authors.add(author)
         note.answers = note.answers or answers
@@ -83,6 +91,7 @@ def orphans(*, days: int = PRUNE_AFTER_DAYS, now=None) -> dict[str, _Note]:
         for object_id, note in notes.items()
         if note.authors & followed or note.newest >= cutoff
     }
+    kept |= spoken_to
     kept |= set(FediReaction.objects.values_list("object_id", flat=True))
     kept |= set(
         FediActivity.objects.filter(deleted_at__isnull=True)

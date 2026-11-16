@@ -30,6 +30,7 @@ from fedi.models import (
 )
 from fedi.selectors import post_pages
 from fedi.services.accounts import removed_notes
+from fedi.utils import address_in
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
 from moviebuff.visibility import readable
@@ -288,8 +289,8 @@ def who_did_it(faces, total: int) -> str:
 
 
 # What a line can show of the thing it is about, and nothing it cannot: a
-# follow is about a person, and a mention is about a post on somebody else's
-# server that this one deliberately does not keep.
+# follow is about a person, and a mention is about a peer's post, which a line
+# shows only in its words.
 NO_PREVIEW: dict = {
     "poster": "",
     "title": "",
@@ -324,9 +325,8 @@ def _answers(rows) -> dict[str, tuple[str, int]]:
 def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict[str, dict]:
     """Return the note behind each address, for the posts we hold that ``reader`` may read.
 
-    Only ours. A mention is about a peer's post that this server keeps no copy
-    of, on purpose — see :func:`notifications.services.mentioned` — so there is
-    nothing to draw and the line says so by showing only the words.
+    Only ours. A mention is about a peer's post, and the line shows only its
+    words; it opens on the post's page here when the post is held.
 
     Read under the rule :func:`fedi.selectors.posts_held` applies to our posts:
     an answer's line is drawn from the post its thread hangs from, which is
@@ -392,7 +392,17 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
     lists = list_previews((("", obj) for obj in objs.values()), reaches_out=False)
-    pages = post_pages(objs)
+    # Ours, and the peers' posts a mention names: one lookup for both.
+    pages = post_pages(
+        [
+            *objs,
+            *(
+                address_in(row.object_id)
+                for row in rows
+                if row.kind == Notification.MENTION and row.object_id
+            ),
+        ]
+    )
     previews = {}
     for row in rows:
         note_id = about.get(row.pk, "")
@@ -411,7 +421,12 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
             previews[row.pk] = {
                 **NO_PREVIEW,
                 "words": words,
-                "href": row.subject_url,
+                # Here rather than at its origin, where a note kept to the few it
+                # names shows to nobody who is not signed in there.
+                "href": (
+                    pages.get(address_in(row.object_id)) if row.kind == Notification.MENTION else ""
+                )
+                or row.subject_url,
                 "on_answer": answer is not None,
             }
             continue
