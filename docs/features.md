@@ -20,6 +20,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Mark a whole series or season** as watched, choosing which seasons in a checklist.
 - Progress ("12 of 40 episodes") is counted from what you ticked off, against the episodes already out; a season of a series marked watched reads as watched too, and offers to catch up on what aired since: those episodes alone, each ticked, logged as one evening.
 - **An evening is one post** that says which episodes you watched, such as "S01E10–E11"; so does a season or a series logged with only some of its episodes ticked.
+- A "Watching" set less than an hour before you log what you saw of that season or series is taken down, and the viewing's post stands in its place — unless that post reaches fewer readers or is not sent to your followers.
 - A season you finish is dated to the day you watched its last episode, and so is a grade given to it afterwards; the post then says you rated it.
 - **No spoilers**: comments on episodes past the one you reached stay folded until you open them; a switch in Settings turns this off.
 

@@ -32,6 +32,7 @@ from fedi.services.tv import (
     tv_subject_label,
     upsert_remote_tv_review,
 )
+from moviebuff.viewing_dates import Precision, written_as
 from tv.models import (
     FediRemoteTvReview,
     TvEpisode,
@@ -442,6 +443,130 @@ class TvEntryFederationTests(TestCase):
             self.object_of(activity)["tv"]["watched"],
             [{"season_number": 1, "first": 1, "last": 2}],
         )
+
+    def test_a_viewing_moments_after_watching_takes_the_watching_note_down(self):
+        # One gesture in two presses: followers get one post about the season,
+        # not two a few seconds apart.
+        TvEpisode.objects.create(season=self.season, episode_number=3)
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2])
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Delete")
+        self.assertEqual(self.activities().filter(type="Create").count(), 1)
+        standing = TvProgress.objects.get(user=self.user, season=self.season)
+        self.assertEqual((standing.state, standing.derived), (TvProgress.WATCHING, False))
+        self.assertIsNone(standing.activity)
+
+    def test_finishing_moments_after_watching_takes_the_watching_note_down(self):
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2])
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Delete")
+        standing = TvProgress.objects.get(user=self.user, season=self.season)
+        self.assertEqual(standing.state, TvProgress.WATCHED)
+        # Nor does the series, counted watched with it, claim the note.
+        self.assertFalse(
+            TvProgress.objects.filter(user=self.user).exclude(ap_object_id="").exists()
+        )
+
+    def test_one_tap_on_a_season_moments_after_watching_takes_the_watching_note_down(self):
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        quick_watch(self.user, self.season)
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Delete")
+
+    def test_an_episode_moments_after_watching_takes_the_watching_note_down(self):
+        TvEpisode.objects.create(season=self.season, episode_number=3)
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        quick_watch(self.user, self.e1)
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Delete")
+
+    def test_an_evening_that_finishes_the_season_takes_the_watching_note_down(self):
+        # The evening's tick finishes the season, which moves the standing on
+        # and lets go of its note before the evening's own note is written.
+        self.e2.delete()
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        quick_watch(self.user, self.e1)
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Delete")
+        self.assertEqual(progress_state(self.user, self.season), TvProgress.WATCHED)
+
+    def test_a_viewing_of_the_past_kept_from_feeds_leaves_the_watching_note(self):
+        # Followers would watch the post go with nothing in its place: a record
+        # of the past is delivered to nobody.
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+        long_ago = timezone.now() - timedelta(days=400)
+
+        with written_as(long_ago, Precision.DAY):
+            set_watched(self.user, self.season, episodes_watched=[self.e1], watched_date=long_ago)
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Create")
+
+    def test_correcting_an_older_viewing_leaves_a_later_watching_note(self):
+        # A rewatch begun after the season was finished: grading that old viewing
+        # says nothing new, and its note predates the "Watching".
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2])
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get(payload__object__watchState="progress")
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+
+        viewing.rating = 4.0
+        viewing.save()
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Create")
+
+    def test_a_watching_note_older_than_the_window_stays(self):
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        FediActivity.objects.filter(pk=watching.pk).update(created_at=long_ago)
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1])
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Create")
+        self.assertEqual(self.activities().filter(type="Create").count(), 2)
+
+    def test_a_viewing_kept_from_some_readers_leaves_the_watching_note(self):
+        # Followers only, after a public "Watching": a stranger who read the
+        # first would see it go and be told nothing in its stead.
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        set_watched(self.user, self.season, episodes_watched=[self.e1], visibility="followers")
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Create")
+
+    def test_watched_set_by_hand_leaves_the_watching_note_with_nothing_in_its_place(self):
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        watching = self.activities().get()
+
+        set_progress(self.user, self.season, TvProgress.WATCHED)
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Create")
+        standing = TvProgress.objects.get(user=self.user, season=self.season)
+        self.assertEqual(standing.ap_object_id, "")
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")

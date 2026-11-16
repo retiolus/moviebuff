@@ -62,7 +62,7 @@ from fedi.services.tv import (
     tv_tag,
 )
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
-from moviebuff.shelf_rows import swept_up_in_a_bigger_deletion
+from moviebuff.shelf_rows import CORRECTION_WINDOW, swept_up_in_a_bigger_deletion
 from moviebuff.viewing_dates import Precision, on_the_wire
 from moviebuff.visibility import sayable_in
 
@@ -472,17 +472,19 @@ def _watch_logged(sender, instance, created, **kwargs):
         else:
             recompute_progress(instance.user, instance.episode)
     profile = getattr(instance.user, "userprofile", None)
+    published = _publish_watch(profile)
     verb = _session_verb(instance.level, spans, episodes_in(spans), False) if spans else "Watched"
-    _upsert_tv_note(
+    note = _upsert_tv_note(
         instance.user,
         instance,
         wire_state=_watch_wire_state(instance),
         verb=verb,
         watched_date=instance.watched_date,
         watched_precision=instance.watched_precision,
-        publish=_publish_watch(profile),
+        publish=published,
         watched=spans,
     )
+    _unsay_watching_said_just_now(instance, note, published=published)
     if instance.episode_id and prev[4] not in (None, instance.visibility):
         unsay_runs_about(instance)
 
@@ -522,16 +524,18 @@ def _session_settled(sender, instance, created, **kwargs):
     spans = episode_spans(episodes)
     complete = level == "episode" or _is_watched(instance.user, subject, instance.visibility)
     profile = getattr(instance.user, "userprofile", None)
-    _upsert_tv_note(
+    published = _publish_watch(profile)
+    note = _upsert_tv_note(
         instance.user,
         instance,
         wire_state=WIRE_COMPLETE if complete else WIRE_PROGRESS,
         verb=_session_verb(level, spans, len(episodes), complete),
         watched_date=instance.last_tick_at,
         watched_precision=Precision.DAY,
-        publish=_publish_watch(profile),
+        publish=published,
         watched=spans,
     )
+    _unsay_watching_said_just_now(instance, note, published=published)
 
 
 def restate_watch_session(session) -> bool:
@@ -604,6 +608,69 @@ def _spans_said(row) -> list:
         return []
     identity = row.activity.payload.get("object", {}).get("tv") or {}
     return identity.get(WATCHED_EPISODES_FIELD, [])
+
+
+def _watching_said_before(note, user, container, level):
+    """The "Watching" ``user`` published about ``container`` inside the correction window,
+    before ``note``.
+
+    Read off the notes themselves rather than off the standing: a viewing that
+    finishes the season has moved the standing on, and let go of its note, by the
+    time its own note is written. A standing's note is the one no viewing and no
+    evening carries.
+    """
+    carried = [
+        *TvWatch.all_viewings.filter(user=user, activity__isnull=False).values_list(
+            "activity", flat=True
+        ),
+        *TvWatchSession.objects.filter(user=user, activity__isnull=False).values_list(
+            "activity", flat=True
+        ),
+    ]
+    return (
+        FediActivity.objects.filter(
+            actor=note.actor,
+            type__in=("Create", "Update"),
+            deleted_at__isnull=True,
+            created_at__gte=timezone.now() - CORRECTION_WINDOW,
+            created_at__lt=note.created_at,
+            **{
+                f"payload__object__{WATCH_STATE_FIELD}": WIRE_PROGRESS,
+                "payload__object__tv__type": level,
+                "payload__object__tag__0__href": absolute_url(container.get_absolute_url()),
+            },
+        )
+        .exclude(pk__in=carried)
+        .order_by("-created_at")
+        .first()
+    )
+
+
+def _unsay_watching_said_just_now(entry, note, *, published) -> None:
+    """Withdraw the "Watching" a viewing has just overtaken, said moments before it.
+
+    Putting a season on "Watching" and then logging what was seen of it is one
+    gesture in two presses, and must not reach followers as two posts about the
+    same season a few seconds apart. Inside the correction window the standing's
+    note was a step on the way, and the viewing, which says more, takes its place —
+    provided the viewing is news to the same readers: a record of the past reaches
+    nobody's feed, and a narrower audience leaves some readers watching the post go
+    with nothing in its stead. Only a note newer than the "Watching" overtakes it,
+    so correcting an old viewing never takes down what was said since. The
+    standing itself stays where the member put it; only its note goes.
+    """
+    if note is None or note.backfilled:
+        return
+    profile = getattr(entry.user, "userprofile", None)
+    if not (published or not _publish_standing(profile, is_watchlist=False)):
+        return
+    container, level = _filed_under(entry.subject, entry.level)
+    said = _watching_said_before(note, entry.user, container, level)
+    if said is None or note.visibility not in sayable_in(said.visibility):
+        return
+    withdraw_note(entry.user, said, said.payload["object"]["id"])
+    for standing in TvProgress.objects.filter(user=entry.user, activity=said):
+        forget_note(standing)
 
 
 def _session_verb(level, spans, ticks, complete) -> str:

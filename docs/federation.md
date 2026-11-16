@@ -117,6 +117,8 @@ object:
 - A review marked as a spoiler adds `summary: "Spoiler: <Show> S01E09"` and `sensitive: true`, named
   by number, never by the episode's title.
 - A sitting that grows during an evening is one note, rewritten with `Update`.
+- A `progress` note about a season or series published less than an hour before a newer viewing
+  of it is withdrawn with a `Delete` when that viewing is delivered to at least the same readers.
 
 ## Identifying a title
 
