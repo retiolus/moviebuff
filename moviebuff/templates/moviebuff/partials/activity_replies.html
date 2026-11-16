@@ -15,6 +15,10 @@ apart at a glance. The change of ground says it before a word is read.
 Drawn even when nobody has answered, and hidden by a class rather than left
 out: it is what a sent answer is put into, and an element that is not there is
 one a scripted send cannot find.
+
+Answered and still empty is not empty: an answer that is a card of its own on
+the same screen is left out of the preview, and the way through to the rest
+is then all that says the count beside the reply control is real.
 {% endcomment %}
 {% comment %}While the conversation is being fetched from the servers that hold
 it, the page asks for itself again every two seconds and puts in the thread it
@@ -22,7 +26,7 @@ gets back — which stops asking once the walk is over, because the thread it ge
 back then carries none of this. Not while the reader is writing an answer or has
 a box open to write one: redrawing would throw away what they typed. Nor while
 a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
-<div class="activity-thread{% if not card.thread and not full %} is-empty{% endif %}"
+<div class="activity-thread{% if not card.thread and not card.replies and not full %} is-empty{% endif %}"
      {% if full and card.thread_walking %}aria-busy="true"
      hx-get="{{ request.get_full_path }}" hx-select=".activity-thread" hx-target="this" hx-swap="outerHTML"
      hx-trigger="every 2s" data-poll="idle"{% endif %}>

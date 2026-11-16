@@ -5,10 +5,12 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediReply
 from fedi.selectors import REPLY_PREVIEW, replies_under
+from fedi.services.replies import post_reply
 from movies.models import Movie, Watched
 
 
@@ -115,6 +117,19 @@ class ReplyBandTests(TestCase):
             answer(self.note_id, f"said {n}", minutes_ago=60 - n)
         response = self.client.get(self.page)
         self.assertContains(response, "See all 5 replies")
+
+    def test_an_answer_drawn_as_a_card_of_its_own_leaves_the_way_to_it(self):
+        # Left out of the preview under the post it answers, it would leave a
+        # count beside the reply control and nothing under it.
+        post_reply(self.user.fediactor, self.note_id, "Seen it twice")
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("local_timeline"))
+        self.assertContains(response, "Seen it twice", count=1)
+        self.assertRegex(
+            response.content.decode(),
+            r'<div class="activity-thread"\s*>\s*<a class="activity-thread-more"[^>]*>\s*'
+            r"See the one reply",
+        )
 
     def test_a_conversation_the_card_holds_whole_points_nowhere_else(self):
         answer(self.note_id, "the only one", minutes_ago=20)
