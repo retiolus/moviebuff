@@ -18,6 +18,7 @@ that viewing, and the six ticked off in a run are that run; both fold into the
 row that caused them rather than burying it.
 """
 
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -27,7 +28,15 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from notifications.tests.harness import a_member
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
+from tv.models import (
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+    TvWatchSession,
+)
 from tv.selectors import subject_history
 from tv.services import (
     quick_watch,
@@ -56,6 +65,15 @@ class HistoryReadsDownwardsTests(TestCase):
 
     def kinds(self, subject):
         return [row["kind"] for row in subject_history(subject, self.user)]
+
+    def test_the_latest_gesture_is_on_top(self):
+        set_watchlist(self.user, self.show)
+        TvWatchlist.objects.filter(user=self.user).update(
+            added_date=timezone.now() - timedelta(days=30)
+        )
+        set_watched(self.user, self.s2, episodes_watched=self.e2)
+
+        self.assertEqual(self.kinds(self.show), ["watch", "watchlist"])
 
     def labels(self, subject):
         return [row["label"] for row in subject_history(subject, self.user)]

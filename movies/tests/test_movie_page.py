@@ -380,7 +380,7 @@ class MovieHistoryTests(TestCase):
             **kwargs,
         )
 
-    def test_viewings_and_the_watchlist_are_one_history_oldest_first(self):
+    def test_viewings_and_the_watchlist_are_one_history_newest_first(self):
         older = self._watch(30)
         newer = self._watch(1)
         listed = Watchlist.objects.create(user=self.user, movie=self.movie)
@@ -394,7 +394,7 @@ class MovieHistoryTests(TestCase):
 
         self.assertEqual(
             [(row["kind"], row["id"]) for row in rows],
-            [("watched", older.id), ("watchlist", listed.id), ("watched", newer.id)],
+            [("watched", newer.id), ("watchlist", listed.id), ("watched", older.id)],
         )
 
     def test_a_movie_nobody_touched_has_no_history(self):

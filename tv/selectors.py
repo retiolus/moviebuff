@@ -385,9 +385,10 @@ def subject_history(subject, user):
                 )
             )
 
-    # Two things can land on the same moment; the rest of the key settles it, so
-    # the order is the same on every page load rather than whatever the merge did.
-    rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]))
+    # Newest first, as every feed reads: what was done last is what a member
+    # comes back to check. Two things can land on the same moment; the rest of
+    # the key settles it, so the order is the same on every page load.
+    rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]), reverse=True)
     return rows
 
 

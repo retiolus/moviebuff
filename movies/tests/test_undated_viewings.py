@@ -172,7 +172,7 @@ class SortingTests(TestCase):
 
         self.assertEqual(titles, ["Dated", "Undated"])
 
-    def test_an_undated_viewing_is_the_first_of_a_history(self):
+    def test_an_undated_viewing_is_the_last_of_a_history(self):
         again = Watched.objects.create(
             user=self.user,
             movie=self.dated.movie,
@@ -182,7 +182,7 @@ class SortingTests(TestCase):
 
         rows = movie_history(self.dated.movie, self.user)
 
-        self.assertEqual([row["id"] for row in rows], [again.id, self.dated.id])
+        self.assertEqual([row["id"] for row in rows], [self.dated.id, again.id])
 
     def test_the_default_order_puts_the_undated_last(self):
         self.assertEqual(list(Watched.objects.filter(user=self.user)), [self.dated, self.undated])

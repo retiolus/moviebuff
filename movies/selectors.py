@@ -189,11 +189,11 @@ def federated_rating(movie):
 
 
 def movie_history(movie, user):
-    """Return everything ``user`` did about ``movie``, oldest first.
+    """Return everything ``user`` did about ``movie``, newest first.
 
     The panel above it says where the movie stands — seen, on the list, graded.
-    This says how it got there: one row per thing that happened, in the order it
-    happened, each one something the reader can open or take back on its own.
+    This says how it got there: one row per thing that happened, the latest on
+    top, each one something the reader can open or take back on its own.
 
     Two tables answer that question and no queryset spans both, so the rows are
     flattened to what the page needs rather than handed over as models. A row
@@ -234,9 +234,9 @@ def movie_history(movie, user):
         }
         for entry in Watchlist.objects.filter(movie=movie, user=user)
     ]
-    # Two things can land on the same day; the kind settles it, so the order is
-    # the same on every page load rather than whatever the merge happened to do.
-    rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]))
+    # Newest first, as on a series' page. Two things can land on the same day;
+    # the kind settles it, so the order is the same on every page load.
+    rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]), reverse=True)
     return rows
 
 

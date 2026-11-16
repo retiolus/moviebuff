@@ -26,6 +26,7 @@
 - Catch up offers only the episodes out since, each one to tick.
 - A click anywhere on a post opens it.
 - With request logging on, only each request's method and path are written.
+- A title's history lists the latest entry first.
 
 ### Fixed
 
