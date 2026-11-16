@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-11-16
 
 ### Added
 
@@ -49,7 +49,23 @@
 
 ### Upgrading
 
-- `python manage.py announce_default_avatars`
+From 0.1.2, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.2.0
+sed -i '/^AP_DEBUG_BODIES=/d' .env
+venv/bin/pip install -r requirements.txt
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py fetch_frontend_assets
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py announce_default_avatars
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.1.2 — 2026-11-13
 
