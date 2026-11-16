@@ -21,6 +21,7 @@ from django.utils import translation
 from django.utils.translation import ngettext
 
 from connectors import webpush
+from fedi.models import FediReply
 from fedi.utils import absolute_url
 from users.models import NotificationSound
 
@@ -41,6 +42,13 @@ SENTENCES = {
     Notification.BOOST: ("%(who)s shared your post.", "%(who)s shared your post."),
     Notification.REPLY: ("%(who)s answered your post.", "%(who)s answered your post."),
     Notification.MENTION: ("%(who)s mentioned you.", "%(who)s mentioned you."),
+}
+# The same three, when what was liked, shared or answered is one of the
+# member's answers rather than a post of theirs.
+SENTENCES_ON_AN_ANSWER = {
+    Notification.LIKE: ("%(who)s liked your reply.", "%(who)s liked your reply."),
+    Notification.BOOST: ("%(who)s shared your reply.", "%(who)s shared your reply."),
+    Notification.REPLY: ("%(who)s answered your reply.", "%(who)s answered your reply."),
 }
 
 
@@ -113,6 +121,11 @@ def sentence_for(row: Notification) -> str:
     if row.kind in TOLD_BY_THE_SERVER:
         return said_by_the_server(row.kind, row.subject_text)
     one, many = SENTENCES.get(row.kind, SENTENCES[Notification.MENTION])
+    if (
+        row.kind in SENTENCES_ON_AN_ANSWER
+        and FediReply.objects.filter(ap_id=row.object_id, deleted_at__isnull=True).exists()
+    ):
+        one, many = SENTENCES_ON_AN_ANSWER[row.kind]
     return ngettext(one, many, 1) % {"who": row.actor_name or row.actor_handle}
 
 

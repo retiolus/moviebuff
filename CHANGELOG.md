@@ -37,6 +37,7 @@
 - Notified devices are listed by browser and system.
 - A follower whose address holds no name is no longer named by a number.
 - Your own review marked as a spoiler shows the mark others see.
+- Notifications say when a like, share or answer was on your reply, and show it.
 
 ### Upgrading
 

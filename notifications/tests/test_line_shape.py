@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediReply
+from fedi.services.replies import post_reply
 from movies.models import Movie
 from notifications import services as notify
 from notifications.models import Notification
@@ -95,6 +96,7 @@ class NotificationLineTests(TestCase):
         response = self.page()
         self.assertContains(response, "notif-about")
         self.assertContains(response, "Dune")
+        self.assertContains(response, "liked your post.")
 
     def test_an_answer_shows_its_words_under_the_post_it_answers(self):
         reply = FediReply.objects.create(
@@ -108,9 +110,44 @@ class NotificationLineTests(TestCase):
         notify.replied(reply, a_peer_actor())
         preview = self.lines()[0]["preview"]
         self.assertEqual(preview["words"], "Loved it too")
+        self.assertFalse(preview["on_answer"])
         self.assertEqual(preview["title"], "Dune")
         # Straight to the words, not to the top of the thread.
         self.assertEqual(preview["href"], f"{self.note_id}#reply-{reply.id}")
+
+    def test_what_is_done_to_an_answer_says_it_was_the_answer(self):
+        # The film card alone read as the entry, which they may never have written.
+        mine = post_reply(self.user.fediactor, self.note_id, "Loved the sand")
+        for n, (verb, said) in enumerate((("Like", "liked"), ("Announce", "shared"))):
+            with self.subTest(verb=verb):
+                Notification.objects.all().delete()
+                notify.reacted(verb, mine.ap_id, a_peer_actor(), f"{PEER}#{verb}/{n}")
+                preview = self.lines()[0]["preview"]
+                self.assertTrue(preview["on_answer"])
+                self.assertEqual(preview["words"], "Loved the sand")
+                self.assertEqual(preview["title"], "Dune")
+                self.assertEqual(preview["href"], f"{self.note_id}#reply-{mine.id}")
+                self.assertContains(self.page(), f"{said} your reply.")
+
+    def test_an_answer_to_an_answer_says_it_answered_the_reply(self):
+        mine = post_reply(self.user.fediactor, self.note_id, "Loved the sand")
+        theirs = FediReply.objects.create(
+            parent_note_id=self.note_id,
+            parent_reply=mine,
+            in_reply_to=mine.ap_id,
+            depth=2,
+            ap_id=f"{PEER}/replies/2",
+            author_actor_id=PEER,
+            author_username="bob",
+            content_html="<p>So did I</p>",
+            published=timezone.now(),
+        )
+        notify.replied(theirs, a_peer_actor())
+        preview = self.lines()[0]["preview"]
+        self.assertTrue(preview["on_answer"])
+        self.assertEqual(preview["words"], "So did I")
+        self.assertEqual(preview["href"], f"{self.note_id}#reply-{theirs.id}")
+        self.assertContains(self.page(), "answered your reply.")
 
     def test_a_mention_shows_the_words_and_no_post(self):
         # The post is on somebody else's server and this one keeps no copy.

@@ -290,29 +290,34 @@ def who_did_it(faces, total: int) -> str:
 # What a line can show of the thing it is about, and nothing it cannot: a
 # follow is about a person, and a mention is about a post on somebody else's
 # server that this one deliberately does not keep.
-NO_PREVIEW: dict = {"poster": "", "title": "", "year": None, "href": "", "words": ""}
+NO_PREVIEW: dict = {
+    "poster": "",
+    "title": "",
+    "year": None,
+    "href": "",
+    "words": "",
+    "on_answer": False,
+}
 
 
-def _about(rows) -> dict[str, str]:
-    """Return, per notification, the post on this server it concerns.
+def _answers(rows) -> dict[str, tuple[str, int]]:
+    """Return the answers a page of notifications names: the post each hangs from, and its row.
 
-    A like names the post outright. An answer names either the post it hangs
-    under or the answer above it, and an answer is not a post — so one more
-    lookup takes it up to the post the whole thread hangs from. Both are read
-    for a whole page at once.
+    A like names the post outright, or an answer of the reader's, which is not a
+    post — so the post it hangs from is one more lookup away, and the line has
+    to say it was the answer. An answer's own line names the answer it brought
+    too, to open the page right at it. All of it read for the whole page at once.
     """
-    wanted = {row.object_id for row in rows if row.object_id}
+    wanted = {row.object_id for row in rows if row.object_id} | {
+        row.subject_url for row in rows if row.kind == Notification.REPLY and row.subject_url
+    }
     if not wanted:
         return {}
-    # An address that is one of our own posts is the post; anything else may be
-    # an answer, and an answer says which post it sits under.
-    answers = dict(
-        FediReply.objects.filter(ap_id__in=wanted, deleted_at__isnull=True).values_list(
-            "ap_id", "parent_note_id"
-        )
-    )
     return {
-        row.object_id: answers.get(row.object_id, row.object_id) for row in rows if row.object_id
+        ap_id: (parent_note_id, pk)
+        for ap_id, parent_note_id, pk in FediReply.objects.filter(
+            ap_id__in=wanted, deleted_at__isnull=True
+        ).values_list("ap_id", "parent_note_id", "id")
     }
 
 
@@ -378,41 +383,53 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     Only what ``reader`` may still read is drawn (see :func:`_posts`). A like
     or a boost is on their own post, which they may always read.
     """
-    about = _about(rows)
+    answers = _answers(rows)
+    about = {
+        row.pk: answers.get(row.object_id, (row.object_id, None))[0]
+        for row in rows
+        if row.object_id
+    }
     objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
     lists = list_previews((("", obj) for obj in objs.values()), reaches_out=False)
     pages = post_pages(objs)
     previews = {}
     for row in rows:
-        note_id = about.get(row.object_id, "")
+        note_id = about.get(row.pk, "")
         obj = objs.get(note_id)
-        # An answer and a mention carry the words that were written; a like and
-        # a boost carry the title of what they were put on, which the card says better.
-        words = row.subject_text if row.kind in (Notification.REPLY, Notification.MENTION) else ""
+        # What was done to an answer of the reader's, rather than to a post.
+        answer = answers.get(row.object_id)
+        # An answer and a mention carry the words that were written, and so does
+        # whatever was done to an answer; a like and a boost of a post carry the
+        # title of what they were put on, which the card says better.
+        words = (
+            row.subject_text
+            if answer or row.kind in (Notification.REPLY, Notification.MENTION)
+            else ""
+        )
         if obj is None:
-            previews[row.pk] = {**NO_PREVIEW, "words": words, "href": row.subject_url}
+            previews[row.pk] = {
+                **NO_PREVIEW,
+                "words": words,
+                "href": row.subject_url,
+                "on_answer": answer is not None,
+            }
             continue
         card = build_card(obj, movie=movies.get(note_id), list_preview=lists.get(("", note_id)))
+        # The post, not the film: the reader is being told about something
+        # that happened to what they wrote, and that is the page it happened
+        # on — at the answer itself, further down, when it was about one.
+        shown = answers.get(row.subject_url) if row.kind == Notification.REPLY else answer
+        page = pages.get(note_id, "")
         previews[row.pk] = {
             "poster": card["poster"],
             "title": card["title"],
             "year": card["year"],
-            # The post, not the film: the reader is being told about something
-            # that happened to what they wrote, and that is the page it happened
-            # on. An answer lands on the answer itself, further down the page.
-            "href": _anchored(pages.get(note_id, ""), row),
+            "href": f"{page}#reply-{shown[1]}" if page and shown else page,
             "words": words,
+            "on_answer": answer is not None,
         }
     return previews
-
-
-def _anchored(page: str, row) -> str:
-    """Put an answer's own anchor on the page it is read at, when it has one."""
-    if not page or row.kind != Notification.REPLY:
-        return page
-    answer = FediReply.objects.filter(ap_id=row.subject_url).values_list("id", flat=True).first()
-    return f"{page}#reply-{answer}" if answer else page
 
 
 def lines_for(groups, user, *, marker=None) -> list[dict]:

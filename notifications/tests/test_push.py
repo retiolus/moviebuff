@@ -9,6 +9,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from connectors.webpush import Sent
+from fedi.services.replies import post_reply
 from notifications.checks import push_contact_is_accepted
 from notifications.models import Notification, PushDevice
 from notifications.push import payload_for, wanted, where_it_leads
@@ -266,6 +267,17 @@ class PayloadTests(TestCase):
 
         self.assertEqual(body["title"], "Bob liked your post.")
         self.assertEqual(body["body"], "Dune (2021)")
+
+    def test_a_like_of_an_answer_says_it_was_the_answer(self):
+        mine = post_reply(self.alice.fediactor, self.note, "Loved the sand")
+        row = reacted(
+            "Like", mine.ap_id, remote_brief(a_peer(BOB)), ap_id="https://peer.example/likes/2"
+        )
+
+        body = json.loads(payload_for(row))
+
+        self.assertEqual(body["title"], "Bob liked your reply.")
+        self.assertEqual(body["body"], "Loved the sand")
 
     def test_it_is_written_in_the_language_the_member_reads(self):
         profile = self.alice.userprofile

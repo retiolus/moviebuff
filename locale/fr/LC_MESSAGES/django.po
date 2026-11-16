@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 10:06+0100\n"
+"POT-Creation-Date: 2026-11-16 10:16+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10230,6 +10230,13 @@ msgstr[1] "%(who)s ont accepté vos demandes d'abonnement."
 
 #: notifications/templates/notifications/partials/line.html
 #, python-format
+msgid "%(who)s liked your reply."
+msgid_plural "%(who)s liked your reply."
+msgstr[0] "%(who)s a aimé votre réponse."
+msgstr[1] "%(who)s ont aimé votre réponse."
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
 msgid "%(who)s liked your post."
 msgid_plural "%(who)s liked your post."
 msgstr[0] "%(who)s a aimé votre publication."
@@ -10237,10 +10244,24 @@ msgstr[1] "%(who)s ont aimé votre publication."
 
 #: notifications/templates/notifications/partials/line.html
 #, python-format
+msgid "%(who)s shared your reply."
+msgid_plural "%(who)s shared your reply."
+msgstr[0] "%(who)s a partagé votre réponse."
+msgstr[1] "%(who)s ont partagé votre réponse."
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
 msgid "%(who)s shared your post."
 msgid_plural "%(who)s shared your post."
 msgstr[0] "%(who)s a partagé votre publication."
 msgstr[1] "%(who)s ont partagé votre publication."
+
+#: notifications/templates/notifications/partials/line.html
+#, python-format
+msgid "%(who)s answered your reply."
+msgid_plural "%(who)s answered your reply."
+msgstr[0] "%(who)s a répondu à votre réponse."
+msgstr[1] "%(who)s ont répondu à votre réponse."
 
 #: notifications/templates/notifications/partials/line.html
 #, python-format
