@@ -11,6 +11,12 @@
 .year-tile-icon { position: absolute; right: 1rem; top: 0.9rem; font-size: 1.4rem; color: var(--mb-accent-edge); }
 .year-figure { font-size: 2rem; font-weight: var(--mb-heading-weight); letter-spacing: var(--mb-heading-tracking); color: var(--mb-ink-strong); line-height: 1.1; }
 .year-callout { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; background: var(--mb-accent-tint); border: 1px solid var(--mb-accent-edge); color: var(--mb-accent-strong); border-radius: var(--mb-radius-lg); padding: 0.75rem 1rem; }
+.year-starting { background: linear-gradient(160deg, var(--mb-surface) 50%, var(--mb-accent-tint)); border-color: var(--mb-accent-edge); }
+.year-starting-icon { color: var(--mb-accent); }
+.year-gauge { width: min(20rem, 100%); height: 0.75rem; appearance: none; border: 0; border-radius: var(--mb-radius-pill); background: var(--mb-surface-sunken); overflow: hidden; accent-color: var(--mb-accent); }
+.year-gauge::-webkit-progress-bar { background: var(--mb-surface-sunken); border-radius: var(--mb-radius-pill); }
+.year-gauge::-webkit-progress-value { background: var(--mb-accent); border-radius: var(--mb-radius-pill); }
+.year-gauge::-moz-progress-bar { background: var(--mb-accent); border-radius: var(--mb-radius-pill); }
 .year-delta { font-size: 0.8rem; color: var(--mb-state-watched-ink); margin-top: 0.25rem; }
 .year-stars { color: var(--mb-star); }
 

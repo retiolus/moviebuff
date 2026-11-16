@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 17:14+0100\n"
+"POT-Creation-Date: 2026-11-16 21:07+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11513,6 +11513,27 @@ msgstr "Année"
 
 #: users/templates/users/components/year.html
 #, python-format
+msgid "%(counter)s more viewing and your year takes shape."
+msgid_plural "%(counter)s more viewings and your year takes shape."
+msgstr[0] "Encore %(counter)s visionnage et votre année prend forme."
+msgstr[1] "Encore %(counter)s visionnages et votre année prend forme."
+
+#: users/templates/users/components/year.html
+msgid "Log what you watch, with the day you watched it."
+msgstr "Notez ce que vous regardez, avec le jour où vous l’avez vu."
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(seen)s of %(needed)s"
+msgstr "%(seen)s sur %(needed)s"
+
+#: users/templates/users/components/year.html
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr "Trouver quelque chose à voir"
+
+#: users/templates/users/components/year.html
+#, python-format
 msgid "Your %(year)s recap arrives on 1 January."
 msgstr "Votre récap %(year)s arrive le 1er janvier."
 
@@ -12528,10 +12549,6 @@ msgid ""
 msgstr ""
 "Mettez un film dans votre liste ou commencez une série : c'est ici que vous "
 "verrez quand la suite arrive."
-
-#: users/templates/users/user_profile.html
-msgid "Find something to watch"
-msgstr "Trouver quelque chose à voir"
 
 #: users/templates/users/user_profile.html
 msgid "Nothing coming up."

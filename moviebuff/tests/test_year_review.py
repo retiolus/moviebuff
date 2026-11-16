@@ -57,12 +57,13 @@ class YearCountsTests(TestCase):
     def watch(self, movie, when, **extra):
         return Watched.objects.create(user=self.user, movie=movie, watched_date=when, **extra)
 
-    def test_a_film_counts_in_the_year_it_was_first_seen_not_the_year_of_a_rewatch(self):
+    def test_a_film_counts_in_every_year_it_was_seen_and_once_in_each(self):
         self.watch(self.old, at(2020))
         self.watch(self.old, at(2026, 3))
+        self.watch(self.old, at(2026, 8))
         self.watch(self.new, at(2026, 4))
         films = [movie for movie, _ in read_year(self.user, 2026).films]
-        self.assertEqual(films, [self.new])
+        self.assertEqual(films, [self.old, self.new])
         self.assertEqual([m for m, _ in read_year(self.user, 2020).films], [self.old])
 
     def test_the_grade_kept_is_the_last_one_given_that_year(self):

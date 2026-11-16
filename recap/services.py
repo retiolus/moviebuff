@@ -13,12 +13,10 @@ from django.utils.translation import gettext as _
 from fedi.services.recap_notes import write_recap_note
 from moviebuff.viewing_dates import EARLIEST_YEAR
 from moviebuff.year_facts import gather, snapshot
+from moviebuff.year_review import FEWEST_VIEWINGS
 
 from .models import Recap
 from .tasks import draw_card
-
-# How few dated viewings a year can hold and still make a recap worth a link.
-FEWEST_VIEWINGS = 5
 
 
 def opens_on(year: int) -> datetime.date:

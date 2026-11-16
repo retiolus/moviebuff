@@ -1,10 +1,11 @@
 """A member's year in films and series, read off what they logged.
 
-A film counts once, in the year of its first dated viewing: somebody who saw a
-film in 2020 and again in 2026 did not discover it in 2026. An episode counts
+A film counts once in each year it was seen: a film seen in 2020 and again in
+2026 is in both, and seen twice in 2026 it is in 2026 once. An episode counts
 the same way, and a series is in a year when one of its episodes is. Nothing is
-counted twice and nothing is guessed: a viewing nobody dated is in no year, one
-dated to the month has no day, and one dated to the year has no month either.
+counted twice within a year and nothing is guessed: a viewing nobody dated is in
+no year, one dated to the month has no day, and one dated to the year has no
+month either.
 
 The year is cut in the server's time zone, the one a month or a year is stored
 at the first midnight of (:mod:`moviebuff.viewing_dates`); cutting it anywhere
@@ -28,6 +29,10 @@ from movies.models import Watched, Watchlist
 from people.models import Credit
 from tv.models import TvProgress, TvWatch
 from tv.selectors import member_ratings
+
+# How many dated viewings make a year worth drawing: below it the current year
+# asks for more, and no recap is made of it.
+FEWEST_VIEWINGS = 5
 
 # Sixteen waking hours: more of one series on one day is an import, not an evening.
 EVENING_MINUTES = 16 * 60
@@ -83,25 +88,23 @@ def years_logged(user, visible: tuple[str, ...] | None = None) -> list[int]:
 
 
 def _firsts(rows, key):
-    """Keep each title's first viewing, oldest first, from rows read oldest first."""
+    """Keep each title's first viewing of the year, from rows read oldest first."""
     kept = {}
     for row in rows:
         kept.setdefault(key(row), row)
     return list(kept.values())
 
 
-def first_films(user, year: int, visible: tuple[str, ...] | None = None) -> list:
-    """The films ``user`` first saw in ``year``, each with the viewing it counts by.
+def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
+    """The films ``user`` saw in ``year``, each by its first viewing that year.
 
     The grade kept is the latest one given that year: a rewatch later in the
     same year is where a member most often changes their mind.
     """
     start, end = bounds(year)
-    mine = narrowed(Watched.objects.filter(user=user), visible)
-    seen_before = mine.filter(watched_date__lt=start).values("movie_id")
     rows = list(
-        mine.filter(watched_date__gte=start, watched_date__lt=end)
-        .exclude(movie_id__in=seen_before)
+        narrowed(Watched.objects.filter(user=user), visible)
+        .filter(watched_date__gte=start, watched_date__lt=end)
         .select_related("movie")
         .order_by(*OLDEST_FIRST)
     )
@@ -115,18 +118,16 @@ def first_films(user, year: int, visible: tuple[str, ...] | None = None) -> list
     ]
 
 
-def first_episodes(user, year: int, visible: tuple[str, ...] | None = None) -> list:
-    """The episodes ``user`` first saw in ``year``, with their series.
+def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
+    """The episodes ``user`` saw in ``year``, each once, with their series.
 
     Only episode rows: marking a season writes one for the season and one for
     each of its episodes, and counting both would count the season twice.
     """
     start, end = bounds(year)
-    mine = narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible)
-    seen_before = mine.filter(watched_date__lt=start).values("episode_id")
     rows = (
-        mine.filter(watched_date__gte=start, watched_date__lt=end)
-        .exclude(episode_id__in=seen_before)
+        narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible)
+        .filter(watched_date__gte=start, watched_date__lt=end)
         .select_related("episode__season__show")
         .order_by(*OLDEST_FIRST)
     )
@@ -148,8 +149,8 @@ def read_year(user, year: int, visible: tuple[str, ...] | None = None) -> Year:
     )
     return Year(
         year=year,
-        films=first_films(user, year, visible),
-        episodes=first_episodes(user, year, visible),
+        films=films_seen(user, year, visible),
+        episodes=episodes_seen(user, year, visible),
         reviews=reviews,
     )
 

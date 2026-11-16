@@ -46,7 +46,7 @@ class YearTabTests(TestCase):
         self.assertEqual(response.status_code, 200)
         drawn = response.context["year"]
         self.assertEqual(drawn["year"], self.year)
-        self.assertEqual(drawn["totals"]["films"], 2)
+        self.assertEqual(drawn["totals"]["films"], 3)
         self.assertContains(response, "First time")
         self.assertContains(response, 'href="?tab=year"')
 
@@ -84,6 +84,28 @@ class YearTabTests(TestCase):
         self.assertEqual(response.context["shelf"]["year"], self.year - 1)
         self.assertEqual(list(response.context["page_obj"].object_list), [])
 
+    def test_the_year_under_way_asks_for_a_few_viewings_before_it_draws(self):
+        starting = User.objects.create_user(username="newcomer", password="pw")
+        today = timezone.localdate()
+        for title in ("One", "Two"):
+            Watched.objects.create(
+                user=starting,
+                movie=Movie.objects.create(title=title),
+                watched_date=at(today.year, today.month, 1),
+            )
+        self.client.force_login(starting)
+        response = self.client.get(reverse("actor", args=["newcomer"]), {"tab": "year"})
+        self.assertTrue(response.context["year"]["starting"])
+        self.assertEqual(response.context["year"]["missing"], 3)
+        self.assertContains(response, "3 more viewings")
+        self.assertNotContains(response, "Every film of the year")
+
+    def test_a_past_year_shows_whatever_little_it_holds(self):
+        self.client.force_login(self.user)
+        response = self._page(year=self.year - 3)
+        self.assertFalse(response.context["year"]["starting"])
+        self.assertContains(response, "Every film of the year")
+
     def test_anybody_else_is_sent_back_to_the_activity_tab(self):
         self.client.force_login(User.objects.get(username="bob"))
         response = self._page()
@@ -100,7 +122,7 @@ class YearTabTests(TestCase):
             reverse("actor", args=["alice"]), {"tab": "watched", "year": self.year}
         )
         titles = {card["title"] for card in response.context["page_obj"].object_list}
-        self.assertEqual(titles, {"First time", "Kept to myself"})
+        self.assertEqual(titles, {"Rewatched", "First time", "Kept to myself"})
         self.assertIn(self.year - 3, response.context["shelf"]["years"])
 
     def test_a_visitor_narrowing_by_year_sees_no_private_entry(self):
@@ -108,4 +130,4 @@ class YearTabTests(TestCase):
             reverse("actor", args=["alice"]), {"tab": "watched", "year": self.year}
         )
         titles = {card["title"] for card in response.context["page_obj"].object_list}
-        self.assertEqual(titles, {"First time"})
+        self.assertEqual(titles, {"Rewatched", "First time"})

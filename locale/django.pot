@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-15 17:14+0100\n"
+"POT-Creation-Date: 2026-11-16 21:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10742,6 +10742,27 @@ msgstr ""
 
 #: users/templates/users/components/year.html
 #, python-format
+msgid "%(counter)s more viewing and your year takes shape."
+msgid_plural "%(counter)s more viewings and your year takes shape."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year.html
+msgid "Log what you watch, with the day you watched it."
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(seen)s of %(needed)s"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
 msgid "Your %(year)s recap arrives on 1 January."
 msgstr ""
 
@@ -11620,10 +11641,6 @@ msgstr ""
 msgid ""
 "Put a film on your watchlist or start a series, and this is where you will "
 "see when the next one arrives."
-msgstr ""
-
-#: users/templates/users/user_profile.html
-msgid "Find something to watch"
 msgstr ""
 
 #: users/templates/users/user_profile.html

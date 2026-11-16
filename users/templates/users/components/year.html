@@ -27,13 +27,22 @@ with `public` set: no link back to a shelf, no "your".{% endcomment %}
   {% endif %}
 </div>
 
-{% if y.until %}
+{% if y.starting %}
+<section class="card shadow-sm year-starting mb-3"><div class="card-body p-4 text-center">
+  <i class="bi bi-hourglass-top fs-1 year-starting-icon" aria-hidden="true"></i>
+  <h3 class="h5 mt-2 mb-1">{% blocktranslate count counter=y.missing %}{{ counter }} more viewing and your year takes shape.{% plural %}{{ counter }} more viewings and your year takes shape.{% endblocktranslate %}</h3>
+  <p class="text-body-secondary mb-3">{% translate "Log what you watch, with the day you watched it." %}</p>
+  <progress class="year-gauge mb-1" value="{{ y.seen }}" max="{{ y.needed }}">{{ y.seen }} / {{ y.needed }}</progress>
+  <p class="small text-body-secondary mb-3">{% blocktranslate with seen=y.seen needed=y.needed %}{{ seen }} of {{ needed }}{% endblocktranslate %}</p>
+  <a class="btn btn-primary" href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
+</div></section>
+{% elif y.until %}
 <div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 January.{% endblocktranslate %}</strong></div>
 {% elif not y.empty %}
 <div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong class="flex-grow-1">{% blocktranslate with year=y.year %}Your {{ year }} recap{% endblocktranslate %}</strong><a class="btn btn-sm btn-primary" href="{% url 'recap_manage' y.year %}">{% translate "Share it" %}</a></div>
 {% endif %}
 
-{% if y.empty %}
+{% if y.starting %}{% elif y.empty %}
 <p class="text-secondary">
   {% blocktranslate with year=y.year %}Nothing dated in {{ year }}.{% endblocktranslate %}
   <a href="{% url 'search' %}">{% translate "Find a movie or series to start with" %}</a>

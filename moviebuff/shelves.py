@@ -17,9 +17,8 @@ from __future__ import annotations
 
 from operator import itemgetter
 
-from django.db.models import Min
+from django.db.models.functions import ExtractYear
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.catalogue_language import genre_name
@@ -442,33 +441,27 @@ def _newest_first(cards):
 
 
 def years_seen(user, visible: tuple[str, ...] | None = None) -> dict[str, set[int]]:
-    """Map each card key to the years its title counts in, the way a year is counted.
+    """Map each card key to the years its title was seen in.
 
-    A film counts in the year it was first seen, whatever was rewatched since;
-    a series in every year one of its episodes was first seen — the rule the
-    year of :mod:`moviebuff.year_review` counts by. A series still under way is
-    on no shelf of things seen, so a year's figures can name more series than
-    this shelf holds for it. A viewing with no date is in none.
+    A film is in every year it was seen, a series in every year one of its
+    episodes was — the rule the year of :mod:`moviebuff.year_review` counts by.
+    A series still under way is on no shelf of things seen, so a year's figures
+    can name more series than this shelf holds for it. A viewing with no date
+    is in none.
     """
     years: dict[str, set[int]] = {}
-    films = (
-        narrowed(Watched.objects.filter(user=user, watched_date__isnull=False), visible)
-        .values("movie_id")
-        .annotate(first=Min("watched_date"))
-    )
-    for row in films:
-        years[f"movie-{row['movie_id']}"] = {timezone.localtime(row["first"]).year}
-    episodes = (
-        narrowed(
-            TvWatch.objects.filter(user=user, episode__isnull=False, watched_date__isnull=False),
-            visible,
+    for model, field, kind, extra in (
+        (Watched, "movie_id", "movie", {}),
+        (TvWatch, "episode__season__show_id", "tv", {"episode__isnull": False}),
+    ):
+        rows = (
+            narrowed(model.objects.filter(user=user, watched_date__isnull=False, **extra), visible)
+            .annotate(seen_in=ExtractYear("watched_date"))
+            .values_list(field, "seen_in")
+            .distinct()
         )
-        .values("episode_id", "episode__season__show_id")
-        .annotate(first=Min("watched_date"))
-    )
-    for row in episodes:
-        key = f"tv-{row['episode__season__show_id']}"
-        years.setdefault(key, set()).add(timezone.localtime(row["first"]).year)
+        for pk, year in rows:
+            years.setdefault(f"{kind}-{pk}", set()).add(year)
     return years
 
 

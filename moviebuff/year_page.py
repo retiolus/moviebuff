@@ -17,6 +17,7 @@ from moviebuff.catalogue_language import genre_name
 from moviebuff.year_against import against_others, best_by_others
 from moviebuff.year_facts import Facts, gather
 from moviebuff.year_review import (
+    FEWEST_VIEWINGS,
     best_rated,
     days_watched,
     decades,
@@ -163,6 +164,12 @@ def year_page(user, request, today: datetime.date) -> dict:
     years = sorted({today.year, *years_logged(user)}, reverse=True)
     year = asked_year(request, years, today)
     page = draw(gather(user, year, before=year - 1 in years), today if year == today.year else None)
+    seen = page["totals"]["films"] + page["totals"]["episodes"]
+    # The year under way asks for a few viewings before it draws anything: a
+    # page of charts over two films says nothing, and a nudge says what to do.
+    page["starting"] = year == today.year and seen < FEWEST_VIEWINGS
+    page["seen"], page["needed"] = seen, FEWEST_VIEWINGS
+    page["missing"] = FEWEST_VIEWINGS - seen
     page["years"] = offered_years(years, year)
     page["undated"] = undated(user)
     return page
