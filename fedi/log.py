@@ -21,6 +21,8 @@ class FediJsonFormatter(logging.Formatter):
         # Include any extra attributes present on the record
         for attr in [
             "phase",
+            "method",
+            "path",
             "user",
             "actor",
             "remote_actor",
@@ -70,9 +72,6 @@ class FediJsonFormatter(logging.Formatter):
             "queued_n",
             "delivery_ids",
             "headers_signed",
-            "body_size",
-            "body_preview",
-            "body_sha256",
             "signature",
             "digest",
             "Authorization",

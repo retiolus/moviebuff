@@ -1,10 +1,11 @@
 import json
-import os
 
-from django.test import SimpleTestCase
+from django.http import HttpResponse
+from django.test import RequestFactory, SimpleTestCase, override_settings
 
 from fedi.log import FediJsonFormatter
 from moviebuff.logs import log_evt
+from moviebuff.middleware import RequestLoggingMiddleware
 
 
 class LoggingUtilsTests(SimpleTestCase):
@@ -16,15 +17,14 @@ class LoggingUtilsTests(SimpleTestCase):
         self.assertEqual(data["signature"], "[REDACTED]")
         self.assertEqual(data["Authorization"], "[REDACTED]")
 
-    def test_body_debug(self):
-        os.environ["AP_DEBUG_BODIES"] = "true"
-        try:
-            with self.assertLogs("fedi", level="INFO") as cm:
-                log_evt("test.body", body=b"hello world")
-        finally:
-            os.environ.pop("AP_DEBUG_BODIES", None)
-        formatter = FediJsonFormatter()
-        data = json.loads(formatter.format(cm.records[0]))
-        self.assertIn("body_preview", data)
-        self.assertEqual(data["body_size"], 11)
-        self.assertIn("body_sha256", data)
+    @override_settings(LOG_REQUESTS=True)
+    def test_request_log_records_method_and_path_only(self):
+        request = RequestFactory().post("/accounts/register/?invite=abc", {"field": "typed-value"})
+        with self.assertLogs("fedi", level="INFO") as cm:
+            RequestLoggingMiddleware(lambda request: HttpResponse())(request)
+        line = FediJsonFormatter().format(cm.records[0])
+        data = json.loads(line)
+        self.assertEqual(set(data), {"ts", "level", "evt", "method", "path"})
+        self.assertEqual(data["method"], "POST")
+        self.assertEqual(data["path"], "/accounts/register/")
+        self.assertNotIn("typed-value", line)

@@ -25,7 +25,7 @@ class CorrelationIdMiddleware:
 
 
 class RequestLoggingMiddleware:
-    """Log incoming HTTP requests when enabled."""
+    """Log each incoming request's method and path, without its query string, when enabled."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -35,8 +35,7 @@ class RequestLoggingMiddleware:
             log_evt(
                 "incoming_request",
                 method=request.method,
-                path=request.get_full_path(),
-                body=request.body,
+                path=request.path,
             )
         return self.get_response(request)
 
