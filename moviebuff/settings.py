@@ -41,6 +41,10 @@ DEBUG = DJANGO_ENV != "production"
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS")
 
+# An import's review posts one field per ticked title, and an export holds thousands.
+# The body stays capped by DATA_UPLOAD_MAX_MEMORY_SIZE.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 50_000
+
 # Which machines this server believes a forwarded address from. Not whether a
 # proxy stands in front of it — that is said where SECURE_PROXY_SSL_HEADER is
 # set, in Django's own words, about the scheme. This is the other half of the same fact, and unlike

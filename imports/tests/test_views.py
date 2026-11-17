@@ -221,6 +221,19 @@ class ReviewTests(TestCase):
         self.assertTrue(self.doubtful.selected)
         queued.assert_called_once()
 
+    def test_confirming_a_review_of_thousands_of_titles_is_not_refused(self):
+        ticked = [str(self.sure.pk)] + [str(pk) for pk in range(10**6, 10**6 + 5000)]
+
+        with patch("imports.views.tasks.queue_apply") as queued:
+            response = self.client.post(
+                reverse("import_confirm", args=[self.job.pk]), {"keep": ticked}
+            )
+
+        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+        self.sure.refresh_from_db()
+        self.assertTrue(self.sure.selected)
+        queued.assert_called_once()
+
     def test_confirming_nothing_says_so_rather_than_running_an_empty_import(self):
         with patch("imports.views.tasks.queue_apply") as queued:
             response = self.client.post(reverse("import_confirm", args=[self.job.pk]), {})

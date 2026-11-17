@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Importing what is ticked no longer fails when a review holds over a thousand titles.
+
 ## 0.2.0 — 2026-11-16
 
 ### Added
