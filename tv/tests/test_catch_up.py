@@ -98,3 +98,54 @@ class CatchUpTests(TestCase):
         response = self.post()
 
         self.assertContains(response, "Tick the episodes you watched.")
+
+
+class CatchUpAcrossSeasonsTests(TestCase):
+    """New episodes in two seasons are caught up in one press, one evening per season."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("bea", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=2, title="Two Seasons")
+        today = timezone.localdate()
+        cls.first, cls.second = (
+            TvSeason.objects.create(
+                show=cls.show,
+                season_number=number,
+                episode_count=2,
+                air_date=today - datetime.timedelta(days=30),
+            )
+            for number in (1, 2)
+        )
+        cls.old = [
+            TvEpisode.objects.create(
+                season=season, episode_number=1, air_date=today - datetime.timedelta(days=30)
+            )
+            for season in (cls.first, cls.second)
+        ]
+        set_watched(cls.user, cls.show, watched_date=timezone.now() - datetime.timedelta(days=20))
+        cls.new = [
+            TvEpisode.objects.create(
+                season=season, episode_number=2, air_date=today - datetime.timedelta(days=1)
+            )
+            for season in (cls.first, cls.second)
+        ]
+
+    def test_both_seasons_are_caught_up_without_an_error(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("tv_catch_up", args=["show", self.show.id]),
+            {
+                "watched_date": timezone.localdate().isoformat(),
+                "date_order": "ymd",
+                "visibility": "public",
+                "episode": [episode.id for episode in self.new],
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        for episode in self.new:
+            self.assertTrue(TvWatch.objects.filter(user=self.user, episode=episode).exists())
+        runs = TvWatchSession.objects.filter(user=self.user).order_by("pk")
+        self.assertEqual([run.episode for run in runs], self.new)
+        self.assertEqual([run.closed_at is None for run in runs], [False, True])

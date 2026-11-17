@@ -1027,7 +1027,9 @@ def catch_up(user, episodes, *, watched_date, visibility=None):
 
     Each episode joins a run the way a tick on the season page does, so the
     evening raises one note naming them, not one each; the runs are settled once
-    the last of their episodes is in, rather than rewritten tick by tick.
+    the last of their episodes is in, rather than rewritten tick by tick. Episodes
+    of two seasons are two runs: the first is closed when the second opens, and is
+    settled as it stands then, closed.
     """
     current = None
     with transaction.atomic():
@@ -1036,6 +1038,9 @@ def catch_up(user, episodes, *, watched_date, visibility=None):
                 continue
             entry = _tick_in_a_run(user, episode, watched_date, visibility=visibility)
             if current is not None and entry.session_id != current.pk:
+                # Opening the new run closed this one in the database, behind the
+                # copy held here; settling the copy as it was would reopen it.
+                current.refresh_from_db(fields=["closed_at"])
                 settle_watch_session(current, watched_date)
             current = entry.session
         if current is not None:
