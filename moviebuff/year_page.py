@@ -33,6 +33,8 @@ from moviebuff.year_review import (
     wall,
     years_logged,
 )
+from movies.models import Watchlist
+from tv.selectors import watchlist_shows
 
 # How big the posters of the year's wall are drawn, by how many films it holds:
 # a handful fills the width at a size worth reading, a long year shrinks to fit.
@@ -95,6 +97,11 @@ def _deltas(figures, before) -> dict | None:
     if before is None:
         return None
     return {key: figures[key] - before[key] for key in ("films", "episodes")}
+
+
+def has_watchlist(user) -> bool:
+    """Whether the member has anything on their watchlist, film or series."""
+    return Watchlist.objects.live().filter(user=user).exists() or bool(watchlist_shows(user))
 
 
 def offered_years(years: list[int], year: int) -> list[int]:
@@ -170,6 +177,8 @@ def year_page(user, request, today: datetime.date) -> dict:
     page["starting"] = year == today.year and seen < FEWEST_VIEWINGS
     page["seen"], page["needed"] = seen, FEWEST_VIEWINGS
     page["missing"] = FEWEST_VIEWINGS - seen
+    # Somebody who already listed what they mean to see is sent there first.
+    page["has_watchlist"] = page["starting"] and has_watchlist(user)
     page["years"] = offered_years(years, year)
     page["undated"] = undated(user)
     return page

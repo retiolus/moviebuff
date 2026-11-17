@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 21:07+0100\n"
+"POT-Creation-Date: 2026-11-17 19:29+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11526,6 +11526,10 @@ msgstr "Notez ce que vous regardez, avec le jour où vous l’avez vu."
 #, python-format
 msgid "%(seen)s of %(needed)s"
 msgstr "%(seen)s sur %(needed)s"
+
+#: users/templates/users/components/year.html
+msgid "Pick from your watchlist"
+msgstr "Choisir dans votre liste À voir"
 
 #: users/templates/users/components/year.html
 #: users/templates/users/user_profile.html

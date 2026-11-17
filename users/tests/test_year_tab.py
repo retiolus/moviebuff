@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import Visibility
-from movies.models import Movie, Watched
+from movies.models import Movie, Watched, Watchlist
 
 
 def at(year, month=1, day=1):
@@ -99,6 +99,11 @@ class YearTabTests(TestCase):
         self.assertEqual(response.context["year"]["missing"], 3)
         self.assertContains(response, "3 more viewings")
         self.assertNotContains(response, "Every film of the year")
+        self.assertContains(response, "/search/")
+
+        Watchlist.objects.create(user=starting, movie=Movie.objects.create(title="Someday"))
+        response = self.client.get(reverse("actor", args=["newcomer"]), {"tab": "year"})
+        self.assertContains(response, 'href="?tab=watchlist"')
 
     def test_a_past_year_shows_whatever_little_it_holds(self):
         self.client.force_login(self.user)

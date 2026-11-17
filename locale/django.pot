@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 21:07+0100\n"
+"POT-Creation-Date: 2026-11-17 19:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10754,6 +10754,10 @@ msgstr ""
 #: users/templates/users/components/year.html
 #, python-format
 msgid "%(seen)s of %(needed)s"
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "Pick from your watchlist"
 msgstr ""
 
 #: users/templates/users/components/year.html
