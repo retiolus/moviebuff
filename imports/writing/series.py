@@ -293,7 +293,12 @@ def _put_on_shelf(user, subject, shelf) -> bool:
             return False
         set_watchlist(user, subject)
         return True
-    if TvProgress.objects.live().filter(user=user, derived=False, **{field: subject}).exists():
+    standing = TvProgress.objects.live().filter(user=user, **{field: subject})
+    if standing.filter(derived=False).exists():
+        return False
+    if shelf == WATCHING and standing.filter(state=TvProgress.WATCHED).exists():
+        # Every episode is already ticked: a row saying it is under way, and not
+        # how far, says less than that, and must not take it back.
         return False
     set_progress(user, subject, shelf)
     return True

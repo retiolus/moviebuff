@@ -469,6 +469,17 @@ class SeriesWriteTests(TestCase):
             **fields,
         )
 
+    def test_a_series_already_watched_through_is_not_lowered_to_watching(self):
+        self.item(source_ref="all", episodes_watched=24, episodes_total=24)
+        services.apply(self.job)
+        before = TvProgress.objects.get(user=self.user, show=self.show)
+        self.item(source_ref="checked-in", season=None, shelf="watching")
+
+        services.apply(self.job)
+
+        after = TvProgress.objects.get(user=self.user, show=self.show)
+        self.assertEqual((before.state, after.state), (TvProgress.WATCHED, TvProgress.WATCHED))
+
     def test_a_season_watched_through_ticks_every_episode(self):
         self.item(rating=4.5, episodes_watched=24, episodes_total=24)
 
