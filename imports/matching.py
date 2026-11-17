@@ -134,7 +134,8 @@ class Matcher:
         self._connector = connector
         # Read on first use, and only by an import that needs it: a Letterboxd
         # list never asks, and a second import of the same anime list resolves
-        # from the pairings the first one filed without downloading anything.
+        # from the pairings the first one filed, reading the table only for a
+        # cour that lands on a season, to learn where in it the cour begins.
         self._mapping = mapping
         self._mapping_read = mapping is not None
 
@@ -231,8 +232,27 @@ class Matcher:
             for is_movie in _shelves_for(entry, provider):
                 found = _paired(provider, value, is_movie=is_movie, believe_peers=believe_peers)
                 if found is not None:
-                    return found
+                    return self._where_the_cour_starts(entry, found)
         return None
+
+    def _where_the_cour_starts(self, entry, found) -> Match:
+        """Put back where inside its season a cour begins, which a pairing does not keep.
+
+        A pairing names the season and nothing more, so a list's second cour found
+        by it would tick the season's first episodes. The table still knows, as
+        long as it places the number on the same season.
+        """
+        mal_id = (entry.ids or {}).get("mal")
+        if not mal_id or found.season is None:
+            return found
+        mapping = self._mappings().get(str(mal_id))
+        if (
+            mapping is None
+            or mapping.tmdb_id != found.season.show.tmdb_id
+            or mapping.season_number != found.season.season_number
+        ):
+            return found
+        return replace(found, episode_offset=mapping.episode_offset)
 
     # --- 2. TMDB's own number, handed over by the source ----------------------
 

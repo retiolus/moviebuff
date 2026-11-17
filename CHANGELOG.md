@@ -7,6 +7,7 @@
 - Importing what is ticked no longer fails when a review holds over a thousand titles.
 - Catching up on new episodes of two seasons at once no longer fails.
 - An import no longer puts a series you finished back on Watching.
+- Importing an anime list again ticks the right episodes of a part that starts mid-season.
 
 ## 0.2.0 — 2026-11-16
 

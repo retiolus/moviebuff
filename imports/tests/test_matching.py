@@ -308,6 +308,24 @@ class MappingTests(TestCase):
 
         self.assertEqual(match.episode_offset, 11)
 
+    def test_where_a_cour_starts_is_still_known_when_the_next_import_finds_it_filed(self):
+        mapping = {
+            "48569": AnimeMapping(
+                kind=TV,
+                tmdb_id=95479,
+                ids={"mal": "48569"},
+                season_number=2,
+                episode_offset=11,
+            )
+        }
+        entry = series_entry("86 Part 2", ids={"mal": "48569"})
+        Matcher(connector=a_connector(), mapping=mapping).match(entry)
+
+        again = Matcher(connector=a_connector(), mapping=mapping).match(entry)
+
+        self.assertTrue(again.certain)
+        self.assertEqual((again.season.season_number, again.episode_offset), (2, 11))
+
     def test_a_pairing_the_kinds_disagree_about_is_used_but_not_filed(self):
         # Filing it would make the next import certain of what this one is
         # asking the member about.
