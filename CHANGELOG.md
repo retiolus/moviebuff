@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 — 2026-11-17
 
 ### Fixed
 
@@ -8,6 +8,19 @@
 - Catching up on new episodes of two seasons at once no longer fails.
 - An import no longer puts a series you finished back on Watching.
 - Importing an anime list again ticks the right episodes of a part that starts mid-season.
+
+### Upgrading
+
+From 0.2.0, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.2.1
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.2.0 — 2026-11-16
 
