@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 19:29+0100\n"
+"POT-Creation-Date: 2026-11-18 22:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -10768,6 +10768,12 @@ msgstr ""
 #: users/templates/users/components/year.html
 #, python-format
 msgid "Your %(year)s recap arrives on 1 January."
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid ""
+"Your best rated, the faces of your year, your genres and how you compare "
+"with the others are kept for it."
 msgstr ""
 
 #: users/templates/users/components/year.html

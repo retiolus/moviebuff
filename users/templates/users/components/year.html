@@ -41,7 +41,7 @@ with `public` set: no link back to a shelf, no "your".{% endcomment %}
   {% endif %}
 </div></section>
 {% elif y.until %}
-<div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 January.{% endblocktranslate %}</strong></div>
+<div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><div><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 January.{% endblocktranslate %}</strong><div class="small">{% translate "Your best rated, the faces of your year, your genres and how you compare with the others are kept for it." %}</div></div></div>
 {% elif not y.empty %}
 <div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong class="flex-grow-1">{% blocktranslate with year=y.year %}Your {{ year }} recap{% endblocktranslate %}</strong><a class="btn btn-sm btn-primary" href="{% url 'recap_manage' y.year %}">{% translate "Share it" %}</a></div>
 {% endif %}
@@ -87,13 +87,17 @@ with `public` set: no link back to a shelf, no "your".{% endcomment %}
   {% endif %}
 </div>
 
+{% comment %}While the year runs, what makes somebody log is shown and the verdict
+is kept for 1 January, so that the recap still has something to tell.{% endcomment %}
 {% include 'users/components/year_calendar.html' %}
+{% if not y.until %}
 {% include 'users/components/year_middle.html' %}
 {% include 'users/components/year_podium.html' %}
 {% include 'users/components/year_people.html' %}
+{% endif %}
 {% include 'users/components/year_series.html' %}
 {% include 'users/components/year_wall.html' %}
-{% include 'users/components/year_caught.html' %}
+{% if not y.until %}{% include 'users/components/year_caught.html' %}{% endif %}
 
 {% endif %}
 

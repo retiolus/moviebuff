@@ -105,6 +105,23 @@ class YearTabTests(TestCase):
         response = self.client.get(reverse("actor", args=["newcomer"]), {"tab": "year"})
         self.assertContains(response, 'href="?tab=watchlist"')
 
+    def test_the_year_under_way_keeps_its_verdict_for_january(self):
+        member = User.objects.create_user(username="patient", password="pw")
+        today = timezone.localdate()
+        for n in range(5):
+            Watched.objects.create(
+                user=member,
+                movie=Movie.objects.create(title=f"Film {n}", genres=["Drama"]),
+                watched_date=at(today.year, today.month, 1),
+                rating=4,
+            )
+        self.client.force_login(member)
+        response = self.client.get(reverse("actor", args=["patient"]), {"tab": "year"})
+        self.assertContains(response, "Every film of the year")
+        self.assertContains(response, "arrives on 1 January")
+        self.assertNotContains(response, "year-podium")
+        self.assertNotContains(response, "year-ribbon")
+
     def test_a_past_year_shows_whatever_little_it_holds(self):
         self.client.force_login(self.user)
         response = self._page(year=self.year - 3)

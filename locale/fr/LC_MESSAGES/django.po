@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-17 19:29+0100\n"
+"POT-Creation-Date: 2026-11-18 22:03+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11540,6 +11540,14 @@ msgstr "Trouver quelque chose à voir"
 #, python-format
 msgid "Your %(year)s recap arrives on 1 January."
 msgstr "Votre récap %(year)s arrive le 1er janvier."
+
+#: users/templates/users/components/year.html
+msgid ""
+"Your best rated, the faces of your year, your genres and how you compare "
+"with the others are kept for it."
+msgstr ""
+"Vos mieux notés, les visages de votre année, vos genres et la comparaison "
+"avec les autres l’attendent."
 
 #: users/templates/users/components/year.html
 msgid "Share it"
