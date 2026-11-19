@@ -18,6 +18,7 @@ from django.db import models
 
 from imports.sources import SOURCE_CHOICES
 from moviebuff.catalogues import MOVIE, TV
+from movies.utils import tmdb_poster_url
 
 KIND_CHOICES = [(MOVIE, "Movie"), (TV, "Series")]
 
@@ -216,6 +217,14 @@ class ImportItem(models.Model):
         whole series, the film when it was a film.
         """
         return self.season or self.show or self.movie
+
+    @property
+    def poster_url_thumb(self) -> str:
+        """Return the matched title's poster at the size a review row draws it, or ``""``."""
+        if self.movie:
+            return tmdb_poster_url(self.movie.poster_path, size="w92")
+        paths = [row.tmdb_poster_path for row in (self.season, self.show) if row]
+        return tmdb_poster_url(next((path for path in paths if path), ""), size="w92")
 
     @property
     def needs_review(self) -> bool:

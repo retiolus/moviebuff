@@ -108,6 +108,7 @@ See [federation.md](federation.md) for what travels between servers.
 - You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added and what was already there.
 - A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
+- Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten.
 - Imported viewings are not pushed into your followers' feeds.
 - **Connect your Jellyfin server** with MovieBuff's own plugin: what you watch there is logged here as you watch it.

@@ -2111,13 +2111,8 @@ msgid "Movies"
 msgstr "Films"
 
 #: imports/templates/imports/components/item_row.html
-#, python-format
-msgid "Matched to %(show)s"
-msgstr "Correspond à %(show)s"
-
-#: imports/templates/imports/components/item_row.html
-msgid "Matched to"
-msgstr "Correspond à"
+msgid "Your export"
+msgstr "Votre export"
 
 #: imports/templates/imports/components/item_row.html
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
@@ -2172,6 +2167,14 @@ msgstr "noté %(rating)s"
 #: imports/templates/imports/components/item_row.html
 msgid "with a review"
 msgstr "avec une critique"
+
+#: imports/templates/imports/components/item_row.html
+msgid "Found on MovieBuff"
+msgstr "Trouvé sur MovieBuff"
+
+#: imports/templates/imports/components/item_row.html
+msgid "Not found on MovieBuff"
+msgstr "Rien de trouvé sur MovieBuff"
 
 #: imports/templates/imports/components/item_row.html
 msgid "Only part of it was watched, and only that part will be ticked off."

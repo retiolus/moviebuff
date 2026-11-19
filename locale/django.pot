@@ -1936,12 +1936,7 @@ msgid "Movies"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
-#, python-format
-msgid "Matched to %(show)s"
-msgstr ""
-
-#: imports/templates/imports/components/item_row.html
-msgid "Matched to"
+msgid "Your export"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
@@ -1996,6 +1991,14 @@ msgstr ""
 
 #: imports/templates/imports/components/item_row.html
 msgid "with a review"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Found on MovieBuff"
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+msgid "Not found on MovieBuff"
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html

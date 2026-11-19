@@ -180,7 +180,7 @@ class ReviewTests(TestCase):
             title="A Very Different Film",
             year=2019,
             movie=Movie.objects.create(
-                tmdb_id=9, title="Mother of Chernobyl", overview="", tmdb_poster_path=""
+                tmdb_id=9, title="Mother of Chernobyl", overview="", tmdb_poster_path="/m.jpg"
             ),
             shelf="watched",
             state=ImportItem.DOUBTFUL,
@@ -193,7 +193,8 @@ class ReviewTests(TestCase):
         # weigh it against.
         self.assertContains(response, "A Very Different Film")
         self.assertContains(response, "Mother of Chernobyl")
-        self.assertContains(response, "Matched to")
+        self.assertContains(response, "Found on MovieBuff")
+        self.assertContains(response, "/w92/m.jpg")
         self.assertEqual(wrong.selected, False)
 
     def test_a_sure_row_arrives_ticked_and_a_doubtful_one_does_not(self):
