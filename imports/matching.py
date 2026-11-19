@@ -60,6 +60,13 @@ from tv.services import remember_external_id as remember_tv_id
 # One page of TMDB results, ranked by popularity rather than by likeness.
 CANDIDATES = 20
 
+# How far TMDB may date a film from a source's year, which often counts from a festival.
+YEARS_EARLIER = 1
+YEARS_LATER = 2
+
+# How far a title of the other kind may be dated from a source's year.
+YEARS_APART_ACROSS_KINDS = 1
+
 # The catalogues that number their films and their series apart, each from one.
 # TMDB is the only one a source hands over that does: 603 is a film there and
 # also an unrelated series, so a number of theirs read on the wrong shelf does
@@ -398,7 +405,11 @@ class Matcher:
         if exact:
             return self._take(entry, exact, own, is_movie=entry.is_movie, exact=True)
         crossed = self._search(entry, not entry.is_movie) or _Found([], False)
-        exact = _exactly_named(entry.title, crossed.results, not entry.is_movie)
+        exact = [
+            result
+            for result in _exactly_named(entry.title, crossed.results, not entry.is_movie)
+            if _near_its_year(entry, result)
+        ]
         if exact:
             return self._take(entry, exact, crossed, is_movie=not entry.is_movie, exact=True)
         if own.results:
@@ -418,6 +429,11 @@ class Matcher:
         review page is, by that measure, a reason not to tick the row.
         """
         note = _why(entry, results, found, is_movie=is_movie, exact=exact)
+        if exact and not note and not _in_its_years(entry, results[0], is_movie):
+            note = _("TMDB dates this title %(found)s, not %(year)s.") % {
+                "found": _year_of(results[0]),
+                "year": entry.year,
+            }
         return self._catalogue(
             entry, results[0], is_movie, certain=not note and bool(entry.year), note=note
         )
@@ -425,12 +441,13 @@ class Matcher:
     def _search(self, entry, is_movie) -> _Found | None:
         """Ask one catalogue for the title, narrowed by year, then widened."""
         try:
-            results = self._ask(entry.title, entry.year, is_movie)
+            results = _not_earlier(entry, self._ask(entry.title, entry.year, is_movie), is_movie)
             if not results and entry.year:
                 # A film catalogued under the year it was finished rather than
                 # released — or a series TMDB dates by its first season — is
                 # found by the title alone, and judged on what comes back.
-                return _Found(self._ask(entry.title, None, is_movie)[:CANDIDATES], False)
+                widened = _not_earlier(entry, self._ask(entry.title, None, is_movie), is_movie)
+                return _Found(widened[:CANDIDATES], False)
         except (requests.RequestException, ValueError):
             return None
         return _Found(results[:CANDIDATES], bool(entry.year))
@@ -576,3 +593,34 @@ def _exactly_named(title, results, is_movie) -> list:
         for result in results
         if any(normalise(result.get(key) or "") == wanted for key in keys)
     ]
+
+
+def _year_of(result) -> int | None:
+    """Return the year TMDB dates a search result by, ``None`` when it gives none."""
+    day = result.get("release_date") or result.get("first_air_date") or ""
+    try:
+        return int(day[:4])
+    except ValueError:
+        return None
+
+
+def _not_earlier(entry, results, is_movie) -> list:
+    """Drop the films TMDB dates too long before the source's year to be the one it means."""
+    if not (is_movie and entry.year):
+        return list(results)
+    earliest = entry.year - YEARS_EARLIER
+    return [result for result in results if (_year_of(result) or earliest) >= earliest]
+
+
+def _in_its_years(entry, result, is_movie) -> bool:
+    """Whether a film's year is the source's, or as late as a release after a festival."""
+    year = _year_of(result)
+    if not (is_movie and entry.year and year):
+        return True
+    return entry.year <= year <= entry.year + YEARS_LATER
+
+
+def _near_its_year(entry, result) -> bool:
+    """Whether a title of the other kind is dated within a year of the source's."""
+    year = _year_of(result)
+    return not (entry.year and year) or abs(year - entry.year) <= YEARS_APART_ACROSS_KINDS

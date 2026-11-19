@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 11:08+0100\n"
+"POT-Creation-Date: 2026-11-19 16:37+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1964,6 +1964,11 @@ msgstr "TMDB n'a pas répondu pendant la recherche."
 #: imports/matching.py
 msgid "Nothing on TMDB answers to this title."
 msgstr "Rien sur TMDB ne répond à ce titre."
+
+#: imports/matching.py
+#, python-format
+msgid "TMDB dates this title %(found)s, not %(year)s."
+msgstr "TMDB date ce titre de %(found)s, et non de %(year)s."
 
 #: imports/matching.py
 msgid "Your export named this a movie, and this is a series of that name."

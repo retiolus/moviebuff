@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-16 11:08+0100\n"
+"POT-Creation-Date: 2026-11-19 16:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1791,6 +1791,11 @@ msgstr ""
 
 #: imports/matching.py
 msgid "Nothing on TMDB answers to this title."
+msgstr ""
+
+#: imports/matching.py
+#, python-format
+msgid "TMDB dates this title %(found)s, not %(year)s."
 msgstr ""
 
 #: imports/matching.py

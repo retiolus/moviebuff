@@ -5,6 +5,7 @@
 ### Fixed
 
 - An import finds a lesser-known movie that more popular titles used to hide.
+- An import matches titles by year, no longer filing a remake under the original.
 
 ## 0.2.1 — 2026-11-17
 
