@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An import finds a lesser-known movie that more popular titles used to hide.
+
 ## 0.2.1 — 2026-11-17
 
 ### Fixed

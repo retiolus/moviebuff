@@ -398,6 +398,19 @@ class TitleSearchTests(TestCase):
         self.assertFalse(match.certain)
         self.assertEqual(match.movie.tmdb_id, 7)
 
+    def test_a_title_below_the_first_few_results_is_found(self):
+        others = [
+            {"id": n, "title": f"The Hunger Games {n}", "release_date": "2023-11-15"}
+            for n in range(1, 10)
+        ]
+        hunger = {"id": 1071806, "title": "Hunger", "release_date": "2023-04-08"}
+        connector = a_connector(search_movie=[*others, hunger])
+
+        match = Matcher(connector=connector).match(movie_entry("Hunger", 2023))
+
+        self.assertEqual(match.movie.tmdb_id, 1071806)
+        self.assertTrue(match.certain)
+
     def test_a_title_with_no_year_is_never_certain(self):
         connector = a_connector(search_movie=[{"id": 129, "title": "Spirited Away"}])
 

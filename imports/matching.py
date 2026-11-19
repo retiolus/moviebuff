@@ -57,10 +57,8 @@ from tv.selectors import resolve_subject
 from tv.services import TmdbUnreachable, ensure_season, ensure_show
 from tv.services import remember_external_id as remember_tv_id
 
-# The number of TMDB search results looked at. Past the first few the ranking has
-# stopped meaning anything, and a title that is not in them is not going to be
-# recognised by reading further down.
-CANDIDATES = 5
+# One page of TMDB results, ranked by popularity rather than by likeness.
+CANDIDATES = 20
 
 # The catalogues that number their films and their series apart, each from one.
 # TMDB is the only one a source hands over that does: 603 is a film there and
