@@ -22,6 +22,7 @@ and nobody's feed is flooded with a decade of viewings. See that module.
 from __future__ import annotations
 
 import datetime
+from collections import defaultdict
 from dataclasses import asdict
 
 import requests
@@ -32,7 +33,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.tmdb_connector import TMDbConnector
 from fedi.backfill import backfilling
-from imports.matching import Matcher
+from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
 from imports.own_lists import write_lists
 from imports.sources import Entry, source
@@ -144,6 +145,8 @@ def scan(job, *, matcher=None, limit=None) -> int:
         job.scanned = done
         job.save(update_fields=["scanned", "updated_at"])
     left = _unsettled(job).count()
+    if batch and not left:
+        _untick_movies_matched_twice(job)
     job.stats = counts(job)
     # Only finished when nothing is left. A batch that ends with more to do
     # leaves the job scanning, which is what the page is already saying.
@@ -152,6 +155,26 @@ def scan(job, *, matcher=None, limit=None) -> int:
         job.scanned = job.total
     job.save(update_fields=["state", "stats", "scanned", "updated_at"])
     return left
+
+
+def _untick_movies_matched_twice(job):
+    """Leave unticked the titles that landed on a movie another title landed on: one is wrong."""
+    said = str(_("Another title in this import was matched to this same movie."))
+    undecided = job.items.filter(state__in=[ImportItem.MATCHED, ImportItem.DOUBTFUL])
+    by_movie = defaultdict(list)
+    for item in undecided.exclude(movie=None).only("movie", "title", "year", "note", "state"):
+        by_movie[item.movie_id].append(item)
+    for rows in by_movie.values():
+        # One title twice, a copy in each of two libraries, is no mistake.
+        if len({(normalise(row.title), row.year) for row in rows}) < 2:
+            continue
+        for item in rows:
+            if said in item.note:
+                continue
+            item.state = ImportItem.DOUBTFUL
+            item.selected = False
+            item.note = " ".join(line for line in (said, item.note) if line)[:255]
+            item.save(update_fields=["state", "selected", "note", "updated_at"])
 
 
 def _unsettled(job):

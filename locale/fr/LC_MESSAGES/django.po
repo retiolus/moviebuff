@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 16:37+0100\n"
+"POT-Creation-Date: 2026-11-19 17:39+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2029,6 +2029,10 @@ msgstr "Ce fichier n'est pas un export %(source)s."
 #: imports/services.py
 msgid "That export holds nothing to import."
 msgstr "Cet export ne contient rien à importer."
+
+#: imports/services.py
+msgid "Another title in this import was matched to this same movie."
+msgstr "Un autre titre de cet import correspond aussi à ce film."
 
 #: imports/services.py
 #, python-format

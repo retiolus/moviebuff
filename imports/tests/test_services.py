@@ -111,7 +111,9 @@ class ScanTests(TestCase):
     def test_a_certain_match_arrives_ticked(self):
         movie = Movie.objects.create(tmdb_id=496243, title="Parasite", overview="")
         matcher = Mock()
-        matcher.match.return_value = Match(movie=movie, certain=True)
+        matcher.match.side_effect = lambda entry: (
+            Match(movie=movie, certain=True) if entry.title == "Parasite" else Match(note="x")
+        )
 
         services.scan(self.job, matcher=matcher)
 
@@ -123,7 +125,9 @@ class ScanTests(TestCase):
     def test_a_doubtful_match_arrives_unticked_with_its_reason(self):
         movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")
         matcher = Mock()
-        matcher.match.return_value = Match(movie=movie, note="Two titles match.")
+        matcher.match.side_effect = lambda entry: (
+            Match(movie=movie, note="Two titles match.") if entry.title == "Heat" else Match()
+        )
 
         services.scan(self.job, matcher=matcher)
 
@@ -131,6 +135,49 @@ class ScanTests(TestCase):
         self.assertEqual(item.state, ImportItem.DOUBTFUL)
         self.assertFalse(item.selected)
         self.assertEqual(item.note, "Two titles match.")
+
+    def test_two_titles_matched_to_one_movie_are_both_left_unticked_once(self):
+        movie = Movie.objects.create(tmdb_id=948, title="Halloween", overview="")
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: (
+            Match(movie=movie, certain=True)
+            if entry.title == "Parasite"
+            else Match(movie=movie, note="Several titles match.")
+        )
+        said = "Another title in this import was matched to this same movie."
+
+        services.scan(self.job, matcher=matcher)
+        services.scan(self.job, matcher=matcher)
+
+        parasite, heat = self.job.items.get(title="Parasite"), self.job.items.get(title="Heat")
+        for item in (parasite, heat):
+            self.assertEqual(item.state, ImportItem.DOUBTFUL)
+            self.assertFalse(item.selected)
+        self.assertEqual(parasite.note, said)
+        self.assertEqual(heat.note, f"{said} Several titles match.")
+
+        # The member's own tick outlives the scan being run again, in another language.
+        french = "Un autre titre de cet import correspond aussi à ce film."
+        ImportItem.objects.filter(pk=parasite.pk).update(selected=True, note=french)
+        services.scan(self.job, matcher=matcher)
+        self.assertTrue(self.job.items.get(pk=parasite.pk).selected)
+
+    def test_one_title_twice_or_a_series_twice_is_no_mistake(self):
+        job = ImportJob.objects.create(user=self.user, source="jellyfin", total=4)
+        for ref, title in (("a", "Heat"), ("b", "Heat"), ("c", "86"), ("d", "86 Part 2")):
+            ImportItem.objects.create(job=job, source_ref=ref, kind="movie", title=title, year=1995)
+        movie = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        show = TvShow.objects.create(tmdb_id=95479, title="86")
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: Match(
+            movie=movie if entry.title == "Heat" else None,
+            show=None if entry.title == "Heat" else show,
+            certain=True,
+        )
+
+        services.scan(job, matcher=matcher)
+
+        self.assertFalse(job.items.exclude(state=ImportItem.MATCHED).exists())
 
     def test_a_row_becomes_what_it_matched_rather_than_what_the_file_called_it(self):
         # Letterboxd files everything as a film; a series found under that name
@@ -212,6 +259,7 @@ class ScanTests(TestCase):
         # Batched because a worker killed mid-run — a deploy, a restart — must
         # cost one batch and not the whole job.
         self.assertEqual(left, 1)
+        self.assertTrue(self.job.items.get(state=ImportItem.MATCHED).selected)
         self.assertEqual(matcher.match.call_count, 1)
         self.job.refresh_from_db()
         self.assertEqual(self.job.state, ImportJob.SCANNING)
