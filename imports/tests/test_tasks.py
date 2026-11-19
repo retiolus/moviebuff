@@ -5,13 +5,17 @@ be queued, or one whose step raised, has to leave a page a member can act on
 rather than a spinner that never resolves.
 """
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.utils.translation import gettext_lazy
 
 from imports import tasks
-from imports.models import ImportJob
+from imports.matching import Match
+from imports.models import ImportItem, ImportJob
+from movies.models import Movie
+from users.models import get_or_create_profile
 
 
 class QueueTests(TestCase):
@@ -24,7 +28,7 @@ class QueueTests(TestCase):
         with patch.object(tasks.scan_import, "delay") as delay:
             self.assertTrue(tasks.queue_scan(self.job))
 
-        delay.assert_called_once_with(self.job.pk)
+        delay.assert_called_once_with(self.job.pk, None)
         self.job.refresh_from_db()
         self.assertEqual(self.job.state, ImportJob.SCANNING)
 
@@ -48,7 +52,7 @@ class QueueTests(TestCase):
 
         scan.assert_called_once_with(self.job, limit=tasks.SCAN_BATCH)
         # A deploy or a restart between two batches costs one batch, not the job.
-        delay.assert_called_once_with(self.job.pk)
+        delay.assert_called_once_with(self.job.pk, None)
 
     def test_the_last_batch_queues_nothing(self):
         with (
@@ -71,6 +75,35 @@ class QueueTests(TestCase):
         self.job.refresh_from_db()
         self.assertEqual(self.job.state, ImportJob.FAILED)
         self.assertIn("TMDB is out", self.job.last_error)
+
+    @override_settings(LANGUAGE_CODE="en")
+    def test_what_a_step_writes_is_in_the_language_the_member_reads(self):
+        item = ImportItem.objects.create(job=self.job, source_ref="a", kind="movie", title="Heat")
+        movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")
+        matcher = Mock()
+        english = "Several titles match this one exactly."
+        french = "Plusieurs titres correspondent exactement à celui-ci."
+        # Passed by name, so the catalogue does not take this test for a source of it.
+        matcher.match.return_value = Match(movie=movie, note=gettext_lazy(english))
+        # The page that started it first, then the member's choice, then the server's.
+        for chosen, read_in, said in (
+            ("", "fr", french),
+            ("fr", None, french),
+            ("", None, english),
+        ):
+            with self.subTest(chosen=chosen, read_in=read_in):
+                profile = get_or_create_profile(self.user)
+                profile.language = chosen
+                profile.save()
+                ImportItem.objects.filter(pk=item.pk).update(
+                    state=ImportItem.UNMATCHED, movie=None, note=""
+                )
+
+                with patch.object(tasks.services, "Matcher", return_value=matcher):
+                    tasks.scan_import(self.job.pk, read_in)
+
+                item.refresh_from_db()
+                self.assertEqual(item.note, said)
 
     def test_a_job_deleted_while_it_waited_is_not_an_error(self):
         job_id = self.job.pk

@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -72,7 +73,7 @@ def start(request):
         messages.error(request, str(error))
         return redirect("bring_from", key=found.service_key)
 
-    tasks.queue_scan(job)
+    tasks.queue_scan(job, get_language())
     return redirect("import_review", job_id=job.pk)
 
 
@@ -116,7 +117,7 @@ def confirm(request, job_id):
         messages.error(request, _("Nothing is ticked, so there is nothing to import."))
         return redirect("import_review", job_id=job.pk)
 
-    tasks.queue_apply(job)
+    tasks.queue_apply(job, get_language())
     return redirect("import_review", job_id=job.pk)
 
 
@@ -132,9 +133,9 @@ def resume(request, job_id):
     """
     job = _job_of(request, job_id)
     if job.state == ImportJob.APPLYING:
-        tasks.queue_apply(job)
+        tasks.queue_apply(job, get_language())
     elif job.state in (ImportJob.SCANNING, ImportJob.FAILED):
-        tasks.queue_scan(job)
+        tasks.queue_scan(job, get_language())
     return redirect("import_review", job_id=job.pk)
 
 

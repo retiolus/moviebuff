@@ -16,10 +16,12 @@ button again.
 from __future__ import annotations
 
 from celery import shared_task
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
 from imports import services
 from imports.models import ImportJob
+from users.models import language_of
 from users.selectors_restrictions import is_held_back
 
 # One retry, well after the first attempt. What makes a scan fail is TMDB or the
@@ -36,22 +38,29 @@ APPLY_BATCH = 25
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
-def scan_import(self, job_id):
+def scan_import(self, job_id, language=None):
     """Look up a batch of titles, and queue the next batch if any are left."""
-    _run(self, job_id, services.scan, SCAN_BATCH, scan_import)
+    _run(self, job_id, services.scan, SCAN_BATCH, scan_import, language)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
-def apply_import(self, job_id):
+def apply_import(self, job_id, language=None):
     """Write a batch of the items the member kept, and queue the next."""
-    _run(self, job_id, services.apply, APPLY_BATCH, apply_import)
+    _run(self, job_id, services.apply, APPLY_BATCH, apply_import, language)
 
 
-def _run(task, job_id, step, batch, again):
-    job = ImportJob.objects.filter(pk=job_id).first()
+def _run(task, job_id, step, batch, again, language):
+    job = ImportJob.objects.select_related("user__userprofile").filter(pk=job_id).first()
     if job is None:
         # The member deleted the import while it was queued, which is an answer.
         return
+    # What a step writes is read later on the member's pages: in the language the
+    # page that started it was read in, else the one they chose.
+    with translation.override(language or language_of(job.user)):
+        _run_step(task, job, step, batch, again, language)
+
+
+def _run_step(task, job, step, batch, again, language):
     if is_held_back(job.user_id):
         # Writing the import is the member acting, which a frozen or suspended
         # account may not. Left failed, not retried: lifted, the member starts again.
@@ -65,7 +74,7 @@ def _run(task, job_id, step, batch, again):
         fail(job, error)
         raise task.retry(exc=error, countdown=RETRY_DELAY) from error
     if left:
-        again.delay(job_id)
+        again.delay(job.pk, language)
 
 
 def fail(job, error):
@@ -75,17 +84,17 @@ def fail(job, error):
     job.save(update_fields=["state", "last_error", "updated_at"])
 
 
-def queue_scan(job) -> bool:
-    """Hand a fresh job to the worker. Says whether it got there."""
-    return _queue(scan_import, job)
+def queue_scan(job, language=None) -> bool:
+    """Hand a fresh job to the worker, to write in ``language``. Says whether it got there."""
+    return _queue(scan_import, job, language)
 
 
-def queue_apply(job) -> bool:
-    """Hand an approved job to the worker. Says whether it got there."""
-    return _queue(apply_import, job)
+def queue_apply(job, language=None) -> bool:
+    """Hand an approved job to the worker, to write in ``language``. Says whether it got there."""
+    return _queue(apply_import, job, language)
 
 
-def _queue(task, job) -> bool:
+def _queue(task, job, language) -> bool:
     """Send the task, and leave the job legible if the broker is out.
 
     Never run inline instead: a scan is six hundred remote calls, and a request
@@ -94,7 +103,7 @@ def _queue(task, job) -> bool:
     hangs until gunicorn gives up on it.
     """
     try:
-        task.delay(job.pk)
+        task.delay(job.pk, language)
     except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
         fail(job, _("This server could not start the job. Try again in a moment."))
         job.last_error = f"{job.last_error} ({error})"[:500]

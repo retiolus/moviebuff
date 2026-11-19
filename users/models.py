@@ -505,6 +505,12 @@ def get_or_create_profile(user):
     return profile
 
 
+def language_of(user) -> str:
+    """Return the language ``user`` chose to read this server in, or the server's own."""
+    profile = getattr(user, "userprofile", None)
+    return getattr(profile, "language", "") or settings.LANGUAGE_CODE
+
+
 class AccountOrigin(models.Model):
     """Where an account was made from and when, kept a year for a judge to ask for.
 

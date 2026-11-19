@@ -8,6 +8,7 @@
 - An import matches titles by year, no longer filing a remake under the original.
 - An import leaves unticked two titles it matched to the same movie.
 - Reviewing an import shows where each title came from beside what was found, with its poster.
+- An import's notes and results are written in your language rather than in English.
 
 ## 0.2.1 — 2026-11-17
 

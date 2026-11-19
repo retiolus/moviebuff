@@ -44,20 +44,22 @@ class UploadTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def post(self, **overrides):
+    def post(self, headers=None, **overrides):
         data = {"source": "letterboxd", "export": an_export(**{"diary.csv": DIARY_CSV})}
         data.update(overrides)
         with patch("imports.views.tasks.queue_scan") as queued:
-            response = self.client.post(reverse("import_start"), data)
+            response = self.client.post(reverse("import_start"), data, headers=headers)
         return response, queued
 
     def test_a_file_becomes_a_job_and_is_sent_off_to_be_looked_up(self):
-        response, queued = self.post()
+        # A member who chose no language reads the one their browser asks for, and
+        # what the lookup writes is read on those same pages.
+        response, queued = self.post(headers={"Accept-Language": "fr"})
 
         job = ImportJob.objects.get(user=self.user)
         self.assertRedirects(response, reverse("import_review", args=[job.pk]))
         self.assertEqual(job.items.count(), 1)
-        queued.assert_called_once()
+        queued.assert_called_once_with(job, "fr")
 
     def test_the_wrong_file_says_so_and_files_nothing(self):
         wrong = io.BytesIO(b"Name,Year\nHeat,1995")

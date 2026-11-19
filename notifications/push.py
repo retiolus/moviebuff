@@ -24,7 +24,7 @@ from connectors import webpush
 from fedi.models import FediReply
 from fedi.selectors import post_pages
 from fedi.utils import absolute_url, address_in
-from users.models import NotificationSound
+from users.models import NotificationSound, language_of
 
 from .models import Notification
 from .told import TOLD_BY_THE_SERVER, said_by_the_server
@@ -112,11 +112,6 @@ def push_contact() -> str:
     return settings.ACTIVITYPUB_DOMAIN
 
 
-def _language_of(user) -> str:
-    profile = getattr(user, "userprofile", None)
-    return getattr(profile, "language", "") or settings.LANGUAGE_CODE
-
-
 def sentence_for(row: Notification) -> str:
     """Return what happened, in one line, in the language it will be read in."""
     if row.kind in TOLD_BY_THE_SERVER:
@@ -151,7 +146,7 @@ def payload_for(row: Notification) -> str:
     of the strings below are already cut to the width of their column, so this
     is nowhere near it.
     """
-    with translation.override(_language_of(row.recipient)):
+    with translation.override(language_of(row.recipient)):
         body = {
             "title": sentence_for(row),
             # What these rows keep there is a code for the title, not words.
