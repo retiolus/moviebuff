@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 — 2026-11-19
 
 ### Fixed
 
@@ -9,6 +9,21 @@
 - An import leaves unticked two titles it matched to the same movie.
 - Reviewing an import shows where each title came from beside what was found, with its poster.
 - An import's notes and results are written in your language rather than in English.
+
+### Upgrading
+
+From 0.2.1, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.2.2
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.2.1 — 2026-11-17
 
