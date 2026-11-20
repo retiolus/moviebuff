@@ -1,4 +1,4 @@
-"""The form of an account block: how far to keep an account, and why."""
+"""The forms about an account of another server: how far to keep it, a post of it removed."""
 
 from django import forms
 from django.utils.translation import gettext_lazy as _
@@ -6,6 +6,17 @@ from django.utils.translation import gettext_lazy as _
 from fedi.models import FediAccountBlock
 
 from .models import REPORT_NOTE_MAX
+
+
+def _moderators_note() -> forms.CharField:
+    return forms.CharField(
+        label=_("Note for the moderators"),
+        help_text=_("Optional. Nobody else is shown it."),
+        max_length=REPORT_NOTE_MAX,
+        required=False,
+        strip=True,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
 
 
 class AccountBlockForm(forms.Form):
@@ -23,11 +34,8 @@ class AccountBlockForm(forms.Form):
         ],
         widget=forms.RadioSelect(attrs={"class": "form-check-input"}),
     )
-    reason = forms.CharField(
-        label=_("Note for the moderators"),
-        help_text=_("Optional. Nobody else is shown it."),
-        max_length=REPORT_NOTE_MAX,
-        required=False,
-        strip=True,
-        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
-    )
+    reason = _moderators_note()
+
+
+class PostRemoveForm(forms.Form):
+    note = _moderators_note()

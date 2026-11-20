@@ -99,6 +99,8 @@ def _changes(line: ModerationAction) -> list[str]:
         kinds = dict(DecisionKind.choices)
         if data.get("kind") in kinds:
             said.append(_("Against: %(kind)s") % {"kind": kinds[data["kind"]]})
+    elif line.kind == ModerationAction.Kind.POST_REMOVED and data.get("note"):
+        said.append(_("Note: %(text)s") % {"text": data["note"]})
     elif line.kind == ModerationAction.Kind.ENTRY_REMOVED and data.get("entry"):
         said.append(_("Removed: %(what)s") % {"what": data["entry"].get("title", "")})
     elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":

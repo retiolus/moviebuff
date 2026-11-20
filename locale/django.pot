@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:18+0100\n"
+"POT-Creation-Date: 2026-11-20 19:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2495,6 +2495,7 @@ msgstr ""
 
 #: lists/templates/lists/add.html lists/templates/lists/edit.html
 #: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/account_purge.html
 #: moderation/templates/moderation/account_unblock.html
 #: moderation/templates/moderation/announcement_form.html
@@ -2579,6 +2580,7 @@ msgid "Change"
 msgstr ""
 
 #: lists/templates/lists/components/member_actions.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/components/account_post.html
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_decide.html
@@ -2899,6 +2901,10 @@ msgstr ""
 msgid "It can't end before it starts."
 msgstr ""
 
+#: moderation/forms_accounts.py moderation/templates/moderation/report.html
+msgid "Optional. Nobody else is shown it."
+msgstr ""
+
 #: moderation/forms_accounts.py
 msgid "What to do"
 msgstr ""
@@ -2910,10 +2916,6 @@ msgstr ""
 #: moderation/forms_accounts.py
 msgid ""
 "Suspend: nothing comes in from it or goes out to it, its follows are cut"
-msgstr ""
-
-#: moderation/forms_accounts.py moderation/templates/moderation/report.html
-msgid "Optional. Nobody else is shown it."
 msgstr ""
 
 #: moderation/forms_appeals.py
@@ -3637,6 +3639,7 @@ msgstr ""
 
 #: moderation/sections.py moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/accounts.html
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_accounts.html
@@ -3858,6 +3861,7 @@ msgstr ""
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/appeal.html
 #: moderation/templates/moderation/components/sections.html
@@ -3872,6 +3876,15 @@ msgstr ""
 #: moderation/templates/moderation/server_block.html
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid "Administration"
+msgstr ""
+
+#: moderation/templates/moderation/account.html
+msgid "The post is out of sight for everybody here."
+msgstr ""
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/components/account_post.html
+msgid "Restore"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
@@ -4019,6 +4032,21 @@ msgstr ""
 
 #: moderation/templates/moderation/account_block.html
 msgid "Limit or suspend"
+msgstr ""
+
+#: moderation/templates/moderation/account_post_remove.html
+#, python-format
+msgid "Remove a post of %(handle)s"
+msgstr ""
+
+#: moderation/templates/moderation/account_post_remove.html
+msgid "Remove a post"
+msgstr ""
+
+#: moderation/templates/moderation/account_post_remove.html
+msgid ""
+"Nobody here sees it any more, until it is restored. Nothing is sent to its "
+"server."
 msgstr ""
 
 #: moderation/templates/moderation/account_purge.html
@@ -4222,26 +4250,6 @@ msgstr ""
 
 #: moderation/templates/moderation/blocks.html
 msgid "No server is blocked."
-msgstr ""
-
-#: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/report.html
-msgid "Open where it was posted"
-msgstr ""
-
-#: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/report_form.html
-#, python-format
-msgid "Warning: %(warning)s"
-msgstr ""
-
-#: moderation/templates/moderation/components/account_post.html
-msgid "Nothing of it is held here."
-msgstr ""
-
-#: moderation/templates/moderation/components/account_post.html
-msgid "Restore"
 msgstr ""
 
 #: moderation/templates/moderation/components/accounts_scope.html
@@ -4675,6 +4683,22 @@ msgstr ""
 #: moderation/templates/moderation/report.html
 #, python-format
 msgid "Report #%(number)s"
+msgstr ""
+
+#: moderation/templates/moderation/components/post_quote.html
+#: moderation/templates/moderation/report.html
+msgid "Open where it was posted"
+msgstr ""
+
+#: moderation/templates/moderation/components/post_quote.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/report_form.html
+#, python-format
+msgid "Warning: %(warning)s"
+msgstr ""
+
+#: moderation/templates/moderation/components/post_quote.html
+msgid "Nothing of it is held here."
 msgstr ""
 
 #: moderation/templates/moderation/components/public_links.html
@@ -6981,15 +7005,11 @@ msgid ""
 msgstr ""
 
 #: moderation/views/accounts.py
-msgid "This server holds no such post of that account."
-msgstr ""
-
-#: moderation/views/accounts.py
-msgid "The post is out of sight for everybody here."
-msgstr ""
-
-#: moderation/views/accounts.py
 msgid "That post was already out of sight."
+msgstr ""
+
+#: moderation/views/accounts.py
+msgid "This server holds no such post of that account."
 msgstr ""
 
 #: moderation/views/accounts.py
@@ -7201,6 +7221,11 @@ msgstr ""
 #: moderation/views/log.py
 #, python-format
 msgid "Against: %(kind)s"
+msgstr ""
+
+#: moderation/views/log.py
+#, python-format
+msgid "Note: %(text)s"
 msgstr ""
 
 #: moderation/views/log.py

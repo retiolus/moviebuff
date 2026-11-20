@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:18+0100\n"
+"POT-Creation-Date: 2026-11-20 19:39+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2695,6 +2695,7 @@ msgstr "Ajouter"
 
 #: lists/templates/lists/add.html lists/templates/lists/edit.html
 #: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/account_purge.html
 #: moderation/templates/moderation/account_unblock.html
 #: moderation/templates/moderation/announcement_form.html
@@ -2779,6 +2780,7 @@ msgid "Change"
 msgstr "Changer"
 
 #: lists/templates/lists/components/member_actions.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/components/account_post.html
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_decide.html
@@ -3116,6 +3118,10 @@ msgstr ""
 msgid "It can't end before it starts."
 msgstr "Elle ne peut pas finir avant de commencer."
 
+#: moderation/forms_accounts.py moderation/templates/moderation/report.html
+msgid "Optional. Nobody else is shown it."
+msgstr "Facultatif. Personne d'autre ne le voit."
+
 #: moderation/forms_accounts.py
 msgid "What to do"
 msgstr "Que faire"
@@ -3132,10 +3138,6 @@ msgid ""
 msgstr ""
 "Suspendre : plus rien n'arrive de lui ni ne part vers lui, ses abonnements "
 "sont coupés"
-
-#: moderation/forms_accounts.py moderation/templates/moderation/report.html
-msgid "Optional. Nobody else is shown it."
-msgstr "Facultatif. Personne d'autre ne le voit."
 
 #: moderation/forms_appeals.py
 #: moderation/templates/moderation/components/decision_appeal.html
@@ -3887,6 +3889,7 @@ msgstr "Comptes"
 
 #: moderation/sections.py moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/accounts.html
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_accounts.html
@@ -4115,6 +4118,7 @@ msgstr "Partir du brouillon de MovieBuff"
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/appeal.html
 #: moderation/templates/moderation/components/sections.html
@@ -4130,6 +4134,15 @@ msgstr "Partir du brouillon de MovieBuff"
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid "Administration"
 msgstr "Administration"
+
+#: moderation/templates/moderation/account.html
+msgid "The post is out of sight for everybody here."
+msgstr "La publication n'est plus visible pour personne ici."
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/components/account_post.html
+msgid "Restore"
+msgstr "Rétablir"
 
 #: moderation/templates/moderation/account.html
 msgid "Its page here"
@@ -4277,6 +4290,23 @@ msgstr "Tenir %(handle)s à l'écart"
 #: moderation/templates/moderation/account_block.html
 msgid "Limit or suspend"
 msgstr "Limiter ou suspendre"
+
+#: moderation/templates/moderation/account_post_remove.html
+#, python-format
+msgid "Remove a post of %(handle)s"
+msgstr "Retirer une publication de %(handle)s"
+
+#: moderation/templates/moderation/account_post_remove.html
+msgid "Remove a post"
+msgstr "Retirer une publication"
+
+#: moderation/templates/moderation/account_post_remove.html
+msgid ""
+"Nobody here sees it any more, until it is restored. Nothing is sent to its "
+"server."
+msgstr ""
+"Plus personne ici ne la voit, jusqu'à ce qu'elle soit rétablie. Rien n'est "
+"envoyé à son serveur."
 
 #: moderation/templates/moderation/account_purge.html
 #, python-format
@@ -4499,26 +4529,6 @@ msgstr "Blocages"
 #: moderation/templates/moderation/blocks.html
 msgid "No server is blocked."
 msgstr "Aucun serveur n'est bloqué."
-
-#: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/report.html
-msgid "Open where it was posted"
-msgstr "Ouvrir là où elle a été publiée"
-
-#: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/report_form.html
-#, python-format
-msgid "Warning: %(warning)s"
-msgstr "Avertissement : %(warning)s"
-
-#: moderation/templates/moderation/components/account_post.html
-msgid "Nothing of it is held here."
-msgstr "Rien de lui n'est détenu ici."
-
-#: moderation/templates/moderation/components/account_post.html
-msgid "Restore"
-msgstr "Rétablir"
 
 #: moderation/templates/moderation/components/accounts_scope.html
 msgid "Which accounts"
@@ -5017,6 +5027,22 @@ msgstr "Fiche du compte"
 #, python-format
 msgid "Report #%(number)s"
 msgstr "Signalement n° %(number)s"
+
+#: moderation/templates/moderation/components/post_quote.html
+#: moderation/templates/moderation/report.html
+msgid "Open where it was posted"
+msgstr "Ouvrir là où elle a été publiée"
+
+#: moderation/templates/moderation/components/post_quote.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/report_form.html
+#, python-format
+msgid "Warning: %(warning)s"
+msgstr "Avertissement : %(warning)s"
+
+#: moderation/templates/moderation/components/post_quote.html
+msgid "Nothing of it is held here."
+msgstr "Rien de lui n'est détenu ici."
 
 #: moderation/templates/moderation/components/public_links.html
 #: moderation/templates/moderation/reports.html
@@ -7533,16 +7559,12 @@ msgstr ""
 "quelques minutes."
 
 #: moderation/views/accounts.py
-msgid "This server holds no such post of that account."
-msgstr "Ce serveur ne détient pas cette publication de ce compte."
-
-#: moderation/views/accounts.py
-msgid "The post is out of sight for everybody here."
-msgstr "La publication n'est plus visible pour personne ici."
-
-#: moderation/views/accounts.py
 msgid "That post was already out of sight."
 msgstr "Cette publication était déjà hors de vue."
+
+#: moderation/views/accounts.py
+msgid "This server holds no such post of that account."
+msgstr "Ce serveur ne détient pas cette publication de ce compte."
 
 #: moderation/views/accounts.py
 msgid "The post can be seen again."
@@ -7756,6 +7778,11 @@ msgstr "Règles citées modifiées"
 #, python-format
 msgid "Against: %(kind)s"
 msgstr "Contre : %(kind)s"
+
+#: moderation/views/log.py
+#, python-format
+msgid "Note: %(text)s"
+msgstr "Note : %(text)s"
 
 #: moderation/views/log.py
 #, python-format

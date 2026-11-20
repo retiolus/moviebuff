@@ -1,0 +1,8 @@
+{% load i18n %}{% comment %}What this server holds of a post or an answer of another server's account:
+when, where it was posted, its warning and its words. Takes `post`.{% endcomment %}
+<p class="small text-secondary mb-1 text-break">
+  {% if post.when %}<time datetime="{{ post.when|date:'c' }}">{{ post.when|date:"DATETIME_FORMAT" }}</time> · {% endif %}
+  {% if post.url %}<a href="{{ post.url }}" rel="nofollow noopener noreferrer" target="_blank">{% translate "Open where it was posted" %}</a>{% else %}{{ post.note_id }}{% endif %}
+</p>
+{% if post.warning %}<p class="small fw-semibold mb-1">{% blocktranslate with warning=post.warning %}Warning: {{ warning }}{% endblocktranslate %}</p>{% endif %}
+{% if post.text %}<p class="mod-report-quote mb-2">{{ post.text }}</p>{% else %}<p class="small text-secondary mb-2">{% translate "Nothing of it is held here." %}</p>{% endif %}

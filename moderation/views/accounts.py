@@ -13,12 +13,13 @@ from django.views.decorators.http import require_POST
 
 from fedi.models import FediAccountBlock
 from fedi.selectors import described_account
+from fedi.services.accounts import is_removed
 from fedi.utils_remote import is_local_iri
 from fedi.views_blocks import page_of as member_page
 from moviebuff.pagination import page_of, paged_render
 
 from ..access import can, staff_required
-from ..forms_accounts import AccountBlockForm
+from ..forms_accounts import AccountBlockForm, PostRemoveForm
 from ..forms_reports import NoteForm
 from ..models import Capability
 from ..sections import sections_for
@@ -33,6 +34,7 @@ from ..selectors_accounts import (
     account_notes,
     account_of,
     account_rows,
+    held_post,
     open_reports_about,
     recent_answers,
     recent_posts,
@@ -56,6 +58,8 @@ PER_PAGE = 50
 SEARCH_MAX = 200
 ID_MAX = 500
 ADDRESS = re.compile(r"https://[^\s\x00]+")
+# The post a moderator just removed, offered back once on the account's page.
+JUST_REMOVED = "moderation_post_removed"
 
 
 def _account(request):
@@ -143,6 +147,7 @@ def _account_page(request, account, *, note_form=None):
             "posts": recent_posts(account),
             "answers": recent_answers(account),
             "removed": removed_posts(account),
+            "just_removed": _just_removed(request, account),
             "notes": list(account_notes(account.address)),
             "note_form": note_form or NoteForm(),
             "history": history,
@@ -232,28 +237,67 @@ def moderation_remote_account_purge(request):
     )
 
 
+def _just_removed(request, account) -> str:
+    """The post this moderator removed a moment ago from the account, if it still is."""
+    asked = request.session.pop(JUST_REMOVED, None)
+    if not isinstance(asked, dict) or asked.get("account") != account.address:
+        return ""
+    note_id = asked.get("note")
+    return note_id if isinstance(note_id, str) and is_removed(note_id) else ""
+
+
+@staff_required(Capability.MANAGE_FEDERATION)
+def moderation_remote_account_post_remove(request):
+    """Show a post or an answer of the account, then put it out of sight once asked to."""
+    account = _account(request)
+    note_id = request.GET.get("post", "")[:ID_MAX]
+    post = held_post(account, note_id)
+    if post is None:
+        raise Http404
+    if is_removed(note_id):
+        messages.info(request, _("That post was already out of sight."))
+        return redirect(_page_url(account, "#removed"))
+    form = PostRemoveForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        done = post_remove(
+            by=request.user,
+            actor_id=account.address,
+            note_id=note_id,
+            note=form.cleaned_data["note"],
+        )
+        if done:
+            request.session[JUST_REMOVED] = {"account": account.address, "note": note_id}
+        elif done is None:
+            messages.error(request, _("This server holds no such post of that account."))
+        else:
+            messages.info(request, _("That post was already out of sight."))
+        return redirect(_page_url(account))
+    return render(
+        request,
+        "moderation/account_post_remove.html",
+        {
+            "account": account,
+            "account_url": _page_url(account),
+            "handle": account_handle(account),
+            "post": post,
+            "form": form,
+        },
+        status=400 if form.errors else 200,
+    )
+
+
 @staff_required(Capability.MANAGE_FEDERATION)
 @require_POST
 def moderation_remote_account_post(request):
-    """Put a post or an answer of the account out of sight, or show it again."""
+    """Show a removed post or answer of the account again."""
     account = _account(request)
-    note_id = request.POST.get("note", "")[:ID_MAX]
-    action = request.POST.get("action")
-    if action == "remove":
-        done = post_remove(by=request.user, actor_id=account.address, note_id=note_id)
-        if done is None:
-            messages.error(request, _("This server holds no such post of that account."))
-        elif done:
-            messages.success(request, _("The post is out of sight for everybody here."))
-        else:
-            messages.info(request, _("That post was already out of sight."))
-    elif action == "restore":
-        if post_restore(by=request.user, actor_id=account.address, note_id=note_id):
-            messages.success(request, _("The post can be seen again."))
-        else:
-            messages.info(request, _("That post was not removed."))
-    else:
+    if request.POST.get("action") != "restore":
         raise Http404
+    note_id = request.POST.get("note", "")[:ID_MAX]
+    if post_restore(by=request.user, actor_id=account.address, note_id=note_id):
+        messages.success(request, _("The post can be seen again."))
+    else:
+        messages.info(request, _("That post was not removed."))
     return redirect(_page_url(account, "#posts"))
 
 

@@ -240,6 +240,45 @@ def _text(html: str) -> str:
     return quoted_text(html)[:SNIPPET]
 
 
+def _post_link(note_id: str, url) -> str:
+    """Where a post opens: the page its note names, else its address."""
+    return (peer_link(url) if isinstance(url, str) else "") or peer_link(note_id)
+
+
+def _post_shown(row: FediRemoteActivity) -> dict:
+    note = row.payload.get("object") if isinstance(row.payload, dict) else None
+    note = note if isinstance(note, dict) else {}
+    return {
+        "note_id": row.object_id,
+        "text": _text(note.get("content") or note.get("name") or ""),
+        "warning": _text(note.get("summary") or ""),
+        "when": row.published_at or row.created_at,
+        "url": _post_link(row.object_id, note.get("url")),
+    }
+
+
+def _answer_shown(row: FediReply) -> dict:
+    return {
+        "note_id": row.ap_id,
+        "text": _text(row.content_html),
+        "warning": "",
+        "when": row.published,
+        "url": peer_link(row.ap_id),
+    }
+
+
+def _held_shown(note_ids, authors=None) -> dict[str, dict]:
+    """What is held of each of ``note_ids``, post or answer, by note id; by ``authors`` only."""
+    posts = newest_per_note(FediRemoteActivity.objects.filter(object_id__in=note_ids))
+    answers = FediReply.objects.filter(ap_id__in=note_ids, deleted_at__isnull=True)
+    if authors is not None:
+        posts = posts.filter(remote_actor_id__in=authors)
+        answers = answers.filter(author_actor_id__in=authors)
+    shown = {row.object_id: _post_shown(row) for row in posts}
+    shown.update({row.ap_id: _answer_shown(row) for row in answers})
+    return shown
+
+
 def recent_posts(account: Account) -> list[dict]:
     """The account's latest posts held here, those not removed, each as ``note_id``, ``text``…"""
     rows = newest_per_note(
@@ -247,21 +286,7 @@ def recent_posts(account: Account) -> list[dict]:
             object_id__in=FediRemovedPost.objects.values("note_id")
         )
     ).order_by("-created_at", "-pk")[:RECENT]
-    posts = []
-    for row in rows:
-        note = row.payload.get("object") if isinstance(row.payload, dict) else None
-        note = note if isinstance(note, dict) else {}
-        url = note.get("url")
-        posts.append(
-            {
-                "note_id": row.object_id,
-                "text": _text(note.get("content") or note.get("name") or ""),
-                "warning": _text(note.get("summary") or ""),
-                "when": row.published_at or row.created_at,
-                "url": peer_link(url) if isinstance(url, str) else peer_link(row.object_id),
-            }
-        )
-    return posts
+    return [_post_shown(row) for row in rows]
 
 
 def recent_answers(account: Account) -> list[dict]:
@@ -271,39 +296,29 @@ def recent_answers(account: Account) -> list[dict]:
         .exclude(ap_id__in=FediRemovedPost.objects.values("note_id"))
         .order_by("-published", "-pk")[:RECENT]
     )
-    return [
-        {
-            "note_id": row.ap_id,
-            "text": _text(row.content_html),
-            "warning": "",
-            "when": row.published,
-            "url": peer_link(row.ap_id),
-        }
-        for row in rows
-    ]
+    return [_answer_shown(row) for row in rows]
+
+
+def held_post(account: Account, note_id: str) -> dict | None:
+    """One post or answer of the account held here, removed or not, or ``None``."""
+    return _held_shown([note_id], account.spellings).get(note_id)
 
 
 def removed_posts(account: Account) -> list[dict]:
-    """The posts and answers of the account a moderator removed, with what is held of them."""
+    """The posts and answers of the account a moderator removed, with what is held of them.
+
+    ``when`` is when it was removed.
+    """
     removed = list(FediRemovedPost.objects.filter(author_id=account.address))
-    ids = [row.note_id for row in removed]
-    texts = {
-        row.object_id: _text(((row.payload or {}).get("object") or {}).get("content") or "")
-        for row in newest_per_note(FediRemoteActivity.objects.filter(object_id__in=ids))
-        if isinstance((row.payload or {}).get("object"), dict)
-    }
-    texts.update(
-        {
-            row.ap_id: _text(row.content_html)
-            for row in FediReply.objects.filter(ap_id__in=ids).only("ap_id", "content_html")
-        }
-    )
+    held = _held_shown([row.note_id for row in removed])
     return [
         {
             "note_id": row.note_id,
-            "text": texts.get(row.note_id, ""),
-            "when": row.removed_at,
+            "text": "",
+            "warning": "",
             "url": peer_link(row.note_id),
+            **held.get(row.note_id, {}),
+            "when": row.removed_at,
         }
         for row in removed
     ]

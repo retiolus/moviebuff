@@ -84,6 +84,8 @@ class AccessTests(AccountsTestCase):
             ("get", reverse("moderation_accounts")),
             ("get", account_url()),
             ("get", account_url("moderation_remote_account_block")),
+            ("get", account_url("moderation_remote_account_post_remove")),
+            ("post", account_url("moderation_remote_account_post_remove")),
             ("post", account_url("moderation_remote_account_post")),
             ("post", account_url("moderation_remote_account_note")),
         ]
@@ -322,6 +324,7 @@ class PageTests(AccountsTestCase):
         self.assertEqual(page.context["posts"], [])
         self.assertEqual([post["note_id"] for post in page.context["removed"]], [note_id])
         self.assertContains(page, 'value="restore"')
+        self.assertContains(page, 'id="removed"')
 
 
 class BlockTests(AccountsTestCase):
@@ -419,33 +422,112 @@ class BlockTests(AccountsTestCase):
         self.assertIsNotNone(FediAccountBlock.objects.get().purged_at)
 
 
+def removal_url(note_id: str, address: str = CAROL) -> str:
+    return f"{reverse('moderation_remote_account_post_remove')}?" + urlencode(
+        {"id": address, "post": note_id}
+    )
+
+
 class PostTests(AccountsTestCase):
-    def act(self, action, note_id):
+    def remove(self, note_id, note="", **kwargs):
+        return self.client.post(removal_url(note_id), {"note": note}, **kwargs)
+
+    def restore(self, note_id, **fields):
         return self.client.post(
             account_url("moderation_remote_account_post"),
-            {"action": action, "note": note_id},
+            {"action": "restore", "note": note_id, **fields},
             follow=True,
         )
 
-    def test_a_post_is_removed_and_restored_each_logged(self):
+    def test_the_page_offers_to_remove_through_a_page_that_asks_first(self):
         note_id = a_peer_post(CAROL, words="Spoils everything")
 
-        removed = self.act("remove", note_id)
+        page = self.client.get(account_url())
 
-        self.assertContains(removed, "out of sight for everybody here")
+        asked = f"id={quote(CAROL, safe='/')}&amp;post={quote(note_id, safe='/')}"
+        self.assertContains(
+            page, f'href="{reverse("moderation_remote_account_post_remove")}?{asked}"'
+        )
+        self.assertNotContains(page, 'value="remove"')
+
+    def test_asking_quotes_the_post_and_removes_nothing(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything", url="https://bad.example/@carol/1")
+
+        page = self.client.get(removal_url(note_id))
+
+        self.assertContains(page, "Remove a post of @carol@bad.example")
+        self.assertContains(page, "Spoils everything")
+        self.assertContains(page, 'href="https://bad.example/@carol/1"')
+        self.assertContains(page, "<time")
+        self.assertContains(page, 'name="note"')
+        self.assertFalse(FediRemovedPost.objects.exists())
+
+    def test_removing_logs_the_note_and_offers_the_post_back_once(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything")
+
+        answer = self.remove(note_id, note="  Spoiler without a warning ")
+
+        self.assertRedirects(answer, account_url(), fetch_redirect_response=False)
         self.assertEqual(FediRemovedPost.objects.get().author_id, CAROL)
         line = self.log(ModerationAction.Kind.POST_REMOVED).get()
         self.assertEqual(line.target_ref, f"post:{note_id}")
-        self.assertEqual(line.data, {"account": CAROL})
-        self.assertNotContains(self.client.get(account_url()), 'value="remove"')
+        self.assertEqual(line.data, {"account": CAROL, "note": "Spoiler without a warning"})
+        landed = self.client.get(answer["Location"])
+        self.assertContains(landed, "out of sight for everybody here")
+        self.assertContains(landed, f'<input type="hidden" name="note" value="{note_id}">', 2)
+        self.assertContains(landed, "Note: Spoiler without a warning")
+        again = self.client.get(answer["Location"])
+        self.assertNotContains(again, "out of sight for everybody here")
 
-        restored = self.act("restore", note_id)
+    def test_without_a_note_the_line_carries_none(self):
+        note_id = a_peer_post(CAROL)
 
+        self.remove(note_id)
+
+        self.assertEqual(
+            self.log(ModerationAction.Kind.POST_REMOVED).get().data, {"account": CAROL}
+        )
+
+    def test_the_note_is_kept_short(self):
+        note_id = a_peer_post(CAROL)
+
+        answer = self.remove(note_id, note="x" * 2001)
+
+        self.assertEqual(answer.status_code, 400)
+        self.assertFalse(FediRemovedPost.objects.exists())
+
+    def test_the_post_offered_back_is_restored_and_logged(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything")
+        self.remove(note_id)
+
+        restored = self.restore(note_id)
+
+        self.assertRedirects(restored, account_url() + "#posts")
         self.assertContains(restored, "can be seen again")
+        self.assertNotContains(restored, "out of sight for everybody here")
         self.assertFalse(FediRemovedPost.objects.exists())
         self.assertEqual(
             self.log(ModerationAction.Kind.POST_RESTORED).get().data, {"account": CAROL}
         )
+
+    def test_the_post_is_offered_back_on_its_own_account_page_only(self):
+        note_id = a_peer_post(CAROL)
+        answer = self.remove(note_id)
+
+        elsewhere = self.client.get(account_url(address=DAN))
+        back_home = self.client.get(answer["Location"])
+
+        self.assertNotContains(elsewhere, "out of sight for everybody here")
+        self.assertNotContains(back_home, "out of sight for everybody here")
+
+    def test_a_post_restored_elsewhere_meanwhile_is_not_offered_back(self):
+        note_id = a_peer_post(CAROL)
+        answer = self.remove(note_id)
+        FediRemovedPost.objects.all().delete()
+
+        landed = self.client.get(answer["Location"])
+
+        self.assertNotContains(landed, "out of sight for everybody here")
 
     def test_an_answer_is_removed_like_a_post(self):
         reply = FediReply.objects.create(
@@ -456,40 +538,55 @@ class PostTests(AccountsTestCase):
             published=timezone.now(),
         )
 
-        self.act("remove", reply.ap_id)
+        self.assertContains(self.client.get(removal_url(reply.ap_id)), "An answer")
+        self.remove(reply.ap_id)
 
         self.assertEqual(FediRemovedPost.objects.get().note_id, reply.ap_id)
         self.assertEqual(self.log(ModerationAction.Kind.POST_REMOVED).count(), 1)
         self.assertEqual(self.client.get(account_url()).context["answers"], [])
 
-    def test_a_post_of_somebody_else_or_unheld_is_refused_and_a_second_removal_says_so(self):
+    def test_a_post_of_somebody_else_or_unheld_is_a_404(self):
         theirs = a_peer_post(DAN, words="Not Carol's")
-        mine = a_peer_post(CAROL)
 
-        refused = self.act("remove", theirs)
-        self.act("remove", mine)
-        twice = self.act("remove", mine)
+        for note_id in (theirs, "https://bad.example/notes/none", ""):
+            with self.subTest(note_id=note_id):
+                self.assertEqual(self.client.get(removal_url(note_id)).status_code, 404)
+                self.assertEqual(self.remove(note_id).status_code, 404)
+        self.assertFalse(FediRemovedPost.objects.exists())
 
-        self.assertContains(refused, "holds no such post")
-        self.assertContains(twice, "already out of sight")
-        self.assertEqual(FediRemovedPost.objects.count(), 1)
+    def test_a_post_already_removed_is_not_asked_about_again(self):
+        note_id = a_peer_post(CAROL)
+        self.remove(note_id)
+
+        for answer in (
+            self.client.get(removal_url(note_id), follow=True),
+            self.remove(note_id, follow=True),
+        ):
+            with self.subTest(method=answer.request["REQUEST_METHOD"]):
+                self.assertRedirects(answer, account_url() + "#removed")
+                self.assertContains(answer, "already out of sight")
         self.assertEqual(self.log(ModerationAction.Kind.POST_REMOVED).count(), 1)
 
     def test_restoring_what_was_not_removed_says_so_and_logs_nothing(self):
         note_id = a_peer_post(CAROL)
 
-        said = self.act("restore", note_id)
+        said = self.restore(note_id)
 
         self.assertContains(said, "was not removed")
         self.assertFalse(self.log(ModerationAction.Kind.POST_RESTORED).exists())
 
-    def test_an_unknown_action_is_a_404(self):
-        self.assertEqual(
-            self.client.post(
-                account_url("moderation_remote_account_post"), {"action": "x", "note": "y"}
-            ).status_code,
-            404,
-        )
+    def test_removing_through_the_restore_address_is_a_404(self):
+        note_id = a_peer_post(CAROL)
+        for action in ("remove", "x"):
+            with self.subTest(action=action):
+                self.assertEqual(
+                    self.client.post(
+                        account_url("moderation_remote_account_post"),
+                        {"action": action, "note": note_id},
+                    ).status_code,
+                    404,
+                )
+        self.assertFalse(FediRemovedPost.objects.exists())
 
 
 class NoteTests(AccountsTestCase):
@@ -646,9 +743,7 @@ class LogTests(AccountsTestCase):
         note_id = a_peer_post(CAROL)
         self.block(LIMIT)
         self.block(SUSPEND)
-        self.client.post(
-            account_url("moderation_remote_account_post"), {"action": "remove", "note": note_id}
-        )
+        self.client.post(removal_url(note_id))
         self.client.post(
             account_url("moderation_remote_account_post"), {"action": "restore", "note": note_id}
         )

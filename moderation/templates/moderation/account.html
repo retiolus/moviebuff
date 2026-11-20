@@ -18,6 +18,16 @@ moderator can do about each.{% endcomment %}
 {% block content %}
 <div class="row justify-content-center">
 <div class="col-12 col-lg-9">
+{% if just_removed %}
+<div class="alert alert-success d-flex flex-wrap align-items-center gap-2" role="status">
+  <span class="me-auto">{% translate "The post is out of sight for everybody here." %}</span>
+  <form method="post" action="{% url 'moderation_remote_account_post' %}?id={{ account.address|urlencode }}">
+    {% csrf_token %}
+    <input type="hidden" name="note" value="{{ just_removed }}">
+    <button class="btn btn-sm btn-outline-success" type="submit" name="action" value="restore">{% translate "Restore" %}</button>
+  </form>
+</div>
+{% endif %}
 <div class="d-flex gap-3 align-items-start mb-3">
   {% if avatar %}<img class="mod-report-avatar rounded" src="{{ avatar }}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer">{% endif %}
   <div>
@@ -82,7 +92,7 @@ moderator can do about each.{% endcomment %}
   <h2 class="h6 mt-3" id="answers-title">{% translate "Latest answers" %}</h2>
   {% for post in answers %}{% include 'moderation/components/account_post.html' with action="remove" %}{% empty %}<p class="small text-secondary">{% translate "None held here." %}</p>{% endfor %}
   {% if removed %}
-  <h2 class="h6 mt-3" id="removed-title">{% translate "Removed" %}</h2>
+  <h2 class="h6 mt-3" id="removed">{% translate "Removed" %}</h2>
   {% for post in removed %}{% include 'moderation/components/account_post.html' with action="restore" %}{% endfor %}
   {% endif %}
 </section>

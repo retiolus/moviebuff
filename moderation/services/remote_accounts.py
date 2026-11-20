@@ -110,22 +110,25 @@ def account_purge(*, by, actor_id: str) -> None:
     transaction.on_commit(lambda: purge_remote_account.delay(account.address))
 
 
-def _post_removed(*, by, account, note_id: str, report) -> bool:
+def _post_removed(*, by, account, note_id: str, report, note: str = "") -> bool:
     if not remove_post(note_id=note_id, author_id=account.address):
         return False
+    data = {"account": account.address}
+    if note.strip():
+        data["note"] = note.strip()
     record(
         by=by,
         kind=ModerationAction.Kind.POST_REMOVED,
         target_label=account_handle(account),
         target_ref=f"post:{note_id}",
-        data=_with_report({"account": account.address}, report),
+        data=_with_report(data, report),
     )
     return True
 
 
 @transaction.atomic
-def post_remove(*, by, actor_id: str, note_id: str) -> bool | None:
-    """Put one post or answer of the account out of sight.
+def post_remove(*, by, actor_id: str, note_id: str, note: str = "") -> bool | None:
+    """Put one post or answer of the account out of sight, ``note`` kept in the log.
 
     ``None`` when this server holds no such post of the account, ``False`` when
     it was already out of sight.
@@ -134,7 +137,7 @@ def post_remove(*, by, actor_id: str, note_id: str) -> bool | None:
     account = account_of(actor_id)
     if not held_notes(account.address, [note_id]):
         return None
-    return _post_removed(by=by, account=account, note_id=note_id, report=None)
+    return _post_removed(by=by, account=account, note_id=note_id, report=None, note=note)
 
 
 @transaction.atomic
