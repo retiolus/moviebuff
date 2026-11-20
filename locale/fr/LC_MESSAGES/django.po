@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:39+0100\n"
+"POT-Creation-Date: 2026-11-20 20:05+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -4141,6 +4141,7 @@ msgstr "La publication n'est plus visible pour personne ici."
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/components/log_line.html
 msgid "Restore"
 msgstr "Rétablir"
 
@@ -4200,6 +4201,10 @@ msgstr "Publications gardées"
 #: moderation/templates/moderation/server.html
 msgid "Answers held"
 msgstr "Réponses gardées"
+
+#: moderation/templates/moderation/account.html
+msgid "Removed posts"
+msgstr "Publications retirées"
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/server.html
@@ -5017,6 +5022,10 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 msgid "Server page"
 msgstr "Page du serveur"
+
+#: moderation/templates/moderation/components/log_line.html
+msgid "The post"
+msgstr "La publication"
 
 #: moderation/templates/moderation/components/log_line.html
 msgid "Account page"

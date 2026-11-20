@@ -1,6 +1,9 @@
 {% load i18n %}
 {% comment %}One line of the log. Takes `line`, a ModerationAction carrying what
-moderation.views.log reads off it: `by_shown`, `target_shown` and `changes`.
+moderation.views.log reads off it: `by_shown`, `target_shown` and `changes`, and for
+a post's line read by `lines_shown`, `post_url`, `post_removed` and `post_restorable`,
+which offers the post back to whoever may open account pages; `log_back` is where that
+leads after.
 Names are what was copied at the time, so a line still reads after its author or
 its target is gone; once its retention has passed it has neither, and says so.{% endcomment %}
 <li class="mod-log-line">
@@ -122,12 +125,21 @@ its target is gone; once its retention has passed it has neither, and says so.{%
     {% endif %}
     {% endwith %}
     {% if line.server_host and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_server' line.server_host %}">{% translate "Server page" %}</a>{% endif %}
-    {% if line.account_id and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_remote_account' %}?id={{ line.account_id|urlencode }}">{% translate "Account page" %}</a>{% endif %}
+    {% if line.post_url %}<a class="small ms-1" href="{{ line.post_url }}" rel="nofollow noopener noreferrer" target="_blank">{% translate "The post" %}</a>{% endif %}
+    {% if line.account_id and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_remote_account' %}?id={{ line.account_id|urlencode }}{% if line.post_removed %}#removed{% endif %}">{% translate "Account page" %}</a>{% endif %}
     {% if line.report_id and may_open_reports %}<a class="small ms-1" href="{% url 'moderation_report' line.report_id %}">{% blocktranslate with number=line.report_id %}Report #{{ number }}{% endblocktranslate %}</a>{% endif %}
     </p>
     {% if line.changes %}
     <ul class="small text-secondary mb-0 mod-log-changes">
         {% for change in line.changes %}<li>{{ change }}</li>{% endfor %}
     </ul>
+    {% endif %}
+    {% if line.post_restorable and line.account_id and may_open_servers %}
+    <form class="mt-1" method="post" action="{% url 'moderation_remote_account_post' %}?id={{ line.account_id|urlencode }}">
+        {% csrf_token %}
+        <input type="hidden" name="note" value="{{ line.post_id }}">
+        {% if log_back %}<input type="hidden" name="back" value="{{ log_back }}">{% endif %}
+        <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="restore">{% translate "Restore" %}</button>
+    </form>
     {% endif %}
 </li>

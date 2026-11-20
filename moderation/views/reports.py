@@ -48,7 +48,7 @@ from ..services.reports import (
     reports_close,
 )
 from .choices import NEWEST, OLDEST, newest_first, one_of
-from .log import shown
+from .log import lines_shown
 from .members import leaving_refusal
 
 PER_PAGE = 30
@@ -151,7 +151,7 @@ def _member_form(report, data=None):
 
 def _report_page(request, report, *, close_form=None, note_form=None, category_form=None):
     who = described_account(report.account) if report.account else None
-    lines = [shown(line) for line in report_history(report)]
+    lines = lines_shown(report_history(report))
     snapshots = snapshots_as_drawn(report)
     copied = {snapshot.note_id for snapshot in snapshots}
     remote = bool(report.account) and not is_local_iri(report.account)
@@ -194,6 +194,7 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
             "notice": getattr(report, "notice", None),
             "mail_on": can_send(),
             "history": lines,
+            "log_back": reverse("moderation_report", args=[report.pk]),
             "close_form": close_form
             or CloseForm(initial={"outcome": ReportOutcome.ACTION_TAKEN} if acted else None),
             "note_form": note_form or NoteForm(),

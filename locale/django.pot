@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 19:39+0100\n"
+"POT-Creation-Date: 2026-11-20 20:05+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3884,6 +3884,7 @@ msgstr ""
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/components/account_post.html
+#: moderation/templates/moderation/components/log_line.html
 msgid "Restore"
 msgstr ""
 
@@ -3942,6 +3943,10 @@ msgstr ""
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/server.html
 msgid "Answers held"
+msgstr ""
+
+#: moderation/templates/moderation/account.html
+msgid "Removed posts"
 msgstr ""
 
 #: moderation/templates/moderation/account.html
@@ -4673,6 +4678,10 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 msgid "Server page"
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+msgid "The post"
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html

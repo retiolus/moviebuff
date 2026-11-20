@@ -34,7 +34,9 @@
   Server, and is shown only once there is something in it.
 - Removing a post of another server's account asks first, on a page that
   quotes the post and takes a note for the staff, kept in the log; once it
-  is done, the account's page offers it back.
+  is done, the account's page offers it back. The page counts the posts
+  removed and leads to them, and the log's line for a removed post leads to
+  the post and offers to restore it.
 
 ### Upgrading
 

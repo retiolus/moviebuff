@@ -1,13 +1,14 @@
 """Accounts of other servers, for whoever moderates them: the list, one account, its block."""
 
 import re
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode, urlsplit
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -51,7 +52,7 @@ from ..services.remote_accounts import (
 )
 from ..services.servers import PurgeRefused
 from .choices import one_of
-from .log import shown
+from .log import lines_shown
 from .members import member_accounts
 
 PER_PAGE = 50
@@ -130,7 +131,7 @@ def moderation_remote_account(request):
 def _account_page(request, account, *, note_form=None):
     who = described_account(account.address)
     figures = account_figures(account)
-    history = [shown(line) for line in account_history(account.address)]
+    history = lines_shown(account_history(account.address))
     return render(
         request,
         "moderation/account.html",
@@ -286,6 +287,23 @@ def moderation_remote_account_post_remove(request):
     )
 
 
+def _back(request, account) -> str:
+    """Where a restore made from a log line goes back to: a page of this area, or the account's."""
+    asked = request.POST.get("back", "")
+    # A browser reads "..", spelled however, as a step out of the area.
+    steps = unquote(urlsplit(asked).path).replace("\\", "/").split("/")
+    if (
+        asked.startswith(reverse("moderation_home"))
+        and "." not in steps
+        and ".." not in steps
+        and url_has_allowed_host_and_scheme(
+            asked, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        )
+    ):
+        return asked
+    return _page_url(account, "#posts")
+
+
 @staff_required(Capability.MANAGE_FEDERATION)
 @require_POST
 def moderation_remote_account_post(request):
@@ -298,7 +316,7 @@ def moderation_remote_account_post(request):
         messages.success(request, _("The post can be seen again."))
     else:
         messages.info(request, _("That post was not removed."))
-    return redirect(_page_url(account, "#posts"))
+    return redirect(_back(request, account))
 
 
 @staff_required(Capability.MANAGE_FEDERATION)

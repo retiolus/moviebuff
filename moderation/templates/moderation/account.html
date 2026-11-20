@@ -69,6 +69,7 @@ moderator can do about each.{% endcomment %}
   <dl class="row small mb-0 mod-figures">
     <dt class="col-8 col-sm-5">{% translate "Posts held" %}</dt><dd class="col-4 col-sm-7">{{ figures.posts }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Answers held" %}</dt><dd class="col-4 col-sm-7">{{ figures.answers }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Removed posts" %}</dt><dd class="col-4 col-sm-7">{% if figures.removed %}<a href="#removed">{{ figures.removed }}</a>{% else %}0{% endif %}</dd>
     <dt class="col-8 col-sm-5">{% translate "Followed by members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.followed_by_members }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Following members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.following_members }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Reports about it" %}</dt><dd class="col-4 col-sm-7">{% if figures.reports_about and may_open_reports %}<a href="{% url 'moderation_reports' %}?state=all&amp;account={{ account.address|urlencode }}">{{ figures.reports_about }}</a>{% else %}{{ figures.reports_about }}{% endif %}</dd>

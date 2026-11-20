@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from django.db.models import CharField, Exists, F, Func, OuterRef, Q, Subquery, Value
+from django.db.models import CharField, Exists, F, Func, Max, OuterRef, Q, Subquery, Value
+from django.db.models.fields.json import KT
 from django.db.models.functions import Coalesce, Concat, Lower
 
 from fedi.models import (
@@ -229,6 +230,7 @@ def account_figures(account: Account) -> dict:
         "followed_by_members": FediFollowing.objects.filter(remote_actor_id__in=spellings).count(),
         "following_members": FediFollower.objects.filter(remote_actor_id__in=spellings).count(),
         "reports_about": FediReport.objects.filter(account__in=spellings).count(),
+        "removed": FediRemovedPost.objects.filter(author_id=account.address).count(),
     }
 
 
@@ -322,6 +324,40 @@ def removed_posts(account: Account) -> list[dict]:
         }
         for row in removed
     ]
+
+
+def posts_named(note_ids) -> dict[str, dict]:
+    """Where each of ``note_ids`` can be opened, by note id, and the log line removing it now.
+
+    ``removal`` is the primary key of the latest line that removed the post, when it
+    still is removed: an older line was undone since, whatever its kind says.
+    """
+    ids = list(note_ids)
+    if not ids:
+        return {}
+    # The page a note names, read in the database: a log page names up to fifty posts.
+    urls = dict(
+        newest_per_note(FediRemoteActivity.objects.filter(object_id__in=ids))
+        .annotate(url=KT("payload__object__url"))
+        .values_list("object_id", "url")
+    )
+    removed = set(FediRemovedPost.objects.filter(note_id__in=ids).values_list("note_id", flat=True))
+    lines = (
+        ModerationAction.objects.filter(
+            kind=ModerationAction.Kind.POST_REMOVED,
+            target_ref__in=[f"post:{note_id}" for note_id in removed],
+        )
+        .values("target_ref")
+        .annotate(last=Max("pk"))
+    )
+    removals = {line["target_ref"].removeprefix("post:"): line["last"] for line in lines}
+    return {
+        note_id: {
+            "url": _post_link(note_id, urls.get(note_id)),
+            "removal": removals.get(note_id),
+        }
+        for note_id in ids
+    }
 
 
 def held_notes(address: str, note_ids) -> list[str]:

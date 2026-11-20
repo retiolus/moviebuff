@@ -324,7 +324,18 @@ class PageTests(AccountsTestCase):
         self.assertEqual(page.context["posts"], [])
         self.assertEqual([post["note_id"] for post in page.context["removed"]], [note_id])
         self.assertContains(page, 'value="restore"')
+        self.assertEqual(page.context["figures"]["removed"], 1)
+        self.assertContains(page, '<a href="#removed">1</a>', html=True)
         self.assertContains(page, 'id="removed"')
+
+    def test_with_nothing_removed_the_count_says_none_and_leads_nowhere(self):
+        a_peer_post(CAROL)
+
+        page = self.client.get(account_url())
+
+        self.assertEqual(page.context["figures"]["removed"], 0)
+        self.assertContains(page, "Removed posts")
+        self.assertNotContains(page, 'href="#removed"')
 
 
 class BlockTests(AccountsTestCase):
@@ -474,7 +485,7 @@ class PostTests(AccountsTestCase):
         self.assertEqual(line.data, {"account": CAROL, "note": "Spoiler without a warning"})
         landed = self.client.get(answer["Location"])
         self.assertContains(landed, "out of sight for everybody here")
-        self.assertContains(landed, f'<input type="hidden" name="note" value="{note_id}">', 2)
+        self.assertContains(landed, f'<input type="hidden" name="note" value="{note_id}">', 3)
         self.assertContains(landed, "Note: Spoiler without a warning")
         again = self.client.get(answer["Location"])
         self.assertNotContains(again, "out of sight for everybody here")
@@ -587,6 +598,27 @@ class PostTests(AccountsTestCase):
                     404,
                 )
         self.assertFalse(FediRemovedPost.objects.exists())
+
+    def test_a_restore_goes_back_to_a_page_of_this_area_only(self):
+        note_id = a_peer_post(CAROL)
+        log = reverse("moderation_log") + "?group=accounts"
+        for back, lands in (
+            (log, log),
+            ("https://evil.example/moderation/", account_url() + "#posts"),
+            ("//evil.example/moderation/", account_url() + "#posts"),
+            ("/users/carol", account_url() + "#posts"),
+            ("/moderation/../users/carol", account_url() + "#posts"),
+            ("/moderation/%2E%2e/users/carol", account_url() + "#posts"),
+            ("/moderation/..\\users/carol", account_url() + "#posts"),
+            ("/moderation/./log/", account_url() + "#posts"),
+        ):
+            with self.subTest(back=back):
+                self.remove(note_id)
+                answer = self.client.post(
+                    account_url("moderation_remote_account_post"),
+                    {"action": "restore", "note": note_id, "back": back},
+                )
+                self.assertRedirects(answer, lands, fetch_redirect_response=False)
 
 
 class NoteTests(AccountsTestCase):
@@ -765,3 +797,101 @@ class LogTests(AccountsTestCase):
                 self.assertContains(page, said)
         self.assertContains(page, linked(), count=6)
         self.assertContains(page, "What it does: Limit → Suspend")
+
+    def test_a_removed_post_line_leads_to_the_post_and_offers_it_back_while_removed(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything", url="https://bad.example/@carol/1")
+        self.client.post(removal_url(note_id), {"note": "Spoiler"})
+        log = reverse("moderation_log")
+
+        page = self.client.get(log, {"group": "accounts"})
+
+        self.assertContains(page, 'href="https://bad.example/@carol/1"')
+        self.assertContains(page, f'href="{linked()}#removed"')
+        self.assertContains(page, 'value="restore"')
+        self.assertContains(page, 'name="back" value="/moderation/log/?group=accounts"')
+        self.assertContains(page, "Note: Spoiler")
+        account = self.client.get(account_url())
+        self.assertContains(account, 'href="https://bad.example/@carol/1"', count=2)
+
+        restored = self.client.post(
+            account_url("moderation_remote_account_post"),
+            {"action": "restore", "note": note_id, "back": f"{log}?group=accounts"},
+            follow=True,
+        )
+
+        self.assertRedirects(restored, f"{log}?group=accounts")
+        self.assertNotContains(restored, 'value="restore"')
+        self.assertNotContains(restored, f'href="{linked()}#removed"')
+        self.assertContains(restored, 'href="https://bad.example/@carol/1"', count=2)
+
+    def test_reading_the_log_costs_the_same_however_many_posts_it_names(self):
+        def lines_cost():
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get(reverse("moderation_log"))
+            return len(queries)
+
+        self.client.post(removal_url(a_peer_post(CAROL)))
+        lines_cost()  # Fills the caches every page reads.
+        one = lines_cost()
+        for _ in range(4):
+            self.client.post(removal_url(a_peer_post(CAROL)))
+
+        self.assertEqual(lines_cost(), one)
+
+    def test_without_the_capability_a_line_offers_nothing_back(self):
+        note_id = a_peer_post(CAROL)
+        self.client.post(removal_url(note_id))
+        self.client.force_login(staff("reader", a_role("Readers", 5, Capability.VIEW_AUDIT_LOG)))
+
+        page = self.client.get(reverse("moderation_log"))
+
+        self.assertContains(page, "removed a post of")
+        self.assertNotContains(page, 'value="restore"')
+
+    def test_posts_removed_from_a_report_are_offered_back_from_its_page(self):
+        note_id = a_peer_post(CAROL, words="Spoils everything")
+        report = file_report(reporter=a_member("alice"), account=CAROL, posts=[note_id])
+        self.client.post(
+            reverse("moderation_report_account", args=[report.pk]), {"action": "remove_posts"}
+        )
+        page_url = reverse("moderation_report", args=[report.pk])
+
+        page = self.client.get(page_url)
+
+        self.assertContains(page, 'value="restore"')
+        self.assertContains(page, f'name="back" value="{page_url}"')
+
+    def test_only_the_removal_in_force_offers_the_post_back(self):
+        note_id = a_peer_post(CAROL)
+        self.client.post(removal_url(note_id))
+        self.client.post(
+            account_url("moderation_remote_account_post"), {"action": "restore", "note": note_id}
+        )
+        self.client.post(removal_url(note_id))
+
+        page = self.client.get(reverse("moderation_log"))
+        lines = {line.pk: line.post_restorable for line in page.context["lines"]}
+
+        last = self.log(ModerationAction.Kind.POST_REMOVED).latest("pk").pk
+        self.assertEqual([pk for pk, offered in lines.items() if offered], [last])
+        self.assertContains(page, 'value="restore"', count=1)
+
+    def test_a_post_named_by_a_cut_ref_is_neither_linked_nor_offered_back(self):
+        note_id = "https://bad.example/" + "n" * 480
+        a_peer_post(CAROL, note_id=note_id)
+        self.client.post(removal_url(note_id))
+
+        page = self.client.get(reverse("moderation_log"))
+
+        line = page.context["lines"][0]
+        self.assertEqual(len(line.target_ref), 500)
+        self.assertEqual((line.post_id, line.post_url, line.post_restorable), ("", "", False))
+        self.assertNotContains(page, 'value="restore"')
+
+    def test_a_post_whose_page_is_no_address_is_linked_by_its_own(self):
+        note_id = a_peer_post(CAROL, url=["https://bad.example/@carol/1"])
+        self.client.post(removal_url(note_id))
+
+        page = self.client.get(reverse("moderation_log"))
+
+        self.assertEqual(page.context["lines"][0].post_url, note_id)
