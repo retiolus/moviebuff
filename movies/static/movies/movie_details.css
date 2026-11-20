@@ -7,14 +7,6 @@
     max-width: 15rem;
 }
 
-/* The poster column is as tall as everything else, so it can follow the scroll. */
-@media (min-width: 768px) {
-    .movie-poster-rail {
-        position: sticky;
-        top: 4.5rem;
-    }
-}
-
 .movie-title {
     font-size: calc(1.5rem + 1vw);
     font-weight: 600;

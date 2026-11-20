@@ -141,7 +141,7 @@ class MoviePageTests(TestCase):
         self.client.force_login(self.user)
         body = self.client.get(self.url).content.decode()
         self.assertNotIn("movie-diary-title", body)
-        reviews = body[body.index("movie-reviews-title") : body.index("movie-log-dialog")]
+        reviews = body[body.index("movie-reviews-title") : body.index('id="movie-log-dialog"')]
         self.assertLess(reviews.index("Mine."), reviews.index("Theirs."))
 
     def test_a_viewing_the_reader_wrote_nothing_about_is_not_a_review(self):
@@ -588,6 +588,20 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 
         self.assertIn("circle-average", block)
         self.assertIn("3.5", block)
+
+    def test_past_three_the_rest_wait_behind_and_n_more(self):
+        for name in ("bob", "dana", "erin", "finn", "gale"):
+            member = self._followed(name)
+            Watched.objects.create(user=member, movie=self.movie, watched_date=timezone.now())
+
+        body = self._body()
+        card = body.split('id="circle-title"')[1]
+        shown, waiting = card.split('class="circle-more"')
+
+        self.assertEqual(shown.count('class="circle-row"'), 3)
+        self.assertEqual(waiting.split("</details>")[0].count('class="circle-row"'), 2)
+        self.assertIn("and 2 more", waiting)
+        self.assertIn("5 accounts you follow", body)
 
 
 class ReviewsArriveAScreenfulAtATimeTests(TestCase):

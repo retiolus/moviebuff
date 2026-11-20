@@ -1,58 +1,54 @@
-{% load i18n %}
+{% load i18n movie_tags %}
 {% comment %}
-The grade a title stands at, read of three populations on one line: what members
-here gave it, what accounts on other servers gave it, and where it lands once
-both are counted. Built in moviebuff.rating_scopes and read from `rating_scopes`;
-shared, so a film and a series say it the same way.
+The grade a title stands at, read of three populations: what members here gave
+it, what accounts on other servers gave it, and where it lands once both are
+counted. Built in moviebuff.rating_scopes and read from `rating_scopes`; shared,
+so a film and a series say it the same way.
 
-Each column carries how many people stand behind its figure, because the third
-one is those two weighted by exactly that and a reader has to be able to see why
-it sits where it does. A column nobody has graded shows a dash rather than a
-zero — no grade is not a bad grade — and says nothing further to a screen reader,
-which hears the count under it. Nobody having graded it anywhere leaves the list
-empty, where a sentence says more than three dashes would.
+Every server leads, large and with its stars, because it is the one figure that
+answers "is it any good"; the two halves it is made of follow, small, so a reader
+can still see why it sits where it does. Each carries how many people stand
+behind it. A half nobody has graded shows a dash rather than a zero — no grade is
+not a bad grade. Nobody having graded it anywhere leaves the list empty, where a
+sentence says more than three dashes would.
 
-Label, figure and count are three children of the column rather than a heading
-and a block, so the stylesheet can lay the three columns on shared rows: a label
-that wraps to two lines then moves no figure out of line with its neighbours.
+The count is a figure beside a person, spelled out only for a screen reader: a
+number that grows a digit never grows wider than its column, which the words do,
+in every language.
 
-The count is drawn as a figure beside a person, and spelled out only for a screen
-reader: three columns in the width of a card leave no room for "15 accounts", and
-a number that grows a digit is the one thing here that never grows wider than the
-column it sits in — which the words do, in every language.
+The card lays itself out from its own width (a container query in app.css): the
+narrow rail under a poster stacks the halves under the lead figure, a phone's full
+width sets them beside it.
 {% endcomment %}
 {% if rating_scopes %}
+  {% with everywhere=rating_scopes|last %}
   <dl class="rating-scopes">
-    {% for scope in rating_scopes %}
+    <div class="rating-scope rating-scope--lead">
+      <dt class="rating-scope-label">{% translate "Every server" %}</dt>
+      <dd class="rating-scope-figure">
+        <span class="rating-scope-value">{{ everywhere.average|floatformat:1 }}</span>
+        <span class="rating-scope-scale">/5</span>
+      </dd>
+      <dd class="rating-scope-stars" aria-hidden="true">{% stars everywhere.average %}</dd>
+      {% include 'moviebuff/components/rating_scope_graders.html' with scope=everywhere %}
+    </div>
+    {% for scope in rating_scopes|slice:":2" %}
       <div class="rating-scope">
         <dt class="rating-scope-label">
-          {% if scope.scope == 'here' %}{% translate "This server" %}
-          {% elif scope.scope == 'elsewhere' %}{% translate "Other servers" %}
-          {% else %}{% translate "Every server" %}{% endif %}
+          {% if scope.scope == 'here' %}{% translate "This server" %}{% else %}{% translate "Other servers" %}{% endif %}
         </dt>
         <dd class="rating-scope-figure">
           {% if scope.average is not None %}
             <span class="rating-scope-value">{{ scope.average|floatformat:1 }}</span>
-            <span class="rating-scope-scale">/5</span>
           {% else %}
             <span class="rating-scope-value rating-scope-value--none" aria-hidden="true">—</span>
           {% endif %}
         </dd>
-        <dd class="rating-scope-graders">
-          <i class="bi bi-person" aria-hidden="true"></i><span aria-hidden="true">{{ scope.graders }}</span>
-          <span class="visually-hidden">
-            {% if scope.scope == 'here' %}
-              {% blocktranslate count counter=scope.graders %}{{ counter }} member{% plural %}{{ counter }} members{% endblocktranslate %}
-            {% elif scope.scope == 'elsewhere' %}
-              {% blocktranslate count counter=scope.graders %}{{ counter }} account{% plural %}{{ counter }} accounts{% endblocktranslate %}
-            {% else %}
-              {% blocktranslate count counter=scope.graders %}{{ counter }} in all{% plural %}{{ counter }} in all{% endblocktranslate %}
-            {% endif %}
-          </span>
-        </dd>
+        {% include 'moviebuff/components/rating_scope_graders.html' %}
       </div>
     {% endfor %}
   </dl>
+  {% endwith %}
 {% else %}
   <p class="small text-secondary mb-0">{% translate "Nobody has rated this yet." %}</p>
 {% endif %}

@@ -22,39 +22,40 @@ has touched this title, gets no card rather than a card saying so: on a young
 server that is almost every title, and a block that is empty by default is one
 readers learn to skip before it has ever had anything to say.
 
+Under a poster on a phone the card would push the page down by as many rows as
+the reader follows people, so a page can ask for it `folded`: a line of faces
+and a count, opening on the list. Unfolded, the first three are shown and the
+rest wait behind "and N more" for the same reason.
+
 Mutual follows lead, and say so. It is the closest this site has to a friend,
 and an order that explains itself nowhere reads as no order at all.
 {% endcomment %}
 {% if circle %}
-<section class="card mt-3" aria-labelledby="circle-title">
+{% if folded %}
+<details class="circle-fold">
+  <summary class="circle-fold-summary">
+    <span class="circle-faces" aria-hidden="true">{% for row in circle|slice:":4" %}{% include 'moviebuff/components/avatar.html' with src=row.avatar of=row.handle size=32 %}{% endfor %}</span>
+    <span class="circle-fold-label">{% blocktranslate count counter=circle|length %}{{ counter }} account you follow{% plural %}{{ counter }} accounts you follow{% endblocktranslate %}</span>
+    <i class="bi bi-chevron-down circle-fold-caret" aria-hidden="true"></i>
+  </summary>
+{% else %}
+<section class="card mt-3{% if classes %} {{ classes }}{% endif %}" aria-labelledby="circle-title">
   <div class="card-body">
     {% comment %}The feed's own name for exactly this population, so a reader
     learns it once rather than twice.{% endcomment %}
     <h2 id="circle-title" class="section-label mb-3">{% translate "Accounts you follow" %}</h2>
+{% endif %}
     <ul class="circle-list list-unstyled mb-0">
-      {% for row in circle %}
-        <li class="circle-row">
-          <span class="circle-avatar">{% include 'moviebuff/components/avatar.html' with src=row.avatar of=row.handle size=32 %}</span>
-          <div class="circle-who">
-            <span class="circle-name">
-              {% if row.url %}<a href="{{ row.url }}" title="{{ row.name }}">{{ row.name }}</a>{% else %}<span class="circle-name-text" title="{{ row.name }}">{{ row.name }}</span>{% endif %}
-              {% if row.mutual %}
-                <i class="bi bi-arrow-left-right circle-mutual" aria-hidden="true"></i>
-                <span class="visually-hidden">{% translate "Follows you back" %}</span>
-              {% endif %}
-            </span>
-            {% if not row.is_local %}<span class="circle-handle" title="{{ row.handle }}">{{ row.handle }}</span>{% endif %}
-            {% if row.reached %}
-              <span class="circle-reached">{% blocktranslate with episode=row.reached %}up to {{ episode }}{% endblocktranslate %}</span>
-            {% endif %}
-          </div>
-          <div class="circle-said">
-            {% include 'moviebuff/partials/state_badge.html' with state=row.state %}
-            {% if row.rating is not None %}{% stars row.rating %}{% endif %}
-          </div>
-        </li>
-      {% endfor %}
+      {% for row in circle %}{% if folded or forloop.counter <= 3 %}{% include 'moviebuff/components/circle_row.html' %}{% endif %}{% endfor %}
     </ul>
+    {% if not folded and circle|length > 3 %}
+      <details class="circle-more">
+        <summary class="circle-more-summary">{% blocktranslate count counter=circle|length|add:"-3" %}and {{ counter }} more{% plural %}and {{ counter }} more{% endblocktranslate %}</summary>
+        <ul class="circle-list list-unstyled mb-0">
+          {% for row in circle|slice:"3:" %}{% include 'moviebuff/components/circle_row.html' %}{% endfor %}
+        </ul>
+      </details>
+    {% endif %}
     {% if circle_average is not None %}
       {% comment %}No plural arm: the figure is withheld below two graders, so
       the singular one would be a sentence nobody can reach.{% endcomment %}
@@ -63,6 +64,10 @@ and an order that explains itself nowhere reads as no order at all.
         <span class="circle-average-graders">{% blocktranslate with counter=circle_graders %}{{ counter }} of them rated it{% endblocktranslate %}</span>
       </p>
     {% endif %}
+{% if folded %}
+</details>
+{% else %}
   </div>
 </section>
+{% endif %}
 {% endif %}

@@ -14,6 +14,7 @@
 - Administration lists can be sorted and filtered.
 - The moderators' notifications tab is now Server, shown only when used.
 - Removing a remote post asks first and can be undone.
+- A title's page puts its grades and details under the poster, and on a phone reads top to bottom.
 
 ### Upgrading
 

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 22:05+0100\n"
+"POT-Creation-Date: 2026-11-20 22:41+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -7247,7 +7247,7 @@ msgid "Rank %(rank)s"
 msgstr "Rang %(rank)s"
 
 #: moderation/templates/moderation/roles.html
-#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#: moviebuff/templates/moviebuff/components/rating_scope_graders.html
 #, python-format
 msgid "%(counter)s member"
 msgid_plural "%(counter)s members"
@@ -9025,18 +9025,33 @@ msgstr ""
 "Dates de sortie en salle, en ligne et en disque pour %(flag)s %(country)s."
 
 #: moviebuff/templates/moviebuff/components/circle.html
-msgid "Follows you back"
-msgstr "Vous suit aussi"
+#, python-format
+msgid "%(counter)s account you follow"
+msgid_plural "%(counter)s accounts you follow"
+msgstr[0] "%(counter)s compte que vous suivez"
+msgstr[1] "%(counter)s comptes que vous suivez"
 
 #: moviebuff/templates/moviebuff/components/circle.html
+#: people/templates/people/components/credits.html
 #, python-format
-msgid "up to %(episode)s"
-msgstr "jusqu'à %(episode)s"
+msgid "and %(counter)s more"
+msgid_plural "and %(counter)s more"
+msgstr[0] "et %(counter)s autre"
+msgstr[1] "et %(counter)s autres"
 
 #: moviebuff/templates/moviebuff/components/circle.html
 #, python-format
 msgid "%(counter)s of them rated it"
 msgstr "%(counter)s d'entre eux ont donné une note"
+
+#: moviebuff/templates/moviebuff/components/circle_row.html
+msgid "Follows you back"
+msgstr "Vous suit aussi"
+
+#: moviebuff/templates/moviebuff/components/circle_row.html
+#, python-format
+msgid "up to %(episode)s"
+msgstr "jusqu'à %(episode)s"
 
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid ""
@@ -9206,7 +9221,7 @@ msgid_plural "%(counter)s votes"
 msgstr[0] "%(counter)s vote"
 msgstr[1] "%(counter)s votes"
 
-#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#: moviebuff/templates/moviebuff/components/rating_scope_graders.html
 #: users/templates/users/profile_search_results.html
 #, python-format
 msgid "%(counter)s account"
@@ -9214,7 +9229,7 @@ msgid_plural "%(counter)s accounts"
 msgstr[0] "%(counter)s compte"
 msgstr[1] "%(counter)s comptes"
 
-#: moviebuff/templates/moviebuff/components/rating_scopes.html
+#: moviebuff/templates/moviebuff/components/rating_scope_graders.html
 #, python-format
 msgid "%(counter)s in all"
 msgid_plural "%(counter)s in all"
@@ -10235,11 +10250,6 @@ msgstr "%(minutes)s min"
 msgid "Rated %(rating)s out of 5"
 msgstr "Noté %(rating)s sur 5"
 
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
-msgid "No poster"
-msgstr "Pas d'affiche"
-
 #: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
 msgid "No synopsis available yet."
 msgstr "Pas encore de synopsis."
@@ -10253,18 +10263,6 @@ msgstr "%(minutes)s min"
 #, python-format
 msgid "Released %(released)s"
 msgstr "Sorti le %(released)s"
-
-#: movies/templates/movies/movie_details.html
-#: movies/templates/movies/movie_reviews.html
-#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
-#: tv/templates/tv/show_detail.html tv/templates/tv/subject_reviews.html
-msgid "Reviews"
-msgstr "Critiques"
-
-#: movies/templates/movies/movie_details.html
-#: movies/templates/movies/movie_reviews.html
-msgid "No one has reviewed this movie yet."
-msgstr "Personne n'a encore écrit de critique sur ce film."
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
@@ -10332,6 +10330,23 @@ msgstr "Se connecter"
 #: tv/templates/tv/components/log_card.html
 msgid "Create an account"
 msgstr "Créer un compte"
+
+#: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
+#: tv/templates/tv/episode_detail.html tv/templates/tv/season_detail.html
+#: tv/templates/tv/show_detail.html tv/templates/tv/subject_reviews.html
+msgid "Reviews"
+msgstr "Critiques"
+
+#: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_reviews.html
+msgid "No one has reviewed this movie yet."
+msgstr "Personne n'a encore écrit de critique sur ce film."
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
+msgid "No poster"
+msgstr "Pas d'affiche"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/rating_summary.html
@@ -11216,13 +11231,6 @@ msgstr[1] "Tout voir (%(counter)s)"
 #: people/templates/people/components/credits.html
 msgid "Full cast"
 msgstr "Toute la distribution"
-
-#: people/templates/people/components/credits.html
-#, python-format
-msgid "and %(counter)s more"
-msgid_plural "and %(counter)s more"
-msgstr[0] "et %(counter)s autre"
-msgstr[1] "et %(counter)s autres"
 
 #: people/templates/people/credits.html
 #, python-format

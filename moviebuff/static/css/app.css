@@ -1908,86 +1908,98 @@ a.account-row-name:focus-visible { text-decoration: underline; }
    list around it does not move. */
 [data-page-aside] { overflow: hidden; }
 
-/* The grade a title stands at, read three ways on one line: members here, other
-   servers, then both counted together. Equal columns, because the point of the
-   line is the comparison and unequal ones would weigh the numbers by their
-   width rather than by their graders.
+/* The grade a title stands at: every server as the lead figure, with its stars,
+   and the two halves it is made of beside or under it. The card decides from its
+   own width, not the screen's: under a poster it is narrow and stacks, across a
+   phone it is wide and sets the halves beside the lead. */
+.card-body:has(> .rating-scopes) {
+    container-type: inline-size;
+}
 
-   Three rows the columns share, so a label wrapping to two lines carries no
-   figure down with it and the numbers stay on one line across the strip. Where
-   subgrid is not understood each column simply stacks its own three, which is
-   the old behaviour and not a broken one. */
 .rating-scopes {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: auto auto auto;
-    column-gap: 0.5rem;
+    grid-template-columns: 1fr 1fr;
     margin: 0;
 }
 
 .rating-scope {
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-    row-gap: 0.15rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
     min-width: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--mb-border-faint);
+    text-align: center;
 }
 
-/* A rule between the columns rather than around them: it separates the three
-   readings without boxing each one into a card of its own. */
-.rating-scope + .rating-scope {
-    padding-left: 0.5rem;
+.rating-scope + .rating-scope + .rating-scope {
     border-left: 1px solid var(--mb-border-faint);
 }
 
-/* The label names a population and the figure under it is what the eye is
-   after, so it stays quiet: small, unbolded, and balanced across its lines
-   rather than leaving one word alone on the second. */
+.rating-scope--lead {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-areas: "figure figure" "stars stars" "label count";
+    justify-content: center;
+    column-gap: 0.4rem;
+    padding: 0 0 0.85rem;
+    border-top: 0;
+}
+
 .rating-scope-label {
-    /* Sat at the bottom of the row it shares, so a label that fits on one line
-       and one that wraps to two both end just above their figure. */
-    align-self: end;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.2;
     color: var(--mb-ink-muted);
-    text-wrap: balance;
 }
 
 .rating-scope-figure {
     display: flex;
     align-items: baseline;
+    justify-content: center;
     gap: 0.1em;
     margin: 0;
     line-height: 1.1;
 }
 
 .rating-scope-value {
-    font-size: 1.25rem;
+    font-size: 1.15rem;
     font-weight: 600;
-    letter-spacing: -0.01em;
-    /* Three figures read against each other, so their digits line up. */
     font-variant-numeric: tabular-nums;
 }
 
-/* Nothing to say rather than a bad grade: the dash keeps the row's height and
-   the column's place, and carries none of a figure's weight. */
+/* No grade rather than a bad one: the dash keeps the place and none of the
+   weight. */
 .rating-scope-value--none {
     font-weight: 400;
     color: var(--mb-ink-faint);
 }
 
-/* Said three times over on one line, so it recedes: the scale is context, not
-   part of the number. */
 .rating-scope-scale {
-    font-size: 0.7rem;
+    font-size: 0.85rem;
     color: var(--mb-ink-faint);
 }
 
-/* How many people stand behind the figure: a person and a number, because
-   three columns in the width of a card have no room for the words and a number
-   is the one thing that stays inside its column in every language. The words
-   are still said, to a screen reader. */
+.rating-scope-stars {
+    grid-area: stars;
+    margin: 0.3rem 0 0.35rem;
+    font-size: 1.1rem;
+    text-align: center;
+}
+
+.rating-scope--lead .rating-scope-figure { grid-area: figure; }
+.rating-scope--lead .rating-scope-label { grid-area: label; justify-self: end; }
+.rating-scope--lead .rating-scope-graders { grid-area: count; }
+
+.rating-scope--lead .rating-scope-value {
+    font-size: 2.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+/* How many people stand behind the figure: a person and a number, the words
+   said to a screen reader only. */
 .rating-scope-graders {
     display: flex;
     align-items: center;
@@ -2001,6 +2013,50 @@ a.account-row-name:focus-visible { text-decoration: underline; }
 
 .rating-scope-graders .bi {
     font-size: 0.9em;
+}
+
+@container (min-width: 17rem) {
+    .rating-scopes {
+        grid-template-columns: auto 1fr;
+        grid-template-rows: 1fr 1fr;
+        column-gap: 1.25rem;
+    }
+
+    .rating-scope--lead {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        align-content: center;
+        padding: 0 1.25rem 0 0;
+        border-right: 1px solid var(--mb-border-faint);
+    }
+
+    .rating-scope--lead .rating-scope-value {
+        font-size: 2.25rem;
+    }
+
+    .rating-scope--lead .rating-scope-stars {
+        font-size: 0.95rem;
+    }
+
+    .rating-scope:not(.rating-scope--lead) {
+        flex-direction: row;
+        align-self: center;
+        align-items: baseline;
+        gap: 0.5rem;
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .rating-scope:not(.rating-scope--lead) .rating-scope-label {
+        flex: 1;
+        font-size: 0.85rem;
+    }
+
+    .rating-scope:not(.rating-scope--lead) .rating-scope-graders {
+        min-width: 2.25em;
+        justify-content: flex-end;
+    }
 }
 
 /* The external rating strip, drawn on a movie or show page: each source's mark
@@ -2187,6 +2243,86 @@ a.rating-badge:focus-visible {
 .media-facts-flag {
     font-size: 0.95em;
     line-height: 1;
+}
+
+/* Under a poster the card is too narrow for a label and its value side by side:
+   the value goes under its label, so no row breaks at a different place. */
+.media-facts .card-body {
+    container-type: inline-size;
+}
+
+@container (max-width: 16rem) {
+    .media-facts-row {
+        display: block;
+    }
+
+    .media-facts-label {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--mb-ink-muted);
+    }
+
+    .media-facts-values {
+        align-items: flex-start;
+        margin: 0.1rem 0 0;
+        text-align: left;
+    }
+}
+
+.media-facts-fold-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.media-facts-fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.media-facts-fold-summary .section-label {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.media-facts-teaser {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 0.8125rem;
+    color: var(--mb-ink-muted);
+}
+
+.media-facts-teaser > span + span::before {
+    content: " · ";
+}
+
+.media-facts-caret {
+    color: var(--mb-ink-faint);
+    font-size: 0.8rem;
+    transition: transform 0.15s;
+}
+
+.media-facts-fold[open] .media-facts-caret {
+    transform: rotate(180deg);
+}
+
+.media-facts-fold[open] .media-facts-teaser {
+    visibility: hidden;
+}
+
+.media-facts-fold .media-facts-list {
+    margin-top: 1rem;
+}
+
+.media-facts-fold .more-at {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--mb-border);
 }
 
 /* The history a film page and a series page both draw — one component, so one
@@ -2415,6 +2551,77 @@ button.standing-chip:hover .state-badge,
     margin-left: 0.35rem;
 }
 
+/* "And N more" past the first three, and the folded line a phone shows in the
+   ratings card: both a disclosure, opened by a tap and readable without script. */
+.circle-more-summary,
+.circle-fold-summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.circle-more-summary::-webkit-details-marker,
+.circle-fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.circle-more-summary {
+    padding-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--mb-link);
+}
+
+
+.circle-more .circle-list {
+    border-top: 1px solid var(--mb-border);
+}
+
+.circle-fold {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--mb-border-faint);
+}
+
+.circle-fold-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.circle-faces {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.circle-faces .app-avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--bs-card-bg, var(--bs-body-bg));
+}
+
+.circle-faces .app-avatar + .app-avatar {
+    margin-left: -0.5rem;
+}
+
+.circle-fold-label {
+    flex: 1;
+    font-size: 0.9rem;
+}
+
+.circle-fold-caret {
+    color: var(--mb-ink-faint);
+    font-size: 0.8rem;
+    transition: transform 0.15s;
+}
+
+.circle-fold[open] .circle-fold-caret {
+    transform: rotate(180deg);
+}
+
+.circle-fold[open] .circle-list {
+    margin-top: 0.75rem;
+}
+
 /* On a review, why it leads the ones under it. Punctuation weight, like the
    arrow in the block: it explains an order, it is not a fact about the person. */
 .review-followed {
@@ -2601,4 +2808,108 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
     border: 0;
     opacity: 0;
     pointer-events: none;
+}
+
+/* A film's or a series' page. On a screen: the poster with what the title is
+   (its grades, its details) in a rail, what it is about in the middle, the
+   reader's own card on the right. On a phone, one column read in the order the
+   questions come — what it is, where the reader stands, the work in depth, what
+   people made of it — so the rail and the reader's column dissolve into it and
+   the rail's cards are sent down to where they belong. The rail comes last in
+   the document, so a screen reader or a keyboard meets the title first. */
+.title-layout {
+    display: flex;
+    flex-direction: column;
+}
+
+.title-rail,
+.title-main,
+.title-side {
+    display: contents;
+}
+
+/* Centred by its auto margins in a column, a poster whose height comes from its
+   width would shrink to nothing. */
+.title-poster {
+    width: 100%;
+}
+
+.title-head {
+    margin-top: 1.5rem;
+}
+
+.title-poster { order: -1; }
+.title-facts-folded { order: 1; }
+.title-ratings { order: 2; }
+.title-reviews { order: 3; }
+
+@media (max-width: 991.98px) {
+    .title-side > :first-child {
+        margin-top: 1.5rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .title-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        column-gap: 1.5rem;
+        align-items: start;
+    }
+
+    .title-rail,
+    .title-main,
+    .title-side {
+        display: block;
+    }
+
+    .title-rail {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .title-main {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .title-head {
+        margin-top: 0;
+    }
+}
+
+/* The reader's card stands beside the title and everything under it, from the
+   title's own line down: a last row taking the slack keeps a short middle
+   column from being stretched to the card's height. */
+@media (min-width: 992px) {
+    .title-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+        column-gap: 2rem;
+    }
+
+    .title-main {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        grid-template-rows: repeat(6, auto) 1fr;
+        column-gap: 2rem;
+        align-items: start;
+    }
+
+    .title-main > * {
+        grid-column: 1;
+    }
+
+    .title-main > .title-side {
+        grid-column: 2;
+        grid-row: 1 / -1;
+    }
+}
+
+/* Narrower gutters until the screen is wide enough for the reader's card to keep
+   its two chips on one line beside the title. */
+@media (min-width: 1200px) {
+    .title-layout,
+    .title-main {
+        column-gap: 3rem;
+    }
 }

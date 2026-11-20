@@ -7,13 +7,17 @@ its episodes, a series their grade for it or the mean of its seasons — so
 somebody who graded nine episodes and never the season is one grader, not nine.
 Peers are folded by the same rule, which is what lets the two figures be weighed
 against each other rather than merely printed side by side. Read from context.
+
+`classes` replace the card's top margin; `circle_folded` adds, on a phone, the
+accounts the reader follows as a folded line under the grades.
 {% endcomment %}
-<section class="card mt-3" aria-labelledby="tv-ratings-title">
+<section class="card {{ classes|default:'mt-3' }}" aria-labelledby="tv-ratings-title">
   <div class="card-body">
     <h2 id="tv-ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>
 
     {% include 'moviebuff/components/rating_scopes.html' %}
     {% include 'moviebuff/components/rating_badges.html' %}
     {% if not ratings_warm %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mt-2 mb-0" %}{% endif %}
+    {% if circle_folded and circle %}<div class="d-md-none">{% include 'moviebuff/components/circle.html' with folded=True %}</div>{% endif %}
   </div>
 </section>
