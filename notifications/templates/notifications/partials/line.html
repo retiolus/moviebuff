@@ -31,7 +31,7 @@ list of them stays a list.{% endcomment %}
     <span class="notif-mark" aria-hidden="true"><i class="bi {{ line.icon }}"></i></span>
 
     <div class="notif-what">
-        {% if not line.said %}
+        {% if line.show_faces %}
         <p class="notif-faces">
             {% for face in line.faces %}
             {% if face.actor_url %}
@@ -51,7 +51,7 @@ list of them stays a list.{% endcomment %}
         <p class="notif-sentence">
             {% if line.unread %}<span class="visually-hidden">{% translate "Unread" %}</span>{% endif %}
             {% if line.said %}
-                {# The server speaks, so there is no one to name and no face: the line is drawn from the code the row keeps. #}
+                {# The server speaks: the line is drawn from the code the row keeps, and names whoever an alert is about. #}
                 {{ line.said }}
             {% elif line.kind == 'follow' %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
@@ -153,6 +153,10 @@ list of them stays a list.{% endcomment %}
         </a>
         {% endif %}
         {% endwith %}
+
+        {% if line.handled %}
+        <p class="notif-handle notif-handled"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>{{ line.handled }}</p>
+        {% endif %}
 
         {% if line.said_link %}
         <p class="notif-handle"><a href="{{ line.subject_url }}">{{ line.said_link }}</a></p>

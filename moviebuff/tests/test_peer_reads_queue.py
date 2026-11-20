@@ -49,6 +49,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moviebuff.tasks.warm_calendar_for",
     "moviebuff.tasks.sweep_wikidata_ids",
     "notifications.tasks.deliver_push",
+    "notifications.tasks.forget_handled_alerts",
     # Nobody else's server.
     "fedi.tasks.forget_held_mentions",
     "fedi.tasks.purge_suspended_domain",
@@ -62,6 +63,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moderation.tasks.anonymise_old_moderation_log",
     "moderation.tasks.notice_mailed",
     "moderation.tasks.purge_remote_account",
+    "moderation.tasks.settle_vanished_alerts",
     "moviebuff.tasks.clear_expired_sessions",
     "moviebuff.tasks.forget_expired_cache_entries",
     "moviebuff.tasks.send_mail",

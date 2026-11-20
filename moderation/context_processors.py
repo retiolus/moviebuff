@@ -7,6 +7,7 @@ from .models import Capability
 from .sections import may_enter
 from .selectors import announcements_for
 from .selectors_members import standing_notice
+from .services.alerts import alert_switches_for
 
 
 def moderation(request):
@@ -19,6 +20,7 @@ def moderation(request):
     an account's page offers them. ``ANNOUNCEMENTS``: the running ones the reader
     has not closed. ``STANDING``: what a signed-in member is to be told of a
     restriction on their account or a decision they have not read, or ``None``.
+    ``ALERTS``: the switches of the staff's alerts the reader's role may receive.
     """
     return {
         "MODERATION": SimpleLazyObject(lambda: may_enter(request.user)),
@@ -28,6 +30,7 @@ def moderation(request):
                 "accounts": can(request.user, Capability.MANAGE_FEDERATION),
             }
         ),
+        "ALERTS": SimpleLazyObject(lambda: alert_switches_for(request.user)),
         "ANNOUNCEMENTS": SimpleLazyObject(lambda: announcements_for(request)),
         "STANDING": SimpleLazyObject(
             lambda: (

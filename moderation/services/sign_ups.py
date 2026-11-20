@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
+from notifications.services import alert_handled
 from users.models import Invite, SignUpRequest
 from users.services import NameTaken, accept, drop, refuse, tell_accepted
 from users.services_gate import (
@@ -17,6 +18,7 @@ from users.services_gate import (
 
 from ..access import can, forget_standing
 from ..models import Capability, ModerationAction
+from .alerts import sign_up_key
 from .log import record
 
 
@@ -44,6 +46,7 @@ def sign_ups_accept(*, by, requests: list[SignUpRequest]) -> tuple[list[str], li
                     target_label=member.username,
                     target_ref=f"user:{member.pk}",
                 )
+                alert_handled(sign_up_key(asked), by=by)
                 tell_accepted(asked)
         except NameTaken:
             taken.append(asked.username)
@@ -67,6 +70,7 @@ def sign_ups_refuse(*, by, requests: list[SignUpRequest], reason: str = "") -> l
                 target_label=asked.username,
                 target_ref=f"sign_up:{asked.pk}",
             )
+            alert_handled(sign_up_key(asked), by=by)
         turned_down.append(asked.username)
     return turned_down
 
@@ -202,5 +206,6 @@ def sign_ups_drop(*, by, requests: list[SignUpRequest]) -> list[str]:
                 target_label=asked.username,
                 target_ref=f"sign_up:{asked.pk}",
             )
+            alert_handled(sign_up_key(asked), by=by)
         dropped.append(asked.username)
     return dropped

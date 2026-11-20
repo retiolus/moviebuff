@@ -664,4 +664,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "fedi.tasks.forget_held_mentions",
         "schedule": crontab(hour=5, minute=3),
     },
+    # Hourly: an alert whose subject went away with nobody dealing with it is settled.
+    "settle-vanished-alerts": {
+        "task": "moderation.tasks.settle_vanished_alerts",
+        "schedule": crontab(minute=19),
+    },
+    # Hourly: an alert the staff dealt with goes a week later.
+    "forget-handled-alerts": {
+        "task": "notifications.tasks.forget_handled_alerts",
+        "schedule": crontab(minute=29),
+    },
 }

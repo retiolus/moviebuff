@@ -43,8 +43,12 @@ def _suspended(row: Notification) -> bool:
 
 
 def _already_told(row: Notification) -> bool:
-    """Say whether the member has seen this on the site, or is there to see it."""
-    if row.read_at is not None or in_view(row.recipient_id):
+    """Say whether the member has seen this on the site, or is there to see it.
+
+    Or whether there is nothing left to tell: an alert another member of the
+    staff dealt with in the meantime.
+    """
+    if row.handled_at is not None or row.read_at is not None or in_view(row.recipient_id):
         return True
     profile = getattr(row.recipient, "userprofile", None)
     seen = getattr(profile, "notifications_seen_at", None)
@@ -144,3 +148,11 @@ def deliver_push(self, notification_id, device_id):
         )
         return False
     raise self.retry(countdown=RETRY_DELAY)
+
+
+@shared_task
+def forget_handled_alerts() -> int:
+    """Drop the staff's alerts dealt with a week ago; see :func:`services.forget_handled_alerts`."""
+    from .services import forget_handled_alerts as forget
+
+    return forget()

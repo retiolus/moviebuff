@@ -22,6 +22,7 @@ from datetime import timedelta
 import bleach
 from django.db import transaction
 from django.db.models import Max, Q
+from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -54,6 +55,10 @@ from fedi.services.reactions import (
 from fedi.utils import AP_CONTEXT, address_in, sanitize_remote_html, storable
 from fedi.utils_remote import is_local_iri, markup_within_reach, peer_link
 from moviebuff.logs import log_evt
+
+# Sent with ``report`` once a report is kept, from a member, the public form or
+# another server: the staff is told of it by an app this one does not know.
+report_filed = Signal()
 
 # How many pictures and files of one post are kept, by address.
 MEDIA_KEPT = 10
@@ -103,6 +108,7 @@ def file_report(
         posts=len(report.posts),
         forwarded=forward,
     )
+    report_filed.send(sender=FediReport, report=report)
     if forward:
         pass_on(report)
     return report
@@ -289,6 +295,7 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
             _keep_copies(report)
     if made:
         log_evt("report.received", sent_by=sender, account=account, posts=len(report.posts))
+        report_filed.send(sender=FediReport, report=report)
     return report
 
 

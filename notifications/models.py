@@ -45,6 +45,13 @@ class Notification(models.Model):
     EXPORT = "export"
     # Raised by the member's own media server, which sent what nothing here could place.
     UNPLACED = "unplaced"
+    # Raised for the staff, each only to whoever may act on it.
+    ALERT_REPORT = "alert_report"
+    ALERT_SIGN_UP = "alert_sign_up"
+    ALERT_APPEAL = "alert_appeal"
+    ALERT_HELD = "alert_held"
+    ALERT_JOINED = "alert_joined"
+    ALERT_HEALTH = "alert_health"
     KIND_CHOICES = [
         (FOLLOW, "Follow"),
         (REQUEST, "Follow request"),
@@ -58,12 +65,18 @@ class Notification(models.Model):
         (APPEAL, "Appeal answered"),
         (EXPORT, "Export ready"),
         (UNPLACED, "Titles to sort"),
+        (ALERT_REPORT, "New report"),
+        (ALERT_SIGN_UP, "Sign-up waiting"),
+        (ALERT_APPEAL, "New appeal"),
+        (ALERT_HELD, "Mention held"),
+        (ALERT_JOINED, "New member"),
+        (ALERT_HEALTH, "Health problem"),
     ]
 
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
     )
-    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
     # The activity behind the row. Unique per member rather than outright: one
     # answer can concern two of them at once — whoever it replies to, and
     # whoever's post the thread hangs under — and each has to be told once.
@@ -99,6 +112,20 @@ class Notification(models.Model):
     # Read on its own, by opening it from a push, before the list was opened.
     # Everything older than ``UserProfile.notifications_seen_at`` is read too.
     read_at = models.DateTimeField(null=True, blank=True)
+
+    # An alert somebody on the staff has dealt with, and who: every holder of
+    # the capability was told, and each of them is to know it is done. Kept by
+    # name too, so the line still says who once that account is gone. Set with
+    # no one behind it for a problem that went away on its own.
+    handled_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    handled_by_label = models.CharField(max_length=150, blank=True, default="")
 
     class Meta:
         ordering = ["-created_at", "-pk"]

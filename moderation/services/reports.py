@@ -30,10 +30,11 @@ from fedi.utils import absolute_url
 from moviebuff.logs import log_evt
 from moviebuff.mail import send_later
 from notifications.models import Notification
-from notifications.services import tell_member
+from notifications.services import alert_handled, alert_reopened, tell_member
 
 from ..access import can
 from ..models import Capability, ModerationAction, Notice, ReportNote, ServerRule
+from .alerts import report_key
 from .log import record
 
 # How long the copies of reported posts are kept once their report is closed:
@@ -124,6 +125,7 @@ def _close(*, by, reports: list[FediReport], outcome: str) -> int:
         )
         _tell_the_sender(report)
         _tell_the_member(report)
+        alert_handled(report_key(report), by=by)
         closed += 1
     return closed
 
@@ -147,6 +149,7 @@ def report_reopen(*, by, report: FediReport) -> bool:
         target_ref=f"report:{report.pk}",
         data={"outcome": before} if before else {},
     )
+    alert_reopened(report_key(report))
     return True
 
 

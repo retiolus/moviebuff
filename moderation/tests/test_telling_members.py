@@ -12,6 +12,7 @@ from fedi.services.reports import file_report
 from moderation.models import AccountDecision, Capability, DecisionKind
 from moderation.services.local_accounts import decide, member_decide
 from moderation.services.reports import notice_file, report_close, report_reopen
+from notifications.alerts import ALERT_KINDS
 from notifications.models import Notification
 from notifications.tests.harness import a_member as a_federated_member
 
@@ -33,6 +34,10 @@ class TellingMembersTests(TestCase):
         )
         cls.alice = a_federated_member("alice")
         FediRemoteActor.objects.create(id=CAROL, username="carol", host="peer.example")
+
+    def members_told(self):
+        """Whether any member was told how a report ended; the staff's alerts are not that."""
+        return Notification.objects.exclude(kind__in=ALERT_KINDS).exists()
 
     def told(self, kind, member=None):
         return Notification.objects.filter(recipient=member or self.alice, kind=kind)
@@ -58,7 +63,7 @@ class TellingMembersTests(TestCase):
     def test_a_decision_that_changes_nothing_tells_nobody(self):
         self.assertIsNone(member_decide(by=self.mod, user=self.alice, kind=DecisionKind.LIFT))
 
-        self.assertFalse(Notification.objects.exists())
+        self.assertFalse(self.members_told())
         self.assertFalse(AccountDecision.objects.exists())
 
     def test_the_clock_deciding_still_tells_the_member(self):
@@ -121,7 +126,7 @@ class TellingMembersTests(TestCase):
 
         report_close(by=self.mod, report=report, outcome=ReportOutcome.ACTION_TAKEN)
 
-        self.assertFalse(Notification.objects.exists())
+        self.assertFalse(self.members_told())
 
     def test_a_public_notice_tells_no_member(self):
         notice = notice_file(
@@ -139,7 +144,7 @@ class TellingMembersTests(TestCase):
 
         report_close(by=self.mod, report=notice.report, outcome=ReportOutcome.ACTION_TAKEN)
 
-        self.assertFalse(Notification.objects.exists())
+        self.assertFalse(self.members_told())
 
     def test_a_report_whose_reporter_has_left_tells_nobody(self):
         report = self.a_report()
@@ -148,4 +153,4 @@ class TellingMembersTests(TestCase):
 
         report_close(by=self.mod, report=report, outcome=ReportOutcome.ACTION_TAKEN)
 
-        self.assertFalse(Notification.objects.exists())
+        self.assertFalse(self.members_told())

@@ -17,7 +17,7 @@ from django.utils.translation import gettext as _
 from fedi.utils import absolute_url
 from moviebuff.mail import send_later
 from notifications.models import Notification
-from notifications.services import tell_member
+from notifications.services import alert_handled, tell_member
 from users.models import Restriction, UserProfile, get_or_create_profile
 from users.services_restrictions import lift
 
@@ -30,6 +30,7 @@ from ..models import (
     ModerationAction,
 )
 from ..selectors_appeals import appeal_refusal
+from .alerts import alert_appeal, appeal_key
 from .local_accounts import RESTRICTION_OF, decide, may_act_on, member_ref
 from .log import record
 
@@ -54,6 +55,7 @@ def appeal_make(*, user, decision_id: int, text: str) -> Appeal:
     appeal = Appeal(decision=decision, text=text.strip())
     appeal.full_clean(exclude=["decision"])
     appeal.save()
+    alert_appeal(appeal)
     return appeal
 
 
@@ -134,6 +136,7 @@ def appeal_answer(*, by, appeal: Appeal, accept: bool, answer: str = "") -> Appe
         target_ref=member_ref(member),
         data={"decision": decision.pk, "kind": decision.kind},
     )
+    alert_handled(appeal_key(appeal), by=by)
     _tell(appeal, member)
     return appeal
 

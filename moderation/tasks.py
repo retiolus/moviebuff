@@ -56,3 +56,11 @@ def erase_suspended_accounts() -> int:
     from .services.local_endings import erase_due_suspensions
 
     return erase_due_suspensions()
+
+
+@shared_task
+def settle_vanished_alerts() -> int:
+    """Settle the staff's alerts whose subject went away with nobody dealing with it."""
+    from .services.alerts import settle_vanished_alerts as settle
+
+    return settle()

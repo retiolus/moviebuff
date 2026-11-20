@@ -23,6 +23,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
 from django.db import transaction
+from django.dispatch import Signal
 from django.utils import timezone
 
 from fedi.models import (
@@ -44,6 +45,9 @@ from moviebuff.logs import log_evt
 MENTIONS = "mentions"
 KEYWORD = "keyword"
 NEW_ACCOUNT = "new_account"
+
+# Sent with the held row as ``held`` each time a delivery is kept back.
+mention_held = Signal()
 
 # Text that is a web address whether or not the sender's server made a link of it.
 _BARE_LINK = re.compile(r"\b(?:https?://|www\.)\S", re.IGNORECASE)
@@ -376,7 +380,11 @@ def held_for(activity: dict, obj: dict, *, recipient: str, sender: str) -> list[
 
 
 def hold(rec: FediInboxActivity, reasons: list[str], signed_actor: dict, note_id) -> None:
-    """Keep a verified delivery back for the moderators, with what releasing it needs."""
+    """Keep a verified delivery back for the moderators, with what releasing it needs.
+
+    Says so through :data:`mention_held`, for the staff to be told by an app
+    this one does not know.
+    """
     signed_actor = signed_actor if isinstance(signed_actor, dict) else {}
     rec.status = FediInboxActivity.HELD
     rec.held_reasons = list(reasons)
@@ -395,6 +403,7 @@ def hold(rec: FediInboxActivity, reasons: list[str], signed_actor: dict, note_id
             "updated_at",
         ]
     )
+    mention_held.send(sender=FediInboxActivity, held=rec)
 
 
 def drop_held(sender: str, note_id: str) -> int:

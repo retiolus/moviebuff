@@ -85,6 +85,28 @@ offered. The switches below are an ordinary form and work either way.
         </div>
     </fieldset>
 
+    {% comment %}Only the alerts this member's role may receive. Each one shown
+    says so, so that saving leaves alone the switch of an alert a role does not
+    carry today and may carry tomorrow.{% endcomment %}
+    {% if ALERTS %}
+    <fieldset class="border-top pt-3 mt-4">
+        <legend class="h6">{% translate "Staff alerts" %}</legend>
+        <p class="form-text mt-0 mb-3">
+            {% translate "Under Server, and on your devices." %}
+        </p>
+        {% for switch in alert_switches %}
+        {% if switch.field in ALERTS %}
+        <input type="hidden" name="alerts_shown" value="{{ switch.field }}">
+        <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="id_{{ switch.field }}"
+                   name="{{ switch.field }}" {% if switch.on %}checked{% endif %}>
+            <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </fieldset>
+    {% endif %}
+
     <button type="submit" class="btn btn-primary mt-3">{% translate "Save" %}</button>
 </form>
 

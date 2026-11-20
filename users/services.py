@@ -19,6 +19,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import F, Q
+from django.dispatch import Signal
 from django.urls import reverse
 from django.utils import timezone
 
@@ -44,6 +45,12 @@ from .selectors_sign_ups import (
     maker_may_invite,
     registration_mode,
 )
+
+# Sent with the request as ``asked`` once it waits for nobody but a moderator.
+sign_up_waiting = Signal()
+# Sent with the new account as ``member`` when nobody on the staff let it in:
+# the server is open, or an invitation let it skip the moderators.
+joined_unapproved = Signal()
 
 
 class NameTaken(Exception):
@@ -110,6 +117,8 @@ def ask_to_join(
         asked.link_sent = bool(token) and may_send()
         if asked.link_sent:
             _write_the_link(asked, token)
+        if asked.needs_approval and not asked.awaits_address:
+            sign_up_waiting.send(sender=SignUpRequest, asked=asked)
     log_evt("sign_up.asked", username=username, invited=invite is not None)
     return asked
 
@@ -204,7 +213,12 @@ def confirm_address(token: str) -> Confirmation | None:
     asked.needs_approval = asked.needs_approval or not _still_let_through(asked)
     asked.save(update_fields=["confirm_token_hash", "email_confirmed_at", "needs_approval"])
     log_evt("sign_up.address_confirmed", username=asked.username)
-    member = None if asked.needs_approval else accept(asked)
+    if asked.needs_approval:
+        sign_up_waiting.send(sender=SignUpRequest, asked=asked)
+        return Confirmation(member=None, asked=asked)
+    member = accept(asked)
+    if member is not None:
+        joined_unapproved.send(sender=SignUpRequest, member=member)
     return Confirmation(member=member, asked=asked)
 
 
@@ -226,7 +240,10 @@ def settle(asked: SignUpRequest) -> AbstractBaseUser | None:
     """Make the account at once if nothing is left for its request to wait for."""
     if asked.awaits_address or asked.needs_approval:
         return None
-    return accept(asked)
+    member = accept(asked)
+    if member is not None:
+        joined_unapproved.send(sender=SignUpRequest, member=member)
+    return member
 
 
 @transaction.atomic

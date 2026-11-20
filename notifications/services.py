@@ -10,7 +10,8 @@ told a member about half of what happens to them.
 
 Most come from what another account does; the moderators' decisions, a closed
 report, an appeal's answer and a finished export are told by the server itself
-(:func:`tell_member`), with no actor behind them.
+(:func:`tell_member`), with no actor behind them. The staff's alerts
+(:func:`alert_staff`) are written for whoever the moderation app names.
 
 Nothing here fetches anything. What a row needs of whoever acted is copied out
 of the actor document the caller already has in hand, so a notification never
@@ -24,6 +25,7 @@ from uuid import uuid4
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from fedi.cards import local_author, note_movie, remote_author
@@ -39,6 +41,8 @@ from fedi.utils import same_actor
 from fedi.utils_remote import account_name
 from moviebuff.logs import log_evt
 
+from .alerts import ALERT_KINDS
+from .alerts import SWITCH_FOR as ALERT_SWITCH_FOR
 from .models import GROUP_WINDOW_HOURS, Notification
 from .told import TOLD_BY_THE_SERVER
 
@@ -434,6 +438,137 @@ def tell_member(recipient, *, kind: str, key: str, url: str, detail: str = "") -
         log_evt("notification.told", kind=kind)
         _wake_devices(row.pk)
     return made
+
+
+# --- What the staff is alerted to ---------------------------------------------
+
+
+def _alert_group(recipient, kind: str, now) -> tuple[str, object]:
+    """Return the pile an alert joins: this kind's, while it is under the window.
+
+    By kind alone, unlike everything else here, which piles by what it is
+    about: three sign-ups in an afternoon are one line naming three people,
+    since each alert is about something different and the queue is the place
+    they are answered.
+    """
+    latest = (
+        Notification.objects.filter(recipient=recipient, kind=kind)
+        .order_by("-created_at", "-pk")
+        .only("group_key", "group_opened_at")
+        .first()
+    )
+    if latest is not None and now - latest.group_opened_at < GROUP_WINDOW:
+        return latest.group_key, latest.group_opened_at
+    return f"{kind}::{uuid4().hex}", now
+
+
+def alert_address(key: str) -> str:
+    """Return what an alert about ``key`` is filed under, the same for every recipient."""
+    return f"moviebuff:alert:{key}"
+
+
+def alert_staff(
+    recipients, *, kind: str, key: str, url: str, who: dict | None = None, detail: str = ""
+) -> int:
+    """Alert each of ``recipients`` who has not switched this kind off. Returns how many.
+
+    ``recipients`` are the members of the staff whose role may deal with it,
+    settled by the moderation app, which owns roles. ``key`` names what it is
+    about once and for all (``report:12``): alerted twice, it is one line each,
+    and the staff dealing with it later finds every line by it
+    (:func:`alert_handled`). ``who`` names whom it concerns as a line names
+    whoever acted, and is never filtered by the recipient's mutes or blocks: a
+    moderator has to hear of an account they would rather not.
+    """
+    switch = ALERT_SWITCH_FOR.get(kind)
+    if switch is None:
+        raise ValueError(kind)
+    who = who or {}
+    address = alert_address(key)
+    now = timezone.now()
+    made_any = 0
+    for recipient in recipients:
+        profile = getattr(recipient, "userprofile", None)
+        if profile is None or not getattr(profile, switch):
+            continue
+        group_key, opened_at = _alert_group(recipient, kind, now)
+        row, made = Notification.objects.get_or_create(
+            recipient=recipient,
+            ap_id=address,
+            defaults={
+                "kind": kind,
+                "actor_name": (who.get("name") or "")[:255],
+                "actor_handle": (who.get("handle") or "")[:255],
+                "actor_avatar_url": linkable(who.get("avatar"))[:200],
+                "object_id": address[:500],
+                "subject_url": linkable(url)[:500],
+                "subject_text": detail[:200],
+                "group_key": group_key,
+                "group_opened_at": opened_at,
+            },
+        )
+        if made:
+            made_any += 1
+            _wake_devices(row.pk)
+    if made_any:
+        log_evt("notification.alerted", kind=kind, recipients=made_any)
+    return made_any
+
+
+def alert_handled(key: str, *, by=None) -> int:
+    """Say on every alert about ``key`` that it has been dealt with, and by whom.
+
+    ``by`` is left out for a problem that went away of itself. Only the first
+    answer is kept: a report closed twice was dealt with by whoever closed it
+    first.
+    """
+    return Notification.objects.filter(
+        object_id=alert_address(key), handled_at__isnull=True
+    ).update(
+        handled_at=timezone.now(),
+        handled_by=by,
+        handled_by_label=by.get_username() if by is not None else "",
+    )
+
+
+# How long an alert somebody dealt with stays on the list, saying who did, before
+# it goes. One that waits stays until somebody deals with it.
+HANDLED_ALERTS_KEPT = timedelta(days=7)
+
+
+def forget_handled_alerts(*, now=None) -> int:
+    """Drop the alerts dealt with longer ago than :data:`HANDLED_ALERTS_KEPT`. Returns how many.
+
+    A new member is news and nothing to deal with: told, it goes as long after.
+    """
+    cutoff = (now or timezone.now()) - HANDLED_ALERTS_KEPT
+    removed, _ = Notification.objects.filter(
+        Q(handled_at__lt=cutoff)
+        | Q(kind=Notification.ALERT_JOINED, created_at__lt=cutoff, handled_at__isnull=True),
+        kind__in=ALERT_KINDS,
+    ).delete()
+    if removed:
+        log_evt("notification.alerts_forgotten", count=removed)
+    return removed
+
+
+def alert_renewed(key: str) -> int:
+    """Forget the alerts about ``key`` already dealt with, for it to be alerted afresh.
+
+    For what comes back after it was answered — a held note edited and held
+    again — which is news, and would otherwise find its old line, answered.
+    """
+    removed, _ = Notification.objects.filter(
+        object_id=alert_address(key), handled_at__isnull=False
+    ).delete()
+    return removed
+
+
+def alert_reopened(key: str) -> int:
+    """Take back that an alert about ``key`` was dealt with: it waits again."""
+    return Notification.objects.filter(object_id=alert_address(key)).update(
+        handled_at=None, handled_by=None, handled_by_label=""
+    )
 
 
 # --- Reading one -------------------------------------------------------------

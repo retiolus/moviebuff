@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 17:47+0100\n"
+"POT-Creation-Date: 2026-11-20 18:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9561,6 +9561,188 @@ msgstr ""
 msgid "That movie could not be found."
 msgstr ""
 
+#: notifications/alerts.py
+msgid "A report comes in"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "A sign-up waits for approval"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "A member appeals a decision"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "A mention is held as possible spam"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "Someone joins without approval"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "The health page finds a problem"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "the task queue does not answer"
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "a task on a clock failed: %(detail)s"
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "a task on a clock is overdue: %(detail)s"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "most deliveries to other servers are failing"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "deliveries have been queued for over two hours"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "the inbox is falling behind"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "farewells are left with nobody to carry them"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "migrations are waiting to be applied"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "the server sends no e-mail"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "Web Push is off"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "TRUSTED_PROXIES is empty"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "reads from other servers are not signed"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "federation is off"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "the exports directory cannot be written to"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "the cache directory cannot be written to"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "push services refuse the contact address"
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "a deployment check warns: %(detail)s"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "disk space is low"
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "a reading could not be taken: %(detail)s"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "something needs looking at"
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "New report: %(who)s."
+msgid_plural "New reports: %(who)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "%(who)s asks to join."
+msgid_plural "%(who)s ask to join."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "%(who)s appealed a decision."
+msgid_plural "%(who)s appealed decisions."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "A mention from %(who)s was held."
+msgid_plural "Mentions from %(who)s were held."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "New member: %(who)s."
+msgid_plural "New members: %(who)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "Health: %(count)s problem found."
+msgid_plural "Health: %(count)s problems found."
+msgstr[0] ""
+msgstr[1] ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "Health: %(problem)s."
+msgstr ""
+
+#: notifications/alerts.py
+msgctxt "an alert's link"
+msgid "Open in Administration"
+msgstr ""
+
+#: notifications/alerts.py
+msgid "All already handled."
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "Already handled: %(handled)s of %(total)s."
+msgstr ""
+
+#: notifications/alerts.py
+msgid "Handled by you."
+msgstr ""
+
+#: notifications/alerts.py
+#, python-format
+msgid "Already handled by %(name)s."
+msgstr ""
+
+#: notifications/alerts.py
+msgid "Resolved."
+msgstr ""
+
 #: notifications/devices.py
 #, python-format
 msgid "%(browser)s on %(system)s"
@@ -9813,6 +9995,14 @@ msgstr ""
 #: notifications/templates/notifications/settings_panel.html
 msgctxt "a sound"
 msgid "Play"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Staff alerts"
+msgstr ""
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Under Server, and on your devices."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html

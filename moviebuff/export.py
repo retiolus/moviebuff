@@ -42,6 +42,7 @@ from imports.models import ImportJob
 from lists.models import List, ListMember
 from moderation.models import AccountDecision
 from movies.models import Watched, Watchlist
+from notifications.alerts import SWITCH_FIELDS as ALERT_SWITCH_FIELDS
 from notifications.selectors import PUSH_SWITCH_FIELDS
 from tv.models import TvProgress, TvWatch, TvWatchlist, TvWatchSession
 from users.models import EXPORT_KEPT_FOR, UserProfile
@@ -65,6 +66,7 @@ SETTINGS_FIELDS = (
     "hides_spoilers",
     "feed_shows_own_posts",
     *PUSH_SWITCH_FIELDS,
+    *ALERT_SWITCH_FIELDS,
     "plays_sound",
     "notification_sound",
 )

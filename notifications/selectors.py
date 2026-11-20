@@ -37,6 +37,8 @@ from moviebuff.visibility import readable
 from movies.models import Movie
 from users.models import NotificationSound
 
+from . import alerts
+from .alerts import ALERT_KINDS
 from .models import Notification
 from .push import kinds_worth_interrupting, sound_url
 from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
@@ -96,6 +98,7 @@ FILTERS = (
             Notification.OUTCOME,
             Notification.APPEAL,
             Notification.EXPORT,
+            *ALERT_KINDS,
         ),
     },
 )
@@ -118,6 +121,12 @@ ICONS = {
     Notification.APPEAL: "bi-megaphone-fill",
     Notification.EXPORT: "bi-download",
     Notification.UNPLACED: "bi-inbox-fill",
+    Notification.ALERT_REPORT: "bi-flag-fill",
+    Notification.ALERT_SIGN_UP: "bi-person-plus-fill",
+    Notification.ALERT_APPEAL: "bi-chat-left-text-fill",
+    Notification.ALERT_HELD: "bi-shield-exclamation",
+    Notification.ALERT_JOINED: "bi-person-check-fill",
+    Notification.ALERT_HEALTH: "bi-heart-pulse-fill",
 }
 
 
@@ -185,6 +194,9 @@ def group_stream(user, kinds=()):
         .annotate(
             latest=Max("created_at"),
             total=Count("id"),
+            handled=Count("id", filter=Q(handled_at__isnull=False)),
+            # Whom a pile of alerts names: three reports about one account name it once.
+            people=Count("actor_handle", distinct=True),
             # Rows opened one by one from a push are read whatever the marker says.
             latest_unread=Max("created_at", filter=Q(read_at__isnull=True)),
         )
@@ -218,7 +230,8 @@ def newest_worth_a_sound(user) -> int:
     kinds = kinds_worth_interrupting(profile) if profile and profile.plays_sound else []
     if not kinds:
         return 0
-    rows = heard_by(user).filter(kind__in=kinds, read_at__isnull=True)
+    # An alert somebody else on the staff dealt with is nothing to ring for.
+    rows = heard_by(user).filter(kind__in=kinds, handled_at__isnull=True, read_at__isnull=True)
     if profile.notifications_seen_at is not None:
         rows = rows.filter(created_at__gt=profile.notifications_seen_at)
     return rows.aggregate(newest=Max("pk"))["newest"] or 0
@@ -474,7 +487,9 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
     """
     piles = faces_for(user, [group["group_key"] for group in groups])
     newest_rows = [
-        pile[0] for pile in piles.values() if pile and pile[0].kind not in TOLD_BY_THE_SERVER
+        pile[0]
+        for pile in piles.values()
+        if pile and pile[0].kind not in (*TOLD_BY_THE_SERVER, *ALERT_KINDS)
     ]
     previews = previews_for(newest_rows, user)
     lines = []
@@ -498,14 +513,49 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "preview": previews.get(newest.pk, dict(NO_PREVIEW)),
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,
-                "said": said_by_the_server(newest.kind, newest.subject_text),
+                "said": (said := said_by_the_server(newest.kind, newest.subject_text)),
+                # The server speaking has no face to show.
+                "show_faces": not said,
                 "said_link": link_label(newest.kind) if newest.subject_url else "",
             }
         )
+        if newest.kind in ALERT_KINDS:
+            lines[-1].update(_alert_line(newest, faces, group, reader=user))
     seen = [line for line in lines if not line["unread"]]
     if seen and seen[0] is not lines[0]:
         seen[0]["first_seen"] = True
     return lines
+
+
+def _alert_line(newest, faces, group, *, reader) -> dict:
+    """What an alert's line says beyond a line's usual pieces, and where it leads.
+
+    Its sentence is its own, since nobody did anything to the reader; its face
+    is drawn only when it names somebody; its link opens the administration;
+    and it says when somebody on the staff has already dealt with it.
+    """
+    total = group["total"]
+    named, seen = [], set()
+    for face in faces:
+        if (whom := face.actor_handle or face.actor_name) not in seen:
+            seen.add(whom)
+            named.append(face)
+    who = who_did_it(named, group.get("people") or len(named))
+    return {
+        "alert": True,
+        "faces": named,
+        "said": alerts.sentence(newest.kind, who, total, newest.subject_text),
+        "show_faces": bool(newest.actor_name or newest.actor_handle),
+        "subject_url": alerts.where_it_leads(newest.kind, newest.subject_url, total),
+        "said_link": str(alerts.LINK_LABEL),
+        "handled": alerts.handled_note(
+            by_id=newest.handled_by_id,
+            by_label=newest.handled_by_label,
+            handled=group.get("handled", 0),
+            total=total,
+            reader_id=getattr(reader, "pk", None),
+        ),
+    }
 
 
 # Which switch governs which kind, and what it is called on the panel. The
@@ -533,6 +583,12 @@ def push_panel(user) -> dict:
 
     profile = getattr(user, "userprofile", None)
     return {
+        # Every alert's switch: the page shows only those the member's role
+        # may receive, which only the moderation app can say (``ALERTS``).
+        "alert_switches": [
+            {**entry, "on": bool(getattr(profile, entry["field"], False))}
+            for entry in alerts.SWITCHES
+        ],
         "push_offered": bool(django_settings.WEBPUSH_ENABLED),
         "push_switches": [
             {**entry, "on": bool(getattr(profile, entry["field"], False))}

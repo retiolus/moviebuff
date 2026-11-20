@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- The staff is alerted, under the notifications' Server tab and on their
+  devices, to a new report, a sign-up waiting for approval, an appeal, a
+  mention held as possible spam and a member who joined without approval —
+  each only to whoever's role may deal with it. Every alert has its switch in
+  Settings › Notifications, and says on its line who on the staff already
+  dealt with it, or that it was resolved when what it was about went away;
+  a week after that, it goes. A new member's alert goes a week after it came.
+
 ### Changed
 
 - The moderation area is called Administration, and its eighteen tabs are
@@ -17,6 +27,12 @@
   kept away or not, by when this server first saw them, newest first.
 - The notifications tab that held what the moderators tell you is called
   Server, and is shown only once there is something in it.
+
+### Upgrading
+
+- Restart beat: it gains an hourly sweep of the staff's alerts dealt with a
+  week ago, and one of those whose subject went away with nobody dealing
+  with it.
 
 ## 0.2.2 — 2026-11-19
 

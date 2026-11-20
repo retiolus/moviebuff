@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 17:47+0100\n"
+"POT-Creation-Date: 2026-11-20 18:16+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10229,6 +10229,188 @@ msgstr "Votre visionnage n'a pas pu être enregistré, vérifiez le formulaire."
 msgid "That movie could not be found."
 msgstr "Ce film est introuvable."
 
+#: notifications/alerts.py
+msgid "A report comes in"
+msgstr "Un signalement arrive"
+
+#: notifications/alerts.py
+msgid "A sign-up waits for approval"
+msgstr "Une inscription attend une approbation"
+
+#: notifications/alerts.py
+msgid "A member appeals a decision"
+msgstr "Un membre fait appel d'une décision"
+
+#: notifications/alerts.py
+msgid "A mention is held as possible spam"
+msgstr "Une mention est retenue comme spam possible"
+
+#: notifications/alerts.py
+msgid "Someone joins without approval"
+msgstr "Quelqu'un s'inscrit sans approbation"
+
+#: notifications/alerts.py
+msgid "The health page finds a problem"
+msgstr "La page Santé relève un problème"
+
+#: notifications/alerts.py
+msgid "the task queue does not answer"
+msgstr "la file des tâches ne répond pas"
+
+#: notifications/alerts.py
+#, python-format
+msgid "a task on a clock failed: %(detail)s"
+msgstr "une tâche planifiée a échoué : %(detail)s"
+
+#: notifications/alerts.py
+#, python-format
+msgid "a task on a clock is overdue: %(detail)s"
+msgstr "une tâche planifiée est en retard : %(detail)s"
+
+#: notifications/alerts.py
+msgid "most deliveries to other servers are failing"
+msgstr "la plupart des livraisons vers d'autres serveurs échouent"
+
+#: notifications/alerts.py
+msgid "deliveries have been queued for over two hours"
+msgstr "des livraisons attendent depuis plus de deux heures"
+
+#: notifications/alerts.py
+msgid "the inbox is falling behind"
+msgstr "la boîte de réception prend du retard"
+
+#: notifications/alerts.py
+msgid "farewells are left with nobody to carry them"
+msgstr "des adieux ne sont plus portés par personne"
+
+#: notifications/alerts.py
+msgid "migrations are waiting to be applied"
+msgstr "des migrations attendent d'être appliquées"
+
+#: notifications/alerts.py
+msgid "the server sends no e-mail"
+msgstr "le serveur n'envoie aucun e-mail"
+
+#: notifications/alerts.py
+msgid "Web Push is off"
+msgstr "Web Push est désactivé"
+
+#: notifications/alerts.py
+msgid "TRUSTED_PROXIES is empty"
+msgstr "TRUSTED_PROXIES est vide"
+
+#: notifications/alerts.py
+msgid "reads from other servers are not signed"
+msgstr "les lectures auprès d'autres serveurs ne sont pas signées"
+
+#: notifications/alerts.py
+msgid "federation is off"
+msgstr "la fédération est désactivée"
+
+#: notifications/alerts.py
+msgid "the exports directory cannot be written to"
+msgstr "le dossier d'exports n'est pas accessible en écriture"
+
+#: notifications/alerts.py
+msgid "the cache directory cannot be written to"
+msgstr "le dossier du cache n'est pas accessible en écriture"
+
+#: notifications/alerts.py
+msgid "push services refuse the contact address"
+msgstr "les services de push refusent l'adresse de contact"
+
+#: notifications/alerts.py
+#, python-format
+msgid "a deployment check warns: %(detail)s"
+msgstr "une vérification de déploiement avertit : %(detail)s"
+
+#: notifications/alerts.py
+msgid "disk space is low"
+msgstr "l'espace disque est bas"
+
+#: notifications/alerts.py
+#, python-format
+msgid "a reading could not be taken: %(detail)s"
+msgstr "une mesure n'a pas pu être prise : %(detail)s"
+
+#: notifications/alerts.py
+msgid "something needs looking at"
+msgstr "quelque chose demande à être vérifié"
+
+#: notifications/alerts.py
+#, python-format
+msgid "New report: %(who)s."
+msgid_plural "New reports: %(who)s."
+msgstr[0] "Nouveau signalement : %(who)s."
+msgstr[1] "Nouveaux signalements : %(who)s."
+
+#: notifications/alerts.py
+#, python-format
+msgid "%(who)s asks to join."
+msgid_plural "%(who)s ask to join."
+msgstr[0] "%(who)s demande à s'inscrire."
+msgstr[1] "%(who)s demandent à s'inscrire."
+
+#: notifications/alerts.py
+#, python-format
+msgid "%(who)s appealed a decision."
+msgid_plural "%(who)s appealed decisions."
+msgstr[0] "%(who)s a fait appel d'une décision."
+msgstr[1] "%(who)s ont fait appel de décisions."
+
+#: notifications/alerts.py
+#, python-format
+msgid "A mention from %(who)s was held."
+msgid_plural "Mentions from %(who)s were held."
+msgstr[0] "Une mention de %(who)s a été retenue."
+msgstr[1] "Des mentions de %(who)s ont été retenues."
+
+#: notifications/alerts.py
+#, python-format
+msgid "New member: %(who)s."
+msgid_plural "New members: %(who)s."
+msgstr[0] "Nouveau membre : %(who)s."
+msgstr[1] "Nouveaux membres : %(who)s."
+
+#: notifications/alerts.py
+#, python-format
+msgid "Health: %(count)s problem found."
+msgid_plural "Health: %(count)s problems found."
+msgstr[0] "Santé : %(count)s problème relevé."
+msgstr[1] "Santé : %(count)s problèmes relevés."
+
+#: notifications/alerts.py
+#, python-format
+msgid "Health: %(problem)s."
+msgstr "Santé : %(problem)s."
+
+#: notifications/alerts.py
+msgctxt "an alert's link"
+msgid "Open in Administration"
+msgstr "Ouvrir dans l'administration"
+
+#: notifications/alerts.py
+msgid "All already handled."
+msgstr "Tout est déjà traité."
+
+#: notifications/alerts.py
+#, python-format
+msgid "Already handled: %(handled)s of %(total)s."
+msgstr "Déjà traité : %(handled)s sur %(total)s."
+
+#: notifications/alerts.py
+msgid "Handled by you."
+msgstr "Traité par vous."
+
+#: notifications/alerts.py
+#, python-format
+msgid "Already handled by %(name)s."
+msgstr "Déjà traité par %(name)s."
+
+#: notifications/alerts.py
+msgid "Resolved."
+msgstr "Réglé."
+
 #: notifications/devices.py
 #, python-format
 msgid "%(browser)s on %(system)s"
@@ -10500,6 +10682,14 @@ msgstr "Quel son"
 msgctxt "a sound"
 msgid "Play"
 msgstr "Écouter"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Staff alerts"
+msgstr "Alertes de l'équipe"
+
+#: notifications/templates/notifications/settings_panel.html
+msgid "Under Server, and on your devices."
+msgstr "Sous Serveur, et sur vos appareils."
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "Devices being notified"

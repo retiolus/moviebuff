@@ -7,10 +7,12 @@ from django.db import transaction
 
 from fedi.models import FediAccountBlock, FediSpamSettings
 from fedi.services.spam import reject_held, release_held
+from notifications.services import alert_handled
 
 from ..access import can
 from ..models import Capability, ModerationAction
 from ..selectors_spam import held_groups, held_notes_from
+from .alerts import held_key
 from .log import record
 from .remote_accounts import account_block
 
@@ -48,6 +50,10 @@ def _decide(*, by, group: dict, kind: str, act) -> int:
                 target_ref=f"account:{sender['address']}" if sender["address"] else "",
                 data={"rows": changed, "reasons": group["codes"]},
             )
+            for sender, note in {
+                (rec.held_sender, rec.held_note_id or f"#{rec.pk}") for rec in group["rows"]
+            }:
+                alert_handled(held_key(sender, note), by=by)
     return changed
 
 

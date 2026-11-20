@@ -26,6 +26,9 @@ from fedi.selectors import post_pages
 from fedi.utils import absolute_url, address_in
 from users.models import NotificationSound, language_of
 
+from .alerts import ALERT_KINDS
+from .alerts import SWITCH_FOR as ALERT_SWITCH_FOR
+from .alerts import sentence as alert_sentence
 from .models import Notification
 from .told import TOLD_BY_THE_SERVER, said_by_the_server
 
@@ -71,6 +74,9 @@ SWITCH_FOR = {
     Notification.APPEAL: "push_on_moderation",
     Notification.EXPORT: "push_on_moderation",
     Notification.UNPLACED: "push_on_unplaced",
+    # An alert's switch decides whether it is written at all, so it decides
+    # whether it is pushed too.
+    **ALERT_SWITCH_FOR,
 }
 
 
@@ -116,6 +122,10 @@ def sentence_for(row: Notification) -> str:
     """Return what happened, in one line, in the language it will be read in."""
     if row.kind in TOLD_BY_THE_SERVER:
         return said_by_the_server(row.kind, row.subject_text)
+    if row.kind in ALERT_KINDS:
+        return str(
+            alert_sentence(row.kind, row.actor_name or row.actor_handle, 1, row.subject_text)
+        )
     one, many = SENTENCES.get(row.kind, SENTENCES[Notification.MENTION])
     if (
         row.kind in SENTENCES_ON_AN_ANSWER
@@ -150,7 +160,7 @@ def payload_for(row: Notification) -> str:
         body = {
             "title": sentence_for(row),
             # What these rows keep there is a code for the title, not words.
-            "body": "" if row.kind in TOLD_BY_THE_SERVER else row.subject_text,
+            "body": "" if row.kind in (*TOLD_BY_THE_SERVER, *ALERT_KINDS) else row.subject_text,
             # Through this server first, so that opening it marks it read;
             # absolute, because a service worker opens a window and a window
             # needs a whole address.

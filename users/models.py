@@ -363,6 +363,16 @@ class UserProfile(models.Model):
     push_on_accept = models.BooleanField(default=False)
     push_on_moderation = models.BooleanField(default=True)
     push_on_unplaced = models.BooleanField(default=True)
+    # The staff's alerts, each offered only to whoever may act on it. One switch
+    # each, and it decides both: an alert switched off is neither listed nor
+    # pushed, since a moderator who wants a queue's news only on the page opens
+    # the queue.
+    alert_on_report = models.BooleanField(default=True)
+    alert_on_sign_up = models.BooleanField(default=True)
+    alert_on_appeal = models.BooleanField(default=True)
+    alert_on_held = models.BooleanField(default=True)
+    alert_on_joined = models.BooleanField(default=True)
+    alert_on_health = models.BooleanField(default=True)
     # Rung by a page left open in a background tab, for the kinds switched on
     # above: a tab in view needs no sound, and a closed one gets the push.
     plays_sound = models.BooleanField(default=True)
