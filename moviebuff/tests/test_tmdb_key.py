@@ -42,6 +42,7 @@ READS = {
     "search_movie": ("query",),
     "get_movie_details": (1,),
     "find_movie_by_imdb": ("tt1",),
+    "find_tmdb_id": ("tt1", "imdb_id", True),
     "search_tv": ("query",),
     "search_page": ("movie", "query"),
     "get_person": (1,),

@@ -294,6 +294,9 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
             "overview": data.get("overview") or "",
             "release_date": data.get("release_date") or None,
             "tmdb_poster_path": data.get("poster_path") or "",
+            # The film's details carry it and a search result does not; kept when
+            # there, it is what the next import finds the film by without asking.
+            "imdb_id": data.get("imdb_id") or "",
         },
     )[0]
 

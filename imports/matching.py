@@ -13,7 +13,9 @@ Five ways in, tried in order of how much they prove:
    carries the numbers TMDB catalogues by, and such a number does not suggest a
    title — it names one. So it is brought straight in rather than turned back
    into words and searched for, which could only be less certain, and which on a
-   title somebody has filmed twice would sometimes land on the wrong one.
+   title somebody has filmed twice would sometimes land on the wrong one. An
+   IMDb or TheTVDB number names a title as surely, once TMDB has said which of
+   its own it keeps that number beside.
 3. **The anime correspondence table.** A MyAnimeList number is not something a
    title search could recover — the same anime is romanised three ways and cut
    into cours nobody else numbers alike — so the table is what turns it into a
@@ -68,12 +70,12 @@ YEARS_LATER = 2
 YEARS_APART_ACROSS_KINDS = 1
 
 # The catalogues that number their films and their series apart, each from one.
-# TMDB is the only one a source hands over that does: 603 is a film there and
-# also an unrelated series, so a number of theirs read on the wrong shelf does
-# not fail to find anything — it finds something else, and says it is certain.
-# An IMDb number is one space for both and carries no such trap; a TVDB number
-# names only series, and is asked of only that catalogue anyway.
-TWO_CATALOGUES = ("tmdb",)
+# 603 is a film on TMDB and also an unrelated series, so a number of theirs read
+# on the wrong shelf does not fail to find anything — it finds something else,
+# and says it is certain. TheTVDB does the same: Wikidata files its film numbers
+# on films and TMDB its series numbers on series. An IMDb number is one space for
+# both and carries no such trap.
+TWO_CATALOGUES = ("tmdb", "tvdb")
 
 
 @dataclass(frozen=True)
@@ -155,6 +157,8 @@ class Matcher:
         found = self._by_known_id(entry)
         if found is None:
             found = self._by_tmdb_id(entry)
+        if found is None:
+            found = self._by_tmdb_find(entry)
         if found is None:
             found = self._by_mapping(entry)
         if found is None:
@@ -287,6 +291,38 @@ class Matcher:
             return Match(movie=movie, certain=True) if movie is not None else None
         show = ensure_show(tmdb_id, connector=self.connector)
         return Match(show=show, certain=True) if show is not None else None
+
+    def _by_tmdb_find(self, entry) -> Match | None:
+        """Ask TMDB which of its titles another catalogue's number names.
+
+        TMDB keeps the IMDb and TheTVDB numbers of what it catalogues, so a source
+        that carries only those — TV Time numbered every series by TheTVDB's — is
+        answered as surely as one carrying TMDB's own. TheTVDB's numbers are only
+        put to series: its films are numbered in another space, which TMDB does not
+        keep. ``None`` when neither number answers, or TMDB cannot be reached.
+        """
+        asked = [("imdb", "imdb_id")]
+        if not entry.is_movie:
+            asked.append(("tvdb", "tvdb_id"))
+        for provider, source in asked:
+            value = str((entry.ids or {}).get(provider) or "").strip()
+            if not value:
+                continue
+            try:
+                tmdb_id = self.connector.find_tmdb_id(value, source, is_movie=entry.is_movie)
+            except (requests.RequestException, ValueError):
+                return None
+            if not tmdb_id:
+                continue
+            if entry.is_movie:
+                movie = catalogue_movie(tmdb_id, connector=self.connector)
+                if movie is not None:
+                    return Match(movie=movie, certain=True)
+            else:
+                show = ensure_show(tmdb_id, connector=self.connector)
+                if show is not None:
+                    return Match(show=show, certain=True)
+        return None
 
     # --- 3. The anime correspondence table ------------------------------------
 

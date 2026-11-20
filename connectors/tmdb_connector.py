@@ -103,6 +103,15 @@ class TMDbConnector:
         films = found.get("movie_results") or []
         return films[0].get("id") if films else None
 
+    def find_tmdb_id(self, external_id, source, is_movie):
+        """Return TMDB's number for what another catalogue numbers ``external_id``, or ``None``.
+
+        ``source`` is how TMDB names that catalogue: ``imdb_id`` or ``tvdb_id``.
+        """
+        found = tmdb.Find(external_id).info(external_source=source)
+        results = found.get("movie_results" if is_movie else "tv_results") or []
+        return results[0].get("id") if results else None
+
     def search_tv(self, query, year=None):
         search = tmdb.Search()
         # TMDB narrows a series by the year it started, under its own name for it.

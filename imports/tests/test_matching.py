@@ -57,6 +57,7 @@ def a_connector(**overrides):
     connector.get_movie_details.return_value = MOVIE_DETAILS
     connector.search_movie.return_value = []
     connector.search_tv.return_value = []
+    connector.find_tmdb_id.return_value = None
     for name, value in overrides.items():
         getattr(connector, name).return_value = value
     return connector
@@ -144,6 +145,26 @@ class KnownIdTests(TestCase):
 
         self.assertIsNone(match.show)
         self.assertEqual(match.movie, movie)
+
+    def test_a_tvdb_number_is_never_read_off_the_other_shelf(self):
+        # TheTVDB numbers its films and its series in two spaces that overlap:
+        # Wikidata files the one on films, TMDB the other on series.
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        TvExternalId.objects.create(show=show, provider="tvdb", value="169", source="tmdb")
+        movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")
+        MovieExternalId.objects.create(
+            movie=movie, provider="tvdb", value="81189", source="wikidata"
+        )
+
+        film = Matcher(connector=a_connector()).match(
+            movie_entry("The Matrix", ids={"tvdb": "169"})
+        )
+        series = Matcher(connector=a_connector()).match(
+            series_entry("Breaking Bad", ids={"tvdb": "81189"})
+        )
+
+        self.assertIsNone(film.show)
+        self.assertIsNone(series.movie)
 
     def test_a_number_meaning_one_thing_on_both_shelves_is_asked_of_both(self):
         # An IMDb number is one space for films and series alike, so a source
@@ -349,6 +370,72 @@ class MappingTests(TestCase):
 
         self.assertEqual(match.show.tmdb_id, 95479)
         connector.search_tv.assert_called()
+
+
+class TmdbFindTests(TestCase):
+    """A source carrying only IMDb's or TheTVDB's numbers, as TV Time did."""
+
+    def test_a_series_known_by_its_tvdb_number_is_asked_of_tmdb_and_certain(self):
+        connector = a_connector(find_tmdb_id=95479)
+
+        match = Matcher(connector=connector).match(
+            series_entry("Jujutsu Kaisen", ids={"tvdb": "377543"})
+        )
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.show.tmdb_id, 95479)
+        connector.find_tmdb_id.assert_called_once_with("377543", "tvdb_id", is_movie=False)
+        connector.search_tv.assert_not_called()
+
+    def test_a_film_is_asked_by_its_imdb_number_and_never_by_tvdbs(self):
+        connector = a_connector(find_tmdb_id=129)
+
+        match = Matcher(connector=connector).match(
+            movie_entry("Spirited Away", ids={"tvdb": "169", "imdb": "tt0245429"})
+        )
+
+        self.assertEqual(match.movie.tmdb_id, 129)
+        connector.find_tmdb_id.assert_called_once_with("tt0245429", "imdb_id", is_movie=True)
+
+    def test_a_film_known_only_by_its_tvdb_number_is_not_asked_by_it(self):
+        connector = a_connector()
+
+        Matcher(connector=connector).match(movie_entry("The Matrix", ids={"tvdb": "169"}))
+
+        connector.find_tmdb_id.assert_not_called()
+
+    def test_a_film_found_by_its_imdb_number_is_filed_so_the_next_import_is_free(self):
+        connector = a_connector(
+            find_tmdb_id=129, get_movie_details={**MOVIE_DETAILS, "imdb_id": "tt0245429"}
+        )
+        entry = movie_entry("Spirited Away", ids={"imdb": "tt0245429"})
+        Matcher(connector=connector).match(entry)
+        connector.find_tmdb_id.reset_mock()
+
+        match = Matcher(connector=connector).match(entry)
+
+        self.assertEqual(match.movie.tmdb_id, 129)
+        connector.find_tmdb_id.assert_not_called()
+
+    def test_a_number_tmdb_does_not_keep_falls_through_to_the_title(self):
+        connector = a_connector(
+            search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020-10-03"}]
+        )
+
+        match = Matcher(connector=connector).match(
+            series_entry("Jujutsu Kaisen", ids={"tvdb": "1"})
+        )
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        self.assertFalse(match.certain)
+
+    def test_tmdb_being_out_falls_through_rather_than_raising(self):
+        connector = a_connector()
+        connector.find_tmdb_id.side_effect = requests.ConnectionError
+
+        match = Matcher(connector=connector).match(series_entry("Nothing", ids={"tvdb": "1"}))
+
+        self.assertFalse(match.found)
 
 
 class TitleSearchTests(TestCase):
