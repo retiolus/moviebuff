@@ -4,46 +4,20 @@
 
 ### Added
 
-- The staff is alerted, under the notifications' Server tab and on their
-  devices, to a new report, a sign-up waiting for approval, an appeal, a
-  mention held as possible spam and a member who joined without approval —
-  each only to whoever's role may deal with it. Every alert has its switch in
-  Settings › Notifications, and says on its line who on the staff already
-  dealt with it, or that it was resolved when what it was about went away;
-  a week after that, it goes. A new member's alert goes a week after it came.
-- Whoever on the staff sees the health page is alerted when it finds
-  something wrong — the task queue silent, a scheduled task failed or late,
-  most recent deliveries failing or some queued past every retry, the inbox
-  behind, a setting to fix, a deployment check, a disk running low — once,
-  and told again only if it comes back after being put right.
+- The staff is alerted to reports, sign-ups, appeals and held mentions.
+- The staff is alerted when the health page finds a problem.
+- Server managers are told when a new MovieBuff is released.
 
 ### Changed
 
-- The moderation area is called Administration, and its eighteen tabs are
-  gathered in four groups: To handle, Accounts, Server and Monitoring, each
-  showing its own tabs. What waits in a queue is counted on its tab and on To
-  handle, from every page of the area. Its addresses do not change.
-- The lists of the administration can be sorted and narrowed, and the address
-  keeps the choice: members by date joined, name, last sign-in or entries,
-  and by role; accounts of other servers by first seen, name or server, and
-  to those a member here follows; servers by accounts, name, first seen or
-  last contact, and by software; reports, sign-ups and appeals oldest or
-  newest first. Members now come newest first, and accounts of other servers,
-  kept away or not, by when this server first saw them, newest first.
-- The notifications tab that held what the moderators tell you is called
-  Server, and is shown only once there is something in it.
-- Removing a post of another server's account asks first, on a page that
-  quotes the post and takes a note for the staff, kept in the log; once it
-  is done, the account's page offers it back. The page counts the posts
-  removed and leads to them, and the log's line for a removed post leads to
-  the post and offers to restore it.
+- The moderation area is now Administration, its tabs in four groups.
+- Administration lists can be sorted and filtered.
+- The moderators' notifications tab is now Server, shown only when used.
+- Removing a remote post asks first and can be undone.
 
 ### Upgrading
 
-- Restart beat: it gains an hourly sweep of the staff's alerts dealt with a
-  week ago, one of those whose subject went away with nobody dealing with
-  it, and a look at the health page every ten minutes. Its first look
-  alerts the staff to whatever the page already marks as to fix.
+- `sudo systemctl try-restart 'moviebuff*.service'`
 
 ## 0.2.2 — 2026-11-19
 

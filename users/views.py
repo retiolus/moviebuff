@@ -713,6 +713,7 @@ def settings_view(request):
             # Read the way the federation switches are read, and for the same
             # reason: a switch that is off sends nothing, so what the form says
             # is what is here rather than what is missing from it.
+            from notifications.alerts import CHOICE_FIELDS as ALERT_CHOICE_FIELDS
             from notifications.alerts import SWITCH_FIELDS as ALERT_SWITCH_FIELDS
             from notifications.selectors import PUSH_SWITCH_FIELDS
 
@@ -720,7 +721,12 @@ def settings_view(request):
             # that alert today must not lose the switch it would have tomorrow.
             shown = set(request.POST.getlist("alerts_shown")).intersection(ALERT_SWITCH_FIELDS)
             for field in (*PUSH_SWITCH_FIELDS, "plays_sound", *sorted(shown)):
-                value = field in request.POST
+                if field in ALERT_CHOICE_FIELDS:
+                    value = request.POST.get(field)
+                    if value not in dict(UserProfile._meta.get_field(field).flatchoices):
+                        continue
+                else:
+                    value = field in request.POST
                 if getattr(profile, field) != value:
                     setattr(profile, field, value)
                     updated_fields.append(field)

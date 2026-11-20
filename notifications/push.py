@@ -26,9 +26,11 @@ from fedi.selectors import post_pages
 from fedi.utils import absolute_url, address_in
 from users.models import NotificationSound, language_of
 
-from .alerts import ALERT_KINDS
+from .alerts import ALERT_KINDS, switched_on
 from .alerts import SWITCH_FOR as ALERT_SWITCH_FOR
+from .alerts import badge as alert_badge
 from .alerts import sentence as alert_sentence
+from .alerts import wants as alerts_wanted
 from .models import Notification
 from .told import TOLD_BY_THE_SERVER, said_by_the_server
 
@@ -82,7 +84,11 @@ SWITCH_FOR = {
 
 def kinds_worth_interrupting(profile) -> list[str]:
     """Return the kinds this member switched on, which both push and ring."""
-    return [kind for kind, switch in SWITCH_FOR.items() if getattr(profile, switch, False)]
+    return [
+        kind
+        for kind, switch in SWITCH_FOR.items()
+        if (switched_on(profile, kind) if kind in ALERT_KINDS else getattr(profile, switch, False))
+    ]
 
 
 def sound_url(name: str) -> str:
@@ -102,6 +108,8 @@ def wanted(row: Notification) -> bool:
     if switch is None:
         return False
     profile = getattr(row.recipient, "userprofile", None)
+    if profile is not None and row.kind in ALERT_KINDS:
+        return alerts_wanted(profile, row.kind, row.subject_text)
     return bool(profile and getattr(profile, switch, False))
 
 
@@ -160,7 +168,13 @@ def payload_for(row: Notification) -> str:
         body = {
             "title": sentence_for(row),
             # What these rows keep there is a code for the title, not words.
-            "body": "" if row.kind in (*TOLD_BY_THE_SERVER, *ALERT_KINDS) else row.subject_text,
+            "body": (
+                alert_badge(row.kind, row.subject_text)
+                if row.kind in ALERT_KINDS
+                else ""
+                if row.kind in TOLD_BY_THE_SERVER
+                else row.subject_text
+            ),
             # Through this server first, so that opening it marks it read;
             # absolute, because a service worker opens a window and a window
             # needs a whole address.

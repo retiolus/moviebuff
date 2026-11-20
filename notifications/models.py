@@ -52,6 +52,7 @@ class Notification(models.Model):
     ALERT_HELD = "alert_held"
     ALERT_JOINED = "alert_joined"
     ALERT_HEALTH = "alert_health"
+    ALERT_RELEASE = "alert_release"
     KIND_CHOICES = [
         (FOLLOW, "Follow"),
         (REQUEST, "Follow request"),
@@ -71,6 +72,7 @@ class Notification(models.Model):
         (ALERT_HELD, "Mention held"),
         (ALERT_JOINED, "New member"),
         (ALERT_HEALTH, "Health problem"),
+        (ALERT_RELEASE, "New version"),
     ]
 
     recipient = models.ForeignKey(

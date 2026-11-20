@@ -72,3 +72,11 @@ def settle_vanished_alerts() -> int:
     from .services.alerts import settle_vanished_alerts as settle
 
     return settle()
+
+
+@shared_task
+def check_for_release() -> str:
+    """Ask Codeberg about a newer MovieBuff when due; see :func:`check_for_release`."""
+    from .services.releases import check_for_release as check
+
+    return check()

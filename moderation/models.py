@@ -564,3 +564,48 @@ class HealthProblem(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class ReleaseCheck(models.Model):
+    """What the official repository last said about this server's version: one row.
+
+    Written by the check on a clock (``moderation.services.releases``) and
+    read by the health page and the banner atop the administration, which
+    never ask Codeberg themselves.
+    """
+
+    # When Codeberg was last asked, answered or not, and the version it was asked for:
+    # another version is asked about again without waiting for the day to pass.
+    asked_at = models.DateTimeField(null=True, blank=True)
+    asked_for = models.CharField(max_length=80, blank=True)
+    answered = models.BooleanField(default=False)
+    # Whether that version's code is in the official repository; unknown until it answers.
+    official = models.BooleanField(null=True, blank=True)
+    # The newest release, and whether it or any release between this server's and
+    # it carries a security fix or something to do before upgrading.
+    latest = models.CharField(max_length=20, blank=True)
+    security = models.BooleanField(default=False)
+    upgrading = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="moderation_release_check_one_row"),
+        ]
+
+    def __str__(self):
+        return f"Release check for {self.asked_for or 'nothing yet'}: {self.latest or '-'}"
+
+
+class AnnouncedRelease(models.Model):
+    """A release the staff has been told of: told once, never again."""
+
+    version = models.CharField(max_length=20, unique=True)
+    security = models.BooleanField(default=False)
+    announced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-announced_at", "-pk"]
+
+    def __str__(self):
+        return self.version

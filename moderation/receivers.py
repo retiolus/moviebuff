@@ -2,9 +2,11 @@
 
 Each is a signal its own app sends, since none of them may import this one:
 the inbox keeping a report or holding a mention, a sign-up left for a
-moderator, a member let in by nobody.
+moderator, a member let in by nobody — and, from Celery, a worker starting,
+which may run a version nobody has asked about yet.
 """
 
+from celery.signals import worker_ready
 from django.dispatch import receiver
 from django.urls import reverse
 
@@ -80,3 +82,15 @@ def alert_joined(sender, member, **kwargs):
         url=reverse("moderation_local_account", args=[member.get_username()]),
         who=_named(local_brief(member), member.get_username()),
     )
+
+
+@worker_ready.connect(dispatch_uid="moderation.release_on_start")
+def check_for_release_on_start(**kwargs):
+    """Queue a look for a newer release as a worker starts: after an upgrade, it is due.
+
+    Queued rather than run, so that a slow Codeberg never holds up a worker
+    starting; one started on the version already asked about finds it not due.
+    """
+    from .tasks import check_for_release
+
+    check_for_release.delay()

@@ -43,6 +43,7 @@ from moviebuff.logs import log_evt
 
 from .alerts import ALERT_KINDS
 from .alerts import SWITCH_FOR as ALERT_SWITCH_FOR
+from .alerts import wants as alerts_wanted
 from .models import GROUP_WINDOW_HOURS, Notification
 from .told import TOLD_BY_THE_SERVER
 
@@ -489,7 +490,7 @@ def alert_staff(
     made_any = 0
     for recipient in recipients:
         profile = getattr(recipient, "userprofile", None)
-        if profile is None or not getattr(profile, switch):
+        if profile is None or not alerts_wanted(profile, kind, detail):
             continue
         group_key, opened_at = _alert_group(recipient, kind, now)
         row, made = Notification.objects.get_or_create(

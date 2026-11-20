@@ -97,11 +97,22 @@ offered. The switches below are an ordinary form and work either way.
         {% for switch in alert_switches %}
         {% if switch.field in ALERTS %}
         <input type="hidden" name="alerts_shown" value="{{ switch.field }}">
+        {% if switch.choices %}
+        <div class="mb-2 mt-3">
+            <label class="form-label mb-1" for="id_{{ switch.field }}">{{ switch.label }}</label>
+            <select class="form-select w-auto mw-100" id="id_{{ switch.field }}" name="{{ switch.field }}">
+                {% for value, label in switch.choices %}
+                <option value="{{ value }}"{% if value == switch.value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% else %}
         <div class="form-check form-switch mb-2">
             <input class="form-check-input" type="checkbox" id="id_{{ switch.field }}"
                    name="{{ switch.field }}" {% if switch.on %}checked{% endif %}>
             <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
         </div>
+        {% endif %}
         {% endif %}
         {% endfor %}
     </fieldset>

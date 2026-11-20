@@ -1,0 +1,25 @@
+{% load i18n %}
+{% comment %}Where this server stands against the newest official release, as the
+check on a clock last found it. Takes `release` (moderation.selectors_releases.Standing).{% endcomment %}
+<p class="mt-3 mb-1" id="release-standing">
+  <strong>{% translate "Version:" %}</strong>
+  {% if release.state == "available" %}
+    {% blocktranslate trimmed with version=release.latest %}{{ version }} available{% endblocktranslate %}
+    {% if release.security %}<span class="badge text-bg-warning">{% translate "Security" %}</span>{% endif %}
+    &middot; <a href="{{ release.notes_url }}">{% translate "Release notes" %}</a>{% if release.upgrading_url %}
+    &middot; <a href="{{ release.upgrading_url }}">{% translate "Before upgrading" %}</a>{% endif %}
+  {% elif release.state == "up_to_date" %}
+    {% translate "up to date" %}
+  {% elif release.state == "unofficial" %}
+    {% translate "not the official code: no alert of a new version." %}
+  {% elif release.state == "off" %}
+    {% translate "newer releases are not looked for (RELEASE_CHECK_ENABLED)." %}
+  {% else %}
+    {% translate "not checked yet." %}
+  {% endif %}
+</p>
+{% if release.asked_at and release.state != "off" %}
+<p class="small text-secondary mb-0">
+  {% if release.answered %}{% blocktranslate trimmed with ago=release.asked_at|timesince %}Checked on Codeberg {{ ago }} ago.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with ago=release.asked_at|timesince %}Codeberg did not answer {{ ago }} ago; asked again within a day.{% endblocktranslate %}{% endif %}
+</p>
+{% endif %}

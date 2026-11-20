@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 20:05+0100\n"
+"POT-Creation-Date: 2026-11-20 20:50+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -5073,6 +5073,67 @@ msgstr "Le plus ancien d'abord"
 msgid "Newest first"
 msgstr "Le plus récent d'abord"
 
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/mail/new_release_subject.txt
+#: notifications/alerts.py
+#, python-format
+msgid "New version: MovieBuff %(version)s"
+msgstr "Nouvelle version : MovieBuff %(version)s"
+
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/components/release_standing.html
+#: notifications/alerts.py
+#: users/templates/users/components/two_factor_crumbs.html
+#: users/templates/users/settings.html
+msgid "Security"
+msgstr "Sécurité"
+
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/components/release_standing.html
+msgid "Release notes"
+msgstr "Notes de version"
+
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/components/release_standing.html
+msgid "Before upgrading"
+msgstr "Avant la mise à jour"
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "Version:"
+msgstr "Version :"
+
+#: moderation/templates/moderation/components/release_standing.html
+#, python-format
+msgid "%(version)s available"
+msgstr "%(version)s disponible"
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "up to date"
+msgstr "à jour"
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "not the official code: no alert of a new version."
+msgstr "ce n’est pas le code officiel : aucune alerte de nouvelle version."
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "newer releases are not looked for (RELEASE_CHECK_ENABLED)."
+msgstr ""
+"les nouvelles versions ne sont pas recherchées (RELEASE_CHECK_ENABLED)."
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "not checked yet."
+msgstr "pas encore vérifiée."
+
+#: moderation/templates/moderation/components/release_standing.html
+#, python-format
+msgid "Checked on Codeberg %(ago)s ago."
+msgstr "Vérifié sur Codeberg il y a %(ago)s."
+
+#: moderation/templates/moderation/components/release_standing.html
+#, python-format
+msgid "Codeberg did not answer %(ago)s ago; asked again within a day."
+msgstr "Codeberg n’a pas répondu il y a %(ago)s ; nouvel essai d’ici un jour."
+
 #: moderation/templates/moderation/components/report_origin.html
 #: moderation/templates/moderation/role_form.html
 #, python-format
@@ -6201,6 +6262,43 @@ msgstr "Votre compte sur %(server)s n'est plus restreint"
 msgid "The moderators of %(server)s removed something you posted"
 msgstr ""
 "Les modérateurs de %(server)s ont retiré quelque chose que vous avez publié"
+
+#: moderation/templates/moderation/mail/new_release.txt
+#, python-format
+msgid ""
+"MovieBuff %(version)s is out, with security fixes. %(server)s runs "
+"%(running)s."
+msgstr ""
+"MovieBuff %(version)s est disponible, avec des correctifs de sécurité. "
+"%(server)s tourne en %(running)s."
+
+#: moderation/templates/moderation/mail/new_release.txt
+#, python-format
+msgid "MovieBuff %(version)s is out. %(server)s runs %(running)s."
+msgstr ""
+"MovieBuff %(version)s est disponible. %(server)s tourne en %(running)s."
+
+#: moderation/templates/moderation/mail/new_release.txt
+msgid "Release notes:"
+msgstr "Notes de version :"
+
+#: moderation/templates/moderation/mail/new_release.txt
+msgid "Before upgrading, read what it asks of a server:"
+msgstr "Avant la mise à jour, lisez ce qu’elle demande à un serveur :"
+
+#: moderation/templates/moderation/mail/new_release.txt
+#, python-format
+msgid ""
+"You are told because you manage %(server)s. Which versions you hear of is "
+"set in Settings › Notifications:"
+msgstr ""
+"Vous recevez ce message parce que vous gérez %(server)s. Les versions "
+"annoncées se choisissent dans Réglages › Notifications :"
+
+#: moderation/templates/moderation/mail/new_release_subject.txt
+#, python-format
+msgid "New version: MovieBuff %(version)s (security)"
+msgstr "Nouvelle version : MovieBuff %(version)s (sécurité)"
 
 #: moderation/templates/moderation/mail/notice_decided.txt
 #, python-format
@@ -10294,6 +10392,10 @@ msgid "The health page finds a problem"
 msgstr "La page Santé relève un problème"
 
 #: notifications/alerts.py
+msgid "A new version of MovieBuff is out"
+msgstr "Une nouvelle version de MovieBuff est publiée"
+
+#: notifications/alerts.py
 msgid "the task queue does not answer"
 msgstr "la file des tâches ne répond pas"
 
@@ -11643,6 +11745,19 @@ msgid "Reel"
 msgstr "Bobine"
 
 #: users/models.py
+msgid "Every version"
+msgstr "Toutes les versions"
+
+#: users/models.py
+msgid "Security fixes only"
+msgstr "Seulement les correctifs de sécurité"
+
+#: users/models.py
+msgctxt "versions heard of"
+msgid "None"
+msgstr "Aucune"
+
+#: users/models.py
 msgid "Open: anybody can make an account"
 msgstr "Ouvertes : tout le monde peut créer un compte"
 
@@ -11918,11 +12033,6 @@ msgstr[0] ""
 msgstr[1] ""
 "Votre compte est masqué aussitôt, puis effacé au bout de %(days)s jours ; "
 "d'ici là, vous pouvez annuler."
-
-#: users/templates/users/components/two_factor_crumbs.html
-#: users/templates/users/settings.html
-msgid "Security"
-msgstr "Sécurité"
 
 #: users/templates/users/components/two_factor_fields.html
 msgid "Continue"

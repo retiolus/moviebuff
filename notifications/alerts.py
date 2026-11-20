@@ -14,11 +14,14 @@ from django.utils.safestring import SafeData, mark_safe
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 
+from users.models import ReleaseAlerts
+
 from .models import Notification
 
 # Which profile switch decides whether an alert of each kind is written at all,
 # and what it is called in Settings, in the order a moderator reads them: the
 # three that wait on somebody, then the two that inform, then the machinery.
+# One is not a switch but a choice among ``choices``, stored as its value.
 SWITCHES = (
     {
         "kind": Notification.ALERT_REPORT,
@@ -50,11 +53,52 @@ SWITCHES = (
         "field": "alert_on_health",
         "label": gettext_lazy("The health page finds a problem"),
     },
+    {
+        "kind": Notification.ALERT_RELEASE,
+        "field": "alert_on_release",
+        "label": gettext_lazy("A new version of MovieBuff is out"),
+        "choices": ReleaseAlerts.choices,
+    },
 )
 
 SWITCH_FOR = {entry["kind"]: entry["field"] for entry in SWITCHES}
 ALERT_KINDS = tuple(SWITCH_FOR)
 SWITCH_FIELDS = tuple(SWITCH_FOR.values())
+CHOICE_FIELDS = tuple(entry["field"] for entry in SWITCHES if "choices" in entry)
+
+# How a release's alert records that it carries a security fix, after its number.
+SECURITY_MARK = "+security"
+
+
+def release_detail(version: str, *, security: bool) -> str:
+    """Return what a release's alert keeps of it: its number, and whether it fixes a hole."""
+    return version + (SECURITY_MARK if security else "")
+
+
+def release_of(detail: str) -> tuple[str, bool]:
+    """Read back :func:`release_detail`: the version, and whether it is a security fix."""
+    if detail.endswith(SECURITY_MARK):
+        return detail.removesuffix(SECURITY_MARK), True
+    return detail, False
+
+
+def switched_on(profile, kind: str) -> bool:
+    """Say whether ``profile`` hears of ``kind`` at all, whatever a given alert of it says."""
+    value = getattr(profile, SWITCH_FOR[kind], False)
+    if kind == Notification.ALERT_RELEASE:
+        return value in (ReleaseAlerts.ALL, ReleaseAlerts.SECURITY)
+    return bool(value)
+
+
+def wants(profile, kind: str, detail: str = "") -> bool:
+    """Say whether ``profile`` hears of this alert: its switch, or for a release its choice."""
+    if kind == Notification.ALERT_RELEASE:
+        value = getattr(profile, SWITCH_FOR[kind], ReleaseAlerts.ALL)
+        return value == ReleaseAlerts.ALL or (
+            value == ReleaseAlerts.SECURITY and release_of(detail)[1]
+        )
+    return switched_on(profile, kind)
+
 
 # Where a pile of them is dealt with, by URL name. A single alert leads to what
 # it is about; several lead to the list they are all in.
@@ -66,6 +110,9 @@ QUEUE_FOR = {
     # Named, since the accounts' list opens on other servers' for whoever moderates both.
     Notification.ALERT_JOINED: ("moderation_accounts", "?scope=local"),
     Notification.ALERT_HEALTH: ("moderation_health", ""),
+    # A pile of them leads where its newest does (see where_it_leads); this is
+    # where one with no address goes, a page every manager of the server may open.
+    Notification.ALERT_RELEASE: ("moderation_settings", ""),
 }
 
 # What each problem the health watch can find is called. The key stored on the
@@ -131,6 +178,9 @@ def sentence(kind: str, who: str, total: int, detail: str = "") -> str:
 
     A health alert names a problem instead, and counts them when there are several.
     """
+    if kind == Notification.ALERT_RELEASE:
+        # A pile names its newest: the one version worth upgrading to.
+        return _("New version: MovieBuff %(version)s") % {"version": release_of(detail)[0]}
     if kind == Notification.ALERT_HEALTH:
         if total > 1:
             return ngettext(
@@ -144,10 +194,24 @@ def sentence(kind: str, who: str, total: int, detail: str = "") -> str:
 
 def where_it_leads(kind: str, url: str, total: int) -> str:
     """Return where following an alert's line goes: what it is about, or its queue."""
+    # Releases pile as one news, the newest; its address was chosen for its reader,
+    # who may not be let into the health page the others lead to.
+    if kind == Notification.ALERT_RELEASE and url:
+        return url
     if total > 1 or not url:
         name, query = QUEUE_FOR[kind]
         return reverse(name) + query
     return url
+
+
+def badge(kind: str, detail: str) -> str:
+    """Return the word an alert is marked with beside its sentence, or ``""``.
+
+    A release that fixes a security hole is the one not to leave for later.
+    """
+    if kind == Notification.ALERT_RELEASE and release_of(detail)[1]:
+        return str(_("Security"))
+    return ""
 
 
 LINK_LABEL = pgettext_lazy("an alert's link", "Open in Administration")

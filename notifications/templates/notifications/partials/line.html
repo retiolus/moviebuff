@@ -52,7 +52,7 @@ list of them stays a list.{% endcomment %}
             {% if line.unread %}<span class="visually-hidden">{% translate "Unread" %}</span>{% endif %}
             {% if line.said %}
                 {# The server speaks: the line is drawn from the code the row keeps, and names whoever an alert is about. #}
-                {{ line.said }}
+                {{ line.said }}{% if line.badge %} <span class="badge text-bg-warning">{{ line.badge }}</span>{% endif %}
             {% elif line.kind == 'follow' %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} followed you.

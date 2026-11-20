@@ -1,0 +1,1 @@
+{% load i18n %}{% if security %}{% blocktranslate with version=version %}New version: MovieBuff {{ version }} (security){% endblocktranslate %}{% else %}{% blocktranslate with version=version %}New version: MovieBuff {{ version }}{% endblocktranslate %}{% endif %}

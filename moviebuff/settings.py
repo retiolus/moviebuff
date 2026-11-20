@@ -456,6 +456,10 @@ ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
 # Wikidata carries: Wikimedia refuses a client that gives no way to reach its
 # operator. An e-mail address or a page; the server's own address when empty.
 WIKIDATA_CONTACT = env("WIKIDATA_CONTACT", default="")
+# Whether the server asks the official repository on Codeberg, once a day, for a
+# release newer than the one it runs, to tell whoever manages it. False sends no
+# request there at all: the request shows Codeberg this server's address.
+RELEASE_CHECK_ENABLED = env.bool("RELEASE_CHECK_ENABLED", default=True)
 # NodeInfo facts that describe this instance rather than the software itself.
 # (The software identity — name, repository, homepage — lives in fedi/views.py:
 # it is the same for every deployment and peers match on it.)
@@ -673,6 +677,12 @@ CELERY_BEAT_SCHEDULE = {
     "settle-vanished-alerts": {
         "task": "moderation.tasks.settle_vanished_alerts",
         "schedule": crontab(minute=19),
+    },
+    # Hourly, and Codeberg asked at most once a day, or when a worker starts on a new version:
+    # whoever manages the server is told of a release newer than the one it runs.
+    "check-for-release": {
+        "task": "moderation.tasks.check_for_release",
+        "schedule": crontab(minute=11),
     },
     # Hourly: an alert the staff dealt with goes a week later.
     "forget-handled-alerts": {

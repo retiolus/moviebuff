@@ -9,6 +9,7 @@ from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from fedi.audience import visibility_field
 
@@ -46,6 +47,14 @@ class NotificationSound(models.TextChoices):
     POP = "pop", _("Pop")
     MARIMBA = "marimba", _("Marimba")
     REEL = "reel", _("Reel")
+
+
+class ReleaseAlerts(models.TextChoices):
+    """Which new versions of MovieBuff whoever manages the server is told of."""
+
+    ALL = "all", _("Every version")
+    SECURITY = "security", _("Security fixes only")
+    NONE = "none", pgettext_lazy("versions heard of", "None")
 
 
 # How much an applicant may say about why they want to join: a few lines for a
@@ -373,6 +382,11 @@ class UserProfile(models.Model):
     alert_on_held = models.BooleanField(default=True)
     alert_on_joined = models.BooleanField(default=True)
     alert_on_health = models.BooleanField(default=True)
+    # Three ways rather than a switch: a server's manager may want every version, or
+    # only those that fix a hole, and an e-mail goes with it.
+    alert_on_release = models.CharField(
+        max_length=10, choices=ReleaseAlerts.choices, default=ReleaseAlerts.ALL
+    )
     # Rung by a page left open in a background tab, for the kinds switched on
     # above: a tab in view needs no sound, and a closed one gets the push.
     plays_sound = models.BooleanField(default=True)

@@ -353,7 +353,7 @@ class StaffAlertTests(TestCase):
     def test_each_member_is_offered_the_switches_of_the_alerts_their_role_receives(self):
         self.assertEqual(alert_switches_for(self.reports), {"alert_on_report", "alert_on_held"})
         self.assertEqual(alert_switches_for(self.members), {"alert_on_joined", "alert_on_appeal"})
-        self.assertEqual(len(alert_switches_for(self.root)), 6)
+        self.assertEqual(len(alert_switches_for(self.root)), 7)
         self.assertEqual(alert_switches_for(self.bob), frozenset())
 
     def test_an_inactive_superuser_is_alerted_to_nothing(self):

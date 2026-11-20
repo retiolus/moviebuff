@@ -75,6 +75,7 @@ nginx -t && systemctl reload nginx
 | `WEBPUSH_CONTACT` | a `mailto:` address, or an `https://` one with no path, that push services may write to; the server's address otherwise, and instead of one they refuse (`manage.py check` warns) |
 | `CELERY_PEER_READS_QUEUE` | a separate worker for reads from other servers (see Processes) |
 | `WIKIDATA_CONTACT` | an e-mail address or a page, named to Wikimedia in every request to Wikidata; the server's address otherwise |
+| `RELEASE_CHECK_ENABLED` | `False` stops the daily question to Codeberg about a newer release (see below) |
 | `CACHE_DIR`, `EXPORT_DIR`, `JELLYFIN_PLUGIN_DIR` | to keep the cache, data exports and the Jellyfin plugin outside the code directory |
 
 Before you start:
@@ -82,6 +83,10 @@ Before you start:
 - **Choose `ACTIVITYPUB_DOMAIN` for good.** Other servers remember it; changing it later loses every follow.
 - `DJANGO_ENV=production` is what turns debug off; `DEBUG` is not read.
 - Comments go on their own line: on a value line, everything after `=` is the value.
+- **The server asks Codeberg about new releases**, once a day and when a worker starts on a
+  new version: the official repository's tags, whether the commit this server runs is in the
+  history of `main`, and the changelog of a newer release. The requests carry no account and name only `MovieBuff`,
+  but Codeberg sees the server's IP address. `RELEASE_CHECK_ENABLED=False` sends nothing.
 
 ## Processes
 
@@ -135,6 +140,11 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat   # and moviebu
 ```
 
 - Restart **every** service, or one keeps running the old code.
+- Whoever manages the server (the role that changes its settings, and superusers) is told of
+  a newer official release under the notifications' Server tab, by e-mail, and atop the
+  administration; the health page says where the server stands, as soon as the worker has
+  restarted. A server whose commit is not in the history of `main` — a fork, a branch, or code
+  never pushed — is told nothing.
 - To go back: check out the previous release, and restore the dump if migrations ran.
 - There is no automatic backup: set one up.
 

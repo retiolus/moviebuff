@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 20:05+0100\n"
+"POT-Creation-Date: 2026-11-20 20:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4730,6 +4730,66 @@ msgstr ""
 msgid "Newest first"
 msgstr ""
 
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/mail/new_release_subject.txt
+#: notifications/alerts.py
+#, python-format
+msgid "New version: MovieBuff %(version)s"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/components/release_standing.html
+#: notifications/alerts.py
+#: users/templates/users/components/two_factor_crumbs.html
+#: users/templates/users/settings.html
+msgid "Security"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/components/release_standing.html
+msgid "Release notes"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_banner.html
+#: moderation/templates/moderation/components/release_standing.html
+msgid "Before upgrading"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "Version:"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+#, python-format
+msgid "%(version)s available"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "up to date"
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "not the official code: no alert of a new version."
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "newer releases are not looked for (RELEASE_CHECK_ENABLED)."
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+msgid "not checked yet."
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+#, python-format
+msgid "Checked on Codeberg %(ago)s ago."
+msgstr ""
+
+#: moderation/templates/moderation/components/release_standing.html
+#, python-format
+msgid "Codeberg did not answer %(ago)s ago; asked again within a day."
+msgstr ""
+
 #: moderation/templates/moderation/components/report_origin.html
 #: moderation/templates/moderation/role_form.html
 #, python-format
@@ -5766,6 +5826,38 @@ msgstr ""
 #: moderation/templates/moderation/mail/decision_subject.txt
 #, python-format
 msgid "The moderators of %(server)s removed something you posted"
+msgstr ""
+
+#: moderation/templates/moderation/mail/new_release.txt
+#, python-format
+msgid ""
+"MovieBuff %(version)s is out, with security fixes. %(server)s runs "
+"%(running)s."
+msgstr ""
+
+#: moderation/templates/moderation/mail/new_release.txt
+#, python-format
+msgid "MovieBuff %(version)s is out. %(server)s runs %(running)s."
+msgstr ""
+
+#: moderation/templates/moderation/mail/new_release.txt
+msgid "Release notes:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/new_release.txt
+msgid "Before upgrading, read what it asks of a server:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/new_release.txt
+#, python-format
+msgid ""
+"You are told because you manage %(server)s. Which versions you hear of is "
+"set in Settings › Notifications:"
+msgstr ""
+
+#: moderation/templates/moderation/mail/new_release_subject.txt
+#, python-format
+msgid "New version: MovieBuff %(version)s (security)"
 msgstr ""
 
 #: moderation/templates/moderation/mail/notice_decided.txt
@@ -9624,6 +9716,10 @@ msgid "The health page finds a problem"
 msgstr ""
 
 #: notifications/alerts.py
+msgid "A new version of MovieBuff is out"
+msgstr ""
+
+#: notifications/alerts.py
 msgid "the task queue does not answer"
 msgstr ""
 
@@ -10926,6 +11022,19 @@ msgid "Reel"
 msgstr ""
 
 #: users/models.py
+msgid "Every version"
+msgstr ""
+
+#: users/models.py
+msgid "Security fixes only"
+msgstr ""
+
+#: users/models.py
+msgctxt "versions heard of"
+msgid "None"
+msgstr ""
+
+#: users/models.py
 msgid "Open: anybody can make an account"
 msgstr ""
 
@@ -11168,11 +11277,6 @@ msgid_plural ""
 "you can call it off."
 msgstr[0] ""
 msgstr[1] ""
-
-#: users/templates/users/components/two_factor_crumbs.html
-#: users/templates/users/settings.html
-msgid "Security"
-msgstr ""
 
 #: users/templates/users/components/two_factor_fields.html
 msgid "Continue"

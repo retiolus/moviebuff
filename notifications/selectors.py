@@ -127,6 +127,7 @@ ICONS = {
     Notification.ALERT_HELD: "bi-shield-exclamation",
     Notification.ALERT_JOINED: "bi-person-check-fill",
     Notification.ALERT_HEALTH: "bi-heart-pulse-fill",
+    Notification.ALERT_RELEASE: "bi-arrow-up-circle-fill",
 }
 
 
@@ -543,6 +544,7 @@ def _alert_line(newest, faces, group, *, reader) -> dict:
     who = who_did_it(named, group.get("people") or len(named))
     return {
         "alert": True,
+        "badge": alerts.badge(newest.kind, newest.subject_text),
         "faces": named,
         "said": alerts.sentence(newest.kind, who, total, newest.subject_text),
         "show_faces": bool(newest.actor_name or newest.actor_handle),
@@ -586,7 +588,11 @@ def push_panel(user) -> dict:
         # Every alert's switch: the page shows only those the member's role
         # may receive, which only the moderation app can say (``ALERTS``).
         "alert_switches": [
-            {**entry, "on": bool(getattr(profile, entry["field"], False))}
+            {
+                **entry,
+                "on": bool(getattr(profile, entry["field"], False)),
+                "value": getattr(profile, entry["field"], None),
+            }
             for entry in alerts.SWITCHES
         ],
         "push_offered": bool(django_settings.WEBPUSH_ENABLED),

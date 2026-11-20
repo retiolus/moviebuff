@@ -39,6 +39,8 @@ CAPABILITY_FOR = {
     # A member nobody approved is one the staff may have to warn or limit.
     Notification.ALERT_JOINED: Capability.MANAGE_USERS,
     Notification.ALERT_HEALTH: Capability.VIEW_DEVOPS,
+    # Upgrading is the business of whoever runs the server; superusers are among them.
+    Notification.ALERT_RELEASE: Capability.MANAGE_SETTINGS,
 }
 
 
