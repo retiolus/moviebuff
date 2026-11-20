@@ -444,5 +444,5 @@ class ReportCacheTests(HealthTestCase):
         with CaptureQueriesContext(connection) as kept:
             the_page(self.client)
 
-        self.assertLessEqual(len(fresh), 30)
-        self.assertLessEqual(len(kept), 8)
+        self.assertLessEqual(len(fresh), 34)
+        self.assertLessEqual(len(kept), 12)

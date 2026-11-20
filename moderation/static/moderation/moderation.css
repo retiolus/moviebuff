@@ -210,3 +210,85 @@
 .mod-health-section {
     margin-bottom: 1.5rem;
 }
+
+/* The groups of the area, above the strip of the group the page is in: a
+   segmented row rather than a second strip of tabs, so the two never read as
+   one long strip, and four of them fit a phone without scrolling. */
+.admin-groups {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    max-width: 40rem;
+    padding: 0.25rem;
+    border: 1px solid var(--mb-border);
+    border-radius: var(--mb-radius);
+}
+
+.admin-groups .nav-item {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.admin-groups .nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.5rem;
+    border-radius: var(--mb-radius-sm);
+    color: var(--mb-ink-muted);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-groups .nav-link {
+    position: relative;
+}
+
+.admin-group-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-groups .nav-link:hover {
+    color: var(--mb-ink-strong);
+}
+
+/* The accent's tint rather than the page's surface: in the dark theme the
+   surface is darker than the page, and the chosen group would look sunk in. */
+.admin-groups .nav-link.active {
+    background-color: var(--mb-accent-tint);
+    box-shadow: inset 0 0 0 1px var(--mb-accent-edge);
+    color: var(--mb-accent-strong);
+}
+
+.admin-groups .nav-link.active .quiet-badge {
+    background-color: var(--mb-surface);
+    color: var(--mb-accent-strong);
+}
+
+.admin-groups .nav-link:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: -2px;
+    box-shadow: none;
+}
+
+/* On a phone the icon goes above its name, which leaves each name the whole
+   width of its quarter. */
+@media (max-width: 575.98px) {
+    .admin-groups .nav-link {
+        flex-direction: column;
+        gap: 0.1rem;
+        padding: 0.4rem 0.25rem;
+        font-size: 0.8125rem;
+    }
+
+    /* Over the icon's corner, so a count does not push the name off its line. */
+    .admin-groups .quiet-badge {
+        position: absolute;
+        top: 0.15rem;
+        left: calc(50% + 0.4rem);
+        padding: 0 0.4em;
+        font-size: 0.6875rem;
+    }
+}

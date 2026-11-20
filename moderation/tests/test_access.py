@@ -132,5 +132,5 @@ class WayInTests(TestCase):
         menu = re.search(r'<details class="[^"]*app-account-menu.*?</details>', page, re.DOTALL)
         self.assertIsNotNone(menu)
         self.assertNotIn('data-bs-toggle="dropdown"', page)
-        self.assertIn(f'href="{reverse("moderation_home")}">Moderation</a>', menu.group(0))
+        self.assertIn(f'href="{reverse("moderation_home")}">Administration</a>', menu.group(0))
         self.assertIn(f'action="{reverse("logout")}"', menu.group(0))

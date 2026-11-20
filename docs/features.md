@@ -146,6 +146,7 @@ See [deployment.md](deployment.md) to run a server of your own.
 
 - **About pages** written by the staff: description, contacts, rules, how moderation works, terms, privacy policy, legal notice.
 - **Announcements** at the top of every page until they end or the reader closes them.
+- **Administration**, reached from the account menu, in four groups: To handle (waiting queues, reports, held mentions, appeals, sign-ups), Accounts (accounts, servers, invitations, hashtags), Server (this server, rules, announcements, roles, settings) and Monitoring (figures, log, health). Each member of the staff sees only the tabs their role opens, and how much waits in the queues they handle.
 - **Staff roles**, each with its own permissions, and a log of every moderation action.
 - **Reports**: members report an account or a post; anyone can send a legal notice from the About pages.
 - **Decisions on members**: warn, limit, freeze, suspend, or remove an entry; the member is told why and may appeal.

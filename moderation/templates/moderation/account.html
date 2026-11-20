@@ -9,7 +9,7 @@ moderator can do about each.{% endcomment %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_accounts' as accounts_url %}{% translate "Accounts" as accounts_label %}
 {% crumbs home_url home_label accounts_url accounts_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=handle %}

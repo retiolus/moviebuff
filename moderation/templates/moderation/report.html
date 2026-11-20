@@ -10,7 +10,7 @@ told.{% endcomment %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_reports' as reports_url %}{% translate "Reports" as reports_label %}
 {% blocktranslate asvar here with number=report.pk %}Report #{{ number }}{% endblocktranslate %}
 {% crumbs home_url home_label reports_url reports_label as ancestors %}

@@ -378,5 +378,5 @@ class OwnedPagesTrailTests(TestCase):
         response = self.client.get(reverse("moderation_local_account", args=["alice"]))
 
         self.assertEqual(
-            [label for label, _ in trail_of(response)], ["Moderation", "Accounts", "alice"]
+            [label for label, _ in trail_of(response)], ["Administration", "Accounts", "alice"]
         )

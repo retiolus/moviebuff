@@ -10,7 +10,7 @@ reads it but cannot answer it.{% endcomment %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_appeals' as appeals_url %}{% translate "Appeals" as appeals_label %}
 {% blocktranslate asvar here with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}
 {% crumbs home_url home_label appeals_url appeals_label as ancestors %}

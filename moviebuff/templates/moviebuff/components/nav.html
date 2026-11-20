@@ -64,7 +64,7 @@ anything first.
                 <li><hr class="dropdown-divider"></li>
                 {% if TO_SORT %}<li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'unplaced_list' %}"><span class="flex-grow-1">{% translate "Titles to sort" %}</span><span class="badge rounded-pill text-bg-danger">{{ TO_SORT }}</span></a></li>{% endif %}
                 <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
-                {% if MODERATION %}<li><a class="dropdown-item" href="{% url 'moderation_home' %}">{% translate "Moderation" %}</a></li>{% endif %}
+                {% if MODERATION %}<li><a class="dropdown-item" href="{% url 'moderation_home' %}">{% translate "Administration" %}</a></li>{% endif %}
                 <li>
                     {# Signing out changes state, so it cannot be a link a prefetcher may follow. #}
                     <form method="post" action="{% url 'logout' %}">

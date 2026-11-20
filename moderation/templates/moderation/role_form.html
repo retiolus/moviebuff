@@ -12,7 +12,7 @@ role, and a field to give it to somebody.
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_roles' as roles_url %}{% translate "Roles" as roles_label %}
 {% if role %}{% firstof role.name as here %}{% else %}{% translate "New role" as here %}{% endif %}
 {% crumbs home_url home_label roles_url roles_label as ancestors %}

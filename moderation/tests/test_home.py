@@ -73,3 +73,37 @@ class WaitingTests(TestCase):
             self.client.get(reverse("moderation_home"))
 
         self.assertEqual(len(many), len(few))
+
+    def test_what_waits_is_counted_on_its_tab_and_group_from_any_page(self):
+        self.client.force_login(a_superuser())
+
+        log = self.client.get(reverse("moderation_log"))
+        reports = self.client.get(reverse("moderation_reports"))
+
+        groups = {group["key"]: group["waiting"] for group in log.context["sections"]}
+        self.assertEqual(groups, {"queues": 4, "accounts": 0, "server": 0, "monitoring": 0})
+        tabs = {tab["key"]: tab["waiting"] for tab in reports.context["sections"][0]["tabs"]}
+        self.assertEqual(tabs, {"home": 0, "reports": 3, "held": 0, "appeals": 0, "sign_ups": 1})
+        self.assertRegex(reports.content.decode(), r'Reports <span class="quiet-badge">3</span>')
+        self.assertNotRegex(reports.content.decode(), r'Held <span class="quiet-badge">')
+
+    def test_a_queue_the_role_does_not_handle_adds_nothing_to_its_group(self):
+        reporter = staff("mod", a_role("Mods", 10, Capability.MANAGE_REPORTS))
+        self.client.force_login(reporter)
+
+        page = self.client.get(reverse("moderation_reports"))
+
+        self.assertEqual(page.context["sections"][0]["waiting"], 3)
+
+    def test_the_waiting_page_counts_each_queue_once(self):
+        self.client.force_login(a_superuser())
+
+        with CaptureQueriesContext(connection) as asked:
+            self.client.get(reverse("moderation_home"))
+
+        counts = [
+            query["sql"]
+            for query in asked.captured_queries
+            if "COUNT(" in query["sql"] and "fedi_fedireport" in query["sql"]
+        ]
+        self.assertEqual(len(counts), 1)

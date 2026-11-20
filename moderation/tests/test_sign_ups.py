@@ -424,4 +424,5 @@ class AccessTests(TestCase):
                 )
                 page = self.client.get(reverse("moderation_invites"))
                 self.assertEqual(page.status_code, 200)
-                self.assertIn("invites", [section["key"] for section in page.context["sections"]])
+                tabs = [tab["key"] for group in page.context["sections"] for tab in group["tabs"]]
+                self.assertIn("invites", tabs)

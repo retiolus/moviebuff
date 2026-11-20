@@ -23,12 +23,13 @@ def moderation_home(request):
         if not landing:
             raise PermissionDenied
         return redirect(landing)
+    waiting = waiting_for(request.user)
     return render(
         request,
         "moderation/home.html",
         {
-            "sections": sections_for(request.user, "home"),
-            "waiting": waiting_for(request.user),
+            "sections": sections_for(request.user, "home", waiting),
+            "waiting": waiting,
             "missing": what_is_missing(instance_info())
             if can(request.user, Capability.MANAGE_RULES)
             else [],

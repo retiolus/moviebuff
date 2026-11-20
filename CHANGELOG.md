@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The moderation area is called Administration, and its eighteen tabs are
+  gathered in four groups: To handle, Accounts, Server and Monitoring, each
+  showing its own tabs. What waits in a queue is counted on its tab and on To
+  handle, from every page of the area. Its addresses do not change.
+
 ## 0.2.2 — 2026-11-19
 
 ### Fixed

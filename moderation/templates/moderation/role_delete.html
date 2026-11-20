@@ -7,7 +7,7 @@
 holds it is left without one, and nothing gives it back.{% endcomment %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_roles' as roles_url %}{% translate "Roles" as roles_label %}
 {% url 'moderation_role' role.pk as role_url %}{% translate "Delete" as here %}
 {% crumbs home_url home_label roles_url roles_label role_url role.name as ancestors %}

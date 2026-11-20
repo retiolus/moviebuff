@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 17:39+0100\n"
+"POT-Creation-Date: 2026-11-20 16:47+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -747,7 +747,6 @@ msgstr "Titres à trier"
 
 #: connections/templates/connections/to_sort.html
 #: imports/templates/imports/find.html imports/templates/imports/review.html
-#: moderation/sections.py moderation/templates/moderation/settings.html
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/registration/password_change_form.html
@@ -2960,21 +2959,7 @@ msgstr "Ajouté à « %(name)s »."
 msgid "Taken off “%(name)s”."
 msgstr "Retiré de « %(name)s »."
 
-#: moderation/apps.py moderation/templates/moderation/account.html
-#: moderation/templates/moderation/account_block.html
-#: moderation/templates/moderation/announcement_form.html
-#: moderation/templates/moderation/appeal.html
-#: moderation/templates/moderation/components/sections.html
-#: moderation/templates/moderation/home.html
-#: moderation/templates/moderation/local_account.html
-#: moderation/templates/moderation/report.html
-#: moderation/templates/moderation/role_delete.html
-#: moderation/templates/moderation/role_form.html
-#: moderation/templates/moderation/rule_form.html
-#: moderation/templates/moderation/rule_retire.html
-#: moderation/templates/moderation/server.html
-#: moderation/templates/moderation/server_block.html
-#: moviebuff/templates/moviebuff/components/nav.html
+#: moderation/apps.py
 msgid "Moderation"
 msgstr "Modération"
 
@@ -3861,16 +3846,15 @@ msgctxt "appeal state"
 msgid "Turned down"
 msgstr "Refusé"
 
-#: moderation/sections.py moderation/templates/moderation/appeals.html
-#: moderation/templates/moderation/components/sign_ups_nav.html
-#: moderation/templates/moderation/health.html
-#: moderation/templates/moderation/home.html
-msgid "Waiting"
+#: moderation/sections.py
+msgctxt "administration"
+msgid "To handle"
 msgstr "À traiter"
 
-#: moderation/sections.py moderation/templates/moderation/figures.html
-msgid "Figures"
-msgstr "Chiffres"
+#: moderation/sections.py moderation/templates/moderation/home.html
+msgctxt "moderation"
+msgid "Waiting"
+msgstr "En attente"
 
 #: moderation/sections.py moderation/templates/moderation/log.html
 #: moderation/templates/moderation/report.html
@@ -3879,8 +3863,9 @@ msgid "Reports"
 msgstr "Signalements"
 
 #: moderation/sections.py moderation/templates/moderation/held.html
+msgctxt "moderation"
 msgid "Held"
-msgstr "En attente"
+msgstr "Retenus"
 
 #: moderation/sections.py moderation/templates/moderation/appeal.html
 #: moderation/templates/moderation/appeals.html moderation/views/figures.py
@@ -3893,17 +3878,10 @@ msgstr "Recours"
 msgid "Sign-ups"
 msgstr "Inscriptions"
 
-#: moderation/sections.py moderation/templates/moderation/invites.html
-msgid "Invitations"
-msgstr "Invitations"
-
-#: moderation/sections.py moderation/templates/moderation/blocks.html
-#: moderation/templates/moderation/log.html
-#: moderation/templates/moderation/server.html
-#: moderation/templates/moderation/server_block.html
-#: moderation/templates/moderation/servers.html
-msgid "Servers"
-msgstr "Serveurs"
+#: moderation/sections.py
+msgctxt "administration"
+msgid "Accounts"
+msgstr "Comptes"
 
 #: moderation/sections.py moderation/templates/moderation/account.html
 #: moderation/templates/moderation/account_block.html
@@ -3915,21 +3893,31 @@ msgstr "Serveurs"
 msgid "Accounts"
 msgstr "Comptes"
 
+#: moderation/sections.py moderation/templates/moderation/blocks.html
+#: moderation/templates/moderation/log.html
+#: moderation/templates/moderation/server.html
+#: moderation/templates/moderation/server_block.html
+#: moderation/templates/moderation/servers.html
+msgid "Servers"
+msgstr "Serveurs"
+
+#: moderation/sections.py moderation/templates/moderation/invites.html
+msgid "Invitations"
+msgstr "Invitations"
+
 #: moderation/sections.py moderation/templates/moderation/hashtags.html
 msgid "Hashtags"
 msgstr "Hashtags"
 
-#: moderation/sections.py moderation/templates/moderation/log.html
-msgctxt "moderation"
-msgid "Log"
-msgstr "Journal"
+#: moderation/sections.py
+msgctxt "administration"
+msgid "Server"
+msgstr "Serveur"
 
-#: moderation/sections.py moderation/templates/moderation/log.html
-#: moderation/templates/moderation/role_delete.html
-#: moderation/templates/moderation/role_form.html
-#: moderation/templates/moderation/roles.html
-msgid "Roles"
-msgstr "Rôles"
+#: moderation/sections.py moderation/templates/moderation/about_form.html
+msgctxt "moderation"
+msgid "This server"
+msgstr "Ce serveur"
 
 #: moderation/sections.py moderation/templates/moderation/public/about.html
 #: moderation/templates/moderation/rule_form.html
@@ -3938,11 +3926,6 @@ msgstr "Rôles"
 msgid "Rules"
 msgstr "Règles"
 
-#: moderation/sections.py moderation/templates/moderation/about_form.html
-msgctxt "moderation"
-msgid "This server"
-msgstr "Ce serveur"
-
 #: moderation/sections.py
 #: moderation/templates/moderation/announcement_form.html
 #: moderation/templates/moderation/announcements.html
@@ -3950,6 +3933,32 @@ msgstr "Ce serveur"
 #: moderation/templates/moderation/public/about.html
 msgid "Announcements"
 msgstr "Annonces"
+
+#: moderation/sections.py moderation/templates/moderation/log.html
+#: moderation/templates/moderation/role_delete.html
+#: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/roles.html
+msgid "Roles"
+msgstr "Rôles"
+
+#: moderation/sections.py moderation/templates/moderation/settings.html
+msgctxt "moderation"
+msgid "Settings"
+msgstr "Réglages"
+
+#: moderation/sections.py
+msgctxt "administration"
+msgid "Monitoring"
+msgstr "Suivi"
+
+#: moderation/sections.py moderation/templates/moderation/figures.html
+msgid "Figures"
+msgstr "Chiffres"
+
+#: moderation/sections.py moderation/templates/moderation/log.html
+msgctxt "moderation"
+msgid "Log"
+msgstr "Journal"
 
 #: moderation/sections.py moderation/templates/moderation/health.html
 msgid "Health"
@@ -4100,6 +4109,24 @@ msgstr ""
 #: moderation/templates/moderation/about_form.html
 msgid "Start from MovieBuff's draft"
 msgstr "Partir du brouillon de MovieBuff"
+
+#: moderation/templates/moderation/account.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/components/sections.html
+#: moderation/templates/moderation/home.html
+#: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/role_delete.html
+#: moderation/templates/moderation/role_form.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/rule_retire.html
+#: moderation/templates/moderation/server.html
+#: moderation/templates/moderation/server_block.html
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid "Administration"
+msgstr "Administration"
 
 #: moderation/templates/moderation/account.html
 msgid "Its page here"
@@ -4424,6 +4451,12 @@ msgid ""
 msgstr ""
 "Vous ne pouvez pas répondre à ce recours : il vise votre propre décision, ou "
 "une personne sur laquelle vous n'avez pas le droit d'agir."
+
+#: moderation/templates/moderation/appeals.html
+#: moderation/templates/moderation/components/sign_ups_nav.html
+#: moderation/templates/moderation/health.html
+msgid "Waiting"
+msgstr "À traiter"
 
 #: moderation/templates/moderation/appeals.html
 msgid "Answered"

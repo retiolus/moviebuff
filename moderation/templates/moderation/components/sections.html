@@ -1,16 +1,32 @@
 {% load i18n %}
-{% comment %}The heading and the strip of tabs every page of the area opens with.
-Takes `sections` (moderation.sections.sections_for). Links, not a widget: each
-tab is a page with its own address, opened in place by js/touch_navigation.js
-the way every other strip on the site is.{% endcomment %}
-<h1 class="h4 mb-3" id="tab-heading">{% translate "Moderation" %}</h1>
-<ul class="nav app-tabs mb-4" id="tab-strip" aria-label="{% translate 'Moderation' %}">
-    {% for section in sections %}
+{% comment %}The heading, the groups of the area and the strip of tabs of the group
+the page is in. Takes `sections` (moderation.sections.sections_for). Links, not
+a widget: each tab is a page with its own address. Only the strip of tabs is
+`.app-tabs`, so js/touch_navigation.js slides and opens in place within one
+group, and a group is a whole page away; the groups are swapped in with the
+strip all the same, for the counts they carry.{% endcomment %}
+<h1 class="h4 mb-3" id="tab-heading">{% translate "Administration" %}</h1>
+<nav aria-label="{% translate 'Administration' %}">
+<ul class="nav admin-groups mb-2" id="tab-groups">
+    {% for group in sections %}
     <li class="nav-item">
-        <a class="nav-link{% if section.current %} active{% endif %}" href="{{ section.url }}"
-           {% if section.current %}aria-current="page"{% endif %}>
-            <i class="bi {{ section.icon }} me-1" aria-hidden="true"></i>{{ section.label }}
+        <a class="nav-link{% if group.current %} active{% endif %}" href="{{ group.url }}"
+           {% if group.current %}aria-current="true"{% endif %}>
+            <i class="bi {{ group.icon }}" aria-hidden="true"></i><span class="admin-group-label">{{ group.label }}</span>{% if group.waiting %}<span class="quiet-badge">{{ group.waiting }}</span>{% endif %}
         </a>
     </li>
     {% endfor %}
 </ul>
+{% for group in sections %}{% if group.current %}
+<ul class="nav app-tabs mb-4" id="tab-strip" aria-label="{{ group.label }}">
+    {% for section in group.tabs %}
+    <li class="nav-item">
+        <a class="nav-link{% if section.current %} active{% endif %}" href="{{ section.url }}"
+           {% if section.current %}aria-current="page"{% endif %}>
+            <i class="bi {{ section.icon }} me-1" aria-hidden="true"></i>{{ section.label }}{% if section.waiting %} <span class="quiet-badge">{{ section.waiting }}</span>{% endif %}
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}{% endfor %}
+</nav>
