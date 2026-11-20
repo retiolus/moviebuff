@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 20:50+0100\n"
+"POT-Creation-Date: 2026-11-20 21:48+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1929,6 +1929,14 @@ msgid "That file is larger than %(limit)s, which no export should be."
 msgstr "Ce fichier dépasse %(limit)s, ce qu'aucun export ne devrait faire."
 
 #: imports/matching.py
+msgid ""
+"Only another server pairs this title with the number your list gives. Check "
+"it is the right title."
+msgstr ""
+"Seul un autre serveur associe ce titre au numéro que donne votre liste. "
+"Vérifiez que c'est le bon titre."
+
+#: imports/matching.py
 msgid "The season this entry covers could not be read from TMDB."
 msgstr "La saison que couvre cette entrée n'a pas pu être lue sur TMDB."
 
@@ -1941,24 +1949,20 @@ msgstr ""
 "bibliothèque. Vérifiez que c’est la bonne."
 
 #: imports/matching.py
+msgid "TMDB does not say which episode this is."
+msgstr "TMDB ne dit pas de quel épisode il s'agit."
+
+#: imports/matching.py
+msgid "TMDB could not be reached while looking this up."
+msgstr "TMDB n'a pas répondu pendant la recherche."
+
+#: imports/matching.py
 msgid ""
 "Your list calls this a movie and the correspondence table places it under a "
 "series, or the other way round. Check it is the right title."
 msgstr ""
 "Votre liste appelle ceci un film et la table de correspondance le range sous "
 "une série, ou l'inverse. Vérifiez que c'est le bon titre."
-
-#: imports/matching.py
-msgid ""
-"Only another server pairs this title with the number your list gives. Check "
-"it is the right title."
-msgstr ""
-"Seul un autre serveur associe ce titre au numéro que donne votre liste. "
-"Vérifiez que c'est le bon titre."
-
-#: imports/matching.py
-msgid "TMDB could not be reached while looking this up."
-msgstr "TMDB n'a pas répondu pendant la recherche."
 
 #: imports/matching.py
 msgid "Nothing on TMDB answers to this title."
@@ -2506,6 +2510,12 @@ msgstr "La note et la critique qui manquaient ont été ajoutées."
 #: imports/writing/films.py
 msgid "Added the review you had not recorded."
 msgstr "La critique qui manquait a été ajoutée."
+
+#: imports/writing/series.py
+msgid "A single episode cannot be put on a whole series: nothing was written."
+msgstr ""
+"Un épisode seul ne peut pas être posé sur une série entière : rien n'a été "
+"écrit."
 
 #: imports/writing/series.py
 msgid "Put on your shelf."

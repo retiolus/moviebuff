@@ -27,6 +27,10 @@ Five ways in, tried in order of how much they prove:
    rather than acted on. Both catalogues are asked, because a source is not
    always in a position to know which of the two it is handing over.
 
+An episode a source names by its own number alone, without its series or its
+place, goes none of these ways: only a catalogue keeping that number can say
+where it sits, so it is placed by the number or not at all.
+
 Whichever of them answered, a row that named a season of a series is narrowed
 onto that season before it is handed back. The numbers a source carries always
 name the series — no catalogue numbers a season in a space a media server keeps
@@ -49,7 +53,8 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.anime_lists_connector import AnimeListsConnector, mappings_in
 from connectors.tmdb_connector import TMDbConnector
-from moviebuff.catalogues import MOVIE, SOURCE_MAPPING
+from imports.sources import a_lone_episode
+from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_TMDB
 from movies.selectors import resolve_movie
 from movies.services import catalogue_movie
 from movies.services import remember_external_id as remember_movie_id
@@ -76,6 +81,11 @@ YEARS_APART_ACROSS_KINDS = 1
 # on films and TMDB its series numbers on series. An IMDb number is one space for
 # both and carries no such trap.
 TWO_CATALOGUES = ("tmdb", "tvdb")
+
+PEERS_ONLY = _(
+    "Only another server pairs this title with the number your list "
+    "gives. Check it is the right title."
+)
 
 
 @dataclass(frozen=True)
@@ -154,6 +164,8 @@ class Matcher:
 
     def match(self, entry) -> Match:
         """Return where ``entry`` lands in this catalogue."""
+        if a_lone_episode(entry):
+            return self._the_episode(entry)
         found = self._by_known_id(entry)
         if found is None:
             found = self._by_tmdb_id(entry)
@@ -324,6 +336,60 @@ class Matcher:
                     return Match(show=show, certain=True)
         return None
 
+    # --- An episode named by its number alone ---------------------------------
+
+    def _the_episode(self, entry) -> Match:
+        """Place an episode the source names by its own number, and nothing else.
+
+        IMDb rates and checks in single episodes under the episode's number and
+        says nothing of where it sits: no series, no season, no place in it. Only
+        a catalogue keeping that number can say, so the title is never searched
+        for — "Breaking Bad: Ozymandias" finds the series at best, and the series
+        is not what was seen. The episode lands as its season, offset to its
+        place, which is how every other source's episodes are written.
+
+        A pairing filed here comes first, then TMDB, then a peer's word, which is
+        offered unticked like any other.
+        """
+        found = self._known_episode(entry, believe_peers=False)
+        if found is None:
+            found = self._find_episode(entry)
+        if found is not None and found.found:
+            return found
+        # TMDB had no answer, or could not be reached: a peer's word is still worth
+        # offering, and the reason TMDB gave stands when there is none.
+        offered = self._known_episode(entry, believe_peers=True)
+        if offered is not None:
+            return replace(offered, certain=False, note=PEERS_ONLY)
+        return found or Match(note=_("TMDB does not say which episode this is."))
+
+    def _known_episode(self, entry, *, believe_peers) -> Match | None:
+        for provider, value in (entry.ids or {}).items():
+            subject = resolve_subject(provider, value, believe_peers=believe_peers)
+            if isinstance(subject, TvEpisode):
+                return _episode_match(entry, subject)
+        return None
+
+    def _find_episode(self, entry) -> Match | None:
+        """Ask TMDB where it files the episode IMDb numbers, and file the pairing."""
+        value = str((entry.ids or {}).get("imdb") or "").strip()
+        if not value:
+            return None
+        try:
+            place = self.connector.find_episode(value, "imdb_id")
+        except (requests.RequestException, ValueError):
+            return Match(note=_("TMDB could not be reached while looking this up."))
+        if place is None:
+            return None
+        show_id, season_number, episode_number = place
+        show = ensure_show(show_id, connector=self.connector)
+        season = ensure_season(show, season_number, connector=self.connector) if show else None
+        episode = season.episodes.filter(episode_number=episode_number).first() if season else None
+        if episode is None:
+            return Match(note=_("The season this entry covers could not be read from TMDB."))
+        remember_tv_id(episode, "imdb", value, source=SOURCE_TMDB)
+        return _episode_match(entry, episode)
+
     # --- 3. The anime correspondence table ------------------------------------
 
     def _by_mapping(self, entry) -> Match | None:
@@ -402,14 +468,7 @@ class Matcher:
         found = self._by_known_id(entry, believe_peers=True)
         if found is None:
             return None
-        return replace(
-            found,
-            certain=False,
-            note=_(
-                "Only another server pairs this title with the number your list "
-                "gives. Check it is the right title."
-            ),
-        )
+        return replace(found, certain=False, note=PEERS_ONLY)
 
     def _mappings(self) -> dict:
         """Return the correspondence table indexed by MyAnimeList number."""
@@ -543,6 +602,16 @@ def _tv_match(subject, *, certain) -> Match:
     if isinstance(subject, TvShow):
         return Match(show=subject, certain=certain)
     return Match()
+
+
+def _episode_match(entry, episode) -> Match:
+    """Land a lone episode on its season, offset so the entry's one number is its place."""
+    return Match(
+        show=episode.season.show,
+        season=episode.season,
+        certain=True,
+        episode_offset=max(episode.episode_number - entry.episode_numbers[0], 0),
+    )
 
 
 def _tmdb_number(ids) -> int | None:

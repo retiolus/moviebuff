@@ -19,7 +19,7 @@ from imports.matching import Matcher, normalise
 from imports.sources import Entry
 from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_PEER, TV
 from movies.models import Movie, MovieExternalId
-from tv.models import TvExternalId, TvSeason, TvShow
+from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
 
 SHOW_DETAILS = {
     "id": 95479,
@@ -58,6 +58,7 @@ def a_connector(**overrides):
     connector.search_movie.return_value = []
     connector.search_tv.return_value = []
     connector.find_tmdb_id.return_value = None
+    connector.find_episode.return_value = None
     for name, value in overrides.items():
         getattr(connector, name).return_value = value
     return connector
@@ -436,6 +437,104 @@ class TmdbFindTests(TestCase):
         match = Matcher(connector=connector).match(series_entry("Nothing", ids={"tvdb": "1"}))
 
         self.assertFalse(match.found)
+
+
+def episode_entry(title, imdb):
+    return series_entry(title, ids={"imdb": imdb}, episodes_watched=1, episode_numbers=(1,))
+
+
+class LoneEpisodeTests(TestCase):
+    """An episode IMDb names by its own number, with no series, season or place."""
+
+    def test_tmdb_places_it_on_its_season_at_its_own_episode_and_it_is_filed(self):
+        connector = a_connector(find_episode=(95479, 2, 5))
+        entry = episode_entry("Jujutsu Kaisen: Hidden Inventory", "tt2301451")
+
+        match = Matcher(connector=connector).match(entry)
+
+        self.assertTrue(match.certain)
+        self.assertEqual((match.show.tmdb_id, match.season.season_number), (95479, 2))
+        self.assertEqual(match.episode_offset, 4)
+        connector.find_episode.assert_called_once_with("tt2301451", "imdb_id")
+        connector.find_episode.reset_mock()
+        again = Matcher(connector=connector).match(entry)
+        self.assertEqual((again.season, again.episode_offset), (match.season, 4))
+        connector.find_episode.assert_not_called()
+
+    def test_its_title_is_never_searched_for(self):
+        connector = a_connector(
+            search_tv=[{"id": 1396, "name": "Breaking Bad", "first_air_date": "2008-01-20"}]
+        )
+
+        match = Matcher(connector=connector).match(
+            episode_entry("Breaking Bad: Ozymandias", "tt2301451")
+        )
+
+        self.assertFalse(match.found)
+        self.assertTrue(match.note)
+        connector.search_tv.assert_not_called()
+        connector.search_movie.assert_not_called()
+
+    def test_tmdb_being_out_is_said_rather_than_raised(self):
+        connector = a_connector()
+        connector.find_episode.side_effect = requests.ConnectionError
+
+        match = Matcher(connector=connector).match(episode_entry("Nothing: Nobody", "tt1"))
+
+        self.assertFalse(match.found)
+        self.assertIn("could not be reached", str(match.note))
+
+    def test_a_pairing_only_a_peer_made_is_offered_unticked(self):
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        season = TvSeason.objects.create(show=show, season_number=5)
+        episode = TvEpisode.objects.create(season=season, episode_number=14)
+        TvExternalId.objects.create(
+            episode=episode, provider="imdb", value="tt2301451", source=SOURCE_PEER
+        )
+
+        match = Matcher(connector=a_connector()).match(
+            episode_entry("Breaking Bad: Ozymandias", "tt2301451")
+        )
+
+        self.assertEqual((match.season, match.episode_offset), (season, 13))
+        self.assertFalse(match.certain)
+
+    def test_tmdb_being_out_still_offers_a_peers_pairing(self):
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        season = TvSeason.objects.create(show=show, season_number=5)
+        episode = TvEpisode.objects.create(season=season, episode_number=14)
+        TvExternalId.objects.create(
+            episode=episode, provider="imdb", value="tt2301451", source=SOURCE_PEER
+        )
+        connector = a_connector()
+        connector.find_episode.side_effect = requests.ConnectionError
+
+        match = Matcher(connector=connector).match(
+            episode_entry("Breaking Bad: Ozymandias", "tt2301451")
+        )
+
+        self.assertEqual(match.season, season)
+        self.assertFalse(match.certain)
+
+    def test_an_episode_numbered_zero_lands_on_itself(self):
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        for number in (0, 1):
+            TvEpisode.objects.create(season=season, episode_number=number)
+        TvExternalId.objects.create(
+            episode=season.episodes.get(episode_number=0),
+            provider="imdb",
+            value="tt1",
+            source="tmdb",
+        )
+
+        match = Matcher(connector=a_connector()).match(
+            series_entry(
+                "BB: Prologue", ids={"imdb": "tt1"}, episodes_watched=1, episode_numbers=(0,)
+            )
+        )
+
+        self.assertEqual((match.season, match.episode_offset), (season, 0))
 
 
 class TitleSearchTests(TestCase):

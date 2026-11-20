@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 20:50+0100\n"
+"POT-Creation-Date: 2026-11-20 21:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1763,6 +1763,12 @@ msgid "That file is larger than %(limit)s, which no export should be."
 msgstr ""
 
 #: imports/matching.py
+msgid ""
+"Only another server pairs this title with the number your list gives. Check "
+"it is the right title."
+msgstr ""
+
+#: imports/matching.py
 msgid "The season this entry covers could not be read from TMDB."
 msgstr ""
 
@@ -1773,19 +1779,17 @@ msgid ""
 msgstr ""
 
 #: imports/matching.py
-msgid ""
-"Your list calls this a movie and the correspondence table places it under a "
-"series, or the other way round. Check it is the right title."
-msgstr ""
-
-#: imports/matching.py
-msgid ""
-"Only another server pairs this title with the number your list gives. Check "
-"it is the right title."
+msgid "TMDB does not say which episode this is."
 msgstr ""
 
 #: imports/matching.py
 msgid "TMDB could not be reached while looking this up."
+msgstr ""
+
+#: imports/matching.py
+msgid ""
+"Your list calls this a movie and the correspondence table places it under a "
+"series, or the other way round. Check it is the right title."
 msgstr ""
 
 #: imports/matching.py
@@ -2310,6 +2314,10 @@ msgstr ""
 
 #: imports/writing/films.py
 msgid "Added the review you had not recorded."
+msgstr ""
+
+#: imports/writing/series.py
+msgid "A single episode cannot be put on a whole series: nothing was written."
 msgstr ""
 
 #: imports/writing/series.py
