@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 16:47+0100\n"
+"POT-Creation-Date: 2026-11-20 17:30+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2564,8 +2564,10 @@ msgid "Who can see it"
 msgstr "Qui peut la voir"
 
 #: lists/forms.py moderation/forms.py
+#: moderation/templates/moderation/accounts.html
 #: moderation/templates/moderation/local_accounts.html
-#: moderation/templates/moderation/report.html moviebuff/shelves.py
+#: moderation/templates/moderation/report.html
+#: moderation/templates/moderation/servers.html moviebuff/shelves.py
 msgid "Name"
 msgstr "Nom"
 
@@ -3889,6 +3891,7 @@ msgstr "Comptes"
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/log.html
+#: moderation/templates/moderation/servers.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
 msgstr "Comptes"
@@ -4349,6 +4352,24 @@ msgid "Name or address"
 msgstr "Nom ou adresse"
 
 #: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/components/queue_order.html
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/servers.html
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Sort by"
+msgstr "Trier par"
+
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/servers.html
+msgid "First seen"
+msgstr "Première apparition"
+
+#: moderation/templates/moderation/accounts.html
+msgid "Followed by a member here"
+msgstr "Suivi par un membre d'ici"
+
+#: moderation/templates/moderation/accounts.html
+#: moderation/templates/moderation/components/queue_order_form.html
 #: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/log.html
 #: moderation/templates/moderation/reports.html
@@ -5008,6 +5029,14 @@ msgstr "À propos"
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid "Report content"
 msgstr "Signaler un contenu"
+
+#: moderation/templates/moderation/components/queue_order.html
+msgid "Oldest first"
+msgstr "Le plus ancien d'abord"
+
+#: moderation/templates/moderation/components/queue_order.html
+msgid "Newest first"
+msgstr "Le plus récent d'abord"
 
 #: moderation/templates/moderation/components/report_origin.html
 #: moderation/templates/moderation/role_form.html
@@ -5767,6 +5796,7 @@ msgid "What this server holds of them"
 msgstr "Ce que ce serveur détient d'eux"
 
 #: moderation/templates/moderation/local_account.html
+#: moderation/templates/moderation/local_accounts.html
 msgid "Entries"
 msgstr "Entrées"
 
@@ -5806,6 +5836,29 @@ msgstr "reprise par le membre, son message reste en ligne"
 #: moderation/templates/moderation/local_accounts.html
 msgid "Accounts of this server"
 msgstr "Comptes de ce serveur"
+
+#: moderation/templates/moderation/local_accounts.html
+msgid "Role"
+msgstr "Rôle"
+
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/reports.html
+#: moderation/templates/moderation/servers.html
+msgid "Any"
+msgstr "Tous"
+
+#: moderation/templates/moderation/local_accounts.html
+#: moderation/templates/moderation/roles.html
+msgid "Owner"
+msgstr "Propriétaire"
+
+#: moderation/templates/moderation/local_accounts.html
+msgid "Date joined"
+msgstr "Date d'inscription"
+
+#: moderation/templates/moderation/local_accounts.html
+msgid "Last sign-in"
+msgstr "Dernière connexion"
 
 #: moderation/templates/moderation/local_decide.html
 #, python-format
@@ -6284,6 +6337,22 @@ msgstr "Utilisée : %(used)s, sans limite"
 msgid "never expires"
 msgstr "n'expire jamais"
 
+#: moderation/templates/moderation/partials/local_account_rows.html
+#, python-format
+msgid "last signed in %(when)s"
+msgstr "dernière connexion le %(when)s"
+
+#: moderation/templates/moderation/partials/local_account_rows.html
+msgid "never signed in"
+msgstr "aucune connexion"
+
+#: moderation/templates/moderation/partials/local_account_rows.html
+#, python-format
+msgid "%(counter)s entry"
+msgid_plural "%(counter)s entries"
+msgstr[0] "%(counter)s entrée"
+msgstr[1] "%(counter)s entrées"
+
 #: moderation/templates/moderation/partials/report_rows.html
 #, python-format
 msgid "Tick report #%(number)s"
@@ -6325,6 +6394,11 @@ msgstr[1] "%(counter)s comptes connus"
 #, python-format
 msgid "heard from %(when)s ago"
 msgstr "entendu il y a %(when)s"
+
+#: moderation/templates/moderation/partials/server_rows.html
+#, python-format
+msgid "first seen %(when)s"
+msgstr "première apparition le %(when)s"
 
 #: moderation/templates/moderation/partials/sign_up_rows.html
 #, python-format
@@ -6854,10 +6928,6 @@ msgid "Anything"
 msgstr "Tout"
 
 #: moderation/templates/moderation/reports.html
-msgid "Any"
-msgstr "Tous"
-
-#: moderation/templates/moderation/reports.html
 msgid "On this server"
 msgstr "Sur ce serveur"
 
@@ -7001,10 +7071,6 @@ msgstr "Partir de Modérateur"
 #: moderation/templates/moderation/roles.html
 msgid "Start from Admin"
 msgstr "Partir d’Admin"
-
-#: moderation/templates/moderation/roles.html
-msgid "Owner"
-msgstr "Propriétaire"
 
 #: moderation/templates/moderation/roles.html
 msgid "Every permission, above every role"
@@ -7263,8 +7329,16 @@ msgid "Deliveries failing"
 msgstr "Livraisons en échec"
 
 #: moderation/templates/moderation/servers.html
+msgid "Software"
+msgstr "Logiciel"
+
+#: moderation/templates/moderation/servers.html
 msgid "Name or software"
 msgstr "Nom ou logiciel"
+
+#: moderation/templates/moderation/servers.html
+msgid "Last contact"
+msgstr "Dernier contact"
 
 #: moderation/templates/moderation/servers.html
 msgid "No server matches."
@@ -9077,10 +9151,6 @@ msgstr "Genre"
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Any genre"
 msgstr "Tous les genres"
-
-#: moviebuff/templates/moviebuff/components/shelf_controls.html
-msgid "Sort by"
-msgstr "Trier par"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading downwards. Turn the order around."

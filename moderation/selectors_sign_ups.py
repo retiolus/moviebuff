@@ -12,16 +12,19 @@ from .models import Capability
 SIGN_UP_STATES = ("waiting", "unconfirmed", "refused")
 
 
-def sign_up_queue(state: str = "waiting"):
+def sign_up_queue(state: str = "waiting", *, newest_first: bool | None = None):
     """The requests to answer or still waiting for their address, oldest first; or those
-    turned down, latest first."""
+    turned down, latest first. ``newest_first`` turns either around."""
     if state == "refused":
-        requests = live_sign_ups().filter(refused_at__isnull=False).order_by("-refused_at", "-pk")
+        requests, when = live_sign_ups().filter(refused_at__isnull=False), "refused_at"
     elif state == "unconfirmed":
-        requests = live_sign_ups().exclude(confirm_token_hash="").order_by("created_at", "pk")
+        requests, when = live_sign_ups().exclude(confirm_token_hash=""), "created_at"
     else:
-        requests = waiting_for_moderators().order_by("created_at", "pk")
-    return requests.select_related("invite")
+        requests, when = waiting_for_moderators(), "created_at"
+    if newest_first is None:
+        newest_first = state == "refused"
+    order = (f"-{when}", "-pk") if newest_first else (when, "pk")
+    return requests.order_by(*order).select_related("invite")
 
 
 def with_warnings(requests: list[SignUpRequest]) -> list[SignUpRequest]:

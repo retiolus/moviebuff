@@ -18,7 +18,9 @@ from ..forms_reports import NoteForm
 from ..models import Capability, DecisionKind
 from ..sections import sections_for
 from ..selectors_members import (
+    MEMBER_SORTS,
     MEMBER_STATES,
+    OWNER,
     actor_id_of,
     decisions_of,
     entry_description,
@@ -32,6 +34,7 @@ from ..selectors_members import (
     notes_on,
     open_reports_about_member,
     restriction_of,
+    role_choices,
 )
 from ..services.local_accounts import (
     EraseRefused,
@@ -43,6 +46,7 @@ from ..services.local_accounts import (
     member_note_add,
     member_two_factor_off,
 )
+from .choices import one_of
 from .log import shown
 from .standing import drawn
 
@@ -58,12 +62,15 @@ DECISIONS = (
 
 
 def member_accounts(request):
-    """The members of this server, narrowed to those kept back and by name."""
-    asked = request.GET
-    state = asked.get("state", "") if asked.get("state", "") in MEMBER_STATES else ""
+    """The members of this server, narrowed by standing, role and name, in the order asked."""
+    state = one_of(request, "state", MEMBER_STATES)
     # A NUL is no text anybody typed, and PostgreSQL refuses it in a query.
-    words = asked.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
-    page, next_page_url = page_of(request, member_list(state=state, words=words), PER_PAGE)
+    words = request.GET.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
+    roles = role_choices()
+    role = one_of(request, "role", {OWNER, *(pk for pk, _name in roles)})
+    sort = one_of(request, "sort", MEMBER_SORTS, "joined")
+    members = member_list(state=state, words=words, role=role, sort=sort)
+    page, next_page_url = page_of(request, members, PER_PAGE)
     return paged_render(
         request,
         "moderation/local_accounts.html",
@@ -77,6 +84,9 @@ def member_accounts(request):
             "next_page_url": next_page_url,
             "state": state,
             "words": words,
+            "roles": roles,
+            "role": role,
+            "sort": sort,
         },
     )
 

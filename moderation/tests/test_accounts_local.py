@@ -5,7 +5,9 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django_otp.plugins.otp_totp.models import TOTPDevice
@@ -21,6 +23,7 @@ from moderation.models import (
     ServerRule,
 )
 from moderation.services.local_accounts import member_decide
+from movies.models import Movie, Watched, Watchlist
 from notifications.tests.harness import a_member as a_federated_member
 from users.models import SUSPENSION_GRACE, Restriction
 
@@ -138,6 +141,92 @@ class ListTests(LocalAccountsTestCase):
         self.assertNotContains(frozen, "@alice")
         self.assertContains(named, "@alice")
         self.assertNotContains(named, "@bob")
+
+
+class SortTests(LocalAccountsTestCase):
+    def setUp(self):
+        super().setUp()
+        now = timezone.now()
+        self.bob, self.zoe = a_member("bob"), a_member("Zoe")
+        dates = {
+            self.mod: (30, None),
+            self.alice: (20, 1),
+            self.bob: (10, 5),
+            self.zoe: (1, None),
+        }
+        for member, (joined, seen) in dates.items():
+            get_user_model().objects.filter(pk=member.pk).update(
+                date_joined=now - timedelta(days=joined),
+                last_login=None if seen is None else now - timedelta(days=seen),
+            )
+        film = Movie.objects.create(tmdb_id=1, title="Dune", overview="")
+        Watched.objects.create(user=self.bob, movie=film, watched_date=now)
+        Watched.objects.create(user=self.bob, movie=film, watched_date=now)
+        Watchlist.objects.create(user=self.alice, movie=film)
+
+    def names(self, **asked):
+        page = self.client.get(reverse("moderation_accounts"), {"scope": "local", **asked})
+        return [member.username for member in page.context["rows"]]
+
+    def test_members_come_newest_first_and_sort_by_name_sign_in_or_entries(self):
+        self.assertEqual(self.names(), ["Zoe", "bob", "alice", "mod"])
+        self.assertEqual(self.names(sort="name"), ["alice", "bob", "mod", "Zoe"])
+        self.assertEqual(self.names(sort="seen"), ["alice", "bob", "Zoe", "mod"])
+        self.assertEqual(self.names(sort="entries"), ["bob", "alice", "Zoe", "mod"])
+
+    def test_the_figure_sorted_on_is_shown_on_each_line(self):
+        url = reverse("moderation_accounts")
+
+        self.assertContains(
+            self.client.get(url, {"scope": "local", "sort": "entries"}), "2 entries"
+        )
+        self.assertContains(
+            self.client.get(url, {"scope": "local", "sort": "seen"}), "never signed in"
+        )
+
+    def test_the_list_narrows_to_a_role_or_to_the_owners(self):
+        root = a_superuser()
+        helpers = a_role("Helpers", 5, Capability.MANAGE_USERS)
+        staff("hal", helpers)
+
+        self.assertEqual(self.names(role=str(helpers.pk)), ["hal"])
+        self.assertEqual(self.names(role="owner"), [root.username])
+
+    def test_an_unknown_sort_or_role_reads_as_the_default(self):
+        for asked in (
+            {"sort": "nonsense"},
+            {"role": "nonsense"},
+            {"role": "99999999999999999999"},
+            {"role": "²"},
+        ):
+            with self.subTest(asked=asked):
+                self.assertEqual(self.names(**asked), ["Zoe", "bob", "alice", "mod"])
+
+    def test_the_next_page_keeps_the_sort_and_the_role(self):
+        helpers = a_role("Helpers", 5, Capability.MANAGE_USERS)
+        for n in range(51):
+            staff(f"extra{n:02d}", helpers)
+        asked = {"scope": "local", "sort": "name", "role": str(helpers.pk)}
+
+        page = self.client.get(reverse("moderation_accounts"), asked)
+        rest = self.client.get(page.context["next_page_url"])
+
+        self.assertIn("sort=name", page.context["next_page_url"])
+        self.assertIn(f"role={helpers.pk}", page.context["next_page_url"])
+        self.assertEqual([member.username for member in rest.context["rows"]], ["extra50"])
+
+    def test_sorting_by_entries_costs_the_same_however_many_members(self):
+        url = reverse("moderation_accounts")
+        asked = {"scope": "local", "sort": "entries"}
+        self.client.get(url, asked)
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url, asked)
+        for n in range(8):
+            a_member(f"more{n}")
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(url, asked)
+
+        self.assertEqual(len(many), len(few))
 
 
 class DecisionTests(LocalAccountsTestCase):

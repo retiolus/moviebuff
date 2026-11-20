@@ -229,20 +229,26 @@ def report_queue(
     account: str = "",
     words: str = "",
     sender: str = "",
+    newest_first: bool | None = None,
 ):
     """Return the reports, narrowed, oldest first while open and newest first once closed.
+
+    ``newest_first`` turns either around: open and all are read by when they came
+    in, closed ones by when they were closed.
 
     Each carries ``others_open``, how many other open reports are about the
     same account, and ``copies``, how many posts it carries: one query for the
     page however many rows it shows.
     """
     reports = FediReport.objects.select_related("reporter", "resolved_by", "notice")
+    if newest_first is None:
+        newest_first = state != "open"
+    when = "resolved_at" if state == "closed" else "created_at"
     if state == "open":
-        reports = reports.filter(resolved_at__isnull=True).order_by("created_at", "pk")
+        reports = reports.filter(resolved_at__isnull=True)
     elif state == "closed":
-        reports = reports.filter(resolved_at__isnull=False).order_by("-resolved_at", "-pk")
-    else:
-        reports = reports.order_by("-created_at", "-pk")
+        reports = reports.filter(resolved_at__isnull=False)
+    reports = reports.order_by(*((f"-{when}", "-pk") if newest_first else (when, "pk")))
     if origin in ReportOrigin.values:
         reports = reports.filter(origin=origin)
     if category in ReportCategory.values:

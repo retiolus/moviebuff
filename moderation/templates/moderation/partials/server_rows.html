@@ -10,6 +10,7 @@
     {% blocktranslate trimmed count counter=server.accounts %}{{ counter }} account known{% plural %}{{ counter }} accounts known{% endblocktranslate %}
     {% if server.software %} · {{ server.software }} {{ server.version }}{% endif %}
     {% if server.last_seen_at %} · {% blocktranslate with when=server.last_seen_at|timesince %}heard from {{ when }} ago{% endblocktranslate %}{% endif %}
+    {% if sort == "seen" %} · {% blocktranslate with when=server.first_seen_at|date:"DATE_FORMAT" %}first seen {{ when }}{% endblocktranslate %}{% endif %}
   </p>
 </li>
 {% endfor %}

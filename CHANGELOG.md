@@ -8,6 +8,13 @@
   gathered in four groups: To handle, Accounts, Server and Monitoring, each
   showing its own tabs. What waits in a queue is counted on its tab and on To
   handle, from every page of the area. Its addresses do not change.
+- The lists of the administration can be sorted and narrowed, and the address
+  keeps the choice: members by date joined, name, last sign-in or entries,
+  and by role; accounts of other servers by first seen, name or server, and
+  to those a member here follows; servers by accounts, name, first seen or
+  last contact, and by software; reports, sign-ups and appeals oldest or
+  newest first. Members now come newest first, and accounts of other servers,
+  kept away or not, by when this server first saw them, newest first.
 
 ## 0.2.2 — 2026-11-19
 

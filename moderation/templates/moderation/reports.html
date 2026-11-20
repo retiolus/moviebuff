@@ -1,8 +1,8 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The reports: open ones oldest first, so that whoever waited longest is
-read first. Narrowed by where they came from, what they are about and whose
+{% comment %}The reports: open ones oldest first unless asked otherwise, so that whoever
+waited longest is read first. Narrowed by where they came from, what they are about and whose
 account; several can be closed at once with the same outcome.{% endcomment %}
 
 {% block page_title %}{% translate "Reports" %}{% endblock %}
@@ -50,6 +50,9 @@ account; several can be closed at once with the same outcome.{% endcomment %}
   <div class="col-6 col-md-2">
     <label class="form-label" for="reports-words">{% translate "Words" %}</label>
     <input class="form-control" id="reports-words" name="q" value="{{ filters.words }}" autocomplete="off">
+  </div>
+  <div class="col-6 col-md-3">
+    {% include 'moderation/components/queue_order.html' with prefix='reports' newest_first=filters.newest_first default_newest=default_newest %}
   </div>
   {% if filters.account %}<input type="hidden" name="account" value="{{ filters.account }}">{% endif %}
   {% if filters.sender %}<input type="hidden" name="from" value="{{ filters.sender }}">{% endif %}

@@ -15,6 +15,7 @@ from ..models import Capability
 from ..sections import sections_for
 from ..selectors_appeals import APPEAL_VIEWS, appeal_queue, appeal_with_decision
 from ..services.appeals import AppealRefused, appeal_answer, may_answer
+from .choices import NEWEST, OLDEST, newest_first, one_of
 from .standing import drawn
 
 PER_PAGE = 50
@@ -22,9 +23,9 @@ PER_PAGE = 50
 
 @staff_required(Capability.MANAGE_APPEALS)
 def moderation_appeals(request):
-    view = request.GET.get("state", "")
-    view = view if view in APPEAL_VIEWS else "pending"
-    page, next_page_url = page_of(request, appeal_queue(view), PER_PAGE)
+    view = one_of(request, "state", APPEAL_VIEWS, "pending")
+    _sort, newest = newest_first(request, NEWEST if view == "answered" else OLDEST)
+    page, next_page_url = page_of(request, appeal_queue(view, newest_first=newest), PER_PAGE)
     return paged_render(
         request,
         "moderation/appeals.html",
@@ -34,6 +35,8 @@ def moderation_appeals(request):
             "rows": page.object_list,
             "next_page_url": next_page_url,
             "view": view,
+            "newest_first": newest,
+            "default_newest": view == "answered",
         },
     )
 

@@ -47,12 +47,19 @@ def appeal_refusal(decision: AccountDecision, *, now: datetime | None = None) ->
 WAITING = {"state": AppealState.PENDING, "decision__member__isnull": False}
 
 
-def appeal_queue(view: str = "pending"):
-    """The appeals waiting for an answer, oldest first; or those answered, latest first."""
+def appeal_queue(view: str = "pending", *, newest_first: bool | None = None):
+    """The appeals waiting for an answer, oldest first; or those answered, latest first.
+
+    ``newest_first`` turns either around.
+    """
     appeals = Appeal.objects.select_related("decision", "decision__member")
     if view == "answered":
-        return appeals.exclude(state=AppealState.PENDING).order_by("-answered_at", "-pk")
-    return appeals.filter(**WAITING).order_by("created_at", "pk")
+        appeals, when = appeals.exclude(state=AppealState.PENDING), "answered_at"
+    else:
+        appeals, when = appeals.filter(**WAITING), "created_at"
+    if newest_first is None:
+        newest_first = view == "answered"
+    return appeals.order_by(*((f"-{when}", "-pk") if newest_first else (when, "pk")))
 
 
 def pending_appeal_count() -> int:

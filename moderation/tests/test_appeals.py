@@ -464,7 +464,7 @@ class StaffAccessTests(AppealTestCase):
         appeal.refresh_from_db()
         self.assertEqual(appeal.state, AppealState.PENDING)
 
-    def test_the_queue_lists_the_waiting_oldest_first_and_the_answered_apart(self):
+    def test_the_queue_lists_the_waiting_oldest_first_or_newest_and_the_answered_apart(self):
         first = self.appealed(DecisionKind.WARN, reason="One")
         self.client.force_login(self.alice)
         second = self.appealed(DecisionKind.LIMIT, reason="Two")
@@ -485,6 +485,12 @@ class StaffAccessTests(AppealTestCase):
         )
         self.assertNotIn(reverse("moderation_appeal", args=[second.pk]), waiting)
         self.assertIn(reverse("moderation_appeal", args=[second.pk]), answered)
+
+        newest = self.client.get(reverse("moderation_appeals"), {"sort": "newest"})
+        unknown = self.client.get(reverse("moderation_appeals"), {"sort": "nonsense"})
+        self.assertEqual(list(newest.context["rows"]), [third, first])
+        self.assertEqual(list(unknown.context["rows"]), [first, third])
+        self.assertContains(newest, '<option value="newest" selected>')
 
     def test_the_appeal_page_shows_the_decision_and_what_the_member_wrote(self):
         decision = self.decision_about_alice(

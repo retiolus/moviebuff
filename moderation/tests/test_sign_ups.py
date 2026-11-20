@@ -57,6 +57,28 @@ class SignUpQueueTests(TestCase):
         self.assertEqual(page.context["awaiting_address"], 1)
         self.assertEqual([row.username for row in refused.context["rows"]], ["carol"])
 
+    def test_the_queue_comes_oldest_first_unless_asked_and_an_answer_keeps_the_order(self):
+        bob, carol, dave = a_request("bob"), a_request("carol"), a_request("dave")
+        for days, asked in enumerate([dave, carol, bob]):
+            SignUpRequest.objects.filter(pk=asked.pk).update(
+                created_at=timezone.now() - timedelta(days=days)
+            )
+
+        def order(**asked):
+            page = self.client.get(reverse("moderation_sign_ups"), asked)
+            return [row.username for row in page.context["rows"]]
+
+        self.assertEqual(order(), ["bob", "carol", "dave"])
+        self.assertEqual(order(sort="newest"), ["dave", "carol", "bob"])
+        self.assertEqual(order(sort="nonsense"), ["bob", "carol", "dave"])
+        answered = self.client.post(
+            reverse("moderation_sign_ups_answer"),
+            {"ids": [bob.pk], "action": "drop", "state": "waiting", "sort": "newest"},
+        )
+        self.assertRedirects(
+            answered, f"{reverse('moderation_sign_ups')}?sort=newest", fetch_redirect_response=False
+        )
+
     def test_the_queue_warns_of_an_address_in_use_and_a_provider_blocked_since(self):
         a_member("old", email="Bob@Example.org")
         a_request("bob", email="bob@example.org")

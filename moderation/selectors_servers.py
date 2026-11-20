@@ -1,6 +1,6 @@
 """What the servers pages read: the servers this one knows, their blocks and their figures."""
 
-from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 
 from fedi.models import (
@@ -17,6 +17,7 @@ from fedi.models import (
 from .models import ModerationAction
 
 SERVER_STATES = ("blocked", "failing", "paused")
+SERVER_SORTS = ("accounts", "name", "seen", "contact")
 
 
 def _under_any(domains, field: str) -> Q:
@@ -27,8 +28,11 @@ def _under_any(domains, field: str) -> Q:
     return matched
 
 
-def server_list(*, state: str = "", words: str = ""):
-    """Return the servers this one knows, most accounts first, each with ``accounts``."""
+def server_list(*, state: str = "", words: str = "", software: str = "", sort: str = "accounts"):
+    """Return the servers this one knows, each with ``accounts``, most accounts first.
+
+    ``sort`` is one of :data:`SERVER_SORTS`, an unknown one reading as the default.
+    """
     servers = FediServer.objects.all()
     if state == "blocked":
         servers = servers.filter(
@@ -40,6 +44,8 @@ def server_list(*, state: str = "", words: str = ""):
         servers = servers.exclude(delivery_paused_at=None)
     if words:
         servers = servers.filter(Q(host__icontains=words) | Q(software__icontains=words))
+    if software:
+        servers = servers.filter(software=software)
     accounts = (
         FediRemoteActor.objects.filter(server=OuterRef("host"))
         .order_by()
@@ -47,9 +53,26 @@ def server_list(*, state: str = "", words: str = ""):
         .annotate(n=Count("pk"))
         .values("n")
     )
-    return servers.annotate(
+    servers = servers.annotate(
         accounts=Coalesce(Subquery(accounts, output_field=IntegerField()), Value(0))
-    ).order_by("-accounts", "host")
+    )
+    if sort == "name":
+        return servers.order_by("host")
+    if sort == "seen":
+        return servers.order_by("-first_seen_at", "host")
+    if sort == "contact":
+        return servers.order_by(F("last_seen_at").desc(nulls_last=True), "host")
+    return servers.order_by("-accounts", "host")
+
+
+def software_names() -> list[str]:
+    """The software the servers this one knows run, as NodeInfo names them."""
+    return list(
+        FediServer.objects.exclude(software="")
+        .order_by("software")
+        .values_list("software", flat=True)
+        .distinct()
+    )
 
 
 def blocks_covering(host: str) -> list[FediDomainBlock]:

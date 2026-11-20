@@ -16,11 +16,13 @@ from ..forms_reports import NoteForm
 from ..models import Capability
 from ..sections import sections_for
 from ..selectors_servers import (
+    SERVER_SORTS,
     SERVER_STATES,
     blocks_covering,
     server_figures,
     server_history,
     server_list,
+    software_names,
 )
 from ..services.servers import (
     PurgeRefused,
@@ -31,6 +33,7 @@ from ..services.servers import (
     domain_unblock,
     server_note_add,
 )
+from .choices import one_of
 from .log import shown
 
 PER_PAGE = 50
@@ -63,12 +66,17 @@ def _known(host: str) -> str:
 @staff_required(Capability.MANAGE_FEDERATION)
 def moderation_servers(request):
     asked = request.GET
-    state = asked.get("state", "") if asked.get("state", "") in SERVER_STATES else ""
+    state = one_of(request, "state", SERVER_STATES)
     words = asked.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
+    softwares, software, sort = [], "", "accounts"
     if asked.get("view") == "blocks":
         rows, template, partial = FediDomainBlock.objects.all(), "blocks", "block_rows"
     else:
-        rows, template, partial = server_list(state=state, words=words), "servers", "server_rows"
+        softwares = software_names()
+        software = one_of(request, "software", softwares)
+        sort = one_of(request, "sort", SERVER_SORTS, "accounts")
+        rows = server_list(state=state, words=words, software=software, sort=sort)
+        template, partial = "servers", "server_rows"
     page, next_page_url = page_of(request, rows, PER_PAGE)
     return paged_render(
         request,
@@ -80,6 +88,9 @@ def moderation_servers(request):
             "next_page_url": next_page_url,
             "state": state,
             "words": words,
+            "softwares": softwares,
+            "software": software,
+            "sort": sort,
         },
     )
 

@@ -1,9 +1,9 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}Who asked to join: the requests to answer, oldest first, so that whoever
-waited longest is answered first, or those turned down while their applicants
-are still told why. Several can be answered at once.{% endcomment %}
+{% comment %}Who asked to join: the requests to answer, oldest first unless asked
+otherwise, so that whoever waited longest is answered first, or those turned down
+while their applicants are still told why. Several can be answered at once.{% endcomment %}
 
 {% block page_title %}{% translate "Sign-ups" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
@@ -19,6 +19,7 @@ are still told why. Several can be answered at once.{% endcomment %}
   {% if may_change_settings %}<a href="{% url 'moderation_settings' %}">{% translate "Change" %}</a>{% endif %}
 </p>
 {% include 'moderation/components/sign_ups_nav.html' with view=state %}
+{% if rows %}{% url 'moderation_sign_ups' as queue %}{% include 'moderation/components/queue_order_form.html' with action=queue prefix='sign-ups' %}{% endif %}
 
 {% if state == "waiting" and awaiting_address %}<p class="small text-secondary">{% blocktranslate trimmed count counter=awaiting_address %}{{ counter }} more request waits for its applicant to confirm their address.{% plural %}{{ counter }} more requests wait for their applicants to confirm their addresses.{% endblocktranslate %} <a href="{% url 'moderation_sign_ups' %}?state=unconfirmed">{% translate "See them" %}</a></p>{% endif %}
 {% if state == "unconfirmed" %}<p class="small text-secondary">{% translate "Each becomes an account, or a request to answer here, once its applicant follows the link; if not, it is dropped a day after the last link." %}</p>{% endif %}
@@ -28,6 +29,7 @@ are still told why. Several can be answered at once.{% endcomment %}
 <form method="post" action="{% url 'moderation_sign_ups_answer' %}" id="sign-ups-bulk" class="mod-bulk mb-3">
   {% csrf_token %}
   <input type="hidden" name="state" value="{{ state }}">
+  {% if request.GET.sort %}<input type="hidden" name="sort" value="{{ request.GET.sort }}">{% endif %}
   <fieldset>
     <legend class="form-label small mb-1">{% translate "Answer the ticked requests" %}</legend>
     {% if state == "waiting" %}

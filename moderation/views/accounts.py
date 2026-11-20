@@ -23,6 +23,7 @@ from ..forms_reports import NoteForm
 from ..models import Capability
 from ..sections import sections_for
 from ..selectors_accounts import (
+    ACCOUNT_SORTS,
     ACCOUNT_STATES,
     account_figures,
     account_handle,
@@ -47,6 +48,7 @@ from ..services.remote_accounts import (
     post_restore,
 )
 from ..services.servers import PurgeRefused
+from .choices import one_of
 from .log import shown
 from .members import member_accounts
 
@@ -87,14 +89,15 @@ def moderation_accounts(request):
     if not can(request.user, Capability.MANAGE_FEDERATION):
         raise PermissionDenied
     asked = request.GET
-    state = asked.get("state", "") if asked.get("state", "") in ACCOUNT_STATES else ""
+    state = one_of(request, "state", ACCOUNT_STATES)
     # A NUL is no text anybody typed, and PostgreSQL refuses it in a query.
     words = asked.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
     server = asked.get("server", "").replace("\x00", "").strip().lower()[:SEARCH_MAX]
     server = server.removeprefix("https://").strip("/")
-    page, next_page_url = page_of(
-        request, account_list(state=state, words=words, server=server), PER_PAGE
-    )
+    followed = asked.get("followed") == "1"
+    sort = one_of(request, "sort", ACCOUNT_SORTS, "seen")
+    accounts = account_list(state=state, words=words, server=server, followed=followed, sort=sort)
+    page, next_page_url = page_of(request, accounts, PER_PAGE)
     return paged_render(
         request,
         "moderation/accounts.html",
@@ -109,6 +112,8 @@ def moderation_accounts(request):
             "state": state,
             "words": words,
             "server": server,
+            "followed": followed,
+            "sort": sort,
         },
     )
 

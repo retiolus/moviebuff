@@ -13,7 +13,7 @@
 <h2 class="h5 mb-3">{% translate "Accounts of this server" %}</h2>
 <form class="row g-2 align-items-end mb-3" method="get" action="{% url 'moderation_accounts' %}">
   <input type="hidden" name="scope" value="local">
-  <div class="col-6 col-md-4">
+  <div class="col-6 col-md-3">
     <label class="form-label" for="accounts-state">{% translate "Which" %}</label>
     <select class="form-select" id="accounts-state" name="state">
       <option value="">{% translate "All" %}</option>
@@ -23,11 +23,28 @@
       <option value="leaving"{% if state == "leaving" %} selected{% endif %}>{% translate "Leaving" %}</option>
     </select>
   </div>
-  <div class="col-6 col-md-5">
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="accounts-role">{% translate "Role" %}</label>
+    <select class="form-select" id="accounts-role" name="role">
+      <option value="">{% translate "Any" %}</option>
+      <option value="owner"{% if role == "owner" %} selected{% endif %}>{% translate "Owner" %}</option>
+      {% for value, name in roles %}<option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
     <label class="form-label" for="accounts-words">{% translate "Name" %}</label>
     <input class="form-control" id="accounts-words" name="q" value="{{ words }}" autocomplete="off">
   </div>
-  <div class="col-12 col-md-3 d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="accounts-sort">{% translate "Sort by" %}</label>
+    <select class="form-select" id="accounts-sort" name="sort">
+      <option value="joined"{% if sort == "joined" %} selected{% endif %}>{% translate "Date joined" %}</option>
+      <option value="name"{% if sort == "name" %} selected{% endif %}>{% translate "Name" %}</option>
+      <option value="seen"{% if sort == "seen" %} selected{% endif %}>{% translate "Last sign-in" %}</option>
+      <option value="entries"{% if sort == "entries" %} selected{% endif %}>{% translate "Entries" %}</option>
+    </select>
+  </div>
+  <div class="col-12 col-md-3 ms-md-auto d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
 </form>
 {% if not rows %}<p class="text-secondary">{% translate "No account matches." %}</p>{% endif %}
 <ul class="list-unstyled mod-servers">

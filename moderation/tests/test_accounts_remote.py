@@ -1,15 +1,19 @@
 """Accounts of other servers, for whoever moderates them: the list, a page, what is done."""
 
+from datetime import timedelta
 from unittest.mock import patch
 from urllib.parse import quote, urlencode
 
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import (
     FediAccountBlock,
+    FediFollowing,
     FediRemoteActor,
     FediRemovedPost,
     FediReply,
@@ -19,6 +23,7 @@ from fedi.models import (
 from fedi.services.reports import file_report
 from moderation.models import AccountNote, Capability, ModerationAction
 from moderation.tasks import purge_remote_account
+from notifications.tests.harness import a_member as a_federated_member
 
 from .harness import a_member, a_role, staff
 from .test_report_form import a_peer_post
@@ -161,6 +166,105 @@ class ListTests(AccountsTestCase):
         page = self.client.get(reverse("moderation_servers"))
 
         self.assertContains(page, reverse("moderation_accounts"))
+
+
+class SortTests(AccountsTestCase):
+    def setUp(self):
+        super().setUp()
+        FediRemoteActor.objects.create(
+            id="https://alpha.example/users/zed", username="Zed", host="alpha.example"
+        )
+        now = timezone.now()
+        for days, address in enumerate([DAN, CAROL, "https://alpha.example/users/zed"]):
+            FediRemoteActor.objects.filter(id=address).update(created_at=now - timedelta(days=days))
+
+    def rows(self, **asked):
+        page = self.client.get(reverse("moderation_accounts"), asked)
+        return [row["handle"] for row in page.context["rows"]]
+
+    def test_accounts_come_newest_seen_first_and_sort_by_name_or_server(self):
+        dan, carol, zed = "@dan@fine.example", "@carol@bad.example", "@Zed@alpha.example"
+
+        self.assertEqual(self.rows(), [dan, carol, zed])
+        self.assertEqual(self.rows(sort="name"), [carol, dan, zed])
+        self.assertEqual(self.rows(sort="server"), [zed, carol, dan])
+        self.assertEqual(self.rows(sort="nonsense"), [dan, carol, zed])
+
+    def test_kept_away_accounts_sort_too_a_purged_one_last_by_first_seen(self):
+        FediAccountBlock.objects.create(actor_id=CAROL, severity=SUSPEND)
+        FediAccountBlock.objects.create(actor_id=DAN, severity=SUSPEND)
+        FediAccountBlock.objects.create(
+            actor_id="https://gone.example/users/amy",
+            handle="@amy@gone.example",
+            severity=SUSPEND,
+            purged_at=timezone.now(),
+        )
+        dan, carol, amy = "@dan@fine.example", "@carol@bad.example", "@amy@gone.example"
+
+        self.assertEqual(self.rows(state="suspended"), [dan, carol, amy])
+        self.assertEqual(self.rows(state="suspended", sort="name"), [amy, carol, dan])
+        self.assertEqual(self.rows(state="suspended", sort="server"), [carol, dan, amy])
+
+    def test_the_list_narrows_to_accounts_a_member_here_follows(self):
+        actor = a_federated_member("bea").fediactor
+        FediFollowing.objects.create(
+            actor=actor, remote_actor_id=f"{CAROL}/", state=FediFollowing.ACCEPTED
+        )
+        FediFollowing.objects.create(actor=actor, remote_actor_id=DAN)
+        FediAccountBlock.objects.create(actor_id=CAROL, severity=LIMIT)
+
+        self.assertEqual(self.rows(followed="1"), ["@carol@bad.example"])
+        self.assertEqual(self.rows(state="limited", followed="1"), ["@carol@bad.example"])
+        self.assertEqual(len(self.rows(followed="yes")), 3)
+
+    def test_the_next_page_keeps_the_sort_and_the_filters(self):
+        actor = a_federated_member("bea").fediactor
+        for n in range(51):
+            address = f"https://many.example/users/u{n:02d}"
+            FediRemoteActor.objects.create(id=address, username=f"u{n:02d}", host="many.example")
+            FediFollowing.objects.create(
+                actor=actor, remote_actor_id=address, state=FediFollowing.ACCEPTED
+            )
+        asked = {"sort": "server", "followed": "1"}
+
+        page = self.client.get(reverse("moderation_accounts"), asked)
+        rest = self.client.get(page.context["next_page_url"])
+
+        self.assertIn("sort=server", page.context["next_page_url"])
+        self.assertIn("followed=1", page.context["next_page_url"])
+        self.assertEqual([row["handle"] for row in rest.context["rows"]], ["@u50@many.example"])
+
+    def test_reading_the_list_costs_the_same_however_long_it_is(self):
+        url = reverse("moderation_accounts")
+        views = ({"followed": "1", "sort": "name"}, {"state": "limited"}, {"sort": "server"})
+
+        def costs():
+            counted = []
+            for asked in views:
+                with CaptureQueriesContext(connection) as queries:
+                    self.client.get(url, asked)
+                counted.append(len(queries))
+            return counted
+
+        actor = a_federated_member("bea").fediactor
+
+        def more(*numbers):
+            for n in numbers:
+                address = f"https://many.example/users/u{n}"
+                FediRemoteActor.objects.create(id=address, username=f"u{n}", host="many.example")
+                FediFollowing.objects.create(
+                    actor=actor, remote_actor_id=address, state=FediFollowing.ACCEPTED
+                )
+                FediAccountBlock.objects.create(actor_id=address, severity=LIMIT)
+
+        more(0)
+        costs()
+        few = costs()
+        more(*range(1, 8))
+
+        self.assertEqual(costs(), few)
+        self.assertEqual(len(self.rows(state="limited")), 8)
+        self.assertEqual(len(self.rows(followed="1")), 8)
 
 
 class PageTests(AccountsTestCase):

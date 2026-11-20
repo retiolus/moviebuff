@@ -2,7 +2,8 @@
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce, Lower
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -16,9 +17,12 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvW
 from users.models import Restriction, UserProfile
 from users.selectors_restrictions import restriction_in_force
 
-from .models import AccountDecision, AccountNote, ModerationAction
+from .models import AccountDecision, AccountNote, ModerationAction, Role
 
 MEMBER_STATES = tuple(Restriction.values)
+MEMBER_SORTS = ("joined", "name", "seen", "entries")
+# Superusers hold no role row, yet stand above every role.
+OWNER = "owner"
 RECENT = 10
 SNIPPET = 160
 
@@ -35,14 +39,56 @@ ENTRY_LABELS = {
 }
 
 
-def member_list(*, state: str = "", words: str = ""):
-    """Return the members of this server, or those kept back, by name."""
-    members = get_user_model().objects.select_related("userprofile").order_by("username")
+def _entry_sources():
+    """What a member's entries are counted from: viewings, and what stands on the watchlists."""
+    return (
+        Watched.objects.all(),
+        TvWatch.objects.all(),
+        Watchlist.objects.live(),
+        TvWatchlist.objects.live(),
+    )
+
+
+def _entries_counted():
+    """How many entries each member made, one subquery per kind of entry."""
+    total = Value(0)
+    for source in _entry_sources():
+        counted = (
+            source.filter(user=OuterRef("pk")).order_by().values("user").annotate(n=Count("pk"))
+        )
+        total = total + Coalesce(
+            Subquery(counted.values("n"), output_field=IntegerField()), Value(0)
+        )
+    return total
+
+
+def member_list(*, state: str = "", words: str = "", role: str = "", sort: str = "joined"):
+    """Return the members of this server, newest first unless ``sort`` says otherwise.
+
+    ``role`` is :data:`OWNER` or a role's primary key; ``sort`` is one of
+    :data:`MEMBER_SORTS`, an unknown one reading as the default.
+    """
+    members = get_user_model().objects.select_related("userprofile")
     if state in MEMBER_STATES:
         members = members.filter(userprofile__restriction=state)
     if words:
         members = members.filter(username__icontains=words)
-    return members
+    if role == OWNER:
+        members = members.filter(is_superuser=True)
+    elif role.isdigit():
+        members = members.filter(staff_membership__role_id=int(role))
+    if sort == "name":
+        return members.order_by(Lower("username"), "pk")
+    if sort == "seen":
+        return members.order_by(F("last_login").desc(nulls_last=True), "-pk")
+    if sort == "entries":
+        return members.annotate(entries=_entries_counted()).order_by("-entries", "-pk")
+    return members.order_by("-date_joined", "-pk")
+
+
+def role_choices() -> list[tuple[str, str]]:
+    """The roles a list of members can be narrowed to, highest first, keyed as the address is."""
+    return [(str(pk), name) for pk, name in Role.objects.values_list("pk", "name")]
 
 
 def member_of(username: str):
@@ -102,12 +148,7 @@ def member_figures(user) -> dict:
     )
     here = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/"
     return {
-        "entries": (
-            Watched.objects.filter(user=user).count()
-            + TvWatch.objects.filter(user=user).count()
-            + Watchlist.objects.live().filter(user=user).count()
-            + TvWatchlist.objects.live().filter(user=user).count()
-        ),
+        "entries": sum(source.filter(user=user).count() for source in _entry_sources()),
         "lists": List.objects.filter(owner=user).count(),
         "answers": FediReply.objects.filter(
             author_actor_id__in=actor_spellings(actor.actor_id), deleted_at__isnull=True

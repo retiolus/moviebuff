@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from django.db.models import CharField, F, Func, OuterRef, Q, Subquery, Value
+from django.db.models import CharField, Exists, F, Func, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce, Concat, Lower
 
 from fedi.models import (
     FediAccountBlock,
@@ -26,6 +27,7 @@ from .models import AccountNote, ModerationAction
 from .selectors_servers import blocks_covering
 
 ACCOUNT_STATES = ("limited", "suspended")
+ACCOUNT_SORTS = ("seen", "name", "server")
 STATE_SEVERITY = {
     "limited": FediAccountBlock.Severity.LIMIT,
     "suspended": FediAccountBlock.Severity.SUSPEND,
@@ -43,9 +45,9 @@ def _bare(field) -> Func:
 
 def _actor_of_block(field: str):
     """A subquery reading ``field`` of the account row a block is about, if this server has one."""
-    row = FediRemoteActor.objects.annotate(bare_id=_bare(F("id"))).filter(
-        bare_id=OuterRef("actor_id")
-    )
+    # Spelled both ways rather than trimmed, so the primary key finds the row.
+    slashed = Concat(OuterRef("actor_id"), Value("/"), output_field=CharField())
+    row = FediRemoteActor.objects.filter(Q(id=OuterRef("actor_id")) | Q(id=slashed))
     return Subquery(row.values(field)[:1])
 
 
@@ -62,11 +64,28 @@ def _typed_account(words: str) -> Q:
     return found
 
 
-def account_list(*, state: str = "", words: str = "", server: str = ""):
+def _followed_from_here(address) -> Exists:
+    """Whether a member of this server follows the account at ``address``, however spelled."""
+    return Exists(
+        FediFollowing.objects.annotate(followed=_bare(F("remote_actor_id"))).filter(
+            followed=_bare(address), state=FediFollowing.ACCEPTED
+        )
+    )
+
+
+def account_list(
+    *,
+    state: str = "",
+    words: str = "",
+    server: str = "",
+    followed: bool = False,
+    sort: str = "seen",
+):
     """Return the accounts of other servers: all those held, or those kept away.
 
     Kept away, the blocks are the rows, so that an account purged, which has no
-    row of its own any more, is still there.
+    row of its own any more, is still there. ``sort`` is one of
+    :data:`ACCOUNT_SORTS`, newest seen first by default.
     """
     if state in STATE_SEVERITY:
         blocks = FediAccountBlock.objects.filter(severity=STATE_SEVERITY[state]).annotate(
@@ -84,7 +103,16 @@ def account_list(*, state: str = "", words: str = "", server: str = ""):
                 | Q(shown_username__icontains=words)
                 | Q(shown_name__icontains=words)
             )
-        return blocks
+        if followed:
+            blocks = blocks.filter(_followed_from_here(OuterRef("actor_id")))
+        if sort == "name":
+            return blocks.order_by(Lower(Coalesce("shown_username", "handle")), "actor_id")
+        if sort == "server":
+            return blocks.order_by("actor_id")
+        # A purged account has no row left to say when it was first seen.
+        return blocks.annotate(first_seen=_actor_of_block("created_at")).order_by(
+            F("first_seen").desc(nulls_last=True), "-created_at", "-pk"
+        )
     held = FediRemoteActor.objects.annotate(
         kept=Subquery(
             FediAccountBlock.objects.filter(actor_id=_bare(OuterRef("id"))).values("severity")[:1]
@@ -94,7 +122,13 @@ def account_list(*, state: str = "", words: str = "", server: str = ""):
         held = held.filter(server=server)
     if words:
         held = held.filter(_typed_account(words))
-    return held
+    if followed:
+        held = held.filter(_followed_from_here(OuterRef("id")))
+    if sort == "name":
+        return held.order_by(Lower("username"), "host", "id")
+    if sort == "server":
+        return held.order_by("server", Lower("username"), "id")
+    return held.order_by("-created_at", "id")
 
 
 def account_rows(rows) -> list[dict]:

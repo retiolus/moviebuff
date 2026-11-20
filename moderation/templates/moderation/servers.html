@@ -1,8 +1,8 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The servers this one knows, those it holds the most accounts of first,
-with what is kept from them and whether deliveries to them get through.{% endcomment %}
+{% comment %}The servers this one knows, those it holds the most accounts of first unless
+asked otherwise, with what is kept from them and whether deliveries to them get through.{% endcomment %}
 
 {% block page_title %}{% translate "Servers" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
@@ -22,11 +22,27 @@ with what is kept from them and whether deliveries to them get through.{% endcom
       <option value="paused"{% if state == "paused" %} selected{% endif %}>{% translate "Deliveries stopped" %}</option>
     </select>
   </div>
-  <div class="col-6 col-md-4">
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="servers-software">{% translate "Software" %}</label>
+    <select class="form-select" id="servers-software" name="software">
+      <option value="">{% translate "Any" %}</option>
+      {% for name in softwares %}<option value="{{ name }}"{% if software == name %} selected{% endif %}>{{ name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
     <label class="form-label" for="servers-words">{% translate "Name or software" %}</label>
     <input class="form-control" id="servers-words" name="q" value="{{ words }}" autocomplete="off">
   </div>
-  <div class="col-12 col-md-2 d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="servers-sort">{% translate "Sort by" %}</label>
+    <select class="form-select" id="servers-sort" name="sort">
+      <option value="accounts"{% if sort == "accounts" %} selected{% endif %}>{% translate "Accounts" %}</option>
+      <option value="name"{% if sort == "name" %} selected{% endif %}>{% translate "Name" %}</option>
+      <option value="seen"{% if sort == "seen" %} selected{% endif %}>{% translate "First seen" %}</option>
+      <option value="contact"{% if sort == "contact" %} selected{% endif %}>{% translate "Last contact" %}</option>
+    </select>
+  </div>
+  <div class="col-12 col-md-3 ms-md-auto d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
 </form>
 {% if not rows %}<p class="text-secondary">{% translate "No server matches." %}</p>{% endif %}
 <ul class="list-unstyled mod-servers">
