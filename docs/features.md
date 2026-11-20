@@ -153,4 +153,4 @@ See [deployment.md](deployment.md) to run a server of your own.
 - **Decisions on members**: warn, limit, freeze, suspend, or remove an entry; the member is told why and may appeal.
 - **Other servers**: limit or suspend a whole server or one account, remove a post, pass reports on to its server.
 - **Spam**: mentions from strangers that look like spam are held for a moderator; hashtags can be hidden.
-- **Figures and health**: activity over 7, 30 or 90 days, and the state of the server's queues and deliveries.
+- **Figures and health**: activity over 7, 30 or 90 days, and the state of the server's queues and deliveries. Whoever sees the health page is alerted when something on it goes wrong, once, and again only if it comes back.

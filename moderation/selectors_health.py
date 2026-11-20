@@ -23,9 +23,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.checks import WARNING, run_checks
 from django.core.checks.messages import CheckMessage
-from django.db import connection
+from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.db.models import Max, Q
+from django.db.models import Count, Max, Q
 from django.utils import timezone
 
 from fedi.models import FediDelivery, FediFarewell, FediInboxActivity, FediRemoteState, FediServer
@@ -47,6 +47,16 @@ COUNT_CAP = 10_000
 DELIVERY_WINDOW = 50_000
 
 STUCK_DELIVERY_AFTER = timedelta(hours=1)
+# A delivery's ``updated_at`` is when it was last sent out (a post, or its
+# edit): trying again and ending leave it be. Retries back off over about
+# eighty minutes, so of those sent out in the last three hours the ones still
+# trying are left aside and the rest have ended. Deliveries are said to be
+# failing when most of those failed, and enough did for that to mean something:
+# one server gone away fails every delivery to it, and that is its trouble.
+FAILING_OVER = timedelta(hours=3)
+FAILING_AT_LEAST = 10
+# Past every retry it could make, one still queued is one nothing works on.
+STALLED_DELIVERY_AFTER = timedelta(hours=2)
 INBOX_BACKLOG_AFTER = timedelta(minutes=5)
 # Slack on top of a task's rhythm before it is called overdue, which absorbs a run
 # that began late or took a while.
@@ -69,7 +79,10 @@ class Reading:
 
 def _read(probe) -> Reading:
     try:
-        return Reading(probe())
+        # A savepoint each: a query that fails must not abort the transaction
+        # the next probe, or the health watch, goes on in.
+        with transaction.atomic():
+            return Reading(probe())
     except Exception:  # noqa: BLE001 - boundary: one failing probe must not take the page down
         logger.exception("Health probe %s failed", probe.__name__)
         return Reading(readable=False)
@@ -164,13 +177,27 @@ def beat_tasks() -> list[dict]:
 
 
 def deliveries() -> dict:
-    """Return the failed deliveries and the ones stuck in the queue, among the newest."""
+    """Return the failed deliveries and the ones stuck in the queue, among the newest.
+
+    ``failing`` says whether most of those sent out lately that ended failed,
+    ``stalled`` whether any is still queued past every retry it could make.
+    """
     newest = FediDelivery.objects.aggregate(top=Max("pk"))["top"] or 0
     recent = FediDelivery.objects.filter(pk__gt=newest - DELIVERY_WINDOW)
-    stuck_before = timezone.now() - STUCK_DELIVERY_AFTER
+    now = timezone.now()
+    lately = recent.filter(
+        updated_at__gte=now - FAILING_OVER,
+        status__in=[FediDelivery.SENT, FediDelivery.FAILED],
+    ).aggregate(ended=Count("pk"), failed=Count("pk", filter=Q(status=FediDelivery.FAILED)))
     return {
         "failed": _capped(recent.filter(status=FediDelivery.FAILED)),
-        "stuck": _capped(recent.filter(status=FediDelivery.QUEUED, created_at__lt=stuck_before)),
+        "stuck": _capped(
+            recent.filter(status=FediDelivery.QUEUED, created_at__lt=now - STUCK_DELIVERY_AFTER)
+        ),
+        "stalled": recent.filter(
+            status=FediDelivery.QUEUED, updated_at__lt=now - STALLED_DELIVERY_AFTER
+        ).exists(),
+        "failing": lately["ended"] >= FAILING_AT_LEAST and lately["failed"] * 2 > lately["ended"],
         "window": DELIVERY_WINDOW,
     }
 

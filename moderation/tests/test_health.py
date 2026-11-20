@@ -444,5 +444,7 @@ class ReportCacheTests(HealthTestCase):
         with CaptureQueriesContext(connection) as kept:
             the_page(self.client)
 
-        self.assertLessEqual(len(fresh), 34)
+        # A savepoint around each probe is two statements more apiece, and
+        # deliveries read the last hour and the stalled ones besides.
+        self.assertLessEqual(len(fresh), 34 + 2 * len(selectors_health.PROBES) + 2)
         self.assertLessEqual(len(kept), 12)

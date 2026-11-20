@@ -541,3 +541,26 @@ class Appeal(models.Model):
 
     def __str__(self):
         return f"Appeal on decision {self.decision_id} ({self.state})"
+
+
+HEALTH_PROBLEM_KEY_MAX = 150
+
+
+class HealthProblem(models.Model):
+    """Something the health watch found wrong, and has told the staff of once.
+
+    One row per problem for as long as it lasts: a problem with a row is not
+    told again, and its row goes the first time the watch finds it gone, so that
+    it is told afresh if it comes back.
+    """
+
+    # ``deliveries:stalled``, ``check:security.W004``: what
+    # ``notifications.alerts.problem_named`` reads back in the reader's language.
+    key = models.CharField(max_length=HEALTH_PROBLEM_KEY_MAX, unique=True)
+    since = models.DateTimeField()
+
+    class Meta:
+        ordering = ["since", "key"]
+
+    def __str__(self):
+        return self.key

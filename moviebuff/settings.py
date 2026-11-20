@@ -664,6 +664,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "fedi.tasks.forget_held_mentions",
         "schedule": crontab(hour=5, minute=3),
     },
+    # Every ten minutes: what went wrong on the health page is told to the staff.
+    "watch-health": {
+        "task": "moderation.tasks.watch_health",
+        "schedule": 600,
+    },
     # Hourly: an alert whose subject went away with nobody dealing with it is settled.
     "settle-vanished-alerts": {
         "task": "moderation.tasks.settle_vanished_alerts",

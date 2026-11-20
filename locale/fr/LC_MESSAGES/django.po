@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 18:16+0100\n"
+"POT-Creation-Date: 2026-11-20 19:18+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -5362,6 +5362,10 @@ msgstr "En file depuis plus d'une heure"
 #, python-format
 msgid "Among the last %(window)s deliveries."
 msgstr "Parmi les %(window)s dernières livraisons."
+
+#: moderation/templates/moderation/health.html
+msgid "Most deliveries of the last three hours failed"
+msgstr "La plupart des livraisons des trois dernières heures ont échoué"
 
 #: moderation/templates/moderation/health.html
 msgid "Paused servers could not be read."

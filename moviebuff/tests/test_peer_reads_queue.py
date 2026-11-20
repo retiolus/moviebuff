@@ -64,6 +64,7 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moderation.tasks.notice_mailed",
     "moderation.tasks.purge_remote_account",
     "moderation.tasks.settle_vanished_alerts",
+    "moderation.tasks.watch_health",
     "moviebuff.tasks.clear_expired_sessions",
     "moviebuff.tasks.forget_expired_cache_entries",
     "moviebuff.tasks.send_mail",

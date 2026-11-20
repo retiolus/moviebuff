@@ -11,6 +11,11 @@
   Settings › Notifications, and says on its line who on the staff already
   dealt with it, or that it was resolved when what it was about went away;
   a week after that, it goes. A new member's alert goes a week after it came.
+- Whoever on the staff sees the health page is alerted when it finds
+  something wrong — the task queue silent, a scheduled task failed or late,
+  most recent deliveries failing or some queued past every retry, the inbox
+  behind, a setting to fix, a deployment check, a disk running low — once,
+  and told again only if it comes back after being put right.
 
 ### Changed
 
@@ -31,8 +36,9 @@
 ### Upgrading
 
 - Restart beat: it gains an hourly sweep of the staff's alerts dealt with a
-  week ago, and one of those whose subject went away with nobody dealing
-  with it.
+  week ago, one of those whose subject went away with nobody dealing with
+  it, and a look at the health page every ten minutes. Its first look
+  alerts the staff to whatever the page already marks as to fix.
 
 ## 0.2.2 — 2026-11-19
 

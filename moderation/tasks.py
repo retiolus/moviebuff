@@ -59,6 +59,14 @@ def erase_suspended_accounts() -> int:
 
 
 @shared_task
+def watch_health() -> dict:
+    """Alert the staff to what went wrong on the health page; see :mod:`.services.health_watch`."""
+    from .services.health_watch import watch_health as watch
+
+    return watch()
+
+
+@shared_task
 def settle_vanished_alerts() -> int:
     """Settle the staff's alerts whose subject went away with nobody dealing with it."""
     from .services.alerts import settle_vanished_alerts as settle

@@ -89,6 +89,7 @@ is kept for a minute, so a refresh within it shows the same numbers.{% endcommen
     <dd class="col-4 col-md-8">{% include 'moderation/components/capped_count.html' with count=deliveries.stuck %}</dd>
   </dl>
   <p class="small text-secondary">{% blocktranslate trimmed with window=deliveries.window %}Among the last {{ window }} deliveries.{% endblocktranslate %}</p>
+  {% if deliveries.failing %}<p><span class="badge text-bg-warning">{% translate "Most deliveries of the last three hours failed" %}</span></p>{% endif %}
   {% endwith %}
   {% endif %}
   {% if not report.paused_servers.readable %}
