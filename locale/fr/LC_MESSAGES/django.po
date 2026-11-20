@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 17:30+0100\n"
+"POT-Creation-Date: 2026-11-20 17:47+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1108,7 +1108,7 @@ msgid "There is no such account here."
 msgstr "Ce compte est inconnu ici."
 
 #: fedi/forms.py moderation/templates/moderation/accounts.html
-#: moderation/templates/moderation/reports.html
+#: moderation/templates/moderation/reports.html notifications/selectors.py
 msgid "Server"
 msgstr "Serveur"
 
@@ -10262,10 +10262,6 @@ msgstr "Partages"
 #: notifications/selectors.py
 msgid "Follows"
 msgstr "Abonnements"
-
-#: notifications/selectors.py
-msgid "From the moderators"
-msgstr "De la part des modérateurs"
 
 #: notifications/selectors.py
 #, python-format

@@ -45,6 +45,8 @@ from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
 # what fits beside a sentence on a phone.
 FACES = 3
 
+SERVER_TAB = "moderators"
+
 # What the strip above the list offers, and which rows each answer covers. An
 # answer and a mention are the same thing to a reader — somebody talking to
 # them — and a follow that was returned is still a follow.
@@ -83,9 +85,12 @@ FILTERS = (
         "kinds": (Notification.FOLLOW, Notification.REQUEST, Notification.ACCEPT),
     },
     {
-        "key": "moderators",
-        "label": gettext_lazy("From the moderators"),
-        "icon": "bi-shield-check",
+        # What the server itself says, which most members are never told
+        # anything of: drawn only for whoever it has something for. The key
+        # predates the name and stays, since an address is a promise.
+        "key": SERVER_TAB,
+        "label": gettext_lazy("Server"),
+        "icon": "bi-hdd-rack",
         "kinds": (
             Notification.DECISION,
             Notification.OUTCOME,
@@ -119,6 +124,19 @@ ICONS = {
 def filter_named(key: str) -> str:
     """Return the filter an address asks for, or the one that shows everything."""
     return key if key in KINDS_BY_FILTER else ""
+
+
+def filters_for(user, chosen: str) -> list[dict]:
+    """Return the strip of filters as ``user`` is shown it.
+
+    The server's tab only when it holds something for them, or is the one asked
+    for: a link to a list that is always empty is a tab nobody needs.
+    """
+    if chosen == SERVER_TAB or (
+        heard_by(user).filter(kind__in=KINDS_BY_FILTER[SERVER_TAB]).exists()
+    ):
+        return list(FILTERS)
+    return [entry for entry in FILTERS if entry["key"] != SERVER_TAB]
 
 
 def seen_at(user):

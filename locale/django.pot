@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 17:30+0100\n"
+"POT-Creation-Date: 2026-11-20 17:47+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1004,7 +1004,7 @@ msgid "There is no such account here."
 msgstr ""
 
 #: fedi/forms.py moderation/templates/moderation/accounts.html
-#: moderation/templates/moderation/reports.html
+#: moderation/templates/moderation/reports.html notifications/selectors.py
 msgid "Server"
 msgstr ""
 
@@ -9593,10 +9593,6 @@ msgstr ""
 
 #: notifications/selectors.py
 msgid "Follows"
-msgstr ""
-
-#: notifications/selectors.py
-msgid "From the moderators"
 msgstr ""
 
 #: notifications/selectors.py

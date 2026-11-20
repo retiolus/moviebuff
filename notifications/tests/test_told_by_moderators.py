@@ -142,7 +142,7 @@ class ToldByTheServerTests(TestCase):
         self.alice.userprofile.refresh_from_db()
         self.assertEqual(unread_count(self.alice), 0)
 
-    def test_the_moderators_tab_holds_them_and_nothing_else(self):
+    def test_the_server_tab_holds_them_and_nothing_else(self):
         self.tell(Notification.DECISION, "warn")
 
         shown = self.client.get(reverse("notifications"), {"kind": "moderators"})

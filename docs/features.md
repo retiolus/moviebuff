@@ -96,7 +96,7 @@ See [federation.md](federation.md) for what travels between servers.
 - A line marks where you stopped reading; the count updates every 15 seconds while a page is open, and the list fills itself in while you are at its top.
 - **Push to your phone or computer**, if the server has turned it on; choose which kinds in Settings › Notifications. Nothing is pushed while MovieBuff is open in front of you, and opening a push marks that one notification read. On iPhone and iPad, pushes reach only MovieBuff added to the Home Screen and switched on from there.
 - **A sound** when one arrives while MovieBuff sits in a background tab: Ding, Pop, Marimba or Reel, or none.
-- Messages from the moderators and finished data exports have a tab of their own.
+- Messages from the moderators and finished data exports have a tab of their own, Server, shown only once there is something in it.
 
 ## Imports and Jellyfin
 

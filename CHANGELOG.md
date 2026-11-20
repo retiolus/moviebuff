@@ -15,6 +15,8 @@
   last contact, and by software; reports, sign-ups and appeals oldest or
   newest first. Members now come newest first, and accounts of other servers,
   kept away or not, by when this server first saw them, newest first.
+- The notifications tab that held what the moderators tell you is called
+  Server, and is shown only once there is something in it.
 
 ## 0.2.2 — 2026-11-19
 

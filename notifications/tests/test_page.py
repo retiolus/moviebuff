@@ -6,7 +6,7 @@ from django.urls import reverse
 from notifications.models import Notification
 from notifications.presence import in_view
 from notifications.selectors import unread_count
-from notifications.services import followed, reacted, remote_brief
+from notifications.services import followed, reacted, remote_brief, tell_member
 
 from .harness import a_member, a_peer, a_post
 
@@ -174,6 +174,78 @@ class NotificationPageTests(TestCase):
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
 )
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class ServerTabTests(TestCase):
+    """The tab of what the server says, drawn only for whoever it has said something to."""
+
+    TAB = '?kind=moderators"'
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.note = a_post(cls.alice)
+        cls.bob = remote_brief(a_peer(BOB))
+
+    def setUp(self):
+        self.client.force_login(self.alice)
+
+    def test_a_member_the_server_never_told_anything_has_no_such_tab(self):
+        reacted("Like", self.note, self.bob, ap_id="https://peer.example/likes/1")
+
+        response = self.client.get(reverse("notifications"))
+
+        self.assertNotContains(response, self.TAB)
+        self.assertNotIn("moderators", [entry["key"] for entry in response.context["filters"]])
+
+    def test_the_tab_appears_once_the_server_has_said_something(self):
+        tell_member(self.alice, kind=Notification.EXPORT, key="export:1", url="/x/")
+
+        response = self.client.get(reverse("notifications"))
+
+        self.assertContains(response, self.TAB)
+        self.assertContains(response, "Server")
+        self.assertNotContains(response, "From the moderators")
+
+    def test_a_line_the_member_no_longer_hears_does_not_draw_the_tab(self):
+        # Titles to sort are the server speaking too, but filed under no tab.
+        tell_member(self.alice, kind=Notification.UNPLACED, key="unplaced:1", url="/x/")
+
+        response = self.client.get(reverse("notifications"))
+
+        self.assertNotContains(response, self.TAB)
+
+    def test_its_old_address_still_opens_it_even_empty(self):
+        response = self.client.get(reverse("notifications"), {"kind": "moderators"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["chosen"], "moderators")
+        self.assertContains(response, 'aria-current="page"')
+        self.assertContains(response, self.TAB)
+
+    def test_the_page_reads_a_fixed_number_of_queries_however_many_piles(self):
+        for n in range(3):
+            other = a_post(self.alice)
+            reacted("Like", other, self.bob, ap_id=f"https://peer.example/likes/{n}")
+            tell_member(self.alice, kind=Notification.DECISION, key=f"decision:{n}", url="/x/")
+        tell_member(self.alice, kind=Notification.EXPORT, key="export:1", url="/x/")
+
+        with self.assertNumQueries(QUERIES_FOR_THE_PAGE):
+            response = self.client.get(reverse("notifications"))
+
+        self.assertEqual(len(response.context["lines"]), 7)
+
+
+# Session, member, profile twice, actor; the count of piles, the piles, their
+# faces, the answers and posts behind them; the read marker; whether the
+# server's tab is drawn; then what every page draws (titles to sort, staff
+# standing, the badge, an unread decision, announcements).
+QUERIES_FOR_THE_PAGE = 17
+
+
 class PollingTests(TestCase):
     """What a page open in front of somebody asks for, and what comes back."""
 

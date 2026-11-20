@@ -18,9 +18,9 @@ from .forms import DeviceForm, ForgetDeviceForm
 from .presence import left_view, page_named, seen_in_view
 from .push import where_it_leads
 from .selectors import (
-    FILTERS,
     KINDS_BY_FILTER,
     filter_named,
+    filters_for,
     group_stream,
     lines_for,
     newest_worth_a_sound,
@@ -101,7 +101,8 @@ def notifications(request):
     lines = lines_for(list(page_obj), request.user, marker=marker)
     _offer_to_follow_back(request, lines)
 
-    if page_obj.number == 1 and not wants_page_fragment(request):
+    whole_page = not wants_page_fragment(request)
+    if page_obj.number == 1 and whole_page:
         _mark_as_read(request, timezone.now())
 
     return paged_render(
@@ -110,7 +111,8 @@ def notifications(request):
         "notifications/partials/lines.html",
         {
             "lines": lines,
-            "filters": FILTERS,
+            # A scroll asking for more lines draws no strip.
+            "filters": filters_for(request.user, chosen) if whole_page else [],
             "chosen": chosen,
             "next_page_url": next_page_url,
         },
