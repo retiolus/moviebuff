@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 21:48+0100\n"
+"POT-Creation-Date: 2026-11-20 22:05+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2201,9 +2201,17 @@ msgid "Open %(name)s"
 msgstr "Ouvrir %(name)s"
 
 #: imports/templates/imports/components/roads/file.html
+msgid "Choose the files"
+msgstr "Choisissez les fichiers"
+
+#: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Choose the file"
 msgstr "Choisissez le fichier"
+
+#: imports/templates/imports/components/roads/file.html
+msgid "Read the files"
+msgstr "Lire les fichiers"
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html

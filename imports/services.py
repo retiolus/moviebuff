@@ -61,6 +61,9 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     it as, which is the common mistake and deserves a sentence rather than a
     stack trace: they downloaded the wrong thing, or unpacked what should have
     stayed zipped.
+
+    ``fileobj`` is the uploaded file, or for a source sent in parts, each part's
+    files by its key.
     """
     reader = source(source_key)
     if reader is None:
@@ -72,7 +75,7 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
         )
     if not entries:
         raise UnreadableExport(_("That export holds nothing to import."))
-    fileobj.seek(0)
+    _rewind(fileobj)
     extras = reader.extras(fileobj)
     with transaction.atomic():
         job = ImportJob.objects.create(
@@ -86,6 +89,17 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
         )
         ImportItem.objects.bulk_create(_items(job, entries))
     return job
+
+
+def _rewind(upload):
+    """Bring every file read for the entries back to its start, for the extras."""
+    files = (
+        [chosen for of_part in upload.values() for chosen in of_part]
+        if isinstance(upload, dict)
+        else [upload]
+    )
+    for chosen in files:
+        chosen.seek(0)
 
 
 def _items(job, entries):

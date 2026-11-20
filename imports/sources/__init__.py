@@ -123,6 +123,21 @@ class Extras:
 
 
 @dataclass(frozen=True)
+class Part:
+    """One kind of file an export comes in, for a service that hands out several.
+
+    Asked for in a field of its own because the files cannot always tell what
+    they are: two of them may share a header, and their names are whatever the
+    member's browser saved them as.
+    """
+
+    key: str
+    label: str
+    # Whether the member may choose several files of this kind at once.
+    many: bool = False
+
+
+@dataclass(frozen=True)
 class Source:
     """One export this server knows how to read."""
 
@@ -150,13 +165,21 @@ class Source:
     # put: for each kind the source counts in :attr:`Extras.left_out`, a function of
     # the count returning the line.
     left_out_words: dict = field(default_factory=dict)
+    # The kinds of file a source sent in several asks for, each in its own field.
+    # Its reader is then handed a mapping of each part's key to the files chosen
+    # for it, rather than one file.
+    parts: tuple[Part, ...] = ()
 
     @property
     def service_key(self) -> str:
         return self.service or self.key
 
     def entries(self, fileobj) -> list[Entry] | None:
-        """Return what the file holds, or ``None`` if it is not this source's."""
+        """Return what the file holds, or ``None`` if it is not this source's.
+
+        ``fileobj`` is the uploaded file, or for a source sent in parts, the files
+        of each part by its key.
+        """
         return self.read(fileobj)
 
     def left_out_lines(self, left_out: dict) -> list[str]:
@@ -279,6 +302,7 @@ __all__ = [
     "Entry",
     "Extras",
     "ListDraft",
+    "Part",
     "Source",
     "parse_date",
     "source",

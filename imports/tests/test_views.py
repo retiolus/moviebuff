@@ -15,7 +15,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from imports.models import ImportItem, ImportJob
-from imports.sources import MOVIE, Entry, Extras, Source
+from imports.sources import MOVIE, Entry, Extras, Part, Source
 from movies.models import Movie
 from tv.models import TvShow
 
@@ -88,6 +88,88 @@ class UploadTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
+
+
+def a_file(name, body=b"x"):
+    found = io.BytesIO(body)
+    found.name = name
+    return found
+
+
+class PartedUploadTests(TestCase):
+    """A service whose export comes as several files, each asked for in its own field."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="secret")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.handed = []
+        parted = Source(
+            key="letterboxd",
+            label="Letterboxd",
+            hint="",
+            accepts=".csv",
+            read=self.read,
+            parts=(Part("ratings", "Ratings"), Part("lists", "Lists", many=True)),
+        )
+        builders = patch.dict("imports.sources._BUILDERS", {"letterboxd": lambda: parted})
+        builders.start()
+        self.addCleanup(builders.stop)
+
+    def read(self, upload):
+        self.handed.append(
+            {key: [chosen.name for chosen in files] for key, files in upload.items()}
+        )
+        return [Entry(source_ref="heat", kind=MOVIE, title="Heat", year=1995, shelf="watched")]
+
+    def post(self, data):
+        with patch("imports.views.tasks.queue_scan"):
+            return self.client.post(reverse("import_start"), {"source": "letterboxd", **data})
+
+    def test_each_kind_reaches_the_reader_under_its_own_name(self):
+        self.post(
+            {
+                "export_ratings": [a_file("a.csv"), a_file("b.csv")],
+                "export_lists": [a_file("l1.csv"), a_file("l2.csv")],
+            }
+        )
+
+        job = ImportJob.objects.get(user=self.user)
+        self.assertEqual(self.handed[0], {"ratings": ["a.csv"], "lists": ["l1.csv", "l2.csv"]})
+        self.assertEqual(job.filename, "a.csv, l1.csv, l2.csv")
+
+    def test_a_kind_left_empty_is_handed_over_empty(self):
+        self.post({"export_lists": [a_file("l1.csv")]})
+
+        self.assertEqual(self.handed[0], {"ratings": [], "lists": ["l1.csv"]})
+
+    def test_no_file_at_all_is_refused_and_files_nothing(self):
+        response = self.post({})
+
+        self.assertRedirects(response, LETTERBOXD)
+        self.assertEqual(self.handed, [])
+        self.assertFalse(ImportJob.objects.exists())
+
+    def test_every_file_counts_towards_the_limit(self):
+        with patch("imports.forms.MAX_UPLOAD_BYTES", 3):
+            self.post(
+                {
+                    "export_ratings": [a_file("a.csv", b"xx")],
+                    "export_lists": [a_file("l.csv", b"xx")],
+                }
+            )
+
+        self.assertFalse(ImportJob.objects.exists())
+
+    def test_the_page_draws_one_field_per_kind(self):
+        page = self.client.get(LETTERBOXD)
+
+        self.assertContains(page, 'name="export_ratings"')
+        self.assertContains(page, 'name="export_lists"')
+        self.assertContains(page, "multiple", count=1)
+        self.assertNotContains(page, 'name="export"')
 
 
 class LeftOutTests(TestCase):

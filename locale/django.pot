@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 21:48+0100\n"
+"POT-Creation-Date: 2026-11-20 22:05+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2026,8 +2026,16 @@ msgid "Open %(name)s"
 msgstr ""
 
 #: imports/templates/imports/components/roads/file.html
+msgid "Choose the files"
+msgstr ""
+
+#: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Choose the file"
+msgstr ""
+
+#: imports/templates/imports/components/roads/file.html
+msgid "Read the files"
 msgstr ""
 
 #: imports/templates/imports/components/roads/file.html

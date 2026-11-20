@@ -67,13 +67,12 @@ def start(request):
         )
         return redirect("bring_from", key=found.service_key)
 
-    upload = form.cleaned_data["export"]
     try:
         job = services.start(
             request.user,
             form.cleaned_data["source"],
-            upload,
-            filename=upload.name or "",
+            form.cleaned_data["upload"],
+            filename=form.cleaned_data["filename"],
         )
     except services.UnreadableExport as error:
         messages.error(request, str(error))
