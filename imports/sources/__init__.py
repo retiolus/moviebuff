@@ -82,6 +82,13 @@ class Entry:
     # Grades given to single episodes of the season, out of five.
     episode_ratings: tuple[tuple[int, float], ...] = ()
     spoiler: bool = False
+    # One episode a source names by its own number alone — IMDb does — without
+    # the season it is in or its place there. Said outright, never inferred from
+    # a missing season, which a source counting an anime by cour also leaves out.
+    # The matcher places it, all of its place in the offset: such an entry numbers
+    # its one episode 0, so that an offset, which cannot be negative, reaches
+    # every episode, a season's episode 0 included.
+    lone_episode: bool = False
     # The member's own lists the title is on: the list's reference among the
     # source's :class:`ListDraft`, the title's place on it, and its note there.
     lists: tuple[tuple[str, int, str], ...] = ()
@@ -265,18 +272,6 @@ def sources_of(service: str) -> list[Source]:
     return [found for found in sources() if found.service_key == service]
 
 
-def a_lone_episode(entry) -> bool:
-    """Whether an entry, or the row it was filed as, is one episode nobody placed.
-
-    A source that names a single episode by its own number alone — IMDb does —
-    cannot say which season it is in, nor where; the matcher places it, and its
-    place lands wholly in the offset. Such an entry numbers its one episode 0,
-    so that an offset, which cannot be negative, reaches every episode, a
-    season's episode 0 included.
-    """
-    return not entry.is_movie and entry.season_number is None and len(entry.episode_numbers) == 1
-
-
 def parse_date(value: str) -> datetime.date | None:
     """Read a plain ``YYYY-MM-DD`` day, returning ``None`` for anything else.
 
@@ -291,7 +286,6 @@ def parse_date(value: str) -> datetime.date | None:
 
 
 __all__ = [
-    "a_lone_episode",
     "DROPPED",
     "MOVIE",
     "SOURCE_CHOICES",

@@ -160,6 +160,8 @@ class ImportItem(models.Model):
     episode_days = models.JSONField(default=dict, blank=True)
     episode_ratings = models.JSONField(default=dict, blank=True)
     spoiler = models.BooleanField(default=False)
+    # One episode the source could not place. See :attr:`imports.sources.Entry.lone_episode`.
+    lone_episode = models.BooleanField(default=False)
     # The member's own lists this title is on, as ``[list reference, place, note]``.
     lists = models.JSONField(default=list, blank=True)
 

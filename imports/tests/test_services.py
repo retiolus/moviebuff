@@ -525,6 +525,7 @@ class SeriesWriteTests(TestCase):
             episodes_watched=1,
             episode_numbers=[0],
             episode_ratings={"0": 4.0},
+            lone_episode=True,
         )
 
         services.apply(self.job)
@@ -533,6 +534,7 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(item.state, ImportItem.UNCHANGED)
         self.assertNotIn("Already on your account", item.outcome)
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+
     def test_a_series_already_watched_through_is_not_lowered_to_watching(self):
         self.item(source_ref="all", episodes_watched=24, episodes_total=24)
         services.apply(self.job)

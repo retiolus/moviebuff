@@ -129,6 +129,7 @@ def _items(job, entries):
             episode_days={str(number): _iso(day) for number, day in entry.episode_days},
             episode_ratings={str(number): rating for number, rating in entry.episode_ratings},
             spoiler=entry.spoiler,
+            lone_episode=entry.lone_episode,
             lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
         )
@@ -265,6 +266,7 @@ def _entry_of(item):
         episodes_total=item.episodes_total,
         season_number=item.season_number,
         episode_numbers=tuple(item.episode_numbers or ()),
+        lone_episode=item.lone_episode,
     )
 
 

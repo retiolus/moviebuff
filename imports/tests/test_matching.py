@@ -440,7 +440,9 @@ class TmdbFindTests(TestCase):
 
 
 def episode_entry(title, imdb):
-    return series_entry(title, ids={"imdb": imdb}, episodes_watched=1, episode_numbers=(1,))
+    return series_entry(
+        title, ids={"imdb": imdb}, episodes_watched=1, episode_numbers=(1,), lone_episode=True
+    )
 
 
 class LoneEpisodeTests(TestCase):
@@ -498,6 +500,21 @@ class LoneEpisodeTests(TestCase):
 
         self.assertEqual((match.season, match.episode_offset), (season, 13))
         self.assertFalse(match.certain)
+
+    def test_a_series_row_with_one_episode_and_no_season_is_not_a_lone_episode(self):
+        # An anime counted by cour, as MyAnimeList or Simkl read one: no season,
+        # its episodes numbered from one.
+        connector = a_connector(
+            search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020-10-03"}]
+        )
+
+        match = Matcher(connector=connector).match(
+            series_entry("Jujutsu Kaisen", ids={"imdb": "tt12343534"}, episodes_watched=1,
+                         episode_numbers=(1,))
+        )  # fmt: skip
+
+        self.assertEqual(match.show.tmdb_id, 95479)
+        connector.find_episode.assert_not_called()
 
     def test_tmdb_being_out_still_offers_a_peers_pairing(self):
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")

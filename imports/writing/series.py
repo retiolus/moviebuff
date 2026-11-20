@@ -10,7 +10,7 @@ from collections import defaultdict
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST, a_lone_episode
+from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST
 from imports.writing.shared import Unwritten, day_of, joined, viewing_date
 from moviebuff.viewing_dates import Precision
 from tv.models import (
@@ -38,7 +38,7 @@ TV_REVIEW_LIMIT = 2000
 
 def write_series(user, item, subject):
     """Write one series, season or episode row, returning what it did or ``""``."""
-    if isinstance(subject, TvShow) and a_lone_episode(item):
+    if isinstance(subject, TvShow) and item.lone_episode:
         # Put right by hand onto a whole series: which of its episodes this is was
         # the one thing the row needed, and choosing the series cannot say.
         return Unwritten(

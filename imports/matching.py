@@ -53,7 +53,6 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.anime_lists_connector import AnimeListsConnector, mappings_in
 from connectors.tmdb_connector import TMDbConnector
-from imports.sources import a_lone_episode
 from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_TMDB
 from movies.selectors import resolve_movie
 from movies.services import catalogue_movie
@@ -164,7 +163,7 @@ class Matcher:
 
     def match(self, entry) -> Match:
         """Return where ``entry`` lands in this catalogue."""
-        if a_lone_episode(entry):
+        if entry.lone_episode:
             return self._the_episode(entry)
         found = self._by_known_id(entry)
         if found is None:
