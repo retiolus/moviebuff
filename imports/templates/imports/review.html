@@ -24,6 +24,9 @@
 {% if job.partial %}
 <div class="alert alert-warning" role="status">{% blocktranslate with source=job.get_source_display %}{{ source }} did not finish this export: part of your history may be missing.{% endblocktranslate %}</div>
 {% endif %}
+{% for line in left_out %}
+<p class="small text-body-secondary">{{ line }}</p>
+{% endfor %}
 
 {% if job.state == 'scanning' %}
 {% comment %}Still looking things up. The page refreshes itself rather than

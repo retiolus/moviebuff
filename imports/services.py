@@ -82,6 +82,7 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
             total=len(entries),
             lists=[asdict(draft) for draft in extras.lists],
             partial=extras.partial,
+            left_out=extras.left_out,
         )
         ImportItem.objects.bulk_create(_items(job, entries))
     return job

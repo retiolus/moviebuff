@@ -117,6 +117,9 @@ class Extras:
 
     lists: list[ListDraft] = field(default_factory=list)
     partial: bool = False
+    # What the file held that has nowhere to go here, counted by kind, so the
+    # member is told rather than left to look for it.
+    left_out: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -143,6 +146,10 @@ class Source:
     # What draws this way in on the service's page. A file by default; a source
     # reached by signing in somewhere draws its own.
     road_template: str = "imports/components/roads/file.html"
+    # How the review page words what the file held and this server has nowhere to
+    # put: for each kind the source counts in :attr:`Extras.left_out`, a function of
+    # the count returning the line.
+    left_out_words: dict = field(default_factory=dict)
 
     @property
     def service_key(self) -> str:
@@ -151,6 +158,14 @@ class Source:
     def entries(self, fileobj) -> list[Entry] | None:
         """Return what the file holds, or ``None`` if it is not this source's."""
         return self.read(fileobj)
+
+    def left_out_lines(self, left_out: dict) -> list[str]:
+        """Return the review page's lines for what an import of this source left out."""
+        return [
+            str(self.left_out_words[kind](count))
+            for kind, count in (left_out or {}).items()
+            if kind in self.left_out_words and count
+        ]
 
     def extras(self, fileobj) -> Extras:
         """Return the lists the file holds and whether it is whole, if the source says."""

@@ -36,6 +36,12 @@ def _trail(job) -> dict:
     return {"service_key": found.service_key, "service_name": found.label}
 
 
+def _left_out(job) -> list[str]:
+    """What the job's file held that had nowhere to go, in its source's words."""
+    found = sources.source(job.source)
+    return found.left_out_lines(job.left_out) if found is not None else []
+
+
 def _job_of(request, job_id) -> ImportJob:
     """Return the member's own job, or 404. An id is not an access control."""
     return get_object_or_404(ImportJob, pk=job_id, user=request.user)
@@ -89,6 +95,7 @@ def review(request, job_id):
             **_trail(job),
             "counts": services.counts(job),
             "progress": services.progress(job),
+            "left_out": _left_out(job),
             **selectors.review(job),
         },
     )

@@ -62,6 +62,9 @@ class ImportJob(models.Model):
     # The source said it could not write everything out, so part of the member's
     # history may be missing from the file.
     partial = models.BooleanField(default=False)
+    # What the file held that has nowhere to go here, counted by kind, which the
+    # source words for the review page: ``{"emotions": 340}``.
+    left_out = models.JSONField(default=dict, blank=True)
     # Why it stopped, in the member's language, ready to be shown.
     last_error = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)

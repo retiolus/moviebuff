@@ -15,6 +15,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from imports.models import ImportItem, ImportJob
+from imports.sources import MOVIE, Entry, Extras, Source
 from movies.models import Movie
 from tv.models import TvShow
 
@@ -87,6 +88,42 @@ class UploadTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("login"), response.url)
+
+
+class LeftOutTests(TestCase):
+    """What a file held that has nowhere to go here, counted and said in its source's words."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="secret")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        counting = Source(
+            key="letterboxd",
+            label="Letterboxd",
+            hint="",
+            accepts=".zip",
+            read=lambda _file: [Entry(source_ref="heat", kind=MOVIE, title="Heat")],
+            read_extras=lambda _file: Extras(left_out={"emotions": 3, "moods": 2}),
+            left_out_words={"emotions": lambda count: f"{count} emotions left out."},
+        )
+        builders = patch.dict("imports.sources._BUILDERS", {"letterboxd": lambda: counting})
+        builders.start()
+        self.addCleanup(builders.stop)
+
+    def test_the_count_is_kept_and_only_what_the_source_words_is_said(self):
+        with patch("imports.views.tasks.queue_scan"):
+            self.client.post(
+                reverse("import_start"), {"source": "letterboxd", "export": an_export()}
+            )
+        job = ImportJob.objects.get(user=self.user)
+
+        page = self.client.get(reverse("import_review", args=[job.pk]))
+
+        self.assertEqual(job.left_out, {"emotions": 3, "moods": 2})
+        self.assertContains(page, "3 emotions left out.")
+        self.assertNotContains(page, "moods")
 
 
 class OwnershipTests(TestCase):
