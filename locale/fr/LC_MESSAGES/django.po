@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 17:51+0100\n"
+"POT-Creation-Date: 2026-11-21 18:34+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -12595,54 +12595,11 @@ msgstr ""
 "href=\"%(privacy_url)s\">Confidentialité</a>."
 
 #: users/templates/users/settings.html
-msgid "What leaves this server"
-msgstr "Ce qui sort de ce serveur"
-
-#: users/templates/users/settings.html
-#, python-format
 msgid ""
-"None of these hides anything here: who may read what you watch, rate, review "
-"or add to your watchlist is set on each one, and by default in <a "
-"href=\"%(privacy_url)s\">Privacy</a>. They decide only what is sent to other "
-"servers."
+"What leaves this server cannot be taken back from the servers that received "
+"it."
 msgstr ""
-"Aucun de ces réglages ne cache quoi que ce soit ici : qui peut lire ce que "
-"vous regardez, notez, critiquez ou ajoutez à votre liste à voir se règle à "
-"chaque fois, et par défaut dans <a href=\"%(privacy_url)s\">Confidentialité</"
-"a>. Ils décident seulement de ce qui est envoyé aux autres serveurs."
-
-#: users/templates/users/settings.html
-msgid "Kept for when you switch posting back on."
-msgstr "Conservé pour le jour où vous réactiverez la publication."
-
-#: users/templates/users/settings.html
-msgid "What I add to my watchlist"
-msgstr "Ce que j’ajoute à ma liste à voir"
-
-#: users/templates/users/settings.html
-msgid "What I log as watched"
-msgstr "Ce que j’enregistre comme vu"
-
-#: users/templates/users/settings.html
-msgid "My ratings and reviews"
-msgstr "Mes notes et mes critiques"
-
-#: users/templates/users/settings.html
-msgid ""
-"Your lists go by their own visibility: a public, unlisted or followers-only "
-"list is sent to your followers' servers; a private one stays here."
-msgstr ""
-"Vos listes suivent leur propre visibilité : une liste publique, non "
-"répertoriée ou réservée aux abonnés est envoyée aux serveurs de vos "
-"abonnés ; une liste privée reste ici."
-
-#: users/templates/users/settings.html
-msgid ""
-"What you switch on above leaves this server, and cannot be taken back from "
-"the servers that received it."
-msgstr ""
-"Ce que vous activez ci-dessus quitte ce serveur, et ne peut pas être repris "
-"aux serveurs qui l’ont reçu."
+"Ce qui quitte ce serveur ne peut pas être repris aux serveurs qui l’ont reçu."
 
 #: users/templates/users/settings.html
 msgid "Nothing you do here leaves this server while the switch above is off."

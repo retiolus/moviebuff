@@ -129,43 +129,10 @@
     <p class="form-text mb-0">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy#id_default_visibility" trimmed %}This decides who may follow you, not who may read what you post: that is chosen for each thing you watch, rate, review or add to your watchlist, and by default in <a href="{{ privacy_url }}">Privacy</a>.{% endblocktranslate %}</p>
   </div>
 
-  {% comment %}Left switchable while broadcasting is off: a disabled box is not
-  submitted, and these are read back from what the form sends, so greying them
-  out would be the same as clearing them.{% endcomment %}
-  <fieldset class="border-top pt-3 mt-4">
-    {% comment %}One pair of switches for films and series alike — tv/signals.py
-    reads the same two — so the labels say what they cover rather than naming
-    one half of it.{% endcomment %}
-    <legend class="h6">{% translate "What leaves this server" %}</legend>
-    {% comment %}Said outright because the switches read like privacy and are
-    not: who may read an entry is its visibility, chosen on the entry and by
-    default in Privacy. Somebody who cleared these boxes to be unseen would be
-    left believing something the site never did.{% endcomment %}
-    <p class="text-body-secondary small">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy" trimmed %}None of these hides anything here: who may read what you watch, rate, review or add to your watchlist is set on each one, and by default in <a href="{{ privacy_url }}">Privacy</a>. They decide only what is sent to other servers.{% endblocktranslate %}</p>
-    {% if not profile.fedi_enabled %}
-    <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
-    {% endif %}
-    <div class="form-check form-switch mb-3">
-      <input class="form-check-input" type="checkbox" id="id_fedi_watchlist" name="fedi_watchlist" {% if profile.fedi_watchlist %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_watchlist">{% translate "What I add to my watchlist" %}</label>
-    </div>
-    <div class="form-check form-switch mb-3">
-      <input class="form-check-input" type="checkbox" id="id_fedi_watched" name="fedi_watched" {% if profile.fedi_watched %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_watched">{% translate "What I log as watched" %}</label>
-    </div>
-    <div class="form-check form-switch mb-3">
-      <input class="form-check-input" type="checkbox" id="id_fedi_rating_review" name="fedi_rating_review" {% if profile.fedi_rating_review %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_rating_review">{% translate "My ratings and reviews" %}</label>
-    </div>
-    {% if profile.fedi_enabled %}
-    <p class="text-body-secondary small mb-0">{% translate "Your lists go by their own visibility: a public, unlisted or followers-only list is sent to your followers' servers; a private one stays here." %}</p>
-    {% endif %}
-  </fieldset>
 
-  {# The warning said what was being sent out even while nothing was. #}
   {% if profile.fedi_enabled %}
   <p class="text-body-secondary small mt-3">
-    {% translate "What you switch on above leaves this server, and cannot be taken back from the servers that received it." %}
+    {% translate "What leaves this server cannot be taken back from the servers that received it." %}
   </p>
   {% else %}
   <p class="text-body-secondary small mt-3">

@@ -678,9 +678,6 @@ FEDERATION_SWITCHES = (
     "fedi_enabled",
     "fedi_discoverable",
     "approves_followers",
-    "fedi_watchlist",
-    "fedi_watched",
-    "fedi_rating_review",
 )
 
 

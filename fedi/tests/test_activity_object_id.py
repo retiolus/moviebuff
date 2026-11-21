@@ -50,7 +50,6 @@ class TheColumnFollowsThePayloadTests(TestCase):
         cls.actor = cls.user.fediactor
         profile = cls.user.userprofile
         profile.fedi_enabled = True
-        profile.fedi_rating_review = True
         profile.save()
         cls.movie = Movie.objects.create(title="The Movie", overview="", tmdb_poster_path="")
 

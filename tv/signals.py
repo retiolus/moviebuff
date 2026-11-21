@@ -52,7 +52,7 @@ def restate_watch_session(session) -> bool:
         verb=session_verb(level, spans, len(episodes), said == WIRE_COMPLETE),
         watched_date=session.last_tick_at,
         watched_precision=Precision.DAY,
-        delivered=may_deliver(session.user, "fedi_rating_review"),
+        delivered=may_deliver(session.user),
         watched=spans,
     )
     return True

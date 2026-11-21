@@ -124,16 +124,6 @@ def item_url(row) -> str:
     return absolute_url(subject.get_absolute_url()) if subject is not None else ""
 
 
-def may_deliver_standing(user, *, is_watchlist=False) -> bool:
-    """Whether a change of standing may leave this server.
-
-    The two axes are gated by the two settings a member already has: what they
-    mean to watch by ``fedi_watchlist``, what they have watched or given up on by
-    ``fedi_watched``.
-    """
-    return may_deliver(user, "fedi_watchlist" if is_watchlist else "fedi_watched")
-
-
 # --- Watchlist: the intention -----------------------------------------------
 
 
@@ -149,7 +139,7 @@ def publish_watchlist_line(entry: TvWatchlist, *, sent: bool) -> None:
         wire_state=SHELF_STATE_TO_WIRE["watchlist"],
         verb=STATE_VERBS["watchlist"],
         watched_date=None,
-        delivered=may_deliver_standing(entry.user, is_watchlist=True),
+        delivered=may_deliver(entry.user),
         sent=sent,
     )
 
@@ -203,7 +193,7 @@ def standing_moved(entry: TvProgress, *, was: str | None, sent: bool) -> None:
         wire_state=SHELF_STATE_TO_WIRE.get(entry.state, ""),
         verb=STATE_VERBS[entry.state],
         watched_date=None,
-        delivered=may_deliver_standing(entry.user),
+        delivered=may_deliver(entry.user),
         sent=sent,
     )
 

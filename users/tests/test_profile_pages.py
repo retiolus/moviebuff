@@ -37,9 +37,6 @@ class DefaultFediSettingsTests(TestCase):
         profile = user.userprofile
         self.assertTrue(profile.fedi_enabled)
         self.assertTrue(profile.fedi_discoverable)
-        self.assertTrue(profile.fedi_watchlist)
-        self.assertTrue(profile.fedi_watched)
-        self.assertTrue(profile.fedi_rating_review)
 
 
 @override_settings(
@@ -61,9 +58,6 @@ class ProfileToggleTests(TestCase):
             {
                 "fedi_enabled": "on",
                 "fedi_discoverable": "on",
-                "fedi_watchlist": "on",
-                "fedi_watched": "on",
-                "fedi_rating_review": "on",
             },
         )
         self.assertEqual(response.status_code, 302)
@@ -71,9 +65,6 @@ class ProfileToggleTests(TestCase):
         profile.refresh_from_db()
         self.assertTrue(profile.fedi_enabled)
         self.assertTrue(profile.fedi_discoverable)
-        self.assertTrue(profile.fedi_watchlist)
-        self.assertTrue(profile.fedi_watched)
-        self.assertTrue(profile.fedi_rating_review)
 
     def test_toggle_counting_specials_in_progress(self):
         self.client.force_login(self.user)
@@ -728,7 +719,7 @@ class SearchingForPeopleTests(TestCase):
 
 
 class TheFederationPanelSaysWhatItDecidesTests(TestCase):
-    """The three switches read like privacy and are not."""
+    """What the panel says leaves this server, with posting on and off."""
 
     @classmethod
     def setUpTestData(cls):
@@ -737,26 +728,21 @@ class TheFederationPanelSaysWhatItDecidesTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_the_panel_says_the_switches_hide_nothing_here(self):
+    def test_the_panel_offers_no_switch_per_kind_of_entry(self):
         body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
 
-        self.assertIn("What leaves this server", body)
-        self.assertIn("None of these hides anything here", body)
+        for gone in ("fedi_watchlist", "fedi_watched", "fedi_rating_review"):
+            self.assertNotIn(gone, body)
+        self.assertIn("cannot be taken back from the servers that received it", body)
 
-    def test_lists_are_said_to_leave_only_while_posting_is_on(self):
-        sent = "list is sent to your followers"
+    def test_the_panel_says_nothing_leaves_while_posting_is_off(self):
         profile = self.user.userprofile
         profile.fedi_enabled = False
         profile.save()
 
         body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
-        self.assertNotIn(sent, body)
         self.assertIn("Nothing you do here leaves this server", body)
-
-        profile.fedi_enabled = True
-        profile.save()
-        body = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()
-        self.assertIn(sent, body)
+        self.assertNotIn("cannot be taken back", body)
 
     def test_who_may_follow_and_who_may_read_each_point_at_the_other(self):
         federation = self.client.get(reverse("settings"), {"tab": "federation"}).content.decode()

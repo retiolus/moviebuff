@@ -46,12 +46,10 @@ def poster_attachment(url: str, name: str = "") -> list[dict]:
     return [attachment]
 
 
-def may_deliver(user: AbstractBaseUser, switch: str = "") -> bool:
-    """Whether what ``user`` publishes may leave this server, under the sharing ``switch``."""
+def may_deliver(user: AbstractBaseUser) -> bool:
+    """Whether what ``user`` publishes may leave this server."""
     profile = getattr(user, "userprofile", None)
-    if not (settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled):
-        return False
-    return not switch or bool(getattr(profile, switch))
+    return bool(settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled)
 
 
 def _note_id(row: models.Model) -> str:

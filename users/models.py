@@ -323,9 +323,6 @@ class UserProfile(models.Model):
     # ticked in one tap, an import, what a media server reports. See
     # :class:`fedi.audience.Visibility`.
     default_visibility = visibility_field()
-    fedi_watchlist = models.BooleanField(default=True)
-    fedi_watched = models.BooleanField(default=True)
-    fedi_rating_review = models.BooleanField(default=True)
     # Specials (a show's season 0) sit outside the run a member is really tracking,
     # so by default they are left out of a show's progress: everything but the
     # specials watched reads as complete. A completionist turns them back in.

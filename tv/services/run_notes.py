@@ -11,7 +11,7 @@ from moviebuff.visibility import sayable_in
 
 from ..models import TvProgress
 from ..selectors import session_episodes
-from .notes import may_deliver_standing, publish_tv_note
+from .notes import publish_tv_note
 from .wording import is_watched, session_verb, watching_said_before
 
 
@@ -44,7 +44,7 @@ def publish_run(session, *, sent: bool | None = None) -> None:
     # same thing about the season and different things about the evening.
     spans = episode_spans(episodes)
     complete = level == "episode" or is_watched(session.user, subject, session.visibility)
-    published = may_deliver(session.user, "fedi_rating_review")
+    published = may_deliver(session.user)
     if sent is None:
         sent = is_news(session.last_tick_at, Precision.DAY)
     note = publish_tv_note(
@@ -75,7 +75,7 @@ def unsay_watching_said_just_now(entry, note, *, published) -> None:
     """
     if note is None or note.backfilled:
         return
-    if not (published or not may_deliver_standing(entry.user)):
+    if not (published or not may_deliver(entry.user)):
         return
     container, level = filed_under(entry.subject, entry.level)
     said = watching_said_before(note, entry.user, container, level)

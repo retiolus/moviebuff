@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 17:51+0100\n"
+"POT-Creation-Date: 2026-11-21 18:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -11764,44 +11764,9 @@ msgid ""
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "What leaves this server"
-msgstr ""
-
-#: users/templates/users/settings.html
-#, python-format
 msgid ""
-"None of these hides anything here: who may read what you watch, rate, review "
-"or add to your watchlist is set on each one, and by default in <a "
-"href=\"%(privacy_url)s\">Privacy</a>. They decide only what is sent to other "
-"servers."
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Kept for when you switch posting back on."
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "What I add to my watchlist"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "What I log as watched"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "My ratings and reviews"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid ""
-"Your lists go by their own visibility: a public, unlisted or followers-only "
-"list is sent to your followers' servers; a private one stays here."
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid ""
-"What you switch on above leaves this server, and cannot be taken back from "
-"the servers that received it."
+"What leaves this server cannot be taken back from the servers that received "
+"it."
 msgstr ""
 
 #: users/templates/users/settings.html

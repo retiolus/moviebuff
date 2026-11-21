@@ -56,7 +56,7 @@ def publish_viewing(
         watched,
         viewing_body(watched, rewatch=is_a_rewatch(watched)),
         pieces=ACTION_TO_WIRE[WATCHED],
-        delivered=not quiet and may_deliver(watched.user, "fedi_rating_review"),
+        delivered=not quiet and may_deliver(watched.user),
         sent=sent,
         news=news,
     )
@@ -110,7 +110,7 @@ def publish_watchlist_line(entry: Watchlist, *, sent: bool) -> None:
         watchlist_body(movie),
         visibility=entry.visibility,
         pieces=ACTION_TO_WIRE[WATCHLIST],
-        delivered=may_deliver(user, "fedi_watchlist"),
+        delivered=may_deliver(user),
         sent=sent,
     )
     if activity is not None:

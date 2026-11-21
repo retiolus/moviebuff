@@ -287,21 +287,6 @@ class MovieActivityTests(TestCase):
 
         self.assertEqual(FediDelivery.objects.count(), 0)
 
-    def test_rating_review_disabled_local_only(self):
-        profile = self.user.userprofile
-        profile.fedi_rating_review = False
-        profile.save()
-        watched = logged(
-            user=self.user,
-            movie=self.movie,
-            watched_date=timezone.now(),
-        )
-        corrected(watched, rating=4.0)
-        self.assertEqual(FediActivity.objects.count(), 1)
-        from fedi.models import FediDelivery
-
-        self.assertEqual(FediDelivery.objects.count(), 0)
-
     def test_activity_has_published_and_updated(self):
         shelve_movie(self.user, self.movie)
         act = FediActivity.objects.order_by("-id").first()
@@ -329,13 +314,7 @@ class MovieActivityTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class DeleteIsNotAPublicationTests(TestCase):
-    """Which switch decides that a note already published may be withdrawn.
-
-    Not the one it went out under. Those three say what a member wants published;
-    a Delete withdraws a publication, and reading it against them stranded the
-    post — a member who kept ``fedi_watchlist`` on and turned ``fedi_rating_review``
-    off announced every film they shelved and could never unannounce one.
-    """
+    """A withdrawal is read against ``fedi_enabled`` alone."""
 
     @classmethod
     def setUpTestData(cls):
@@ -349,52 +328,6 @@ class DeleteIsNotAPublicationTests(TestCase):
         entry.refresh_from_db()
         self.assertTrue(entry.ap_object_id, "the add is expected to have written a note")
         return entry
-
-    @patch("fedi.services.entry_notes.enqueue_fanout")
-    def test_a_shelved_film_can_be_unshelved_whatever_the_review_switch_says(self, fanout):
-        profile = self.user.userprofile
-        profile.fedi_watchlist = True
-        profile.fedi_rating_review = False
-        profile.save()
-        self.shelve()
-        self.assertEqual(fanout.call_count, 1, "the add went out to the peers")
-        fanout.reset_mock()
-        # The withdrawal is fanned out on commit, which a TestCase never reaches
-        # on its own — so the callbacks are run here rather than counted at zero
-        # and mistaken for a note that was never withdrawn.
-        with (
-            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            unshelve_movie(self.user, self.movie, forget=True)
-        self.assertEqual(withdrawn.call_count, 1, "so the withdrawal has to go out too")
-        self.assertEqual(FediActivity.objects.get().type, "Delete")
-
-    @patch("fedi.services.entry_notes.enqueue_fanout")
-    def test_a_viewing_survives_the_switch_being_turned_off_after_it_went_out(self, fanout):
-        """The same failure reached the other shelf by a slower road.
-
-        A viewing is published under ``fedi_rating_review``, so the two agreed for
-        as long as nobody touched the switch. Turning it off afterwards is the
-        ordinary thing a member does when they want to stop broadcasting — and it
-        used to take with it their only way of withdrawing what they had already
-        broadcast.
-        """
-        entry = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
-        entry.refresh_from_db()
-        self.assertTrue(entry.ap_object_id, "the viewing is expected to have gone out")
-
-        profile = self.user.userprofile
-        profile.fedi_rating_review = False
-        profile.save()
-
-        with (
-            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            destroyed(entry)
-        self.assertEqual(withdrawn.call_count, 1)
-        self.assertEqual(FediActivity.objects.get().type, "Delete")
 
     @patch("fedi.services.notes.enqueue_fanout")
     def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):

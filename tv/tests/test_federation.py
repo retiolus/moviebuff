@@ -767,26 +767,13 @@ class TvFanoutGateTests(TestCase):
         cls.user = get_user_model().objects.create_user("bob", password="pwd")
         cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
 
-    def test_fanout_runs_when_the_switch_is_on(self):
+    def test_a_viewing_is_fanned_out(self):
         with (
             patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
             set_watched(self.user, self.show)
         fanout.assert_called_once()
-
-    def test_fanout_is_held_when_the_member_has_turned_the_switch_off(self):
-        profile = self.user.userprofile
-        profile.fedi_rating_review = False
-        profile.save(update_fields=["fedi_rating_review"])
-        with (
-            patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            set_watched(self.user, self.show)
-        fanout.assert_not_called()
-        # The activity is still recorded locally, for the member's own feed.
-        self.assertTrue(FediActivity.objects.filter(actor=self.user.fediactor).exists())
 
 
 @override_settings(

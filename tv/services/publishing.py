@@ -96,7 +96,7 @@ def watch_written(
         else:
             recompute_progress(watch.user, watch.episode)
     moved = was is not None and was[4] != watch.visibility
-    published = not quiet and may_deliver(watch.user, "fedi_rating_review")
+    published = not quiet and may_deliver(watch.user)
     post = ""
     if said_afterwards(watch, moved=moved, finished_before=finished_before) or (
         watch.session_id and (watch.rating is not None or watch.review)

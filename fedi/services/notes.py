@@ -182,10 +182,7 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
 
     Addressed as the note was, and sent to whoever it was sent to and whoever
     reacted to it (:func:`tell_who_reacted`): a withdrawal reaching wider than
-    the post would tell the others it had existed. Read
-    against ``fedi_enabled`` alone, and not against the switch the note went out
-    under — those say what a member wants published, and a withdrawal is not a
-    publication: gated on them, a note would stand on every server holding it.
+    the post would tell the others it had existed.
     """
     if not note_id or not act:
         return

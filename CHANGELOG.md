@@ -36,6 +36,7 @@
 - An import never sends anything to your followers, even when it completes a post.
 - A Jellyfin title you sort goes out to your usual audience, no longer unlisted.
 - Taking back an entry that never had a post deletes it.
+- Settings › Federation no longer has switches per kind of entry: each entry's visibility decides.
 
 ### Fixed
 
