@@ -186,6 +186,67 @@ class ViewingDateFormTests(SimpleTestCase):
         self.assertIsNone(form.cleaned_data["watched_date"])
         self.assertEqual(form.cleaned_data["watched_precision"], Precision.UNKNOWN)
 
+    def test_a_date_still_to_come_is_an_error_beside_the_box(self):
+        tomorrow = timezone.localdate() + datetime.timedelta(days=1)
+        next_month = (timezone.localdate().replace(day=1) + datetime.timedelta(days=32)).replace(
+            day=1
+        )
+        for typed in (
+            tomorrow.isoformat(),
+            f"{next_month:%m/%Y}",
+            str(timezone.localdate().year + 1),
+        ):
+            with self.subTest(typed=typed), translation.override("en"):
+                form = ViewingDateForm(
+                    data={"watched_date": typed, "date_order": "dmy"}, reader=None
+                )
+
+                self.assertFalse(form.is_valid())
+                self.assertEqual(form.errors["watched_date"], ["That date is in the future."])
+
+    def test_today_this_month_and_this_year_are_not_to_come(self):
+        today = timezone.localdate()
+        for typed in (today.isoformat(), f"{today:%m/%Y}", str(today.year)):
+            with self.subTest(typed=typed):
+                form = ViewingDateForm(
+                    data={"watched_date": typed, "date_order": "dmy"}, reader=None
+                )
+
+                self.assertTrue(form.is_valid(), form.errors)
+
+    def test_today_is_kept_at_the_moment_it_was_logged(self):
+        before = timezone.now()
+        form = ViewingDateForm(data={"watched_date": timezone.localdate().isoformat()}, reader=None)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertGreaterEqual(form.cleaned_data["watched_date"], before)
+        self.assertLessEqual(form.cleaned_data["watched_date"], timezone.now())
+
+    def test_another_day_is_kept_as_the_day_alone(self):
+        day = timezone.localdate() - datetime.timedelta(days=3)
+        form = ViewingDateForm(data={"watched_date": day.isoformat()}, reader=None)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["watched_date"], at(day.isoformat()))
+
+    def test_a_viewing_on_the_books_keeps_its_moment_while_its_day_stays(self):
+        held = at((timezone.localdate() - datetime.timedelta(days=3)).isoformat())
+        held += datetime.timedelta(hours=21, minutes=30)
+        moved_to = timezone.localdate() - datetime.timedelta(days=5)
+
+        def sent(typed):
+            form = ViewingDateForm(
+                data={"watched_date": typed},
+                initial={"watched_date": held, "watched_precision": Precision.DAY},
+                reader=None,
+                logged=True,
+            )
+            self.assertTrue(form.is_valid(), form.errors)
+            return form.cleaned_data["watched_date"]
+
+        self.assertEqual(sent(timezone.localdate(held).isoformat()), held)
+        self.assertEqual(sent(moved_to.isoformat()), at(moved_to.isoformat()))
+
     def test_an_unreadable_date_is_an_error_beside_the_box(self):
         form = ViewingDateForm(data={"watched_date": "a while ago"}, reader=None)
 

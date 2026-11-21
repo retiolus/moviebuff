@@ -19,7 +19,7 @@ server reads it only for a catch-up.
   <div class="input-group" data-date-picker data-date-order="{{ form.date_order }}">
     {{ field }}
     <input type="hidden" name="date_order" value="{{ form.date_order }}">
-    <input type="date" class="date-picker-anchor" tabindex="-1" aria-hidden="true">
+    <input type="date" class="date-picker-anchor" tabindex="-1" aria-hidden="true" max="{{ form.today }}">
     <button type="button" class="input-group-text date-picker-button" aria-label="{% translate 'Pick a day' %}" hidden>
       <i class="bi bi-calendar3" aria-hidden="true"></i>
     </button>

@@ -565,7 +565,11 @@ def tv_mark_watched(request, level, subject_id):
     auto_id = "dialog_%s" if in_dialog else "id_%s"
     if request.method == "POST":
         form = TvMarkWatchedForm(
-            request.POST, reader=request.user, logged=held is not None, auto_id=auto_id
+            request.POST,
+            initial=_mark_initial(request.user, subject, held),
+            reader=request.user,
+            logged=held is not None,
+            auto_id=auto_id,
         )
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
