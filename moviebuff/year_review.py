@@ -137,6 +137,20 @@ def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> li
     ]
 
 
+def titles_seen_in(user, year: int) -> int:
+    """How many films and episodes ``user`` saw in ``year``, in two counting queries."""
+    start, end = bounds(year)
+    dated = {"watched_date__gte": start, "watched_date__lt": end}
+    films = Watched.objects.filter(user=user, **dated).values("movie_id").distinct().count()
+    episodes = (
+        TvWatch.objects.filter(user=user, episode__isnull=False, **dated)
+        .values("episode_id")
+        .distinct()
+        .count()
+    )
+    return films + episodes
+
+
 def read_year(user, year: int, visible: tuple[str, ...] | None = None) -> Year:
     """Read everything a year is drawn from, in a handful of queries."""
     start, end = bounds(year)

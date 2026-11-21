@@ -223,6 +223,7 @@ TEMPLATES = [
                 "moviebuff.context_processors.version",
                 "moderation.context_processors.moderation",
                 "connections.context_processors.to_sort",
+                "recap.context_processors.recap_banner",
                 "moviebuff.context_processors.csp_nonce",
             ],
         },

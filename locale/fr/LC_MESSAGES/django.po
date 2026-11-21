@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-18 22:03+0100\n"
+"POT-Creation-Date: 2026-11-21 14:36+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10639,10 +10639,31 @@ msgstr "Ce récap est déjà en cours de création."
 msgid "Make the recap before posting it."
 msgstr "Créez le récap avant de le publier."
 
+#: recap/templates/recap/components/banner.html
 #: recap/templates/recap/manage.html users/templates/users/components/year.html
 #, python-format
 msgid "Your %(year)s recap"
 msgstr "Votre récap %(year)s"
+
+#: recap/templates/recap/components/banner.html
+#, python-format
+msgid "Your %(year)s in films and series is ready."
+msgstr "Votre année %(year)s en films et en séries est prête."
+
+#: recap/templates/recap/components/banner.html
+msgid ""
+"Your best rated, the faces of your year and a link to share are waiting."
+msgstr ""
+"Vos mieux notés, les visages de votre année et un lien à partager vous "
+"attendent."
+
+#: recap/templates/recap/components/banner.html
+msgid "See my year"
+msgstr "Voir mon année"
+
+#: recap/templates/recap/components/banner.html
+msgid "Close, and do not show it again"
+msgstr "Fermer, et ne plus l’afficher"
 
 #: recap/templates/recap/manage.html
 #, python-format
@@ -11544,10 +11565,10 @@ msgstr "Votre récap %(year)s arrive le 1er janvier."
 #: users/templates/users/components/year.html
 msgid ""
 "Your best rated, the faces of your year, your genres and how you compare "
-"with the others are kept for it."
+"with the others will be there then."
 msgstr ""
 "Vos mieux notés, les visages de votre année, vos genres et la comparaison "
-"avec les autres l’attendent."
+"avec les autres seront disponibles à ce moment-là."
 
 #: users/templates/users/components/year.html
 msgid "Share it"

@@ -15,7 +15,7 @@ from moviebuff.viewing_dates import EARLIEST_YEAR
 from moviebuff.year_facts import gather, snapshot
 from moviebuff.year_review import FEWEST_VIEWINGS
 
-from .models import Recap
+from .models import BannerDismissal, Recap
 from .tasks import draw_card
 
 
@@ -102,3 +102,11 @@ def publish_recap(*, user, year: int, text: str, visibility: str, link: str):
     if not Recap.objects.filter(user=user, year=year).exists():
         raise ValidationError(_("Make the recap before posting it."))
     return write_recap_note(owner=user, text=text, link=link, visibility=visibility)
+
+
+def dismiss_banner(*, user, year: int) -> None:
+    """Remember that ``user`` closed the banner announcing their recap of ``year``."""
+    # Two closings crossing each other, a form sent twice: the second is a no-op.
+    BannerDismissal.objects.bulk_create(
+        [BannerDismissal(user=user, year=year)], ignore_conflicts=True
+    )

@@ -64,3 +64,25 @@ class Recap(models.Model):
             self.Audience.PUBLIC: OPEN_VISIBILITIES,
             self.Audience.FOLLOWERS: FOR_A_FOLLOWER,
         }.get(self.audience)
+
+
+class BannerDismissal(models.Model):
+    """A member who closed the banner telling them their recap of a year is ready.
+
+    Kept on the account, so no device of theirs shows it again.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recap_banners_closed"
+    )
+    year = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-year"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "year"], name="uniq_recap_banner_closed")
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.year}"

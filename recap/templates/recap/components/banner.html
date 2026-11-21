@@ -1,0 +1,23 @@
+{% load i18n %}
+{% comment %}Told at the top of every page through January: last year's recap is
+ready. Takes RECAP_BANNER (recap.context_processors). Closing is a form, so it
+works with scripting off; with htmx it is done in place, and it stays closed.{% endcomment %}
+<section class="recap-banner mb-3" id="recap-banner" aria-label="{% blocktranslate with year=RECAP_BANNER.year %}Your {{ year }} recap{% endblocktranslate %}">
+  <div class="recap-banner-glow" aria-hidden="true"></div>
+  <div class="recap-banner-body">
+    {% if RECAP_BANNER.posters %}
+    <span class="recap-banner-fan" aria-hidden="true">{% for poster in RECAP_BANNER.posters %}<img class="is-{{ forloop.counter }}" src="{{ poster }}" alt="">{% endfor %}</span>
+    {% endif %}
+    <div class="recap-banner-text">
+      <p class="recap-banner-title">{% blocktranslate with year=RECAP_BANNER.year %}Your {{ year }} in films and series is ready.{% endblocktranslate %}</p>
+      <p class="recap-banner-lead">{% translate "Your best rated, the faces of your year and a link to share are waiting." %}</p>
+    </div>
+    <a class="btn btn-light recap-banner-go" href="{% url 'actor' user.username %}?tab=year&amp;year={{ RECAP_BANNER.year }}">{% translate "See my year" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  </div>
+  <form class="recap-banner-close" method="post" action="{% url 'recap_banner_dismiss' RECAP_BANNER.year %}"
+        hx-post="{% url 'recap_banner_dismiss' RECAP_BANNER.year %}" hx-target="#recap-banner" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button type="submit" class="btn-close btn-close-white" aria-label="{% translate 'Close, and do not show it again' %}"></button>
+  </form>
+</section>

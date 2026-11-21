@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-18 22:03+0100\n"
+"POT-Creation-Date: 2026-11-21 14:36+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9926,9 +9926,28 @@ msgstr ""
 msgid "Make the recap before posting it."
 msgstr ""
 
+#: recap/templates/recap/components/banner.html
 #: recap/templates/recap/manage.html users/templates/users/components/year.html
 #, python-format
 msgid "Your %(year)s recap"
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+#, python-format
+msgid "Your %(year)s in films and series is ready."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid ""
+"Your best rated, the faces of your year and a link to share are waiting."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "See my year"
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "Close, and do not show it again"
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -10773,7 +10792,7 @@ msgstr ""
 #: users/templates/users/components/year.html
 msgid ""
 "Your best rated, the faces of your year, your genres and how you compare "
-"with the others are kept for it."
+"with the others will be there then."
 msgstr ""
 
 #: users/templates/users/components/year.html

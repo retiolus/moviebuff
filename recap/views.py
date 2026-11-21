@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -22,6 +23,7 @@ from .services import (
     can_make,
     can_remake,
     closes_on,
+    dismiss_banner,
     known_year,
     make_recap,
     opens_on,
@@ -101,6 +103,22 @@ def publish(request, year):
     else:
         messages.error(request, _("The post could not be written: check its words."))
     return redirect("recap_manage", year=year)
+
+
+@login_required
+@require_POST
+def dismiss(request, year):
+    """Close the banner announcing the recap of ``year``, for good."""
+    _known(year)
+    dismiss_banner(user=request.user, year=year)
+    if request.headers.get("HX-Request") == "true":
+        return HttpResponse("")
+    target = request.POST.get("next") or "/"
+    if not url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        target = "/"
+    return redirect(target)
 
 
 @login_required
