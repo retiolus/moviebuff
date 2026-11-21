@@ -17,6 +17,7 @@ from moviebuff.viewing_dates import written_as
 from moviebuff.viewings import (
     BARE,
     SOURCE_MANUAL,
+    NotOutYet,
     beside_the_grade_holder,
     regrade,
 )
@@ -24,6 +25,7 @@ from moviebuff.visibility import default_for
 from moviebuff.watchlists import shelve, unshelve
 
 from .models import Watched, WatchedRemoval, Watchlist
+from .selectors import has_come_out
 
 
 def watch_today(user, movie, *, source=SOURCE_MANUAL):
@@ -34,6 +36,8 @@ def watch_today(user, movie, *, source=SOURCE_MANUAL):
     """
     if Watched.objects.filter(user=user, movie=movie).exists():
         return None
+    if not has_come_out(movie):
+        raise NotOutYet
     return Watched.objects.create(
         user=user,
         movie=movie,
@@ -62,6 +66,8 @@ def log_viewing(
     first viewing still standing (:func:`moviebuff.viewings.grade_holder`), so a
     grade given on a rewatch is written there, and the rewatch keeps only its day.
     """
+    if entry.pk is None and not has_come_out(entry.movie):
+        raise NotOutYet
     with transaction.atomic():
         others = Watched.objects.filter(user=user, movie=entry.movie)
         if entry.pk is not None:

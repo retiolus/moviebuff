@@ -1,6 +1,7 @@
 """Read queries about movies, viewings and reviews."""
 
 from django.db.models import Avg, Count, F, OuterRef, Subquery
+from django.utils import timezone
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
@@ -110,6 +111,27 @@ def movie_reviews(movie, exclude_user=None, *, viewer):
 def movie_diary(movie, user):
     """Return everything ``user`` logged about ``movie``, most recent first."""
     return Watched.objects.filter(movie=movie, user=user)
+
+
+def has_come_out(movie) -> bool:
+    """Whether anybody can have seen ``movie`` yet: once any date known for it has passed.
+
+    Its main release, a digital or a physical one, or its release in any country:
+    somebody who saw it at a festival abroad or on a streaming service is not
+    turned away because the main date is still ahead. A film the catalogue dates
+    nowhere counts as out, as a series does — refusing on an absence would lock
+    members out of everything TMDB happens to date badly.
+    """
+    today = timezone.localdate()
+    days = [
+        movie.release_date,
+        movie.digital_release_date,
+        movie.physical_release_date,
+    ]
+    known = [day for day in days if day is not None]
+    if any(day <= today for day in known) or movie.releases.filter(day__lte=today).exists():
+        return True
+    return not known and not movie.releases.exists()
 
 
 def logged_entry(movie, user):

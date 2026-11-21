@@ -74,8 +74,12 @@
                 across: in, a viewing of today; out, the one viewing there is.
                 Several viewings come off one at a time, from the history, which
                 is where they can be told apart.{% endcomment %}
+                {% comment %}A film nobody can have seen yet has no state to move
+                to, so the chip is the badge alone.{% endcomment %}
                 {% if diary|length > 1 %}
                   <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</span>
+                {% elif not_out and not diary %}
+                  <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='unwatched' %}</span>
                 {% else %}
                   <details class="menu-disclosure standing-menu">
                     <summary class="standing-chip" title="{% translate 'Change where you stand' %}">
@@ -132,11 +136,18 @@
               {% include 'moviebuff/components/own_rating_row.html' with rating=last_rating %}
 
               <div class="d-grid gap-2">
-                <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
-                   data-bs-toggle="modal" data-bs-target="#movie-log-dialog">
-                  <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
-                  {% if diary %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
-                </a>
+                {% if not_out and not diary %}
+                  <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-0" role="status">
+                    <i class="bi bi-clock flex-shrink-0" aria-hidden="true"></i>
+                    <span>{% translate "This is not out yet, so there is nothing to mark watched." %}</span>
+                  </div>
+                {% else %}
+                  <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
+                     data-bs-toggle="modal" data-bs-target="#movie-log-dialog">
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+                    {% if diary %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
+                  </a>
+                {% endif %}
               </div>
               {% lists_card movie 'movie' %}
 
@@ -201,7 +212,7 @@
 
   </div>
 </div>
-{% if user.is_authenticated %}
+{% if user.is_authenticated and not not_out or diary %}
   <div class="modal fade" id="movie-log-dialog" tabindex="-1" aria-labelledby="movie-log-dialog-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content movie-page">

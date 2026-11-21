@@ -22,7 +22,7 @@ from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewings import grade_holder
+from moviebuff.viewings import NotOutYet, grade_holder
 
 from .entries import (
     log_viewing,
@@ -36,6 +36,7 @@ from .models import PROVIDER_TMDB, Movie, Watched, Watchlist
 from .selectors import (
     federated_rating,
     federated_reviews,
+    has_come_out,
     logged_entry,
     member_rating,
     movie_diary,
@@ -132,6 +133,7 @@ def movie_details(request, movie_id):
             "in_watchlist": in_watchlist,
             "watchlist_asks": watchlist_asks,
             "diary": diary,
+            "not_out": request.user.is_authenticated and not has_come_out(movie),
             "history": history,
             "last_watched": diary[0] if diary else None,
             # The card offers to take a lone viewing back; several come off one
@@ -396,7 +398,10 @@ def retract_watchlist(request, movie_id):
 def add_watched(request, movie_id):
     """Log a movie today, without asking for anything else."""
     movie = get_object_or_404(Movie, id=movie_id)
-    watch_today(request.user, movie)
+    try:
+        watch_today(request.user, movie)
+    except NotOutYet:
+        messages.error(request, _("This is not out yet."))
     return redirect("movie_details", movie_id=movie_id)
 
 
@@ -470,6 +475,9 @@ def edit_watched(request, entry_id):
 
 def _log_viewing(request, entry):
     """Create or correct one diary entry through the log form."""
+    if entry.pk is None and not has_come_out(entry.movie):
+        messages.error(request, _("This is not out yet."))
+        return redirect("movie_details", movie_id=entry.movie_id)
     holder = grade_holder(movie_diary(entry.movie, request.user))
     graded = holder if holder is not None and holder.pk != entry.pk else None
     if request.method == "POST":

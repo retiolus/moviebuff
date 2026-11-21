@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 22:41+0100\n"
+"POT-Creation-Date: 2026-11-21 12:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9628,6 +9628,11 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
+msgid "This is not out yet, so there is nothing to mark watched."
+msgstr ""
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
 msgid "Edit what you watched"
 msgstr ""
 
@@ -9708,6 +9713,10 @@ msgstr ""
 
 #: movies/views.py tv/views.py
 msgid "Taken off. Your post stays where it was published."
+msgstr ""
+
+#: movies/views.py tv/views.py
+msgid "This is not out yet."
 msgstr ""
 
 #: movies/views.py tv/views.py
@@ -10716,10 +10725,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: tv/templates/tv/components/log_card.html
-msgid "This is not out yet, so there is nothing to mark watched."
-msgstr ""
-
-#: tv/templates/tv/components/log_card.html
 msgid "Log in to track this, rate it and write a review."
 msgstr ""
 
@@ -10833,10 +10838,6 @@ msgid_plural ""
 "them and the posts that carried them."
 msgstr[0] ""
 msgstr[1] ""
-
-#: tv/views.py
-msgid "This is not out yet."
-msgstr ""
 
 #: tv/views.py
 msgid "That show could not be found."

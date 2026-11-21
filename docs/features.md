@@ -8,6 +8,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Log a viewing** with a date, an optional half-star grade and a review.
 - **Watch it again, log it again**: each viewing is kept, nothing is overwritten.
 - **One rating and one review per title**, kept on your first viewing of it: a rewatch adds a day to your diary, not a second opinion. Rating it again from a later viewing changes the one grade.
+- A film or a series that is not out yet cannot be marked watched or rated: a film is out once any of its release dates has passed, anywhere, and one dated nowhere counts as out. It can still go on your watchlist.
 - **Dates as precise as you remember**: a day, a month, a year, or no date at all, typed in figures in your country's order or picked from a calendar.
 - **History** on a title's page lists everything you did with it, each step undoable on its own.
 - **Choose who sees each entry**: public, unlisted, followers only, or only you; set the default in Settings › Privacy.

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 22:41+0100\n"
+"POT-Creation-Date: 2026-11-21 12:14+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10306,6 +10306,11 @@ msgstr "Visionnages"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
+msgid "This is not out yet, so there is nothing to mark watched."
+msgstr "Ce n'est pas encore sorti, il n'y a donc rien à marquer comme vu."
+
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
 msgid "Edit what you watched"
 msgstr "Modifier ce que vous avez vu"
 
@@ -10387,6 +10392,10 @@ msgstr "Retiré, et la publication supprimée."
 #: movies/views.py tv/views.py
 msgid "Taken off. Your post stays where it was published."
 msgstr "Retiré. Votre publication reste où elle a été publiée."
+
+#: movies/views.py tv/views.py
+msgid "This is not out yet."
+msgstr "Ce n'est pas encore sorti."
 
 #: movies/views.py tv/views.py
 msgid "Your log has been saved."
@@ -11423,10 +11432,6 @@ msgstr[0] "%(counter)s nouvel épisode"
 msgstr[1] "%(counter)s nouveaux épisodes"
 
 #: tv/templates/tv/components/log_card.html
-msgid "This is not out yet, so there is nothing to mark watched."
-msgstr "Ce n'est pas encore sorti, il n'y a donc rien à marquer comme vu."
-
-#: tv/templates/tv/components/log_card.html
 msgid "Log in to track this, rate it and write a review."
 msgstr "Connectez-vous pour le suivre, le noter et écrire une critique."
 
@@ -11544,10 +11549,6 @@ msgstr[0] ""
 msgstr[1] ""
 "Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
 "que vous en avez écrit et les posts qui les portaient."
-
-#: tv/views.py
-msgid "This is not out yet."
-msgstr "Ce n'est pas encore sorti."
 
 #: tv/views.py
 msgid "That show could not be found."
