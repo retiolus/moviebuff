@@ -324,6 +324,16 @@ USE_TZ = True
 
 STATIC_URL = env("STATIC_URL", default="/static/")
 STATIC_ROOT = env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles"))
+# Hashed names let nginx have browsers keep a static file for good; without the manifest
+# `collectstatic` writes, every page fails, so it runs before the restart.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "moviebuff.static_storage.HashedStaticStorage"
+        if DJANGO_ENV == "production"
+        else "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
 
 STATIC_VENDOR_DIR = BASE_DIR / "static" / "vendor"
 

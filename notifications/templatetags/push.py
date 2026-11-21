@@ -22,6 +22,7 @@ def push_script(context):
     return {
         "offered": bool(settings.WEBPUSH_ENABLED and getattr(user, "is_authenticated", False)),
         "public_key": settings.WEBPUSH_PUBLIC_KEY,
+        "member": getattr(user, "pk", ""),
         "csrf_token": context.get("csrf_token", ""),
     }
 

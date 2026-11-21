@@ -14,16 +14,23 @@ const SHELL_CACHE = 'moviebuff-shell-' + CONFIG.version;
 const PAGE_CACHE = CONFIG.pageCache;
 /* Posters outlive a release: they are addressed by content and never change. */
 const IMAGE_CACHE = 'moviebuff-images';
-const CURRENT = [SHELL_CACHE, PAGE_CACHE, IMAGE_CACHE];
+/* So do static files named after their content (moviebuff.static_storage), which a page
+ * kept from an older release still names. */
+const STATIC_CACHE = 'moviebuff-static';
+const HASHED_NAME = /\.[0-9a-f]{12}(\.[A-Za-z0-9]+)?$/;
+const CURRENT = [SHELL_CACHE, PAGE_CACHE, IMAGE_CACHE, STATIC_CACHE];
 
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
-        const cache = await caches.open(SHELL_CACHE);
+        const shell = await caches.open(SHELL_CACHE);
+        const hashed = await caches.open(STATIC_CACHE);
         const urls = [CONFIG.offlineUrl].concat(CONFIG.precache);
         /* One missing file must not cost the whole installation. */
-        await Promise.all(urls.map((url) =>
-            cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined)
-        ));
+        await Promise.all(urls.map((url) => {
+            const cache = HASHED_NAME.test(url) ? hashed : shell;
+            return cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined);
+        }));
+        await trimCache(hashed, CONFIG.staticLimit);
     })());
 });
 
@@ -220,9 +227,10 @@ async function trimCache(cache, limit) {
     }
 }
 
-async function cacheFirstImage(event) {
-    const cache = await caches.open(IMAGE_CACHE);
-    const cached = await cache.match(event.request);
+/* A query on a hashed name (the icon font's) changes nothing, so it is matched without one. */
+async function cacheFirst(event, name, { limit = 0, ignoreSearch = false } = {}) {
+    const cache = await caches.open(name);
+    const cached = await cache.match(event.request, { ignoreSearch });
     if (cached) {
         return cached;
     }
@@ -230,8 +238,10 @@ async function cacheFirstImage(event) {
         const response = await fetch(event.request);
         /* status 0 is an opaque cross-origin image: still worth keeping. */
         if (response && (response.ok || response.status === 0)) {
-            await cache.put(event.request, response.clone());
-            event.waitUntil(trimCache(cache, CONFIG.imageLimit));
+            const copy = response.clone();
+            event.waitUntil(cache.put(event.request, copy).then(() => (
+                limit ? trimCache(cache, limit) : undefined
+            )));
         }
         return response;
     } catch (error) {
@@ -263,11 +273,13 @@ self.addEventListener('fetch', (event) => {
 
     const sameOrigin = url.origin === self.location.origin;
     if (sameOrigin && url.pathname.startsWith(CONFIG.staticPrefix)) {
-        event.respondWith(staleWhileRevalidate(request));
+        event.respondWith(HASHED_NAME.test(url.pathname)
+            ? cacheFirst(event, STATIC_CACHE, { limit: CONFIG.staticLimit, ignoreSearch: true })
+            : staleWhileRevalidate(request));
         return;
     }
 
     if (request.destination === 'image' && CONFIG.imageHosts.indexOf(url.hostname) !== -1) {
-        event.respondWith(cacheFirstImage(event));
+        event.respondWith(cacheFirst(event, IMAGE_CACHE, { limit: CONFIG.imageLimit }));
     }
 });

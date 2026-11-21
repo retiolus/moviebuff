@@ -28,22 +28,22 @@
         if (selection && !selection.isCollapsed && post.contains(selection.anchorNode)) {
             return null;
         }
-        var link = post.querySelector('.activity-byline a.moment-link[href]');
-        return link ? link.getAttribute('href') : null;
+        return post.querySelector('.activity-byline a.moment-link[href]');
     }
 
     document.addEventListener('click', function (event) {
         if (event.defaultPrevented || event.button !== 0) {
             return;
         }
-        var href = target(event);
-        if (!href) {
+        var link = target(event);
+        if (!link) {
             return;
         }
         if (event.ctrlKey || event.metaKey || event.shiftKey) {
-            window.open(href, '_blank', 'noopener');
+            window.open(link.getAttribute('href'), '_blank', 'noopener');
         } else {
-            window.location.assign(href);
+            /* A click on the link itself, so js/page_wait.js sees the page being left. */
+            link.click();
         }
     });
 
@@ -52,10 +52,10 @@
         if (event.button !== 1) {
             return;
         }
-        var href = target(event);
-        if (href) {
+        var link = target(event);
+        if (link) {
             event.preventDefault();
-            window.open(href, '_blank', 'noopener');
+            window.open(link.getAttribute('href'), '_blank', 'noopener');
         }
     });
 })();

@@ -31,10 +31,10 @@ git checkout "$(git describe --tags --abbrev=0 --match 'v[0-9]*')"   # the lates
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 cp env/.env.prod .env                                               # fill it in: see Configure
-venv/bin/python manage.py migrate
-venv/bin/python manage.py createsuperuser
 venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py migrate
+venv/bin/python manage.py createsuperuser
 venv/bin/python manage.py compilemessages --ignore=venv
 venv/bin/python manage.py check --deploy
 ```
@@ -117,6 +117,8 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   every visitor shares one rate limit.
 - Don't add a `Content-Security-Policy`: MovieBuff sends its own, and a second one breaks the pages.
 - Allow uploads of 10 MB (`client_max_body_size`) for imports.
+- Compress stylesheets and scripts (`gzip_types`), and let browsers keep the hashed files under
+  `/static/` for good: their names change with their content.
 - Let `/robots.txt` through to the application, which keeps AI crawlers off the site and
   every crawler off the pages that would read TMDB for titles the server does not hold.
 
@@ -131,15 +133,17 @@ sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).s
 git fetch --tags origin
 git checkout v0.2.0                     # or: git checkout main && git pull --ff-only
 venv/bin/pip install -r requirements.txt
-venv/bin/python manage.py migrate --noinput
 venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py migrate --noinput
 venv/bin/python manage.py compilemessages --ignore=venv
 venv/bin/python manage.py check --deploy
 sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat   # and moviebuff-peer-reads
 ```
 
 - Restart **every** service, or one keeps running the old code.
+- Run `collectstatic` first: pages name static files by the manifest it writes, and without it
+  every page fails.
 - Whoever manages the server (the role that changes its settings, and superusers) is told of
   a newer official release under the notifications' Server tab, by e-mail, and atop the
   administration; the health page says where the server stands, as soon as the worker has

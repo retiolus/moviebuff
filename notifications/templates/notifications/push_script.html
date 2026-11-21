@@ -11,5 +11,6 @@ cannot be honoured.
         data-public-key="{{ public_key }}"
         data-remember-url="{% url 'remember_device' %}"
         data-forget-url="{% url 'forget_device' %}"
+        data-member="{{ member }}"
         data-csrf="{{ csrf_token }}" defer></script>
 {% endif %}

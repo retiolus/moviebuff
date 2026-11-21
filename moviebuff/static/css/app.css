@@ -2778,6 +2778,36 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
 @keyframes app-page-in-right { from { opacity: 0; transform: translateX(30%); } }
 @keyframes app-page-in-left { from { opacity: 0; transform: translateX(-30%); } }
 
+/* A page on its way, in the installed app only: a browser shows its own (js/page_wait.js). */
+.pwa-standalone.app-page-wait::after {
+    content: "";
+    position: fixed;
+    z-index: 1100;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--mb-accent);
+    pointer-events: none;
+    transform-origin: left;
+    animation:
+        app-page-wait-in 0s 0.2s both,
+        app-page-wait-fill 8s 0.2s cubic-bezier(0.1, 0.6, 0.2, 1) both;
+}
+
+@keyframes app-page-wait-in { from { opacity: 0; } }
+@keyframes app-page-wait-fill {
+    from { transform: scaleX(0.05); }
+    to { transform: scaleX(0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pwa-standalone.app-page-wait::after {
+        transform: none;
+        animation: app-page-wait-in 0s 0.2s both;
+    }
+}
+
 /* Shown under the strip while a tab opened in place is still on its way. It
    takes no room, so the panel that arrives does not push anything, and it
    fades in late enough that a tab which comes quickly never shows it. */

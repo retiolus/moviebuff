@@ -23,7 +23,7 @@
   {% if state == 'ready' %}
   <p><span class="badge text-bg-success">{% translate "Ready" %}</span>
     {% blocktranslate trimmed with size=export.size|filesizeformat until=expires_at|date:"DATETIME_FORMAT" %}Made for you, {{ size }}. You can fetch it until {{ until }}, then it is deleted.{% endblocktranslate %}</p>
-  <a class="btn btn-primary" href="{% url 'data_export_download' export.pk %}">{% translate "Download my archive" %}</a>
+  <a class="btn btn-primary" href="{% url 'data_export_download' export.pk %}" download>{% translate "Download my archive" %}</a>
   {% elif state == 'preparing' %}
   <p><span class="badge text-bg-secondary">{% translate "Being prepared" %}</span>
     {% translate "It is being made. Come back to this page in a few minutes: you will also be told in your notifications when it is ready." %}</p>

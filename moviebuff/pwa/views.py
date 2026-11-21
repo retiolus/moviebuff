@@ -7,7 +7,7 @@ import json
 from django.conf import settings
 from django.contrib.staticfiles import finders
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.cache import patch_vary_headers
@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 from moviebuff.navigation import SHORTCUT_ITEMS
 from moviebuff.pwa.assets import (
     APPLE_TOUCH_ICON,
+    FAVICON_ICO,
     ICONS,
     SCREENSHOTS,
     SHORTCUT_ICON,
@@ -40,6 +41,8 @@ BACKGROUND_COLOURS = {"light": "#ffffff", "dark": "#161925"}
 # Hosts serving the posters and avatars worth keeping between visits.
 REMOTE_IMAGE_HOSTS = ("image.tmdb.org", "gravatar.com", "secure.gravatar.com")
 REMOTE_IMAGE_LIMIT = 120
+# Hashed static files kept across releases: a page holds about thirty, so several releases' worth.
+STATIC_LIMIT = 200
 
 # Pages kept for reading offline. Not tied to the release, so a deployment does
 # not take them away; signing in or out still does. The offline page reads the
@@ -181,6 +184,7 @@ def service_worker(request):
         "networkPatience": NETWORK_PATIENCE_MS,
         "imageHosts": list(REMOTE_IMAGE_HOSTS),
         "imageLimit": REMOTE_IMAGE_LIMIT,
+        "staticLimit": STATIC_LIMIT,
         # Where a notification the worker draws leads when nothing else says.
         "notificationsUrl": reverse("notifications"),
         "notificationIcon": static(NOTIFICATION_ICON),
@@ -209,3 +213,8 @@ def offline(request):
             "home_candidates": json.dumps([home, *_stand_ins()[home]]),
         },
     )
+
+
+def favicon(request):
+    """Send a browser asking the root for its icon to the file, named only once it is asked."""
+    return redirect(static(FAVICON_ICO))

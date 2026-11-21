@@ -1,7 +1,6 @@
 """moviebuff URL Configuration"""
 
 from django.contrib import admin
-from django.templatetags.static import static
 from django.urls import include, path
 from django.views.generic.base import RedirectView, TemplateView
 
@@ -41,11 +40,7 @@ urlpatterns = [
     path("sw.js", pwa_views.service_worker, name="service_worker"),
     path("manifest.webmanifest", pwa_views.manifest, name="manifest"),
     path("offline/", pwa_views.offline, name="offline"),
-    path(
-        "favicon.ico",
-        RedirectView.as_view(url=static("img/pwa/favicon.ico")),
-        name="favicon",
-    ),
+    path("favicon.ico", pwa_views.favicon, name="favicon"),
     # One page per service a member brings their films from, reached from the
     # Import and Connections tabs and, being whole on its own, from anywhere else.
     path("settings/from/<slug:key>/", bring_from.bring_from, name="bring_from"),

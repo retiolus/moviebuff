@@ -187,8 +187,8 @@ def remember_device(request):
     """Take down where to reach this browser when MovieBuff is closed.
 
     Answers a script rather than a person, so it answers in status codes and
-    says nothing a page would have to render. Called again on every page load
-    while the permission stands, which is what heals a subscription the browser
+    says nothing a page would have to render. Called again when the browser's
+    address changed or a day went by, which is what heals a subscription the browser
     has quietly replaced — nothing else would ever notice.
     """
     if not settings.WEBPUSH_ENABLED:

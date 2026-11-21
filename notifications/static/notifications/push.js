@@ -1,10 +1,10 @@
 /* Asking a browser to be told when MovieBuff is not open.
  *
- * Three things happen here and nothing else. On every page, if the permission
- * already stands, the browser's address is handed to the server again — that is
- * what heals a subscription the browser has quietly replaced, which it does on
- * its own schedule and tells nobody about. On the settings panel, a button asks
- * for the permission and a second one gives it back.
+ * Three things happen here and nothing else. On any page, if the permission
+ * already stands, the browser's address is handed to the server again when it
+ * changed or a day went by — that is what heals a subscription the browser has
+ * quietly replaced, which it does on its own schedule and tells nobody about.
+ * On the settings panel, a button asks for the permission and a second one gives it back.
  *
  * Every word a reader sees is in the template. This file only ever un-hides
  * something that was already written, which is also what makes the panel
@@ -21,6 +21,11 @@
     var rememberUrl = script.dataset.rememberUrl;
     var forgetUrl = script.dataset.forgetUrl;
     var token = script.dataset.csrf;
+    var member = script.dataset.member || '';
+
+    /* Not on every page: each would hold one of the server's few workers for a write. */
+    var SENT_KEY = 'mb-push-sent';
+    var RESEND_AFTER = 24 * 60 * 60 * 1000;
 
     /* A server that has never minted a key pair cannot honour any of this, so
      * nothing is offered rather than offered and broken. */
@@ -102,7 +107,31 @@
         });
     }
 
-    function settle() {
+    function sentAlready(endpoint) {
+        try {
+            var sent = JSON.parse(window.localStorage.getItem(SENT_KEY) || 'null');
+            return Boolean(sent) && sent.member === member && sent.endpoint === endpoint
+                && Date.now() - sent.at < RESEND_AFTER;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function noteSent(endpoint) {
+        try {
+            if (endpoint) {
+                window.localStorage.setItem(SENT_KEY, JSON.stringify({
+                    member: member, endpoint: endpoint, at: Date.now()
+                }));
+            } else {
+                window.localStorage.removeItem(SENT_KEY);
+            }
+        } catch (err) {
+            /* Storage refused: the address is sent on every page. */
+        }
+    }
+
+    function settle(again) {
         if (window.Notification.permission === 'denied') {
             show('blocked');
             return;
@@ -112,7 +141,13 @@
             return;
         }
         window.navigator.serviceWorker.ready.then(subscribed).then(function (subscription) {
-            return tell(rememberUrl, described(subscription));
+            if (!again && sentAlready(subscription.endpoint)) {
+                return { ok: true };
+            }
+            return tell(rememberUrl, described(subscription)).then(function (response) {
+                noteSent(response.ok ? subscription.endpoint : null);
+                return response;
+            });
         }).then(function (response) {
             show(response && response.ok ? 'on' : 'off');
         }).catch(function () {
@@ -127,7 +162,7 @@
                 show(answer === 'denied' ? 'blocked' : 'off');
                 return undefined;
             }
-            return settle();
+            return settle(true);
         }).catch(function () {
             show('off');
         }).then(function () {
@@ -144,6 +179,7 @@
                 return undefined;
             }
             var endpoint = subscription.endpoint;
+            noteSent(null);
             return subscription.unsubscribe().then(function () {
                 return tell(forgetUrl, { endpoint: endpoint });
             });
@@ -190,5 +226,6 @@
         }
     });
 
-    settle();
+    /* The panel lists this very device: there it is told again, so one removed comes straight back. */
+    settle(Boolean(document.querySelector('[data-push-state]')));
 }());

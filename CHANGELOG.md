@@ -27,6 +27,9 @@
 - Taking an entry back follows one rule for movies and series, wherever it is done.
 - Removing a season or a series takes every episode ticked under it and your standing.
 - The page asking what becomes of an old post is shorter.
+- In the installed app, a page on its way shows a bar at the top.
+- Touching a link again while its page loads no longer starts the load over.
+- Pages load faster: browsers keep stylesheets and scripts until they change.
 
 ### Fixed
 
@@ -46,6 +49,7 @@
 
 - `sudo systemctl try-restart 'moviebuff*.service'`
 - `venv/bin/python manage.py migrate --noinput`
+- `venv/bin/python manage.py collectstatic --noinput`
 
 ## 0.2.2 — 2026-11-19
 

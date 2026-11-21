@@ -1,14 +1,20 @@
 """The site must stay installable: manifest, worker, icons, offline fallback."""
 
+import importlib
 import json
+import re
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
-from django.test import SimpleTestCase, TestCase
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from moviebuff import urls
 from moviebuff.pwa import assets
 from moviebuff.pwa.launch_images import SCREENS, launch_images
 from moviebuff.pwa.views import BACKGROUND_COLOURS
@@ -161,6 +167,58 @@ class AssetVersionTests(SimpleTestCase):
     def test_precached_urls_only_lists_files_that_exist(self):
         for url in assets.precached_urls():
             self.assertTrue(url.startswith("/static/"))
+
+
+class HashedStaticTests(TestCase):
+    """What `collectstatic` writes in production, collected once for every test."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        root = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(root.cleanup)
+        cls.root = Path(root.name)
+        storages = {
+            **settings.STORAGES,
+            "staticfiles": {"BACKEND": "moviebuff.static_storage.HashedStaticStorage"},
+        }
+        cls.hashed = override_settings(STORAGES=storages, STATIC_ROOT=root.name, DEBUG=False)
+        cls.hashed.enable()
+        cls.addClassCleanup(cls.hashed.disable)
+        call_command("collectstatic", "--noinput", verbosity=0)
+        cls.paths = json.loads((cls.root / "staticfiles.json").read_text())["paths"]
+
+    def test_the_urls_load_before_any_manifest_is_written(self):
+        """`migrate` loads them through its checks, before `collectstatic` has run."""
+        self.addCleanup(importlib.reload, urls)
+        with tempfile.TemporaryDirectory() as empty, override_settings(STATIC_ROOT=empty):
+            importlib.reload(urls)
+
+    def test_the_favicon_at_the_root_points_at_its_hashed_name(self):
+        response = self.client.get("/favicon.ico")
+        self.assertRedirects(
+            response, "/static/" + self.paths["img/pwa/favicon.ico"], fetch_redirect_response=False
+        )
+
+    def test_collect_survives_files_the_vendored_stylesheets_name_but_nobody_ships(self):
+        self.assertIn("vendor/bootstrap/bootstrap.min.css", self.paths)
+
+    def test_a_stylesheet_points_at_the_hashed_name_of_what_it_names(self):
+        icons = (self.root / self.paths["vendor/bootstrap-icons/bootstrap-icons.css"]).read_text()
+        woff2 = self.paths["vendor/bootstrap-icons/fonts/bootstrap-icons.woff2"]
+        self.assertIn(woff2.removeprefix("vendor/bootstrap-icons/"), icons)
+
+    def test_the_worker_recognises_every_hashed_name_as_one(self):
+        worker = Path(settings.BASE_DIR) / "moviebuff/templates/moviebuff/pwa/service-worker.js"
+        pattern = re.search(r"const HASHED_NAME = /(.+)/;", worker.read_text()).group(1)
+        for source, hashed in self.paths.items():
+            with self.subTest(source):
+                self.assertRegex(hashed, pattern)
+                self.assertNotRegex(source, pattern)
+
+    def test_pages_link_the_hashed_files(self):
+        response = self.client.get(reverse("about"))
+        self.assertContains(response, "/static/" + self.paths["css/app.css"])
 
 
 class LaunchImageTests(SimpleTestCase):
