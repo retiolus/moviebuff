@@ -235,11 +235,6 @@ def said(watch: TvWatch) -> tuple:
     )
 
 
-def review_written(review: str, before: tuple | None) -> bool:
-    """Whether ``review`` is words written now, over what :func:`said` held ``before``."""
-    return bool(review) and (before is None or before[1] != review)
-
-
 def _a_false_start(entry: TvProgress, was: str) -> bool:
     """Whether the "Watching" ``entry`` said moments ago is overtaken by a standing that ends it."""
     note = entry.activity

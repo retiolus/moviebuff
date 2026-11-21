@@ -21,6 +21,7 @@ from moviebuff.viewings import (
     one_gesture_at_a_time,
     refuse_before_the_first,
     regrade,
+    review_written,
     same_day_as,
     undated_among,
 )
@@ -31,7 +32,6 @@ from .models import Watched, WatchedRemoval, Watchlist
 from .publishing import (
     publish_viewing,
     publish_watchlist_line,
-    review_written,
     said,
     viewing_taken_back,
     watchlist_line_taken_back,

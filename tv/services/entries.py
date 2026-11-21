@@ -20,14 +20,16 @@ from moviebuff.viewings import (
     one_gesture_at_a_time,
     refuse_before_the_first,
     regrade,
+    review_written,
     same_day_as,
     undated_among,
 )
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvWatch, subject_field
+from ..selectors import logged_watch
 from .completion import carry_completion_up
-from .notes import review_written, said
+from .notes import said
 from .progress import recompute_progress, set_progress, take_back_giving_up
 from .publishing import watch_written, watches_rewritten
 from .removals import remove_viewing, untickable
@@ -38,7 +40,6 @@ from .viewings import (
     quick_watch,
     set_watched,
     step_out_of_its_evening,
-    subject_watch,
     tick_in_a_run,
 )
 
@@ -47,7 +48,7 @@ def tick(user, subject):
     """Log ``subject`` as seen now, a rewatch if it was seen; ``None`` if logged today."""
     if not has_aired(subject):
         raise NotOutYet
-    if subject_watch(user, subject) is None:
+    if logged_watch(subject, user) is None:
         return quick_watch(user, subject)
     again = TvWatch(
         user=user,
@@ -64,7 +65,7 @@ def mark_watched(user, subject, *, announce=False, forget=False, **viewing):
 
     ``forget`` takes the old posts of the cleared episodes down with them.
     """
-    held = subject_watch(user, subject)
+    held = logged_watch(subject, user)
     if held is None and not has_aired(subject):
         raise NotOutYet
     if held is not None and _picked_as_it_stands(user, held, viewing):

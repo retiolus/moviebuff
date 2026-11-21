@@ -21,7 +21,6 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
-from fedi.audience import shown_as
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
@@ -37,6 +36,7 @@ from moviebuff.pagination import (
     paged_render,
 )
 from moviebuff.rating_scopes import rating_scopes
+from moviebuff.reviews import review_row
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import (
     ask_first,
@@ -1220,42 +1220,11 @@ def _reviews(request, subject, circle):
 
 
 def _review_row(entry, strips, own=False):
-    """Shape a ``TvWatch`` as one row of a subject's reviews.
-
-    Everybody's row is the same row. The reader's own carries what only they can
-    do with it — correct it, take it back, open the post it published — which the
-    template draws as the strip and the menu every post on this site carries.
-    """
-    profile = getattr(entry.user, "userprofile", None)
-    row = {
-        "id": entry.id,
-        "user": entry.user,
-        "avatar_url": getattr(profile, "avatar_url", "") or "",
-        "watched_date": entry.watched_date,
-        "watched_precision": entry.watched_precision,
-        "rating": entry.rating,
-        "review": entry.review,
-        # The author's own word that it gives the episode away, which folds it
-        # for everybody else whatever they have seen.
-        "warning": _("Marked as a spoiler by its author") if entry.spoiler and not own else "",
-        "says_spoiler": entry.spoiler and own,
-        "own": own,
-        **strips.get(note_address(entry), NO_STRIP),
-    }
+    """A subject's review row, saying where the reader's own viewing came from."""
+    row = review_row(entry, strips, own)
     if own:
-        # Where a viewing came from is the member's own business and is said on
-        # their row alone, as it was in the section this replaced.
         row["source"] = entry.get_source_display() if entry.source != SOURCE_MANUAL else ""
         row["label"] = _subject_label(entry.subject)
-        row["asks"] = asks_before_retracting(entry)
-        # Who may read it, which is a fact about the post and not about the
-        # viewing: only the reader's own row says it, because only they are
-        # deciding anything by it.
-        row["visibility"] = shown_as(
-            getattr(entry.activity, "visibility", ""),
-            entry.activity.payload.get("object") if entry.activity else None,
-            ours=True,
-        )
     return row
 
 

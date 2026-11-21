@@ -12,9 +12,9 @@ from fedi.models import FediActivity, FediFollowing, FediRemoteActor, FediRemote
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.pagination import REVIEWS_PER_PAGE
 from moviebuff.shelf_rows import CORRECTION_WINDOW
+from moviebuff.templatetags.ratings import stars
 from movies.models import Watched, Watchlist
 from movies.selectors import member_rating, movie_history, movie_reviews
-from movies.templatetags.movie_tags import stars
 from movies.tests.factories import logged
 from movies.tests.test_logging import complete_movie
 

@@ -31,7 +31,7 @@ from tv.services.entries import log_viewing as log_tv_viewing
 from tv.services.progress import clear_progress, recompute_progress
 from tv.services.removals import clear_ticks_from, take_back
 from tv.services.runs import settle_watch_session
-from tv.services.viewings import has_aired, set_watched, subject_watch, tick_in_a_run
+from tv.services.viewings import has_aired, set_watched, tick_in_a_run
 
 from .entries import GRADE, TAKE_BACK
 from .models import InboxEvent
@@ -251,7 +251,7 @@ def _write_burst(user, missing, marked, moment, source) -> None:
     sent = is_news(moment, Precision.DAY)
     show = episodes[0].season.show
     whole = whole_of(show, marked)
-    if whole is not None and subject_watch(user, whole) is None:
+    if whole is not None and logged_watch(whole, user) is None:
         viewing = set_watched(
             user,
             whole,

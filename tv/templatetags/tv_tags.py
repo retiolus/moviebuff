@@ -1,33 +1,10 @@
 """Presentation helpers for TV data."""
 
-import math
-
 from django import template
 
 from fedi.services.tv import SPELLED_OUT_SPANS, episode_labels
-from movies.templatetags.movie_tags import half_up
 
 register = template.Library()
-
-STAR_COUNT = 5
-
-
-@register.inclusion_tag("tv/components/stars.html")
-def stars(rating, out_of=STAR_COUNT):
-    """Render ``rating`` as filled, half and empty stars on a five star scale."""
-    if rating is None:
-        return {"icons": [], "rating": None}
-    scaled = min(max(float(rating) * STAR_COUNT / out_of, 0.0), float(STAR_COUNT))
-    # Round down: a drawn star must never claim more than the rating gives.
-    full, half = divmod(math.floor(scaled * 2), 2)
-    icons = ["star-fill"] * full + ["star-half"] * half
-    icons += ["star"] * (STAR_COUNT - len(icons))
-    # The spoken value is the real one, not the one the stars had to round to —
-    # and rounded the way the figure printed beside it is. `round` goes to the
-    # even neighbour on an exact half and `floatformat` goes up, so an average of
-    # 3.25 was drawn "3.3" and read aloud "3.2": two members grading a title is
-    # all it takes to land on one.
-    return {"icons": icons, "rating": half_up(scaled)}
 
 
 @register.simple_tag

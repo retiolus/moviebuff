@@ -53,7 +53,7 @@ level, subject_id, children, back_url and in_dialog.
 
   {% include 'moviebuff/components/viewing_date_fields.html' %}
 
-  {% include 'tv/components/rating_input.html' with field=form.rating %}
+  {% include 'moviebuff/components/rating_input.html' with field=form.rating %}
 
   <div class="mb-3">
     <label class="form-label" for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>

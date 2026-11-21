@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 19:01+0100\n"
+"POT-Creation-Date: 2026-11-21 20:43+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8863,6 +8863,22 @@ msgstr ""
 "Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
 "et l'ouvrent s'ils le souhaitent."
 
+#: moviebuff/reviews.py moviebuff/shelves.py
+msgid "Rating"
+msgstr "Note"
+
+#: moviebuff/reviews.py users/templates/users/home.html
+msgid "Review"
+msgstr "Critique"
+
+#: moviebuff/reviews.py
+msgid "Optional, 500 characters at most."
+msgstr "Facultatif, 500 caractères maximum."
+
+#: moviebuff/reviews.py
+msgid "Marked as a spoiler by its author"
+msgstr "Signalé comme spoiler par son auteur"
+
 #: moviebuff/search.py
 msgid "Too many searches at once. Wait a minute and try again."
 msgstr "Trop de recherches d'un coup. Attendez une minute et réessayez."
@@ -8890,10 +8906,6 @@ msgstr "Retiré. Votre publication reste où elle a été publiée."
 #: moviebuff/shelves.py
 msgid "Release date"
 msgstr "Date de sortie"
-
-#: moviebuff/shelves.py movies/forms.py tv/forms.py
-msgid "Rating"
-msgstr "Note"
 
 #: moviebuff/shelves.py
 #: moviebuff/templates/moviebuff/components/rating_badges.html
@@ -9266,6 +9278,15 @@ msgid_plural "%(counter)s votes"
 msgstr[0] "%(counter)s vote"
 msgstr[1] "%(counter)s votes"
 
+#: moviebuff/templates/moviebuff/components/rating_input.html
+#, python-format
+msgid "Rate %(label)s out of 5"
+msgstr "Attribuer la note de %(label)s sur 5"
+
+#: moviebuff/templates/moviebuff/components/rating_input.html
+msgid "No rating"
+msgstr "Aucune note"
+
 #: moviebuff/templates/moviebuff/components/rating_scope_graders.html
 #: users/templates/users/profile_search_results.html
 #, python-format
@@ -9375,6 +9396,11 @@ msgstr "Ordre décroissant. Inverser l'ordre."
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
 msgstr "Ordre croissant. Inverser l'ordre."
+
+#: moviebuff/templates/moviebuff/components/stars.html
+#, python-format
+msgid "Rated %(rating)s out of 5"
+msgstr "Noté %(rating)s sur 5"
 
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
@@ -10248,14 +10274,6 @@ msgstr ""
 "serveur. La changer plus tard retire la publication puis la publie de "
 "nouveau."
 
-#: movies/forms.py tv/forms.py users/templates/users/home.html
-msgid "Review"
-msgstr "Critique"
-
-#: movies/forms.py tv/forms.py
-msgid "Optional, 500 characters at most."
-msgstr "Facultatif, 500 caractères maximum."
-
 #: movies/templates/movies/add_to_watched.html
 #, python-format
 msgid "Log %(title)s"
@@ -10270,17 +10288,6 @@ msgstr "Enregistrer ce film"
 #: movies/templates/movies/movie_details.html
 msgid "Edit your log"
 msgstr "Modifier votre visionnage"
-
-#: movies/templates/movies/components/rating_input.html
-#: tv/templates/tv/components/rating_input.html
-#, python-format
-msgid "Rate %(label)s out of 5"
-msgstr "Attribuer la note de %(label)s sur 5"
-
-#: movies/templates/movies/components/rating_input.html
-#: tv/templates/tv/components/rating_input.html
-msgid "No rating"
-msgstr "Aucune note"
 
 #: movies/templates/movies/components/remote_review_row.html
 #: movies/templates/movies/components/review_row.html
@@ -10316,12 +10323,6 @@ msgstr "%(hours)s h"
 #, python-format
 msgid "%(minutes)sm"
 msgstr "%(minutes)s min"
-
-#: movies/templates/movies/components/stars.html
-#: tv/templates/tv/components/stars.html
-#, python-format
-msgid "Rated %(rating)s out of 5"
-msgstr "Noté %(rating)s sur 5"
 
 #: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
 msgid "No synopsis available yet."
@@ -10453,10 +10454,6 @@ msgstr "Critiques de %(title)s"
 #, python-format
 msgid "What other servers said about %(title)s"
 msgstr "Ce que les autres serveurs ont dit de %(title)s"
-
-#: movies/views.py tv/views.py
-msgid "Marked as a spoiler by its author"
-msgstr "Signalé comme spoiler par son auteur"
 
 #: movies/views.py tv/views.py
 #, python-format

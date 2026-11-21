@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 19:01+0100\n"
+"POT-Creation-Date: 2026-11-21 20:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8276,6 +8276,22 @@ msgid ""
 "want to."
 msgstr ""
 
+#: moviebuff/reviews.py moviebuff/shelves.py
+msgid "Rating"
+msgstr ""
+
+#: moviebuff/reviews.py users/templates/users/home.html
+msgid "Review"
+msgstr ""
+
+#: moviebuff/reviews.py
+msgid "Optional, 500 characters at most."
+msgstr ""
+
+#: moviebuff/reviews.py
+msgid "Marked as a spoiler by its author"
+msgstr ""
+
 #: moviebuff/search.py
 msgid "Too many searches at once. Wait a minute and try again."
 msgstr ""
@@ -8302,10 +8318,6 @@ msgstr ""
 
 #: moviebuff/shelves.py
 msgid "Release date"
-msgstr ""
-
-#: moviebuff/shelves.py movies/forms.py tv/forms.py
-msgid "Rating"
 msgstr ""
 
 #: moviebuff/shelves.py
@@ -8664,6 +8676,15 @@ msgid_plural "%(counter)s votes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: moviebuff/templates/moviebuff/components/rating_input.html
+#, python-format
+msgid "Rate %(label)s out of 5"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/rating_input.html
+msgid "No rating"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/rating_scope_graders.html
 #: users/templates/users/profile_search_results.html
 #, python-format
@@ -8772,6 +8793,11 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Reading upwards. Turn the order around."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/stars.html
+#, python-format
+msgid "Rated %(rating)s out of 5"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
@@ -9569,14 +9595,6 @@ msgid ""
 "it later takes the post down and publishes it again."
 msgstr ""
 
-#: movies/forms.py tv/forms.py users/templates/users/home.html
-msgid "Review"
-msgstr ""
-
-#: movies/forms.py tv/forms.py
-msgid "Optional, 500 characters at most."
-msgstr ""
-
 #: movies/templates/movies/add_to_watched.html
 #, python-format
 msgid "Log %(title)s"
@@ -9590,17 +9608,6 @@ msgstr ""
 #: movies/templates/movies/add_to_watched.html
 #: movies/templates/movies/movie_details.html
 msgid "Edit your log"
-msgstr ""
-
-#: movies/templates/movies/components/rating_input.html
-#: tv/templates/tv/components/rating_input.html
-#, python-format
-msgid "Rate %(label)s out of 5"
-msgstr ""
-
-#: movies/templates/movies/components/rating_input.html
-#: tv/templates/tv/components/rating_input.html
-msgid "No rating"
 msgstr ""
 
 #: movies/templates/movies/components/remote_review_row.html
@@ -9636,12 +9643,6 @@ msgstr ""
 #: movies/templates/movies/components/runtime.html
 #, python-format
 msgid "%(minutes)sm"
-msgstr ""
-
-#: movies/templates/movies/components/stars.html
-#: tv/templates/tv/components/stars.html
-#, python-format
-msgid "Rated %(rating)s out of 5"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
@@ -9773,10 +9774,6 @@ msgstr ""
 #: tv/templates/tv/subject_reviews.html
 #, python-format
 msgid "What other servers said about %(title)s"
-msgstr ""
-
-#: movies/views.py tv/views.py
-msgid "Marked as a spoiler by its author"
 msgstr ""
 
 #: movies/views.py tv/views.py

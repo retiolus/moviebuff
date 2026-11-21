@@ -8,7 +8,6 @@ from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from fedi.audience import shown_as
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.movies import movie_ap_object
@@ -19,6 +18,7 @@ from fedi.views import acting_actor
 from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
+from moviebuff.reviews import review_row
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import (
     ask_first,
@@ -219,8 +219,8 @@ def _review_lists(request, movie, circle, *, own=()):
         acting_actor(request),
         reader=actor_of(request.user),
     )
-    members = [_review_row(entry, strips, own=True) for entry in own] + led_by(
-        [_review_row(entry, strips) for entry in written],
+    members = [review_row(entry, strips, own=True) for entry in own] + led_by(
+        [review_row(entry, strips) for entry in written],
         here,
         lambda row: row["user"].username,
     )
@@ -283,46 +283,6 @@ def movie_ratings(request, movie_id):
         "moviebuff/components/rating_badges.html",
         {"rating_badges": badges, "ratings_warm": True},
     )
-
-
-def _review_row(entry, strips, own=False):
-    """Shape a ``Watched`` entry as one row of the movie's reviews.
-
-    Everybody's row is the same row, and every row is a post: it carries the
-    strip a post carries in a feed — a like, an answer, a boost — and the menu
-    beside it. What the reader's own adds is what only they may do with it,
-    which is correcting it and taking it back.
-    """
-    profile = getattr(entry.user, "userprofile", None)
-    row = {
-        "id": entry.id,
-        "user": entry.user,
-        "avatar_url": getattr(profile, "avatar_url", "") or "",
-        "watched_date": entry.watched_date,
-        "watched_precision": entry.watched_precision,
-        "rating": entry.rating,
-        "review": entry.review,
-        # The author's own word that it gives the film away, which folds it for
-        # everybody else.
-        "warning": _("Marked as a spoiler by its author") if entry.spoiler and not own else "",
-        "says_spoiler": entry.spoiler and own,
-        "own": own,
-        **strips.get(note_address(entry), NO_STRIP),
-    }
-    if own:
-        # A viewing old enough to have been read is taken back on a page that
-        # asks what becomes of its post; a slip of the last hour goes in one
-        # press. See :func:`moviebuff.shelf_rows.asks_before_retracting`.
-        row["asks"] = asks_before_retracting(entry)
-        # Who may read it, which is a fact about the post and not about the
-        # viewing: only the reader's own row says it, because only they are
-        # deciding anything by it.
-        row["visibility"] = shown_as(
-            getattr(entry.activity, "visibility", ""),
-            entry.activity.payload.get("object") if entry.activity else None,
-            ours=True,
-        )
-    return row
 
 
 def _remote_review_rows(entries, strips):

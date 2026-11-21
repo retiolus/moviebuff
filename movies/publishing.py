@@ -63,11 +63,6 @@ def publish_viewing(
     )
 
 
-def review_written(review: str, before: tuple | None) -> bool:
-    """Whether ``review`` is words written now, over what :func:`said` held ``before``."""
-    return bool(review) and (before is None or before[1] != review)
-
-
 def is_a_rewatch(watched: Watched) -> bool:
     """Whether another viewing of the film still standing comes before this one."""
     first = (

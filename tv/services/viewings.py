@@ -6,13 +6,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.viewing_dates import NEWEST_FIRST, Precision, start_of
-from moviebuff.viewings import SOURCE_MANUAL, grade_holder
+from moviebuff.viewings import SOURCE_MANUAL, review_written
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
-from ..selectors import released_episodes_under
+from ..selectors import logged_watch, released_episodes_under
 from .completion import carry_completion_up, finish_already_said
-from .notes import review_written, said
+from .notes import said
 from .progress import (
     already_tracked,
     recompute_progress,
@@ -160,7 +160,7 @@ def set_watched(
         watched_date, watched_precision = timezone.now(), Precision.DAY
     # What the member chose for the viewing goes for everything the viewing writes:
     # episodes ticked under an "only me" season are not public ticks.
-    held = subject_watch(user, subject)
+    held = logged_watch(subject, user)
     chosen = visibility or (held.visibility if held is not None else default_for(user))
     # Before anything is ticked: what this gesture finishes, it did not grade afterwards.
     finished_before = not fill_only and finish_already_said(user, subject, chosen)
@@ -291,7 +291,7 @@ def tick_episodes(
     # Every season they touched, not just the first one's: a list naming a run
     # across two seasons left the second with no standing at all.
     for season in TvSeason.objects.filter(pk__in={episode.season_id for episode in episodes}):
-        held = subject_watch(user, season)
+        held = logged_watch(season, user)
         dated = watched_date or (None if watched_precision == Precision.UNKNOWN else timezone.now())
         new = _tick_episodes(
             user,
@@ -350,11 +350,6 @@ def _tick_episodes(
     return [watch.episode for watch in missing]
 
 
-def subject_watch(user, subject):
-    """Return the viewing that speaks for a subject: the one holding its grade."""
-    return grade_holder(TvWatch.objects.filter(user=user, **{subject_field(subject): subject}))
-
-
 def _upsert_subject_watch(
     user,
     subject,
@@ -381,7 +376,7 @@ def _upsert_subject_watch(
     a grade or words given now a rating or a review of it.
     """
     field = subject_field(subject)
-    entry = subject_watch(user, subject)
+    entry = logged_watch(subject, user)
     if entry is None:
         entry = TvWatch(user=user, visibility=default_for(user), source=source, **{field: subject})
     if fill_only and entry.pk:

@@ -217,3 +217,8 @@ def regrade(viewing, grade) -> bool:
     viewing.rating, viewing.review, viewing.spoiler = grade
     viewing.save()
     return True
+
+
+def review_written(review: str, before: tuple | None) -> bool:
+    """Whether ``review`` is words written now, over the review at ``before[1]`` of a ``said``."""
+    return bool(review) and (before is None or before[1] != review)
