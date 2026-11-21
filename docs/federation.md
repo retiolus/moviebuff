@@ -94,6 +94,10 @@ activity's) are trimmed:
 | `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
 | `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
 
+**A viewing that is not the member's first of the title**, film or TV, opens its `content` on
+`Rewatched` instead of `Watched` ("Rewatched S01E01–E03 of …" for part of a season); every field is
+a viewing's as usual, so a reader that ignores the sentence files it as one.
+
 **A film's watchlist entry** has `movieAction: "watchlist"`, `Status` `wishlist`, and no
 `startTime`, `rating`, `review` or hashtags.
 
@@ -114,9 +118,11 @@ object:
   (omitted beyond that). A season or series logged with only some of its episodes ticked carries
   them too; one seen whole does not. Never present on an episode's own note.
 - `stands` appears on an episode's note only: the `Status` word of its season or series.
-- `post` appears on a season's or series' note only, as `rating` or `review`: a grade or words
-  given to it after its finish was already told (an earlier note said `complete` to the same
-  readers). Everything else is unchanged — `watchState` and `Status` stay `complete`, `Rating`
+- `post` is `rating` or `review` on a season's or series' note for a grade or words given to it
+  after its finish was already told (an earlier note said `complete` to the same readers), and on
+  an episode's own note for a grade or words given to an episode watched in an evening: the
+  episode stays in the evening's note, and its grade is a note of its own beside it, dated as the
+  episode and sent only if the evening was, unless it carries words. Everything else is unchanged — `watchState` and `Status` stay `complete`, `Rating`
   and `Comment` as usual — so a reader that ignores `post` files it as before. `content` opens on
   `Rated <title> 3.5/5` or `Reviewed <title>`, without `#Watched`. A reader that knows `post`
   shows the note as a rating or a review rather than as a second finish.

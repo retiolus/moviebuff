@@ -41,7 +41,7 @@ from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
 from moviebuff.viewing_dates import Precision
-from moviebuff.viewings import SOURCE_MANUAL, NotOutYet, grade_holder
+from moviebuff.viewings import POSTED_AGAIN, SOURCE_MANUAL, NotOutYet, grade_holder
 from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
 
@@ -589,6 +589,12 @@ def tv_mark_watched(request, level, subject_id):
                 messages.success(request, _("Marked as watched."))
             else:
                 messages.success(request, _("Your viewing has been saved."))
+            if (
+                held is not None
+                and held.activity_id
+                and form.cleaned_data["visibility"] not in ("", held.visibility)
+            ):
+                messages.warning(request, POSTED_AGAIN)
             return _back_from(request, subject)
         messages.error(request, _("Your viewing could not be saved, please check the form."))
     else:
@@ -931,6 +937,7 @@ def _log_viewing(request, subject, entry):
             if entry is not None and entry.pk
             else None
         )
+        published_for = entry.visibility if entry is not None and entry.activity_id else None
         form = TvWatchForm(request.POST, instance=entry, reader=request.user, graded=graded)
         if form.is_valid():
             log_viewing(
@@ -940,6 +947,8 @@ def _log_viewing(request, subject, entry):
                 announce=form.cleaned_data.get("announce", False),
             )
             messages.success(request, _("Your log has been saved."))
+            if published_for not in (None, entry.visibility):
+                messages.warning(request, POSTED_AGAIN)
             return redirect(_subject_url(subject))
         messages.error(request, _("Your log could not be saved, please check the form."))
     else:

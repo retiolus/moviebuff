@@ -12,6 +12,7 @@ import datetime
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity
@@ -20,8 +21,8 @@ from moviebuff.viewing_dates import Precision
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.services.entries import catch_up, log_viewing, mark_watched, set_standing, tick
 from tv.services.progress import set_progress
-from tv.services.removals import remove_viewing, unmark_watched
-from tv.services.viewings import set_watched, tick_in_a_run
+from tv.services.removals import remove_viewing, unmark_watched, untick_episodes
+from tv.services.viewings import quick_watch, set_watched, tick_in_a_run
 
 AN_HOUR_AND_MORE = CORRECTION_WINDOW + datetime.timedelta(minutes=5)
 
@@ -135,10 +136,64 @@ class SeriesPublicationTests(TestCase):
             setattr(watch, field, value)
         return log_viewing(self.user, watch, was=before)
 
+    def test_an_episode_graded_in_an_evening_stays_in_it_and_posts_its_grade(self):
+        self.tick(self.episodes[0])
+        self.tick(self.episodes[1])
+        second = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+
+        self.correct(second, rating=4.0)
+
+        second.refresh_from_db()
+        self.assertIsNotNone(second.session_id)
+        self.assertIn("S01E01–E02", self.evening().activity.payload["object"]["content"])
+        own = second.activity.payload["object"]
+        self.assertTrue(own["content"].startswith("Rated "), own["content"])
+        self.assertEqual(own["tv"]["post"], "rating")
+
+    def test_a_review_on_an_episode_of_an_evening_never_sent_is_sent(self):
+        catch_up(
+            self.user,
+            [self.episodes[0]],
+            watched_date=timezone.now() - datetime.timedelta(days=40),
+        )
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+
+        self.correct(watch, review="The pilot holds up.")
+
+        watch.refresh_from_db()
+        self.assertFalse(watch.activity.backfilled)
+        self.assertTrue(watch.activity.payload["object"]["content"].startswith("Reviewed "))
+
+    def test_a_rating_on_an_episode_follows_its_evening_s_sending(self):
+        catch_up(
+            self.user,
+            [self.episodes[0]],
+            watched_date=timezone.now() - datetime.timedelta(days=40),
+        )
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+
+        self.correct(watch, rating=3.0)
+
+        watch.refresh_from_db()
+        self.assertTrue(watch.activity.backfilled)
+
+    def test_an_episode_moved_to_another_day_leaves_its_evening_with_a_post_of_its_own(self):
+        self.tick(self.episodes[0])
+        self.tick(self.episodes[1])
+        second = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+
+        self.correct(second, watched_date=timezone.now() - datetime.timedelta(days=5))
+
+        second.refresh_from_db()
+        self.assertIsNone(second.session_id)
+        self.assertIsNotNone(second.activity_id)
+        self.assertNotIn("E02", self.evening().activity.payload["object"]["content"])
+        self.assertFalse(second.activity.backfilled)
+
     # --- Standings ---------------------------------------------------------------
 
     def standing(self):
-        return TvProgress.objects.get(user=self.user, season=self.season)
+        return TvProgress.objects.live().get(user=self.user, season=self.season)
 
     def test_giving_up_soon_after_starting_takes_the_watching_post_down(self):
         set_standing(self.user, self.season, TvProgress.WATCHING)
@@ -269,4 +324,198 @@ class SeriesPublicationTests(TestCase):
         viewing.refresh_from_db()
         self.assertTrue(viewing.activity.backfilled)
 
+    # --- Another audience ---------------------------------------------------------
+
+    def test_the_member_is_told_the_old_post_s_replies_are_gone(self):
+        self.marked_by_hand()
+        viewing = TvWatch.objects.get(user=self.user, season=self.season)
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("tv_edit_watch", args=[viewing.id]),
+            {
+                "watched_date": timezone.localdate(viewing.watched_date).isoformat(),
+                "rating": "",
+                "review": "",
+                "visibility": "followers",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "replies and reactions to the old post are gone")
+
+    # --- What the reviews found ---------------------------------------------------
+
+    def test_an_import_s_grade_on_an_episode_of_a_sent_evening_is_not_sent(self):
+        self.tick(self.episodes[0])
+
+        set_watched(self.user, self.episodes[0], rating=4.0, fill_only=True, sent=False)
+
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        self.assertTrue(watch.activity.backfilled)
+
+    def test_a_grade_does_not_restart_the_hour_of_an_evening_episode(self):
+        self.tick(self.episodes[0])
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        aged(self.evening(), watch)
+        self.correct(watch, rating=4.0)
+        evening = self.evening()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            remove_viewing(TvWatch.objects.get(pk=watch.pk))
+
+        self.assertTrue(TvWatch.all_viewings.filter(pk=watch.pk).exists())
+        evening.activity.refresh_from_db()
+        self.assertEqual(evening.activity.type, "Create")
+
+    def test_an_evening_emptied_after_the_hour_keeps_the_row_its_post_hangs_on(self):
+        self.tick(self.episodes[0])
+        aged(self.evening(), TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
+
+        with self.captureOnCommitCallbacks(execute=True):
+            remove_viewing(TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
+
+        evening = self.evening()
+        self.assertEqual(evening.activity.type, "Create")
+        self.assertIsNotNone(evening.closed_at)
+
+    def test_episodes_swept_away_together_date_their_evening_by_the_latest(self):
+        self.tick(self.episodes[0])
+        aged(self.evening(), TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
+        self.tick(self.episodes[1])
+        published = self.evening().activity
+
+        with self.captureOnCommitCallbacks(execute=True):
+            untick_episodes(self.user, self.episodes[:2])
+
+        published.refresh_from_db()
+        self.assertEqual(published.type, "Delete")
+
+    def test_a_season_finished_as_a_record_leaves_a_public_watching_standing(self):
+        set_standing(self.user, self.season, TvProgress.WATCHING)
+        watching = self.standing().activity
+
+        catch_up(
+            self.user, self.episodes, watched_date=timezone.now() - datetime.timedelta(days=40)
+        )
+
+        watching.refresh_from_db()
+        self.assertEqual(watching.type, "Create")
+
+    def test_the_only_episode_of_an_evening_moved_to_another_day_moves_its_evening(self):
+        self.tick(self.episodes[0])
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        moved_to = timezone.now() - datetime.timedelta(days=5)
+
+        self.correct(watch, watched_date=moved_to)
+
+        watch.refresh_from_db()
+        self.assertIsNone(watch.activity_id)
+        self.assertEqual(FediActivity.objects.filter(type__in=("Create", "Update")).count(), 1)
+        said = self.evening().activity.payload["object"]
+        self.assertTrue(
+            said["startTime"].startswith(timezone.localdate(moved_to).isoformat()), said
+        )
+
+    def test_the_only_episode_of_an_evening_given_no_date_leaves_it(self):
+        self.tick(self.episodes[0])
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+
+        self.correct(watch, watched_date=None, watched_precision=Precision.UNKNOWN)
+
+        watch.refresh_from_db()
+        self.assertIsNone(watch.session_id)
+
+    def test_the_only_episode_of_an_evening_dated_to_a_month_leaves_it(self):
+        self.tick(self.episodes[0])
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+
+        self.correct(
+            watch,
+            watched_date=datetime.datetime(2024, 3, 1, tzinfo=datetime.UTC),
+            watched_precision=Precision.MONTH,
+        )
+
+        watch.refresh_from_db()
+        self.assertIsNone(watch.session_id)
+        self.assertIsNotNone(watch.activity_id)
+
+    def test_an_old_play_keeps_out_of_tonight_s_evening(self):
+        quick_watch(self.user, self.episodes[0], sent=False)
+
+        self.tick(self.episodes[1])
+
+        tonight = TvWatch.objects.get(user=self.user, episode=self.episodes[1]).session
+        self.assertEqual(tonight.ticks.count(), 1)
+        self.assertFalse(tonight.activity.backfilled)
+
+    def test_a_kept_evening_is_not_taken_down_by_a_later_slip(self):
+        self.tick(self.episodes[0])
+        evening = self.evening()
+        aged(evening, TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
+        with self.captureOnCommitCallbacks(execute=True):
+            untick_episodes(self.user, [self.episodes[0]])
+        again = log_viewing(
+            self.user,
+            TvWatch(
+                user=self.user,
+                episode=self.episodes[0],
+                watched_date=timezone.now(),
+                visibility="public",
+            ),
+            was=None,
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            remove_viewing(TvWatch.objects.get(pk=again.pk))
+
+        evening.activity.refresh_from_db()
+        self.assertEqual(evening.activity.type, "Create")
+
+    def test_a_dropped_standing_cleared_by_an_episode_keeps_its_row(self):
+        set_standing(self.user, self.season, TvProgress.DROPPED)
+        dropped = self.standing()
+        TvProgress.objects.filter(pk=dropped.pk).update(
+            updated_at=timezone.now() - datetime.timedelta(days=1)
+        )
+
+        self.tick(self.episodes[0])
+
+        kept = TvProgress.objects.get(pk=dropped.pk)
+        self.assertIsNotNone(kept.removed_at)
+        self.assertEqual(kept.activity_id, dropped.activity_id)
+
+    def test_changing_who_sees_a_season_from_its_picker_warns_too(self):
+        self.marked_by_hand()
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.id]),
+            {
+                "watched_date": (timezone.localdate() - datetime.timedelta(days=2)).isoformat(),
+                "date_order": "ymd",
+                "visibility": "followers",
+                "episode": [episode.id for episode in self.episodes],
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "replies and reactions to the old post are gone")
+
     # --- Rewatching --------------------------------------------------------------
+
+    def test_a_season_watched_again_says_it_was_rewatched(self):
+        self.marked_by_hand()
+        again = TvWatch(
+            user=self.user,
+            season=self.season,
+            watched_date=timezone.now(),
+            watched_precision=Precision.DAY,
+            visibility="public",
+        )
+
+        log_viewing(self.user, again, was=None)
+
+        again.refresh_from_db()
+        content = again.activity.payload["object"]["content"]
+        self.assertTrue(content.startswith("Rewatched "), content)

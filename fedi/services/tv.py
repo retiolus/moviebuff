@@ -165,7 +165,7 @@ def tv_identity(subject, level, watched=(), stands="", post="") -> dict:
     # to disagree.
     if stands and level == "episode":
         identity[STANDS_FIELD] = stands
-    if post in (RATING_POST, REVIEW_POST) and level != "episode":
+    if post in (RATING_POST, REVIEW_POST):
         identity[POST_FIELD] = post
     return identity
 
@@ -174,10 +174,10 @@ def rated_or_reviewed(obj: dict) -> str:
     """Return :data:`RATING_POST` or :data:`REVIEW_POST` for a note that is one, else ``""``.
 
     Remote data: only the two words this server writes are read, and only on a
-    season or a series.
+    season, a series, or an episode graded within the evening it was watched in.
     """
     identity = obj.get("tv")
-    if not isinstance(identity, dict) or identity.get("type") not in ("season", "show"):
+    if not isinstance(identity, dict) or identity.get("type") not in ("season", "show", "episode"):
         return ""
     said = identity.get(POST_FIELD)
     return said if said in (RATING_POST, REVIEW_POST) else ""

@@ -65,17 +65,23 @@ def stated_at(row, arrived=None):
     """When ``row``'s statement was made, or ``None`` if the table dates nothing.
 
     An entry with a post spoke when the post was published, and a correction or a
-    second press of the same button does not make it speak again. A run of
-    episodes speaks with each episode that joins it, so it is dated by the last
-    one to arrive — ``arrived``, for one that has just left it.
+    second press of the same button does not make it speak again — nor a new
+    audience, which publishes the post anew but says nothing new about a viewing.
+    A run of episodes speaks with each episode that joins it, so it is dated by the
+    last one to arrive — ``arrived``, for one that has just left it — and so is
+    every episode in it, whose post it is.
     """
     if hasattr(row, "ticks"):
         latest = row.ticks.aggregate(latest=models.Max("created_at"))["latest"]
         candidates = [moment for moment in (latest, arrived) if moment is not None]
         return max(candidates) if candidates else row.opened_at
+    run = getattr(row, "session", None)
+    if run is not None:
+        return stated_at(run)
     note = getattr(row, "activity", None)
     if note is not None:
-        return note.created_at
+        logged = getattr(row, "created_at", None) if hasattr(row, "watched_date") else None
+        return min(note.created_at, logged) if logged is not None else note.created_at
     for column in _STATEMENT_COLUMNS:
         said_at = getattr(row, column, None)
         if said_at is not None:

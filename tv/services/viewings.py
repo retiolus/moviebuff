@@ -20,13 +20,19 @@ from .progress import (
     set_progress,
     take_back_giving_up,
 )
-from .publishing import watch_written, watches_rewritten
+from .publishing import evening_sent, watch_written, watches_rewritten
 from .removals import untick_episodes
-from .runs import leave_watch_session, open_watch_session, settle_watch_session
+from .runs import (
+    BINGE_WINDOW,
+    leave_watch_session,
+    open_watch_session,
+    redate_alone,
+    settle_watch_session,
+)
 from .sweeps import carry_the_sweep, record_the_sweep, restamp_the_sweep
 
 
-def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
+def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref="", sent=True):
     """Log a viewing of ``subject`` dated now, unless the member has one already.
 
     The fast path for ticking off an episode. Like the movie page's one-tap viewing,
@@ -45,7 +51,8 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     instead of beside it. A viewing made here by hand carries no reference at
     all, which is what leaves a rewatch free to repeat. Nothing is stamped on a
     viewing that was already there: that one was somebody's own gesture, and an
-    event arriving afterwards does not get to claim it.
+    event arriving afterwards does not get to claim it. ``sent`` is whether what it
+    publishes is news to the member's followers.
     """
     field = subject_field(subject)
     entry = TvWatch.objects.filter(user=user, **{field: subject}).order_by(*NEWEST_FIRST).first()
@@ -56,8 +63,15 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         # One at a time is a run, and a run raises one note between them all —
         # see :class:`~tv.models.TvWatchSession`.
         with transaction.atomic():
-            entry = tick_in_a_run(user, subject, watched_date, source=source, source_ref=source_ref)
-            settle_watch_session(entry.session, watched_date, sent=True)
+            entry = tick_in_a_run(
+                user,
+                subject,
+                watched_date,
+                source=source,
+                source_ref=source_ref,
+                sent=sent,
+            )
+            settle_watch_session(entry.session, watched_date, sent=sent)
         return entry
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
     # Settled before the viewing is written, as :func:`set_watched` does: its
@@ -73,7 +87,7 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         **{field: subject},
     )
     entry.save()
-    watch_written(entry, was=None, sent=True, picked=ticked)
+    watch_written(entry, was=None, sent=sent, picked=ticked)
     # What it ticked is the viewing's, as a picker's is: narrowing it later
     # takes those episodes with it, and none ticked before it.
     record_the_sweep(user, entry, ticked)
@@ -82,7 +96,15 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
 
 
 def tick_in_a_run(
-    user, episode, when, *, visibility=None, source=SOURCE_MANUAL, source_ref="", joining=None
+    user,
+    episode,
+    when,
+    *,
+    visibility=None,
+    source=SOURCE_MANUAL,
+    source_ref="",
+    joining=None,
+    sent=None,
 ) -> TvWatch:
     """Log one episode inside the run it belongs to, leaving the run to be settled.
 
@@ -92,7 +114,9 @@ def tick_in_a_run(
     and ending it before the run is settled would let a second tick in at exactly
     the moment the count is being read.
     """
-    session = open_watch_session(user, episode, when, visibility=visibility, joining=joining)
+    session = open_watch_session(
+        user, episode, when, visibility=visibility, joining=joining, sent=sent
+    )
     entry = TvWatch.objects.create(
         user=user,
         episode=episode,
@@ -224,28 +248,64 @@ def set_watched(
     )
     record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
-    if isinstance(subject, TvEpisode) and speaks_on_its_own(watch):
-        # Said here rather than in the view: the pencil on an episode row, the
-        # log form and an import all arrive through this function, and only one
-        # of them used to take the episode out of the run it was ticked in — so
-        # the run went on counting it while it published a note of its own, and
-        # the same episode was announced twice.
-        leave_watch_session(watch)
     if not fill_only:
         # Not for an import: it promised the date already on a viewing stands.
         watches_rewritten(carry_completion_up(user, subject))
     return watch
 
 
-def speaks_on_its_own(watch: TvWatch) -> bool:
-    """Whether a viewing ticked in a run says something the run's note does not.
+def step_out_of_its_evening(watch: TvWatch, before) -> bool | None:
+    """Take a viewing ticked in a run out of it, now that it is written, if it no longer belongs.
 
-    A grade, a review, or an audience of its own: any of them takes it out of the
-    run, so it carries a note of its own rather than riding in one addressed to
-    somebody else.
+    ``before`` is what it said before (:func:`~tv.services.notes.said`). It leaves
+    for an audience of its own (:func:`speaks_on_its_own`), or for another day: an
+    evening is one day's — today's, three hours from its last episode at most — and
+    an episode moved anywhere else was watched some other time. The only episode
+    of its run takes the run along instead, whose post was always its own.
+
+    Returns whether the run's post was sent, which the post of its own follows, or
+    ``None`` when it stays.
     """
-    if watch.rating is not None or watch.review:
-        return True
+    session = watch.session
+    if session is None:
+        return None
+    moved_day = before is not None and (before[2], before[5]) != (
+        watch.watched_date,
+        watch.watched_precision,
+    )
+    if not speaks_on_its_own(watch):
+        if not moved_day or _same_evening(watch, session):
+            return None
+        # An evening is dated to the day; a month, a year or no date at all is the
+        # episode's own to say, in a post of its own.
+        if watch.watched_precision == Precision.DAY and session.ticks.count() == 1:
+            redate_alone(session, watch.watched_date)
+            return None
+    sent = evening_sent(session)
+    leave_watch_session(watch)
+    return sent
+
+
+def _same_evening(watch: TvWatch, session) -> bool:
+    """Whether ``watch``'s new date still falls inside the evening it was ticked in."""
+    if watch.watched_date is None or watch.watched_precision != Precision.DAY:
+        return False
+    day = timezone.localdate(watch.watched_date)
+    if day != timezone.localdate(session.last_tick_at):
+        return False
+    return day != timezone.localdate() or (
+        abs(watch.watched_date - session.last_tick_at) < BINGE_WINDOW
+    )
+
+
+def speaks_on_its_own(watch: TvWatch) -> bool:
+    """Whether a viewing ticked in a run is now for somebody the run's note is not for.
+
+    An audience of its own takes it out of the run, so it carries a note of its
+    own rather than riding in one addressed to somebody else. A grade or a review
+    does not: the episode was still watched that evening, and what the member
+    thought of it is a post of its own beside the run's.
+    """
     return watch.session_id is not None and watch.visibility != watch.session.visibility
 
 
@@ -379,6 +439,9 @@ def _upsert_subject_watch(
     if visibility:
         entry.visibility = visibility
     entry.save()
+    left = step_out_of_its_evening(entry, before)
+    if left is not None:
+        sent = left
     watch_written(
         entry,
         was=before,

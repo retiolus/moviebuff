@@ -12,6 +12,7 @@ from fedi.services.entry_notes import (
     announce_off_shelf,
     may_deliver,
     take_down,
+    widest_standing,
     write_entry_note,
     write_fresh_note,
 )
@@ -20,6 +21,7 @@ from fedi.services.movies import ACTION_TO_WIRE, WATCHED, WATCHLIST
 from fedi.services.notes import note_at, withdraw_note_at
 from fedi.services.tv import WIRE_COMPLETE, WIRE_WISHLIST
 from fedi.utils import absolute_url
+from moviebuff.viewing_dates import OLDEST_FIRST
 
 from .models import Watched, Watchlist
 
@@ -53,7 +55,7 @@ def publish_viewing(
     return write_entry_note(
         watched.user,
         watched,
-        viewing_body(watched),
+        viewing_body(watched, rewatch=is_a_rewatch(watched)),
         pieces=ACTION_TO_WIRE[WATCHED],
         delivered=may_deliver(watched.user, "fedi_rating_review"),
         sent=sent,
@@ -66,21 +68,36 @@ def review_written(review: str, before: tuple | None) -> bool:
     return bool(review) and (before is None or before[1] != review)
 
 
+def is_a_rewatch(watched: Watched) -> bool:
+    """Whether another viewing of the film still standing comes before this one."""
+    first = (
+        Watched.objects.filter(user=watched.user, movie_id=watched.movie_id)
+        .order_by(*OLDEST_FIRST)
+        .first()
+    )
+    return first is not None and first.pk != watched.pk
+
+
 def viewing_taken_back(watched: Watched, *, destroyed: bool) -> None:
     """Say a viewing was taken back: its note withdrawn, or the film off the shelf.
 
-    Taken back and kept, the viewing's note stays where it was published, and its
-    readers are told the film has left the watched shelf — only once no other
-    viewing of it is left there, and never about a note that does not stand.
+    Destroyed, it takes its note with it. Taken back and kept, its note stays where
+    it was published. Once no viewing of the film is left on the shelf, the readers
+    of the notes still standing about it are told, once, that it has left — those
+    of the one that reached furthest; never when no note about it stands.
     """
+    user = watched.user
     if destroyed:
-        take_down(watched.user, watched)
+        take_down(user, watched)
+        if watched.removed_at is not None:
+            # Taken back before: it left the shelf then, and was said to then.
+            return
+    if Watched.objects.filter(user=user, movie_id=watched.movie_id).exists():
         return
-    if Watched.objects.filter(user=watched.user, movie_id=watched.movie_id).exists():
-        return
+    told = Watched.all_viewings.filter(user=user, movie_id=watched.movie_id).values("activity")
     announce_off_shelf(
-        watched.user,
-        watched.activity,
+        user,
+        widest_standing(FediActivity.objects.filter(pk__in=told)),
         item_url=absolute_url(f"/movies/details/{watched.movie_id}/"),
         wire_state=WIRE_COMPLETE,
     )

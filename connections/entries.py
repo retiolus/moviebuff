@@ -225,7 +225,15 @@ def _log_subject(user, subject, watch, stamped, source):
             # episodes watched back to back publish one note instead of twelve —
             # which is the difference between a member's followers seeing an
             # evening and seeing a flood.
-            quick_watch(user, subject, source=source, source_ref=reference)
+            quick_watch(
+                user,
+                subject,
+                source=source,
+                source_ref=reference,
+                # Dated now until a media server's own time is read; sent by the
+                # day it was played, as a viewing logged here is.
+                sent=is_news(watch.played_at or stamped, Precision.DAY),
+            )
     except IntegrityError:
         return InboxEvent.IGNORED, _refused(
             TvWatch.all_viewings.filter(user=user, source=source, source_ref=reference)

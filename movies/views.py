@@ -22,7 +22,7 @@ from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewings import NotOutYet, grade_holder
+from moviebuff.viewings import POSTED_AGAIN, NotOutYet, grade_holder
 
 from .entries import (
     log_viewing,
@@ -481,6 +481,8 @@ def _log_viewing(request, entry):
     holder = grade_holder(movie_diary(entry.movie, request.user))
     graded = holder if holder is not None and holder.pk != entry.pk else None
     if request.method == "POST":
+        # Read before the form binds: validating it writes the new answers onto the row.
+        published_for = entry.visibility if entry.activity_id else None
         form = WatchedForm(request.POST, instance=entry, reader=request.user, graded=graded)
         if form.is_valid():
             log_viewing(
@@ -495,6 +497,8 @@ def _log_viewing(request, entry):
                 announce=form.cleaned_data.get("announce", False),
             )
             messages.success(request, _("Your log has been saved."))
+            if published_for not in (None, entry.visibility):
+                messages.warning(request, POSTED_AGAIN)
             return redirect("movie_details", movie_id=entry.movie_id)
         messages.error(request, _("Your log could not be saved, please check the form."))
     else:

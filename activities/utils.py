@@ -42,10 +42,11 @@ def hashtag_html(names) -> str:
     )
 
 
-def build_activity_content(watched) -> str:
+def build_activity_content(watched, *, verb: str = "Watched") -> str:
     """Return sanitized HTML content for a Watched activity.
 
-    ``watched`` is expected to be an instance of ``movies.models.Watched``.
+    ``watched`` is expected to be an instance of ``movies.models.Watched``; ``verb``
+    opens the sentence, "Rewatched" for a viewing that is not the member's first.
     """
     movie = watched.movie
     title = escape(movie.title)
@@ -60,7 +61,7 @@ def build_activity_content(watched) -> str:
     # rather than the one UTC was on when the row was read back, and no more
     # precisely than the member gave it.
     when = on_the_wire(watched.watched_date, watched.watched_precision)
-    parts.append(f'Watched <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
+    parts.append(f'{verb} <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
 
     if watched.rating is not None:
         rating = watched.rating

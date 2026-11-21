@@ -55,7 +55,7 @@ class RollUpTests(TestCase):
 
     def state(self, container):
         field = "season" if isinstance(container, TvSeason) else "show"
-        row = TvProgress.objects.filter(user=self.user, **{field: container}).first()
+        row = TvProgress.objects.live().filter(user=self.user, **{field: container}).first()
         return row.state if row else None
 
     # --- Upwards ------------------------------------------------------------
@@ -310,7 +310,7 @@ class ASeasonIsAnsweredByItsOwnEpisodesTests(TestCase):
 
     def state(self, container):
         field = "season" if isinstance(container, TvSeason) else "show"
-        row = TvProgress.objects.filter(user=self.user, **{field: container}).first()
+        row = TvProgress.objects.live().filter(user=self.user, **{field: container}).first()
         return row.state if row else None
 
     def test_the_finished_season_reads_watched(self):

@@ -6,12 +6,12 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 ## Your diary
 
 - **Log a viewing** with a date, an optional half-star grade and a review.
-- **Watch it again, log it again**: each viewing is kept, nothing is overwritten.
+- **Watch it again, log it again**: each viewing is kept, nothing is overwritten, and its post says you rewatched it.
 - **One rating and one review per title**, kept on your first viewing of it: a rewatch adds a day to your diary, not a second opinion. Rating it again from a later viewing changes the one grade.
 - A film or a series that is not out yet cannot be marked watched or rated: a film is out once any of its release dates has passed, anywhere, and one dated nowhere counts as out. It can still go on your watchlist.
 - **Dates as precise as you remember**: a day, a month, a year, or no date at all, typed in figures in your country's order or picked from a calendar.
 - **History** on a title's page lists everything you did with it, each step undoable on its own. Taking something back after its post has been out an hour tells your followers once that it left your shelf — never for something that was never posted, and for a viewing only when no other viewing of the title is left.
-- **Choose who sees each entry**: public, unlisted, followers only, or only you; set the default in Settings › Privacy.
+- **Choose who sees each entry**: public, unlisted, followers only, or only you; set the default in Settings › Privacy. Changing who sees an entry already posted posts it again for them, and says that the replies and reactions to the old post are gone.
 - **Filling in the past** — a viewing from more than 30 days ago, or dated to a month or a year — stays on your page and is not pushed into your followers' feeds, unless you tick Send to my followers or write a review. A correction reaches your followers only if the post it corrects did; a review you write or rewrite always does.
 - Mark your own review of a film or a series as a spoiler, and it is hidden behind a warning everywhere it goes.
 
@@ -25,6 +25,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - A "Watching" set less than an hour before you log what you saw of that season or series is taken down, and the viewing's post stands in its place — unless that post reaches fewer readers or is not sent to your followers.
 - A season you finish is dated to the day you watched its last episode, and so is a grade given to it afterwards; the post then says you rated it.
 - A grade or a review given to a season or series you had already finished posts as a rating or a review, with its own badge, in feeds and in the title's history.
+- So does a grade or a review given to an episode you watched in an evening: the episode stays in the evening's post. Moved to another day, it leaves the evening and gets a post of its own.
 - A season or a series you set to Dropped stays dropped until you log an episode watched after dropping it; catching up on what you saw before leaves it as it is.
 - Your earlier Watching and Dropped posts stay, the history of how a series went; a Watching less than an hour old is taken down when you drop the series or finish it.
 - **No spoilers**: comments on episodes past the one you reached stay folded until you open them; a switch in Settings turns this off.

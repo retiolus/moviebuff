@@ -27,11 +27,15 @@ def _identifiers(movie) -> dict:
     return {"movie": ids} if ids else {}
 
 
-def viewing_body(watched) -> dict:
-    """What a viewing of a film says: the sentence, the film, the day, the grade and words."""
+def viewing_body(watched, *, rewatch: bool = False) -> dict:
+    """What a viewing of a film says: the sentence, the film, the day, the grade and words.
+
+    A ``rewatch`` says so in its sentence, so a reader can tell it from a first
+    viewing; its fields are a viewing's like any other.
+    """
     movie = watched.movie
     body = {
-        "content": build_activity_content(watched),
+        "content": build_activity_content(watched, verb="Rewatched" if rewatch else "Watched"),
         **_identifiers(movie),
         # The identifiers above only resolve for a peer reading the same
         # catalogues; this points at the movie itself, which anyone can fetch.

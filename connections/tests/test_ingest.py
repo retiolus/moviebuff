@@ -325,6 +325,12 @@ class EpisodeTests(IngestTestCase):
         self.first = TvEpisode.objects.create(season=self.season, episode_number=1)
         self.second = TvEpisode.objects.create(season=self.season, episode_number=2)
 
+    def test_an_episode_played_long_ago_is_published_without_sending(self):
+        self.arrive(an_event("watched", an_episode(seen=AN_EVENING), series=A_SERIES))
+
+        run = TvWatch.objects.get(user=self.user, episode=self.first).session
+        self.assertTrue(run.activity.backfilled)
+
     @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
     def test_episodes_marked_then_unmarked_at_once_leave_no_post_behind(self):
         for number in (1, 2):

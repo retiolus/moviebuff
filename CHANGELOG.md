@@ -29,6 +29,10 @@
 - Catching up on episodes of another day no longer rewrites tonight's evening.
 - A Dropped post now stays when you watch on; a Watching from minutes ago goes when you drop.
 - A movie put back on your watchlist minutes after taking it off is posted again.
+- A second viewing of a title is posted as "Rewatched".
+- Rating an episode of an evening keeps it in the evening and posts the rating apart.
+- An episode of an evening moved to another day leaves the evening with a post of its own.
+- Changing who sees a posted entry warns that its old replies and reactions are gone.
 
 ### Upgrading
 

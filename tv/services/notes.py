@@ -253,8 +253,11 @@ def review_written(review: str, before: tuple | None) -> bool:
 def _a_false_start(entry: TvProgress, was: str) -> bool:
     """Whether the "Watching" ``entry`` said moments ago is overtaken by a standing that ends it."""
     note = entry.activity
+    # A count reaching "Watched" is the viewings' business: the one that said more
+    # takes the "Watching" down, when it reaches the same readers as news.
     return (
-        was == TvProgress.WATCHING
+        not entry.derived
+        and was == TvProgress.WATCHING
         and entry.state in (TvProgress.DROPPED, TvProgress.WATCHED)
         and note is not None
         and note.deleted_at is None

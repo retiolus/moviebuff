@@ -23,7 +23,7 @@ from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.audience import addressed_as
+from fedi.audience import addressed_as, widest
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.notes import (
@@ -222,6 +222,13 @@ def write_fresh_note(
 def take_down(user: AbstractBaseUser, row: models.Model) -> None:
     """Withdraw the note ``row`` published, from everybody who could read it."""
     withdraw_note(user, getattr(row, "activity", None), row.ap_object_id)
+
+
+def widest_standing(notes) -> FediActivity | None:
+    """Of some notes, the one still standing that reaches the most readers."""
+    standing = [note for note in notes if note is not None and note.deleted_at is None]
+    reach = widest(note.visibility for note in standing)
+    return next((note for note in standing if note.visibility == reach), None)
 
 
 def announce_off_shelf(

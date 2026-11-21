@@ -618,7 +618,8 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             destroyed(*TvWatch.objects.filter(user=self.user, episode=self.episodes[0]))
 
-        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
+        # Kept, closed, as the one link to the post that still stands.
+        self.assertIsNotNone(TvWatchSession.objects.get(user=self.user).closed_at)
         self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
 
     def graded_out_of_its_run(self, episode):
@@ -690,14 +691,12 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
-class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
-    """Every path that grades an episode, not only the one nothing links to.
+class GradingAnEpisodeInItsEveningTests(TestCase):
+    """Every path that grades an episode, not only the log form.
 
-    `leave_watch_session` was called from the log form alone, and no control in
-    the interface leads there: the pencil on an episode row goes through
-    `set_watched`. So a graded episode stayed in the run, the run went on counting
-    it, and the same episode was announced twice — once by the run and once on its
-    own.
+    The episode was still watched that evening, so it stays in the evening's post;
+    what the member thought of it is a post of its own, a rating or a review, never
+    a second "Watched".
     """
 
     @classmethod
@@ -717,7 +716,7 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_the_pencil_on_an_episode_row_takes_it_out_of_the_run(self):
+    def test_the_pencil_on_an_episode_row_keeps_it_in_its_evening(self):
         for episode in self.episodes[:3]:
             quick_watch(self.user, episode)
         run = TvWatchSession.objects.get(user=self.user)
@@ -725,21 +724,22 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
         set_watched(self.user, self.episodes[1], rating=5.0, review="the finest hour")
 
         watch = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
-        self.assertIsNone(watch.session_id)
-        self.assertIsNotNone(watch.activity_id)
+        self.assertEqual(watch.session_id, run.pk)
         run.refresh_from_db()
-        self.assertEqual(run.ticks.count(), 2)
-        self.assertIn("Watched S01E01, S01E03 of", run.activity.payload["object"]["content"])
+        self.assertEqual(run.ticks.count(), 3)
+        self.assertIn("Watched S01E01–E03 of", run.activity.payload["object"]["content"])
+        own = watch.activity.payload["object"]
+        self.assertTrue(own["content"].startswith("Reviewed "), own["content"])
 
-    def test_the_same_episode_is_never_announced_twice(self):
+    def test_the_same_episode_is_never_announced_watched_twice(self):
         for episode in self.episodes[:3]:
             quick_watch(self.user, episode)
 
         set_watched(self.user, self.episodes[1], rating=5.0)
 
-        run = TvWatchSession.objects.get(user=self.user)
-        counted = run.ticks.values_list("episode_id", flat=True)
-        self.assertNotIn(self.episodes[1].pk, counted)
+        own = TvWatch.objects.get(user=self.user, episode=self.episodes[1]).activity
+        self.assertEqual(own.payload["object"]["tv"]["post"], "rating")
+        self.assertFalse(own.payload["object"]["content"].startswith("Watched"))
 
 
 class TicksLandingTogetherTests(TransactionTestCase):

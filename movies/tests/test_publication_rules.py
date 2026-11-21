@@ -11,12 +11,19 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from moviebuff.viewing_dates import Precision
-from movies.entries import log_viewing, remove_viewing, shelve_movie, unshelve_movie
+from movies.entries import (
+    log_viewing,
+    remove_viewing,
+    shelve_movie,
+    unlog_movie,
+    unshelve_movie,
+)
 from movies.models import Watched
 from movies.tests.test_logging import complete_movie
 
@@ -97,6 +104,24 @@ class SentOrPublishedTests(TestCase):
         self.assertEqual(first.rating, 4.5)
         self.assertFalse(self.sent(first))
 
+    def test_a_rewatch_says_it_is_one(self):
+        self.log()
+
+        rewatch = self.log(day=timezone.now())
+
+        self.assertTrue(
+            rewatch.activity.payload["object"]["content"].startswith("Rewatched "),
+            rewatch.activity.payload["object"]["content"],
+        )
+
+    def test_the_first_viewing_says_watched(self):
+        first = self.log()
+
+        self.log(day=timezone.now())
+
+        first.refresh_from_db()
+        self.assertTrue(first.activity.payload["object"]["content"].startswith("Watched "))
+
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class LeavingTheShelfTests(TestCase):
@@ -166,6 +191,46 @@ class LeavingTheShelfTests(TestCase):
         self.assertEqual(removal.visibility, "followers")
         self.assertNotIn("https://www.w3.org/ns/activitystreams#Public", removal.payload["to"])
 
+    def test_the_shelf_is_left_where_the_widest_post_was_read(self):
+        older = self.viewing(LONG_AGO)
+        FediActivity.objects.filter(pk=older.activity_id).update(visibility="direct")
+        self.viewing(timezone.now() - datetime.timedelta(days=2))
+
+        unlog_movie(self.user, self.movie)
+
+        removal = self.removals().get()
+        self.assertEqual(removal.visibility, "public")
+
+    def test_the_last_viewing_destroyed_still_tells_of_an_older_post_standing(self):
+        older = self.viewing(LONG_AGO)
+        newer = log_viewing(
+            self.user,
+            Watched(user=self.user, movie=self.movie),
+            watched_date=timezone.now(),
+            watched_precision=Precision.DAY,
+            rating=None,
+            review="",
+            spoiler=False,
+            visibility="public",
+        )
+        remove_viewing(older)
+        self.assertFalse(self.removals().exists())
+
+        remove_viewing(newer)
+
+        self.assertEqual(self.removals().count(), 1)
+
+    def test_a_viewing_taken_back_before_says_nothing_more_when_destroyed(self):
+        first = self.viewing(LONG_AGO)
+        second = self.viewing(timezone.now() - datetime.timedelta(days=2))
+        remove_viewing(first)
+        remove_viewing(Watched.objects.get(pk=second.pk))
+        self.assertEqual(self.removals().count(), 1)
+
+        remove_viewing(Watched.all_viewings.get(pk=first.pk), forget=True)
+
+        self.assertEqual(self.removals().count(), 1)
+
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WatchlistTests(TestCase):
@@ -184,3 +249,47 @@ class WatchlistTests(TestCase):
         self.assertTrue(again.ap_object_id)
         self.assertEqual(FediActivity.objects.filter(type="Create").count(), 1)
         self.assertEqual(FediActivity.objects.filter(type="Delete").count(), 1)
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class AnotherAudienceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.movie.refresh_from_db()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.entry = log_viewing(
+            self.user,
+            Watched(user=self.user, movie=self.movie),
+            watched_date=timezone.now(),
+            watched_precision=Precision.DAY,
+            rating=None,
+            review="",
+            spoiler=False,
+            visibility="public",
+        )
+
+    def edit(self, visibility):
+        return self.client.post(
+            reverse("edit_watched", args=[self.entry.id]),
+            {
+                "watched_date": timezone.localdate().isoformat(),
+                "rating": "",
+                "review": "",
+                "visibility": visibility,
+            },
+            follow=True,
+        )
+
+    def test_the_member_is_told_the_old_post_s_replies_are_gone(self):
+        response = self.edit("followers")
+
+        self.assertContains(response, "replies and reactions to the old post are gone")
+
+    def test_nothing_is_said_when_the_audience_stays(self):
+        response = self.edit("public")
+
+        self.assertNotContains(response, "replies and reactions to the old post are gone")

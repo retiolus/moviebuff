@@ -221,7 +221,7 @@ class ConfirmEpisodesTests(LinkCase):
         second.refresh_from_db()
         self.assertEqual({first.status, second.status}, {InboxEvent.PROCESSED})
 
-    def test_a_waiting_rating_is_filled_in_and_the_episode_is_told_once(self):
+    def test_a_waiting_rating_is_filled_in_beside_the_evening(self):
         event = self.stranded(s22(8))
         rated = self.stranded(s22(8, "rated", rating=8.0))
 
@@ -231,11 +231,12 @@ class ConfirmEpisodesTests(LinkCase):
         self.assertEqual(rated.status, InboxEvent.PROCESSED)
         watch = TvWatch.objects.get()
         self.assertEqual(watch.rating, 4.0)
-        self.assertIsNone(watch.session)
-        self.assertEqual(self.notes().count(), 1)
-        self.assertFalse(TvWatchSession.objects.exists())
+        # Watched that evening, and rated: the evening's post and the rating's own.
+        self.assertIsNotNone(watch.session)
+        self.assertEqual(self.notes().count(), 2)
+        self.assertEqual(watch.activity.payload["object"]["tv"]["post"], "rating")
 
-    def test_a_graded_episode_speaks_for_itself_and_the_run_for_the_rest(self):
+    def test_a_graded_episode_stays_in_its_evening_and_posts_its_grade(self):
         event = self.stranded(s22(8))
         self.stranded(s22(8, "rated", rating=8.0))
         other = self.stranded(s22(9))
@@ -243,9 +244,10 @@ class ConfirmEpisodesTests(LinkCase):
         self.confirm((event.pk, self.episodes[1096].pk), (other.pk, self.episodes[1097].pk))
 
         run = TvWatchSession.objects.get()
-        self.assertEqual([tick.episode for tick in run.ticks.all()], [self.episodes[1097]])
+        self.assertEqual(
+            {tick.episode for tick in run.ticks.all()}, {self.episodes[1096], self.episodes[1097]}
+        )
         self.assertEqual(self.notes().count(), 2)
-        self.assertFalse(self.notes().filter(type="Update").exists())
 
 
 class WhoIsToldTests(LinkCase):

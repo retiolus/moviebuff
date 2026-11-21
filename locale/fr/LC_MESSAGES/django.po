@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 12:14+0100\n"
+"POT-Creation-Date: 2026-11-21 14:55+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -10165,6 +10165,14 @@ msgstr "%(day)s, %(month)s, %(year)s, ou vide"
 #: moviebuff/viewings.py
 msgid "Logged here"
 msgstr "Consigné ici"
+
+#: moviebuff/viewings.py
+msgid ""
+"Posted again for its new readers: replies and reactions to the old post are "
+"gone."
+msgstr ""
+"Republié pour ses nouveaux lecteurs : les réponses et réactions de "
+"l'ancienne publication sont perdues."
 
 #: moviebuff/visibility.py
 msgid ""

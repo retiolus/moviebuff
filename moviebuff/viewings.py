@@ -56,6 +56,13 @@ def source_field() -> models.CharField:
     )
 
 
+# Said after a correction that changed who may read a viewing: its post is
+# withdrawn and published anew, and what it had collected stays with the old one.
+POSTED_AGAIN = _(
+    "Posted again for its new readers: replies and reactions to the old post are gone."
+)
+
+
 class NotOutYet(Exception):
     """A viewing or a grade claimed on a title the catalogue has not released."""
 

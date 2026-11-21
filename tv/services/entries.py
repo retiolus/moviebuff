@@ -19,13 +19,13 @@ from .notes import review_written, said
 from .progress import recompute_progress, set_progress, take_back_giving_up
 from .publishing import watch_written, watches_rewritten
 from .removals import remove_viewing
-from .runs import leave_watch_session, settle_watch_session
+from .runs import settle_watch_session
 from .sweeps import carry_the_sweep, restamp_the_sweep
 from .viewings import (
     has_aired,
     quick_watch,
     set_watched,
-    speaks_on_its_own,
+    step_out_of_its_evening,
     subject_watch,
     tick_in_a_run,
 )
@@ -115,6 +115,9 @@ def log_viewing(user, entry, *, was, announce=False):
         # Settled before the viewing is written: the note it raises reads the standing.
         take_back_giving_up(user, subject, dated=entry.watched_date)
         entry.save()
+        left = step_out_of_its_evening(entry, before)
+        if left is not None:
+            sent = left
         watch_written(
             entry, was=before, sent=sent, review_news=review_written(entry.review, before)
         )
@@ -128,10 +131,6 @@ def log_viewing(user, entry, *, was, announce=False):
                     sent=is_news(holder.watched_date, holder.watched_precision),
                     review_news=review_written(holder.review, held),
                 )
-    if speaks_on_its_own(entry):
-        # Saying something about one episode, or to somebody else, takes it out
-        # of the run it was ticked in, so it can carry a note of its own.
-        leave_watch_session(entry)
     restamp_the_sweep(user, entry)
     recompute_progress(user, subject)
     if isinstance(subject, TvEpisode):

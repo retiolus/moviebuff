@@ -134,7 +134,9 @@ def take_back_giving_up(user, subject, *, dated) -> None:
             updated_at__lt=dated,
             **{container_field(container): container},
         ):
-            entry.delete()
+            # Kept, marked, as the one link to the post that said it.
+            entry.removed_at = timezone.now()
+            entry.save(update_fields=["removed_at"])
 
 
 def _store_derived_progress(user, container) -> None:

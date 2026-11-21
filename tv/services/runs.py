@@ -22,7 +22,7 @@ from .run_notes import publish_run, taken_down
 BINGE_WINDOW = datetime.timedelta(hours=3)
 
 
-def open_watch_session(user, episode, when, *, visibility=None, joining=None):
+def open_watch_session(user, episode, when, *, visibility=None, joining=None, sent=None):
     """Return the run this tick belongs to, opening one if the last has closed.
 
     Scoped to the series: two series watched the same evening are two runs, and
@@ -32,7 +32,8 @@ def open_watch_session(user, episode, when, *, visibility=None, joining=None):
     ends the one that is open. It opens a run of its own, closed from the start
     so that nothing joins it later — ``joining`` is the run an earlier episode of
     the same gesture opened, which the next one of that season and audience
-    joins.
+    joins. ``sent`` is whether the tick is news: an evening already published
+    the other way — sent, or kept from the member's followers — is not its own.
 
     Four things end a run. The window shutting, by the clock, is one; a tick landing in another
     season is another, which makes it the start of something rather than more of
@@ -64,6 +65,9 @@ def open_watch_session(user, episode, when, *, visibility=None, joining=None):
                 and not _left_the_season_behind(session, episode)
                 and session.visibility == audience
                 and not taken_down(session)
+                and (
+                    sent is None or session.activity is None or session.activity.backfilled != sent
+                )
             ):
                 return session
             # Whichever of those it is, the run is over and says so — which is also
@@ -205,11 +209,30 @@ def resettle_after_a_tick_went(session_id, episode_id=None, arrived=None) -> Non
             return
         # Nothing left in it, so it no longer holds the next tick open. Its post goes
         # by the shelf rule: inside the correction window the whole evening was a
-        # slip, and past it what was said was said. The row has to go either way, and
-        # with it the only link to that post.
-        if within_correction_window(session, arrived) and not taken_down(session):
+        # slip, and goes with its row; past it what was said was said, and the row is
+        # kept, closed, as the one link to that post — for whoever takes it down later.
+        standing = session.activity is not None and not taken_down(session)
+        if standing and not within_correction_window(session, arrived):
+            TvWatchSession.objects.filter(pk=session.pk, closed_at__isnull=True).update(
+                closed_at=timezone.now()
+            )
+            return
+        if standing:
             withdraw_note(session.user, session.activity, session.ap_object_id)
         TvWatchSession.objects.filter(pk=session.pk).delete()
+
+
+def redate_alone(session, when) -> None:
+    """Move a run of one episode to the day that episode was really watched.
+
+    Its post is that episode's: rewritten to the new day rather than left behind
+    beside a second post saying the same thing. Closed, since an evening is today's.
+    """
+    session.last_tick_at = when
+    if session.closed_at is None:
+        session.closed_at = timezone.now()
+    session.save(update_fields=["last_tick_at", "closed_at"])
+    publish_run(session)
 
 
 def leave_watch_session(watch):
@@ -226,7 +249,9 @@ def leave_watch_session(watch):
     session = watch.session
     if session is None:
         return
-    moved = watch.visibility != session.visibility
+    # Kept from some of the run's readers: they were told of an episode they may
+    # no longer read. Opened wider, the run's note is still true for its own.
+    moved = narrower(session.visibility, watch.visibility) != session.visibility
     watch.session = None
     watch.save(update_fields=["session"])
     if session.ticks.exists():
@@ -276,7 +301,7 @@ def withdraw_run_emptied_by(watch: TvWatch) -> None:
         return
     with transaction.atomic():
         for run in _emptied_runs_about(watch).select_for_update(of=("self",)):
-            if within_correction_window(run, watch.created_at):
+            if within_correction_window(run):
                 withdraw_note(run.user, run.activity, run.ap_object_id)
                 TvWatchSession.objects.filter(pk=run.pk).delete()
 
