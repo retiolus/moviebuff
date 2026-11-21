@@ -533,7 +533,7 @@ def sync_remote_actor(actor_id: str) -> dict:
     The outbox is read in two parts. What an account published most recently is
     at the top, so that is where a revisit looks — and it is the only way this
     server hears about an entry that was never delivered to it, which is every entry
-    an import writes (see :mod:`fedi.backfill`) and every entry by an account
+    an import writes (see :mod:`fedi.services.entry_notes`) and every entry by an account
     nobody here follows. Below that is history, read downwards a stretch per run
     and remembered on the actor, because starting from the top every time reads
     the same newest pages for ever and never reaches the rest.

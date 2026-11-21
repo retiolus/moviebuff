@@ -1828,7 +1828,7 @@ def enqueue_fanout(activity: FediActivity) -> int:
     # A note written by an import is a record, not an announcement, and a decade
     # of viewings delivered at once would flood every follower's feed. The guard
     # sits here, at the one place they all pass through, rather than at each of
-    # the callers that decide whether to publish. See :mod:`fedi.backfill`.
+    # the callers that decide whether to publish. See :mod:`fedi.services.entry_notes`.
     #
     # A withdrawal is not an announcement and is never held back by it: held
     # back, an imported entry taken back would leave its note standing for ever

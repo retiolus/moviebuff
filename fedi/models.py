@@ -321,17 +321,12 @@ class FediActivity(models.Model):
         return f"{self.type} {self.ap_id}"
 
     def save(self, *args, **kwargs):
-        from fedi.backfill import is_backfilling
         from fedi.cards import note_action
 
         self.object_id = note_id_of(self.payload)
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
         self.action = note_action(obj) if isinstance(obj, dict) else ""
         adding = self._state.adding
-        # A list's post written during a backfill is a record whatever built it
-        # (:mod:`fedi.backfill`); an entry's caller says so itself.
-        if adding and is_backfilling():
-            self.backfilled = True
         settle_topic(self, obj)
         self.hashtags = filed_under(obj)
         fields = kwargs.get("update_fields")

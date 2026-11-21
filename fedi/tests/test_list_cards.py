@@ -17,7 +17,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.backfill import backfilling
 from fedi.cards import build_card
 from fedi.list_cards import PREVIEW_POSTERS, list_previews
 from fedi.models import FediActivity, FediFollowing, FediLike, FediReply, FediReport, FediShare
@@ -63,14 +62,14 @@ class AListCardTests(TestCase):
             updated_at=changed or self.made,
         )
 
-    def publish(self, header, works=(), *, activity=None, note_uuid=None):
+    def publish(self, header, works=(), *, activity=None, note_uuid=None, announce=True):
         return write_list_note(
             owner=self.alice,
             header=header,
             works=list(works),
             activity=activity,
             note_uuid=note_uuid,
-            announce=True,
+            announce=announce,
         )
 
     def films(self, count, *, start=0):
@@ -165,8 +164,7 @@ class AListCardTests(TestCase):
         self.assertLess(body.index(self.card_key(later)), body.index(self.card_key(moved_note)))
 
     def test_the_owners_activity_tab_shows_the_card_records_included(self):
-        with backfilling():
-            act, _ = self.publish(self.header())
+        act, _ = self.publish(self.header(), announce=False)
         note_id = self.note_of(act)["id"]
 
         self.assertTrue(act.backfilled)

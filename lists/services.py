@@ -6,7 +6,6 @@ on PostgreSQL, one holding an entry and waiting for the list, the other holding
 the list and waiting for the entry.
 """
 
-from contextlib import nullcontext
 from datetime import datetime, timedelta
 
 from django.conf import settings
@@ -14,7 +13,6 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from fedi.backfill import backfilling
 from fedi.services.list_notes import withdraw_list_note, write_list_note
 from movies.models import Movie
 from users.selectors_restrictions import is_held_back
@@ -293,7 +291,7 @@ def list_publish(*, list_id: int, now: datetime) -> str:
     writes nothing, and one racing it waits on the lock and then does the same.
     The post is delivered once this commits (:func:`write_list_note`). A list that
     existed before lists federated, and has not changed since, is written as a
-    record (:mod:`fedi.backfill`); any change makes it news.
+    record; any change makes it news.
     """
     lst = _locked(list_id)
     if lst is None:
@@ -309,16 +307,14 @@ def list_publish(*, list_id: int, now: datetime) -> str:
         return UNCHANGED
     if now - lst.updated_at < QUIET:
         return CHANGING
-    silently = lst.note_updated_at is None and not lst.news
-    with backfilling() if silently else nullcontext():
-        activity, note_uuid = write_list_note(
-            owner=owner,
-            header=list_header(lst),
-            works=listed_works(lst),
-            activity=lst.activity,
-            note_uuid=lst.fedi_note_uuid,
-            announce=not silently,
-        )
+    activity, note_uuid = write_list_note(
+        owner=owner,
+        header=list_header(lst),
+        works=listed_works(lst),
+        activity=lst.activity,
+        note_uuid=lst.fedi_note_uuid,
+        announce=lst.note_updated_at is not None or lst.news,
+    )
     List.objects.filter(pk=lst.pk).update(
         activity=activity, fedi_note_uuid=note_uuid, note_updated_at=lst.updated_at
     )

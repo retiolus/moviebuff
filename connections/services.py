@@ -13,7 +13,7 @@ either honest.
 The direction decides more than which module a function sits in. A backfill is a
 past somebody already lived, so it travels as a record and nobody's feed is told
 about it — :func:`pull` earns that silence by handing the library to the import
-pipeline, where :mod:`fedi.backfill` writes it without announcing it, rather than
+pipeline, where :mod:`fedi.services.entry_notes` writes it without announcing it, rather than
 writing the entries itself. An event arriving next door is what a member is
 watching tonight and is published like anything else they log here. Same
 connection, opposite ways, and only one of the two is news.

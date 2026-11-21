@@ -32,7 +32,7 @@ None of this is a backfill, and the difference is not merely which file it sits
 in. What arrives here is tonight, so it is announced like anything else a member
 logs. :func:`connections.services.pull` goes and fetches a decade nobody wants
 told about, and earns that silence honestly by travelling as a record down the
-import road — see :mod:`fedi.backfill` — rather than around it. An event this
+import road — see :mod:`fedi.services.entry_notes` — rather than around it. An event this
 server never asked for is news; a past it went out and asked for is not.
 """
 

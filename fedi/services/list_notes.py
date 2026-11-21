@@ -349,7 +349,7 @@ def write_list_note(
     ``activity`` and ``note_uuid`` are the post the list stands in now, if any:
     it is edited in place while it stands for the same readers, and otherwise
     withdrawn and written anew at a new address, never one used before.
-    ``announce`` makes a record's first edit news (see :mod:`fedi.backfill`).
+    ``announce`` is whether it is news: a record is sent by its first edit that is.
     Atomic on its own, because it writes up to three times.
     """
     actor = owner.fediactor
@@ -387,6 +387,7 @@ def write_list_note(
             payload=payload,
             visibility=header.visibility,
             narrowed_by_limit=header.visibility != chosen,
+            backfilled=not announce,
         )
         # A list's post stands where the list was made, so no page brings it back
         # up. ``created_at`` is auto_now_add, which ignores a value given to create.

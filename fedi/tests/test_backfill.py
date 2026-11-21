@@ -10,12 +10,11 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from fedi import tasks
-from fedi.backfill import backfilling, is_backfilling
 from fedi.models import FediActivity, FediDelivery, FediFollower
 from fedi.services.list_notes import ListHeader, write_list_note
 from movies.models import Movie
@@ -29,69 +28,6 @@ def a_note(actor, *, note_id="https://example.test/notes/1"):
         "actor": actor.actor_id,
         "object": {"id": note_id, "type": "Note", "content": "Watched something"},
     }
-
-
-class FlagTests(SimpleTestCase):
-    def test_nothing_is_a_backfill_by_default(self):
-        self.assertFalse(is_backfilling())
-
-    def test_the_mark_is_lifted_even_when_the_work_fails(self):
-        with self.assertRaises(ValueError), backfilling():
-            raise ValueError("the import broke")
-
-        self.assertFalse(is_backfilling())
-
-    def test_one_backfill_inside_another_still_ends_a_backfill(self):
-        with backfilling():
-            with backfilling():
-                self.assertTrue(is_backfilling())
-            # A nested block that reset a boolean would leave the rest of the
-            # outer import announcing every note it wrote.
-            self.assertTrue(is_backfilling())
-        self.assertFalse(is_backfilling())
-
-
-class ActivityTests(TestCase):
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = get_user_model().objects.create_user("member", password="x")
-        cls.actor = cls.user.fediactor
-
-    def test_an_activity_written_in_a_backfill_is_marked(self):
-        with backfilling():
-            activity = FediActivity.objects.create(
-                actor=self.actor,
-                ap_id="https://example.test/a/1",
-                type="Create",
-                payload=a_note(self.actor),
-            )
-
-        self.assertTrue(activity.backfilled)
-
-    def test_an_ordinary_activity_is_not(self):
-        activity = FediActivity.objects.create(
-            actor=self.actor,
-            ap_id="https://example.test/a/2",
-            type="Create",
-            payload=a_note(self.actor),
-        )
-
-        self.assertFalse(activity.backfilled)
-
-    def test_editing_a_marked_activity_later_does_not_unmark_it(self):
-        with backfilling():
-            activity = FediActivity.objects.create(
-                actor=self.actor,
-                ap_id="https://example.test/a/3",
-                type="Create",
-                payload=a_note(self.actor),
-            )
-
-        activity.type = "Update"
-        activity.save(update_fields=["type", "payload"])
-        activity.refresh_from_db()
-
-        self.assertTrue(activity.backfilled)
 
 
 class DeliveryTests(TestCase):
@@ -222,7 +158,7 @@ class ANewFollowerGetsEveryListTests(TestCase):
         )
         cls.long_ago = timezone.now() - timedelta(days=200)
 
-    def a_list(self, number, *, made, visibility="public"):
+    def a_list(self, number, *, made, visibility="public", announce=True):
         header = ListHeader(
             url=f"https://example.com/lists/{number}/",
             items_url=f"https://example.com/lists/{number}/items",
@@ -238,7 +174,7 @@ class ANewFollowerGetsEveryListTests(TestCase):
             works=[],
             activity=None,
             note_uuid=None,
-            announce=True,
+            announce=announce,
         )
         return act
 
@@ -263,8 +199,7 @@ class ANewFollowerGetsEveryListTests(TestCase):
 
     def test_a_new_follower_is_sent_every_list_whatever_its_age(self):
         old = self.a_list(1, made=self.long_ago)
-        with backfilling():
-            record = self.a_list(2, made=self.long_ago)
+        record = self.a_list(2, made=self.long_ago, announce=False)
         for_followers = self.a_list(3, made=self.long_ago, visibility="followers")
         self.a_list(4, made=self.long_ago, visibility="direct")
         withdrawn = self.a_list(5, made=self.long_ago)
