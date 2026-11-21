@@ -253,6 +253,18 @@ class EveryControlAimsAtItsOwnRowTests(TestCase):
             response, reverse("tv_watchlist_remove", args=["show", self.show.id])
         )
 
+    def test_a_viewing_already_taken_back_offers_no_edit_or_delete(self):
+        watch = TvWatch.objects.create(
+            user=self.user,
+            season=self.season,
+            watched_date=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - timedelta(days=2),
+        )
+        response = self.client.get(self.season.get_absolute_url())
+
+        self.assertNotContains(response, reverse("tv_edit_watch", args=[watch.id]))
+        self.assertNotContains(response, reverse("tv_delete_watch", args=[watch.id]))
+
 
 class TheFoldSurvivesARedatingTests(TestCase):
     """Folding by a shared date would come undone the moment a season is redated.

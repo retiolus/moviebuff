@@ -34,6 +34,7 @@
 - Rating an episode of an evening keeps it in the evening and posts the rating apart.
 - An episode of an evening moved to another day leaves the evening with a post of its own.
 - Changing who sees a posted entry warns that its old replies and reactions are gone.
+- A series viewing already taken back no longer offers Edit and Delete that led nowhere.
 
 ### Upgrading
 

@@ -5,17 +5,16 @@ Every control aims at `row.action_level`/`row.action_id` — the row's own subje
 never the page's. A series page draws rows from its seasons and their episodes,
 so a Delete that assumed the page would take back the wrong thing on every row
 but one. Takes `row`.{% endcomment %}
-{% if row.kind == 'watch' %}
+{% comment %}A gesture already taken back offers nothing: it has left the shelf,
+and the post it published is not this control's to touch.{% endcomment %}
+{% if row.removed %}
+{% elif row.kind == 'watch' %}
   <a href="{% url 'tv_edit_watch' row.id %}">{% translate "Edit" %}</a>
   <span class="text-secondary" aria-hidden="true">&middot;</span>
   <form method="post" action="{% url 'tv_delete_watch' row.id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
   </form>
-{% elif row.kind == 'watchlist' and not row.removed %}
-  {% comment %}Taking it off the list leaves the post where it was published,
-  which is why the link beside this outlives the row — and why a row already
-  taken back offers nothing: it has left the shelf, and the post is not this
-  control's to touch.{% endcomment %}
+{% elif row.kind == 'watchlist' %}
   <form method="post" action="{% url 'tv_watchlist_remove' row.action_level row.action_id %}">{% csrf_token %}
     <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Remove from watchlist" %}</button>
   </form>
@@ -25,7 +24,7 @@ but one. Takes `row`.{% endcomment %}
   is rewritten when they are. So it offers the way in, and nothing to delete.
   {% endcomment %}
   <a href="{{ row.url }}">{% translate "See what was watched" %}</a>
-{% elif row.kind == 'progress' and row.typed and not row.removed %}
+{% elif row.kind == 'progress' and row.typed %}
   {% comment %}Only a standing the member typed is theirs to take back. One a
   count put there comes straight back from the same ticks — the card above says
   so through `progress_is_typed`, and this offered the press that proved it.
