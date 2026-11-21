@@ -137,7 +137,11 @@ class OneGradePerTitleTests(SeriesFixture):
         ):
             self.client.post(
                 reverse("tv_edit_watch", args=[rewatch.id]),
-                {"watched_date": self.day.date().isoformat(), "rating": "4.0", "review": ""},
+                {
+                    "watched_date": timezone.localdate(self.day).isoformat(),
+                    "rating": "4.0",
+                    "review": "",
+                },
             )
 
         rewatch.refresh_from_db()

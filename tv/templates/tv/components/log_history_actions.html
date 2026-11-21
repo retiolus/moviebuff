@@ -5,19 +5,26 @@ Every control aims at `row.action_level`/`row.action_id` — the row's own subje
 never the page's. A series page draws rows from its seasons and their episodes,
 so a Delete that assumed the page would take back the wrong thing on every row
 but one. Takes `row`.{% endcomment %}
-{% comment %}A gesture already taken back offers nothing: it has left the shelf,
-and the post it published is not this control's to touch.{% endcomment %}
+{% comment %}A gesture already taken back offers nothing.{% endcomment %}
 {% if row.removed %}
 {% elif row.kind == 'watch' %}
   <a href="{% url 'tv_edit_watch' row.id %}">{% translate "Edit" %}</a>
   <span class="text-secondary" aria-hidden="true">&middot;</span>
-  <form method="post" action="{% url 'tv_delete_watch' row.id %}">{% csrf_token %}
-    <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
-  </form>
+  {% if row.asks %}
+    <a class="link-danger" href="{% url 'tv_delete_watch' row.id %}">{% translate "Delete" %}…</a>
+  {% else %}
+    <form method="post" action="{% url 'tv_delete_watch' row.id %}">{% csrf_token %}
+      <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+    </form>
+  {% endif %}
 {% elif row.kind == 'watchlist' %}
-  <form method="post" action="{% url 'tv_watchlist_remove' row.action_level row.action_id %}">{% csrf_token %}
-    <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Remove from watchlist" %}</button>
-  </form>
+  {% if row.asks %}
+    <a class="link-danger" href="{% url 'tv_retract' 'watchlist' row.action_level row.action_id %}">{% translate "Remove from watchlist" %}…</a>
+  {% else %}
+    <form method="post" action="{% url 'tv_watchlist_remove' row.action_level row.action_id %}">{% csrf_token %}
+      <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Remove from watchlist" %}</button>
+    </form>
+  {% endif %}
 {% elif row.kind == 'session' %}
   {% comment %}A run is what happened, not a row anybody put there: the episodes
   in it are taken back one at a time, on their own pages, and the post it raised
@@ -29,7 +36,11 @@ and the post it published is not this control's to touch.{% endcomment %}
   count put there comes straight back from the same ticks — the card above says
   so through `progress_is_typed`, and this offered the press that proved it.
   {% endcomment %}
-  <form method="post" action="{% url 'tv_clear_progress' row.action_level row.action_id %}">{% csrf_token %}
-    <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
-  </form>
+  {% if row.asks %}
+    <a class="link-danger" href="{% url 'tv_retract' 'progress' row.action_level row.action_id %}">{% translate "Delete" %}…</a>
+  {% else %}
+    <form method="post" action="{% url 'tv_clear_progress' row.action_level row.action_id %}">{% csrf_token %}
+      <button class="btn btn-link btn-sm p-0 align-baseline link-danger">{% translate "Delete" %}</button>
+    </form>
+  {% endif %}
 {% endif %}

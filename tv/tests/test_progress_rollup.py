@@ -174,7 +174,7 @@ class RollUpTests(TestCase):
         recompute_progress(self.user, self.episodes[0])
         self.assertEqual(self.state(self.season), TvProgress.DROPPED)
 
-    def test_unmarking_a_season_keeps_what_the_member_graded_and_recounts(self):
+    def test_unmarking_a_season_takes_what_the_member_graded_too(self):
         set_watched(self.user, self.season, episodes_watched=self.episodes)
         graded = TvWatch.objects.filter(user=self.user, episode=self.episodes[1]).get()
         graded.rating = 4.0
@@ -182,10 +182,8 @@ class RollUpTests(TestCase):
 
         unmark_watched(self.user, self.season)
 
-        # The graded viewing was deliberate, not part of the sweep, so it
-        # survives — and one episode seen is a season under way, not a blank one.
-        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.episodes[1]).exists())
-        self.assertEqual(self.state(self.season), TvProgress.WATCHING)
+        self.assertFalse(TvWatch.objects.filter(user=self.user, episode__season=self.season))
+        self.assertIsNone(self.state(self.season))
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")

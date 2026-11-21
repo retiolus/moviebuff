@@ -51,7 +51,7 @@ class RemovedViewingsLeaveATraceTests(TestCase):
             created_at=timezone.now() - datetime.timedelta(days=2), ap_object_id="https://x/n/1"
         )
 
-        self.client.post(reverse("retract_watched", args=[entry.id]))
+        self.client.post(reverse("retract_watched", args=[entry.id]), {"keep": "1"})
 
         self.assertTrue(Watched.all_viewings.filter(pk=entry.pk, removed_at__isnull=False).exists())
         self.assertEqual(self.traces(), [(self.day, Precision.DAY, SOURCE_MANUAL)])

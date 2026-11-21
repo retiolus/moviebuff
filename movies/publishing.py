@@ -43,14 +43,10 @@ def said(watched: Watched) -> tuple:
     )
 
 
-def publish_viewing(
-    watched: Watched, *, sent: bool, review_news: bool = False
-) -> FediActivity | None:
-    """Publish a viewing's note, or rewrite the one it has after a change to it.
+def publish_viewing(watched: Watched, *, sent: bool, news: bool = False) -> FediActivity | None:
+    """Publish a viewing's note, or rewrite it.
 
-    ``sent`` is whether the viewing is news, read only if it never published;
-    ``review_news`` is the member having just written or rewritten its review,
-    which is news to their followers whatever the note was before.
+    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was.
     """
     return write_entry_note(
         watched.user,
@@ -59,7 +55,7 @@ def publish_viewing(
         pieces=ACTION_TO_WIRE[WATCHED],
         delivered=may_deliver(watched.user, "fedi_rating_review"),
         sent=sent,
-        review_news=review_news,
+        news=news,
     )
 
 

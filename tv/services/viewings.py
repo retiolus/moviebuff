@@ -165,30 +165,11 @@ def set_watched(
     visibility=None,
     source=SOURCE_MANUAL,
     sent=True,
+    forget=False,
 ):
-    """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
+    """Mark ``subject`` watched: one viewing posts, its picked episodes tick off quietly.
 
-    The movie shape carried up the tree. The subject-level :class:`TvWatch` is the
-    single viewing that leaves this server — the analogue of a film's ``Watched``,
-    holding the date, the grade and the review — while the episodes under it are
-    ticked off without a note each. A season binged in one sitting travels as one
-    activity, not one per episode; progress still reads from the episode rows, so
-    it fills in all the same.
-
-    ``episodes_watched`` are the leaves to tick; ``episodes_unwatched`` are the ones
-    a re-open of the picker cleared, whose plain ticks are dropped (a viewing a
-    member graded or reviewed on its own is kept). The caller resolves those lists —
-    it is the one that ingests a season's episodes — so this stays pure database
-    work. Setting the shelf to watched rides along silently: the viewing is already
-    the note that says it.
-
-    ``fill_only`` is what an import asks for: fill in what the member has not
-    recorded and touch nothing they have. A grade already given is kept over the
-    one arriving, a review already written is kept over the one arriving, the date
-    already on the viewing stands, and a shelf they set by hand is left where they
-    put it. What somebody typed here outranks what a file from elsewhere says
-    about them, and an import that could overwrite it would be a reason not to run
-    one.
+    ``fill_only`` keeps what the member wrote; ``forget`` takes cleared episodes' old posts down.
     """
     if watched_precision == Precision.UNKNOWN:
         watched_date = None
@@ -208,7 +189,7 @@ def set_watched(
         visibility=chosen,
         precision=watched_precision,
     )
-    untick_episodes(user, episodes_unwatched)
+    untick_episodes(user, episodes_unwatched, forget=forget)
     # The standing is settled before the viewing is written, not after, because the
     # note the viewing raises reads it: a season still coming out travels as "as
     # far as I have got" rather than as "finished", and it can only say so if the
@@ -449,7 +430,7 @@ def _upsert_subject_watch(
         picked=sweeping,
         finished_before=finished_before,
         filling_in=fill_only,
-        review_news=not fill_only and review_written(entry.review, before),
+        news=not fill_only and review_written(entry.review, before),
     )
     watches_rewritten(carry_the_sweep(user, entry, was))
     return entry

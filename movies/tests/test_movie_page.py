@@ -289,7 +289,7 @@ class MovieDetailsWatchedTests(TestCase):
         card = self.card()
         self.assertIn("Last watched", card)
         self.assertIn("Viewings", card)
-        self.assertNotIn("standing-menu", card)
+        self.assertNotIn("Remove from watched", card)
         # The history under the card still offers each one.
         for entry in entries:
             self.assertIn(reverse("remove_watched", args=[entry.id]), card)

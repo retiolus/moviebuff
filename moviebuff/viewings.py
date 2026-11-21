@@ -13,10 +13,21 @@ one table and another name in the other. Each member connects their own account;
 the maintainer's homelab is never a source.
 """
 
+import datetime
+
+from django.contrib.auth import get_user_model
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from moviebuff.viewing_dates import OLDEST_FIRST, recency
+from moviebuff.viewing_dates import (
+    OLDEST_FIRST,
+    Precision,
+    last_moment_of,
+    recency,
+    spelled,
+    start_of,
+)
 
 # Logged by hand, here. The default, and the only one that carries no reference
 # back to something outside this server.
@@ -63,12 +74,66 @@ POSTED_AGAIN = _(
 )
 
 
-# Said when a correction is saved exactly as it stood: nothing is written or posted.
 NOTHING_CHANGED = _("Nothing changed.")
+
+
+def one_gesture_at_a_time(user) -> None:
+    """Hold ``user``'s account row until the transaction ends: two presses run in turn."""
+    get_user_model().objects.select_for_update(no_key=True).filter(pk=user.pk).first()
 
 
 class NotOutYet(Exception):
     """A viewing or a grade claimed on a title the catalogue has not released."""
+
+
+class BeforeTheFirst(Exception):
+    """A rewatch dated before the member's first viewing of the title, held in ``first``."""
+
+    def __init__(self, first):
+        super().__init__(first)
+        self.first = first
+
+
+def before_the_first(refused: BeforeTheFirst) -> str:
+    """The message refusing a rewatch dated before the first viewing."""
+    first = refused.first
+    return _("Your first viewing is dated %(day)s: change that one instead.") % {
+        "day": spelled(first.watched_date, first.watched_precision)
+    }
+
+
+def same_day_as(viewings, moment, precision):
+    """The viewing a new one dated ``moment`` would repeat, if any; an undated one repeats any."""
+    if moment is None or precision == Precision.UNKNOWN:
+        return viewings.order_by(*OLDEST_FIRST).first()
+    if precision != Precision.DAY:
+        return None
+    day = start_of(timezone.localdate(moment), Precision.DAY)
+    return viewings.filter(
+        watched_precision=Precision.DAY,
+        watched_date__gte=day,
+        watched_date__lt=day + datetime.timedelta(days=1),
+    ).first()
+
+
+def undated_among(viewings):
+    """The first viewing with no date, if any."""
+    return viewings.filter(watched_date__isnull=True).order_by("pk").first()
+
+
+def refuse_before_the_first(entry, stored, moment, precision, others) -> None:
+    """Raise :class:`BeforeTheFirst` for a rewatch dated before the first viewing.
+
+    A month or a year is before it only if all of it is; the first viewing itself may move.
+    """
+    first = others.filter(watched_date__isnull=False).order_by(*OLDEST_FIRST).first()
+    if first is None or moment is None:
+        return
+    latest = last_moment_of(moment, precision)
+    if timezone.localdate(latest) >= timezone.localdate(first.watched_date):
+        return
+    if entry.pk is None or (stored is not None and stored >= first.watched_date):
+        raise BeforeTheFirst(first)
 
 
 def grade_holder(viewings):

@@ -86,6 +86,7 @@ urlpatterns = [
         name="tv_unmark_watched",
     ),
     path("log/<str:level>/<int:subject_id>/", views.tv_log, name="tv_log"),
+    path("again/<str:level>/<int:subject_id>/", views.tv_watch_again, name="tv_watch_again"),
     path(
         "watch/<str:level>/<int:subject_id>/quick/",
         views.tv_quick_watch,

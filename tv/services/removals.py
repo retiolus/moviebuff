@@ -3,12 +3,25 @@
 from __future__ import annotations
 
 from django.db import transaction
+from django.db.models import Max, Q
 
-from moviebuff.shelf_rows import retract
+from moviebuff.shelf_rows import (
+    asks_before_retracting,
+    retract,
+    stated_at,
+    within_correction_window,
+)
 
-from ..models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchRemoval, subject_field
+from ..models import (
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchRemoval,
+    TvWatchSession,
+)
 from .progress import clear_progress, recompute_progress
-from .publishing import ticks_destroyed, watch_taken_back
+from .publishing import watches_taken_back
 
 
 def remember_taken_back(watches) -> None:
@@ -33,66 +46,95 @@ def remember_taken_back(watches) -> None:
 
 
 def remove_viewing(watch, *, forget=False) -> None:
-    """Take one viewing back by the shelf rule, and remember it was taken back.
+    """Take one viewing back by the shelf rule, and remember it was taken back."""
+    take_back([watch], forget=forget)
 
-    See :func:`moviebuff.shelf_rows.retract`: a slip of the last hour is destroyed
-    with its note, an older one stops counting and keeps its note published, unless
-    ``forget`` asks for the note to go anyway.
-    """
+
+def take_back(watches, *, forget=False) -> None:
+    """Take these viewings back by the shelf rule, and say so once for them all."""
+    watches = list(watches)
+    if not watches:
+        return
+    # Judged before any goes: an episode is as young as its evening's last tick.
+    young = [within_correction_window(watch) for watch in watches]
     with transaction.atomic():
-        remember_taken_back([watch])
-        watch_taken_back(watch, destroyed=retract(watch, forget=forget))
+        remember_taken_back(watches)
+        destroyed, kept = [], []
+        for watch, slip in zip(watches, young, strict=True):
+            (destroyed if retract(watch, forget=forget or slip) else kept).append(watch)
+        watches_taken_back(destroyed=destroyed, kept=kept, forget=forget)
 
 
-def _forget(watches) -> None:
-    """Destroy these plain ticks, remembering each was taken back."""
-    with transaction.atomic():
-        gone = list(watches.select_related("user", "activity", "session"))
-        remember_taken_back(gone)
-        watches.filter(pk__in=[watch.pk for watch in gone]).delete()
-        ticks_destroyed(gone)
+def viewings_under(user, subject):
+    """The member's viewings of ``subject`` and of everything under it."""
+    if isinstance(subject, TvShow):
+        reach = Q(show=subject) | Q(season__show=subject) | Q(episode__season__show=subject)
+    elif isinstance(subject, TvSeason):
+        reach = Q(season=subject) | Q(episode__season=subject)
+    else:
+        reach = Q(episode=subject)
+    return TvWatch.objects.filter(reach, user=user).select_related("user", "activity", "session")
+
+
+def _containers_under(subject) -> list:
+    """``subject`` and the seasons under it."""
+    if isinstance(subject, TvShow):
+        return [subject, *subject.seasons.all()]
+    if isinstance(subject, TvSeason):
+        return [subject]
+    return []
+
+
+def _oldest_old_post(watches, standings=()):
+    """When the oldest post older than the hour among these entries was made, if any."""
+    rows = [*watches.exclude(ap_object_id=""), *standings]
+    rows += TvWatchSession.objects.filter(
+        pk__in=watches.filter(ap_object_id="").values("session"), activity__isnull=False
+    ).annotate(latest_tick_at=Max("ticks__created_at", filter=Q(ticks__removed_at__isnull=True)))
+    return min((stated_at(row) for row in rows if asks_before_retracting(row)), default=None)
+
+
+def old_post_under(user, subject):
+    """When the oldest post older than the hour under ``subject`` was made; ``None``: one press."""
+    return _oldest_old_post(viewings_under(user, subject), _standings_under(user, subject))
+
+
+def _standings_under(user, subject):
+    """The standings the member typed on ``subject`` and the seasons under it."""
+    if isinstance(subject, TvShow):
+        reach = Q(show=subject) | Q(season__show=subject)
+    elif isinstance(subject, TvSeason):
+        reach = Q(season=subject)
+    else:
+        return []
+    return list(TvProgress.objects.live().filter(reach, user=user, derived=False))
 
 
 def unmark_watched(user, subject, *, forget=False):
-    """Retract ``subject`` from watched, by the rule every shelf here obeys.
-
-    Taking back "watched" at the level that published it stops the viewing
-    counting anywhere — the progress bar, the roll-up, the averages — and the
-    plain episode ticks under it go too, except a viewing a member graded or
-    reviewed on its own, which was deliberate and not part of the sweep.
-    The shelf standing is cleared with it. Clearing a child instead never lands
-    here: that only drops a silent tick, so the parent's note is left untouched.
-
-    What becomes of the note is :func:`moviebuff.shelf_rows.retract`'s to decide,
-    as it is for the two shelves: a viewing of the last hour is a slip and takes
-    its note down with it, an older one is marked, keeps its note published and
-    tells the peers the subject has left the watched shelf. ``forget`` is the
-    member asking for the note to go anyway.
-    """
-    field = subject_field(subject)
-    for watch in TvWatch.objects.filter(user=user, **{field: subject}):
-        remove_viewing(watch, forget=forget)
-    _clear_bare_ticks_under(user, subject)
-    if not isinstance(subject, TvEpisode):
-        # Their own word goes first, because they are the one taking it back;
-        # then what survived the sweep is counted again. A season whose episode
-        # three they graded on its own keeps that viewing, so it lands on
-        # "watching" with one seen rather than on nothing at all.
-        clear_progress(user, subject, forget=forget)
+    """Take ``subject`` out of watched with everything under it and its typed standings."""
+    take_back(viewings_under(user, subject), forget=forget)
+    for container in _containers_under(subject):
+        clear_progress(user, container, forget=forget)
     recompute_progress(user, subject)
 
 
 def untickable(user, episodes):
-    """The ticks a picker clearing these episodes takes back: the plain ones."""
-    return TvWatch.objects.filter(user=user, episode__in=episodes, rating__isnull=True, review="")
+    """Every viewing of these episodes."""
+    return TvWatch.objects.filter(user=user, episode__in=episodes).select_related(
+        "user", "activity", "session"
+    )
 
 
-def untick_episodes(user, episodes):
-    """Drop the plain ticks for these episodes, keeping any graded or reviewed."""
+def old_post_unticked(user, episodes):
+    """When the oldest post older than the hour among these episodes was made, if any."""
+    return _oldest_old_post(untickable(user, episodes))
+
+
+def untick_episodes(user, episodes, *, forget=False):
+    """Take back every viewing of these episodes, by the shelf rule."""
     episodes = list(episodes)
-    if not episodes:
-        return
-    _forget(untickable(user, episodes))
+    if episodes:
+        take_back(untickable(user, episodes), forget=forget)
 
 
 def _bare_ticks_under(user, subject):
@@ -100,9 +142,7 @@ def _bare_ticks_under(user, subject):
 
     A tick that published a note of its own is not part of any sweep, whatever it
     carries: somebody logged that episode and it said so on every server holding
-    it. Dropping one fires a ``Delete`` for a post the member made themselves —
-    and taking a season out of "watched" is not them unsaying that they watched
-    episode one.
+    it.
     """
     watches = TvWatch.objects.filter(
         user=user, rating__isnull=True, review="", activity__isnull=True
@@ -112,11 +152,6 @@ def _bare_ticks_under(user, subject):
     if isinstance(subject, TvSeason):
         return watches.filter(episode__season=subject)
     return TvWatch.objects.none()
-
-
-def _clear_bare_ticks_under(user, subject):
-    """Drop every plain episode tick below a show or a season."""
-    _forget(_bare_ticks_under(user, subject))
 
 
 def clear_ticks_from(user, subject, source):
@@ -135,4 +170,12 @@ def clear_ticks_from(user, subject, source):
     reported in its own right. Somebody unmarking a series months later is not
     unsaying every episode of it they scrobbled along the way.
     """
-    _forget(_bare_ticks_under(user, subject).filter(source=source, source_ref=""))
+    with transaction.atomic():
+        gone = list(
+            _bare_ticks_under(user, subject)
+            .filter(source=source, source_ref="")
+            .select_related("user", "activity", "session")
+        )
+        remember_taken_back(gone)
+        TvWatch.objects.filter(pk__in=[watch.pk for watch in gone]).delete()
+        watches_taken_back(destroyed=gone)

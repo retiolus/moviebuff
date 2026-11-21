@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:35+0100\n"
+"POT-Creation-Date: 2026-11-21 16:14+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -466,6 +466,7 @@ msgstr "Ouvrir un titre sur votre serveur"
 #: moderation/templates/moderation/role_form.html
 #: moderation/templates/moderation/rule_form.html
 #: moderation/templates/moderation/settings.html
+#: moviebuff/templates/moviebuff/watch_again.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/catch_up_form.html
@@ -8842,6 +8843,14 @@ msgstr "Anglais"
 msgid "French"
 msgstr "Français"
 
+#: moviebuff/shelf_rows.py
+msgid "Taken off, and the post deleted."
+msgstr "Retiré, et la publication supprimée."
+
+#: moviebuff/shelf_rows.py
+msgid "Taken off. Your post stays where it was published."
+msgstr "Retiré. Votre publication reste où elle a été publiée."
+
 #: moviebuff/shelves.py
 msgid "Release date"
 msgstr "Date de sortie"
@@ -9954,33 +9963,18 @@ msgstr "Recharger"
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
 #, python-format
-msgid ""
-"You posted this on %(published)s. It has been in your timeline since, and on "
-"every server that received it, where people may have replied to it or shared "
-"it."
-msgstr ""
-"Vous avez publié ceci le %(published)s. C'est dans votre fil depuis, et sur "
-"chaque serveur qui l'a reçu, où l'on a pu y répondre ou le partager."
+msgid "Posted on %(published)s."
+msgstr "Publié le %(published)s."
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
-msgid "Either way this comes off your shelf. The only question is the post."
-msgstr ""
-"Dans les deux cas, ça quitte votre étagère. La seule question, c'est la "
-"publication."
-
-#: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
 msgid "Take it off, keep the post"
 msgstr "Retirer, garder la publication"
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
 msgid "Take it off and delete the post"
 msgstr "Retirer et supprimer la publication"
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
 msgid "Leave it as it is"
 msgstr "Ne rien changer"
 
@@ -10070,6 +10064,12 @@ msgid ""
 msgstr ""
 "Vérifiez l’orthographe, ou essayez le titre original. Pour chercher des "
 "comptes, commencez par @."
+
+#: moviebuff/templates/moviebuff/watch_again.html
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Watched again"
+msgstr "Revu"
 
 #: moviebuff/templatetags/moment.py
 msgctxt "how long ago, at its shortest"
@@ -10178,6 +10178,11 @@ msgstr ""
 "Republié pour ses nouveaux lecteurs : les réponses et réactions de "
 "l'ancienne publication sont perdues."
 
+#: moviebuff/viewings.py
+#, python-format
+msgid "Your first viewing is dated %(day)s: change that one instead."
+msgstr "Votre premier visionnage : %(day)s. Corrigez plutôt celui-là."
+
 #: moviebuff/visibility.py
 msgid ""
 "Only me keeps it on your own pages and sends it to no other server. Changing "
@@ -10236,7 +10241,7 @@ msgid "From other servers"
 msgstr "Depuis d'autres serveurs"
 
 #: movies/templates/movies/components/review_row.html movies/views.py
-#: tv/templates/tv/components/review_row.html
+#: tv/templates/tv/components/review_row.html tv/views.py
 #, python-format
 msgid "Take %(label)s out of your viewings?"
 msgstr "Retirer %(label)s de vos visionnages ?"
@@ -10297,8 +10302,13 @@ msgstr "Où vous en êtes : %(standing_label)s. Changer"
 msgid "Mark watched today"
 msgstr "Marquer comme vu aujourd'hui"
 
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Watched again today"
+msgstr "Revu aujourd'hui"
+
 #: movies/templates/movies/movie_details.html movies/views.py
-#: tv/templates/tv/components/log_card.html tv/templates/tv/unmark_confirm.html
+#: tv/templates/tv/components/log_card.html tv/views.py
 msgid "Remove from watched"
 msgstr "Retirer des vus"
 
@@ -10396,14 +10406,6 @@ msgstr "Signalé comme spoiler par son auteur"
 #, python-format
 msgid "Take %(label)s off your watchlist?"
 msgstr "Retirer %(label)s de votre liste à voir ?"
-
-#: movies/views.py tv/views.py
-msgid "Taken off, and the post deleted."
-msgstr "Retiré, et la publication supprimée."
-
-#: movies/views.py tv/views.py
-msgid "Taken off. Your post stays where it was published."
-msgstr "Retiré. Votre publication reste où elle a été publiée."
 
 #: movies/views.py tv/views.py
 msgid "This is not out yet."
@@ -11537,31 +11539,6 @@ msgstr "Aucune saison n'est encore cataloguée."
 msgid "No one has reviewed this yet."
 msgstr "Personne ne l'a encore critiqué."
 
-#: tv/templates/tv/unmark_confirm.html
-#, python-format
-msgid "Remove %(label)s from watched"
-msgstr "Retirer %(label)s des vus"
-
-#: tv/templates/tv/unmark_confirm.html
-#, python-format
-msgid "Remove %(label)s from watched?"
-msgstr "Retirer %(label)s des vus ?"
-
-#: tv/templates/tv/unmark_confirm.html
-#, python-format
-msgid ""
-"This deletes the viewing you logged, with what you wrote about it and the "
-"post that carried it."
-msgid_plural ""
-"This deletes the %(counter)s viewings you logged, with what you wrote about "
-"them and the posts that carried them."
-msgstr[0] ""
-"Cela supprimera le visionnage que vous avez consigné, avec ce que vous en "
-"avez écrit et le post qui le portait."
-msgstr[1] ""
-"Cela supprimera les %(counter)s visionnages que vous avez consignés, avec ce "
-"que vous en avez écrit et les posts qui les portaient."
-
 #: tv/views.py
 msgid "That show could not be found."
 msgstr "Cette série est introuvable."
@@ -11592,6 +11569,10 @@ msgid "Viewing removed."
 msgstr "Visionnage supprimé."
 
 #: tv/views.py
+msgid "Take the cleared episodes out of your viewings?"
+msgstr "Retirer les épisodes décochés de vos visionnages ?"
+
+#: tv/views.py
 msgid "Marked as watched."
 msgstr "Marqué comme vu."
 
@@ -11607,6 +11588,11 @@ msgstr ""
 #: tv/views.py
 msgid "Tick the episodes you watched."
 msgstr "Cochez les épisodes que vous avez vus."
+
+#: tv/views.py
+#, python-format
+msgid "Remove %(label)s from watched?"
+msgstr "Retirer %(label)s des vus ?"
 
 #: tv/views.py
 msgid "Taken off."

@@ -9,9 +9,22 @@ does it.
 from __future__ import annotations
 
 from django.db import transaction
+from django.utils import timezone
 
 from moviebuff.viewing_dates import Precision, is_news
-from moviebuff.viewings import BARE, SOURCE_MANUAL, NotOutYet, beside_the_grade_holder, regrade
+from moviebuff.viewings import (
+    BARE,
+    SOURCE_MANUAL,
+    NotOutYet,
+    beside_the_grade_holder,
+    grade_holder,
+    one_gesture_at_a_time,
+    refuse_before_the_first,
+    regrade,
+    same_day_as,
+    undated_among,
+)
+from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvWatch, subject_field
 from .completion import carry_completion_up
@@ -32,18 +45,26 @@ from .viewings import (
 
 
 def tick(user, subject, *, source=SOURCE_MANUAL):
-    """Log ``subject`` as seen now — the one-tap tick; see :func:`.viewings.quick_watch`."""
+    """Log ``subject`` as seen now, a rewatch if it was seen; ``None`` if logged today."""
     if not has_aired(subject):
         raise NotOutYet
-    return quick_watch(user, subject, source=source)
+    if subject_watch(user, subject) is None:
+        return quick_watch(user, subject, source=source)
+    again = TvWatch(
+        user=user,
+        watched_date=timezone.now(),
+        watched_precision=Precision.DAY,
+        visibility=default_for(user),
+        source=source,
+        **{subject_field(subject): subject},
+    )
+    return log_viewing(user, again, was=None)
 
 
-def mark_watched(user, subject, *, announce=False, **viewing):
-    """Mark ``subject`` watched from its picker; see :func:`.viewings.set_watched`.
+def mark_watched(user, subject, *, announce=False, forget=False, **viewing):
+    """Mark ``subject`` watched from its picker; ``None`` when nothing changed.
 
-    ``viewing`` is what :func:`.viewings.set_watched` takes. A subject the member has
-    no viewing of yet must have come out. Returns the viewing written, or ``None``
-    when the picker was saved exactly as it stood.
+    ``forget`` takes the old posts of the cleared episodes down with them.
     """
     held = subject_watch(user, subject)
     if held is None and not has_aired(subject):
@@ -56,11 +77,40 @@ def mark_watched(user, subject, *, announce=False, **viewing):
         announce=announce,
         review=viewing.get("review", ""),
     )
-    return set_watched(user, subject, sent=sent, **viewing)
+    if held is None and _tonight(subject, viewing):
+        return _into_the_evening(user, subject, viewing)
+    return set_watched(user, subject, sent=sent, forget=forget, **viewing)
+
+
+def _tonight(subject, viewing) -> bool:
+    """Whether a form logs one episode today."""
+    moment = viewing["watched_date"]
+    return (
+        isinstance(subject, TvEpisode)
+        and viewing["watched_precision"] == Precision.DAY
+        and moment is not None
+        and timezone.localdate(moment) == timezone.localdate()
+    )
+
+
+def _into_the_evening(user, episode, viewing):
+    """Log an episode seen today into its evening, as a tick does; a grade gets its own post."""
+    with transaction.atomic():
+        entry = tick_in_a_run(
+            user, episode, viewing["watched_date"], visibility=viewing.get("visibility") or None
+        )
+        settle_watch_session(entry.session, viewing["watched_date"], sent=True)
+    review = viewing.get("review") or ""
+    if viewing.get("rating") is None and not review:
+        return entry
+    entry.rating = viewing.get("rating")
+    entry.review = review
+    entry.spoiler = bool(viewing.get("spoiler") and review)
+    return log_viewing(user, entry, was=(entry.watched_date, entry.watched_precision))
 
 
 def _picked_as_it_stands(user, held, viewing) -> bool:
-    """Whether a picker sent for ``held`` would tick, untick and say nothing new."""
+    """Whether a picker sent for ``held`` would change nothing."""
     review = viewing.get("review") or ""
     asked = (
         viewing.get("rating"),
@@ -108,28 +158,65 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
 
 
 def log_viewing(user, entry, *, was, announce=False):
-    """Write a new viewing of a subject from its log form, or correct one already there.
+    """Write a new viewing of a subject, or correct one; ``None`` when nothing changed.
 
-    ``entry`` comes with the form's answers already on it; ``was`` is the day it
-    held before, ``None`` for a new one. The subject's one rating and one review
-    belong to its first viewing still standing, so a grade given on a rewatch is
-    written there and the rewatch keeps only its day.
-
-    Returns the viewing written, or ``None`` when a correction changes nothing.
+    The grade stays on the first viewing; a same-day or undated one is not a rewatch.
     """
+    with transaction.atomic():
+        one_gesture_at_a_time(user)
+        viewings = TvWatch.objects.filter(
+            user=user, **{subject_field(entry.subject): entry.subject}
+        )
+        return _write_viewing(user, entry, viewings, was=was, announce=announce)
+
+
+def _write_viewing(user, entry, viewings, *, was, announce):
+    """The body of :func:`log_viewing`, the member's account held."""
     subject = entry.subject
-    if entry.pk is None and not has_aired(subject):
-        raise NotOutYet
-    # What its note said, read back as it is stored: the form has already written
-    # its answers onto ``entry``.
-    before = said(TvWatch.all_viewings.get(pk=entry.pk)) if entry.pk is not None else None
-    others = TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
-    if entry.pk is not None:
-        others = others.exclude(pk=entry.pk)
+    dated_now = False
+    if entry.pk is None:
+        if same_day_as(viewings, entry.watched_date, entry.watched_precision) is not None:
+            return None
+        if not has_aired(subject):
+            raise NotOutYet
+        if not viewings.exists() and _tonight(
+            subject,
+            {"watched_date": entry.watched_date, "watched_precision": entry.watched_precision},
+        ):
+            return _into_the_evening(
+                user,
+                subject,
+                {
+                    "watched_date": entry.watched_date,
+                    "visibility": entry.visibility,
+                    "rating": entry.rating,
+                    "review": entry.review,
+                    "spoiler": entry.spoiler,
+                },
+            )
+        undated = undated_among(viewings)
+        if undated is not None:
+            undated.watched_date = entry.watched_date
+            undated.watched_precision = entry.watched_precision
+            entry, was = undated, (None, Precision.UNKNOWN)
+            dated_now = is_news(entry.watched_date, entry.watched_precision)
+    # Read from the database: the form has already written onto ``entry``.
+    stored = TvWatch.all_viewings.get(pk=entry.pk) if entry.pk is not None else None
+    before = said(stored) if stored is not None else None
+    others = viewings.exclude(pk=entry.pk) if entry.pk is not None else viewings
+    refuse_before_the_first(
+        entry,
+        stored.watched_date if stored else None,
+        entry.watched_date,
+        entry.watched_precision,
+        others,
+    )
     holder, holds_the_grade = beside_the_grade_holder(entry, entry.watched_date, others)
     grade = (entry.rating, entry.review, entry.spoiler)
-    if not holds_the_grade:
-        entry.rating, entry.review, entry.spoiler = BARE
+    if (stored is None or dated_now) and grade == BARE:
+        current = grade_holder(viewings)
+        grade = (current.rating, current.review, current.spoiler) if current else BARE
+    entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
     held_grade = BARE if holds_the_grade else grade
     if (
         before is not None
@@ -151,7 +238,10 @@ def log_viewing(user, entry, *, was, announce=False):
         if left is not None:
             sent = left
         watch_written(
-            entry, was=before, sent=sent, review_news=review_written(entry.review, before)
+            entry,
+            was=before,
+            sent=sent,
+            news=dated_now or review_written(entry.review, before),
         )
         watches_rewritten(carry_the_sweep(user, entry, was))
         if holder is not None:
@@ -161,7 +251,7 @@ def log_viewing(user, entry, *, was, announce=False):
                     holder,
                     was=held,
                     sent=is_news(holder.watched_date, holder.watched_precision),
-                    review_news=review_written(holder.review, held),
+                    news=review_written(holder.review, held),
                 )
     restamp_the_sweep(user, entry)
     recompute_progress(user, subject)

@@ -77,9 +77,9 @@ band on it they already know. The film page carries the same row — see
         lives everywhere else on the site: it is the one thing here that cannot
         be undone, and it does not belong beside the three that can.{% endcomment %}
         {% url 'tv_edit_watch' review.id as review_edit_url %}
-        {% url 'tv_delete_watch' review.id as review_delete_url %}
+        {% if review.asks %}{% url 'tv_delete_watch' review.id as review_ask_url %}{% else %}{% url 'tv_delete_watch' review.id as review_delete_url %}{% endif %}
         {% blocktranslate with label=review.label asvar confirm_viewing %}Take {{ label }} out of your viewings?{% endblocktranslate %}
-        {% include 'moviebuff/partials/activity_menu.html' with menu=review edit_url=review_edit_url delete_url=review_delete_url delete_by_address=True confirm=confirm_viewing %}
+        {% include 'moviebuff/partials/activity_menu.html' with menu=review edit_url=review_edit_url delete_href=review_ask_url delete_url=review_delete_url delete_by_address=True confirm=confirm_viewing %}
       {% else %}
         {% include 'moviebuff/partials/activity_menu.html' with menu=review report_post=review.note_id %}
       {% endif %}

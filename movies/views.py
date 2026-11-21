@@ -20,9 +20,24 @@ from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
-from moviebuff.shelf_rows import asks_before_retracting, stated_at
+from moviebuff.shelf_rows import (
+    ask_first,
+    asks_before_retracting,
+    retract_answer,
+    stated_at,
+    tell_retracted,
+)
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewings import NOTHING_CHANGED, POSTED_AGAIN, NotOutYet, grade_holder
+from moviebuff.viewing_dates import Precision
+from moviebuff.viewings import (
+    NOTHING_CHANGED,
+    POSTED_AGAIN,
+    BeforeTheFirst,
+    NotOutYet,
+    before_the_first,
+    grade_holder,
+)
+from moviebuff.visibility import WatchAgainForm, default_for
 
 from .entries import (
     log_viewing,
@@ -136,6 +151,11 @@ def movie_details(request, movie_id):
             "not_out": request.user.is_authenticated and not has_come_out(movie),
             "history": history,
             "last_watched": diary[0] if diary else None,
+            "watched_today": any(
+                entry.watched_precision == Precision.DAY
+                and timezone.localdate(entry.watched_date) == timezone.localdate()
+                for entry in diary
+            ),
             # The card offers to take a lone viewing back; several come off one
             # at a time from the history.
             "watched_asks": len(diary) == 1 and asks_before_retracting(diary[0]),
@@ -346,112 +366,146 @@ def add_watchlist(request, movie_id):
 @login_required
 @require_POST
 def remove_watchlist(request, movie_id):
-    unshelve_movie(request.user, get_object_or_404(Movie, id=movie_id))
+    """Take a film off the watchlist, asking first about an old post."""
+    movie = get_object_or_404(Movie, id=movie_id)
+    entry = Watchlist.objects.live().filter(user=request.user, movie=movie).first()
+    forget = retract_answer(request, asks_before_retracting(entry))
+    if forget is None:
+        return ask_first(request, reverse("retract_watchlist", args=[movie.id]))
+    unshelve_movie(request.user, movie, forget=forget)
+    tell_retracted(request, forget)
     return redirect("movie_details", movie_id=movie_id)
 
 
 @login_required
 def retract_watchlist(request, movie_id):
-    """Ask what becomes of the post before an old list entry comes off.
-
-    The film comes off either way — that is what the member pressed. The only
-    answer this collects is whether the note it published months ago goes with
-    it. A slip of the last hour never gets here: it comes off in one press and
-    takes its post with it. The series' shelves ask the same question, on the
-    same page.
-    """
+    """The page asking whether an old watchlist line's post goes with it."""
+    if request.method == "POST":
+        return remove_watchlist(request, movie_id)
     movie = get_object_or_404(Movie, id=movie_id)
     entry = Watchlist.objects.live().filter(user=request.user, movie=movie).first()
     if not asks_before_retracting(entry):
         raise Http404("Nothing here needs confirming")
-    if request.method != "POST":
-        page = reverse("movie_details", args=[movie.id])
-        return render(
-            request,
-            "moviebuff/retract_confirm.html",
-            {
-                "action": reverse("retract_watchlist", args=[movie.id]),
-                "stylesheet": "movies/movie_details.css",
-                "title": _("Take it off your watchlist"),
-                "question": _("Take %(label)s off your watchlist?")
-                % {"label": movie.display_title},
-                "published_on": formats.date_format(
-                    timezone.localtime(stated_at(entry)), "DATE_FORMAT"
-                ),
-                "back_url": page,
-                "trail": [{"url": page, "label": movie.display_title}],
-            },
-        )
-    forget = bool(request.POST.get("forget"))
-    unshelve_movie(request.user, movie, forget=forget)
-    messages.success(
+    return _retract_page(
         request,
-        _("Taken off, and the post deleted.")
-        if forget
-        else _("Taken off. Your post stays where it was published."),
+        entry,
+        action=reverse("retract_watchlist", args=[movie.id]),
+        question=_("Take %(label)s off your watchlist?") % {"label": movie.display_title},
+        title=_("Take it off your watchlist"),
+        movie=movie,
     )
-    return redirect("movie_details", movie_id=movie.id)
+
+
+def _retract_page(request, entry, *, action, question, title, movie):
+    """Render the keep-or-delete page for a film."""
+    page = reverse("movie_details", args=[movie.id])
+    posted = timezone.localtime(stated_at(entry))
+    return render(
+        request,
+        "moviebuff/retract_confirm.html",
+        {
+            "action": action,
+            "stylesheet": "movies/movie_details.css",
+            "title": title,
+            "question": question,
+            "published_on": formats.date_format(posted, "DATE_FORMAT"),
+            "back_url": page,
+            "trail": [{"url": page, "label": movie.display_title}],
+        },
+    )
 
 
 @login_required
 @require_POST
 def add_watched(request, movie_id):
-    """Log a movie today, without asking for anything else."""
+    """Log a movie today, first seen or seen again."""
     movie = get_object_or_404(Movie, id=movie_id)
     try:
-        watch_today(request.user, movie)
+        if watch_today(request.user, movie) is None:
+            messages.info(request, NOTHING_CHANGED)
     except NotOutYet:
         messages.error(request, _("This is not out yet."))
     return redirect("movie_details", movie_id=movie_id)
 
 
 @login_required
+def watch_again(request, movie_id):
+    """Log a rewatch of a film on another day."""
+    movie = get_object_or_404(Movie, id=movie_id)
+    if not Watched.objects.filter(user=request.user, movie=movie).exists():
+        return redirect("add_to_watched", movie_id=movie.id)
+    form = WatchAgainForm(
+        request.POST or None,
+        initial={"visibility": default_for(request.user)},
+        reader=request.user,
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            written = log_viewing(
+                request.user,
+                Watched(user=request.user, movie=movie),
+                watched_date=form.cleaned_data["watched_date"],
+                watched_precision=form.cleaned_data["watched_precision"],
+                rating=None,
+                review="",
+                spoiler=False,
+                visibility=form.cleaned_data["visibility"] or default_for(request.user),
+                announce=form.cleaned_data.get("announce", False),
+            )
+        except BeforeTheFirst as refused:
+            form.add_error("watched_date", before_the_first(refused))
+        else:
+            if written is None:
+                messages.info(request, NOTHING_CHANGED)
+            else:
+                messages.success(request, _("Your log has been saved."))
+            return redirect("movie_details", movie_id=movie.id)
+    page = reverse("movie_details", args=[movie.id])
+    return render(
+        request,
+        "moviebuff/watch_again.html",
+        {
+            "form": form,
+            "action": reverse("watch_again", args=[movie.id]),
+            "stylesheet": "movies/movie_details.css",
+            "subject_label": movie.display_title,
+            "trail": [{"url": page, "label": movie.display_title}],
+        },
+    )
+
+
+@login_required
 @require_POST
 def remove_watched(request, entry_id):
-    """Take one viewing out of the member's diary, by the shelf rule.
-
-    A viewing of the last hour is a slip and takes its note down with it; an older
-    one stops counting anywhere and keeps its note published, unless the member
-    asked otherwise on the page that offers the choice.
-    """
+    """Take one viewing out of the diary, asking first about an old post."""
     entry = get_object_or_404(Watched, id=entry_id, user=request.user)
-    remove_viewing(entry, forget=bool(request.POST.get("forget")))
+    forget = retract_answer(request, asks_before_retracting(entry))
+    if forget is None:
+        return ask_first(request, reverse("retract_watched", args=[entry.id]))
+    remove_viewing(entry, forget=forget)
+    tell_retracted(request, forget)
     return redirect("movie_details", movie_id=entry.movie_id)
 
 
 @login_required
 def retract_watched(request, entry_id):
-    """Ask what becomes of the post before an old viewing leaves the diary."""
+    """The page asking whether an old viewing's post goes with it."""
+    gone = Watched.all_viewings.filter(id=entry_id, user=request.user, removed_at__isnull=False)
+    if request.method == "POST" and gone.exists():
+        return redirect("movie_details", movie_id=gone.get().movie_id)
     entry = get_object_or_404(Watched, id=entry_id, user=request.user)
+    if request.method == "POST":
+        return remove_watched(request, entry_id)
     if not asks_before_retracting(entry):
         raise Http404("Nothing here needs confirming")
-    if request.method != "POST":
-        page = reverse("movie_details", args=[entry.movie_id])
-        return render(
-            request,
-            "moviebuff/retract_confirm.html",
-            {
-                "action": reverse("retract_watched", args=[entry.id]),
-                "stylesheet": "movies/movie_details.css",
-                "title": _("Remove from watched"),
-                "question": _("Take %(label)s out of your viewings?")
-                % {"label": entry.movie.display_title},
-                "published_on": formats.date_format(
-                    timezone.localtime(stated_at(entry)), "DATE_FORMAT"
-                ),
-                "back_url": page,
-                "trail": [{"url": page, "label": entry.movie.display_title}],
-            },
-        )
-    forget = bool(request.POST.get("forget"))
-    remove_viewing(entry, forget=forget)
-    messages.success(
+    return _retract_page(
         request,
-        _("Taken off, and the post deleted.")
-        if forget
-        else _("Taken off. Your post stays where it was published."),
+        entry,
+        action=reverse("retract_watched", args=[entry.id]),
+        question=_("Take %(label)s out of your viewings?") % {"label": entry.movie.display_title},
+        title=_("Remove from watched"),
+        movie=entry.movie,
     )
-    return redirect("movie_details", movie_id=entry.movie_id)
 
 
 @login_required
@@ -484,18 +538,24 @@ def _log_viewing(request, entry):
         # Read before the form binds: validating it writes the new answers onto the row.
         published_for = entry.visibility if entry.activity_id else None
         form = WatchedForm(request.POST, instance=entry, reader=request.user, graded=graded)
+        written = refused = None
         if form.is_valid():
-            written = log_viewing(
-                request.user,
-                entry,
-                watched_date=form.cleaned_data["watched_date"],
-                watched_precision=form.cleaned_data["watched_precision"],
-                rating=form.cleaned_data["rating"],
-                review=form.cleaned_data["review"],
-                spoiler=form.cleaned_data["spoiler"],
-                visibility=form.cleaned_data["visibility"],
-                announce=form.cleaned_data.get("announce", False),
-            )
+            try:
+                written = log_viewing(
+                    request.user,
+                    entry,
+                    watched_date=form.cleaned_data["watched_date"],
+                    watched_precision=form.cleaned_data["watched_precision"],
+                    rating=form.cleaned_data["rating"],
+                    review=form.cleaned_data["review"],
+                    spoiler=form.cleaned_data["spoiler"],
+                    visibility=form.cleaned_data["visibility"],
+                    announce=form.cleaned_data.get("announce", False),
+                )
+            except BeforeTheFirst as error:
+                refused = error
+                form.add_error("watched_date", before_the_first(error))
+        if form.is_valid() and refused is None:
             if written is None:
                 messages.info(request, NOTHING_CHANGED)
                 return redirect("movie_details", movie_id=entry.movie_id)

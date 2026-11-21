@@ -61,6 +61,19 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                 <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
               </summary>
               <div class="dropdown-menu">
+                {% if own_log %}
+                  {% if not watched_today %}
+                    <form method="post" action="{% url 'tv_quick_watch' level subject_id %}">{% csrf_token %}
+                      <button class="dropdown-item">
+                        <i class="bi bi-arrow-repeat state-ink-watched" aria-hidden="true"></i>{% translate "Watched again today" %}
+                      </button>
+                    </form>
+                  {% endif %}
+                  <a class="dropdown-item" href="{% url 'tv_watch_again' level subject_id %}">
+                    <i class="bi bi-calendar-plus" aria-hidden="true"></i>{% translate "Watched again" %}…
+                  </a>
+                  {% if not is_watched %}<div class="dropdown-divider"></div>{% endif %}
+                {% endif %}
                 {% if not is_watched %}
                   {% if state != 'watching' %}
                     <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
@@ -95,10 +108,7 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                   <div class="dropdown-divider"></div>
                 {% endif %}
                 {% if is_watched %}
-                  {% comment %}A grade or a review would go with the sweep, so that
-                  case asks first, on its own page. A bare viewing comes off in one
-                  press.{% endcomment %}
-                  {% if own_log.rating is not None or own_log.review or watched_asks %}
+                  {% if watched_asks %}
                     <a class="dropdown-item text-danger" href="{% url 'tv_unmark_watched' level subject_id %}">
                       <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
                     </a>
@@ -199,6 +209,16 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
               {% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Mark watched today" %}</button>
             </form>
+          {% elif level == 'episode' %}
+            <div class="d-flex gap-2">
+              {% if not watched_today %}
+                <form class="flex-fill" method="post" action="{% url 'tv_quick_watch' level subject_id %}">
+                  {% csrf_token %}
+                  <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Watched again today" %}</button>
+                </form>
+              {% endif %}
+              <a class="btn btn-outline-secondary btn-sm flex-fill" href="{% url 'tv_watch_again' level subject_id %}">{% translate "Watched again" %}…</a>
+            </div>
           {% endif %}
         {% endif %}
       </div>

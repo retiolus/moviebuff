@@ -38,17 +38,25 @@ from moviebuff.pagination import (
 )
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
-from moviebuff.shelf_rows import asks_before_retracting, stated_at
+from moviebuff.shelf_rows import (
+    ask_first,
+    asks_before_retracting,
+    retract_answer,
+    stated_at,
+    tell_retracted,
+)
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
 from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import (
     NOTHING_CHANGED,
     POSTED_AGAIN,
     SOURCE_MANUAL,
+    BeforeTheFirst,
     NotOutYet,
+    before_the_first,
     grade_holder,
 )
-from moviebuff.visibility import default_for
+from moviebuff.visibility import WatchAgainForm, default_for
 from movies.utils import tmdb_poster_url
 
 from .forms import TvCatchUpForm, TvMarkWatchedForm, TvProgressForm, TvWatchForm
@@ -87,7 +95,7 @@ from .services.entries import (
     tick,
 )
 from .services.progress import clear_progress
-from .services.removals import unmark_watched
+from .services.removals import old_post_under, old_post_unticked, unmark_watched
 from .services.title_page import (
     episode_more_at,
     episode_where_to_watch,
@@ -383,47 +391,70 @@ def tv_clear_progress(request, level, subject_id):
     it is said in words instead.
     """
     subject = _get_container(level, subject_id)
-    clear_progress(request.user, subject)
-    still_standing = _(
-        "Your tracking is cleared. The episodes you ticked still count, and say where you stand."
-    )
-    messages.success(
-        request,
-        still_standing if progress_state(request.user, subject) else _("Your tracking is cleared."),
-    )
+    forget = retract_answer(request, asks_before_retracting(progress_entry(request.user, subject)))
+    if forget is None:
+        return ask_first(request, reverse("tv_retract", args=["progress", level, subject_id]))
+    clear_progress(request.user, subject, forget=forget)
+    if "keep" in request.POST or "forget" in request.POST:
+        tell_retracted(request, forget)
+    elif progress_state(request.user, subject):
+        messages.success(
+            request,
+            _(
+                "Your tracking is cleared. The episodes you ticked still count, "
+                "and say where you stand."
+            ),
+        )
+    else:
+        messages.success(request, _("Your tracking is cleared."))
     return redirect(_subject_url(subject))
 
 
 @login_required
 def tv_retract(request, axis, level, subject_id):
-    """Ask what becomes of the post before an old gesture comes off a shelf.
-
-    The shelf moves either way — that is what the member pressed — so the only
-    answer this collects is whether the note it published goes with it. A gesture
-    young enough to still be a slip never gets here: the card sends those straight
-    to the endpoints below, which take the post down without asking.
-    """
+    """The page asking whether an old gesture's post goes with it; its answer goes to the press."""
     subject = _get_container(level, subject_id)
-    entry, clear = _AXES.get(axis, (None, None))
+    entry, press = _AXES.get(axis, (None, None))
     if entry is None:
         raise Http404("No such shelf")
+    if request.method == "POST":
+        return press(request, level, subject_id)
     row = entry(request.user, subject)
     if not asks_before_retracting(row):
         raise Http404("Nothing here needs confirming")
-    if request.method != "POST":
-        return render(
-            request,
-            "moviebuff/retract_confirm.html",
-            _retract_context(axis, level, subject_id, subject, row),
-        )
-    clear(request.user, subject, forget=bool(request.POST.get("forget")))
-    messages.success(
+    label = _subject_label(subject)
+    if axis == "watchlist":
+        title = _("Take it off your watchlist")
+        question = _("Take %(label)s off your watchlist?") % {"label": label}
+    else:
+        title = _("Clear your tracking")
+        question = _("Clear your tracking of %(label)s?") % {"label": label}
+    return _retract_page(
         request,
-        _("Taken off, and the post deleted.")
-        if request.POST.get("forget")
-        else _("Taken off. Your post stays where it was published."),
+        subject,
+        action=reverse("tv_retract", args=[axis, level, subject_id]),
+        title=title,
+        question=question,
+        posted=stated_at(row),
     )
-    return redirect(_subject_url(subject))
+
+
+def _retract_page(request, subject, *, action, title, question, posted, carried=()):
+    """Render the keep-or-delete page for a series."""
+    return render(
+        request,
+        "moviebuff/retract_confirm.html",
+        {
+            "action": action,
+            "stylesheet": "tv/tv.css",
+            "title": title,
+            "question": question,
+            "published_on": formats.date_format(timezone.localtime(posted), "DATE_FORMAT"),
+            "back_url": _subject_url(subject),
+            "trail": _subject_trail(subject),
+            "carried": carried,
+        },
+    )
 
 
 def _retract_flags(user, subject):
@@ -442,43 +473,24 @@ def _retract_flags(user, subject):
     """
     if not user.is_authenticated:
         return {
+            "watched_today": False,
             "watchlist_asks": False,
             "progress_asks": False,
             "watched_asks": False,
             "progress_is_typed": False,
         }
     progress = progress_entry(user, subject)
+    today = timezone.localdate()
     return {
+        "watched_today": any(
+            watch.watched_precision == Precision.DAY
+            and timezone.localdate(watch.watched_date) == today
+            for watch in TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
+        ),
         "watchlist_asks": asks_before_retracting(watchlist_entry(user, subject)),
         "progress_asks": asks_before_retracting(progress),
-        "watched_asks": asks_before_retracting(logged_watch(subject, user)),
+        "watched_asks": old_post_under(user, subject) is not None,
         "progress_is_typed": progress is not None and not progress.derived,
-    }
-
-
-# Which row a shelf's name reaches, and what takes it back. Two axes, one page.
-_AXES = {
-    "watchlist": (watchlist_entry, clear_watchlist),
-    "progress": (progress_entry, clear_progress),
-}
-
-
-def _retract_context(axis, level, subject_id, subject, row):
-    label = _subject_label(subject)
-    if axis == "watchlist":
-        title = _("Take it off your watchlist")
-        question = _("Take %(label)s off your watchlist?") % {"label": label}
-    else:
-        title = _("Clear your tracking")
-        question = _("Clear your tracking of %(label)s?") % {"label": label}
-    return {
-        "action": reverse("tv_retract", args=[axis, level, subject_id]),
-        "stylesheet": "tv/tv.css",
-        "title": title,
-        "question": question,
-        "published_on": formats.date_format(timezone.localtime(stated_at(row)), "DATE_FORMAT"),
-        "back_url": _subject_url(subject),
-        "trail": _subject_trail(subject),
     }
 
 
@@ -494,10 +506,20 @@ def tv_watchlist_add(request, level, subject_id):
 @login_required
 @require_POST
 def tv_watchlist_remove(request, level, subject_id):
-    """Take it back off, silently: what was published stays published."""
+    """Take a show or a season off the watchlist, asking first about an old post."""
     subject = _get_container(level, subject_id)
-    clear_watchlist(request.user, subject)
+    forget = retract_answer(request, asks_before_retracting(watchlist_entry(request.user, subject)))
+    if forget is None:
+        return ask_first(request, reverse("tv_retract", args=["watchlist", level, subject_id]))
+    clear_watchlist(request.user, subject, forget=forget)
+    tell_retracted(request, forget)
     return redirect(_subject_url(subject))
+
+
+_AXES = {
+    "watchlist": (watchlist_entry, tv_watchlist_remove),
+    "progress": (progress_entry, tv_clear_progress),
+}
 
 
 @login_required
@@ -506,10 +528,58 @@ def tv_quick_watch(request, level, subject_id):
     """Log a viewing dated today, the one-tap way to tick off an episode."""
     subject = _get_subject(level, subject_id)
     try:
-        tick(request.user, subject)
+        if tick(request.user, subject) is None:
+            messages.info(request, NOTHING_CHANGED)
     except NotOutYet:
         return _not_out_yet(request, subject)
     return _back_from(request, subject)
+
+
+@login_required
+def tv_watch_again(request, level, subject_id):
+    """Log a rewatch of a subject on another day."""
+    subject = _get_subject(level, subject_id)
+    if logged_watch(subject, request.user) is None:
+        return redirect("tv_mark_watched", level=level, subject_id=subject_id)
+    form = WatchAgainForm(
+        request.POST or None,
+        initial={"visibility": default_for(request.user)},
+        reader=request.user,
+    )
+    if request.method == "POST" and form.is_valid():
+        again = TvWatch(
+            user=request.user,
+            watched_date=form.cleaned_data["watched_date"],
+            watched_precision=form.cleaned_data["watched_precision"],
+            visibility=form.cleaned_data["visibility"] or default_for(request.user),
+            **{subject_field(subject): subject},
+        )
+        try:
+            written = log_viewing(
+                request.user,
+                again,
+                was=None,
+                announce=form.cleaned_data.get("announce", False),
+            )
+        except BeforeTheFirst as refused:
+            form.add_error("watched_date", before_the_first(refused))
+        else:
+            if written is None:
+                messages.info(request, NOTHING_CHANGED)
+            else:
+                messages.success(request, _("Your log has been saved."))
+            return redirect(_subject_url(subject))
+    return render(
+        request,
+        "moviebuff/watch_again.html",
+        {
+            "form": form,
+            "action": reverse("tv_watch_again", args=[level, subject_id]),
+            "stylesheet": "tv/tv.css",
+            "subject_label": _subject_label(subject),
+            "trail": _subject_trail(subject),
+        },
+    )
 
 
 @login_required
@@ -541,11 +611,33 @@ def tv_edit_watch(request, watch_id):
 
 
 @login_required
-@require_POST
 def tv_delete_watch(request, watch_id):
+    """Take one viewing out of the history, asking first about an old post."""
+    gone = TvWatch.all_viewings.filter(id=watch_id, user=request.user, removed_at__isnull=False)
+    if request.method == "POST" and gone.exists():
+        return redirect(_subject_url(gone.get().subject))
     entry = get_object_or_404(TvWatch, id=watch_id, user=request.user)
-    delete_viewing(entry, forget=bool(request.POST.get("forget")))
-    messages.success(request, _("Viewing removed."))
+    asks = asks_before_retracting(entry)
+    if request.method != "POST":
+        if not asks:
+            raise Http404("Nothing here needs confirming")
+        return _retract_page(
+            request,
+            entry.subject,
+            action=reverse("tv_delete_watch", args=[entry.id]),
+            title=_("Remove from watched"),
+            question=_("Take %(label)s out of your viewings?")
+            % {"label": _subject_label(entry.subject)},
+            posted=stated_at(entry),
+        )
+    forget = retract_answer(request, asks)
+    if forget is None:
+        return ask_first(request, reverse("tv_delete_watch", args=[entry.id]))
+    delete_viewing(entry, forget=forget)
+    if "keep" in request.POST or "forget" in request.POST:
+        tell_retracted(request, forget)
+    else:
+        messages.success(request, _("Viewing removed."))
     return redirect(_subject_url(entry.subject))
 
 
@@ -579,9 +671,28 @@ def tv_mark_watched(request, level, subject_id):
         )
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
+            posted = old_post_unticked(request.user, unwatched)
+            forget = retract_answer(request, posted is not None)
+            if forget is None:
+                carried = [
+                    (name, value)
+                    for name, values in request.POST.lists()
+                    if name in _PICKER_FIELDS or name in form.fields
+                    for value in values
+                ]
+                return _retract_page(
+                    request,
+                    subject,
+                    action=reverse("tv_mark_watched", args=[level, subject_id]),
+                    title=_("Remove from watched"),
+                    question=_("Take the cleared episodes out of your viewings?"),
+                    posted=posted,
+                    carried=carried,
+                )
             written = mark_watched(
                 request.user,
                 subject,
+                forget=forget,
                 announce=form.cleaned_data.get("announce", False),
                 episodes_watched=watched,
                 episodes_unwatched=unwatched,
@@ -719,63 +830,38 @@ def _read_unopened_seasons(subject):
 
 @login_required
 def tv_unmark_watched(request, level, subject_id):
-    """Take a subject back out of watched, deleting the viewing that federated it.
-
-    A plain tick comes off in one press. A viewing the member graded or wrote
-    about does not: that was a deliberate entry, and the sweep would take the grade,
-    the words and the note that carried them with it. So a GET on a subject holding
-    one asks first, on a page of its own — which is also the only kind of asking
-    that works with scripting off.
-    """
+    """Take a subject out of watched with everything under it, asking first about an old post."""
     subject = _get_subject(level, subject_id)
-    # Two different things can be at stake, and either is worth asking about: what
-    # the member wrote, which the sweep would take with it, and the post their
-    # viewing published, which is out there being read.
-    asks_about_the_post = asks_before_retracting(logged_watch(subject, request.user))
+    posted = old_post_under(request.user, subject)
+    here = reverse("tv_unmark_watched", args=[level, subject_id])
+    came_from = [("from", "season")] if request.GET.get("from") == "season" else []
     if request.method != "POST":
-        deliberate = _deliberate_viewings(request.user, subject)
-        if not deliberate and not asks_about_the_post:
+        if posted is None:
             raise Http404("Nothing here needs confirming")
-        return render(
+        label = _subject_label(subject)
+        return _retract_page(
             request,
-            "tv/unmark_confirm.html",
-            {
-                "level": level,
-                "subject_id": subject_id,
-                "subject_label": _subject_label(subject),
-                "trail": _subject_trail(subject),
-                "back_url": _subject_url(subject),
-                "viewings": deliberate,
-                "asks_about_the_post": asks_about_the_post,
-            },
+            subject,
+            action=here,
+            title=_("Remove from watched"),
+            question=_("Remove %(label)s from watched?") % {"label": label},
+            posted=posted,
+            carried=came_from,
         )
-    forget = bool(request.POST.get("forget"))
+    forget = retract_answer(request, posted is not None)
+    if forget is None:
+        season = "?from=season" if request.POST.get("from") == "season" else ""
+        return ask_first(request, here + season)
     unmark_watched(request.user, subject, forget=forget)
-    if forget:
-        said = _("Taken off, and the post deleted.")
-    elif asks_about_the_post:
-        said = _("Taken off. Your post stays where it was published.")
+    if "keep" in request.POST or "forget" in request.POST:
+        tell_retracted(request, forget)
     else:
-        # A slip takes its post down, and a tick in an evening's run has no post of
-        # its own to promise anything about.
-        said = _("Taken off.")
-    messages.success(request, said)
+        messages.success(request, _("Taken off."))
     return _back_from(request, subject)
 
 
-def _deliberate_viewings(user, subject):
-    """The viewings on ``subject`` itself that carry a grade or a review.
-
-    What an unmark would destroy rather than merely untick. Only the subject's own
-    are counted: unmarking a season spares the graded episodes underneath it, so
-    those are not what the member is about to lose.
-    """
-    field = subject_field(subject)
-    return list(
-        TvWatch.objects.filter(user=user, **{field: subject}).exclude(
-            rating__isnull=True, review=""
-        )
-    )
+# Sent again with the answer when clearing a picker's boxes asks first.
+_PICKER_FIELDS = {"episode", "season", "date_order", "from"}
 
 
 def _picked_episodes(request, subject):
@@ -952,13 +1038,19 @@ def _log_viewing(request, subject, entry):
         )
         published_for = entry.visibility if entry is not None and entry.activity_id else None
         form = TvWatchForm(request.POST, instance=entry, reader=request.user, graded=graded)
+        written = refused = None
         if form.is_valid():
-            written = log_viewing(
-                request.user,
-                entry,
-                was=was,
-                announce=form.cleaned_data.get("announce", False),
-            )
+            try:
+                written = log_viewing(
+                    request.user,
+                    entry,
+                    was=was,
+                    announce=form.cleaned_data.get("announce", False),
+                )
+            except BeforeTheFirst as error:
+                refused = error
+                form.add_error("watched_date", before_the_first(error))
+        if form.is_valid() and refused is None:
             if written is None:
                 messages.info(request, NOTHING_CHANGED)
                 return redirect(_subject_url(subject))
@@ -1155,6 +1247,7 @@ def _review_row(entry, strips, own=False):
         # their row alone, as it was in the section this replaced.
         row["source"] = entry.get_source_display() if entry.source != SOURCE_MANUAL else ""
         row["label"] = _subject_label(entry.subject)
+        row["asks"] = asks_before_retracting(entry)
         # Who may read it, which is a fact about the post and not about the
         # viewing: only the reader's own row says it, because only they are
         # deciding anything by it.

@@ -7,6 +7,7 @@
 - The staff is alerted to reports, sign-ups, appeals and held mentions.
 - The staff is alerted when the health page finds a problem.
 - Server managers are told when a new MovieBuff is released.
+- A watched title's menu offers Watched again today, and Watched again… for another day.
 
 ### Changed
 
@@ -23,6 +24,9 @@
 - The hour to take something back in one press counts from its post, not from a later edit.
 - A viewing can no longer be dated in the future; one logged for today keeps its time.
 - Saving a log without changing anything says so and posts nothing.
+- Taking an entry back follows one rule for movies and series, wherever it is done.
+- Removing a season or a series takes every episode ticked under it and your standing.
+- The page asking what becomes of an old post is shorter.
 
 ### Fixed
 
@@ -36,6 +40,7 @@
 - An episode of an evening moved to another day leaves the evening with a post of its own.
 - Changing who sees a posted entry warns that its old replies and reactions are gone.
 - A series viewing already taken back no longer offers Edit and Delete that led nowhere.
+- An episode logged today from its own form joins the evening, like a tick.
 
 ### Upgrading
 

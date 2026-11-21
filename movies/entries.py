@@ -12,13 +12,18 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.shelf_rows import retract
-from moviebuff.viewing_dates import is_news
+from moviebuff.viewing_dates import Precision, is_news
 from moviebuff.viewings import (
     BARE,
     SOURCE_MANUAL,
     NotOutYet,
     beside_the_grade_holder,
+    grade_holder,
+    one_gesture_at_a_time,
+    refuse_before_the_first,
     regrade,
+    same_day_as,
+    undated_among,
 )
 from moviebuff.visibility import default_for
 from moviebuff.watchlists import shelve, unshelve
@@ -36,25 +41,18 @@ from .selectors import has_come_out
 
 
 def watch_today(user, movie, *, source=SOURCE_MANUAL):
-    """Log ``movie`` as seen today, unless the member has a viewing of it already.
-
-    Returns the viewing written, or ``None`` when there was one: a second press of
-    the same button is not a rewatch.
-    """
-    if Watched.objects.filter(user=user, movie=movie).exists():
-        return None
-    if not has_come_out(movie):
-        raise NotOutYet
-    with transaction.atomic():
-        entry = Watched.objects.create(
-            user=user,
-            movie=movie,
-            watched_date=timezone.now(),
-            visibility=default_for(user),
-            source=source,
-        )
-        publish_viewing(entry, sent=True)
-    return entry
+    """Log ``movie`` as seen now; ``None`` when a viewing of today exists."""
+    entry = Watched(user=user, movie=movie, source=source)
+    return log_viewing(
+        user,
+        entry,
+        watched_date=timezone.now(),
+        watched_precision=Precision.DAY,
+        rating=None,
+        review="",
+        spoiler=False,
+        visibility=default_for(user),
+    )
 
 
 def log_viewing(
@@ -69,26 +67,39 @@ def log_viewing(
     visibility,
     announce=False,
 ):
-    """Write a new viewing of a film, or correct one the member already has.
+    """Write a new viewing of a film, or correct one; ``None`` when nothing changed.
 
-    ``entry`` is the viewing being written: a new, unsaved row naming the film, or
-    one of the member's own. The film's one rating and one review belong to its
-    first viewing still standing (:func:`moviebuff.viewings.grade_holder`), so a
-    grade given on a rewatch is written there, and the rewatch keeps only its day.
-
-    Returns the viewing written, or ``None`` when a correction changes nothing.
+    The grade stays on the first viewing; a same-day or undated one is not a rewatch.
     """
-    if entry.pk is None and not has_come_out(entry.movie):
-        raise NotOutYet
-    # What its note said, read back as it is stored: a bound form has already
-    # written its answers onto ``entry``.
-    before = said(Watched.all_viewings.get(pk=entry.pk)) if entry.pk is not None else None
+    dated_now = False
     with transaction.atomic():
-        others = Watched.objects.filter(user=user, movie=entry.movie)
-        if entry.pk is not None:
-            others = others.exclude(pk=entry.pk)
+        one_gesture_at_a_time(user)
+        viewings = Watched.objects.filter(user=user, movie=entry.movie)
+        if entry.pk is None:
+            if same_day_as(viewings, watched_date, watched_precision) is not None:
+                return None
+            if not has_come_out(entry.movie):
+                raise NotOutYet
+            undated = undated_among(viewings)
+            if undated is not None:
+                entry, dated_now = undated, is_news(watched_date, watched_precision)
+                visibility = undated.visibility
+        # Read from the database: a bound form has already written onto ``entry``.
+        stored = Watched.all_viewings.get(pk=entry.pk) if entry.pk is not None else None
+        before = said(stored) if stored is not None else None
+        others = viewings.exclude(pk=entry.pk) if entry.pk is not None else viewings
+        refuse_before_the_first(
+            entry,
+            stored.watched_date if stored else None,
+            watched_date,
+            watched_precision,
+            others,
+        )
         holder, holds_the_grade = beside_the_grade_holder(entry, watched_date, others)
         grade = (rating, review, spoiler)
+        if (stored is None or dated_now) and grade == BARE:
+            current = grade_holder(viewings)
+            grade = (current.rating, current.review, current.spoiler) if current else BARE
         entry.watched_date, entry.watched_precision = watched_date, watched_precision
         entry.visibility = visibility
         entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
@@ -102,13 +113,15 @@ def log_viewing(
         entry.save()
         sent = is_news(watched_date, watched_precision, announce=announce, review=entry.review)
         if said(entry) != before:
-            publish_viewing(entry, sent=sent, review_news=review_written(entry.review, before))
+            publish_viewing(
+                entry, sent=sent, news=dated_now or review_written(entry.review, before)
+            )
         held = said(holder) if holder is not None else None
         if holder is not None and regrade(holder, held_grade):
             publish_viewing(
                 holder,
                 sent=is_news(holder.watched_date, holder.watched_precision),
-                review_news=review_written(holder.review, held),
+                news=review_written(holder.review, held),
             )
     return entry
 

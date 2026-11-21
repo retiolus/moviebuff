@@ -13,6 +13,7 @@ urlpatterns = [
         name="search_movies_legacy",
     ),
     path("watched/add/<int:movie_id>/", views.add_to_watched, name="add_to_watched"),
+    path("watched/again/<int:movie_id>/", views.watch_again, name="watch_again"),
     path("watched/entry/<int:entry_id>/", views.edit_watched, name="edit_watched"),
     path("watched/entry/<int:entry_id>/delete/", views.remove_watched, name="remove_watched"),
     path(

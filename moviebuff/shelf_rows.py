@@ -14,8 +14,11 @@ by listing something taken off months ago.
 
 import datetime
 
+from django.contrib import messages
 from django.db import models
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 
 class ShelfQuerySet(models.QuerySet):
@@ -62,26 +65,26 @@ _STATEMENT_COLUMNS = ("added_date", "updated_at", "created_at", "opened_at", "wa
 
 
 def stated_at(row, arrived=None):
-    """When ``row``'s statement was made, or ``None`` if the table dates nothing.
+    """When ``row``'s post was published, or when it was added if it has none.
 
-    An entry with a post spoke when the post was published, and a correction or a
-    second press of the same button does not make it speak again — nor a new
-    audience, which publishes the post anew but says nothing new about a viewing.
-    A run of episodes speaks with each episode that joins it, so it is dated by the
-    last one to arrive — ``arrived``, for one that has just left it — and so is
-    every episode in it, whose post it is.
+    An episode in an evening counts from the evening's last tick, unless it has a post of its own.
     """
     if hasattr(row, "ticks"):
-        latest = row.ticks.aggregate(latest=models.Max("created_at"))["latest"]
+        if hasattr(row, "latest_tick_at"):
+            latest = row.latest_tick_at
+        else:
+            latest = row.ticks.aggregate(latest=models.Max("created_at"))["latest"]
         candidates = [moment for moment in (latest, arrived) if moment is not None]
         return max(candidates) if candidates else row.opened_at
-    run = getattr(row, "session", None)
-    if run is not None:
-        return stated_at(run)
     note = getattr(row, "activity", None)
+    run = getattr(row, "session", None)
+    if note is not None and run is not None:
+        return note.created_at
     if note is not None:
         logged = getattr(row, "created_at", None) if hasattr(row, "watched_date") else None
         return min(note.created_at, logged) if logged is not None else note.created_at
+    if run is not None:
+        return stated_at(run)
     for column in _STATEMENT_COLUMNS:
         said_at = getattr(row, column, None)
         if said_at is not None:
@@ -95,6 +98,14 @@ def within_correction_window(row, arrived=None) -> bool:
     return said_at is not None and timezone.now() - said_at <= CORRECTION_WINDOW
 
 
+def has_a_post(row) -> bool:
+    """Whether ``row`` has a post: its own, or its evening's."""
+    if getattr(row, "ap_object_id", ""):
+        return True
+    run = getattr(row, "session", None)
+    return run is not None and run.activity_id is not None
+
+
 def asks_before_retracting(entry) -> bool:
     """Whether taking ``entry`` back is a question for the member rather than a press.
 
@@ -103,21 +114,13 @@ def asks_before_retracting(entry) -> bool:
     than tidying up a slip. Everything else comes off in one press, because asking
     a question nobody has a stake in is just a page in the way.
     """
-    return bool(
-        entry is not None
-        and getattr(entry, "ap_object_id", "")
-        and not within_correction_window(entry)
-    )
+    return bool(entry is not None and has_a_post(entry) and not within_correction_window(entry))
 
 
 def retract(entry, *, forget=False) -> bool:
-    """Take a shelf row back, and say whether it was destroyed rather than marked.
+    """Take a shelf row back; return whether it was destroyed rather than marked.
 
-    The one place the rule lives, because every shelf obeys it and a second copy
-    would be a second rule. A row destroyed takes its note with it; a row marked
-    leaves the note where it was and keeps the gesture in the member's own
-    history, which reads the rows the shelf no longer does. The caller says which
-    to the publisher, from what this returns.
+    An old row stays marked: imports and Jellyfin read it so as not to put it back.
     """
     if forget or within_correction_window(entry):
         entry.delete()
@@ -125,3 +128,32 @@ def retract(entry, *, forget=False) -> bool:
     entry.removed_at = timezone.now()
     entry.save(update_fields=["removed_at"])
     return False
+
+
+def retract_answer(request: HttpRequest, asks: bool) -> bool | None:
+    """``True`` to delete the post, ``False`` to keep it, ``None`` to ask first."""
+    if "forget" in request.POST:
+        return True
+    if "keep" in request.POST or not asks:
+        return False
+    return None
+
+
+def ask_first(request: HttpRequest, page: str) -> HttpResponse:
+    """Send the member to ``page``, which asks what becomes of the post."""
+    if request.headers.get("HX-Request"):
+        response = HttpResponse(status=204)
+        response["HX-Redirect"] = page
+        return response
+    return HttpResponseRedirect(page, status=303)
+
+
+def tell_retracted(request: HttpRequest, forget: bool) -> None:
+    """Say what became of the post, after the asking page was answered."""
+    if "keep" in request.POST or "forget" in request.POST:
+        messages.success(
+            request,
+            _("Taken off, and the post deleted.")
+            if forget
+            else _("Taken off. Your post stays where it was published."),
+        )

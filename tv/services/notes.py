@@ -87,12 +87,12 @@ def publish_tv_note(
     watched=(),
     watched_precision=None,
     post="",
-    review_news=False,
+    news=False,
 ) -> FediActivity | None:
     """Publish the note that carries ``row``, or rewrite it.
 
     See :func:`fedi.services.entry_notes.write_entry_note` for ``sent``,
-    ``delivered`` and ``review_news``.
+    ``delivered`` and ``news``.
     """
     subject, level = row.subject, row.level
     if subject is None or level is None:
@@ -114,7 +114,7 @@ def publish_tv_note(
         pieces=wire_state,
         delivered=delivered,
         sent=sent,
-        review_news=review_news,
+        news=news,
     )
 
 

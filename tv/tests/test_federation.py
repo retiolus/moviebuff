@@ -165,15 +165,13 @@ class TvEntryFederationTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
         self.assertIsNone(progress_state(self.user, self.show))
 
-    def test_a_graded_episode_survives_unmarking_the_show(self):
-        # A viewing a member graded on its own was deliberate, not part of the
-        # sweep, so retracting the show leaves it be.
+    def test_a_graded_episode_goes_with_the_show_it_is_under(self):
         set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
         TvWatch.objects.filter(user=self.user, episode=self.e1).update(rating=4.5)
 
         unmark_watched(self.user, self.show)
 
-        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
+        self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e1).exists())
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
 
     def test_changing_a_progress_standing_says_it_in_a_new_note(self):

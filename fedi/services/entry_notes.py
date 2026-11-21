@@ -74,16 +74,11 @@ def write_entry_note(
     pieces: str,
     delivered: bool,
     sent: bool | None = None,
-    review_news: bool = False,
+    news: bool = False,
 ) -> FediActivity | None:
-    """Publish ``body`` as the note ``row`` carries, or rewrite the one it carries.
+    """Publish ``body`` as the note ``row`` carries, or rewrite it.
 
-    ``body`` is what the domain says — content, tags, its extensions, times seen.
-    ``sent`` is whether a note written now is news; it is read only when ``row`` has
-    never published one, since a rewrite follows the note it replaces, even one
-    written anew for another audience. ``review_news`` is words written as a
-    review: news whenever they are written, so a record carrying them is sent.
-    ``delivered`` is whether the member's settings let anything leave at all.
+    ``sent`` counts only for a first note, a rewrite follows it; ``news`` sends it anyway.
     """
     actor = getattr(user, "fediactor", None)
     if not actor:
@@ -92,7 +87,7 @@ def write_entry_note(
         sent = not row.activity.backfilled
     elif sent is None:
         raise ValueError("A first note needs to be told whether it is news.")
-    sent = sent or review_news
+    sent = sent or news
 
     start_over_if_moved(user, row)
     visibility = note_visibility(user, row)

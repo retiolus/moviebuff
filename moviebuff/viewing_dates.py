@@ -285,7 +285,7 @@ def _check_year(year: int) -> None:
 
 
 def is_still_to_come(day: datetime.date, precision: str) -> bool:
-    """Whether a date at ``precision`` has not begun yet, today being the member's day."""
+    """Whether a date at ``precision`` has not begun yet."""
     today = timezone.localdate()
     if precision == Precision.YEAR:
         return day.year > today.year
@@ -295,27 +295,9 @@ def is_still_to_come(day: datetime.date, precision: str) -> bool:
 
 
 class ViewingDateForm(forms.Form):
-    """The "when" of a log form: one date, as much of it as the member remembers.
+    """The date of a log form: a day, a month, a year or none, refused when still to come.
 
-    One box, filled with today for a new viewing, beside a calendar. Typing a
-    month and a year, or only a year, or emptying the box is the whole of saying
-    how precise the date is: there is nothing else to answer.
-
-    The box speaks figures in the order of ``reader``'s country, the one they
-    write dates in, whatever language they read the site in. The page posts the
-    order it was drawn in back, and that is the one read: "08/11/2026" filled in
-    month first means August, even if the member has switched to a day-first
-    country in another tab since.
-
-    It writes ``watched_date`` and ``watched_precision`` onto the instance of a
-    ModelForm, and leaves both in ``cleaned_data`` for a plain form. ``logged``
-    says a plain form's viewing is already on the books, its date given in
-    ``initial``; a ModelForm reads its instance.
-
-    A date still to come is refused. No time is ever asked: today is stored at the
-    moment the form is sent, which orders the member's evening and their feed, and
-    any other day as that day alone. A viewing already on the books keeps the
-    moment it holds while its day does not change.
+    Figures are read in the order the page was drawn in; ``logged``: the viewing exists.
     """
 
     # Named as the date box was before it took text, so a page drawn back then —
@@ -391,7 +373,7 @@ class ViewingDateForm(forms.Form):
 
     @property
     def today(self) -> str:
-        """The last day the calendar offers: nothing still to come was watched."""
+        """The last day the calendar offers."""
         return timezone.localdate().isoformat()
 
     @property
@@ -420,13 +402,7 @@ class ViewingDateForm(forms.Form):
         return cleaned
 
     def _stored_at(self, day: datetime.date) -> datetime.datetime:
-        """The instant to keep for a day: today now, another day as the day alone.
-
-        A viewing on the books whose day is not being changed keeps its own
-        moment, so saving it untouched moves nothing; so does a day the page
-        proposed from what the member watched, such as the evening a season's
-        last episode was ticked. Today proposed is today as it is sent.
-        """
+        """Today as now, another day as the day alone, an unchanged day as it was held."""
         held, precision = self.held_date
         today = timezone.localdate()
         kept = held is not None and precision == Precision.DAY and timezone.localdate(held) == day

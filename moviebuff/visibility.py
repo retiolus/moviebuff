@@ -30,6 +30,7 @@ from fedi.services.blocks import kept_apart
 from fedi.services.domains import is_suspended
 from fedi.utils import actor_spellings, same_actor
 from fedi.utils_actor import actor_of
+from moviebuff.viewing_dates import ViewingDateForm
 
 # What a follower reads of the accounts they follow.
 FOR_A_FOLLOWER = (*OPEN_VISIBILITIES, Visibility.FOLLOWERS)
@@ -179,3 +180,9 @@ def kept_or_default(chosen: str, entry: models.Model) -> str:
     if chosen:
         return chosen
     return entry.visibility if entry.pk else default_for(getattr(entry, "user", None))
+
+
+class WatchAgainForm(ViewingDateForm):
+    """A rewatch on another day: its date and who may read it, no grade."""
+
+    visibility = visibility_form_field()

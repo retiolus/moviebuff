@@ -1,8 +1,8 @@
 """Publishing a viewing of a series, a season or an episode, as whoever wrote it says it went.
 
 Every service that writes a viewing calls :func:`watch_written` with what the
-viewing said before, and every one that takes a viewing back calls
-:func:`watch_taken_back` with what became of the row. Nothing here guesses either
+viewing said before, and every one that takes viewings back calls
+:func:`watches_taken_back` with what became of the rows. Nothing here guesses either
 from the rows.
 """
 
@@ -45,16 +45,11 @@ def watch_written(
     picked=None,
     finished_before=None,
     filling_in=False,
-    review_news=False,
+    news=False,
 ) -> None:
-    """Publish what a viewing now says, after a write; ``was`` is :func:`said` before it.
+    """Publish what a viewing says after a write; ``was`` is :func:`said` before it.
 
-    ``None`` for a viewing just written. ``sent`` is whether it is news, read only
-    if it never published. ``picked`` are the episodes ticked in the picker it was
-    saved from (``None`` without one), ``finished_before`` whether its subject was
-    told finished before anything was ticked, and ``filling_in`` an import's write,
-    which leaves a standing the member typed. ``review_news`` is the member having
-    just written or rewritten its review, which is news whatever the note was.
+    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was.
     """
     spans = episodes_named(watch, picked)
     if was is not None and was == said(watch) and spans == spans_said(watch):
@@ -129,7 +124,7 @@ def watch_written(
         sent=sent,
         watched=spans,
         post=post,
-        review_news=review_news,
+        news=news,
     )
     unsay_watching_said_just_now(watch, note, published=published)
     if watch.episode_id and moved:
@@ -155,59 +150,35 @@ def is_a_rewatch(watch: TvWatch) -> bool:
 
 
 def watch_taken_back(watch: TvWatch, *, destroyed: bool) -> None:
-    """Say a viewing was taken back: its note withdrawn, or its subject off the shelf.
+    """Say one viewing was taken back; see :func:`watches_taken_back`."""
+    watches_taken_back(destroyed=[watch] if destroyed else [], kept=[] if destroyed else [watch])
 
-    A viewing taken back and kept is a shelf moving, not a sentence changing: its
-    note stays published, and its readers are told the subject has left the shelf
-    it named — once no other viewing of the subject is left there, and never about
-    a note that does not stand. A viewing destroyed takes its note with it. Either
-    way the run it was ticked in is rewritten without it, once the change has
-    committed, since the run has to be counted without it.
+
+def watches_taken_back(*, destroyed=(), kept=(), forget=False) -> None:
+    """Say these viewings were taken back, rewriting each evening once.
+
+    ``forget`` takes down the post of an evening they leave empty, however old.
     """
-    if not destroyed:
-        if watch.session_id:
-            session_id, episode_id, arrived = watch.session_id, watch.episode_id, watch.created_at
-            transaction.on_commit(
-                lambda: resettle_after_a_tick_went(session_id, episode_id, arrived)
-            )
-        _left_the_shelf_if_it_was_the_last(watch)
-        return
-    take_down(watch.user, watch)
-    if watch.removed_at is None:
-        # One taken back before left the shelf then, and was said to then.
-        _left_the_shelf_if_it_was_the_last(watch)
-    if watch.session_id:
-        # The run said "Finished Season 1" to everybody holding it. Taking one of
-        # its episodes back has to reach that sentence, or the note and the shelf
-        # it came from disagree for good.
-        session_id, episode_id, arrived = watch.session_id, watch.episode_id, watch.created_at
-        transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id, arrived))
-    elif watch.episode_id:
-        transaction.on_commit(lambda: withdraw_run_emptied_by(watch))
-
-
-def ticks_destroyed(watches) -> None:
-    """Say a sweep of plain ticks was destroyed: :func:`watch_taken_back`, a run at a time.
-
-    Each run they leave is settled once, after the commit, dated by the latest of
-    them to have arrived, so whichever order they went in the run reads the same.
-    """
-    runs, spoke = {}, {}
-    for watch in watches:
+    runs, subjects = {}, {}
+    for watch in destroyed:
         if watch.activity_id:
             take_down(watch.user, watch)
-            spoke.setdefault(watch.episode_id, watch)
+        if watch.session_id is None and watch.episode_id:
+            transaction.on_commit(lambda watch=watch: withdraw_run_emptied_by(watch, forget=forget))
+    for watch in [*destroyed, *kept]:
         if watch.session_id:
             episode_id, arrived = runs.get(watch.session_id, (watch.episode_id, watch.created_at))
             runs[watch.session_id] = (episode_id, max(arrived, watch.created_at))
-        elif watch.episode_id:
-            transaction.on_commit(lambda watch=watch: withdraw_run_emptied_by(watch))
-    for watch in spoke.values():
+        # An episode in an evening is spoken for by the evening's post.
+        speaks = watch.activity_id or not watch.session_id
+        if speaks and (watch.removed_at is None or watch in kept):
+            subjects.setdefault((watch.show_id, watch.season_id, watch.episode_id), watch)
+    for watch in subjects.values():
         _left_the_shelf_if_it_was_the_last(watch)
     for session_id, (episode_id, arrived) in runs.items():
         transaction.on_commit(
             lambda session_id=session_id, episode_id=episode_id, arrived=arrived: (
-                resettle_after_a_tick_went(session_id, episode_id, arrived)
+                resettle_after_a_tick_went(session_id, episode_id, arrived, forget=forget)
             )
         )
 

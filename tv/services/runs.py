@@ -177,19 +177,10 @@ def settle_watch_session(session, when, *, sent=None):
     return session
 
 
-def resettle_after_a_tick_went(session_id, episode_id=None, arrived=None) -> None:
-    """Put a run's note right after one of its episodes was taken back.
+def resettle_after_a_tick_went(session_id, episode_id=None, arrived=None, forget=False) -> None:
+    """Rewrite a run's note once one of its episodes was taken back, after the commit.
 
-    A run that said "Finished Season 1" has to be able to stop saying it. Called
-    once the deletion has committed, because the run has to be counted after the
-    row is gone and not before.
-
-    The standing is counted again here rather than left to whoever did the
-    deleting. The note reads the standing, so a caller that forgot would leave a
-    post saying a season was finished over a shelf that had already dropped back —
-    and this only ever runs for a tick that belonged to a run, so it is one
-    episode's worth of counting, never a sweep's. ``arrived`` is when that tick
-    joined the run, which dates the run if it was the last to.
+    An emptied run keeps its old post unless ``forget``; ``arrived`` dates a run its last tick left.
     """
     session = TvWatchSession.objects.filter(pk=session_id).select_related("user").first()
     if session is None:
@@ -212,7 +203,7 @@ def resettle_after_a_tick_went(session_id, episode_id=None, arrived=None) -> Non
         # slip, and goes with its row; past it what was said was said, and the row is
         # kept, closed, as the one link to that post — for whoever takes it down later.
         standing = session.activity is not None and not taken_down(session)
-        if standing and not within_correction_window(session, arrived):
+        if standing and not forget and not within_correction_window(session, arrived):
             TvWatchSession.objects.filter(pk=session.pk, closed_at__isnull=True).update(
                 closed_at=timezone.now()
             )
@@ -282,26 +273,15 @@ def unsay_runs_about(watch: TvWatch) -> None:
             TvWatchSession.objects.filter(pk=run.pk).delete()
 
 
-def withdraw_run_emptied_by(watch: TvWatch) -> None:
-    """Withdraw what an emptied run told about an episode taken back inside the window.
-
-    A grade takes a tick out of its run and leaves the run's note standing, because
-    it is still true. It stops being true when that viewing is destroyed, and while
-    the run is young that is the same slip as taking back a tick still inside it.
-    Another viewing of the episode keeps the sentence true, so it stays.
-
-    An old viewing cannot have sat in a young run, which spares a sweep over a long
-    series a query per row. The run is locked before its activity, as
-    :func:`resettle_after_a_tick_went` does, so the two neither deadlock nor both
-    send a ``Delete``.
-    """
-    if not within_correction_window(watch):
+def withdraw_run_emptied_by(watch: TvWatch, *, forget=False) -> None:
+    """Withdraw the note of a run ``watch`` left empty, inside the hour or when ``forget``."""
+    if not forget and not within_correction_window(watch):
         return
     if TvWatch.objects.filter(user=watch.user, episode_id=watch.episode_id).exists():
         return
     with transaction.atomic():
         for run in _emptied_runs_about(watch).select_for_update(of=("self",)):
-            if within_correction_window(run):
+            if forget or within_correction_window(run):
                 withdraw_note(run.user, run.activity, run.ap_object_id)
                 TvWatchSession.objects.filter(pk=run.pk).delete()
 

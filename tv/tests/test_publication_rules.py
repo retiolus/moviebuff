@@ -128,6 +128,186 @@ class SeriesPublicationTests(TestCase):
         published.refresh_from_db()
         self.assertEqual(published.type, "Delete")
 
+    def pencil(self, episode, **fields):
+        self.client.force_login(self.user)
+        return self.client.post(
+            reverse("tv_mark_watched", args=["episode", episode.id]),
+            {
+                "watched_date": timezone.localdate().isoformat(),
+                "date_order": "ymd",
+                "visibility": self.evening().visibility,
+                **fields,
+            },
+        )
+
+    def test_an_episode_logged_from_its_form_today_joins_the_evening(self):
+        self.tick(self.episodes[0])
+
+        self.pencil(self.episodes[1])
+
+        second = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        self.assertEqual(second.session_id, self.evening().pk)
+        self.assertIsNone(second.activity_id)
+        self.assertIn("S01E01–E02", self.evening().activity.payload["object"]["content"])
+
+    def test_an_episode_rated_from_its_form_today_joins_the_evening_and_posts_its_rating(self):
+        self.tick(self.episodes[0])
+
+        self.pencil(self.episodes[1], rating="4.0")
+
+        second = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        self.assertEqual(second.session_id, self.evening().pk)
+        self.assertEqual(second.rating, 4.0)
+        self.assertTrue(second.activity.payload["object"]["content"].startswith("Rated "))
+
+    def test_an_old_evening_asks_before_one_of_its_episodes_goes(self):
+        self.tick(self.episodes[0])
+        evening = self.evening()
+        first = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        aged(evening, first)
+        self.client.force_login(self.user)
+        url = reverse("tv_unmark_watched", args=["episode", self.episodes[0].id])
+
+        response = self.client.post(url)
+
+        self.assertRedirects(response, url, status_code=303, target_status_code=200)
+        self.assertTrue(TvWatch.objects.filter(pk=first.pk).exists())
+
+    def test_deleting_the_last_episode_of_an_old_evening_takes_its_post_down(self):
+        self.tick(self.episodes[0])
+        evening = self.evening()
+        aged(evening, TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
+        published = evening.activity
+        self.client.force_login(self.user)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("tv_unmark_watched", args=["episode", self.episodes[0].id]),
+                {"forget": "1"},
+            )
+
+        published.refresh_from_db()
+        self.assertEqual(published.type, "Delete")
+        self.assertFalse(TvWatchSession.objects.filter(pk=evening.pk).exists())
+
+    def test_keeping_the_post_of_an_old_evening_leaves_it_standing(self):
+        self.tick(self.episodes[0])
+        evening = self.evening()
+        aged(evening, TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
+        published = evening.activity
+        self.client.force_login(self.user)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("tv_unmark_watched", args=["episode", self.episodes[0].id]),
+                {"keep": "1"},
+            )
+
+        published.refresh_from_db()
+        self.assertEqual(published.type, "Create")
+
+    def test_an_episode_rated_minutes_ago_in_an_old_evening_comes_off_in_one_press(self):
+        for episode in self.episodes[:2]:
+            self.tick(episode)
+        evening = self.evening()
+        aged(evening, *TvWatch.objects.filter(user=self.user))
+        rated = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        self.correct(rated, rating=4.0)
+        rated.refresh_from_db()
+        self.assertIsNotNone(rated.activity_id)
+        self.client.force_login(self.user)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("tv_unmark_watched", args=["episode", self.episodes[0].id]))
+
+        self.assertFalse(TvWatch.all_viewings.filter(pk=rated.pk).exists())
+        rated.activity.refresh_from_db()
+        self.assertEqual(rated.activity.type, "Delete")
+        evening.refresh_from_db()
+        self.assertNotIn("E01", evening.activity.payload["object"]["content"])
+
+    def test_deleting_the_post_reaches_an_old_evening_its_episode_left(self):
+        self.tick(self.episodes[0])
+        evening = self.evening()
+        watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        # The episode has left its evening, whose post still names it.
+        TvWatch.objects.filter(pk=watch.pk).update(session=None)
+        aged(evening, watch)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            remove_viewing(TvWatch.objects.get(pk=watch.pk), forget=True)
+
+        evening.activity.refresh_from_db()
+        self.assertEqual(evening.activity.type, "Delete")
+
+    def test_the_last_viewing_without_a_post_still_tells_of_an_older_one(self):
+        self.marked_by_hand()
+        posted = TvWatch.objects.get(user=self.user, season=self.season)
+        silent = TvWatch.objects.create(
+            user=self.user,
+            season=self.season,
+            watched_date=timezone.now() - datetime.timedelta(days=1),
+        )
+        aged(silent)
+        remove_viewing(posted)
+        self.assertFalse(FediActivity.objects.filter(type="Remove").exists())
+
+        remove_viewing(TvWatch.objects.get(pk=silent.pk))
+
+        self.assertEqual(FediActivity.objects.filter(type="Remove").count(), 1)
+
+    def test_a_young_evening_goes_whole_whatever_order_its_episodes_are_read_in(self):
+        self.tick(self.episodes[0])
+        self.tick(self.episodes[1])
+        first = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
+        TvWatch.objects.filter(pk=first.pk).update(created_at=timezone.now() - AN_HOUR_AND_MORE)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            unmark_watched(self.user, self.season)
+
+        self.assertFalse(TvWatch.all_viewings.filter(user=self.user).exists())
+
+    def test_an_episode_logged_today_by_hand_joins_the_evening_too(self):
+        self.tick(self.episodes[0])
+        self.client.force_login(self.user)
+
+        self.client.post(
+            reverse("tv_log", args=["episode", self.episodes[1].id]),
+            {
+                "watched_date": timezone.localdate().isoformat(),
+                "date_order": "ymd",
+                "visibility": self.evening().visibility,
+                "rating": "",
+                "review": "",
+            },
+        )
+
+        second = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
+        self.assertEqual(second.session_id, self.evening().pk)
+
+    def test_clearing_an_old_evening_s_episode_in_the_picker_asks_and_carries_the_picker(self):
+        for episode in self.episodes:
+            self.tick(episode)
+        aged(self.evening(), *TvWatch.objects.filter(user=self.user))
+        self.client.force_login(self.user)
+        url = reverse("tv_mark_watched", args=["season", self.season.id])
+        picked = {
+            "watched_date": timezone.localdate().isoformat(),
+            "date_order": "ymd",
+            "visibility": "public",
+            "episode": [self.episodes[0].id, self.episodes[1].id],
+        }
+
+        response = self.client.post(url, picked)
+
+        self.assertTemplateUsed(response, "moviebuff/retract_confirm.html")
+        self.assertContains(response, f'name="episode" value="{self.episodes[1].id}"')
+        self.assertTrue(TvWatch.objects.filter(episode=self.episodes[2]).exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url, {**picked, "keep": "1"})
+        self.assertFalse(TvWatch.objects.filter(episode=self.episodes[2]).exists())
+        self.assertTrue(TvWatch.all_viewings.filter(episode=self.episodes[2]).exists())
+
     # --- An episode graded in an evening -----------------------------------------
 
     def correct(self, watch, **changes):
@@ -354,7 +534,7 @@ class SeriesPublicationTests(TestCase):
         watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
         self.assertTrue(watch.activity.backfilled)
 
-    def test_a_grade_does_not_restart_the_hour_of_an_evening_episode(self):
+    def test_a_grade_in_an_old_evening_is_a_slip_of_its_own_hour(self):
         self.tick(self.episodes[0])
         watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
         aged(self.evening(), watch)
@@ -364,7 +544,7 @@ class SeriesPublicationTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             remove_viewing(TvWatch.objects.get(pk=watch.pk))
 
-        self.assertTrue(TvWatch.all_viewings.filter(pk=watch.pk).exists())
+        self.assertFalse(TvWatch.all_viewings.filter(pk=watch.pk).exists())
         evening.activity.refresh_from_db()
         self.assertEqual(evening.activity.type, "Create")
 
@@ -502,8 +682,6 @@ class SeriesPublicationTests(TestCase):
 
         self.assertContains(response, "replies and reactions to the old post are gone")
 
-    # --- Nothing changed ----------------------------------------------------------
-
     def picked_again(self, **changes):
         held = TvWatch.objects.get(user=self.user, season=self.season)
         self.client.force_login(self.user)
@@ -558,6 +736,69 @@ class SeriesPublicationTests(TestCase):
         self.assertEqual(FediActivity.objects.count(), notes)
 
     # --- Rewatching --------------------------------------------------------------
+
+    def test_a_season_watched_again_today_is_a_rewatch_and_ticks_nothing(self):
+        self.marked_by_hand()
+        ticks = TvWatch.objects.filter(user=self.user, episode__isnull=False).count()
+        self.client.force_login(self.user)
+
+        self.client.post(reverse("tv_quick_watch", args=["season", self.season.id]))
+
+        again = TvWatch.objects.filter(user=self.user, season=self.season).order_by("-pk").first()
+        self.assertEqual(TvWatch.objects.filter(user=self.user, season=self.season).count(), 2)
+        self.assertTrue(again.activity.payload["object"]["content"].startswith("Rewatched "))
+        self.assertFalse(again.activity.backfilled)
+        self.assertEqual(
+            TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), ticks
+        )
+
+    def test_an_episode_watched_again_twice_today_is_logged_once(self):
+        set_watched(
+            self.user,
+            self.episodes[0],
+            watched_date=timezone.now() - datetime.timedelta(days=3),
+        )
+        self.client.force_login(self.user)
+        url = reverse("tv_quick_watch", args=["episode", self.episodes[0].id])
+
+        self.client.post(url)
+        response = self.client.post(url, follow=True)
+
+        self.assertEqual(
+            TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).count(), 2
+        )
+        self.assertContains(response, "Nothing changed.")
+
+    def test_an_episode_rewatch_before_its_first_viewing_is_refused(self):
+        set_watched(
+            self.user,
+            self.episodes[0],
+            watched_date=timezone.now() - datetime.timedelta(days=3),
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("tv_watch_again", args=["episode", self.episodes[0].id]),
+            {
+                "watched_date": (timezone.localdate() - datetime.timedelta(days=9)).isoformat(),
+                "date_order": "ymd",
+                "visibility": "public",
+            },
+        )
+
+        self.assertContains(response, "Your first viewing is dated")
+        self.assertEqual(
+            TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).count(), 1
+        )
+
+    def test_the_season_menu_offers_to_watch_it_again(self):
+        self.marked_by_hand()
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.season.get_absolute_url())
+
+        self.assertContains(response, "Watched again today")
+        self.assertContains(response, reverse("tv_watch_again", args=["season", self.season.id]))
 
     def test_a_season_watched_again_says_it_was_rewatched(self):
         self.marked_by_hand()

@@ -70,15 +70,8 @@
               <div class="standing mb-3">
                 {% if diary %}{% translate "Watched" context "activity badge" as standing_label %}
                 {% else %}{% translate "Not watched" context "activity badge" as standing_label %}{% endif %}
-                {% comment %}A film is seen or not, so the menu holds one way
-                across: in, a viewing of today; out, the one viewing there is.
-                Several viewings come off one at a time, from the history, which
-                is where they can be told apart.{% endcomment %}
-                {% comment %}A film nobody can have seen yet has no state to move
-                to, so the chip is the badge alone.{% endcomment %}
-                {% if diary|length > 1 %}
-                  <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</span>
-                {% elif not_out and not diary %}
+                {% comment %}Several viewings come off one at a time, from the history.{% endcomment %}
+                {% if not_out and not diary %}
                   <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='unwatched' %}</span>
                 {% else %}
                   <details class="menu-disclosure standing-menu">
@@ -95,16 +88,31 @@
                             <i class="bi bi-eye state-ink-watched" aria-hidden="true"></i>{% translate "Mark watched today" %}
                           </button>
                         </form>
-                      {% elif watched_asks %}
-                        <a class="dropdown-item text-danger" href="{% url 'retract_watched' last_watched.id %}">
-                          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
-                        </a>
                       {% else %}
-                        <form method="post" action="{% url 'remove_watched' last_watched.id %}">{% csrf_token %}
-                          <button class="dropdown-item text-danger">
-                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}
-                          </button>
-                        </form>
+                        {% if not watched_today %}
+                          <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                            <button class="dropdown-item">
+                              <i class="bi bi-arrow-repeat state-ink-watched" aria-hidden="true"></i>{% translate "Watched again today" %}
+                            </button>
+                          </form>
+                        {% endif %}
+                        <a class="dropdown-item" href="{% url 'watch_again' movie.id %}">
+                          <i class="bi bi-calendar-plus" aria-hidden="true"></i>{% translate "Watched again" %}…
+                        </a>
+                        {% if diary|length == 1 %}
+                          <div class="dropdown-divider"></div>
+                          {% if watched_asks %}
+                            <a class="dropdown-item text-danger" href="{% url 'retract_watched' last_watched.id %}">
+                              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
+                            </a>
+                          {% else %}
+                            <form method="post" action="{% url 'remove_watched' last_watched.id %}">{% csrf_token %}
+                              <button class="dropdown-item text-danger">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}
+                              </button>
+                            </form>
+                          {% endif %}
+                        {% endif %}
                       {% endif %}
                     </div>
                   </details>

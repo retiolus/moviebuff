@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:35+0100\n"
+"POT-Creation-Date: 2026-11-21 16:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -421,6 +421,7 @@ msgstr ""
 #: moderation/templates/moderation/role_form.html
 #: moderation/templates/moderation/rule_form.html
 #: moderation/templates/moderation/settings.html
+#: moviebuff/templates/moviebuff/watch_again.html
 #: movies/templates/movies/components/log_form.html
 #: notifications/templates/notifications/settings_panel.html
 #: tv/templates/tv/components/catch_up_form.html
@@ -8258,6 +8259,14 @@ msgstr ""
 msgid "French"
 msgstr ""
 
+#: moviebuff/shelf_rows.py
+msgid "Taken off, and the post deleted."
+msgstr ""
+
+#: moviebuff/shelf_rows.py
+msgid "Taken off. Your post stays where it was published."
+msgstr ""
+
 #: moviebuff/shelves.py
 msgid "Release date"
 msgstr ""
@@ -9297,29 +9306,18 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
 #, python-format
-msgid ""
-"You posted this on %(published)s. It has been in your timeline since, and on "
-"every server that received it, where people may have replied to it or shared "
-"it."
+msgid "Posted on %(published)s."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
-msgid "Either way this comes off your shelf. The only question is the post."
-msgstr ""
-
-#: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
 msgid "Take it off, keep the post"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
 msgid "Take it off and delete the post"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#: tv/templates/tv/unmark_confirm.html
 msgid "Leave it as it is"
 msgstr ""
 
@@ -9394,6 +9392,12 @@ msgstr ""
 msgid ""
 "Check the spelling, or try the original title. To look for accounts, begin "
 "with @."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/watch_again.html
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Watched again"
 msgstr ""
 
 #: moviebuff/templatetags/moment.py
@@ -9501,6 +9505,11 @@ msgid ""
 "gone."
 msgstr ""
 
+#: moviebuff/viewings.py
+#, python-format
+msgid "Your first viewing is dated %(day)s: change that one instead."
+msgstr ""
+
 #: moviebuff/visibility.py
 msgid ""
 "Only me keeps it on your own pages and sends it to no other server. Changing "
@@ -9556,7 +9565,7 @@ msgid "From other servers"
 msgstr ""
 
 #: movies/templates/movies/components/review_row.html movies/views.py
-#: tv/templates/tv/components/review_row.html
+#: tv/templates/tv/components/review_row.html tv/views.py
 #, python-format
 msgid "Take %(label)s out of your viewings?"
 msgstr ""
@@ -9617,8 +9626,13 @@ msgstr ""
 msgid "Mark watched today"
 msgstr ""
 
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html
+msgid "Watched again today"
+msgstr ""
+
 #: movies/templates/movies/movie_details.html movies/views.py
-#: tv/templates/tv/components/log_card.html tv/templates/tv/unmark_confirm.html
+#: tv/templates/tv/components/log_card.html tv/views.py
 msgid "Remove from watched"
 msgstr ""
 
@@ -9715,14 +9729,6 @@ msgstr ""
 #: movies/views.py tv/views.py
 #, python-format
 msgid "Take %(label)s off your watchlist?"
-msgstr ""
-
-#: movies/views.py tv/views.py
-msgid "Taken off, and the post deleted."
-msgstr ""
-
-#: movies/views.py tv/views.py
-msgid "Taken off. Your post stays where it was published."
 msgstr ""
 
 #: movies/views.py tv/views.py
@@ -10828,27 +10834,6 @@ msgstr ""
 msgid "No one has reviewed this yet."
 msgstr ""
 
-#: tv/templates/tv/unmark_confirm.html
-#, python-format
-msgid "Remove %(label)s from watched"
-msgstr ""
-
-#: tv/templates/tv/unmark_confirm.html
-#, python-format
-msgid "Remove %(label)s from watched?"
-msgstr ""
-
-#: tv/templates/tv/unmark_confirm.html
-#, python-format
-msgid ""
-"This deletes the viewing you logged, with what you wrote about it and the "
-"post that carried it."
-msgid_plural ""
-"This deletes the %(counter)s viewings you logged, with what you wrote about "
-"them and the posts that carried them."
-msgstr[0] ""
-msgstr[1] ""
-
 #: tv/views.py
 msgid "That show could not be found."
 msgstr ""
@@ -10877,6 +10862,10 @@ msgid "Viewing removed."
 msgstr ""
 
 #: tv/views.py
+msgid "Take the cleared episodes out of your viewings?"
+msgstr ""
+
+#: tv/views.py
 msgid "Marked as watched."
 msgstr ""
 
@@ -10890,6 +10879,11 @@ msgstr ""
 
 #: tv/views.py
 msgid "Tick the episodes you watched."
+msgstr ""
+
+#: tv/views.py
+#, python-format
+msgid "Remove %(label)s from watched?"
 msgstr ""
 
 #: tv/views.py

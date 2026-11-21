@@ -39,27 +39,17 @@ id so the keyboard stays on the row it was on.{% endcomment %}
           <i class="bi bi-pencil" aria-hidden="true"></i>
         </button>
         {% blocktranslate asvar unwatch_label with number=episode.episode_number %}Remove episode {{ number }} from watched{% endblocktranslate %}
-        {% comment %}A grade or a review is deliberate, and the undo would
-        take it away along with the note that published it — so that case asks
-        first, on its own page, instead of going in one press.{% endcomment %}
-        {% if episode.own_log.rating is not None or episode.own_log.review %}
-          <a class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
-             href="{% url 'tv_unmark_watched' 'episode' episode.id %}"
-             title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
+        {% comment %}The server sends an old post to the page that asks about it.{% endcomment %}
+        <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}"
+              hx-post="{% url 'tv_unmark_watched' 'episode' episode.id %}"
+              hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="from" value="season">
+          <button id="episode-{{ episode.id }}-tick" class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
+                  title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
             <i class="bi bi-eye-slash" aria-hidden="true"></i>
-          </a>
-        {% else %}
-          <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}"
-                hx-post="{% url 'tv_unmark_watched' 'episode' episode.id %}"
-                hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
-            {% csrf_token %}
-            <input type="hidden" name="from" value="season">
-            <button id="episode-{{ episode.id }}-tick" class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
-                    title="{{ unwatch_label }}" aria-label="{{ unwatch_label }}">
-              <i class="bi bi-eye-slash" aria-hidden="true"></i>
-            </button>
-          </form>
-        {% endif %}
+          </button>
+        </form>
       {% elif not episode.aired %}
         {% comment %}Nothing to offer on an episode that has not been broadcast:
         no tick, no log. The date already sits beside the title on this line, so
