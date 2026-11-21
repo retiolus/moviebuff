@@ -4,7 +4,7 @@ from django.db import DatabaseError
 from django.dispatch import receiver
 
 from movies.services import movie_read
-from tv.services import season_read, show_read
+from tv.services.catalogue import season_read, show_read
 
 from .services import store_movie_credits, store_season_credits, store_show_credits
 

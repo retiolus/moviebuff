@@ -23,16 +23,11 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.services.notes import withdraw_note
-from tv import services
+from moviebuff.shelf_rows import CORRECTION_WINDOW, retract
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.services import (
-    BINGE_WINDOW,
-    CORRECTION_WINDOW,
-    leave_watch_session,
-    quick_watch,
-    retract,
-    set_watched,
-)
+from tv.services import runs
+from tv.services.runs import BINGE_WINDOW, leave_watch_session
+from tv.services.viewings import quick_watch, set_watched
 from tv.signals import restate_watch_session
 
 
@@ -185,13 +180,13 @@ class WatchSessionTests(TestCase):
         """
         quick_watch(self.user, self.e1[0])
         reads = []
-        honest = services._open_run
+        honest = runs._open_run
 
         def blind_the_first_read(user, series):
             reads.append(None)
             return None if len(reads) == 1 else honest(user, series)
 
-        with mock.patch.object(services, "_open_run", blind_the_first_read):
+        with mock.patch.object(runs, "_open_run", blind_the_first_read):
             quick_watch(self.user, self.e1[1])
 
         run = self.session()
@@ -679,7 +674,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         )
 
         with self.assertNumQueries(0):
-            services.withdraw_run_emptied_by(old)
+            runs.withdraw_run_emptied_by(old)
 
     def test_a_post_its_author_took_down_is_not_withdrawn_twice(self):
         quick_watch(self.user, self.episodes[0])

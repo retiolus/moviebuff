@@ -84,7 +84,7 @@ def no_tmdb(case):
     """
     for reader in (
         "movies.services.TMDbConnector",
-        "tv.services.TMDbConnector",
+        "tv.services.catalogue.TMDbConnector",
         "moviebuff.catalogue_search.TMDbConnector",
     ):
         patcher = patch(reader, side_effect=AssertionError("a test reached for TMDB"))

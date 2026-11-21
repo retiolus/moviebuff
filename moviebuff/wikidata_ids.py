@@ -54,7 +54,7 @@ from moviebuff.version import running_version
 from movies.models import PROVIDER_IMDB, PROVIDER_WIKIDATA, Movie, MovieExternalId
 from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvExternalId, TvShow
-from tv.services import remember_external_id as remember_tv_id
+from tv.services.external_ids import remember_external_id as remember_tv_id
 
 logger = logging.getLogger(__name__)
 

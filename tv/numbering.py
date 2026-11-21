@@ -41,7 +41,7 @@ from connectors.tmdb_connector import TMDbConnector
 
 from .models import TMDB_SEASONS, TvEpisode, TvSeason, TvShow, TvSourceNumbering
 from .selectors import Positional, resolve_subject
-from .services import (
+from .services.catalogue import (
     TmdbUnreachable,
     ensure_episode,
     ensure_season,
@@ -77,7 +77,7 @@ def episode_at(
     """Return the episode these numbers mean, in TMDB's numbering or a media server's.
 
     Returns ``None`` when nothing says which episode this is, and raises
-    :class:`~tv.services.TmdbUnreachable` when TMDB could not say, because that
+    :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say, because that
     one is worth asking again and the other is not.
     """
     known = resolve_subject(
@@ -115,7 +115,7 @@ def stretch_at(
     another cut of the series altogether.
 
     Returns ``None`` when nothing says where it lands, and raises
-    :class:`~tv.services.TmdbUnreachable` when TMDB could not say.
+    :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say.
     """
     wanted = set(episode_numbers)
     own = ensure_season(show, season_number, connector=connector)

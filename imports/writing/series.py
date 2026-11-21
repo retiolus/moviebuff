@@ -22,15 +22,11 @@ from tv.models import (
     TvWatchlist,
     subject_field,
 )
-from tv.services import (
-    ensure_season,
-    last_episode_seen,
-    released_episodes_under,
-    set_progress,
-    set_watched,
-    set_watchlist,
-    tick_episodes,
-)
+from tv.services.catalogue import ensure_season
+from tv.services.completion import last_episode_seen
+from tv.services.progress import set_progress
+from tv.services.viewings import released_episodes_under, set_watched, tick_episodes
+from tv.services.watchlist import set_watchlist
 
 # How long a review may be. A source is free to hand over more than the column holds.
 TV_REVIEW_LIMIT = 2000

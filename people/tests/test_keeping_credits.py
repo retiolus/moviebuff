@@ -12,7 +12,7 @@ from movies.services import refresh_movie
 from people.models import Credit, Person
 from people.services import MAX_CAST, MAX_CREW, store_movie_credits
 from tv.models import TvEpisode, TvSeason, TvShow
-from tv.services import ensure_season, ensure_show
+from tv.services.catalogue import ensure_season, ensure_show
 
 
 def a_person(tmdb_id, name, **more):

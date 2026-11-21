@@ -9,7 +9,7 @@ from django.utils import timezone
 from moviebuff.shelves import watched_cards, watching_cards, watchlist_cards
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
-from tv.services import quick_watch
+from tv.services.viewings import quick_watch
 
 
 def _keys(cards):

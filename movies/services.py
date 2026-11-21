@@ -69,7 +69,7 @@ movie_read = Signal()
 def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
     """Record that ``provider``/``value`` names ``movie``, idempotently.
 
-    The movie half of :func:`tv.services.remember_external_id`, and what
+    The movie half of :func:`tv.services.external_ids.remember_external_id`, and what
     :func:`fedi.services.movies.remember_alias` does for a peer's address: an id
     seen once is filed against the film it named, so it resolves next time
     without asking.
@@ -259,7 +259,7 @@ def _adopt_identity(keep, drop):
 def catalogue_movie(tmdb_id, *, data=None, connector=None):
     """Return the film TMDB numbers ``tmdb_id``, cataloguing it the first time.
 
-    The show side's :func:`tv.services.ensure_show` for a film, and the one place
+    The show side's :func:`tv.services.catalogue.ensure_show` for a film, and the one place
     a TMDB number becomes a row here: a reader following a TMDB link and an
     import working through somebody's history both arrive at a film this server
     has never held, and both need it catalogued the same way.

@@ -60,8 +60,8 @@ from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvEpisode, TvSeason, TvShow
 from tv.numbering import stretch_at
 from tv.selectors import resolve_subject
-from tv.services import TmdbUnreachable, ensure_season, ensure_show
-from tv.services import remember_external_id as remember_tv_id
+from tv.services.catalogue import TmdbUnreachable, ensure_season, ensure_show
+from tv.services.external_ids import remember_external_id as remember_tv_id
 
 # One page of TMDB results, ranked by popularity rather than by likeness.
 CANDIDATES = 20

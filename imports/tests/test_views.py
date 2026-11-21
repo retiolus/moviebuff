@@ -514,7 +514,7 @@ class FindTests(TestCase):
         self.assertEqual(self.item.movie.tmdb_id, 949)
 
     def test_picking_a_series_turns_the_row_into_one(self):
-        with patch("tv.services.TMDbConnector") as connector_cls:
+        with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             connector_cls.return_value.get_tv_details.return_value = {
                 "id": 87108,
                 "name": "Chernobyl",

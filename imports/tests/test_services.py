@@ -20,7 +20,8 @@ from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
-from tv.services import set_progress, unmark_watched
+from tv.services.progress import set_progress
+from tv.services.viewings import unmark_watched
 
 WATCHED_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
@@ -896,7 +897,7 @@ class CorrectionTests(TestCase):
         self.assertEqual(offered[0]["tmdb_id"], 949)
 
     def test_picking_a_series_for_a_row_the_file_called_a_film_makes_it_one(self):
-        with patch("tv.services.TMDbConnector") as connector_cls:
+        with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             connector_cls.return_value.get_tv_details.return_value = {
                 "id": 87108,
                 "name": "Chernobyl",

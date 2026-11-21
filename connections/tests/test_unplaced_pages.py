@@ -16,7 +16,7 @@ from connections.tests.test_ingest import THEIR_ACCOUNT, a_film, an_episode, an_
 from moviebuff.catalogue_search import Found
 from movies.models import Movie, Watched
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import quick_watch
+from tv.services.viewings import quick_watch
 
 ONE_PIECE = {"type": "Series", "name": "One Piece", "provider_ids": {"Tmdb": "37854"}}
 

@@ -38,13 +38,10 @@ from tv.models import (
     TvWatchSession,
 )
 from tv.selectors import subject_history
-from tv.services import (
-    quick_watch,
-    set_progress,
-    set_watched,
-    set_watchlist,
-    settle_watch_session,
-)
+from tv.services.progress import set_progress
+from tv.services.runs import settle_watch_session
+from tv.services.viewings import quick_watch, set_watched
+from tv.services.watchlist import set_watchlist
 
 
 class HistoryReadsDownwardsTests(TestCase):

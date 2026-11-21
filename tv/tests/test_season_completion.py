@@ -15,13 +15,9 @@ from moviebuff.visibility import Visibility
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
-from tv.services import (
-    carry_completion_up,
-    quick_watch,
-    recompute_progress,
-    set_watched,
-    tick_episodes,
-)
+from tv.services.completion import carry_completion_up
+from tv.services.progress import recompute_progress
+from tv.services.viewings import quick_watch, set_watched, tick_episodes
 
 
 def offered(form) -> str:

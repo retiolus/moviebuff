@@ -36,7 +36,7 @@ from tv.models import (
     TvWatch,
 )
 from tv.selectors import resolve_subject
-from tv.services import has_aired
+from tv.services.viewings import has_aired
 
 from .models import InboxEvent, MediaServerConnection, TitleLink
 

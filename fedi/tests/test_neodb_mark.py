@@ -267,7 +267,7 @@ class NeodbTvMarkTests(TestCase):
         with (
             patch("fedi.services.tv.fetch_ap_object", return_value=entry),
             # Nothing here goes to TMDB: the series is already catalogued.
-            patch("tv.services.TMDbConnector"),
+            patch("tv.services.catalogue.TMDbConnector"),
         ):
             return ensure_subject_from_note(note, allow_fetch=True)
 

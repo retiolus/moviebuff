@@ -45,7 +45,7 @@ from connectors.media_server import UnreachableServer
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
 from tv.models import TvShow
-from tv.services import TmdbUnreachable, ensure_season
+from tv.services.catalogue import TmdbUnreachable, ensure_season
 from users.selectors_restrictions import is_held_back
 
 # Twice, and well apart. What makes reading an event fail is TMDB being out or

@@ -14,7 +14,7 @@ from django.test import TestCase
 from fedi.services.tv import episode_code, tv_subject_label
 from tv.models import TvEpisode, TvSeason, TvShow
 from tv.selectors import subject_history
-from tv.services import quick_watch
+from tv.services.viewings import quick_watch
 from tv.templatetags.tv_tags import episode_span
 
 CODE = "S01E02"

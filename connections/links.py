@@ -35,13 +35,10 @@ from movies.selectors import resolve_movie
 from movies.services import catalogue_movie
 from tv.models import TvEpisode, TvShow, TvWatch, TvWatchSession
 from tv.numbering import episode_on_tmdb
-from tv.services import (
-    TmdbUnreachable,
-    ensure_show,
-    has_aired,
-    recompute_progress,
-    settle_watch_session,
-)
+from tv.services.catalogue import TmdbUnreachable, ensure_show
+from tv.services.progress import recompute_progress
+from tv.services.runs import settle_watch_session
+from tv.services.viewings import has_aired
 
 from .entries import GRADE, _reference, act, log_film
 from .known_services import source_of

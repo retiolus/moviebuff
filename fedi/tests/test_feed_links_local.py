@@ -120,7 +120,7 @@ class FeedLinksLocalTests(TestCase):
         self.assertFalse(Movie.objects.exists())
         self.assertIn("great", self._feed_html())
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     @patch("fedi.services.movies.TMDbConnector")
     def test_show_card_links_local_page(self, MockMovieConn, MockTvConn):
         MockMovieConn.side_effect = Exception("offline")

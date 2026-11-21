@@ -24,7 +24,9 @@ from moviebuff.shelf_rows import retract
 from notifications.models import Notification
 from notifications.services import tell_member
 from tv.models import TvWatch, TvWatchSession
-from tv.services import clear_progress, clear_watchlist, recompute_progress, taken_down
+from tv.services.progress import clear_progress, recompute_progress
+from tv.services.runs import taken_down
+from tv.services.watchlist import clear_watchlist
 from users.models import (
     HIDDEN_RESTRICTIONS,
     SUSPENSION_GRACE,

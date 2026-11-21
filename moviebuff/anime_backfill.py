@@ -23,7 +23,7 @@ from movies.selectors import resolve_movie
 from movies.services import merge_movies
 from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvSeason, TvShow
-from tv.services import remember_external_id as remember_tv_id
+from tv.services.external_ids import remember_external_id as remember_tv_id
 
 
 @dataclass

@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.test import TestCase
 
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
-from tv.services import _upsert_episodes, ensure_episode, ensure_season, ensure_show
+from tv.services.catalogue import _upsert_episodes, ensure_episode, ensure_season, ensure_show
 
 SHOW_DETAILS = {
     "id": 1399,

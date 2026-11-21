@@ -13,7 +13,7 @@ from connectors.wikidata_connector import BATCH
 from moviebuff.logs import log_evt
 from moviebuff.wikidata_ids import is_due
 from movies.services import movie_read
-from tv.services import show_read
+from tv.services.catalogue import show_read
 
 # At most one short run queued a minute, however many titles are read in it: an
 # import catalogues hundreds at once, and a batch of each kind is what one query

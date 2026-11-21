@@ -27,7 +27,7 @@ from moviebuff.catalogue_search import Found
 from movies.models import Movie, Watched
 from movies.services import movie_merging
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.services import quick_watch
+from tv.services.viewings import quick_watch
 from users.models import UserProfile
 
 ONE_PIECE = {"type": "Series", "name": "One Piece", "provider_ids": {"Tmdb": "37854"}}

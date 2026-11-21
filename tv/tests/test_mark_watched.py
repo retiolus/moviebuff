@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import progress_state
-from tv.services import set_watched
+from tv.services.viewings import set_watched
 
 
 class MarkWatchedViewTests(TestCase):

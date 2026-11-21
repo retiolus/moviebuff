@@ -50,7 +50,7 @@ class WaitingEpisodesCase(IngestTestCase):
                 user=self.user, episode=self.episodes[number], watched_date=timezone.now()
             )
         self.tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS, APOTHECARY_COURS])
-        patcher = patch("tv.services.TMDbConnector", return_value=self.tmdb)
+        patcher = patch("tv.services.catalogue.TMDbConnector", return_value=self.tmdb)
         patcher.start()
         self.addCleanup(patcher.stop)
 

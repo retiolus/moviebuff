@@ -14,7 +14,7 @@ from requests import HTTPError
 
 from tv.models import TMDB_SEASONS, TvEpisode, TvSeason, TvShow, TvSourceNumbering
 from tv.numbering import episode_at, stretch_at
-from tv.services import TmdbUnreachable
+from tv.services.catalogue import TmdbUnreachable
 
 
 def status(code):

@@ -15,7 +15,9 @@ from moderation.models import AccountDecision, DecisionKind, ModerationAction
 from moderation.selectors_members import ENTRY_LABELS
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist, TvWatchSession
-from tv.services import quick_watch, set_progress, set_watchlist
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch
+from tv.services.watchlist import set_watchlist
 from users.models import get_or_create_profile
 
 from .harness import a_member

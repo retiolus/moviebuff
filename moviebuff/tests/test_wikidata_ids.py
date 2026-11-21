@@ -23,8 +23,8 @@ from movies.selectors import resolve_movie
 from movies.services import movie_read
 from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvExternalId, TvSeason, TvShow
-from tv.services import remember_external_id as remember_tv_id
-from tv.services import show_read
+from tv.services.catalogue import show_read
+from tv.services.external_ids import remember_external_id as remember_tv_id
 
 
 class FakeConnector:

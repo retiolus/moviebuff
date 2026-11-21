@@ -10,7 +10,7 @@ from django.test import TestCase
 from django.utils import translation
 
 from tv.models import TvShow
-from tv.services import SHOW_SECTIONS, _show_is_stale, ensure_show
+from tv.services.catalogue import SHOW_SECTIONS, _show_is_stale, ensure_show
 
 DETAILS = {
     "id": 64439,

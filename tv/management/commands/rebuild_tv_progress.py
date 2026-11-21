@@ -16,7 +16,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from tv.models import TvProgress, TvShow, TvWatch
-from tv.services import recompute_progress
+from tv.services.progress import recompute_progress
 
 
 class Command(BaseCommand):

@@ -294,7 +294,7 @@ class ASeasonThatNamesNoSeasonTests(TestCase):
     def answering_catalogue(self):
         """Stand in for a catalogue that hands back a season whatever it was asked."""
         return patch(
-            "tv.services._fetch",
+            "tv.services.catalogue._fetch",
             return_value={
                 "name": "Specials",
                 "overview": "",
@@ -317,7 +317,7 @@ class ASeasonThatNamesNoSeasonTests(TestCase):
         # The invariant under the crash: a missing number must not reach the
         # branch that creates rows. Asserted on the call itself, so it holds
         # whatever the catalogue would have answered.
-        with patch("tv.services.ensure_season") as ensure:
+        with patch("tv.services.catalogue.ensure_season") as ensure:
             subject_from_catalogue_object(self.a_peers_document())
 
         ensure.assert_not_called()
@@ -332,7 +332,7 @@ class ASeasonThatNamesNoSeasonTests(TestCase):
         # The guard turns away the nameless, not the named.
         season = TvSeason.objects.create(show=self.show, season_number=1)
 
-        with patch("tv.services.ensure_season", return_value=season) as ensure:
+        with patch("tv.services.catalogue.ensure_season", return_value=season) as ensure:
             found = subject_from_catalogue_object(self.a_peers_document(season_number=1))
 
         ensure.assert_called_once()
@@ -343,7 +343,7 @@ class ASeasonThatNamesNoSeasonTests(TestCase):
         # "if not season_number" would have thrown them away with the missing.
         specials = TvSeason.objects.create(show=self.show, season_number=0)
 
-        with patch("tv.services.ensure_season", return_value=specials):
+        with patch("tv.services.catalogue.ensure_season", return_value=specials):
             found = subject_from_catalogue_object(self.a_peers_document(season_number=0))
 
         self.assertEqual(found, specials)

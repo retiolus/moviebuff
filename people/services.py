@@ -2,7 +2,7 @@
 
 The catalogue asks for credits in the same call as everything else about a
 title and says what it read (:data:`movies.services.movie_read`,
-:data:`tv.services.show_read`, :data:`tv.services.season_read`); this keeps
+:data:`tv.services.catalogue.show_read`, :data:`tv.services.catalogue.season_read`); this keeps
 them. A title's credits are replaced whole on each read: TMDB's list is the
 truth about who worked on it, and a name it drops is a credit it took back.
 """

@@ -32,6 +32,7 @@ from fedi.services.tv import (
     tv_subject_label,
     upsert_remote_tv_review,
 )
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from moviebuff.viewing_dates import Precision, written_as
 from tv.models import (
     FediRemoteTvReview,
@@ -43,17 +44,9 @@ from tv.models import (
     TvWatchlist,
 )
 from tv.selectors import in_watchlist, progress_state, subject_history
-from tv.services import (
-    CORRECTION_WINDOW,
-    clear_progress,
-    clear_watchlist,
-    quick_watch,
-    recompute_progress,
-    set_progress,
-    set_watched,
-    set_watchlist,
-    unmark_watched,
-)
+from tv.services.progress import clear_progress, recompute_progress, set_progress
+from tv.services.viewings import quick_watch, set_watched, unmark_watched
+from tv.services.watchlist import clear_watchlist, set_watchlist
 from tv.signals import STATE_VERBS
 
 

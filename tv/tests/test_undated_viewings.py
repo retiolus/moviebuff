@@ -10,7 +10,7 @@ from django.utils import timezone
 from moviebuff.viewing_dates import Precision
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch, marked_watched_on, subject_history, watched_shows
-from tv.services import set_watched
+from tv.services.viewings import set_watched
 from users.models import UserProfile
 
 

@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import new_episodes_for, progress_state, season_progress, show_progress
-from tv.services import set_watched
+from tv.services.viewings import set_watched
 
 WATCHED_ON = datetime.datetime(2025, 4, 6, tzinfo=datetime.UTC)
 

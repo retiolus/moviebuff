@@ -587,7 +587,7 @@ class TvProgress(SubjectMixin, models.Model):
     The other axis: where a member stands on a container, worked out from the
     episode viewings underneath and kept in one column so every shelf, profile and
     card reads it rather than counting episodes for each of two hundred series.
-    :func:`tv.services.recompute_progress` is the writer that derives it, after
+    :func:`tv.services.progress.recompute_progress` is the writer that derives it, after
     every write that moves an episode; ``rebuild_tv_progress`` rebuilds the lot.
 
     ``derived`` is what tells the two apart, and it earns its column at the moment

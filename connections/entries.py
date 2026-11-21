@@ -13,7 +13,7 @@ file somebody's evening under a film they have never seen, so an event whose
 numbers name nothing here comes back unplaced, with a sentence saying so.
 
 Writing it down goes through the doors a member's own tap goes through —
-:func:`tv.services.quick_watch`, the fill-only path an import uses — so that an
+:func:`tv.services.viewings.quick_watch`, the fill-only path an import uses — so that an
 evening arriving from a media server is published as an evening rather than as
 twelve viewings in a row. Every viewing carries the reference the far side names it
 by, one item on one day, and it is that reference, enforced by a constraint,
@@ -44,14 +44,9 @@ from tv.models import PROVIDER_TVDB as SHOW_TVDB
 from tv.models import TvEpisode, TvShow, TvWatch, subject_field
 from tv.numbering import episode_at
 from tv.selectors import logged_watch, resolve_subject
-from tv.services import (
-    clear_progress,
-    clear_ticks_from,
-    ensure_show,
-    quick_watch,
-    recompute_progress,
-    set_watched,
-)
+from tv.services.catalogue import ensure_show
+from tv.services.progress import clear_progress, recompute_progress
+from tv.services.viewings import clear_ticks_from, quick_watch, set_watched
 
 from .models import InboxEvent
 

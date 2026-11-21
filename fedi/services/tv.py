@@ -638,7 +638,7 @@ def _show_named_by(ids: dict, *, allow_fetch: bool):
         if isinstance(found, TvShow):
             return found
     if allow_fetch and ids.get("tmdb") is not None:
-        from tv.services import ensure_show, ingesting_connector
+        from tv.services.catalogue import ensure_show, ingesting_connector
 
         return ensure_show(as_int(ids["tmdb"]), connector=ingesting_connector())
     return None
@@ -671,7 +671,7 @@ def _under(show, level, season_number, episode_number, *, allow_fetch):
         held = TvEpisode.objects.filter(season=held, episode_number=episode_number).first()
     if not allow_fetch:
         return held
-    from tv.services import ensure_episode, ensure_season, ingesting_connector
+    from tv.services.catalogue import ensure_episode, ensure_season, ingesting_connector
 
     connector = ingesting_connector()
     try:

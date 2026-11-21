@@ -162,7 +162,7 @@ class EntryWaitsOnADocumentTests(TestCase):
         with (
             patch(f"fedi.services.{film}.fetch_ap_object", side_effect=reading(document)),
             patch("fedi.services.movies.TMDbConnector") as connector,
-            patch("tv.services.TMDbConnector"),
+            patch("tv.services.catalogue.TMDbConnector"),
             patch("fedi.tasks.queue_with_backoff") as queue,
             self.captureOnCommitCallbacks(execute=True),
         ):

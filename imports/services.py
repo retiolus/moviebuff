@@ -44,7 +44,7 @@ from moviebuff.catalogues import MOVIE, TV
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
-from tv.services import ensure_show
+from tv.services.catalogue import ensure_show
 
 
 class UnreadableExport(Exception):

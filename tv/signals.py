@@ -8,7 +8,7 @@ and all three reuse the one note builder, each linking the activity it emitted s
 a later correction is an ``Update`` of the same note.
 
 What a row's disappearance means is decided before it gets here, by
-:func:`tv.services.retract`: a row **destroyed** is a gesture that never really
+:func:`moviebuff.shelf_rows.retract`: a row **destroyed** is a gesture that never really
 happened — a slip caught inside the correction window, or a member asking for
 their note to go — and its ``post_delete`` publishes the ``Delete``. A row
 **marked removed** is a gesture that did happen and is over, so it is still there,
@@ -70,15 +70,11 @@ from moviebuff.visibility import sayable_in
 
 from .models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
 from .selectors import published_as, session_episodes
-from .services import (
-    episodes_covered,
-    finish_already_said,
-    recompute_progress,
-    recount_around_what_was_typed,
-    released_episodes_under,
-    taken_down,
-    unsay_runs_about,
-)
+from .services.completion import finish_already_said
+from .services.progress import recompute_progress, recount_around_what_was_typed
+from .services.runs import taken_down, unsay_runs_about
+from .services.sweeps import episodes_covered
+from .services.viewings import released_episodes_under
 
 # How each shelf standing reads as the opening verb of the sentence a peer with
 # no TV support falls back to showing.
@@ -278,7 +274,7 @@ def _upsert_tv_note(
 def _was_just_removed(update_fields, row) -> bool:
     """Whether this save is the one that took ``row`` off its shelf.
 
-    Keyed on the columns written, because :func:`tv.services.retract` is the only
+    Keyed on the columns written, because :func:`moviebuff.shelf_rows.retract` is the only
     writer of ``removed_at`` and writes nothing else — so a later save on an
     already-removed row cannot say it a second time.
     """
@@ -391,7 +387,7 @@ def _watchlist_destroyed(sender, instance, origin=None, **kwargs):
 
     Only a destroyed row reaches here. Taking a series off a list one has really
     kept marks the row instead, which fires no receiver at all — see
-    :func:`tv.services.retract`.
+    :func:`moviebuff.shelf_rows.retract`.
     """
     if swept_up_in_a_bigger_deletion(instance, origin):
         return
@@ -484,7 +480,7 @@ def _watch_logged(sender, instance, created, **kwargs):
     # A bare tick inside a run says nothing on its own: the run's note speaks for
     # every episode in it, which is the whole reason a run exists. Grading or
     # reviewing one, or giving it an audience of its own, takes it out of the
-    # run — see :func:`tv.services.speaks_on_its_own` — and it speaks again.
+    # run — see :func:`tv.services.viewings.speaks_on_its_own` — and it speaks again.
     if (
         instance.session_id
         and instance.rating is None
@@ -549,7 +545,7 @@ def _session_settled(sender, instance, created, **kwargs):
     that had just lost an episode read the same count on both sides and the
     rewrite was skipped. A note saying "Finished Season 1" then outlived the shelf
     it came from, on every server holding it. Every caller of
-    :func:`~tv.services.settle_watch_session` is a deliberate moment — a tick
+    :func:`~tv.services.runs.settle_watch_session` is a deliberate moment — a tick
     added, taken back, or leaving the run — so settling is reason enough to speak.
     """
     if created or taken_down(instance):
@@ -872,11 +868,11 @@ def _watch_deleted(sender, instance, origin=None, **kwargs):
         # The run said "Finished Season 1" to everybody holding it. Taking one of
         # its episodes back has to reach that sentence, or the note and the shelf
         # it came from disagree for good.
-        from .services import resettle_after_a_tick_went
+        from .services.runs import resettle_after_a_tick_went
 
         session_id, episode_id = instance.session_id, instance.episode_id
         transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id))
     elif instance.episode_id:
-        from .services import withdraw_run_emptied_by
+        from .services.runs import withdraw_run_emptied_by
 
         transaction.on_commit(lambda: withdraw_run_emptied_by(instance))

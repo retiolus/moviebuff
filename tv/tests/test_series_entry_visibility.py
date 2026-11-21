@@ -19,7 +19,8 @@ from fedi.models import FediActivity
 from fedi.services.standings import shelf_items
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.services import quick_watch, set_progress, set_watched, tick_episodes
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch, set_watched, tick_episodes
 
 
 @override_settings(

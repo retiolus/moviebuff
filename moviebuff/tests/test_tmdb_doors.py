@@ -60,7 +60,7 @@ class TmdbDoorBudgetTests(TestCase):
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         self._spend_the_budget()
 
-        with patch("tv.services.TMDbConnector") as connector_cls:
+        with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             response = self.client.get(reverse("tv_tmdb_redirect", args=[1396]))
 
         self.assertRedirects(response, show.get_absolute_url(), fetch_redirect_response=False)
@@ -79,7 +79,7 @@ class TmdbDoorBudgetTests(TestCase):
     def test_a_show_the_catalogue_lacks_is_refused_rather_than_fetched(self):
         self._spend_the_budget()
 
-        with patch("tv.services.TMDbConnector") as connector_cls:
+        with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             response = self.client.get(reverse("tv_tmdb_redirect", args=[555]))
 
         self.assertContains(response, "Too many searches at once", status_code=429)
@@ -106,7 +106,7 @@ class TmdbDoorBudgetTests(TestCase):
                 door = self.client.get(reverse("handle_movie_redirect", args=[tmdb_id]))
                 self.assertEqual(door.status_code, 404)
 
-        with patch("tv.services.TMDbConnector") as tv_connector:
+        with patch("tv.services.catalogue.TMDbConnector") as tv_connector:
             show_door = self.client.get(reverse("tv_tmdb_redirect", args=[555]))
         with patch("moviebuff.catalogue_search.TMDbConnector") as search_connector:
             search = self.client.get(reverse("search"), {"q": "fight"})
@@ -126,7 +126,7 @@ class TmdbDoorBudgetTests(TestCase):
         )
         self._spend_the_budget()
 
-        with patch("tv.services.TMDbConnector") as connector_cls:
+        with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             response = self.client.get(reverse("tv_tmdb_redirect", args=[1396]))
 
         self.assertRedirects(response, show.get_absolute_url(), fetch_redirect_response=False)

@@ -15,7 +15,7 @@ from django.test import TestCase, override_settings
 from django.utils import translation
 
 from tv.models import TvSeason, TvShow
-from tv.services import ensure_season, refresh_season_episodes
+from tv.services.catalogue import ensure_season, refresh_season_episodes
 
 step = import_module("tv.migrations.0031_read_again_seasons_left_without_translations")
 

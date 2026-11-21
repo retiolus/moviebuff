@@ -201,7 +201,7 @@ class NeoDBReadsAListPostTests(TestCase):
                     self.assertLessEqual(len(wire_body(edit.payload)), INLINE_BUDGET_BYTES)
                     self.assertTrue(self.mirror(edit).startswith("mirrored"))
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     @patch("movies.services.TMDbConnector")
     def test_the_catalogue_document_answers_neodbs_fetch(self, movie_tmdb, show_tmdb):
         movie_tmdb.return_value.get_movie_details.side_effect = requests.ConnectionError
@@ -226,7 +226,7 @@ class NeoDBReadsAListPostTests(TestCase):
         movie_tmdb.assert_not_called()
         show_tmdb.assert_not_called()
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     @patch("movies.services.TMDbConnector")
     def test_neodbs_redirect_probe_is_answered_without_a_refresh(self, movie_tmdb, show_tmdb):
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")

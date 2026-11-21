@@ -27,7 +27,7 @@ from moviebuff.logs import log_evt
 from movies.models import Movie
 from movies.services import refresh_movie
 from tv.models import TvShow
-from tv.services import refresh_show_calendar
+from tv.services.catalogue import refresh_show_calendar
 
 # What counts as a date about to arrive. Inside this window a title is asked
 # about often, because a date a month out is a date that still moves; outside

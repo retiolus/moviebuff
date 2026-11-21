@@ -15,7 +15,7 @@ from tv.models import (
     TvSourceNumbering,
 )
 from tv.selectors import Positional, resolve_subject
-from tv.services import remember_external_id
+from tv.services.external_ids import remember_external_id
 
 
 class ResolveSubjectTests(TestCase):

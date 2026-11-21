@@ -91,7 +91,7 @@ class SeriesPageLanguageTests(TestCase):
             },
         )
         TvShow.objects.filter(pk=self.show.pk).update(updated_at=timezone.now())
-        patcher = patch("tv.services.TMDbConnector")
+        patcher = patch("tv.services.catalogue.TMDbConnector")
         patcher.start()
         self.addCleanup(patcher.stop)
 

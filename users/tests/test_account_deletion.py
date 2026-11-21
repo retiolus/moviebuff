@@ -25,8 +25,10 @@ from django.utils import timezone
 from fedi.models import FediActivity, FediActor, FediFarewell, FediFollower
 from lists.models import List
 from movies.models import Movie, Watched, Watchlist
-from tv import services as tv_services
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch
+from tv.services.watchlist import set_watchlist
 from users.services import erase_account
 
 User = get_user_model()
@@ -92,10 +94,10 @@ class ErasingAnAccountTests(TestCase):
                 user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
             )
             Watchlist.objects.create(user=self.user, movie=self.movie)
-            tv_services.set_watchlist(self.user, self.show)
-            tv_services.set_progress(self.user, self.show, TvProgress.WATCHING)
+            set_watchlist(self.user, self.show)
+            set_progress(self.user, self.show, TvProgress.WATCHING)
             for episode in self.episodes:
-                tv_services.quick_watch(self.user, episode)
+                quick_watch(self.user, episode)
 
     def test_an_account_with_published_entries_can_be_erased(self):
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
@@ -228,7 +230,7 @@ class TakingOneRowBackTests(TestCase):
 
     def test_destroying_a_series_list_entry_still_withdraws_its_note(self):
         with self.committed():
-            entry = tv_services.set_watchlist(self.user, self.show)
+            entry = set_watchlist(self.user, self.show)
         activity_id = entry.activity_id
         with self.committed():
             entry.delete()

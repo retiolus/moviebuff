@@ -172,7 +172,7 @@ class TmdbRedirectTests(TestCase):
         # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
         self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     def test_a_tmdb_id_ingests_the_show_and_lands_on_its_page(self, connector_cls):
         connector_cls.return_value.get_tv_details.return_value = {
             "id": 555,

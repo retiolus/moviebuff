@@ -13,7 +13,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
-from tv.services import quick_watch, set_progress, set_watchlist
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch
+from tv.services.watchlist import set_watchlist
 
 
 class ProgressActionTests(TestCase):

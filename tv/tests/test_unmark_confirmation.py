@@ -14,8 +14,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import CORRECTION_WINDOW, quick_watch
+from tv.services.viewings import quick_watch
 
 
 class UnmarkConfirmationTests(TestCase):

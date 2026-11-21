@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from moviebuff.ratings import make_badge, tv_cache_key
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow, subject_field
-from tv.services import (
+from tv.services.title_page import (
     episode_more_at,
     external_ids_of,
     season_more_at,

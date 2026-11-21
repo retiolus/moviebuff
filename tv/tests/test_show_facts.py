@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from tv.models import TvShow
-from tv.services import SHOW_SECTIONS, ensure_show
+from tv.services.catalogue import SHOW_SECTIONS, ensure_show
 
 ONE_PIECE = {
     "id": 37854,

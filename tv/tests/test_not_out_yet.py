@@ -27,7 +27,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import has_aired
+from tv.services.viewings import has_aired
 
 
 class HasAiredTests(TestCase):

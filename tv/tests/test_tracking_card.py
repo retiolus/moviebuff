@@ -14,15 +14,12 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
 from tv.selectors import in_watchlist, progress_state
-from tv.services import (
-    CORRECTION_WINDOW,
-    quick_watch,
-    set_progress,
-    set_watched,
-    set_watchlist,
-)
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch, set_watched
+from tv.services.watchlist import set_watchlist
 
 
 class TrackingCardTests(TestCase):

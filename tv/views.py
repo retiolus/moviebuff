@@ -39,6 +39,7 @@ from moviebuff.pagination import (
 )
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
+from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
 from moviebuff.viewing_dates import Precision, written_as
 from moviebuff.viewings import SOURCE_MANUAL
@@ -70,38 +71,31 @@ from .selectors import (
     watched_episode_counts,
     watchlist_entry,
 )
-from .services import (
-    asks_before_retracting,
-    carry_completion_up,
-    carry_the_sweep,
-    catch_up,
-    clear_progress,
-    clear_watchlist,
-    ensure_season,
-    ensure_show,
+from .services.catalogue import ensure_season, ensure_show
+from .services.completion import carry_completion_up, finished_on
+from .services.progress import clear_progress, recompute_progress, set_progress
+from .services.runs import leave_watch_session
+from .services.sweeps import carry_the_sweep, restamp_the_sweep
+from .services.title_page import (
     episode_more_at,
     episode_where_to_watch,
     external_ids_of,
-    finished_on,
-    has_aired,
-    leave_watch_session,
-    quick_watch,
-    recompute_progress,
-    restamp_the_sweep,
-    retract,
     season_more_at,
     season_where_to_watch,
-    set_progress,
-    set_watched,
-    set_watchlist,
     show_more_at,
     show_where_to_watch,
-    speaks_on_its_own,
-    stated_at,
     tv_rating_strip,
     tv_ratings_fetch,
+)
+from .services.viewings import (
+    catch_up,
+    has_aired,
+    quick_watch,
+    set_watched,
+    speaks_on_its_own,
     unmark_watched,
 )
+from .services.watchlist import clear_watchlist, set_watchlist
 from .spoilers import spoiler_on
 
 _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
@@ -436,7 +430,7 @@ def _retract_flags(user, subject):
     ``progress_is_typed`` answers the question before that one: whether there is
     a standing to take back at all. A standing a count put there is nobody's
     sentence — the ticked episodes underneath are the statement — so clearing it
-    deletes a row that :func:`~tv.services.clear_progress` recreates from the
+    deletes a row that :func:`~tv.services.progress.clear_progress` recreates from the
     same ticks in the same breath. The card offered that, and pressing it moved
     nothing, however many times it was pressed.
     """

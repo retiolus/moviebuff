@@ -17,7 +17,7 @@ from moviebuff import catalogue_search
 from moviebuff.viewing_dates import NEWEST_FIRST
 from tv.models import TvWatch
 from tv.numbering import episode_at, episode_on_tmdb
-from tv.services import TmdbUnreachable, ensure_season, ensure_show
+from tv.services.catalogue import TmdbUnreachable, ensure_season, ensure_show
 
 from .models import InboxEvent, MediaServerConnection
 from .unplaced import held_items, show_of
@@ -65,7 +65,7 @@ def cross_what_waits(connection: MediaServerConnection) -> None:
     "Seasons" group whenever they get to it. Without this, the suggestion would count
     from the last viewing, which is wrong for a member who logged further by hand.
     What is found is only remembered: the member still confirms it. Raises
-    :class:`~tv.services.TmdbUnreachable` when TMDB could not say.
+    :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say.
     """
     items, _others = held_items(connection)
     looked_up = 0

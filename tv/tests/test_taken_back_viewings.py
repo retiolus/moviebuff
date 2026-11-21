@@ -14,9 +14,10 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity
+from moviebuff.shelf_rows import CORRECTION_WINDOW, retract
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import member_rating, own_rating, show_progress, subject_history
-from tv.services import CORRECTION_WINDOW, quick_watch, retract, set_watched
+from tv.services.viewings import quick_watch, set_watched
 
 
 class TakenBackViewingTests(TestCase):
@@ -80,7 +81,7 @@ class TakenBackViewingTests(TestCase):
         self.assertFalse(TvWatch.all_viewings.filter(pk=watch.pk).exists())
         # Not one line about it anywhere, unlike the taken-back viewing above.
         # (The standing counted from it is the caller's to recompute — see
-        # :func:`tv.services.unmark_watched`, which does.)
+        # :func:`tv.services.viewings.unmark_watched`, which does.)
         self.assertEqual(
             [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"], []
         )

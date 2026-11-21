@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.selectors import new_episodes_for, season_progress, show_progress
-from tv.services import set_watched
+from tv.services.viewings import set_watched
 
 
 class CatchUpTests(TestCase):

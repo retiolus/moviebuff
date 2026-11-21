@@ -11,7 +11,7 @@ from django.test import TestCase
 from moviebuff.catalogues import SOURCE_MAPPING, SOURCE_PEER, SOURCE_TMDB
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
 from tv.selectors import resolve_subject
-from tv.services import remember_external_id
+from tv.services.external_ids import remember_external_id
 
 
 class TvIdProvenanceTests(TestCase):
