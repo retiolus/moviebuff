@@ -1,42 +1,11 @@
-/* What a template asks of the page through a data- attribute, because the
- * Content-Security-Policy refuses it inline: no onclick or onsubmit, no hx-on
- * and no filter in hx-trigger, the last two being run by htmx through Function.
- *
- *   data-confirm="…"        on a form: asked before it is sent, and a "no"
- *                           keeps it from being sent.
- *   data-poll="visible"     on an element that polls: no request while the tab
- *                           is not being looked at.
- *   data-poll="idle"        the same, and none while the reader has something
- *                           focused, ticked or unfolded inside it, which the
- *                           redraw would throw away.
- *   data-poll="hidden"      the other way round: no request while the tab is
- *                           being looked at.
- *   data-reset-on-success   on an HTMX form: emptied once the server took it,
- *                           and the switch named by data-reset-toggle turned off.
- *   data-stand-in="…"       on an account's picture: shown instead when the
- *                           picture does not load, so a blocked or vanished
- *                           one leaves the account's mark rather than a hole.
- *   data-modal-body         on the body of a modal HTMX fills: the modal opens
- *                           once it has.
- *   data-date-picker        around a typed date, a native date input and the
- *                           button that opens its calendar: the button is shown
- *                           where the browser can open one, and the day picked
- *                           is written into the box in figures, in the order
- *                           data-date-order gives ("dmy", "mdy" or "ymd").
- *   data-catch-up-only      on a part of a form that has a date picker:
- *                           hidden while its box holds a day after the one
- *                           data-news-after gives, a day that is news anyway.
- *
- * And the messages the server drew as toasts are set going, so they leave on
- * their own.
- */
+/* What templates ask of the page through data- attributes: the CSP refuses inline handlers, `hx-on` and `hx-trigger` filters.
+ * data-poll: "visible" asks only while the tab is seen, "hidden" only while not, "idle" as visible but never while something inside is focused, ticked or unfolded. */
 (function () {
     'use strict';
 
     var BUSY = ':focus, input[type=checkbox]:checked, details[open]';
 
-    /* Capturing, so the question is asked before any handler on the form itself
-       has sent anything. */
+    /* Capturing, so the question is asked before any handler on the form has sent anything. */
     document.addEventListener('submit', function (event) {
         var question = event.target.getAttribute('data-confirm');
         if (question && !window.confirm(question)) {
@@ -77,8 +46,7 @@
         }
     }
 
-    /* Capturing, because a picture's error does not bubble; and the ones that
-       failed before this file ran are looked for once. */
+    /* Capturing, because a picture's error does not bubble. */
     document.addEventListener('error', function (event) {
         var picture = event.target;
         if (picture.tagName === 'IMG' && picture.hasAttribute('data-stand-in')) {
@@ -91,7 +59,6 @@
         }
     });
 
-    /* A browser that cannot be asked to open a calendar keeps the box alone. */
     var CAN_OPEN_CALENDARS = typeof HTMLInputElement.prototype.showPicker === 'function';
 
     function offerCalendars(root) {
@@ -107,8 +74,6 @@
         return (group.getAttribute('data-date-order') || 'dmy').split('');
     }
 
-    /* The day a box holds, as a date input takes it, or '' for a month, a year,
-       nothing or anything else: the calendar then opens on today. */
     function dayIn(box, order) {
         var figures = box.value.trim().split('/');
         var day = {};
@@ -164,13 +129,11 @@
         }
         var group = button.parentNode;
         var calendar = group.querySelector('input[type=date]');
-        /* Set to the box's own day, or to none when the box holds less, so the
-           day picked is never one the calendar already held and fires no change. */
+        /* Set to the box's own day, or none, so the day picked is never the one the calendar held (no change fires). */
         calendar.value = dayIn(group.querySelector('input[type=text]'), orderOf(group));
         try {
             calendar.showPicker();
         } catch (error) {
-            /* Already open: the click has nothing left to do. */
         }
     });
 

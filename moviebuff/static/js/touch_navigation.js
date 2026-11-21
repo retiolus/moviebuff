@@ -1,53 +1,24 @@
-/* What a thumb expects of an app, given to the pages that look like one.
- *
- * Two gestures, both shortcuts for a link already on the page, so neither is
- * the only way anywhere and nothing changes with scripting off:
- *
- * - Touching the lit entry of the tab bar takes the reader back to the top of
- *   the page they are on. Touched again, at the top, it is the link it always
- *   was and opens the section from its start.
- * - Sliding a finger sideways across a page that has a strip of tabs opens the
- *   tab beside the lit one, in the direction the content was pushed.
- *
- * A page that marks what changes from one tab to the next (`#tab-panel`) has
- * its tabs opened in place, touched or slid to: the next one is asked for
- * while the finger is still moving, and only the panel is replaced. Loading a
- * whole page cannot be made smooth — between the old page and the new the
- * screen holds still for as long as the phone takes to build it, and a slow
- * phone takes long enough to be seen. Every movement here is a transform or an
- * opacity handed to the compositor, which keeps drawing while the page is busy
- * taking the new panel in. Pages without the mark are left to the browser and
- * its page transition.
+/* Touch gestures, shortcuts for links already on the page; a page with `#tab-panel` opens tabs in place.
+ * Movement is transform/opacity only, so the compositor keeps drawing while the page is busy.
  */
 (function () {
     'use strict';
 
-    /* Read by the page that opens next, which is the one that animates: a
-       slide only means something if it goes the way the finger went. */
+    /* Read by the page that opens next, which animates the slide. */
     var SWIPE_KEY = 'mb-swipe';
 
-    /* Android and iOS both take a slide from the very edge of the screen as
-       "back"; a tab change starting there would fire on top of it. */
+    /* Android and iOS take a slide from the very edge as "back": a tab change there would fire on top of it. */
     var EDGE = 24;
-    /* How far a finger travels before the gesture is read as sideways or as
-       scrolling, and how much wider than tall it must be to count as sideways:
-       scrolling at a slant is still scrolling. */
     var LOCK = 10;
     var SLANT = 1.5;
-    /* Let go past a quarter of the screen, the tab opens; short of it, it opens
-       only if the finger was flung, and otherwise the page springs back. */
     var COMMIT = 0.25;
     var MIN_FLICK = 40;
     var FLICK_SPEED = 0.5;
-    /* A tab that has not come back by then is opened the ordinary way, which
-       at least says what went wrong. */
     var PATIENCE = 10000;
     var EASE_OUT = 'cubic-bezier(0.2, 0, 0, 1)';
     var EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 
-    /* Movement belongs to a page held under a finger. With a mouse, a tab is
-       a link and opens at once, as everywhere else on the desktop; the same
-       condition holds the page transitions back in app.css. */
+    /* Only for a page held under a finger; the same condition gates the page transitions in app.css. */
     function motionless() {
         return !window.matchMedia('(prefers-reduced-motion: no-preference) and (pointer: coarse)')
             .matches;
@@ -71,7 +42,6 @@
         return;
     }
 
-    /* Read afresh every time: opening a tab in place replaces the strip. */
     function strip() {
         return document.querySelector('.app-tabs');
     }
@@ -90,13 +60,10 @@
         return Boolean(window.htmx && document.getElementById('tab-panel'));
     }
 
-    /* What moves under the finger: the panel where there is one, so that the
-       header and the strip stay put, and otherwise everything under the bar. */
     function mover() {
         return document.getElementById('tab-panel') || document.getElementById('main');
     }
 
-    /* The strip answers at once, before the panel it names has arrived. */
     function light(link) {
         tabs().forEach(function (tab) {
             var on = tab === link;
@@ -109,20 +76,13 @@
         });
     }
 
-    /* A form being filled in is not left behind by a gesture that is easy to
-       make by accident: the settings tabs are forms. Only a field that holds
-       something other than what the page arrived with counts, so a reply sent
-       and cleared gives the gesture back; the search field in the bar is not
-       part of the page. */
     function changed(field) {
         if (field.type === 'checkbox' || field.type === 'radio') {
             return field.checked !== field.defaultChecked;
         }
         if (field.tagName === 'SELECT') {
             var options = Array.prototype.slice.call(field.options);
-            /* A single choice with no option marked arrives on its first one,
-               which is "any" on a shelf's filters: read as a change, it held
-               every shelf still. */
+            /* A single choice with no option marked arrives on its first: read as a change, it held every shelf still. */
             var marked = field.multiple || options.some(function (option) {
                 return option.defaultSelected;
             });
@@ -133,20 +93,16 @@
         return field.type !== 'hidden' && field.value !== field.defaultValue;
     }
 
+    /* Only a field changed since arrival blocks the slide, so a reply sent and cleared gives it back. */
     function editing() {
         var fields = document.querySelectorAll('#main input, #main textarea, #main select');
         return Array.prototype.some.call(fields, changed);
     }
 
-    /* ---- Asking for the next tab ---- */
 
     var answers = {};
 
-    /* A full page, as a visitor arriving at the address would get it: the
-       views answer htmx with a slice of a list instead, so this is asked
-       without htmx's headers, and htmx is handed the page to take the panel
-       from. Kept a little while, so a slide abandoned and tried again does not
-       ask twice. */
+    /* Asked without htmx's headers: views answer htmx with a list slice, and a full page is needed. */
     function ask(href) {
         if (!answers[href]) {
             var controller = new AbortController();
@@ -189,8 +145,7 @@
         if (HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules')) {
             hint = document.createElement('script');
             hint.type = 'speculationrules';
-            /* An inline script to the page's Content-Security-Policy, refused
-               without the nonce its own head scripts carry. */
+            /* An inline script is refused by the CSP without the nonce its head scripts carry. */
             var nonced = document.querySelector('script[nonce]');
             hint.nonce = nonced ? nonced.nonce : '';
             hint.textContent = JSON.stringify({ prefetch: [{ urls: [href] }] });
@@ -202,13 +157,9 @@
         document.head.appendChild(hint);
     }
 
-    /* ---- Moving ---- */
 
     var drawing = 0;
 
-    /* A page of a hundred cards repainted on every move of a finger is a page
-       that stutters on a phone. Lifted onto a layer of its own for the length
-       of the gesture, it is only moved, not redrawn. */
     function lift(element, on) {
         element.style.willChange = on ? 'transform, opacity' : '';
     }
@@ -219,8 +170,6 @@
         element.style.opacity = fade < 1 ? String(fade) : '';
     }
 
-    /* Moves come faster than the screen draws; only the last one before each
-       frame is worth drawing. */
     function follow(element, dx, fade) {
         window.cancelAnimationFrame(drawing);
         drawing = window.requestAnimationFrame(function () {
@@ -233,8 +182,6 @@
         return moved ? parseFloat(moved[1]) : 0;
     }
 
-    /* Hands the element, from wherever the finger left it, to an animation
-       the compositor runs; the inline position is dropped underneath it. */
     function glide(element, to, fade, duration, easing) {
         window.cancelAnimationFrame(drawing);
         var motion = element.animate([{
@@ -256,19 +203,13 @@
         }, function () {});
     }
 
-    /* ---- Opening a tab ---- */
 
     var busy = false;
-    /* Counts the tabs asked for, so that one overtaken by another — or by the
-       page being left — is dropped when it arrives instead of swapped in. */
     var generation = 0;
     var leaving = false;
-    /* The address what is outside the panel was drawn for. Not read from the
-       window when a tab arrives: "back" has already changed it by then. */
+    /* Not read from the window on arrival: "back" has changed it by then. */
     var drawnFor = window.location.pathname + window.location.search;
 
-    /* Where the strip sits under the bar, so a panel opened from far down a
-       long one starts where it is read from rather than somewhere in it. */
     function stripTop() {
         var bar = document.querySelector('.app-navbar');
         var under = bar ? bar.getBoundingClientRect().bottom : 0;
@@ -282,8 +223,7 @@
             shown.className = 'app-tab-wait';
             shown.setAttribute('aria-hidden', 'true');
             shown.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-            /* After the frame js/tab_strip.js puts round the strip, if it
-               has: inside, it would shift the arrows centred on the frame. */
+            /* After the frame js/tab_strip.js puts round the strip: inside it would shift the arrows. */
             var row = strip();
             (row.closest('.app-tabs-frame') || row).after(shown);
         } else if (!on && shown) {
@@ -295,15 +235,12 @@
         }
     }
 
-    /* `replace` when the address is already the tab's: going there again
-       must not leave "back" landing on the same page. */
     function leave(href, step, replace) {
         leaving = true;
         try {
             window.sessionStorage.setItem(
                 SWIPE_KEY, (step > 0 ? 'swipe-next' : 'swipe-previous') + ' ' + href);
         } catch (err) {
-            /* Storage refused: the tab still opens, only without the slide. */
         }
         if (replace) {
             window.location.replace(href);
@@ -312,8 +249,7 @@
         }
     }
 
-    /* The tab this history entry is: the address of the page as it was loaded
-       may name none (a profile without `?tab=`), so the entry says which. */
+    /* The loaded address may name no tab (a profile without `?tab=`). */
     function tabOfEntry(state) {
         var href = (state && state.tab) || window.location.href;
         return tabs().find(function (tab) {
@@ -321,8 +257,6 @@
         });
     }
 
-    /* The page as the address says it is: nothing waiting, nothing moving, and
-       the tab that is showing lit — not the one that was asked for. */
     function steady() {
         busy = false;
         waiting(false);
@@ -332,12 +266,8 @@
         }
     }
 
-    /* What it was on the way out is what a page brought back by "back" would
-       otherwise still be: pushed aside, half gone, still waiting for a tab. */
     window.addEventListener('pageshow', function (event) {
-        /* Only a page coming back from the cache: a first load fires this too,
-           once its last picture is in, and on a long page that is well after
-           the reader has started using the tabs. */
+        /* Only a page coming back from the cache: a first load fires this too, and late. */
         if (!event.persisted) {
             return;
         }
@@ -352,8 +282,6 @@
         steady();
     });
 
-    /* Where a keyboard was, it stays: on the strip if it was there, otherwise
-       on the name of what is now showing. */
     function refocus(wasOnStrip) {
         var heading = document.getElementById('tab-heading');
         var target = wasOnStrip || !heading ? strip().querySelector('.nav-link.active') : heading;
@@ -363,8 +291,6 @@
         target.focus({ preventScroll: true });
     }
 
-    /* `step` is +1 for the tab to the right of the lit one, -1 for the left;
-       `remember` is false when the browser's own history is what moved. */
     function open(link, step, remember) {
         var href = link.href;
         var panel = document.getElementById('tab-panel');
@@ -386,12 +312,8 @@
         var pushed = false;
         light(link);
         var width = window.innerWidth;
-        /* Held still, the old panel stays until the new one takes its place,
-           as a page does between two loads; gone at once, it left a blank. */
         var out = motionless() ? null : glide(panel,
             -step * Math.max(Math.abs(offset(panel)) + 40, width * 0.3), 0, 160, EASE_IN);
-        /* Only once the old panel has gone and the new one is still not here:
-           a tab that is quick to come never shows it. */
         var slow = window.setTimeout(function () {
             waiting(true);
         }, 300);
@@ -404,8 +326,7 @@
             if (window.scrollY > stripTop()) {
                 window.scrollTo({ top: stripTop(), behavior: 'instant' });
             }
-            /* Before the swap, which renames the page: a title changed first
-               would be written on the entry being left. */
+            /* Before the swap, which renames the page: a title changed first would be written on the entry being left. */
             if (remember) {
                 window.history.pushState({ mbTab: true, tab: href }, '', href);
                 pushed = true;
@@ -423,9 +344,6 @@
             if (onStrip || inPanel) {
                 refocus(onStrip);
             }
-            /* What is outside the panel was drawn for the address the page
-               came in at; a form there that comes back to it must come back
-               here instead. */
             var now = window.location.pathname + window.location.search;
             document.querySelectorAll('input[name="next"]').forEach(function (field) {
                 if (field.value === drawnFor) {
@@ -461,8 +379,6 @@
         if (!link || !plainClick(event) || !inPlace()) {
             return;
         }
-        /* A second touch while one tab is on its way waits for it, rather
-           than racing it with a whole page. */
         if (busy) {
             event.preventDefault();
             return;
@@ -474,7 +390,6 @@
         open(link, tabs().indexOf(link) > litIndex() ? 1 : -1, true);
     });
 
-    /* "Back" and "forward" between tabs opened here stay here too. */
     if (inPlace() && litIndex() >= 0) {
         window.history.replaceState(Object.assign({}, window.history.state, {
             mbTab: true,
@@ -501,7 +416,6 @@
         }
     });
 
-    /* ---- The gesture ---- */
 
     function scrollsSideways(node) {
         if (node.scrollWidth <= node.clientWidth) {
@@ -511,7 +425,6 @@
         return overflow === 'auto' || overflow === 'scroll';
     }
 
-    /* Whatever under the finger already answers a sideways slide keeps it. */
     function claimed(target) {
         if (target.closest('input, textarea, select, [contenteditable], dialog[open], '
             + '.modal.show, .app-navbar, .app-tabbar, [data-no-swipe]')) {
@@ -525,8 +438,6 @@
         return false;
     }
 
-    /* Which tab lies the way the content is being pushed: pushed to the left,
-       it brings in what was to its right. */
     function towards(dx) {
         return tabs()[litIndex() + (dx < 0 ? 1 : -1)];
     }
@@ -534,13 +445,12 @@
     var start = null;
 
     document.addEventListener('touchstart', function (event) {
-        /* A second finger is a pinch, not the rest of the slide. */
         abandon();
         if (event.touches.length !== 1 || busy) {
             return;
         }
         var touch = event.touches[0];
-        /* Zoomed in, a sideways slide is how the reader moves around the page. */
+        /* Zoomed in, a sideways slide pans the page: never a tab change. */
         var zoomed = window.visualViewport && window.visualViewport.scale > 1.01;
         if (zoomed || touch.clientX < EDGE || touch.clientX > window.innerWidth - EDGE
             || claimed(event.target) || editing()) {
@@ -575,8 +485,6 @@
         if (motionless()) {
             return;
         }
-        /* The content stays under the finger, as a page held by it would; where
-           there is no tab to pull in, it gives a little and no more. */
         var pull = next ? 1 : 0.12;
         follow(start.element, dx * pull,
             next ? 1 - Math.min(Math.abs(dx) / window.innerWidth, 0.4) : 1);
@@ -613,9 +521,6 @@
             open(next, step, true);
             return;
         }
-        /* Off it goes at once, whatever the network: the page that replaces it
-           takes the time it takes, and the reader has to see the gesture was
-           taken in the meantime. */
         glide(element, -step * window.innerWidth * 0.6, 0.3, 150, EASE_OUT);
         leave(next.href, step);
     }, { passive: true });

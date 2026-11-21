@@ -1,15 +1,4 @@
-/* A post opens from anywhere on it, not only from its date.
- *
- * The date in the byline is the link to a post's own page, which is where its
- * conversation is read — and only readers who come from Mastodon think of
- * clicking a date. Everybody else clicks the card. So a click on the post that
- * lands on nothing of its own (a name, a title, a button, a field, a folded
- * spoiler) follows that same link.
- *
- * An enhancement: without this file the date is still the way in. Only the post
- * itself answers, not the strip of actions or the conversation under it, where
- * a stray tap would throw the reader off the feed. Selecting text opens nothing.
- */
+/* A click anywhere on a post follows its date link. */
 (function () {
     'use strict';
 
@@ -47,7 +36,6 @@
         }
     });
 
-    /* The middle button opens a new tab, as it does on any link. */
     document.addEventListener('auxclick', function (event) {
         if (event.button !== 1) {
             return;

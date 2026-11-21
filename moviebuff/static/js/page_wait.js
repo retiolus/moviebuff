@@ -1,11 +1,7 @@
-/* Marks a page as on its way, and ignores the same link or form sent again before it comes.
- *
- * An installed app has no progress bar of its own, and a navigation started again is a longer wait.
- */
+/* Marks a page as on its way, and ignores the same link or form sent again before it arrives. */
 (function () {
     'use strict';
 
-    /* A load still not done by then may have stalled: the same tap is let through to retry it. */
     var PATIENCE = 10000;
     var root = document.documentElement;
     var pending = null;
@@ -37,7 +33,6 @@
         return !(samePage && url.href.indexOf('#') !== -1);
     }
 
-    /* What a form sends, so a search corrected or a second filter chosen is a new request. */
     function sending(form, submitter) {
         var data;
         try {
@@ -82,7 +77,7 @@
         start(key);
     });
 
-    /* A page brought back by "back" was frozen mid-wait. */
+    /* A page restored by "back" was frozen mid-wait. */
     window.addEventListener('pageshow', function (event) {
         if (event.persisted) {
             reset();

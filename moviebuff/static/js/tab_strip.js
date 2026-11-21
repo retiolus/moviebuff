@@ -1,35 +1,16 @@
-/* What every strip of tabs (`.app-tabs`) does once scripting is there, without
- * the template asking: a strip too long for the screen scrolls sideways with
- * its scrollbar hidden, which only a mouse that scrolls sideways or a finger
- * would ever find out.
- *
- * - Where tabs lie past an edge, that edge fades and an arrow beside it scrolls
- *   the strip; at the end of the strip both are gone.
- * - The lit tab is brought into view when the page arrives, when it changes,
- *   when a new strip is swapped in and when the strip starts to overflow.
- *
- * The arrows are out of the tab order: a keyboard goes from tab to tab, and the
- * strip scrolls the focused one clear of the fade (`scroll-padding-inline` in
- * app.css). They are named for whoever reaches them another way. The words
- * come from `#tab-strip-arrows` in base.html, so they are in the reader's
- * language.
- */
+/* Every `.app-tabs` strip: sideways scroll, edge fade and arrows; the arrow words come from `#tab-strip-arrows` in base.html. */
 (function () {
     'use strict';
 
     var ARROWS = document.getElementById('tab-strip-arrows');
     /* Scroll positions are fractional on a zoomed or high-density screen. */
     var SLACK = 1;
-    /* How much of what is showing an arrow moves on: the tab cut by the far
-       edge stays in sight, to read the strip as one. */
     var PAGE = 0.8;
 
     function still() {
         return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
-    /* The strip follows a lit tab smoothly only under a finger, as the page
-       does in js/touch_navigation.js; with a mouse it is there at once. */
     function glides() {
         return window.matchMedia('(prefers-reduced-motion: no-preference) and (pointer: coarse)')
             .matches;
@@ -43,7 +24,6 @@
         return row.scrollWidth > row.clientWidth + SLACK;
     }
 
-    /* Says which edges have more beyond them; the fade and the arrows follow. */
     function measure(frame) {
         var row = stripOf(frame);
         if (!row) {
@@ -81,8 +61,6 @@
                 }
                 return;
             }
-            /* Turned to portrait, or the window narrowed: the lit tab may now
-               be past the edge. */
             var overflowing = overflows(entry.target);
             if (overflowing && !frame.mbOverflowed) {
                 centre(frame, false);
@@ -102,8 +80,6 @@
         });
     }
 
-    /* A strip that has just arrived: on its own, or into a frame whose strip
-       it replaces when a tab opens in place. */
     function arrive(frame, row) {
         if (frame.mbStrip) {
             observe(frame.mbStrip, false);
@@ -113,9 +89,7 @@
         row.addEventListener('scroll', function () {
             measure(frame);
         }, { passive: true });
-        /* The browser scrolls a focused tab only as far as the edge, where
-           the fade and the arrow lie over it. Sideways only: the page itself
-           stays where the focus put it. */
+        /* The browser scrolls a focused tab only to the edge, under the fade and arrow. */
         row.addEventListener('focusin', function (event) {
             if (!event.target.matches('.nav-link')) {
                 return;
@@ -175,8 +149,7 @@
         }
     }
 
-    /* A click leaves the focus where it was: an arrow that took it would drop
-       it on the page when it hides at the end of the strip. */
+    /* A click leaves the focus where it was: an arrow taking it would drop it on the page when it hides. */
     document.addEventListener('mousedown', function (event) {
         if (event.target.closest && event.target.closest('.app-tabs-arrow')) {
             event.preventDefault();
@@ -197,12 +170,10 @@
     });
 
     enhanceWithin(document);
-    /* A page swapped in by htmx may hold a strip of its own. */
     document.addEventListener('htmx:load', function (event) {
         enhanceWithin(event.target);
     });
-    /* Webfonts that land after the first measure widen the tabs: the lit one
-       is centred again, unless the reader has moved the strip since. */
+    /* Webfonts landing after the first measure widen the tabs: re-centre the lit one. */
     if (document.fonts) {
         document.fonts.ready.then(function () {
             document.querySelectorAll('.app-tabs-frame').forEach(function (frame) {

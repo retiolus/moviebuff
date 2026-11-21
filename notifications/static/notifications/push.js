@@ -1,14 +1,5 @@
-/* Asking a browser to be told when MovieBuff is not open.
- *
- * Three things happen here and nothing else. On any page, if the permission
- * already stands, the browser's address is handed to the server again when it
- * changed or a day went by — that is what heals a subscription the browser has
- * quietly replaced, which it does on its own schedule and tells nobody about.
- * On the settings panel, a button asks for the permission and a second one gives it back.
- *
- * Every word a reader sees is in the template. This file only ever un-hides
- * something that was already written, which is also what makes the panel
- * readable with no script at all: what cannot work is simply never shown.
+/* Asks the browser to push when MovieBuff is not open; the subscription is re-sent when changed or a day old.
+ * The template holds every word; this file only un-hides it.
  */
 (function () {
     'use strict';
@@ -27,16 +18,12 @@
     var SENT_KEY = 'mb-push-sent';
     var RESEND_AFTER = 24 * 60 * 60 * 1000;
 
-    /* A server that has never minted a key pair cannot honour any of this, so
-     * nothing is offered rather than offered and broken. */
     var possible = Boolean(publicKey) &&
         'serviceWorker' in window.navigator &&
         'PushManager' in window &&
         'Notification' in window;
 
-    /* Safari on iPhone and iPad pushes only to a site added to the Home Screen
-     * and opened from there; in a tab it offers nothing to subscribe with.
-     * iPadOS calls itself a Mac, so a Mac with a touch screen is one. */
+    /* Safari on iPhone and iPad pushes only to a site added to the Home Screen; iPadOS calls itself a Mac. */
     var navigator = window.navigator;
     var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -59,7 +46,6 @@
         });
     }
 
-    /* The key travels as base64url and the browser wants the bytes. */
     function keyBytes(value) {
         var padded = (value + '===').slice(0, value.length + (4 - value.length % 4) % 4);
         var raw = window.atob(padded.replace(/-/g, '+').replace(/_/g, '/'));
@@ -99,8 +85,7 @@
                 return existing;
             }
             return registration.pushManager.subscribe({
-                /* Every push this server sends carries a body, and a browser
-                 * that was told otherwise may refuse to show one. */
+                /* Every push carries a body, and a browser told otherwise may refuse to show one. */
                 userVisibleOnly: true,
                 applicationServerKey: keyBytes(publicKey)
             });
@@ -127,7 +112,6 @@
                 window.localStorage.removeItem(SENT_KEY);
             }
         } catch (err) {
-            /* Storage refused: the address is sent on every page. */
         }
     }
 
@@ -184,8 +168,6 @@
                 return tell(forgetUrl, { endpoint: endpoint });
             });
         }).catch(function () {
-            /* Left as it was: the server still holds a device that no longer
-             * answers, and the first push to it will be the last. */
             return undefined;
         }).then(function () {
             show('off');
@@ -193,8 +175,6 @@
         });
     }
 
-    /* A settings tab opened in place brings the panel back as it is written,
-     * every state hidden: it is shown again what was already found out. */
     document.addEventListener('htmx:load', function () {
         if (shown) {
             show(shown);
@@ -226,6 +206,5 @@
         }
     });
 
-    /* The panel lists this very device: there it is told again, so one removed comes straight back. */
     settle(Boolean(document.querySelector('[data-push-state]')));
 }());
