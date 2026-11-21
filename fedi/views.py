@@ -195,20 +195,6 @@ def _sanitize_html(html: str) -> str:
     return sanitize_remote_html(html)
 
 
-def _extract_delete_target_id(obj) -> str:
-    """Accepte toutes les formes de Delete:
-    - object: "https://remote/objects/123"
-    - object: {"id":"https://remote/objects/123", "type":"Note"|"Tombstone"|...}
-    - object: {"object":"https://remote/objects/123"}  # certains serveurs
-    - object: {"atomUri":"https://remote/objects/123"}  # ex: Mastodon Tombstone
-    """
-    if isinstance(obj, str):
-        return normalize_ap_id(obj)
-    if isinstance(obj, dict):
-        return normalize_ap_id(obj.get("atomUri") or obj.get("id") or obj.get("object") or "")
-    return ""
-
-
 def _local_stream(viewer, *, widely=False, **narrowing):
     """This server's own posts, newest first, shaped for a feed to merge.
 

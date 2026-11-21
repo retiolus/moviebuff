@@ -10,7 +10,7 @@ from __future__ import annotations
 from moviebuff.viewing_dates import Precision, is_news
 from tv.models import TvWatch
 from tv.services.notes import said
-from tv.services.publishing import watch_taken_back, watch_written
+from tv.services.publishing import watch_written, watches_taken_back
 
 
 def logged_watch(*, sent=None, **fields) -> TvWatch:
@@ -37,4 +37,4 @@ def destroyed(*watches) -> None:
     """Destroy viewings, as a slip taken back is, and withdraw what they published."""
     for watch in watches:
         watch.delete()
-        watch_taken_back(watch, destroyed=True)
+        watches_taken_back(destroyed=[watch])

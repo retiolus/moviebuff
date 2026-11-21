@@ -61,7 +61,7 @@ CORRECTION_WINDOW = datetime.timedelta(hours=1)
 # was *logged* — never by the day the film was seen: a viewing entered this minute
 # for a film watched in 2011 is a statement one minute old, and reading it the other
 # way would make every back-dated log un-retractable from the moment it was written.
-_STATEMENT_COLUMNS = ("added_date", "updated_at", "created_at", "opened_at", "watched_date")
+_STATEMENT_COLUMNS = ("added_date", "updated_at", "created_at", "watched_date")
 
 
 def stated_at(row, arrived=None):

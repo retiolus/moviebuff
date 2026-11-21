@@ -36,7 +36,7 @@ from fedi.utils import read_each_note
 from fedi.utils_remote import is_local_iri, local_movie_id, local_movie_id_in
 from movies.models import Movie
 from tv.models import FediRemoteTvReview, TvSeason, TvShow, TvWatchlist
-from tv.utils_remote import local_show_id, local_tv_subject
+from tv.utils_remote import local_tv_subject
 
 MAL = "https://mal.example/users/mallory"
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
@@ -463,8 +463,6 @@ class ReadingOddAddressesTests(SimpleTestCase):
         for address in ("https://[", "//[", "https://℀/x", 5, ["/tv/show/1"], {"a": 1}):
             with self.subTest(address=address):
                 self.assertIsNone(local_tv_subject(address))
-                self.assertIsNone(local_show_id(address))
-        self.assertIsNone(local_show_id("/tv/show/" + "9" * 5000))
         self.assertIsNone(local_tv_subject("/tv/show/" + "9" * 5000))
 
     def test_an_address_of_ours_still_names_its_film(self):

@@ -145,11 +145,6 @@ def is_a_rewatch(watch: TvWatch) -> bool:
     return first is not None and first.pk != watch.pk
 
 
-def watch_taken_back(watch: TvWatch, *, destroyed: bool) -> None:
-    """Say one viewing was taken back; see :func:`watches_taken_back`."""
-    watches_taken_back(destroyed=[watch] if destroyed else [], kept=[] if destroyed else [watch])
-
-
 def watches_taken_back(*, destroyed=(), kept=(), forget=False) -> None:
     """Say these viewings were taken back, rewriting each evening once.
 

@@ -8,9 +8,7 @@ from .notes import said
 from .progress import recompute_progress
 
 
-def restamp_the_sweep(
-    user: AbstractBaseUser, viewing: TvWatch | None, *, fill_only: bool = False
-) -> None:
+def restamp_the_sweep(user: AbstractBaseUser, viewing: TvWatch | None) -> None:
     """Give what a viewing swept in the viewing's own visibility, and recount.
 
     A season set to "only me" after the fact takes its episodes with it — the bare

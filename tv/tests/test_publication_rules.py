@@ -22,7 +22,8 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchS
 from tv.services.entries import catch_up, log_viewing, mark_watched, set_standing, tick
 from tv.services.progress import set_progress
 from tv.services.removals import remove_viewing, unmark_watched, untick_episodes
-from tv.services.viewings import quick_watch, set_watched, tick_in_a_run
+from tv.services.runs import settle_watch_session
+from tv.services.viewings import set_watched, tick_in_a_run
 
 AN_HOUR_AND_MORE = CORRECTION_WINDOW + datetime.timedelta(minutes=5)
 
@@ -621,7 +622,10 @@ class SeriesPublicationTests(TestCase):
         self.assertIsNotNone(watch.activity_id)
 
     def test_an_old_play_keeps_out_of_tonight_s_evening(self):
-        quick_watch(self.user, self.episodes[0], sent=False)
+        moment = timezone.now()
+        with transaction.atomic():
+            play = tick_in_a_run(self.user, self.episodes[0], moment, sent=False)
+            settle_watch_session(play.session, moment, sent=False)
 
         self.tick(self.episodes[1])
 

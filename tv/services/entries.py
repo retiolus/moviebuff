@@ -14,7 +14,6 @@ from django.utils import timezone
 from moviebuff.viewing_dates import Precision, is_news
 from moviebuff.viewings import (
     BARE,
-    SOURCE_MANUAL,
     NotOutYet,
     beside_the_grade_holder,
     grade_holder,
@@ -44,18 +43,17 @@ from .viewings import (
 )
 
 
-def tick(user, subject, *, source=SOURCE_MANUAL):
+def tick(user, subject):
     """Log ``subject`` as seen now, a rewatch if it was seen; ``None`` if logged today."""
     if not has_aired(subject):
         raise NotOutYet
     if subject_watch(user, subject) is None:
-        return quick_watch(user, subject, source=source)
+        return quick_watch(user, subject)
     again = TvWatch(
         user=user,
         watched_date=timezone.now(),
         watched_precision=Precision.DAY,
         visibility=default_for(user),
-        source=source,
         **{subject_field(subject): subject},
     )
     return log_viewing(user, again, was=None)
@@ -277,7 +275,7 @@ def delete_viewing(watch, *, forget=False):
     recompute_progress(watch.user, watch.subject)
 
 
-def set_standing(user, subject, state, *, source=SOURCE_MANUAL):
+def set_standing(user, subject, state):
     """Say where the member stands on a show or a season; see :func:`.progress.set_progress`.
 
     "Watching" and "Dropped" both describe a run under way, which nothing that has
@@ -285,4 +283,4 @@ def set_standing(user, subject, state, *, source=SOURCE_MANUAL):
     """
     if not has_aired(subject):
         raise NotOutYet
-    return set_progress(user, subject, state, source=source)
+    return set_progress(user, subject, state)

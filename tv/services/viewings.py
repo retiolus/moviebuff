@@ -31,7 +31,7 @@ from .runs import (
 from .sweeps import carry_the_sweep, record_the_sweep, restamp_the_sweep
 
 
-def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref="", sent=True):
+def quick_watch(user, subject):
     """Log a viewing of ``subject`` dated now, unless the member has one already.
 
     The fast path for ticking off an episode. Like the movie page's one-tap viewing,
@@ -43,15 +43,6 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref="", sent=True
     episodes unticked would leave the progress underneath contradicting the
     standing above it. What has not aired is never ticked: an episode still to
     come is not one anybody has seen.
-
-    Where the viewing came from is stamped on whatever this creates, so that a
-    media server sending the same event twice — and they all do, whenever a
-    delivery looks to them like it failed — lands on the row it already wrote
-    instead of beside it. A viewing made here by hand carries no reference at
-    all, which is what leaves a rewatch free to repeat. Nothing is stamped on a
-    viewing that was already there: that one was somebody's own gesture, and an
-    event arriving afterwards does not get to claim it. ``sent`` is whether what it
-    publishes is news to the member's followers.
     """
     field = subject_field(subject)
     entry = TvWatch.objects.filter(user=user, **{field: subject}).order_by(*NEWEST_FIRST).first()
@@ -62,17 +53,10 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref="", sent=True
         # One at a time is a run, and a run raises one note between them all —
         # see :class:`~tv.models.TvWatchSession`.
         with transaction.atomic():
-            entry = tick_in_a_run(
-                user,
-                subject,
-                watched_date,
-                source=source,
-                source_ref=source_ref,
-                sent=sent,
-            )
-            settle_watch_session(entry.session, watched_date, sent=sent)
+            entry = tick_in_a_run(user, subject, watched_date, sent=True)
+            settle_watch_session(entry.session, watched_date, sent=True)
         return entry
-    ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
+    ticked = _tick_episodes(user, released_episodes_under(subject), watched_date)
     # Settled before the viewing is written, as :func:`set_watched` does: its
     # note reads the standing to say whether the season was finished.
     take_back_giving_up(user, subject, dated=watched_date)
@@ -80,13 +64,11 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref="", sent=True
     entry = TvWatch(
         user=user,
         watched_date=watched_date,
-        source=source,
-        source_ref=source_ref,
         visibility=default_for(user),
         **{field: subject},
     )
     entry.save()
-    watch_written(entry, was=None, sent=sent, picked=ticked)
+    watch_written(entry, was=None, sent=True, picked=ticked)
     # What it ticked is the viewing's, as a picker's is: narrowing it later
     # takes those episodes with it, and none ticked before it.
     record_the_sweep(user, entry, ticked)
@@ -227,7 +209,7 @@ def set_watched(
         quiet=quiet,
     )
     record_the_sweep(user, watch, episodes_watched)
-    restamp_the_sweep(user, watch, fill_only=fill_only)
+    restamp_the_sweep(user, watch)
     watches_rewritten(carry_completion_up(user, subject), quiet=quiet)
     return watch
 

@@ -21,7 +21,6 @@ from movies.entries import (
     log_viewing,
     remove_viewing,
     shelve_movie,
-    unlog_movie,
     unshelve_movie,
 )
 from movies.models import Watched, WatchedRemoval
@@ -196,7 +195,8 @@ class LeavingTheShelfTests(TestCase):
         FediActivity.objects.filter(pk=older.activity_id).update(visibility="direct")
         self.viewing(timezone.now() - datetime.timedelta(days=2))
 
-        unlog_movie(self.user, self.movie)
+        for entry in Watched.objects.filter(user=self.user, movie=self.movie):
+            remove_viewing(entry)
 
         removal = self.removals().get()
         self.assertEqual(removal.visibility, "public")

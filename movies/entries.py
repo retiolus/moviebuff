@@ -15,7 +15,6 @@ from moviebuff.shelf_rows import retract
 from moviebuff.viewing_dates import Precision, is_news
 from moviebuff.viewings import (
     BARE,
-    SOURCE_MANUAL,
     NotOutYet,
     beside_the_grade_holder,
     grade_holder,
@@ -40,9 +39,9 @@ from .publishing import (
 from .selectors import has_come_out
 
 
-def watch_today(user, movie, *, source=SOURCE_MANUAL):
+def watch_today(user, movie):
     """Log ``movie`` as seen now; ``None`` when a viewing of today exists."""
-    entry = Watched(user=user, movie=movie, source=source)
+    entry = Watched(user=user, movie=movie)
     return log_viewing(
         user,
         entry,
@@ -152,16 +151,10 @@ def remove_viewing(entry, *, forget=False):
         viewing_taken_back(entry, destroyed=retract(entry, forget=forget))
 
 
-def unlog_movie(user, movie, *, forget=False):
-    """Take every viewing of ``movie`` out of ``user``'s diary; see :func:`remove_viewing`."""
-    for entry in Watched.objects.filter(user=user, movie=movie):
-        remove_viewing(entry, forget=forget)
-
-
-def shelve_movie(user, movie, *, source=SOURCE_MANUAL):
+def shelve_movie(user, movie):
     """Put ``movie`` on ``user``'s watchlist; see :func:`moviebuff.watchlists.shelve`."""
     with transaction.atomic():
-        entry, written = shelve(Watchlist, user, source=source, movie=movie)
+        entry, written = shelve(Watchlist, user, movie=movie)
         if written:
             publish_watchlist_line(entry, sent=True)
     return entry

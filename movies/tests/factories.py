@@ -14,7 +14,6 @@ from movies.publishing import (
     publish_watchlist_line,
     said,
     viewing_taken_back,
-    watchlist_line_taken_back,
 )
 
 
@@ -50,9 +49,3 @@ def shelved(user, movie, *, sent=True, **fields) -> Watchlist:
     entry = Watchlist.objects.create(user=user, movie=movie, **fields)
     publish_watchlist_line(entry, sent=sent)
     return entry
-
-
-def unshelved(entry: Watchlist) -> None:
-    """Destroy a watchlist line, as a slip taken back is, and withdraw its note."""
-    entry.delete()
-    watchlist_line_taken_back(entry, destroyed=True)
