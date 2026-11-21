@@ -9,14 +9,16 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 
-from fedi.models import FediActivity, FediReply
+from fedi.models import FediActivity, FediLike, FediReply
 from lists.services import QUIET, list_create, list_publish
 from moderation.models import AccountDecision, DecisionKind, ModerationAction
 from moderation.selectors_members import ENTRY_LABELS
 from movies.models import Movie, Watched, Watchlist
 from movies.tests.factories import logged, shelved
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist, TvWatchSession
+from tv.services.notes import said
 from tv.services.progress import set_progress
+from tv.services.publishing import watch_written
 from tv.services.viewings import quick_watch
 from tv.services.watchlist import set_watchlist
 from users.models import get_or_create_profile
@@ -91,9 +93,18 @@ class EntryTests(LocalAccountsTestCase):
         self.assertIn(in_french, body)
         self.assertNotIn(in_english, body)
 
-    def test_a_film_viewing_is_deleted_for_good_even_an_old_one_and_its_note_withdrawn(self):
+    def assert_kept_without_a_post(self, row):
+        row.refresh_from_db()
+        self.assertEqual(row.ap_object_id, "")
+
+    def test_a_film_viewing_keeps_its_date_and_grade_and_loses_its_post_and_review(self):
         entry = logged(
-            user=self.alice, movie=self.film, watched_date=OLD, rating=4.0, review="Great"
+            user=self.alice,
+            movie=self.film,
+            watched_date=OLD,
+            rating=4.0,
+            review="Great",
+            spoiler=True,
         )
         Watched.all_viewings.filter(pk=entry.pk).update(created_at=OLD)
         entry.refresh_from_db()
@@ -102,7 +113,10 @@ class EntryTests(LocalAccountsTestCase):
 
         self.assert_removed_and_told(f"film:{entry.pk}", kind="film", title="Dune")
 
-        self.assertFalse(Watched.all_viewings.filter(pk=entry.pk).exists())
+        self.assert_kept_without_a_post(entry)
+        self.assertIsNone(entry.removed_at)
+        self.assertEqual((entry.watched_date, entry.rating), (OLD, 4.0))
+        self.assertEqual((entry.review, entry.spoiler), ("", False))
         self.assert_withdrawn(activity)
 
     def test_a_viewing_the_member_took_back_whose_post_still_stands_can_still_be_removed(self):
@@ -111,13 +125,16 @@ class EntryTests(LocalAccountsTestCase):
         )
         Watched.all_viewings.filter(pk=entry.pk).update(created_at=OLD, removed_at=timezone.now())
         entry.refresh_from_db()
+        activity = entry.activity
 
         self.assertContains(self.client.get(self.page()), self.remove_url(f"film:{entry.pk}"))
         self.assert_removed_and_told(f"film:{entry.pk}", kind="film", title="Dune")
 
-        self.assertFalse(Watched.all_viewings.filter(pk=entry.pk).exists())
+        self.assert_kept_without_a_post(entry)
+        self.assertIsNotNone(entry.removed_at)
+        self.assert_withdrawn(activity)
 
-    def test_a_film_on_the_watchlist_is_deleted_and_its_note_withdrawn(self):
+    def test_a_film_on_the_watchlist_stays_and_its_note_is_withdrawn(self):
         entry = shelved(user=self.alice, movie=self.film)
         entry.refresh_from_db()
         activity = FediActivity.objects.filter(payload__object__id=entry.ap_object_id).first()
@@ -127,12 +144,13 @@ class EntryTests(LocalAccountsTestCase):
             f"film_watchlist:{entry.pk}", kind="film_watchlist", title="Dune"
         )
 
-        self.assertFalse(Watchlist.objects.filter(pk=entry.pk).exists())
+        self.assert_kept_without_a_post(entry)
+        self.assertTrue(Watchlist.objects.live().filter(pk=entry.pk).exists())
         self.assert_withdrawn(activity)
 
-    def test_a_series_viewing_is_deleted_for_good_and_its_note_withdrawn(self):
+    def test_a_series_viewing_and_its_episodes_stay_and_its_note_is_withdrawn(self):
         entry = quick_watch(self.alice, self.season)
-        TvWatch.all_viewings.filter(pk=entry.pk).update(created_at=OLD)
+        TvWatch.all_viewings.filter(pk=entry.pk).update(created_at=OLD, review="Dull")
         entry.refresh_from_db()
         activity = entry.activity
         self.assertTrue(entry.ap_object_id)
@@ -141,10 +159,12 @@ class EntryTests(LocalAccountsTestCase):
             f"show_viewing:{entry.pk}", kind="show_viewing", title="Severance S01"
         )
 
-        self.assertFalse(TvWatch.all_viewings.filter(pk=entry.pk).exists())
+        self.assert_kept_without_a_post(entry)
+        self.assertEqual(entry.review, "")
+        self.assertEqual(TvWatch.objects.filter(user=self.alice, episode__isnull=False).count(), 3)
         self.assert_withdrawn(activity)
 
-    def test_a_series_on_the_watchlist_is_cleared_and_its_note_withdrawn(self):
+    def test_a_series_on_the_watchlist_stays_and_its_note_is_withdrawn(self):
         entry = set_watchlist(self.alice, self.show)
         TvWatchlist.objects.filter(pk=entry.pk).update(added_date=OLD)
         entry.refresh_from_db()
@@ -155,10 +175,11 @@ class EntryTests(LocalAccountsTestCase):
             f"show_watchlist:{entry.pk}", kind="show_watchlist", title="Severance"
         )
 
-        self.assertFalse(TvWatchlist.objects.filter(pk=entry.pk).exists())
+        self.assert_kept_without_a_post(entry)
+        self.assertTrue(TvWatchlist.objects.live().filter(pk=entry.pk).exists())
         self.assert_withdrawn(activity)
 
-    def test_a_standing_the_member_typed_is_cleared_and_its_note_withdrawn(self):
+    def test_a_standing_the_member_typed_stays_and_its_note_is_withdrawn(self):
         entry = set_progress(self.alice, self.show, TvProgress.WATCHING)
         entry.refresh_from_db()
         activity = entry.activity
@@ -168,12 +189,11 @@ class EntryTests(LocalAccountsTestCase):
             f"show_standing:{entry.pk}", kind="show_standing", title="Severance"
         )
 
-        self.assertFalse(TvProgress.objects.filter(pk=entry.pk).exists())
+        self.assert_kept_without_a_post(entry)
+        self.assertEqual(entry.state, TvProgress.WATCHING)
         self.assert_withdrawn(activity)
 
-    def test_a_run_of_episodes_goes_with_every_episode_in_it_and_the_one_note_that_told_of_them(
-        self,
-    ):
+    def test_an_evening_keeps_its_episodes_and_closes_and_its_one_note_is_withdrawn(self):
         quick_watch(self.alice, self.episodes[0])
         quick_watch(self.alice, self.episodes[1])
         run = TvWatchSession.objects.get()
@@ -182,9 +202,22 @@ class EntryTests(LocalAccountsTestCase):
 
         self.assert_removed_and_told(f"show_run:{run.pk}", kind="show_run", title="Severance S01")
 
-        self.assertFalse(TvWatchSession.objects.exists())
-        self.assertFalse(TvWatch.all_viewings.filter(user=self.alice).exists())
+        self.assert_kept_without_a_post(run)
+        self.assertIsNotNone(run.closed_at)
+        self.assertEqual(TvWatch.objects.filter(user=self.alice, session=run).count(), 2)
         self.assert_withdrawn(activity)
+
+    def test_an_episode_ticked_after_its_evening_was_removed_opens_one_of_its_own(self):
+        quick_watch(self.alice, self.episodes[0])
+        run = TvWatchSession.objects.get()
+        self.remove(f"show_run:{run.pk}")
+
+        with self.captureOnCommitCallbacks(execute=True):
+            quick_watch(self.alice, self.episodes[1])
+
+        later = TvWatchSession.objects.exclude(pk=run.pk).get()
+        self.assertTrue(later.ap_object_id)
+        self.assertFalse(TvWatchSession.objects.get(pk=run.pk).ap_object_id)
 
     def test_a_list_is_deleted_and_its_post_withdrawn(self):
         lst = list_create(
@@ -240,6 +273,91 @@ class EntryTests(LocalAccountsTestCase):
 
         self.assertEqual(refused.status_code, 403)
         self.assertTrue(Watched.all_viewings.filter(pk=film.pk).exists())
+
+    def test_an_entry_with_nothing_left_to_remove_is_listed_without_a_remove_link(self):
+        entry = logged(user=self.alice, movie=self.film, watched_date=OLD)
+        self.remove(f"film:{entry.pk}")
+
+        page = self.client.get(self.page())
+
+        self.assertNotContains(page, self.remove_url(f"film:{entry.pk}"))
+        self.assertEqual(self.client.get(self.remove_url(f"film:{entry.pk}")).status_code, 404)
+        self.assertEqual(self.remove(f"film:{entry.pk}").status_code, 404)
+        self.assertEqual(AccountDecision.objects.count(), 1)
+
+    def test_a_review_alone_is_erased_and_its_post_rewritten_everywhere(self):
+        entry = logged(
+            user=self.alice, movie=self.film, watched_date=OLD, rating=2.0, review="Rude words"
+        )
+        activity = entry.activity
+        review_url = self.remove_url(f"film:{entry.pk}") + "&what=review"
+        self.assertContains(self.client.get(self.page()), review_url.replace("&", "&amp;"))
+
+        with patch("fedi.services.entry_notes.enqueue_fanout") as fanout:
+            done = self.remove(f"film:{entry.pk}", what="review", reason="Not here.")
+
+        self.assertRedirects(done, self.page() + "#entries", fetch_redirect_response=False)
+        entry.refresh_from_db()
+        activity.refresh_from_db()
+        self.assertEqual((entry.review, entry.rating), ("", 2.0))
+        self.assertEqual(entry.activity_id, activity.pk)
+        self.assertEqual(activity.type, "Update")
+        self.assertNotIn("Rude words", str(activity.payload))
+        fanout.assert_called_once()
+        decision = AccountDecision.objects.get()
+        self.assertEqual(decision.kind, DecisionKind.REVIEW)
+        line = ModerationAction.objects.get(kind=ModerationAction.Kind.REVIEW_REMOVED)
+        self.assertEqual(line.data["entry"], {"kind": "film", "title": "Dune"})
+
+    def test_a_review_removal_reaches_whoever_reacted_to_the_post(self):
+        entry = logged(
+            user=self.alice, movie=self.film, watched_date=OLD, rating=2.0, review="Rude words"
+        )
+        FediLike.objects.create(
+            parent_note_id=entry.ap_object_id,
+            ap_id="https://peer.example/likes/1",
+            actor_id="https://peer.example/users/bob",
+        )
+
+        with patch("fedi.tasks._queue") as queued:
+            self.remove(f"film:{entry.pk}", what="review")
+
+        told = [call.args[2] for call in queued.call_args_list]
+        self.assertIn("https://peer.example/users/bob", told)
+
+    def test_a_review_that_is_its_whole_post_is_removed_with_the_post(self):
+        watch = quick_watch(self.alice, self.episodes[0])
+        before = said(watch)
+        watch.review = "Rude words"
+        watch.save()
+        watch_written(watch, was=before, sent=True)
+        ref = f"show_viewing:{watch.pk}"
+
+        self.assertEqual(self.client.get(self.remove_url(ref) + "&what=review").status_code, 404)
+        self.assertEqual(self.client.get(self.remove_url(ref)).status_code, 200)
+
+    def test_a_viewing_without_a_review_offers_no_review_removal(self):
+        entry = logged(user=self.alice, movie=self.film, watched_date=OLD, rating=2.0)
+        ref = f"film:{entry.pk}"
+
+        self.assertNotContains(self.client.get(self.page()), "what=review")
+        self.assertEqual(self.client.get(self.remove_url(ref) + "&what=review").status_code, 404)
+        self.assertEqual(self.remove(ref, what="review").status_code, 404)
+
+    def test_an_episode_graded_in_its_evening_has_its_review_removed(self):
+        watch = quick_watch(self.alice, self.episodes[0])
+        before = said(watch)
+        watch.rating, watch.review = 1.0, "Rude words"
+        watch.save()
+        watch_written(watch, was=before, sent=True)
+        watch.refresh_from_db()
+        self.assertIsNotNone(watch.session_id)
+
+        self.remove(f"show_viewing:{watch.pk}", what="review")
+
+        watch.refresh_from_db()
+        self.assertEqual((watch.review, watch.rating), ("", 1.0))
+        self.assertNotIn("Rude words", str(watch.activity.payload))
 
     def test_the_page_lists_the_latest_entries_each_with_its_remove_link(self):
         entry = logged(user=self.alice, movie=self.film, watched_date=OLD)

@@ -163,7 +163,7 @@ See [deployment.md](deployment.md) to run a server of your own.
 - **Staff roles**, each with its own permissions, and a log of every moderation action.
 - **Alerts for the staff** under the notifications' Server tab and on their devices: a new report, a sign-up waiting for approval, an appeal, a held mention, a member who joined without approval. Each goes only to whoever's role may deal with it, has its own switch in Settings › Notifications, and says who on the staff already dealt with it; a week later it goes.
 - **Reports**: members report an account or a post; anyone can send a legal notice from the About pages.
-- **Decisions on members**: warn, limit, freeze, suspend, or remove an entry; the member is told why and may appeal.
+- **Decisions on members**: warn, limit, freeze, suspend, or remove an entry; the member is told why and may appeal. A moderator removes a review alone, erased and its post updated everywhere without it, or a whole post, taken down everywhere with its review erased; the viewing, watchlist line, standing or evening stays in the member's library, and their next gesture posts as usual. A list or an answer is deleted.
 - **Other servers**: limit or suspend a whole server or one account, remove a post (after a page that quotes it, and with a way to put it back), pass reports on to its server.
 - **Spam**: mentions from strangers that look like spam are held for a moderator; hashtags can be hidden.
 - **Figures and health**: activity over 7, 30 or 90 days, and the state of the server's queues and deliveries. Whoever sees the health page is alerted when something on it goes wrong, once, and again only if it comes back.

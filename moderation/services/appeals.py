@@ -158,7 +158,7 @@ def _tell(appeal: Appeal, member) -> None:
             "decision": appeal.decision,
             "accepted": appeal.state == AppealState.ACCEPTED,
             "kept": appeal.restriction_kept,
-            "removal": appeal.decision.kind == DecisionKind.REMOVE,
+            "removal": appeal.decision.kind in (DecisionKind.REMOVE, DecisionKind.REVIEW),
             "link": absolute_url(url),
             "server": settings.ACTIVITYPUB_DOMAIN.removeprefix("https://"),
             "info": instance_info(),

@@ -13,6 +13,7 @@ APPEALABLE = (
     DecisionKind.FREEZE,
     DecisionKind.SUSPEND,
     DecisionKind.REMOVE,
+    DecisionKind.REVIEW,
 )
 APPEAL_VIEWS = ("pending", "answered")
 

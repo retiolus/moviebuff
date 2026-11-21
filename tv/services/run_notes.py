@@ -20,7 +20,7 @@ def taken_down(session) -> bool:
     return session.activity is not None and session.activity.deleted_at is not None
 
 
-def publish_run(session, *, sent: bool | None = None) -> None:
+def publish_run(session, *, sent: bool | None = None, rewrite_only: bool = False) -> None:
     """Raise or rewrite the one note a run of episodes carries, as it stands now.
 
     Every settle rewrites the same note — the same address, the same thread,
@@ -30,7 +30,7 @@ def publish_run(session, *, sent: bool | None = None) -> None:
     is reason enough to speak. ``sent`` is whether the evening is news, when it has
     no note yet; left out, its last tick's day decides.
     """
-    if taken_down(session):
+    if taken_down(session) or (rewrite_only and session.activity is None):
         # Taken down by its author, it says nothing more: a later tick, or one
         # leaving, is no reason to publish it again.
         return

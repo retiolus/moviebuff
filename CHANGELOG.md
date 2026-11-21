@@ -37,6 +37,8 @@
 - A Jellyfin title you sort goes out to your usual audience, no longer unlisted.
 - Taking back an entry that never had a post deletes it.
 - Settings › Federation no longer has switches per kind of entry: each entry's visibility decides.
+- Moderators remove a review alone or a whole post; the entry stays in your library.
+- When two pages of one movie are merged, your posts about it name the page kept.
 
 ### Fixed
 

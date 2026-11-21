@@ -100,6 +100,8 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> erased the account of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "entry.removed" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed an entry of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "review.removed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed a review of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "account.purged" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
     {% elif line.kind == "post.removed" %}

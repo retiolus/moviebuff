@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 18:34+0100\n"
+"POT-Creation-Date: 2026-11-21 19:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2598,7 +2598,6 @@ msgstr ""
 #: lists/templates/lists/components/member_actions.html
 #: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_decide.html
 #: notifications/templates/notifications/settings_panel.html
 msgid "Remove"
@@ -3530,6 +3529,10 @@ msgstr ""
 
 #: moderation/models.py
 msgid "Entry removed"
+msgstr ""
+
+#: moderation/models.py
+msgid "Review removed"
 msgstr ""
 
 #: moderation/models.py
@@ -4634,6 +4637,12 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
+msgid ""
+"<strong>%(by)s</strong> removed a review of <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
 msgid "<strong>%(by)s</strong> removed a post of <strong>%(target)s</strong>."
 msgstr ""
 
@@ -5553,6 +5562,14 @@ msgstr ""
 msgid "taken back by the member, its post still stands"
 msgstr ""
 
+#: moderation/templates/moderation/local_account.html
+msgid "Remove the review"
+msgstr ""
+
+#: moderation/templates/moderation/local_account.html
+msgid "Remove the post"
+msgstr ""
+
 #: moderation/templates/moderation/local_accounts.html
 msgid "Accounts of this server"
 msgstr ""
@@ -5607,6 +5624,11 @@ msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
 #, python-format
+msgid "Remove a review of @%(name)s"
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
 msgid "Remove an entry of @%(name)s"
 msgstr ""
 
@@ -5639,8 +5661,20 @@ msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
 msgid ""
+"The review is erased here, and its post is updated on other servers without "
+"it. The rest of the entry stays."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
 "The entry is taken down as if they had deleted it for good: the post that "
 "told of it is withdrawn here and on other servers."
+msgstr ""
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
+"Its post is withdrawn here and on other servers, and its review erased. The "
+"entry stays in their library."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
@@ -10256,7 +10290,11 @@ msgid "The moderators lifted the restriction on your account."
 msgstr ""
 
 #: notifications/told.py
-msgid "The moderators removed one of your entries."
+msgid "The moderators removed one of your posts."
+msgstr ""
+
+#: notifications/told.py
+msgid "The moderators removed one of your reviews."
 msgstr ""
 
 #: notifications/told.py

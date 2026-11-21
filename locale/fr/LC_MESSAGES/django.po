@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 18:34+0100\n"
+"POT-Creation-Date: 2026-11-21 19:01+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2798,7 +2798,6 @@ msgstr "Changer"
 #: lists/templates/lists/components/member_actions.html
 #: moderation/templates/moderation/account_post_remove.html
 #: moderation/templates/moderation/components/account_post.html
-#: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_decide.html
 #: notifications/templates/notifications/settings_panel.html
 msgid "Remove"
@@ -3781,6 +3780,10 @@ msgstr "Compte effacé"
 #: moderation/models.py
 msgid "Entry removed"
 msgstr "Entrée retirée"
+
+#: moderation/models.py
+msgid "Review removed"
+msgstr "Critique retirée"
 
 #: moderation/models.py
 msgid "Appeal accepted"
@@ -4962,6 +4965,13 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
+msgid ""
+"<strong>%(by)s</strong> removed a review of <strong>%(target)s</strong>."
+msgstr ""
+"<strong>%(by)s</strong> a retiré une critique de <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
 msgid "<strong>%(by)s</strong> removed a post of <strong>%(target)s</strong>."
 msgstr ""
 "<strong>%(by)s</strong> a retiré une publication de <strong>%(target)s</"
@@ -5949,6 +5959,14 @@ msgstr "Dernières entrées"
 msgid "taken back by the member, its post still stands"
 msgstr "reprise par le membre, son message reste en ligne"
 
+#: moderation/templates/moderation/local_account.html
+msgid "Remove the review"
+msgstr "Retirer la critique"
+
+#: moderation/templates/moderation/local_account.html
+msgid "Remove the post"
+msgstr "Retirer la publication"
+
 #: moderation/templates/moderation/local_accounts.html
 msgid "Accounts of this server"
 msgstr "Comptes de ce serveur"
@@ -6003,6 +6021,11 @@ msgstr "Lever la restriction de @%(name)s"
 
 #: moderation/templates/moderation/local_decide.html
 #, python-format
+msgid "Remove a review of @%(name)s"
+msgstr "Retirer une critique de @%(name)s"
+
+#: moderation/templates/moderation/local_decide.html
+#, python-format
 msgid "Remove an entry of @%(name)s"
 msgstr "Retirer une entrée de @%(name)s"
 
@@ -6043,11 +6066,27 @@ msgstr "Le compte n'est plus restreint."
 
 #: moderation/templates/moderation/local_decide.html
 msgid ""
+"The review is erased here, and its post is updated on other servers without "
+"it. The rest of the entry stays."
+msgstr ""
+"La critique est effacée ici, et sa publication est mise à jour sur les "
+"autres serveurs sans elle. Le reste de l’entrée demeure."
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
 "The entry is taken down as if they had deleted it for good: the post that "
 "told of it is withdrawn here and on other servers."
 msgstr ""
 "L'entrée est retirée comme si le membre l'avait supprimée définitivement : "
 "le message qui l'annonçait est retiré ici et sur d'autres serveurs."
+
+#: moderation/templates/moderation/local_decide.html
+msgid ""
+"Its post is withdrawn here and on other servers, and its review erased. The "
+"entry stays in their library."
+msgstr ""
+"Sa publication est retirée ici et sur les autres serveurs, et sa critique "
+"effacée. L’entrée reste dans sa bibliothèque."
 
 #: moderation/templates/moderation/local_decide.html
 msgid ""
@@ -10948,8 +10987,12 @@ msgid "The moderators lifted the restriction on your account."
 msgstr "Les modérateurs ont levé la restriction sur votre compte."
 
 #: notifications/told.py
-msgid "The moderators removed one of your entries."
-msgstr "Les modérateurs ont retiré l'une de vos entrées."
+msgid "The moderators removed one of your posts."
+msgstr "Les modérateurs ont retiré l’une de vos publications."
+
+#: notifications/told.py
+msgid "The moderators removed one of your reviews."
+msgstr "Les modérateurs ont retiré l’une de vos critiques."
 
 #: notifications/told.py
 msgid "The moderators made a decision about your account."

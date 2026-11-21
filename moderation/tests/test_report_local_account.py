@@ -8,7 +8,7 @@ from django.utils import timezone
 from fedi.models import FediReport, ReportCategory
 from fedi.services.reports import file_report
 from moderation.models import AccountDecision, Capability, DecisionKind, ModerationAction
-from movies.models import Movie, Watched
+from movies.models import Movie
 from movies.tests.factories import logged
 from notifications.tests.harness import a_member as a_federated_member
 
@@ -115,7 +115,7 @@ class ReportAboutAMemberTests(LocalAccountsTestCase):
         self.assertContains(page, "You can close the report as")
         self.assertContains(page, "warned")
 
-    def test_removing_the_reported_posts_removes_the_entries_behind_them_and_skips_the_rest(self):
+    def test_removing_the_reported_posts_takes_them_down_once_and_skips_the_rest(self):
         report = self.file_about(
             self.alice, [self.entry.ap_object_id, "https://example.com/notes/nothing-here"]
         )
@@ -125,7 +125,9 @@ class ReportAboutAMemberTests(LocalAccountsTestCase):
         self.assertRedirects(
             done, self.page_url(report) + "?acted=1", fetch_redirect_response=False
         )
-        self.assertFalse(Watched.all_viewings.filter(pk=self.entry.pk).exists())
+        self.entry.refresh_from_db()
+        self.assertEqual(self.entry.ap_object_id, "")
+        self.act("remove_posts", report, reason="Rude.")
         decision = AccountDecision.objects.get(kind=DecisionKind.REMOVE)
         self.assertEqual((decision.report, decision.entry["title"]), (report, "Dune"))
         line = self.log(Kind.ENTRY_REMOVED).get()

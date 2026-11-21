@@ -148,7 +148,7 @@ def _open_run(user, series):
     return runs.select_for_update().order_by("-last_tick_at").first()
 
 
-def settle_watch_session(session, when, *, sent=None):
+def settle_watch_session(session, when, *, sent=None, rewrite_only=False):
     """Point a run at the nearest thing holding all of it, and let it speak.
 
     One episode is itself and several within a season are the season, which is
@@ -173,7 +173,7 @@ def settle_watch_session(session, when, *, sent=None):
     # An earlier day joining today's evening does not take the evening back to it.
     session.last_tick_at = max(session.last_tick_at, when) if session.last_tick_at else when
     session.save()
-    publish_run(session, sent=sent)
+    publish_run(session, sent=sent, rewrite_only=rewrite_only)
     return session
 
 
@@ -196,7 +196,7 @@ def resettle_after_a_tick_went(session_id, episode_id=None, arrived=None, forget
         if session is None:
             return
         if session.ticks.exists():
-            settle_watch_session(session, session.last_tick_at)
+            settle_watch_session(session, session.last_tick_at, rewrite_only=True)
             return
         # Nothing left in it, so it no longer holds the next tick open. Its post goes
         # by the shelf rule: inside the correction window the whole evening was a
@@ -223,7 +223,7 @@ def redate_alone(session, when) -> None:
     if session.closed_at is None:
         session.closed_at = timezone.now()
     session.save(update_fields=["last_tick_at", "closed_at"])
-    publish_run(session)
+    publish_run(session, rewrite_only=True)
 
 
 def leave_watch_session(watch):
@@ -246,7 +246,7 @@ def leave_watch_session(watch):
     watch.session = None
     watch.save(update_fields=["session"])
     if session.ticks.exists():
-        settle_watch_session(session, session.last_tick_at)
+        settle_watch_session(session, session.last_tick_at, rewrite_only=True)
         return
     standing = session.activity is not None and not taken_down(session)
     if moved and standing:

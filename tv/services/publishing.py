@@ -192,6 +192,8 @@ def watches_rewritten(rewritten, *, quiet=False) -> None:
     episode, the episodes a corrected season carries — whose notes say the day too.
     """
     for watch, was in rewritten:
+        if watch.activity_id is None:
+            continue
         watch_written(
             watch, was=was, sent=is_news(watch.watched_date, watch.watched_precision), quiet=quiet
         )

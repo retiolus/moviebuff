@@ -27,6 +27,8 @@ from fedi.audience import addressed_as, widest
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.notes import (
+    forget_note,
+    note_at,
     note_collections,
     note_visibility,
     start_over_if_moved,
@@ -215,6 +217,18 @@ def write_fresh_note(
 def take_down(user: AbstractBaseUser, row: models.Model) -> None:
     """Withdraw the note ``row`` published, from everybody who could read it."""
     withdraw_note(user, getattr(row, "activity", None), row.ap_object_id)
+
+
+def take_down_for_good(user: AbstractBaseUser, row: models.Model) -> None:
+    """Withdraw ``row``'s note and let the row forget it, so its next one is new."""
+    act = getattr(row, "activity", None) or note_at(user, row.ap_object_id)
+    if act is not None and act.deleted_at is None:
+        withdraw_note(user, act, row.ap_object_id)
+    if hasattr(row, "activity"):
+        forget_note(row)
+    else:
+        row.ap_object_id = ""
+        type(row)._base_manager.filter(pk=row.pk).update(ap_object_id="")
 
 
 def widest_standing(notes) -> FediActivity | None:

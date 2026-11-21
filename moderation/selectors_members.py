@@ -14,6 +14,7 @@ from fedi.utils import absolute_url, actor_spellings
 from lists.models import List
 from movies.models import Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
+from tv.selectors import published_as
 from users.models import Restriction, UserProfile
 from users.selectors_restrictions import restriction_in_force
 
@@ -207,6 +208,19 @@ def _described(kind: str, entry) -> dict:
     return {"kind": kind, "title": title, "url": url}
 
 
+# The kinds of entry that carry a review of their own.
+REVIEWED = ("film", "show_viewing")
+
+
+def removable(kind: str, entry, *, review_only: bool = False) -> bool:
+    """Whether a moderator has something to remove from ``entry``: its review, or its post."""
+    review = getattr(entry, "review", "")
+    if review_only:
+        whole_post = kind == "show_viewing" and entry.rating is None and published_as(entry)
+        return kind in REVIEWED and bool(review) and not whole_post
+    return kind in ("list", "answer") or bool(entry.ap_object_id or review)
+
+
 def entry_label(kind: str) -> str:
     """Name a kind of entry, lazily: it reads in the language it is finally drawn in."""
     return ENTRY_LABELS.get(kind, kind)
@@ -236,7 +250,9 @@ def _entries_of(user):
         (
             "show_viewing",
             _live_or_kept(
-                TvWatch.all_viewings.filter(user=user, session__isnull=True, swept_by__isnull=True)
+                TvWatch.all_viewings.filter(user=user, swept_by__isnull=True).filter(
+                    Q(session__isnull=True) | ~Q(ap_object_id="") | ~Q(review="")
+                )
             ).select_related("show", "season__show", "episode__season__show"),
         ),
         (
@@ -290,6 +306,8 @@ def latest_entries(user) -> list[dict]:
                     "label": str(entry_label(kind)),
                     "when": _when(kind, entry),
                     "taken_back": getattr(entry, "removed_at", None) is not None,
+                    "removable": removable(kind, entry),
+                    "reviewed": removable(kind, entry, review_only=True),
                 }
             )
     found.sort(key=lambda item: item["when"], reverse=True)
@@ -309,7 +327,7 @@ def entry_found(user, ref: str):
 
 
 def entry_description(kind: str, entry) -> dict:
-    return _described(kind, entry)
+    return {**_described(kind, entry), "ref": f"{kind}:{entry.pk}"}
 
 
 def _spellings(note_ids) -> set[str]:

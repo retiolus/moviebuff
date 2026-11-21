@@ -15,22 +15,19 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.services.notes import withdraw_note
+from fedi.services.entry_notes import may_deliver, take_down_for_good
+from fedi.services.notes import tell_who_reacted
 from fedi.services.replies import withdraw_reply
 from fedi.utils import absolute_url
 from lists.services import list_delete
 from moviebuff.mail import send_later
-from moviebuff.shelf_rows import retract
-from movies.publishing import viewing_taken_back, watchlist_line_taken_back
+from movies.models import Watched, Watchlist
+from movies.publishing import publish_viewing
 from notifications.models import Notification
 from notifications.services import tell_member
-from tv.models import TvWatch, TvWatchSession
-from tv.services.notes import standing_taken_back
-from tv.services.notes import watchlist_line_taken_back as series_line_taken_back
-from tv.services.progress import clear_progress, recompute_progress
-from tv.services.publishing import watch_taken_back
-from tv.services.run_notes import taken_down
-from tv.services.watchlist import clear_watchlist
+from tv.models import TvProgress, TvWatch, TvWatchlist, TvWatchSession
+from tv.services.notes import said
+from tv.services.publishing import watch_written
 from users.models import (
     HIDDEN_RESTRICTIONS,
     SUSPENSION_GRACE,
@@ -53,10 +50,12 @@ from ..models import (
     ServerRule,
 )
 from ..selectors_members import (
+    REVIEWED,
     actor_id_of,
     entries_named,
     entry_description,
     entry_label,
+    removable,
     restriction_of,
 )
 from .accounts import two_factor_off
@@ -75,6 +74,7 @@ LOG_KIND_OF = {
     DecisionKind.SUSPEND: ModerationAction.Kind.ACCOUNT_SUSPENDED,
     DecisionKind.LIFT: ModerationAction.Kind.ACCOUNT_UNBLOCKED,
     DecisionKind.REMOVE: ModerationAction.Kind.ENTRY_REMOVED,
+    DecisionKind.REVIEW: ModerationAction.Kind.REVIEW_REMOVED,
 }
 
 
@@ -297,57 +297,67 @@ def member_note_add(*, by, user, text: str) -> AccountNote:
 # --- Taking an entry down ---------------------------------------------------------------
 
 
-def _withdraw_run(user, run: TvWatchSession) -> None:
-    """Take every episode of a run back, and the one post that told of them."""
-    ticks = list(TvWatch.all_viewings.filter(session=run))
-    subjects = [tick.subject for tick in ticks]
-    for tick in ticks:
-        watch_taken_back(tick, destroyed=retract(tick, forget=True))
-    for subject in subjects:
-        recompute_progress(user, subject)
-    if not taken_down(run):
-        withdraw_note(user, run.activity, run.ap_object_id)
-    TvWatchSession.objects.filter(pk=run.pk).delete()
+# What a removal keeps in the member's library, by the kind of entry it names.
+KEPT_ENTRIES = {
+    "film": Watched,
+    "film_watchlist": Watchlist,
+    "show_viewing": TvWatch,
+    "show_watchlist": TvWatchlist,
+    "show_standing": TvProgress,
+    "show_run": TvWatchSession,
+}
+
+
+class NothingToRemove(Exception):
+    """The entry has no post or review left to remove, or no review when only that was asked."""
+
+
+def _review_withdrawn(user, kind: str, entry) -> None:
+    """Erase a viewing's review and say so in its post, wherever that went."""
+    before = said(entry) if kind == "show_viewing" else None
+    entry.review, entry.spoiler = "", False
+    type(entry)._base_manager.filter(pk=entry.pk).update(review="", spoiler=False)
+    if entry.activity is None or entry.activity.deleted_at is not None:
+        return
+    if kind == "film":
+        publish_viewing(entry, sent=False)
+    else:
+        watch_written(entry, was=before, sent=False)
+    if may_deliver(user):
+        tell_who_reacted(entry.activity, entry.ap_object_id)
 
 
 def _withdraw(user, kind: str, entry) -> None:
-    """Take ``entry`` down as its member deleting it for good would, so its post is withdrawn."""
-    if kind == "film":
-        viewing_taken_back(entry, destroyed=retract(entry, forget=True))
-    elif kind == "film_watchlist":
-        watchlist_line_taken_back(entry, destroyed=retract(entry, forget=True))
-    elif kind == "show_viewing":
-        subject = entry.subject
-        watch_taken_back(entry, destroyed=retract(entry, forget=True))
-        recompute_progress(user, subject)
-    elif kind in ("show_watchlist", "show_standing"):
-        if entry.removed_at is not None:
-            destroyed = retract(entry, forget=True)
-            if kind == "show_watchlist":
-                series_line_taken_back(entry, destroyed=destroyed)
-            else:
-                standing_taken_back(entry, destroyed=destroyed)
-        elif kind == "show_watchlist":
-            clear_watchlist(user, entry.subject, forget=True)
-        else:
-            clear_progress(user, entry.subject, forget=True)
-    elif kind == "show_run":
-        _withdraw_run(user, entry)
-    elif kind == "list":
+    """Take ``entry``'s post down for good and erase its review; a list or an answer goes whole."""
+    if kind == "list":
         list_delete(lst=entry)
     elif kind == "answer":
         withdraw_reply(user.fediactor, entry)
+    elif kind in KEPT_ENTRIES:
+        take_down_for_good(user, entry)
+        rows = KEPT_ENTRIES[kind]._base_manager.filter(pk=entry.pk)
+        if kind in REVIEWED:
+            rows.update(review="", spoiler=False)
+        elif kind == "show_run":
+            rows.filter(closed_at__isnull=True).update(closed_at=timezone.now())
     else:
         raise ValueError(kind)
 
 
-def _removed(*, by, user, kind, entry, reason, rules, report) -> AccountDecision:
+def _removed(*, by, user, kind, entry, reason, rules, report, review_only=False) -> AccountDecision:
+    if kind in KEPT_ENTRIES:
+        entry = KEPT_ENTRIES[kind]._base_manager.select_for_update().get(pk=entry.pk)
+    if not removable(kind, entry, review_only=review_only):
+        raise NothingToRemove(kind)
     described = entry_description(kind, entry)
-    _withdraw(user, kind, entry)
+    if review_only:
+        _review_withdrawn(user, kind, entry)
+    else:
+        _withdraw(user, kind, entry)
     return decide(
         by=by,
         user=user,
-        kind=DecisionKind.REMOVE,
+        kind=DecisionKind.REVIEW if review_only else DecisionKind.REMOVE,
         reason=reason,
         rules=rules,
         entry=described,
@@ -365,11 +375,19 @@ def entry_remove(
     reason: str = "",
     rules: Iterable[ServerRule] = (),
     report=None,
+    review_only: bool = False,
 ) -> AccountDecision:
-    """Remove one entry of the member, and tell them which."""
+    """Remove the post of one entry of the member, or only its review, and tell them which."""
     _may_act(by, user)
     return _removed(
-        by=by, user=user, kind=kind, entry=entry, reason=reason, rules=rules, report=report
+        by=by,
+        user=user,
+        kind=kind,
+        entry=entry,
+        reason=reason,
+        rules=rules,
+        report=report,
+        review_only=review_only,
     )
 
 
@@ -385,8 +403,11 @@ def report_entries_remove(
     rules = list(rules)
     gone = 0
     for kind, entry in entries_named(user, report.posts):
-        _removed(
-            by=by, user=user, kind=kind, entry=entry, reason=reason, rules=rules, report=report
-        )
+        try:
+            _removed(
+                by=by, user=user, kind=kind, entry=entry, reason=reason, rules=rules, report=report
+            )
+        except NothingToRemove:
+            continue
         gone += 1
     return gone

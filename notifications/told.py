@@ -17,7 +17,8 @@ DECISIONS = {
     "freeze": _("The moderators froze your account."),
     "suspend": _("The moderators suspended your account."),
     "lift": _("The moderators lifted the restriction on your account."),
-    "remove": _("The moderators removed one of your entries."),
+    "remove": _("The moderators removed one of your posts."),
+    "review": _("The moderators removed one of your reviews."),
 }
 # A decision kind this table does not know yet still has to say something.
 DECISION_OTHER = _("The moderators made a decision about your account.")

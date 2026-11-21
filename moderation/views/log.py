@@ -34,6 +34,8 @@ ABOUT_A_MEMBER = {
     ModerationAction.Kind.INVITE_REVOKED,
 }
 
+REMOVALS = (ModerationAction.Kind.ENTRY_REMOVED, ModerationAction.Kind.REVIEW_REMOVED)
+
 
 def _permission_labels(values) -> str:
     labels = dict(Capability.choices)
@@ -106,7 +108,7 @@ def _changes(line: ModerationAction) -> list[str]:
             said.append(_("Against: %(kind)s") % {"kind": kinds[data["kind"]]})
     elif line.kind == ModerationAction.Kind.POST_REMOVED and data.get("note"):
         said.append(_("Note: %(text)s") % {"text": data["note"]})
-    elif line.kind == ModerationAction.Kind.ENTRY_REMOVED and data.get("entry"):
+    elif line.kind in REMOVALS and data.get("entry"):
         said.append(_("Removed: %(what)s") % {"what": data["entry"].get("title", "")})
     elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":
         said.append(_("Its maker may no longer invite"))

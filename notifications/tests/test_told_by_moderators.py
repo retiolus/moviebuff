@@ -35,7 +35,7 @@ SENTENCES = [
         "lift",
         "The moderators lifted the restriction on your account.",
     ),
-    (Notification.DECISION, "remove", "The moderators removed one of your entries."),
+    (Notification.DECISION, "remove", "The moderators removed one of your posts."),
     (
         Notification.OUTCOME,
         "action_taken",

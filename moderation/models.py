@@ -265,6 +265,7 @@ class ActionKind(models.TextChoices):
     ACCOUNT_FROZEN = "account.frozen", _("Account frozen")
     ACCOUNT_ERASED = "account.erased", _("Account erased")
     ENTRY_REMOVED = "entry.removed", _("Entry removed")
+    REVIEW_REMOVED = "review.removed", _("Review removed")
     APPEAL_ACCEPTED = "appeal.accepted", _("Appeal accepted")
     APPEAL_REJECTED = "appeal.rejected", _("Appeal turned down")
     HASHTAG_HIDDEN = "hashtag.hidden", _("Hashtag hidden")
@@ -437,7 +438,8 @@ class DecisionKind(models.TextChoices):
     FREEZE = "freeze", _("Frozen")
     SUSPEND = "suspend", _("Suspended")
     LIFT = "lift", _("Restriction lifted")
-    REMOVE = "remove", _("Entry removed")
+    REMOVE = "remove", _("Post removed")
+    REVIEW = "review", _("Review removed")
 
 
 # How long a moderator's reason to a member may run.

@@ -332,6 +332,9 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   collections, shelves, notes and lists answer `404`. Followers receive an `Update` of the actor on
   suspension and on lift. While suspended, only withdrawals and `Reject`s go out.
 - **Limited member:** posts they make public go out unlisted.
+- **A member's entry removed by a moderator:** a whole post gets a `Delete` like any withdrawal and
+  the entry stays here, its next note at a new address; a review removed alone is an `Update` of
+  the note without it.
 - **Erasure:** a single `Delete` of the actor goes to every follower inbox, every inbox the member
   wrote to directly, and every account that reacted to their posts. It is signed before the key is
   destroyed, so it is abandoned if not delivered within an hour.
