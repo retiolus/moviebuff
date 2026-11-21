@@ -17,6 +17,7 @@
 - A title's page puts its grades and details under the poster, and on a phone reads top to bottom.
 - A title has one rating and one review, kept on your first viewing of it.
 - A movie not out yet can no longer be marked watched or rated.
+- A series you dropped stays dropped until you log an episode watched after dropping it.
 
 ### Upgrading
 

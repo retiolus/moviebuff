@@ -59,7 +59,7 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
     # Settled before the viewing is written, as :func:`set_watched` does: its
     # note reads the standing to say whether the season was finished.
-    take_back_giving_up(user, subject)
+    take_back_giving_up(user, subject, dated=watched_date)
     recompute_progress(user, subject)
     entry = TvWatch(
         user=user,
@@ -99,7 +99,7 @@ def tick_in_a_run(
         source_ref=source_ref,
         visibility=session.visibility,
     )
-    take_back_giving_up(user, episode)
+    take_back_giving_up(user, episode, dated=when)
     recompute_progress(user, episode)
     carry_completion_up(user, episode)
     return entry
@@ -204,11 +204,12 @@ def set_watched(
     # count has already been taken. An episode carries no standing in the
     # interface — its viewing is the whole entry — and a member who has already put this
     # somewhere themselves is left there when this is only filling in.
+    if not fill_only:
+        take_back_giving_up(user, subject, dated=watched_date)
     if not isinstance(subject, TvEpisode):
         if fill_only:
             recount_around_what_was_typed(user, subject)
         else:
-            take_back_giving_up(user, subject)
             recompute_progress(user, subject)
         nothing_to_pick = not episodes_watched and not episodes_unwatched
         if nothing_to_pick and not already_tracked(user, subject):

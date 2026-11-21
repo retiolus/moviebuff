@@ -19,10 +19,12 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from tv.services.entries import catch_up
 from tv.services.progress import recompute_progress, set_progress
 from tv.services.removals import unmark_watched
 from tv.services.viewings import quick_watch, set_watched
@@ -331,3 +333,92 @@ class ASeasonIsAnsweredByItsOwnEpisodesTests(TestCase):
         )
         quick_watch(self.user, aired)
         self.assertEqual(self.state(later), TvProgress.WATCHING)
+
+
+class GivingUpTakenBackOnlyByALaterEpisodeTests(TestCase):
+    """A hand-set "dropped" goes only when an episode dated after it is logged, by any path."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("dora", password="pwd")
+        cls.show = TvShow.objects.create(tmdb_id=3, title="Lost")
+        aired = timezone.localdate() - timedelta(days=60)
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        cls.episodes = [
+            TvEpisode.objects.create(season=cls.season, episode_number=n, air_date=aired)
+            for n in (1, 2, 3)
+        ]
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        set_progress(self.user, self.season, TvProgress.DROPPED)
+        TvProgress.objects.filter(user=self.user, season=self.season).update(
+            updated_at=timezone.now() - timedelta(days=10)
+        )
+
+    def day(self, days_ago):
+        return (timezone.localdate() - timedelta(days=days_ago)).isoformat()
+
+    def moment(self, days_ago):
+        return timezone.now() - timedelta(days=days_ago)
+
+    def still_dropped(self):
+        return (
+            TvProgress.objects.live()
+            .filter(user=self.user, season=self.season, state=TvProgress.DROPPED)
+            .exists()
+        )
+
+    def test_the_log_form_dated_after_the_drop_takes_it_back(self):
+        self.client.post(
+            reverse("tv_log", args=["episode", self.episodes[0].pk]),
+            {"watched_date": self.day(0), "date_order": "ymd", "rating": "", "review": ""},
+        )
+        self.assertFalse(self.still_dropped())
+
+    def test_the_log_form_dated_before_the_drop_leaves_it(self):
+        self.client.post(
+            reverse("tv_log", args=["episode", self.episodes[0].pk]),
+            {"watched_date": self.day(20), "date_order": "ymd", "rating": "", "review": ""},
+        )
+        self.assertTrue(self.still_dropped())
+
+    def test_a_catch_up_dated_before_the_drop_leaves_it(self):
+        catch_up(self.user, [self.episodes[0]], watched_date=self.moment(20))
+
+        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).exists())
+        self.assertTrue(self.still_dropped())
+
+    def test_a_catch_up_dated_after_the_drop_takes_it_back(self):
+        catch_up(self.user, [self.episodes[0]], watched_date=self.moment(2))
+
+        self.assertFalse(self.still_dropped())
+
+    def test_the_season_picker_dated_before_the_drop_leaves_it(self):
+        self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.pk]),
+            {
+                "watched_date": self.day(20),
+                "date_order": "ymd",
+                "rating": "",
+                "review": "",
+                "visibility": "public",
+                "episode": [self.episodes[0].pk],
+            },
+        )
+        self.assertTrue(TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).exists())
+        self.assertTrue(self.still_dropped())
+
+    def test_the_episode_picker_dated_after_the_drop_takes_it_back(self):
+        self.client.post(
+            reverse("tv_mark_watched", args=["episode", self.episodes[0].pk]),
+            {"watched_date": self.day(0), "date_order": "ymd", "rating": "", "review": ""},
+        )
+        self.assertFalse(self.still_dropped())
+
+    def test_an_undated_viewing_never_takes_it_back(self):
+        self.client.post(
+            reverse("tv_log", args=["episode", self.episodes[0].pk]),
+            {"watched_date": "", "date_order": "ymd", "rating": "", "review": ""},
+        )
+        self.assertTrue(self.still_dropped())

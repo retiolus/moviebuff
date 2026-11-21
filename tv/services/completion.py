@@ -10,7 +10,7 @@ from moviebuff.visibility import sayable_in
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from ..selectors import logged_watch, progress_includes_specials, progress_state
-from .progress import seasons_counted
+from .progress import is_finished, seasons_counted
 
 
 def finish_already_said(user, subject, visibility) -> bool:
@@ -105,36 +105,6 @@ def _redate_if_finished(user, subject) -> None:
     entry.save()
 
 
-def _is_finished(user, subject) -> bool:
-    """Whether the member has logged every episode a subject holds."""
-    if isinstance(subject, TvSeason):
-        seasons = [subject]
-    else:
-        seasons = subject.seasons.all()
-        if not progress_includes_specials(user):
-            # The member's own answer about the specials, the same one the count
-            # reads. The two used to disagree: this always dropped them, so a
-            # member who counts them had a series redated as finished while the
-            # standing beside it still said "watching".
-            seasons = seasons.exclude(season_number=0)
-        seasons = list(seasons)
-    if not seasons:
-        return False
-    for season in seasons:
-        total = max(season.episode_count, season.episodes.count())
-        if not total:
-            return False
-        seen = (
-            TvWatch.objects.filter(user=user, episode__season=season)
-            .values("episode")
-            .distinct()
-            .count()
-        )
-        if seen < total:
-            return False
-    return True
-
-
 def finished_on(user, subject):
     """When the member saw the last of a season or a series, once they have seen every episode.
 
@@ -144,9 +114,9 @@ def finished_on(user, subject):
     dated episode viewing and how precise its date is, ``(None, UNKNOWN)`` when
     none of them is dated, ``None`` while some episode is still to be seen. A
     series is read without its specials when the member does not count them,
-    as :func:`_is_finished` reads it.
+    as :func:`~tv.services.progress.is_finished` reads it.
     """
-    if isinstance(subject, TvEpisode) or not _is_finished(user, subject):
+    if isinstance(subject, TvEpisode) or not is_finished(user, subject):
         return None
     if isinstance(subject, TvSeason):
         viewings = TvWatch.objects.filter(user=user, episode__season=subject)

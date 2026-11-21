@@ -106,20 +106,26 @@ def recount_around_what_was_typed(user, subject) -> None:
             _store_derived_progress(user, container)
 
 
-def take_back_giving_up(user, subject) -> None:
-    """Clear a hand-set "dropped" above a subject somebody has just watched.
+def take_back_giving_up(user, subject, *, dated) -> None:
+    """Clear a hand-set "dropped" above a subject somebody watched after giving up on it.
 
-    Watching an episode of a series marked dropped says plainly enough that it
-    was not dropped after all. Said on the *adding* side on purpose: a recount
-    runs when a viewing is removed too, and doing it there put a series back on
-    "watching" the moment somebody tidied up a single tick under one they had
-    deliberately given up on.
+    Watching an episode of a series after marking it dropped says plainly enough
+    that it was not dropped after all. Only after: catching up on what one saw
+    before giving up is filling in the past, and leaves the decision standing; a
+    viewing with no date says nothing about when, and leaves it too. The same on
+    every path a viewing arrives by. Said on the *adding* side on purpose: a
+    recount runs when a viewing is removed too, and doing it there put a series
+    back on "watching" the moment somebody tidied up a single tick under one they
+    had deliberately given up on.
     """
+    if dated is None:
+        return
     for container in _containers_of(subject):
         TvProgress.objects.live().filter(
             user=user,
             derived=False,
             state=TvProgress.DROPPED,
+            updated_at__lt=dated,
             **{container_field(container): container},
         ).delete()
 
@@ -175,6 +181,15 @@ def _may_replace(said, counted) -> bool:
     return not (
         said == TvProgress.WATCHED and counted == TvProgress.WATCHING or said == TvProgress.DROPPED
     )
+
+
+def is_finished(user, container) -> bool:
+    """Whether every episode ``container`` announces has been seen, with none still to come.
+
+    The one reckoning of "finished": the standing reads it, and so does the day a
+    season or a series is dated as finished on.
+    """
+    return _counted_state(user, container) == TvProgress.WATCHED
 
 
 def _counted_state(user, container):

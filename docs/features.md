@@ -25,6 +25,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - A "Watching" set less than an hour before you log what you saw of that season or series is taken down, and the viewing's post stands in its place — unless that post reaches fewer readers or is not sent to your followers.
 - A season you finish is dated to the day you watched its last episode, and so is a grade given to it afterwards; the post then says you rated it.
 - A grade or a review given to a season or series you had already finished posts as a rating or a review, with its own badge, in feeds and in the title's history.
+- A season or a series you set to Dropped stays dropped until you log an episode watched after dropping it; catching up on what you saw before leaves it as it is.
 - **No spoilers**: comments on episodes past the one you reached stay folded until you open them; a switch in Settings turns this off.
 
 ## Search

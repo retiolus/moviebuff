@@ -15,7 +15,7 @@ from moviebuff.viewings import BARE, SOURCE_MANUAL, NotOutYet, beside_the_grade_
 
 from ..models import TvEpisode, TvWatch, subject_field
 from .completion import carry_completion_up
-from .progress import recompute_progress, set_progress
+from .progress import recompute_progress, set_progress, take_back_giving_up
 from .removals import remove_viewing
 from .runs import leave_watch_session, settle_watch_session
 from .sweeps import carry_the_sweep, restamp_the_sweep
@@ -106,6 +106,8 @@ def log_viewing(user, entry, *, was, announce=False):
             entry.watched_date, entry.watched_precision, published=entry.activity, announce=announce
         ),
     ):
+        # Settled before the viewing is written: the note it raises reads the standing.
+        take_back_giving_up(user, subject, dated=entry.watched_date)
         entry.save()
         carry_the_sweep(user, entry, was)
         if holder is not None:

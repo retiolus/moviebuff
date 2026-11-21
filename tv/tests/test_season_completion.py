@@ -15,7 +15,7 @@ from moviebuff.visibility import Visibility
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
-from tv.services.completion import carry_completion_up
+from tv.services.completion import carry_completion_up, finished_on
 from tv.services.progress import recompute_progress
 from tv.services.viewings import quick_watch, set_watched, tick_episodes
 
@@ -218,6 +218,25 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         self.watch(self.episodes[2], self.finished)
 
         self.assertEqual(logged_watch(self.show, self.user).watched_date, self.finished)
+
+    def test_a_show_with_an_episode_announced_is_not_finished_and_keeps_its_date(self):
+        # One reckoning of "finished" for the standing and for the date: a series
+        # that still has an episode dated ahead is under way on both counts.
+        TvShow.objects.filter(pk=self.show.pk).update(
+            next_air_date=timezone.localdate() + timedelta(days=7)
+        )
+        self.show.refresh_from_db()
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=self.episodes[:2],
+            watched_date=self.started,
+        )
+
+        self.watch(self.episodes[2], self.finished)
+
+        self.assertEqual(logged_watch(self.show, self.user).watched_date, self.started)
+        self.assertIsNone(finished_on(self.user, self.show))
 
     def test_an_import_leaves_the_date_it_was_given(self):
         self.mark_season(self.episodes[:2], self.started)
