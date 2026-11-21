@@ -10,13 +10,12 @@ from __future__ import annotations
 
 from django.db import transaction
 
-from fedi.services.entry_notes import may_deliver, take_down
+from fedi.services.entry_notes import announce_off_shelf, may_deliver, take_down
 from fedi.services.notes import forget_note, withdraw_note
-from fedi.services.standings import publish_removal
 from fedi.services.tv import RATING_POST, REVIEW_POST, episodes_in
 from moviebuff.viewing_dates import is_news
 
-from ..models import TvWatch
+from ..models import TvWatch, subject_field
 from ..selectors import published_as
 from .notes import item_url, publish_tv_note, said
 from .progress import recompute_progress, recount_around_what_was_typed
@@ -40,6 +39,7 @@ def watch_written(
     picked=None,
     finished_before=None,
     filling_in=False,
+    review_news=False,
 ) -> None:
     """Publish what a viewing now says, after a write; ``was`` is :func:`said` before it.
 
@@ -47,7 +47,8 @@ def watch_written(
     if it never published. ``picked`` are the episodes ticked in the picker it was
     saved from (``None`` without one), ``finished_before`` whether its subject was
     told finished before anything was ticked, and ``filling_in`` an import's write,
-    which leaves a standing the member typed.
+    which leaves a standing the member typed. ``review_news`` is the member having
+    just written or rewritten its review, which is news whatever the note was.
     """
     spans = episodes_named(watch, picked)
     if was is not None and was == said(watch) and spans == spans_said(watch):
@@ -110,6 +111,7 @@ def watch_written(
         sent=sent,
         watched=spans,
         post=post,
+        review_news=review_news,
     )
     unsay_watching_said_just_now(watch, note, published=published)
     if watch.episode_id and moved:
@@ -119,18 +121,27 @@ def watch_written(
 def watch_taken_back(watch: TvWatch, *, destroyed: bool) -> None:
     """Say a viewing was taken back: its note withdrawn, or its subject off the shelf.
 
-    A viewing taken back is a shelf moving, not a sentence changing: the note
-    stays published, and the peers are told the subject has left the shelf it
-    named. A viewing destroyed takes its note with it, and the run it was ticked in
-    is told after the deletion has committed, since the run has to be counted
-    without it.
+    A viewing taken back and kept is a shelf moving, not a sentence changing: its
+    note stays published, and its readers are told the subject has left the shelf
+    it named — once no other viewing of the subject is left there, and never about
+    a note that does not stand. A viewing destroyed takes its note with it. Either
+    way the run it was ticked in is rewritten without it, once the change has
+    committed, since the run has to be counted without it.
     """
     if not destroyed:
-        publish_removal(
+        if watch.session_id:
+            session_id, episode_id, arrived = watch.session_id, watch.episode_id, watch.created_at
+            transaction.on_commit(
+                lambda: resettle_after_a_tick_went(session_id, episode_id, arrived)
+            )
+        field = subject_field(watch.subject)
+        if TvWatch.objects.filter(user=watch.user, **{field: watch.subject}).exists():
+            return
+        announce_off_shelf(
             watch.user,
+            watch.activity,
             item_url=item_url(watch),
             wire_state=watch_wire_state(watch),
-            visibility=watch.visibility,
         )
         return
     take_down(watch.user, watch)
@@ -138,8 +149,8 @@ def watch_taken_back(watch: TvWatch, *, destroyed: bool) -> None:
         # The run said "Finished Season 1" to everybody holding it. Taking one of
         # its episodes back has to reach that sentence, or the note and the shelf
         # it came from disagree for good.
-        session_id, episode_id = watch.session_id, watch.episode_id
-        transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id))
+        session_id, episode_id, arrived = watch.session_id, watch.episode_id, watch.created_at
+        transaction.on_commit(lambda: resettle_after_a_tick_went(session_id, episode_id, arrived))
     elif watch.episode_id:
         transaction.on_commit(lambda: withdraw_run_emptied_by(watch))
 

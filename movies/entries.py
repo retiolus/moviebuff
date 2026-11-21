@@ -27,6 +27,7 @@ from .models import Watched, WatchedRemoval, Watchlist
 from .publishing import (
     publish_viewing,
     publish_watchlist_line,
+    review_written,
     said,
     viewing_taken_back,
     watchlist_line_taken_back,
@@ -80,7 +81,6 @@ def log_viewing(
     # What its note said, read back as it is stored: a bound form has already
     # written its answers onto ``entry``.
     before = said(Watched.all_viewings.get(pk=entry.pk)) if entry.pk is not None else None
-    sent = is_news(watched_date, watched_precision, announce=announce)
     with transaction.atomic():
         others = Watched.objects.filter(user=user, movie=entry.movie)
         if entry.pk is not None:
@@ -91,10 +91,16 @@ def log_viewing(
         entry.visibility = visibility
         entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
         entry.save()
+        sent = is_news(watched_date, watched_precision, announce=announce, review=entry.review)
         if said(entry) != before:
-            publish_viewing(entry, sent=sent)
+            publish_viewing(entry, sent=sent, review_news=review_written(entry.review, before))
+        held = said(holder) if holder is not None else None
         if holder is not None and regrade(holder, BARE if holds_the_grade else grade):
-            publish_viewing(holder, sent=is_news(holder.watched_date, holder.watched_precision))
+            publish_viewing(
+                holder,
+                sent=is_news(holder.watched_date, holder.watched_precision),
+                review_news=review_written(holder.review, held),
+            )
     return entry
 
 

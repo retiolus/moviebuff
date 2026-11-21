@@ -18,6 +18,17 @@
 - A title has one rating and one review, kept on your first viewing of it.
 - A movie not out yet can no longer be marked watched or rated.
 - A series you dropped stays dropped until you log an episode watched after dropping it.
+- A review is sent to your followers whenever you write or rewrite it, even on an old viewing.
+- A Jellyfin play older than 30 days is published without being sent to your followers.
+- The hour to take something back in one press counts from its post, not from a later edit.
+
+### Fixed
+
+- Taking a title back tells your followers once, and never about something never posted.
+- Taking back an episode of an evening an hour later rewrites the evening's post.
+- Catching up on episodes of another day no longer rewrites tonight's evening.
+- A Dropped post now stays when you watch on; a Watching from minutes ago goes when you drop.
+- A movie put back on your watchlist minutes after taking it off is posted again.
 
 ### Upgrading
 

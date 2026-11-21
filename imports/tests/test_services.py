@@ -15,6 +15,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
+from fedi.models import FediActivity
 from imports import services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
@@ -1318,9 +1319,11 @@ class EpisodeByEpisodeTests(TestCase):
                 services.apply(self.job)
                 second = self.season.episodes.get(episode_number=2)
                 # Past the hour in which taking it back would destroy it outright.
-                TvWatch.objects.filter(user=self.user, episode=second).update(
-                    created_at=timezone.now() - datetime.timedelta(days=2)
-                )
+                long_ago = timezone.now() - datetime.timedelta(days=2)
+                TvWatch.objects.filter(user=self.user, episode=second).update(created_at=long_ago)
+                FediActivity.objects.filter(
+                    pk__in=TvWatch.objects.filter(user=self.user, episode=second).values("activity")
+                ).update(created_at=long_ago)
                 unmark_watched(self.user, second)
 
                 self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)

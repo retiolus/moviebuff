@@ -92,6 +92,8 @@ class TvEntryFederationTests(TestCase):
         column = "added_date" if hasattr(entry, "added_date") else "updated_at"
         long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
         type(entry).objects.filter(pk=entry.pk).update(**{column: long_ago})
+        # The hour runs from the post, where there is one.
+        FediActivity.objects.filter(pk=entry.activity_id).update(created_at=long_ago)
         entry.refresh_from_db()
 
     def object_of(self, activity):
@@ -183,6 +185,8 @@ class TvEntryFederationTests(TestCase):
         set_progress(self.user, self.show, TvProgress.WATCHING)
         first = self.object_of(self.activities().get())
         self.assertEqual(first["watchState"], "progress")
+        # Past the hour: a "Watching" dropped sooner was a false start, and goes.
+        self.age_out(TvProgress.objects.get(user=self.user, show=self.show))
 
         set_progress(self.user, self.show, TvProgress.DROPPED)
 
@@ -746,14 +750,14 @@ class TvEntryFederationTests(TestCase):
         watching.refresh_from_db()
         self.assertEqual(watching.type, "Create")
 
-    def test_watched_set_by_hand_leaves_the_watching_note_with_nothing_in_its_place(self):
+    def test_watched_set_by_hand_moments_after_watching_was_a_false_start(self):
         set_progress(self.user, self.season, TvProgress.WATCHING)
         watching = self.activities().get()
 
         set_progress(self.user, self.season, TvProgress.WATCHED)
 
         watching.refresh_from_db()
-        self.assertEqual(watching.type, "Create")
+        self.assertEqual(watching.type, "Delete")
         standing = TvProgress.objects.get(user=self.user, season=self.season)
         self.assertEqual(standing.ap_object_id, "")
 

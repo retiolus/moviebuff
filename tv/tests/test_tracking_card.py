@@ -14,6 +14,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediActivity
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
 from tv.selectors import in_watchlist, progress_state
@@ -128,6 +129,8 @@ class RetractionTests(TestCase):
         column = "added_date" if hasattr(entry, "added_date") else "updated_at"
         long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
         type(entry).objects.filter(pk=entry.pk).update(**{column: long_ago, "ap_object_id": note})
+        # The hour runs from the post, where there is one.
+        FediActivity.objects.filter(pk=entry.activity_id).update(created_at=long_ago)
         entry.refresh_from_db()
         return entry
 

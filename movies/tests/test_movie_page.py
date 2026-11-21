@@ -8,7 +8,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediFollowing, FediRemoteActor, FediRemoteReview
+from fedi.models import FediActivity, FediFollowing, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.pagination import REVIEWS_PER_PAGE
 from moviebuff.shelf_rows import CORRECTION_WINDOW
@@ -337,9 +337,9 @@ class MovieDetailsWatchedTests(TestCase):
         watched = logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Said."
         )
-        Watched.objects.filter(pk=watched.pk).update(
-            created_at=timezone.now() - CORRECTION_WINDOW - datetime.timedelta(minutes=1)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - datetime.timedelta(minutes=1)
+        Watched.objects.filter(pk=watched.pk).update(created_at=long_ago)
+        FediActivity.objects.filter(pk=watched.activity_id).update(created_at=long_ago)
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 

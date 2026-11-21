@@ -81,7 +81,7 @@ class MarkingASeasonRoughlyTests(TestCase):
 
         self.client.post(
             reverse("tv_log", args=["episode", self.episodes[0].id]),
-            {"watched_date": "2015", "review": "Still the best.", "announce": "on"},
+            {"watched_date": "2015", "rating": "4.5", "announce": "on"},
         )
         page = self.client.get(reverse("tv_log", args=["episode", self.episodes[1].id]))
 

@@ -8,7 +8,7 @@ from django.utils import timezone
 from fedi.models import FediActivity, FediFollower
 from fedi.utils import ensure_note_collections
 from movies.entries import shelve_movie, unshelve_movie
-from movies.models import Movie, Watchlist
+from movies.models import Movie
 from movies.tests.factories import corrected, destroyed, logged
 
 
@@ -73,15 +73,6 @@ class MovieActivityTests(TestCase):
         obj = FediActivity.objects.get().payload["object"]
         self.assertEqual(entry.ap_object_id, obj["id"])
 
-    def test_a_watchlist_row_nothing_was_published_for_points_nowhere(self):
-        shelve_movie(self.user, self.movie)
-        Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
-
-        again = shelve_movie(self.user, self.movie)
-
-        self.assertEqual(FediActivity.objects.count(), 1)
-        self.assertEqual(again.ap_object_id, "")
-
     def test_backfill_note_collections(self):
         shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.get()
@@ -95,12 +86,6 @@ class MovieActivityTests(TestCase):
         obj = activity.payload["object"]
         self.assertEqual(obj["likes"]["id"], f"{obj['id']}/likes")
         self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
-
-    def test_watchlist_toggle_coalesces_activity(self):
-        shelve_movie(self.user, self.movie)
-        Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
-        shelve_movie(self.user, self.movie)
-        self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_watched_logged_creates_activity(self):
         # Half past midnight here is still the day before in UTC: the note

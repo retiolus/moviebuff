@@ -84,8 +84,6 @@ class ErasingAnAccountTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        # The note a shelf raises is deduplicated through the cache, which no test
-        # rolls back — and the ids it keys on repeat from one test to the next.
         cls.user = a_member("keeper")
         cls.movie = Movie.objects.create(tmdb_id=7, title="Stalker", overview="")
         cls.show, cls.episodes = a_series()

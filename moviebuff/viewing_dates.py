@@ -88,7 +88,13 @@ def is_catch_up(moment: datetime.datetime | None, precision: str, now=None) -> b
     return moment < (now or timezone.now()) - NEWS_WINDOW
 
 
-def is_news(moment: datetime.datetime | None, precision: str, *, announce: bool = False) -> bool:
+def is_news(
+    moment: datetime.datetime | None,
+    precision: str,
+    *,
+    announce: bool = False,
+    review: str = "",
+) -> bool:
     """Whether a viewing written now goes to the member's followers or is only published.
 
     News is a viewing of today, or of a day this last month; anything older or less
@@ -96,9 +102,10 @@ def is_news(moment: datetime.datetime | None, precision: str, *, announce: bool 
     page, in their outbox, to the audience they chose — but delivered to nobody,
     so filling in years of history does not land in every follower's timeline at
     once. ``announce`` is the member asking for a viewing of their past to reach
-    their followers all the same.
+    their followers all the same, and a ``review`` written now is news whatever day
+    it is about.
     """
-    return announce or not is_catch_up(moment, precision)
+    return announce or bool(review) or not is_catch_up(moment, precision)
 
 
 def local_day(moment: datetime.date) -> datetime.date:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
+    announce_off_shelf,
     may_deliver,
     take_down,
     write_entry_note,
@@ -16,10 +17,9 @@ from fedi.services.entry_notes import (
 )
 from fedi.services.film_notes import viewing_body, watchlist_body
 from fedi.services.movies import ACTION_TO_WIRE, WATCHED, WATCHLIST
-from fedi.services.notes import withdraw_note_at
-from fedi.services.standings import publish_removal
+from fedi.services.notes import note_at, withdraw_note_at
 from fedi.services.tv import WIRE_COMPLETE, WIRE_WISHLIST
-from fedi.utils import absolute_url, should_publish_event
+from fedi.utils import absolute_url
 
 from .models import Watched, Watchlist
 
@@ -41,10 +41,14 @@ def said(watched: Watched) -> tuple:
     )
 
 
-def publish_viewing(watched: Watched, *, sent: bool) -> FediActivity | None:
+def publish_viewing(
+    watched: Watched, *, sent: bool, review_news: bool = False
+) -> FediActivity | None:
     """Publish a viewing's note, or rewrite the one it has after a change to it.
 
-    ``sent`` is whether the viewing is news, read only if it never published.
+    ``sent`` is whether the viewing is news, read only if it never published;
+    ``review_news`` is the member having just written or rewritten its review,
+    which is news to their followers whatever the note was before.
     """
     return write_entry_note(
         watched.user,
@@ -53,39 +57,44 @@ def publish_viewing(watched: Watched, *, sent: bool) -> FediActivity | None:
         pieces=ACTION_TO_WIRE[WATCHED],
         delivered=may_deliver(watched.user, "fedi_rating_review"),
         sent=sent,
+        review_news=review_news,
     )
 
 
+def review_written(review: str, before: tuple | None) -> bool:
+    """Whether ``review`` is words written now, over what :func:`said` held ``before``."""
+    return bool(review) and (before is None or before[1] != review)
+
+
 def viewing_taken_back(watched: Watched, *, destroyed: bool) -> None:
-    """Say a viewing was taken back: its note withdrawn, or the film off the shelf."""
+    """Say a viewing was taken back: its note withdrawn, or the film off the shelf.
+
+    Taken back and kept, the viewing's note stays where it was published, and its
+    readers are told the film has left the watched shelf — only once no other
+    viewing of it is left there, and never about a note that does not stand.
+    """
     if destroyed:
         take_down(watched.user, watched)
         return
-    # Taken back, not rewritten: the note stays where it was published and the
-    # peers are told the film has left the watched shelf.
-    publish_removal(
+    if Watched.objects.filter(user=watched.user, movie_id=watched.movie_id).exists():
+        return
+    announce_off_shelf(
         watched.user,
+        watched.activity,
         item_url=absolute_url(f"/movies/details/{watched.movie_id}/"),
         wire_state=WIRE_COMPLETE,
-        visibility=watched.visibility,
     )
 
 
 def publish_watchlist_line(entry: Watchlist, *, sent: bool) -> None:
     """Say once that a member means to watch this film, and remember where it was said."""
     user, movie = entry.user, entry.movie
-    actor = getattr(user, "fediactor", None)
-    if actor is None:
-        return
-    delivered = may_deliver(user, "fedi_watchlist")
-    if delivered and not should_publish_event(actor.id, "WATCHLIST_ADD", movie.id):
-        return
     activity = write_fresh_note(
         user,
         watchlist_body(movie),
         visibility=entry.visibility,
         pieces=ACTION_TO_WIRE[WATCHLIST],
-        delivered=delivered,
+        delivered=may_deliver(user, "fedi_watchlist"),
         sent=sent,
     )
     if activity is not None:
@@ -102,11 +111,11 @@ def watchlist_line_taken_back(entry: Watchlist, *, destroyed: bool) -> None:
     window takes the note down instead. See :mod:`moviebuff.shelf_rows`.
     """
     if not destroyed:
-        publish_removal(
+        announce_off_shelf(
             entry.user,
+            note_at(entry.user, entry.ap_object_id),
             item_url=absolute_url(f"/movies/details/{entry.movie_id}/"),
             wire_state=WIRE_WISHLIST,
-            visibility=entry.visibility,
         )
         return
     withdraw_note_at(entry.user, entry.ap_object_id)

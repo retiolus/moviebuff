@@ -230,6 +230,19 @@ class ScrobbleTests(IngestTestCase):
         # a genuine rewatch next month get one of its own.
         self.assertEqual(entry.source_ref, f"{A_FILM_REF}:{THAT_DAY}")
 
+    def test_a_film_played_long_ago_is_published_without_sending(self):
+        self.arrive(an_event("watched", a_film(seen=AN_EVENING)))
+
+        self.assertTrue(self.viewings().get().activity.backfilled)
+
+    def test_a_film_played_this_evening_is_sent(self):
+        tonight = timezone.now() - datetime.timedelta(hours=1)
+        self.arrive(
+            an_event("watched", a_film(seen=tonight.strftime("%Y-%m-%dT%H:%M:%S.0000000Z")))
+        )
+
+        self.assertFalse(self.viewings().get().activity.backfilled)
+
     def test_a_viewing_it_logs_is_for_whoever_the_member_s_default_is_for(self):
         profile = self.user.userprofile
         profile.default_visibility = "followers"

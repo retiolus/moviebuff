@@ -121,7 +121,8 @@ def take_back_giving_up(user, subject, *, dated) -> None:
     every path a viewing arrives by. Said on the *adding* side on purpose: a
     recount runs when a viewing is removed too, and doing it there put a series
     back on "watching" the moment somebody tidied up a single tick under one they
-    had deliberately given up on.
+    had deliberately given up on. The "Dropped" post stays where it was published:
+    it was true when it was said, and it is how the series went.
     """
     if dated is None:
         return
@@ -134,7 +135,6 @@ def take_back_giving_up(user, subject, *, dated) -> None:
             **{container_field(container): container},
         ):
             entry.delete()
-            standing_taken_back(entry, destroyed=True)
 
 
 def _store_derived_progress(user, container) -> None:

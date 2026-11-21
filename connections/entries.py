@@ -31,6 +31,7 @@ from connectors.plugin_payload import (
     SEASON_ITEM,
     SERIES_ITEM,
 )
+from moviebuff.viewing_dates import Precision, is_news
 from moviebuff.visibility import default_for
 from movies.entries import remove_viewing as remove_film_viewing
 from movies.entries import unlog_movie
@@ -199,7 +200,7 @@ def log_film(user, movie, watch, stamped, *, source, visibility=None):
                 source_ref=reference,
                 visibility=visibility or default_for(user),
             )
-            publish_viewing(entry, sent=True)
+            publish_viewing(entry, sent=is_news(entry.watched_date, Precision.DAY))
     except IntegrityError:
         # The database has answered: something of ours already carries this name.
         # Asked of the rows instead, the question would have the wrong answer — a
@@ -347,7 +348,7 @@ def _grade_film(user, movie, watch):
     with transaction.atomic():
         entry.save(update_fields=["rating"])
         if said(entry) != before:
-            publish_viewing(entry, sent=True)
+            publish_viewing(entry, sent=is_news(entry.watched_date, entry.watched_precision))
     return InboxEvent.PROCESSED, _("Added the rating you had not recorded.")
 
 

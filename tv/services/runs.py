@@ -22,13 +22,19 @@ from .run_notes import publish_run, taken_down
 BINGE_WINDOW = datetime.timedelta(hours=3)
 
 
-def open_watch_session(user, episode, when, *, visibility=None):
+def open_watch_session(user, episode, when, *, visibility=None, joining=None):
     """Return the run this tick belongs to, opening one if the last has closed.
 
     Scoped to the series: two series watched the same evening are two runs, and
     the note each raises is about its own.
 
-    Four things end a run. The window shutting is one; a tick landing in another
+    An evening is today's: a tick dated another day never joins one, and never
+    ends the one that is open. It opens a run of its own, closed from the start
+    so that nothing joins it later — ``joining`` is the run an earlier episode of
+    the same gesture opened, which the next one of that season and audience
+    joins.
+
+    Four things end a run. The window shutting, by the clock, is one; a tick landing in another
     season is another, which makes it the start of something rather than more of
     the same — see :func:`_left_the_season_behind`; the audience having moved —
     ``visibility``, or the member's default — since a run is one note and a note
@@ -46,11 +52,15 @@ def open_watch_session(user, episode, when, *, visibility=None):
     """
     series = episode.season.show
     audience = visibility or default_for(user)
+    if _joins(joining, episode, audience):
+        return joining
+    if timezone.localdate(when) != timezone.localdate():
+        return _run_of_another_day(user, episode, when, audience)
     with transaction.atomic():
         session = _open_run(user, series)
         if session is not None:
             if (
-                session.last_tick_at >= when - BINGE_WINDOW
+                timezone.now() - session.last_tick_at < BINGE_WINDOW
                 and not _left_the_season_behind(session, episode)
                 and session.visibility == audience
                 and not taken_down(session)
@@ -79,6 +89,29 @@ def open_watch_session(user, episode, when, *, visibility=None):
             # Theirs is the run this tick belongs to, and the constraint is the
             # only thing that was ever in a position to say so.
             return _open_run(user, series)
+
+
+def _joins(run, episode, audience) -> bool:
+    """Whether ``episode`` belongs in ``run``, where an earlier episode of its gesture went."""
+    return (
+        run is not None
+        and run.series_id == episode.season.show_id
+        and run.visibility == audience
+        and not taken_down(run)
+        and not _left_the_season_behind(run, episode)
+    )
+
+
+def _run_of_another_day(user, episode, when, audience):
+    """Open a run, closed from the start, for an episode of another day than today."""
+    return TvWatchSession.objects.create(
+        user=user,
+        series=episode.season.show,
+        episode=episode,
+        last_tick_at=when,
+        visibility=audience,
+        closed_at=timezone.now(),
+    )
 
 
 def _left_the_season_behind(session, episode) -> bool:
@@ -133,13 +166,14 @@ def settle_watch_session(session, when, *, sent=None):
         session.season_id = seasons.pop()
     else:
         session.show = session.series
-    session.last_tick_at = when
+    # An earlier day joining today's evening does not take the evening back to it.
+    session.last_tick_at = max(session.last_tick_at, when) if session.last_tick_at else when
     session.save()
     publish_run(session, sent=sent)
     return session
 
 
-def resettle_after_a_tick_went(session_id, episode_id=None) -> None:
+def resettle_after_a_tick_went(session_id, episode_id=None, arrived=None) -> None:
     """Put a run's note right after one of its episodes was taken back.
 
     A run that said "Finished Season 1" has to be able to stop saying it. Called
@@ -150,7 +184,8 @@ def resettle_after_a_tick_went(session_id, episode_id=None) -> None:
     deleting. The note reads the standing, so a caller that forgot would leave a
     post saying a season was finished over a shelf that had already dropped back —
     and this only ever runs for a tick that belonged to a run, so it is one
-    episode's worth of counting, never a sweep's.
+    episode's worth of counting, never a sweep's. ``arrived`` is when that tick
+    joined the run, which dates the run if it was the last to.
     """
     session = TvWatchSession.objects.filter(pk=session_id).select_related("user").first()
     if session is None:
@@ -172,7 +207,7 @@ def resettle_after_a_tick_went(session_id, episode_id=None) -> None:
         # by the shelf rule: inside the correction window the whole evening was a
         # slip, and past it what was said was said. The row has to go either way, and
         # with it the only link to that post.
-        if within_correction_window(session) and not taken_down(session):
+        if within_correction_window(session, arrived) and not taken_down(session):
             withdraw_note(session.user, session.activity, session.ap_object_id)
         TvWatchSession.objects.filter(pk=session.pk).delete()
 
@@ -241,7 +276,7 @@ def withdraw_run_emptied_by(watch: TvWatch) -> None:
         return
     with transaction.atomic():
         for run in _emptied_runs_about(watch).select_for_update(of=("self",)):
-            if within_correction_window(run):
+            if within_correction_window(run, watch.created_at):
                 withdraw_note(run.user, run.activity, run.ap_object_id)
                 TvWatchSession.objects.filter(pk=run.pk).delete()
 

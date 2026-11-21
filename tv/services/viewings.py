@@ -12,7 +12,7 @@ from moviebuff.visibility import default_for
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from ..selectors import released_episodes_under
 from .completion import carry_completion_up, finish_already_said
-from .notes import said
+from .notes import review_written, said
 from .progress import (
     already_tracked,
     recompute_progress,
@@ -82,7 +82,7 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
 
 
 def tick_in_a_run(
-    user, episode, when, *, visibility=None, source=SOURCE_MANUAL, source_ref=""
+    user, episode, when, *, visibility=None, source=SOURCE_MANUAL, source_ref="", joining=None
 ) -> TvWatch:
     """Log one episode inside the run it belongs to, leaving the run to be settled.
 
@@ -92,7 +92,7 @@ def tick_in_a_run(
     and ending it before the run is settled would let a second tick in at exactly
     the moment the count is being read.
     """
-    session = open_watch_session(user, episode, when, visibility=visibility)
+    session = open_watch_session(user, episode, when, visibility=visibility, joining=joining)
     entry = TvWatch.objects.create(
         user=user,
         episode=episode,
@@ -386,6 +386,7 @@ def _upsert_subject_watch(
         picked=sweeping,
         finished_before=finished_before,
         filling_in=fill_only,
+        review_news=not fill_only and review_written(entry.review, before),
     )
     watches_rewritten(carry_the_sweep(user, entry, was))
     return entry

@@ -79,7 +79,7 @@ def unmark_watched(user, subject, *, forget=False):
         # then what survived the sweep is counted again. A season whose episode
         # three they graded on its own keeps that viewing, so it lands on
         # "watching" with one seen rather than on nothing at all.
-        clear_progress(user, subject)
+        clear_progress(user, subject, forget=forget)
     recompute_progress(user, subject)
 
 

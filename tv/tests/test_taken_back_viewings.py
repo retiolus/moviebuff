@@ -32,9 +32,9 @@ class TakenBackViewingTests(TestCase):
         ]
 
     def age_out(self, row):
-        TvWatch.all_viewings.filter(pk=row.pk).update(
-            created_at=timezone.now() - CORRECTION_WINDOW - timedelta(days=30)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(days=30)
+        TvWatch.all_viewings.filter(pk=row.pk).update(created_at=long_ago)
+        FediActivity.objects.filter(pk=row.activity_id).update(created_at=long_ago)
         row.refresh_from_db()
         return row
 
@@ -102,9 +102,9 @@ class TakenBackViewingFederationTests(TestCase):
     def test_an_old_viewing_keeps_its_note_and_leaves_the_watched_shelf(self):
         set_watched(self.user, self.show, rating=4.0)
         watch = TvWatch.objects.get(user=self.user, show=self.show)
-        TvWatch.all_viewings.filter(pk=watch.pk).update(
-            created_at=timezone.now() - CORRECTION_WINDOW - timedelta(days=30)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(days=30)
+        TvWatch.all_viewings.filter(pk=watch.pk).update(created_at=long_ago)
+        FediActivity.objects.filter(pk=watch.activity_id).update(created_at=long_ago)
         watch.refresh_from_db()
 
         remove_viewing(watch)

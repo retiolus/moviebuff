@@ -15,7 +15,7 @@ from moviebuff.viewings import BARE, SOURCE_MANUAL, NotOutYet, beside_the_grade_
 
 from ..models import TvEpisode, TvWatch, subject_field
 from .completion import carry_completion_up
-from .notes import said
+from .notes import review_written, said
 from .progress import recompute_progress, set_progress, take_back_giving_up
 from .publishing import watch_written, watches_rewritten
 from .removals import remove_viewing
@@ -47,7 +47,12 @@ def mark_watched(user, subject, *, announce=False, **viewing):
     held = subject_watch(user, subject)
     if held is None and not has_aired(subject):
         raise NotOutYet
-    sent = is_news(viewing["watched_date"], viewing["watched_precision"], announce=announce)
+    sent = is_news(
+        viewing["watched_date"],
+        viewing["watched_precision"],
+        announce=announce,
+        review=viewing.get("review", ""),
+    )
     return set_watched(user, subject, sent=sent, **viewing)
 
 
@@ -66,7 +71,9 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
         for episode in sorted(episodes, key=lambda e: (e.season.season_number, e.episode_number)):
             if TvWatch.objects.filter(user=user, episode=episode).exists():
                 continue
-            entry = tick_in_a_run(user, episode, watched_date, visibility=visibility)
+            entry = tick_in_a_run(
+                user, episode, watched_date, visibility=visibility, joining=current
+            )
             if current is not None and entry.session_id != current.pk:
                 # Opening the new run closed this one in the database, behind the
                 # copy held here; settling the copy as it was would reopen it.
@@ -98,7 +105,9 @@ def log_viewing(user, entry, *, was, announce=False):
     grade = (entry.rating, entry.review, entry.spoiler)
     if not holds_the_grade:
         entry.rating, entry.review, entry.spoiler = BARE
-    sent = is_news(entry.watched_date, entry.watched_precision, announce=announce)
+    sent = is_news(
+        entry.watched_date, entry.watched_precision, announce=announce, review=entry.review
+    )
     # One write: a season moved without the episodes it carries is the correction
     # undone by the next tick, and a grade moved is a grade nobody holds until both
     # rows are written.
@@ -106,7 +115,9 @@ def log_viewing(user, entry, *, was, announce=False):
         # Settled before the viewing is written: the note it raises reads the standing.
         take_back_giving_up(user, subject, dated=entry.watched_date)
         entry.save()
-        watch_written(entry, was=before, sent=sent)
+        watch_written(
+            entry, was=before, sent=sent, review_news=review_written(entry.review, before)
+        )
         watches_rewritten(carry_the_sweep(user, entry, was))
         if holder is not None:
             held = said(holder)
@@ -115,6 +126,7 @@ def log_viewing(user, entry, *, was, announce=False):
                     holder,
                     was=held,
                     sent=is_news(holder.watched_date, holder.watched_precision),
+                    review_news=review_written(holder.review, held),
                 )
     if speaks_on_its_own(entry):
         # Saying something about one episode, or to somebody else, takes it out

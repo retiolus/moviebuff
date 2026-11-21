@@ -340,26 +340,6 @@ def _ids_named(value) -> list[str]:
     return named
 
 
-EVENT_TTLS = {
-    "WATCHLIST_ADD": 600,
-    "WATCHLIST_REMOVE": 600,
-    "WATCHED_ENTRY": 300,
-    "RATING_UPDATE": 120,
-    "REVIEW_UPDATE": 120,
-}
-
-
-def should_publish_event(actor_id: int, kind: str, movie_id: int) -> bool:
-    """Return ``True`` if an event should be published.
-
-    Uses a short-lived cache to avoid spamming when a user quickly toggles
-    the same action. The cache key is stable per actor, event kind and movie.
-    """
-    ttl = EVENT_TTLS.get(kind, 60)
-    key = f"fedi:event:{actor_id}:{kind}:{movie_id}"
-    return cache.add(key, True, ttl)
-
-
 def ensure_note_collections(activity: FediActivity) -> bool:
     r"""Ensure Note activities expose ``likes`` and ``shares`` Collections.
 

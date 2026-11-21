@@ -610,9 +610,10 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
     def test_a_run_past_the_correction_window_keeps_its_post_when_emptied(self):
         quick_watch(self.user, self.episodes[0])
-        TvWatchSession.objects.filter(user=self.user).update(
-            opened_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        TvWatchSession.objects.filter(user=self.user).update(opened_at=long_ago)
+        # The hour runs from the last episode to arrive.
+        TvWatch.objects.filter(user=self.user).update(created_at=long_ago)
 
         with self.captureOnCommitCallbacks(execute=True):
             destroyed(*TvWatch.objects.filter(user=self.user, episode=self.episodes[0]))
@@ -640,9 +641,10 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
     def test_a_run_emptied_by_a_grade_and_past_the_window_keeps_its_post(self):
         run = self.graded_out_of_its_run(self.episodes[0])
-        TvWatchSession.objects.filter(pk=run.pk).update(
-            opened_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        TvWatchSession.objects.filter(pk=run.pk).update(opened_at=long_ago)
+        # The hour runs from the last episode to arrive.
+        TvWatch.objects.filter(user=self.user).update(created_at=long_ago)
 
         self.take_back(self.episodes[0])
 

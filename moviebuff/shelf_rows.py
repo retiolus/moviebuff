@@ -53,18 +53,29 @@ class ViewingManager(models.Manager.from_queryset(ShelfQuerySet)):
 CORRECTION_WINDOW = datetime.timedelta(hours=1)
 
 
-# Where each table keeps the moment its statement was made, best first. The order
-# is the whole content of this list: a standing is dated by its last change, not
-# by the day the row was opened, and a viewing by the day it was *logged* — never
-# by the day the film was seen. A viewing entered this minute for a film watched
-# in 2011 is a statement one minute old, and reading it the other way would make
-# every back-dated log un-retractable from the moment it was written. A run of
-# episodes spoke when it opened: each later tick rewrites a post already out.
+# Where each table keeps the moment an entry with no post of its own was made,
+# best first. A standing is dated by its last change, and a viewing by the day it
+# was *logged* — never by the day the film was seen: a viewing entered this minute
+# for a film watched in 2011 is a statement one minute old, and reading it the other
+# way would make every back-dated log un-retractable from the moment it was written.
 _STATEMENT_COLUMNS = ("added_date", "updated_at", "created_at", "opened_at", "watched_date")
 
 
-def stated_at(row):
-    """When ``row``'s statement was made, or ``None`` if the table dates nothing."""
+def stated_at(row, arrived=None):
+    """When ``row``'s statement was made, or ``None`` if the table dates nothing.
+
+    An entry with a post spoke when the post was published, and a correction or a
+    second press of the same button does not make it speak again. A run of
+    episodes speaks with each episode that joins it, so it is dated by the last
+    one to arrive — ``arrived``, for one that has just left it.
+    """
+    if hasattr(row, "ticks"):
+        latest = row.ticks.aggregate(latest=models.Max("created_at"))["latest"]
+        candidates = [moment for moment in (latest, arrived) if moment is not None]
+        return max(candidates) if candidates else row.opened_at
+    note = getattr(row, "activity", None)
+    if note is not None:
+        return note.created_at
     for column in _STATEMENT_COLUMNS:
         said_at = getattr(row, column, None)
         if said_at is not None:
@@ -72,9 +83,9 @@ def stated_at(row):
     return None
 
 
-def within_correction_window(row) -> bool:
+def within_correction_window(row, arrived=None) -> bool:
     """Whether ``row`` was put there recently enough to be a slip and not a statement."""
-    said_at = stated_at(row)
+    said_at = stated_at(row, arrived)
     return said_at is not None and timezone.now() - said_at <= CORRECTION_WINDOW
 
 

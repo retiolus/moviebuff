@@ -11,13 +11,20 @@ what it held before.
 
 from __future__ import annotations
 
+from django.utils import timezone
+
 from fedi.models import FediActivity
-from fedi.services.entry_notes import may_deliver, take_down, write_entry_note
+from fedi.services.entry_notes import (
+    announce_off_shelf,
+    may_deliver,
+    take_down,
+    write_entry_note,
+)
 from fedi.services.notes import forget_note
-from fedi.services.standings import publish_removal
 from fedi.services.tv import SHELF_STATE_TO_WIRE
 from fedi.services.tv_notes import tv_body
 from fedi.utils import absolute_url
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from moviebuff.visibility import sayable_in
 
 from ..models import TvProgress, TvWatch, TvWatchlist
@@ -152,11 +159,11 @@ def watchlist_line_taken_back(entry: TvWatchlist, *, destroyed: bool) -> None:
     if destroyed:
         take_down(entry.user, entry)
         return
-    publish_removal(
+    announce_off_shelf(
         entry.user,
+        entry.activity,
         item_url=item_url(entry),
         wire_state=SHELF_STATE_TO_WIRE["watchlist"],
-        visibility=entry.visibility,
     )
 
 
@@ -171,11 +178,15 @@ def standing_moved(entry: TvProgress, *, was: str | None, sent: bool) -> None:
     Rewriting would have left every reply and boost collected under "Watching"
     hanging off a post that now read "Dropped" — and it is the same row only
     because this table keeps one row per member and subject, which is a storage
-    fact, not something anybody said.
+    fact, not something anybody said. The old post stays, the history of how the
+    series went; except a "Watching" less than an hour old that "Dropped" or
+    "Watched" overtakes, which was a false start and is taken down.
     """
     if was is not None and was == entry.state:
         return
     if was is not None:
+        if _a_false_start(entry, was):
+            take_down(entry.user, entry)
         forget_note(entry)
     # A standing the episodes decided is not a second statement: whoever ticked
     # them has already said it, and this row exists so that shelves need not count
@@ -208,11 +219,11 @@ def standing_taken_back(entry: TvProgress, *, destroyed: bool) -> None:
     if destroyed:
         take_down(entry.user, entry)
         return
-    publish_removal(
+    announce_off_shelf(
         entry.user,
+        entry.activity,
         item_url=item_url(entry),
         wire_state=SHELF_STATE_TO_WIRE.get(entry.state, ""),
-        visibility=entry.visibility,
     )
 
 
@@ -231,4 +242,21 @@ def said(watch: TvWatch) -> tuple:
         watch.spoiler,
         watch.visibility,
         watch.watched_precision,
+    )
+
+
+def review_written(review: str, before: tuple | None) -> bool:
+    """Whether ``review`` is words written now, over what :func:`said` held ``before``."""
+    return bool(review) and (before is None or before[1] != review)
+
+
+def _a_false_start(entry: TvProgress, was: str) -> bool:
+    """Whether the "Watching" ``entry`` said moments ago is overtaken by a standing that ends it."""
+    note = entry.activity
+    return (
+        was == TvProgress.WATCHING
+        and entry.state in (TvProgress.DROPPED, TvProgress.WATCHED)
+        and note is not None
+        and note.deleted_at is None
+        and timezone.now() - note.created_at <= CORRECTION_WINDOW
     )
