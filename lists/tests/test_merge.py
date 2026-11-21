@@ -4,8 +4,8 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from lists.models import List, ListEntry
+from movies.merging import merge_movies
 from movies.models import Movie
-from movies.services import merge_movies
 
 
 class MergedFilmOnListsTests(TestCase):

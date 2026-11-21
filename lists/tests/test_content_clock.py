@@ -28,8 +28,8 @@ from lists.services import (
     member_remove,
     member_share,
 )
+from movies.merging import merge_movies
 from movies.models import Movie
-from movies.services import merge_movies
 from tv.models import TvShow
 
 

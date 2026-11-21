@@ -18,9 +18,6 @@ from django.dispatch import Signal
 
 from connections import browse
 from connectors.tmdb_connector import TMDbConnector
-from fedi.models import FediRemoteActivity, FediRemoteListItem, FediRemoteReview
-from fedi.services.notes import withdraw_note_at
-from fedi.utils_remote import local_movie_url
 from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, outranks
 from moviebuff.countries import served_countries
@@ -40,11 +37,7 @@ from moviebuff.where_to_watch import where_to_watch
 from .models import (
     CANONICAL_PROVIDERS,
     Movie,
-    MovieAlias,
     MovieExternalId,
-    Watched,
-    WatchedRemoval,
-    Watchlist,
 )
 from .releases import home_releases, store_providers, store_releases
 
@@ -144,111 +137,6 @@ def _settle_external_id(external, movie, source):
     external.source = source
     external.save(update_fields=["movie", "source"])
     return external
-
-
-# Everything that names a film. Moving them is a plain update in each case: the
-# columns that could collide — an alias address, an external id, a note's own id
-# — are unique across their whole table rather than per film, so no two rows can
-# ever be carrying the same value into the survivor.
-ENTRIES_NAMING_A_MOVIE = (
-    Watched,
-    WatchedRemoval,
-    Watchlist,
-    MovieAlias,
-    MovieExternalId,
-    FediRemoteActivity,
-    FediRemoteReview,
-    FediRemoteListItem,
-)
-
-
-# Sent inside the merge, before ``drop`` is deleted, with ``keep`` and ``drop``:
-# what another app files against a film moves across here or goes with it. For
-# the apps this one cannot import without importing itself back.
-movie_merging = Signal()
-
-
-def merge_movies(*, keep, drop):
-    """Fold ``drop`` into ``keep``, delete it, and return ``keep``.
-
-    Two rows turn out to name one film. It happens when an id settles a question
-    the catalogue could not: a peer delivers a note about a film held here under
-    an identifier nothing had yet paired with it, or a film known only to an
-    anime list turns out to have been listed on TMDB all along. That is not a
-    conflict to arbitrate but a fact to record — everything filed against
-    ``drop`` moves across, and ``drop`` goes.
-
-    ``keep`` should be the older row: the one peers are likelier to already
-    address, and the one named in notes that have already been delivered. The
-    address ``drop`` answered on is not lost either — it stays behind as an
-    alias, so a peer still holding it lands on the surviving film.
-
-    The runtime counterpart of ``movies.0020``, which does this once across a
-    whole table. Deliberately not shared code: a migration has to reproduce the
-    transformation as it stood at its point in history, and this one moves a
-    table that 0020 runs before the creation of.
-    """
-    if keep.pk == drop.pk:
-        return keep
-    with transaction.atomic():
-        _collapse_shelf_duplicates(keep, drop)
-        for model in ENTRIES_NAMING_A_MOVIE:
-            model.objects.filter(movie=drop).update(movie=keep)
-        _keep_the_old_address(keep, drop)
-        movie_merging.send(sender=type(keep), keep=keep, drop=drop)
-        drop.delete()
-        _adopt_identity(keep, drop)
-    return keep
-
-
-def _collapse_shelf_duplicates(keep, drop):
-    """Leave a member who had both films on their watchlist with one live row.
-
-    Done before the rows move, because the table holds one live row per member and
-    film. The row on ``keep`` stays; the one on ``drop`` goes. A row already taken
-    off is history, not a duplicate, and moves across untouched. A viewing is left
-    alone: two rows there are two viewings, which is what a rewatch is.
-    """
-    on_keep = Watchlist.objects.live().filter(movie=keep).values("user_id")
-    for row in Watchlist.objects.live().filter(movie=drop, user_id__in=on_keep):
-        row.delete()
-        withdraw_note_at(row.user, row.ap_object_id)
-
-
-def _keep_the_old_address(keep, drop):
-    """File the merged film's own page as another address for the survivor.
-
-    A peer that met the film before the merge holds this server's URL for the row
-    about to disappear. Written straight rather than through
-    :func:`fedi.services.movies.remember_alias`, which refuses local addresses:
-    that guard exists to stop a peer's copy of our own URL being filed as theirs,
-    and this is the one case where the address really is ours to give away.
-    """
-    MovieAlias.objects.get_or_create(url=local_movie_url(drop.pk), defaults={"movie": keep})
-
-
-def _adopt_identity(keep, drop):
-    """Take on the ids the merged row carried and the survivor lacked.
-
-    The point of the whole operation in the case that motivates it: a film
-    catalogued from an anime list alone, holding no TMDB number, keeps the number
-    of the row it absorbed. Run after the delete because both columns are unique
-    and two rows cannot hold one value at once — a deleted instance keeps its
-    field values in memory, only its primary key is cleared.
-
-    Nothing else is copied over. A row that has just gained a TMDB id reads as
-    stale to :func:`_needs_refresh`, so the next visit fills the rest from TMDB.
-    """
-    adopted = [
-        field
-        for field in ("tmdb_id", "imdb_id")
-        if not getattr(keep, field) and getattr(drop, field)
-    ]
-    if not adopted:
-        return
-    for field in adopted:
-        setattr(keep, field, getattr(drop, field))
-    keep.save(update_fields=adopted)
 
 
 def catalogue_movie(tmdb_id, *, data=None, connector=None):

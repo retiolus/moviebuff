@@ -342,6 +342,14 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   for example for many mentions, listed words, or links from a new account. The sender is not told.
   Posts removed by moderators stay hidden, and their server is not told either.
 
+## Merged films
+
+When two films turn out to be one, every note a member wrote about the one that goes is rewritten
+in place to name the one kept: the same note `id`, stored as an `Update` with a new `updated`, and
+delivered to nobody. A peer reading the note again sees the film kept; the old film's address
+still resolves to it. A watchlist line on both films keeps the one on the film kept, and the other
+note gets a `Delete`.
+
 ## Known limits
 
 - NeoDB refuses `TVEpisode`, so an episode's grade and review are lost there; its note reaches NeoDB as where its season stands.

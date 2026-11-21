@@ -38,6 +38,20 @@ from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
 
+# What a note keeps when only its body is rewritten.
+_NOTE_FRAME = (
+    "id",
+    "type",
+    "attributedTo",
+    "url",
+    "to",
+    "cc",
+    "published",
+    "likes",
+    "shares",
+    "replies",
+)
+
 
 def poster_attachment(url: str, name: str = "") -> list[dict]:
     """Return the one-element attachment list a poster travels as."""
@@ -212,6 +226,33 @@ def write_fresh_note(
     if delivered:
         transaction.on_commit(lambda: enqueue_fanout(act))
     return act
+
+
+def rewrite_unsent(user: AbstractBaseUser, note_id: str, body: dict, *, pieces: str) -> None:
+    """Rewrite in place, delivered to nobody, the note at ``note_id`` that no row keeps."""
+    act = note_at(user, note_id)
+    if act is None or act.deleted_at is not None:
+        return
+    held = act.payload.get("object", {})
+    now = timezone.now().isoformat()
+    note = {key: held[key] for key in _NOTE_FRAME if key in held}
+    note.update(body)
+    note["updated"] = now
+    attach_pieces(note, pieces)
+    act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
+    act.type = "Update"
+    kept = {
+        key: act.payload[key] for key in ("@context", "actor", "to", "cc") if key in act.payload
+    }
+    act.payload = {
+        **kept,
+        "id": act.ap_id,
+        "type": "Update",
+        "object": note,
+        "published": act.payload.get("published", now),
+        "updated": now,
+    }
+    act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
 
 
 def take_down(user: AbstractBaseUser, row: models.Model) -> None:

@@ -18,9 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from moviebuff.catalogues import MOVIE, SOURCE_MAPPING
+from movies.merging import merge_movies
 from movies.models import Movie
 from movies.selectors import resolve_movie
-from movies.services import merge_movies
 from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvSeason, TvShow
 from tv.services.external_ids import remember_external_id as remember_tv_id

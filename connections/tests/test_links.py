@@ -26,8 +26,8 @@ from fedi.audience import Visibility
 from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
 from moviebuff.viewings import Held
+from movies.merging import movie_merging
 from movies.models import Movie, Watched
-from movies.services import movie_merging
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.services.progress import set_progress
 from tv.services.removals import remove_viewing

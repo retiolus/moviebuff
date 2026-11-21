@@ -2,8 +2,8 @@ from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 
 from fedi.list_cards import works_on_our_lists
+from movies.merging import movie_merging
 from movies.models import Movie
-from movies.services import movie_merging
 from tv.models import TvShow
 
 from .selectors import first_works

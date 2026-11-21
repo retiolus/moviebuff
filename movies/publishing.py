@@ -11,6 +11,7 @@ from fedi.models import FediActivity
 from fedi.services.entry_notes import (
     announce_off_shelf,
     may_deliver,
+    rewrite_unsent,
     take_down,
     widest_standing,
     write_entry_note,
@@ -116,6 +117,16 @@ def publish_watchlist_line(entry: Watchlist, *, sent: bool) -> None:
     if activity is not None:
         Watchlist.objects.filter(pk=entry.pk).update(ap_object_id=activity.object_id)
         entry.ap_object_id = activity.object_id
+
+
+def watchlist_line_rewritten(entry: Watchlist) -> None:
+    """Rewrite a watchlist line's note for the film it names now, delivered to nobody."""
+    rewrite_unsent(
+        entry.user,
+        entry.ap_object_id,
+        watchlist_body(entry.movie),
+        pieces=ACTION_TO_WIRE[WATCHLIST],
+    )
 
 
 def watchlist_line_taken_back(entry: Watchlist, *, destroyed: bool) -> None:
