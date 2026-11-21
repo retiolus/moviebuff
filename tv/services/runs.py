@@ -14,6 +14,7 @@ from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvWatch, TvWatchSession
 from .progress import recompute_progress
+from .run_notes import publish_run, taken_down
 
 # How long a run stays open, measured from its last tick rather than its first,
 # so an evening is never cut in half however long it goes on. Three hours is
@@ -110,7 +111,7 @@ def _open_run(user, series):
     return runs.select_for_update().order_by("-last_tick_at").first()
 
 
-def settle_watch_session(session, when):
+def settle_watch_session(session, when, *, sent=None):
     """Point a run at the nearest thing holding all of it, and let it speak.
 
     One episode is itself and several within a season are the season, which is
@@ -119,8 +120,9 @@ def settle_watch_session(session, when):
     kept as the answer for a run that already spans two, which only a run opened
     before that rule can, because a row has to name something.
 
-    Saving is what raises or rewrites the note — see :mod:`tv.signals` — so this
-    is called once the ticks and the standing are both in place.
+    Called once the ticks and the standing are both in place, because the note
+    it raises or rewrites reads them; ``sent`` is whether the evening is news,
+    when it has no note yet (see :func:`~tv.services.run_notes.publish_run`).
     """
     episodes = list(session.ticks.values_list("episode_id", "episode__season_id"))
     seasons = {season for _episode, season in episodes}
@@ -133,6 +135,7 @@ def settle_watch_session(session, when):
         session.show = session.series
     session.last_tick_at = when
     session.save()
+    publish_run(session, sent=sent)
     return session
 
 
@@ -252,8 +255,3 @@ def _emptied_runs_about(watch: TvWatch):
         activity__isnull=False,
         activity__deleted_at__isnull=True,
     ).select_related("activity")
-
-
-def taken_down(session: TvWatchSession) -> bool:
-    """Whether the member took a run's note down: then the run has nothing more to say."""
-    return session.activity is not None and session.activity.deleted_at is not None

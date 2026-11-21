@@ -8,6 +8,7 @@ from moviebuff.shelf_rows import retract
 
 from ..models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchRemoval, subject_field
 from .progress import clear_progress, recompute_progress
+from .publishing import watch_taken_back
 
 
 def remember_taken_back(watches) -> None:
@@ -40,14 +41,17 @@ def remove_viewing(watch, *, forget=False) -> None:
     """
     with transaction.atomic():
         remember_taken_back([watch])
-        retract(watch, forget=forget)
+        watch_taken_back(watch, destroyed=retract(watch, forget=forget))
 
 
 def _forget(watches) -> None:
     """Destroy these plain ticks, remembering each was taken back."""
     with transaction.atomic():
-        remember_taken_back(watches)
-        watches.delete()
+        gone = list(watches.select_related("user", "activity", "session"))
+        remember_taken_back(gone)
+        watches.filter(pk__in=[watch.pk for watch in gone]).delete()
+        for watch in gone:
+            watch_taken_back(watch, destroyed=True)
 
 
 def unmark_watched(user, subject, *, forget=False):

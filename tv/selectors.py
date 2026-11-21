@@ -1330,3 +1330,20 @@ def episodes_between(show_ids, start, end, *, include_specials=False):
             "episode_number",
         )
     )
+
+
+def released_episodes_under(subject):
+    """Every episode of a container that has come out, in airing order.
+
+    What a viewing logged at the season or the series level ticks off underneath it. An
+    episode with no air date counts as out — the catalogue lists it, so somebody
+    could have seen it — while one dated ahead of today never does.
+    """
+    today = timezone.localdate()
+    if isinstance(subject, TvSeason):
+        episodes = TvEpisode.objects.filter(season=subject)
+    elif isinstance(subject, TvShow):
+        episodes = TvEpisode.objects.filter(season__show=subject)
+    else:
+        return []
+    return list(episodes.exclude(air_date__gt=today))

@@ -215,6 +215,19 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
         tell_who_reacted(act, note_id)
 
 
+def withdraw_note_at(user: AbstractBaseUser, note_id: str) -> None:
+    """Withdraw the note ``user`` published at ``note_id``.
+
+    For a row that keeps only the address of its note, not the activity.
+    """
+    if not note_id:
+        return
+    act = FediActivity.objects.filter(
+        actor=getattr(user, "fediactor", None), payload__object__id=note_id
+    ).first()
+    withdraw_note(user, act, note_id)
+
+
 def tell_who_reacted(act: FediActivity, note_id: str) -> None:
     """Send the withdrawal ``act`` to every account elsewhere that liked, boosted or answered.
 

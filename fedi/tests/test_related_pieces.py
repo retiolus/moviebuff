@@ -27,8 +27,12 @@ from fedi.services.pieces import (
     WIRE_WISHLIST,
     related_pieces,
 )
-from movies.models import Movie, Watched, Watchlist
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from movies.models import Movie
+from movies.tests.factories import corrected, logged, shelved
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow
+from tv.services.progress import set_progress
+from tv.services.watchlist import set_watchlist
+from tv.tests.factories import logged_watch
 
 
 def piece_types(note: dict) -> list[str]:
@@ -72,7 +76,7 @@ class MovieEntryPiecesTests(PublishingTestCase):
         )
 
     def test_a_viewing_graded_and_written_up_makes_three_statements(self):
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -83,12 +87,12 @@ class MovieEntryPiecesTests(PublishingTestCase):
         self.assertEqual(piece_types(self.last_note()), [STATUS_TYPE, RATING_TYPE, COMMENT_TYPE])
 
     def test_a_viewing_nobody_graded_says_only_where_the_film_stands(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         self.assertEqual(piece_types(self.last_note()), [STATUS_TYPE])
 
     def test_a_watchlist_entry_makes_one(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         note = self.last_note()
 
         self.assertEqual(piece_types(note), [STATUS_TYPE])
@@ -99,14 +103,14 @@ class MovieEntryPiecesTests(PublishingTestCase):
         # always said in ``movieAction`` stays put, because every MovieBuff peer
         # already reads it — the shelf word is an addition beside it, not a
         # replacement for it.
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         note = self.last_note()
 
         self.assertEqual(piece_of(note, STATUS_TYPE)["status"], WIRE_COMPLETE)
         self.assertEqual(note[ACTION_FIELD], WATCHED)
 
     def test_the_older_vocabulary_is_left_exactly_as_it_was(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
 
         self.assertEqual(self.last_note()[ACTION_FIELD], WATCHLIST)
 
@@ -114,9 +118,7 @@ class MovieEntryPiecesTests(PublishingTestCase):
         # A reader rescales from the bounds the piece declares and assumes its
         # own when they are absent, which is how 3.5 out of 5 arrives as
         # something nobody meant.
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=3.5
-        )
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=3.5)
         rating = piece_of(self.last_note(), RATING_TYPE)
 
         self.assertEqual(rating["value"], 3.5)
@@ -124,7 +126,7 @@ class MovieEntryPiecesTests(PublishingTestCase):
         self.assertEqual(rating["worst"], RATING_WORST)
 
     def test_every_piece_regards_the_work_the_tag_names(self):
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -141,15 +143,12 @@ class MovieEntryPiecesTests(PublishingTestCase):
             self.assertEqual(piece["href"], note["id"])
 
     def test_a_piece_carries_the_times_a_reader_reaches_for_without_checking(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
-        )
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0)
         for piece in self.last_note()["relatedWith"]:
             self.assertEqual(piece["published"], self.last_note()["published"])
             self.assertNotIn("updated", piece)
 
-        watched.rating = 4.5
-        watched.save()
+        corrected(watched, rating=4.5)
         note = self.last_note()
 
         for piece in note["relatedWith"]:
@@ -157,19 +156,15 @@ class MovieEntryPiecesTests(PublishingTestCase):
             self.assertEqual(piece["published"], note["published"])
 
     def test_a_rewritten_viewing_says_the_grade_it_now_carries(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
-        )
-        watched.rating = 4.5
-        watched.review = "Second time was kinder."
-        watched.save()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0)
+        corrected(watched, rating=4.5, review="Second time was kinder.")
         note = self.last_note()
 
         self.assertEqual(piece_of(note, RATING_TYPE)["value"], 4.5)
         self.assertEqual(piece_of(note, COMMENT_TYPE)["content"], "Second time was kinder.")
 
     def test_each_piece_is_named_apart_from_its_neighbours(self):
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -195,7 +190,7 @@ class TvEntryPiecesTests(PublishingTestCase):
         self.season = TvSeason.objects.create(show=self.show, season_number=1)
 
     def test_a_viewing_graded_and_written_up_makes_three_statements(self):
-        TvWatch.objects.create(
+        logged_watch(
             user=self.user,
             season=self.season,
             watched_date=timezone.now(),
@@ -209,7 +204,7 @@ class TvEntryPiecesTests(PublishingTestCase):
         # An intention now has a table of its own, and the wire word did not move
         # with it: what leaves this server for a show on the list is the same
         # ``wishlist`` a film's watchlist entry has always sent.
-        TvWatchlist.objects.create(user=self.user, show=self.show)
+        set_watchlist(self.user, self.show)
         note = self.last_note()
 
         self.assertEqual(piece_types(note), [STATUS_TYPE])
@@ -218,23 +213,19 @@ class TvEntryPiecesTests(PublishingTestCase):
     def test_a_show_under_way_says_so(self):
         # The fact axis, read off the other table; a standing a member sets by
         # hand still says ``progress`` on the wire.
-        TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
+        set_progress(self.user, self.show, TvProgress.WATCHING)
 
         self.assertEqual(piece_of(self.last_note(), STATUS_TYPE)["status"], "progress")
 
     def test_a_grade_declares_the_same_scale_a_film_declares(self):
-        TvWatch.objects.create(
-            user=self.user, show=self.show, watched_date=timezone.now(), rating=4.5
-        )
+        logged_watch(user=self.user, show=self.show, watched_date=timezone.now(), rating=4.5)
         rating = piece_of(self.last_note(), RATING_TYPE)
 
         self.assertEqual(rating["best"], RATING_BEST)
         self.assertEqual(rating["worst"], RATING_WORST)
 
     def test_every_piece_regards_the_subject_the_tag_names(self):
-        TvWatch.objects.create(
-            user=self.user, season=self.season, watched_date=timezone.now(), rating=3.0
-        )
+        logged_watch(user=self.user, season=self.season, watched_date=timezone.now(), rating=3.0)
         note = self.last_note()
 
         for piece in note["relatedWith"]:
@@ -272,23 +263,23 @@ class OneWorkPerNoteTests(PublishingTestCase):
         self.assertEqual(len(catalogue), 1)
 
     def test_a_viewing_names_one_film(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         self.assertNamesOneWork(self.last_note())
 
     def test_a_watchlist_entry_names_one_film(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         self.assertNamesOneWork(self.last_note())
 
     def test_a_show_on_the_watchlist_names_the_show_and_nothing_under_it(self):
-        TvWatchlist.objects.create(user=self.user, show=self.show)
+        set_watchlist(self.user, self.show)
         self.assertNamesOneWork(self.last_note())
 
     def test_a_viewing_of_a_season_names_the_season_and_not_its_show(self):
-        TvWatch.objects.create(user=self.user, season=self.season, watched_date=timezone.now())
+        logged_watch(user=self.user, season=self.season, watched_date=timezone.now())
         self.assertNamesOneWork(self.last_note())
 
     def test_a_viewing_of_an_episode_names_the_episode_and_not_its_parents(self):
-        TvWatch.objects.create(user=self.user, episode=self.episode, watched_date=timezone.now())
+        logged_watch(user=self.user, episode=self.episode, watched_date=timezone.now())
         self.assertNamesOneWork(self.last_note())
 
 

@@ -7,7 +7,9 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediFollower
 from fedi.utils import ensure_note_collections
-from movies.models import Movie, Watched, Watchlist
+from movies.entries import shelve_movie, unshelve_movie
+from movies.models import Movie, Watchlist
+from movies.tests.factories import corrected, destroyed, logged
 
 
 # The zone is pinned because these assertions name a day. A note says the day the
@@ -37,7 +39,7 @@ class MovieActivityTests(TestCase):
         )
 
     def test_watchlist_add_creates_activity(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("Added", obj["content"])
@@ -66,22 +68,22 @@ class MovieActivityTests(TestCase):
 
     def test_a_watchlist_row_remembers_the_note_it_was_published_as(self):
         # Without it, the member's own history has an action it cannot open.
-        entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+        entry = shelve_movie(self.user, self.movie)
         entry.refresh_from_db()
         obj = FediActivity.objects.get().payload["object"]
         self.assertEqual(entry.ap_object_id, obj["id"])
 
     def test_a_watchlist_row_nothing_was_published_for_points_nowhere(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
 
-        again = Watchlist.objects.create(user=self.user, movie=self.movie)
+        again = shelve_movie(self.user, self.movie)
 
         self.assertEqual(FediActivity.objects.count(), 1)
         self.assertEqual(again.ap_object_id, "")
 
     def test_backfill_note_collections(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         del obj["likes"]
@@ -95,15 +97,15 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
 
     def test_watchlist_toggle_coalesces_activity(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_watched_logged_creates_activity(self):
         # Half past midnight here is still the day before in UTC: the note
         # names the member's day, not the instant's UTC date.
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
@@ -129,7 +131,7 @@ class MovieActivityTests(TestCase):
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/avatar.jpg"
         profile.save()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.order_by("-id").first()
         self.assertEqual(activity.payload["actor"], self.user.fediactor.actor_id)
 
@@ -145,7 +147,7 @@ class MovieActivityTests(TestCase):
         )
         with patch("django.db.transaction.on_commit") as on_commit_mock:
             on_commit_mock.side_effect = lambda func, using=None: func()
-            Watched.objects.create(
+            logged(
                 user=self.user,
                 movie=self.movie,
                 watched_date=timezone.now(),
@@ -155,13 +157,12 @@ class MovieActivityTests(TestCase):
         task_mock.assert_not_called()
 
     def test_rating_updated_creates_activity(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 4.0
-        watched.save()
+        corrected(watched, rating=4.0)
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Rated", obj["content"])
@@ -178,17 +179,15 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_rating_update_updates_existing_activity(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
         first_act = FediActivity.objects.get()
         first_id = first_act.ap_id
-        watched.rating = 4.0
-        watched.save()
-        watched.rating = 5.0
-        watched.save()
+        corrected(watched, rating=4.0)
+        corrected(watched, rating=5.0)
         self.assertEqual(FediActivity.objects.count(), 1)
         act = FediActivity.objects.get()
         self.assertEqual(act.type, "Update")
@@ -200,13 +199,12 @@ class MovieActivityTests(TestCase):
         # The bug this guards: a viewing whose date was corrected raised no
         # Update, so the note went on naming the day the log was first written —
         # in its sentence and in its startTime — wherever it had reached.
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=datetime(2026, 8, 17, 19, 41, tzinfo=UTC),
         )
-        watched.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
-        watched.save()
+        corrected(watched, watched_date=datetime(2026, 1, 11, tzinfo=UTC))
 
         act = FediActivity.objects.get()
         self.assertEqual(act.type, "Update")
@@ -214,13 +212,12 @@ class MovieActivityTests(TestCase):
         self.assertIn("2026-01-11", act.payload["object"]["content"])
 
     def test_review_created_creates_activity(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.review = "Great!"
-        watched.save()
+        corrected(watched, review="Great!")
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Great!", obj["content"])
@@ -239,17 +236,15 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_review_update_has_full_object(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.review = "First!"
-        watched.save()
+        corrected(watched, review="First!")
         note_id = FediActivity.objects.get().payload["object"]["id"]
 
-        watched.review = "Updated review"
-        watched.save()
+        corrected(watched, review="Updated review")
 
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
@@ -261,14 +256,12 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["review"], "Updated review")
 
     def test_timeline_shows_rating_and_review(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 4.0
-        watched.review = "Great!"
-        watched.save()
+        corrected(watched, rating=4.0, review="Great!")
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         # The grade is drawn as stars; this is what it says out loud.
         self.assertContains(response, "Rated 4.0 out of 5")
@@ -277,15 +270,14 @@ class MovieActivityTests(TestCase):
         self.assertNotContains(response, "#Movie")
 
     def test_review_delete_marks_activity_deleted(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.review = "Great!"
-        watched.save()
+        corrected(watched, review="Great!")
         act = FediActivity.objects.get()
-        watched.delete()
+        destroyed(watched)
         act.refresh_from_db()
         self.assertEqual(act.type, "Delete")
         self.assertIsNotNone(act.deleted_at)
@@ -294,7 +286,7 @@ class MovieActivityTests(TestCase):
         profile = self.user.userprofile
         profile.fedi_enabled = False
         profile.save()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         # Activity is still recorded locally
         self.assertEqual(FediActivity.objects.count(), 1)
         # But no deliveries are enqueued
@@ -304,7 +296,7 @@ class MovieActivityTests(TestCase):
 
     @override_settings(ACTIVITYPUB_ENABLED=False)
     def test_global_ap_disabled_records_activity(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         self.assertEqual(FediActivity.objects.count(), 1)
         from fedi.models import FediDelivery
 
@@ -314,34 +306,31 @@ class MovieActivityTests(TestCase):
         profile = self.user.userprofile
         profile.fedi_rating_review = False
         profile.save()
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 4.0
-        watched.save()
+        corrected(watched, rating=4.0)
         self.assertEqual(FediActivity.objects.count(), 1)
         from fedi.models import FediDelivery
 
         self.assertEqual(FediDelivery.objects.count(), 0)
 
     def test_activity_has_published_and_updated(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         act = FediActivity.objects.order_by("-id").first()
         obj = act.payload["object"]
         self.assertIn("published", act.payload)
         self.assertIn("published", obj)
 
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 3.0
-        watched.save()
-        watched.rating = 4.0
-        watched.save()
+        corrected(watched, rating=3.0)
+        corrected(watched, rating=4.0)
         act = FediActivity.objects.order_by("-id").first()
         obj = act.payload["object"]
         self.assertEqual(act.type, "Update")
@@ -370,18 +359,19 @@ class DeleteIsNotAPublicationTests(TestCase):
         cls.movie = Movie.objects.create(tmdb_id=1, title="The Movie")
 
     def shelve(self):
-        entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+        with self.captureOnCommitCallbacks(execute=True):
+            entry = shelve_movie(self.user, self.movie)
         entry.refresh_from_db()
         self.assertTrue(entry.ap_object_id, "the add is expected to have written a note")
         return entry
 
-    @patch("movies.signals.enqueue_fanout")
+    @patch("fedi.services.entry_notes.enqueue_fanout")
     def test_a_shelved_film_can_be_unshelved_whatever_the_review_switch_says(self, fanout):
         profile = self.user.userprofile
         profile.fedi_watchlist = True
         profile.fedi_rating_review = False
         profile.save()
-        entry = self.shelve()
+        self.shelve()
         self.assertEqual(fanout.call_count, 1, "the add went out to the peers")
         fanout.reset_mock()
         # The withdrawal is fanned out on commit, which a TestCase never reaches
@@ -391,11 +381,11 @@ class DeleteIsNotAPublicationTests(TestCase):
             patch("fedi.services.notes.enqueue_fanout") as withdrawn,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            entry.delete()
+            unshelve_movie(self.user, self.movie, forget=True)
         self.assertEqual(withdrawn.call_count, 1, "so the withdrawal has to go out too")
         self.assertEqual(FediActivity.objects.get().type, "Delete")
 
-    @patch("movies.signals.enqueue_fanout")
+    @patch("fedi.services.entry_notes.enqueue_fanout")
     def test_a_viewing_survives_the_switch_being_turned_off_after_it_went_out(self, fanout):
         """The same failure reached the other shelf by a slower road.
 
@@ -405,9 +395,7 @@ class DeleteIsNotAPublicationTests(TestCase):
         used to take with it their only way of withdrawing what they had already
         broadcast.
         """
-        entry = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-        )
+        entry = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
         entry.refresh_from_db()
         self.assertTrue(entry.ap_object_id, "the viewing is expected to have gone out")
 
@@ -419,7 +407,7 @@ class DeleteIsNotAPublicationTests(TestCase):
             patch("fedi.services.notes.enqueue_fanout") as withdrawn,
             self.captureOnCommitCallbacks(execute=True),
         ):
-            entry.delete()
+            destroyed(entry)
         self.assertEqual(withdrawn.call_count, 1)
         self.assertEqual(FediActivity.objects.get().type, "Delete")
 
@@ -427,11 +415,11 @@ class DeleteIsNotAPublicationTests(TestCase):
     def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):
         # The master switch is the one condition that still holds: a member who
         # has stopped federating is not made to send anything on their way out.
-        entry = self.shelve()
+        self.shelve()
         profile = self.user.userprofile
         profile.fedi_enabled = False
         profile.save()
         fanout.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
-            entry.delete()
+            unshelve_movie(self.user, self.movie, forget=True)
         self.assertEqual(fanout.call_count, 0)

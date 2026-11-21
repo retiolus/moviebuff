@@ -15,6 +15,9 @@ from moviebuff.visibility import default_for
 def shelve(model, user, *, source=SOURCE_MANUAL, **title):
     """Put ``title`` on ``user``'s watchlist, unless it is there already.
 
+    Returns the live row and whether this call wrote it, which is the one case
+    with anything to tell the member's followers.
+
     Never twice: the table holds one live row per member and title, and a second
     press racing the first finds the row the first wrote. A row the member took
     back is not in the way: putting it back is a second gesture and gets a second
@@ -22,28 +25,32 @@ def shelve(model, user, *, source=SOURCE_MANUAL, **title):
     whatever its note is still doing on other servers.
 
     The row is written in whatever transaction the caller holds, never in one of
-    its own: the note it publishes is queued as it is written, and must not reach a
-    worker before the row it is about has been committed.
+    its own, so that the note its caller publishes is written with it.
     """
     entries = model.objects.live().filter(user=user, **title)
     entry = entries.first()
     if entry is not None:
-        return entry
+        return entry, False
     try:
-        return model.objects.create(user=user, visibility=default_for(user), source=source, **title)
+        entry = model.objects.create(
+            user=user, visibility=default_for(user), source=source, **title
+        )
     except IntegrityError:
         if transaction.get_connection().in_atomic_block:
             raise
-        return entries.get()
+        return entries.get(), False
+    return entry, True
 
 
 def unshelve(model, user, *, forget=False, **title):
     """Take ``title`` off ``user``'s watchlist, by the rule every shelf obeys.
 
-    A slip caught inside the correction window takes its note down with it; past
-    that the row is marked and the note stays published, and the peers are told the
-    title has left the shelf. ``forget`` is the member asking for the note to go
-    anyway. See :mod:`moviebuff.shelf_rows`.
+    A slip caught inside the correction window is destroyed; past that the row is
+    marked and kept. ``forget`` is the member asking for it to go anyway. See
+    :mod:`moviebuff.shelf_rows`. Returns each row taken back and whether it was
+    destroyed, for the caller to say so.
     """
-    for entry in model.objects.live().filter(user=user, **title):
-        retract(entry, forget=forget)
+    return [
+        (entry, retract(entry, forget=forget))
+        for entry in model.objects.live().filter(user=user, **title)
+    ]

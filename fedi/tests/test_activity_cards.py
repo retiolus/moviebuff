@@ -18,7 +18,8 @@ from fedi.cards import (
     remote_author,
 )
 from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST
-from movies.models import Movie, Watched, Watchlist
+from movies.models import Movie
+from movies.tests.factories import corrected, logged, shelved
 
 
 class NoteActionTests(SimpleTestCase):
@@ -214,12 +215,8 @@ class RenderedCardTests(TestCase):
         )
 
     def test_the_timeline_says_each_thing_once(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
-        watched.rating = 4.0
-        watched.review = "Great!"
-        watched.save()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
+        corrected(watched, rating=4.0, review="Great!")
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         body = response.content.decode()
         self.assertEqual(body.count("Great!"), 1)
@@ -231,19 +228,19 @@ class RenderedCardTests(TestCase):
         self.assertNotIn("{%", body)
 
     def test_a_viewing_wears_the_colour_the_whole_site_gives_that_state(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "state-badge state-watched")
         # The grade has its own colour already, on the stars.
         self.assertNotContains(response, "state-rated")
 
     def test_a_watchlist_entry_wears_the_other_one(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "state-badge state-watchlist")
 
     def test_a_card_names_who_posted_it(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, 'class="activity-name"')
         self.assertContains(response, "@alice")
@@ -255,7 +252,7 @@ class RenderedCardTests(TestCase):
         )
 
     def test_the_menu_offers_a_post_of_ours_no_second_place_to_read_it(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "menu-disclosure")
         self.assertContains(response, "Copy link")
@@ -263,7 +260,7 @@ class RenderedCardTests(TestCase):
         self.assertNotContains(response, "Open the original post")
 
     def test_only_the_account_that_posted_it_is_offered_the_delete(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         page = f"/users/{self.user.username}?tab=activity"
         self.assertNotContains(self.client.get(page), "Delete")
         self.client.force_login(self.user)
@@ -272,7 +269,7 @@ class RenderedCardTests(TestCase):
     def test_a_card_says_what_was_done_and_not_only_where_it_landed(self):
         # The badge says "watched"; only the sentence says watched what, and a
         # feed of series read the same on every card without it.
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "watched a movie")
 
@@ -280,26 +277,26 @@ class RenderedCardTests(TestCase):
         self.movie.runtime = "166"
         self.movie.genres = ["Science Fiction"]
         self.movie.save()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "activity-chip")
         self.assertContains(response, "2h 46m")
         self.assertContains(response, "Science Fiction")
 
     def test_the_year_is_set_beside_the_name_and_not_inside_it(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, 'class="activity-year">2020<')
 
     def test_the_menu_sits_with_everything_else_that_may_be_done(self):
         # It used to be pinned at the top, which put the least used control on
         # the card where the eye lands first.
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         body = self.client.get(f"/users/{self.user.username}?tab=activity").content.decode()
         self.assertLess(body.index('class="activity-bar"'), body.index("menu-disclosure"))
 
     def test_a_card_says_when_in_the_room_the_line_has(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         body = response.content.decode()
         # Written out in full it was as wide as the sentence it ends, and on a
@@ -314,7 +311,7 @@ class RenderedCardTests(TestCase):
 
     def test_the_post_s_own_page_prints_the_moment_in_full(self):
         # The page somebody opens when the moment is what they came for.
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelved(user=self.user, movie=self.movie)
         note_id = self.user.fediactor.activities.first().payload["object"]["id"]
         response = self.client.get(urlparse(note_id).path)
         self.assertContains(response, "activity-posted")

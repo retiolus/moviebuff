@@ -13,8 +13,10 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.services.pieces import CATALOGUE_TYPES
-from movies.models import Movie, Watched
-from tv.models import TvShow, TvWatch
+from movies.models import Movie
+from movies.tests.factories import logged
+from tv.models import TvShow
+from tv.tests.factories import logged_watch
 
 HASHTAG = "Hashtag"
 
@@ -43,28 +45,24 @@ class HashtagTests(TestCase):
         return [tag["name"] for tag in note["tag"] if tag.get("type") == HASHTAG]
 
     def test_a_viewing_declares_the_words_it_ends_on(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-        )
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
         note = self.last_note()
 
         self.assertEqual(self.hashtags(note), ["#Movie", "#Watched", "#Rated"])
 
     def test_a_show_declares_its_own(self):
-        TvWatch.objects.create(user=self.user, show=self.show, watched_date=timezone.now())
+        logged_watch(user=self.user, show=self.show, watched_date=timezone.now())
         note = self.last_note()
 
         self.assertEqual(self.hashtags(note), ["#TV", "#Watched"])
 
     def test_a_viewing_nobody_graded_claims_no_grade(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         self.assertNotIn("#Rated", self.hashtags(self.last_note()))
 
     def test_the_sentence_links_what_the_note_declares(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=3.0
-        )
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=3.0)
         note = self.last_note()
 
         for tag in note["tag"]:
@@ -74,7 +72,7 @@ class HashtagTests(TestCase):
             self.assertIn(f'rel="tag">{tag["name"]}</a>', note["content"])
 
     def test_a_hashtag_is_addressed_on_this_server(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         first = next(tag for tag in self.last_note()["tag"] if tag["type"] == HASHTAG)
 
         self.assertEqual(first["href"], "https://example.com/tags/movie")
@@ -82,9 +80,7 @@ class HashtagTests(TestCase):
     def test_the_work_is_still_the_one_catalogue_entry(self):
         # A catalogue drops a note naming two works, and reads past everything
         # it does not know — which is what the hashtags are to it.
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
-        )
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0)
         note = self.last_note()
 
         catalogue = [tag for tag in note["tag"] if tag["type"] in CATALOGUE_TYPES]

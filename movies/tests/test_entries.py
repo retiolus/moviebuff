@@ -4,7 +4,7 @@ import datetime
 from unittest import mock
 
 from django.contrib.auth.models import User
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -110,16 +110,14 @@ class WatchlistNoteLeavesAfterTheRowTests(TestCase):
         cls.user.userprofile.fedi_enabled = True
         cls.user.userprofile.save()
 
-    def test_the_note_is_queued_in_the_request_s_own_transaction(self):
-        # Queued inside a transaction of the gesture's own, the note could reach a
-        # worker before the row it is about was committed.
+    def test_the_note_leaves_only_once_the_row_is_committed(self):
+        # Sent from inside the gesture, the note could reach a worker before the
+        # row it is about was committed.
         self.client.force_login(self.user)
-        outside = len(connection.atomic_blocks)
-        depths = []
-        with mock.patch(
-            "movies.signals.enqueue_fanout",
-            side_effect=lambda activity: depths.append(len(connection.atomic_blocks)),
-        ):
-            self.client.post(reverse("add_watchlist", args=[self.movie.id]))
-
-        self.assertEqual(depths, [outside])
+        with mock.patch("fedi.services.entry_notes.enqueue_fanout") as fanout:
+            with self.captureOnCommitCallbacks() as pending:
+                self.client.post(reverse("add_watchlist", args=[self.movie.id]))
+            fanout.assert_not_called()
+            for callback in pending:
+                callback()
+        fanout.assert_called_once()

@@ -8,7 +8,8 @@ from django.urls import reverse
 from fedi.models import FediActivity
 from fedi.services.movies import movie_ap_object
 from moviebuff.catalogues import SOURCE_WIKIDATA
-from movies.models import Movie, MovieAlias, Watched
+from movies.models import Movie, MovieAlias
+from movies.tests.factories import logged
 
 PEER_MOVIE = "https://peer.example/movies/details/4/"
 
@@ -147,7 +148,7 @@ class NoteReferencesTheMovieTests(TestCase):
     @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_viewing_points_at_the_movie_and_says_when(self):
         # Half past midnight in Paris, still the day before in UTC.
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),

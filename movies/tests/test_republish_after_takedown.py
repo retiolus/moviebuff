@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from movies.models import Movie, Watched
+from movies.tests.factories import corrected, logged
 
 
 class RepublishingAfterATakedownTests(TestCase):
@@ -26,16 +27,13 @@ class RepublishingAfterATakedownTests(TestCase):
 
     def said_again(self, rating):
         """Take a viewing's post off the profile, then grade it on a later visit."""
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         self.client.force_login(self.user)
         self.client.post(
             reverse("delete_activity", args=["dave"]), {"note_id": watched.ap_object_id}
         )
         later = Watched.objects.get(pk=watched.pk)
-        later.rating = rating
-        later.save()
+        corrected(later, rating=rating)
         later.refresh_from_db()
         return watched, later
 

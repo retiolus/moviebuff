@@ -33,7 +33,6 @@ from fedi.services.tv import (
     upsert_remote_tv_review,
 )
 from moviebuff.shelf_rows import CORRECTION_WINDOW
-from moviebuff.viewing_dates import Precision, written_as
 from tv.models import (
     FediRemoteTvReview,
     TvEpisode,
@@ -44,11 +43,12 @@ from tv.models import (
     TvWatchlist,
 )
 from tv.selectors import in_watchlist, progress_state, subject_history
+from tv.services.notes import STATE_VERBS
 from tv.services.progress import clear_progress, recompute_progress, set_progress
 from tv.services.removals import unmark_watched
 from tv.services.viewings import quick_watch, set_watched
 from tv.services.watchlist import clear_watchlist, set_watchlist
-from tv.signals import STATE_VERBS
+from tv.tests.factories import logged_watch, rewritten
 
 
 class StandingVerbTests(SimpleTestCase):
@@ -340,8 +340,8 @@ class TvEntryFederationTests(TestCase):
         # Seen whole once every episode is, whichever came last — and the grade
         # given to that one episode is not the season's.
         now = timezone.now()
-        TvWatch.objects.create(user=self.user, episode=self.e2, watched_date=now)
-        TvWatch.objects.create(user=self.user, episode=self.e1, watched_date=now, rating=4.0)
+        logged_watch(user=self.user, episode=self.e2, watched_date=now)
+        logged_watch(user=self.user, episode=self.e1, watched_date=now, rating=4.0)
 
         note = self.object_of(self.activities().order_by("pk").last())
 
@@ -419,8 +419,7 @@ class TvEntryFederationTests(TestCase):
         set_progress(self.user, self.season, TvProgress.WATCHING)
         viewing = TvWatch.objects.get(user=self.user, season=self.season)
 
-        viewing.rating = 4.0
-        viewing.save()
+        rewritten(viewing, rating=4.0)
 
         viewing.refresh_from_db()
         self.assertNotIn("watched", self.object_of(viewing.activity)["tv"])
@@ -472,8 +471,7 @@ class TvEntryFederationTests(TestCase):
         set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], rating=3.5)
         viewing = TvWatch.objects.get(user=self.user, season=self.season)
 
-        viewing.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
-        viewing.save()
+        rewritten(viewing, watched_date=datetime(2026, 1, 11, tzinfo=UTC))
 
         viewing.refresh_from_db()
         self.assertEqual(viewing.activity.type, "Update")
@@ -566,7 +564,7 @@ class TvEntryFederationTests(TestCase):
     def test_grading_with_no_picker_after_finishing_posts_a_rating(self):
         self.finish_in_an_evening()
 
-        viewing = TvWatch.objects.create(
+        viewing = logged_watch(
             user=self.user, season=self.season, watched_date=timezone.now(), rating=4.0
         )
 
@@ -587,8 +585,7 @@ class TvEntryFederationTests(TestCase):
         self.assertIsNone(viewing.activity)
         # Moving the bare viewing that is left says nothing: the evening already
         # told the season was finished.
-        viewing.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
-        viewing.save()
+        rewritten(viewing, watched_date=datetime(2026, 1, 11, tzinfo=UTC))
         self.assertEqual(self.activities().exclude(type="Delete").count(), before)
 
     def test_unticking_while_grading_is_no_rating(self):
@@ -706,8 +703,9 @@ class TvEntryFederationTests(TestCase):
         watching = self.activities().get()
         long_ago = timezone.now() - timedelta(days=400)
 
-        with written_as(long_ago, Precision.DAY):
-            set_watched(self.user, self.season, episodes_watched=[self.e1], watched_date=long_ago)
+        set_watched(
+            self.user, self.season, episodes_watched=[self.e1], watched_date=long_ago, sent=False
+        )
 
         watching.refresh_from_db()
         self.assertEqual(watching.type, "Create")
@@ -720,8 +718,7 @@ class TvEntryFederationTests(TestCase):
         watching = self.activities().get(payload__object__watchState="progress")
         viewing = TvWatch.objects.get(user=self.user, season=self.season)
 
-        viewing.rating = 4.0
-        viewing.save()
+        rewritten(viewing, rating=4.0)
 
         watching.refresh_from_db()
         self.assertEqual(watching.type, "Create")
@@ -770,7 +767,7 @@ class TvFanoutGateTests(TestCase):
 
     def test_fanout_runs_when_the_switch_is_on(self):
         with (
-            patch("tv.signals.enqueue_fanout") as fanout,
+            patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
             set_watched(self.user, self.show)
@@ -781,7 +778,7 @@ class TvFanoutGateTests(TestCase):
         profile.fedi_rating_review = False
         profile.save(update_fields=["fedi_rating_review"])
         with (
-            patch("tv.signals.enqueue_fanout") as fanout,
+            patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
             set_watched(self.user, self.show)

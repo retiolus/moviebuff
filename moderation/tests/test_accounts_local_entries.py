@@ -14,6 +14,7 @@ from lists.services import QUIET, list_create, list_publish
 from moderation.models import AccountDecision, DecisionKind, ModerationAction
 from moderation.selectors_members import ENTRY_LABELS
 from movies.models import Movie, Watched, Watchlist
+from movies.tests.factories import logged, shelved
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist, TvWatchSession
 from tv.services.progress import set_progress
 from tv.services.viewings import quick_watch
@@ -72,7 +73,7 @@ class EntryTests(LocalAccountsTestCase):
         profile = get_or_create_profile(self.alice)
         profile.language = "fr"
         profile.save(update_fields=["language"])
-        entry = Watched.objects.create(user=self.alice, movie=self.film, watched_date=OLD)
+        entry = logged(user=self.alice, movie=self.film, watched_date=OLD)
         entry.refresh_from_db()
         with translation.override("fr"):
             in_french = str(ENTRY_LABELS["film"])
@@ -91,7 +92,7 @@ class EntryTests(LocalAccountsTestCase):
         self.assertNotIn(in_english, body)
 
     def test_a_film_viewing_is_deleted_for_good_even_an_old_one_and_its_note_withdrawn(self):
-        entry = Watched.objects.create(
+        entry = logged(
             user=self.alice, movie=self.film, watched_date=OLD, rating=4.0, review="Great"
         )
         Watched.all_viewings.filter(pk=entry.pk).update(created_at=OLD)
@@ -105,7 +106,7 @@ class EntryTests(LocalAccountsTestCase):
         self.assert_withdrawn(activity)
 
     def test_a_viewing_the_member_took_back_whose_post_still_stands_can_still_be_removed(self):
-        entry = Watched.objects.create(
+        entry = logged(
             user=self.alice, movie=self.film, watched_date=OLD, rating=4.0, review="Great"
         )
         Watched.all_viewings.filter(pk=entry.pk).update(created_at=OLD, removed_at=timezone.now())
@@ -117,7 +118,7 @@ class EntryTests(LocalAccountsTestCase):
         self.assertFalse(Watched.all_viewings.filter(pk=entry.pk).exists())
 
     def test_a_film_on_the_watchlist_is_deleted_and_its_note_withdrawn(self):
-        entry = Watchlist.objects.create(user=self.alice, movie=self.film)
+        entry = shelved(user=self.alice, movie=self.film)
         entry.refresh_from_db()
         activity = FediActivity.objects.filter(payload__object__id=entry.ap_object_id).first()
         self.assertIsNotNone(activity)
@@ -222,7 +223,7 @@ class EntryTests(LocalAccountsTestCase):
 
     def test_what_is_not_the_members_or_not_there_is_answered_404(self):
         bob = a_member("bob")
-        theirs = Watched.objects.create(user=bob, movie=self.film, watched_date=OLD)
+        theirs = logged(user=bob, movie=self.film, watched_date=OLD)
 
         for ref in (f"film:{theirs.pk}", "film:999999", "nonsense:1", "film:x", ""):
             with self.subTest(ref=ref):
@@ -231,7 +232,7 @@ class EntryTests(LocalAccountsTestCase):
         self.assertTrue(Watched.all_viewings.filter(pk=theirs.pk).exists())
 
     def test_an_entry_of_a_member_out_of_reach_is_not_removed(self):
-        film = Watched.objects.create(user=self.mod, movie=self.film, watched_date=OLD)
+        film = logged(user=self.mod, movie=self.film, watched_date=OLD)
 
         refused = self.client.post(
             reverse("moderation_local_entry_remove", args=["mod"]), {"entry": f"film:{film.pk}"}
@@ -241,7 +242,7 @@ class EntryTests(LocalAccountsTestCase):
         self.assertTrue(Watched.all_viewings.filter(pk=film.pk).exists())
 
     def test_the_page_lists_the_latest_entries_each_with_its_remove_link(self):
-        entry = Watched.objects.create(user=self.alice, movie=self.film, watched_date=OLD)
+        entry = logged(user=self.alice, movie=self.film, watched_date=OLD)
 
         page = self.client.get(self.page())
 

@@ -10,6 +10,7 @@ from moviebuff.visibility import sayable_in
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from ..selectors import logged_watch, progress_includes_specials, progress_state
+from .notes import said
 from .progress import is_finished, seasons_counted
 
 
@@ -59,7 +60,7 @@ def _season_finish_told(season, told) -> bool:
     )
 
 
-def carry_completion_up(user, subject) -> None:
+def carry_completion_up(user, subject) -> list:
     """Move a finished season or show to the day its last episode was seen.
 
     A season is marked watched on the day the member marks it, and that used to
@@ -72,6 +73,8 @@ def carry_completion_up(user, subject) -> None:
     Only a viewing the member already holds is moved, and only forwards. Ticking
     an episode is not a way of claiming the season, and a season logged after
     its last episode was seen was logged when the member says it was.
+
+    Returns each viewing moved, with what it said before, for its note to follow.
     """
     if isinstance(subject, TvEpisode):
         season, show = subject.season, subject.season.show
@@ -80,29 +83,28 @@ def carry_completion_up(user, subject) -> None:
     elif isinstance(subject, TvShow):
         season, show = None, subject
     else:
-        return
-    if season is not None:
-        _redate_if_finished(user, season)
-    _redate_if_finished(user, show)
+        return []
+    containers = [season, show] if season is not None else [show]
+    return [moved for moved in (_redate_if_finished(user, c) for c in containers) if moved]
 
 
-def _redate_if_finished(user, subject) -> None:
+def _redate_if_finished(user, subject):
     """Date ``subject``'s viewing by its last episode, when every one is seen."""
     entry = logged_watch(subject, user)
     # A month, a year or no date at all is the member's own rough answer, and the
     # day an episode under it was ticked does not make it any more precise.
     if entry is None or entry.watched_precision != Precision.DAY:
-        return
+        return None
     finished = finished_on(user, subject)
     if finished is None:
-        return
+        return None
     moment, precision = finished
     if precision != Precision.DAY or moment <= entry.watched_date:
-        return
-    # Saved whole rather than through update_fields: the note that carries this
-    # viewing is rewritten by the receiver on the way out, and it reads the row.
+        return None
+    was = said(entry)
     entry.watched_date = moment
     entry.save()
+    return entry, was
 
 
 def finished_on(user, subject):

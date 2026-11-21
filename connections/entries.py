@@ -37,6 +37,7 @@ from movies.entries import unlog_movie
 from movies.models import PROVIDER_IMDB as FILM_IMDB
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.models import Movie, Watched
+from movies.publishing import publish_viewing, said
 from movies.selectors import logged_entry, resolve_movie
 from movies.services import catalogue_movie
 from tv.models import PROVIDER_IMDB as SHOW_IMDB
@@ -189,7 +190,7 @@ def log_film(user, movie, watch, stamped, *, source, visibility=None):
     reference = _reference(watch, stamped)
     try:
         with transaction.atomic():
-            Watched.objects.create(
+            entry = Watched.objects.create(
                 user=user,
                 movie=movie,
                 watched_date=watch.played_at or stamped,
@@ -198,6 +199,7 @@ def log_film(user, movie, watch, stamped, *, source, visibility=None):
                 source_ref=reference,
                 visibility=visibility or default_for(user),
             )
+            publish_viewing(entry, sent=True)
     except IntegrityError:
         # The database has answered: something of ours already carries this name.
         # Asked of the rows instead, the question would have the wrong answer — a
@@ -340,8 +342,12 @@ def _grade_film(user, movie, watch):
         return InboxEvent.IGNORED, _("There is nothing logged here to put that rating on.")
     if entry.rating is not None:
         return InboxEvent.IGNORED, _("You had already graded that here, so your grade stands.")
+    before = said(entry)
     entry.rating = watch.rating
-    entry.save(update_fields=["rating"])
+    with transaction.atomic():
+        entry.save(update_fields=["rating"])
+        if said(entry) != before:
+            publish_viewing(entry, sent=True)
     return InboxEvent.PROCESSED, _("Added the rating you had not recorded.")
 
 

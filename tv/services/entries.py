@@ -2,20 +2,22 @@
 
 Each gesture is one function, whoever makes it — the site's views today, a media
 server or an import as they move over — so a rule written here holds on every
-path. Publishing still happens on the rows being written (see :mod:`tv.signals`);
-these functions write them exactly as the views used to.
+path. Each says what it did to the publisher (:mod:`tv.services.publishing`) as it
+does it.
 """
 
 from __future__ import annotations
 
 from django.db import transaction
 
-from moviebuff.viewing_dates import Precision, written_as
+from moviebuff.viewing_dates import Precision, is_news
 from moviebuff.viewings import BARE, SOURCE_MANUAL, NotOutYet, beside_the_grade_holder, regrade
 
 from ..models import TvEpisode, TvWatch, subject_field
 from .completion import carry_completion_up
+from .notes import said
 from .progress import recompute_progress, set_progress, take_back_giving_up
+from .publishing import watch_written, watches_rewritten
 from .removals import remove_viewing
 from .runs import leave_watch_session, settle_watch_session
 from .sweeps import carry_the_sweep, restamp_the_sweep
@@ -45,13 +47,8 @@ def mark_watched(user, subject, *, announce=False, **viewing):
     held = subject_watch(user, subject)
     if held is None and not has_aired(subject):
         raise NotOutYet
-    with written_as(
-        viewing["watched_date"],
-        viewing["watched_precision"],
-        published=held.activity if held is not None else None,
-        announce=announce,
-    ):
-        return set_watched(user, subject, **viewing)
+    sent = is_news(viewing["watched_date"], viewing["watched_precision"], announce=announce)
+    return set_watched(user, subject, sent=sent, **viewing)
 
 
 def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
@@ -64,7 +61,8 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
     settled as it stands then, closed.
     """
     current = None
-    with transaction.atomic(), written_as(watched_date, Precision.DAY, announce=announce):
+    sent = is_news(watched_date, Precision.DAY, announce=announce)
+    with transaction.atomic():
         for episode in sorted(episodes, key=lambda e: (e.season.season_number, e.episode_number)):
             if TvWatch.objects.filter(user=user, episode=episode).exists():
                 continue
@@ -73,10 +71,10 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
                 # Opening the new run closed this one in the database, behind the
                 # copy held here; settling the copy as it was would reopen it.
                 current.refresh_from_db(fields=["closed_at"])
-                settle_watch_session(current, watched_date)
+                settle_watch_session(current, watched_date, sent=sent)
             current = entry.session
         if current is not None:
-            settle_watch_session(current, watched_date)
+            settle_watch_session(current, watched_date, sent=sent)
 
 
 def log_viewing(user, entry, *, was, announce=False):
@@ -90,6 +88,9 @@ def log_viewing(user, entry, *, was, announce=False):
     subject = entry.subject
     if entry.pk is None and not has_aired(subject):
         raise NotOutYet
+    # What its note said, read back as it is stored: the form has already written
+    # its answers onto ``entry``.
+    before = said(TvWatch.all_viewings.get(pk=entry.pk)) if entry.pk is not None else None
     others = TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
     if entry.pk is not None:
         others = others.exclude(pk=entry.pk)
@@ -97,21 +98,24 @@ def log_viewing(user, entry, *, was, announce=False):
     grade = (entry.rating, entry.review, entry.spoiler)
     if not holds_the_grade:
         entry.rating, entry.review, entry.spoiler = BARE
+    sent = is_news(entry.watched_date, entry.watched_precision, announce=announce)
     # One write: a season moved without the episodes it carries is the correction
     # undone by the next tick, and a grade moved is a grade nobody holds until both
     # rows are written.
-    with (
-        transaction.atomic(),
-        written_as(
-            entry.watched_date, entry.watched_precision, published=entry.activity, announce=announce
-        ),
-    ):
+    with transaction.atomic():
         # Settled before the viewing is written: the note it raises reads the standing.
         take_back_giving_up(user, subject, dated=entry.watched_date)
         entry.save()
-        carry_the_sweep(user, entry, was)
+        watch_written(entry, was=before, sent=sent)
+        watches_rewritten(carry_the_sweep(user, entry, was))
         if holder is not None:
-            regrade(holder, BARE if holds_the_grade else grade)
+            held = said(holder)
+            if regrade(holder, BARE if holds_the_grade else grade):
+                watch_written(
+                    holder,
+                    was=held,
+                    sent=is_news(holder.watched_date, holder.watched_precision),
+                )
     if speaks_on_its_own(entry):
         # Saying something about one episode, or to somebody else, takes it out
         # of the run it was ticked in, so it can carry a note of its own.
@@ -122,7 +126,7 @@ def log_viewing(user, entry, *, was, announce=False):
         # A date corrected on an episode moves the season it finished. A date
         # corrected on the season itself is the member telling us when they
         # finished it, and is left where they put it.
-        carry_completion_up(user, subject)
+        watches_rewritten(carry_completion_up(user, subject))
     return entry
 
 

@@ -14,9 +14,9 @@ fills gaps, and what somebody typed here outranks what a file from elsewhere say
 about them — anything else would make running one a risk rather than a
 convenience.
 
-Everything written here is a record, not an announcement: it happens inside
-:func:`fedi.backfill.backfilling`, so the notes exist, the account shows them,
-and nobody's feed is flooded with a decade of viewings. See that module.
+Everything written here is a record, not an announcement: each entry is
+published as one that is not sent, so the notes exist, the account shows them,
+and nobody's feed is flooded with a decade of viewings.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 
 from connectors.tmdb_connector import TMDbConnector
-from fedi.backfill import backfilling
 from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
 from imports.own_lists import write_lists
@@ -377,14 +376,12 @@ def apply(job, *, limit=None) -> int:
     marked as written, so a run cut short carries on rather than starting over.
     Returns how many are left after this batch.
 
-    Every write happens as a backfill, so each entry becomes a note the account
-    serves and none of them is delivered — see :mod:`fedi.backfill`.
+    Every entry becomes a note the account serves and none of them is delivered.
     """
     _mark(job, ImportJob.APPLYING)
     rows = _unwritten(job).select_related("movie", "show", "season")
-    with backfilling():
-        for item in list(rows[:limit] if limit else rows):
-            _apply_one(job.user, item, job.source)
+    for item in list(rows[:limit] if limit else rows):
+        _apply_one(job.user, item, job.source)
     left = _unwritten(job).count()
     if not left:
         write_lists(job)

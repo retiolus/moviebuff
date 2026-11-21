@@ -14,6 +14,7 @@ from imports.writing.shared import day_of, joined, viewing_date
 from moviebuff.viewing_dates import Precision
 from moviebuff.visibility import default_for
 from movies.models import Watched, Watchlist
+from movies.publishing import publish_viewing, publish_watchlist_line
 from movies.selectors import logged_entry
 
 # How long a review may be. A source is free to hand over more than the column holds.
@@ -27,7 +28,8 @@ def write_movie(user, item, movie, source_key):
         # binding it here would make it a local for the whole function.
         created = not Watchlist.objects.live().filter(user=user, movie=movie).exists()
         if created:
-            Watchlist.objects.create(user=user, movie=movie, visibility=default_for(user))
+            line = Watchlist.objects.create(user=user, movie=movie, visibility=default_for(user))
+            publish_watchlist_line(line, sent=False)
         return _("Added to your watchlist.") if created else ""
     if item.shelf != WATCHED:
         # A film has no "watching" and no "dropped" here. Leaving it alone is
@@ -38,7 +40,7 @@ def write_movie(user, item, movie, source_key):
     entry = logged_entry(movie, user)
     if entry is None:
         review = (item.review or "")[:MOVIE_REVIEW_LIMIT]
-        Watched.objects.create(
+        entry = Watched.objects.create(
             user=user,
             movie=movie,
             **viewing_date(item.watched_date),
@@ -49,6 +51,7 @@ def write_movie(user, item, movie, source_key):
             source_ref=item.source_ref,
             visibility=default_for(user),
         )
+        publish_viewing(entry, sent=False)
         return _("Logged as watched.")
     return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT)
 
@@ -76,7 +79,7 @@ def _write_viewings(user, item, movie, source_key):
     plays = [(ref, day_of(on)) for ref, on in item.viewings if ref not in spent]
     written = 0
     for ref, day in _not_logged_yet(plays, list(elsewhere)):
-        Watched.objects.create(
+        entry = Watched.objects.create(
             user=user,
             movie=movie,
             **viewing_date(day),
@@ -84,6 +87,7 @@ def _write_viewings(user, item, movie, source_key):
             source_ref=ref[:255],
             visibility=default_for(user),
         )
+        publish_viewing(entry, sent=False)
         written += 1
     done = []
     if written:
@@ -161,6 +165,7 @@ def _fill_in(entry, item, source_key, *, limit):
         return ""
     saved = [*filled, "spoiler"] if "review" in filled else filled
     entry.save(update_fields=[*saved, *_claim(entry, item, source_key)])
+    publish_viewing(entry, sent=False)
     if len(filled) == 2:
         return _("Added the rating and the review you had not recorded.")
     if "rating" in filled:

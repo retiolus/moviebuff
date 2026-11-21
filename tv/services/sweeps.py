@@ -4,6 +4,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db.models import Q
 
 from ..models import TvProgress, TvWatch, container_field
+from .notes import said
 from .progress import recompute_progress, recount_around_what_was_typed
 
 
@@ -51,9 +52,8 @@ def record_the_sweep(user, viewing, episodes) -> None:
     What lets a history draw one line for a season marked whole rather than
     eleven. Only the bare ones: a viewing somebody graded or reviewed, one already
     ticked off in a run of its own, or one that published a note of its own, was a
-    gesture of theirs and answers to nobody. Updated through the queryset, so a
-    hundred episodes raise no hundred activities — the same reason the sweep wrote
-    them that way.
+    gesture of theirs and answers to nobody. Updated through the queryset: a
+    hundred episodes are one statement, and none of them says anything new.
     """
     episodes = list(episodes)
     if not episodes or viewing is None or viewing.episode_id is not None:
@@ -69,17 +69,17 @@ def record_the_sweep(user, viewing, episodes) -> None:
     ).update(swept_by=viewing)
 
 
-def episodes_covered(viewing: TvWatch) -> list[tuple[int, int]]:
+def episodes_covered(viewing: TvWatch, picked=()) -> list[tuple[int, int]]:
     """The episodes a viewing of a season or a series covered, as season/number pairs.
 
     Those it swept in, and those the member ticked in its picker as it was saved
-    (``viewing.sweeping``) — an episode already ticked in an evening of its own is
+    (``picked``) — an episode already ticked in an evening of its own is
     claimed by nobody's sweep, and is still one this viewing says was seen.
     """
     if viewing.pk is None or viewing.episode_id is not None:
         return []
     covered = Q(swept_by=viewing)
-    picked = list(getattr(viewing, "sweeping", ()))
+    picked = list(picked)
     if picked:
         covered |= Q(episode__in=picked)
     return list(
@@ -90,7 +90,7 @@ def episodes_covered(viewing: TvWatch) -> list[tuple[int, int]]:
     )
 
 
-def carry_the_sweep(user, viewing, was) -> None:
+def carry_the_sweep(user, viewing, was) -> list:
     """Settle what a viewing moved from the date ``was`` to the date it says now carries along.
 
     ``was`` is the date and its precision the viewing held before, ``None`` for
@@ -114,27 +114,32 @@ def carry_the_sweep(user, viewing, was) -> None:
     of the sweep that dated it, and nothing drags it along afterwards.
 
     A swept episode given an audience of its own published a note, and that note
-    says the day too: one still standing is saved whole, so it is rewritten with
-    the day rather than left on the old one. One the member took down is moved
-    without a word — saving it would publish it again.
+    says the day too: one still standing is returned, with what it said before,
+    for its note to be rewritten with the day rather than left on the old one. One
+    the member took down is moved without a word — rewriting it would publish it
+    again.
     """
-    said = {"watched_date": viewing.watched_date, "watched_precision": viewing.watched_precision}
-    if was is None or was == tuple(said.values()):
-        return
+    dated = {"watched_date": viewing.watched_date, "watched_precision": viewing.watched_precision}
+    if was is None or was == tuple(dated.values()):
+        return []
     if viewing.episode_id is not None:
         if viewing.swept_by_id is not None:
             TvWatch.objects.filter(pk=viewing.pk).update(swept_by=None)
             viewing.swept_by = None
-        return
+        return []
     # Bare as it is now, not as it was when the sweep ran: a tick swept in blank
     # and graded afterwards keeps its link to the viewing, and moving it would take
     # a day away from somebody who had since made that episode their own.
     swept = TvWatch.objects.filter(
         user=user, swept_by=viewing, rating__isnull=True, review=""
-    ).exclude(**said)
+    ).exclude(**dated)
+    rewritten = []
     for published in swept.filter(activity__isnull=False, activity__deleted_at__isnull=True):
+        before = said(published)
         published.watched_date = viewing.watched_date
         published.watched_precision = viewing.watched_precision
         published.save()
+        rewritten.append((published, before))
     # What is left still needs moving: the ones saved above are on the new day.
-    swept.update(**said)
+    swept.update(**dated)
+    return rewritten

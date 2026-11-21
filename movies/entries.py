@@ -2,9 +2,8 @@
 
 Each gesture is one function, whoever makes it — the site's views today, a media
 server or an import as they move over — so a rule written here holds on every path.
-Where an entry came from is recorded on it. Publishing still happens on the rows
-being written (see :mod:`movies.signals`); these functions write the rows exactly
-as the views used to.
+Where an entry came from is recorded on it, and each gesture tells the publisher
+(:mod:`movies.publishing`) what it did.
 """
 
 from __future__ import annotations
@@ -13,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.shelf_rows import retract
-from moviebuff.viewing_dates import written_as
+from moviebuff.viewing_dates import is_news
 from moviebuff.viewings import (
     BARE,
     SOURCE_MANUAL,
@@ -25,6 +24,13 @@ from moviebuff.visibility import default_for
 from moviebuff.watchlists import shelve, unshelve
 
 from .models import Watched, WatchedRemoval, Watchlist
+from .publishing import (
+    publish_viewing,
+    publish_watchlist_line,
+    said,
+    viewing_taken_back,
+    watchlist_line_taken_back,
+)
 from .selectors import has_come_out
 
 
@@ -38,13 +44,16 @@ def watch_today(user, movie, *, source=SOURCE_MANUAL):
         return None
     if not has_come_out(movie):
         raise NotOutYet
-    return Watched.objects.create(
-        user=user,
-        movie=movie,
-        watched_date=timezone.now(),
-        visibility=default_for(user),
-        source=source,
-    )
+    with transaction.atomic():
+        entry = Watched.objects.create(
+            user=user,
+            movie=movie,
+            watched_date=timezone.now(),
+            visibility=default_for(user),
+            source=source,
+        )
+        publish_viewing(entry, sent=True)
+    return entry
 
 
 def log_viewing(
@@ -68,6 +77,10 @@ def log_viewing(
     """
     if entry.pk is None and not has_come_out(entry.movie):
         raise NotOutYet
+    # What its note said, read back as it is stored: a bound form has already
+    # written its answers onto ``entry``.
+    before = said(Watched.all_viewings.get(pk=entry.pk)) if entry.pk is not None else None
+    sent = is_news(watched_date, watched_precision, announce=announce)
     with transaction.atomic():
         others = Watched.objects.filter(user=user, movie=entry.movie)
         if entry.pk is not None:
@@ -77,12 +90,11 @@ def log_viewing(
         entry.watched_date, entry.watched_precision = watched_date, watched_precision
         entry.visibility = visibility
         entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
-        with written_as(
-            watched_date, watched_precision, published=entry.activity, announce=announce
-        ):
-            entry.save()
-        if holder is not None:
-            regrade(holder, BARE if holds_the_grade else grade)
+        entry.save()
+        if said(entry) != before:
+            publish_viewing(entry, sent=sent)
+        if holder is not None and regrade(holder, BARE if holds_the_grade else grade):
+            publish_viewing(holder, sent=is_news(holder.watched_date, holder.watched_precision))
     return entry
 
 
@@ -103,7 +115,7 @@ def remove_viewing(entry, *, forget=False):
             watched_precision=entry.watched_precision,
             source=entry.source,
         )
-        retract(entry, forget=forget)
+        viewing_taken_back(entry, destroyed=retract(entry, forget=forget))
 
 
 def unlog_movie(user, movie, *, forget=False):
@@ -114,9 +126,14 @@ def unlog_movie(user, movie, *, forget=False):
 
 def shelve_movie(user, movie, *, source=SOURCE_MANUAL):
     """Put ``movie`` on ``user``'s watchlist; see :func:`moviebuff.watchlists.shelve`."""
-    return shelve(Watchlist, user, source=source, movie=movie)
+    with transaction.atomic():
+        entry, written = shelve(Watchlist, user, source=source, movie=movie)
+        if written:
+            publish_watchlist_line(entry, sent=True)
+    return entry
 
 
 def unshelve_movie(user, movie, *, forget=False):
     """Take ``movie`` off ``user``'s watchlist; see :func:`moviebuff.watchlists.unshelve`."""
-    unshelve(Watchlist, user, forget=forget, movie=movie)
+    for entry, destroyed in unshelve(Watchlist, user, forget=forget, movie=movie):
+        watchlist_line_taken_back(entry, destroyed=destroyed)

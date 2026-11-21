@@ -32,8 +32,9 @@ from fedi.services.farewell import say_goodbye
 from fedi.services.replies import post_reply
 from fedi.tasks import deliver_activity, deliver_farewell, send_to_actor
 from lists.services import QUIET, list_create, list_publish, list_update
-from movies.models import Movie, Watched
+from movies.models import Movie
 from movies.selectors import member_rating, movie_reviews
+from movies.tests.factories import corrected, logged
 from notifications import services as notify
 from notifications.models import Notification
 from notifications.selectors import _posts as notified_posts
@@ -123,9 +124,7 @@ class MemberRestrictionTests(TestCase):
         return note_id
 
     def viewing(self, **fields):
-        return Watched.objects.create(
-            user=self.alice, movie=self.movie, watched_date=timezone.now(), **fields
-        )
+        return logged(user=self.alice, movie=self.movie, watched_date=timezone.now(), **fields)
 
     @staticmethod
     def card(note_id):
@@ -185,7 +184,7 @@ class MemberRestrictionTests(TestCase):
         before = self.viewing(rating=3.0)
         before.refresh_from_db()
         self.kept(Restriction.LIMITED)
-        during = Watched.objects.create(
+        during = logged(
             user=self.alice,
             movie=Movie.objects.create(tmdb_id=2, title="Heat"),
             watched_date=timezone.now(),
@@ -194,8 +193,7 @@ class MemberRestrictionTests(TestCase):
 
         for entry in (before, during):
             first = entry.activity_id
-            entry.rating = 5.0
-            entry.save()
+            corrected(entry, rating=5.0)
             entry.refresh_from_db()
             self.assertEqual(entry.activity_id, first)
             self.assertEqual(entry.activity.type, "Update")
@@ -229,8 +227,7 @@ class MemberRestrictionTests(TestCase):
         first = entry.activity_id
         self.let_go()
 
-        entry.rating = 5.0
-        entry.save()
+        corrected(entry, rating=5.0)
         entry.refresh_from_db()
 
         self.assertEqual(entry.activity_id, first)
@@ -243,8 +240,7 @@ class MemberRestrictionTests(TestCase):
         entry.refresh_from_db()
         first = entry.activity_id
 
-        entry.visibility = "public"
-        entry.save()
+        corrected(entry, visibility="public")
         entry.refresh_from_db()
 
         self.assertNotEqual(entry.activity_id, first)

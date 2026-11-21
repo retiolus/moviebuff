@@ -14,20 +14,23 @@ from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, container_field
 from ..selectors import progress_includes_specials
+from .notes import standing_moved, standing_taken_back
 
 
-def set_progress(user, subject, state, *, visibility=None, source=SOURCE_MANUAL):
+def set_progress(user, subject, state, *, visibility=None, source=SOURCE_MANUAL, sent=True):
     """Set ``user``'s standing on a show or a season by hand — the fact axis.
 
     What a member types, as opposed to what :func:`recompute_progress` counts.
     It is recorded as theirs, so unticking the last episode under it later does
     not sweep away a sentence nobody derived. An episode has no standing: it is
-    seen or it is not, and the viewing says so.
+    seen or it is not, and the viewing says so. ``sent`` is whether the standing
+    is news to the member's followers; an import's is not.
     """
     field = container_field(subject)
     entry = TvProgress.objects.live().filter(user=user, **{field: subject}).first()
     if entry is None:
         entry = TvProgress(user=user, **{field: subject})
+    was = entry.state if entry.pk is not None else None
     if entry.pk is None or entry.derived:
         # A count was only as visible as the ticks under it. The member's own
         # word is theirs to address: what they chose, or their default.
@@ -36,6 +39,7 @@ def set_progress(user, subject, state, *, visibility=None, source=SOURCE_MANUAL)
     entry.derived = False
     entry.source = source
     entry.save()
+    standing_moved(entry, was=was, sent=sent)
     return entry
 
 
@@ -53,7 +57,8 @@ def clear_progress(user, subject, *, forget=False):
     for entry in TvProgress.objects.live().filter(user=user, **{field: subject}):
         # A counted standing is nobody's gesture — the viewings underneath are the
         # statement — so it has no history to leave behind and simply goes.
-        retract(entry, forget=forget or entry.derived)
+        destroyed = retract(entry, forget=forget or entry.derived)
+        standing_taken_back(entry, destroyed=destroyed)
     recompute_progress(user, subject)
 
 
@@ -121,13 +126,15 @@ def take_back_giving_up(user, subject, *, dated) -> None:
     if dated is None:
         return
     for container in _containers_of(subject):
-        TvProgress.objects.live().filter(
+        for entry in TvProgress.objects.live().filter(
             user=user,
             derived=False,
             state=TvProgress.DROPPED,
             updated_at__lt=dated,
             **{container_field(container): container},
-        ).delete()
+        ):
+            entry.delete()
+            standing_taken_back(entry, destroyed=True)
 
 
 def _store_derived_progress(user, container) -> None:
@@ -157,10 +164,12 @@ def _store_derived_progress(user, container) -> None:
         return
     if entry is None:
         entry = TvProgress(user=user, **{field: container})
+    was = entry.state if entry.pk is not None else None
     entry.state = state
     entry.derived = True
     entry.visibility = visibility
     entry.save()
+    standing_moved(entry, was=was, sent=False)
 
 
 def _may_replace(said, counted) -> bool:

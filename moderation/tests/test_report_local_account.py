@@ -9,6 +9,7 @@ from fedi.models import FediReport, ReportCategory
 from fedi.services.reports import file_report
 from moderation.models import AccountDecision, Capability, DecisionKind, ModerationAction
 from movies.models import Movie, Watched
+from movies.tests.factories import logged
 from notifications.tests.harness import a_member as a_federated_member
 
 from .harness import a_role, a_superuser, staff
@@ -22,9 +23,7 @@ class ReportAboutAMemberTests(LocalAccountsTestCase):
         super().setUp()
         self.reporter = a_federated_member("bob")
         film = Movie.objects.create(tmdb_id=1, title="Dune", overview="")
-        self.entry = Watched.objects.create(
-            user=self.alice, movie=film, watched_date=timezone.now(), review="Rude"
-        )
+        self.entry = logged(user=self.alice, movie=film, watched_date=timezone.now(), review="Rude")
         self.entry.refresh_from_db()
         self.report = self.file_about(self.alice, [self.entry.ap_object_id])
 

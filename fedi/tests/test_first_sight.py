@@ -17,7 +17,8 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediFollower
 from fedi.services.notes import as_first_sight
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import corrected, logged
 
 
 class AsFirstSightTests(SimpleTestCase):
@@ -100,11 +101,8 @@ class CatchUpReachesEditedEntriesTests(TestCase):
     def test_an_entry_edited_since_it_was_published_is_still_sent(self):
         # The entry is made, then changed — which is what turns its stored
         # activity into an Update and used to take it out of the catch-up.
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
-        watched.rating = 4.0
-        watched.save()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
+        corrected(watched, rating=4.0)
         act = FediActivity.objects.filter(actor=self.actor).order_by("-id").first()
         self.assertEqual(act.type, "Update")
 
@@ -118,22 +116,16 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         self.assertIn(act.id, sent)
 
     def test_the_catch_up_shows_it_under_the_verb_a_stranger_can_read(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
-        watched.rating = 4.0
-        watched.save()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
+        corrected(watched, rating=4.0)
         act = FediActivity.objects.filter(actor=self.actor).order_by("-id").first()
 
         self.assertEqual(as_first_sight(act.payload)["type"], "Create")
         self.assertEqual(act.payload["type"], "Update")  # the row itself is untouched
 
     def test_the_outbox_and_the_catch_up_offer_an_edited_entry_unedited(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
-        watched.rating = 4.0
-        watched.save()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
+        corrected(watched, rating=4.0)
         act = FediActivity.objects.filter(actor=self.actor).order_by("-id").first()
         self.assertIn("updated", act.payload["object"])
 
@@ -158,11 +150,8 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         # The outbox is the other half: a peer that discovers this account later
         # walks it instead of being sent a catch-up, and would drop every edited
         # entry for exactly the same reason.
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
-        watched.rating = 4.0
-        watched.save()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
+        corrected(watched, rating=4.0)
 
         resp = self.client.get(
             "/users/alice/outbox?page=1", HTTP_ACCEPT="application/activity+json"

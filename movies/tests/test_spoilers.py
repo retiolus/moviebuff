@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from movies.models import Watched
+from movies.tests.factories import corrected, logged
 from movies.tests.test_logging import complete_movie
 
 TICKED = r'<input[^>]*name="spoiler"[^>]*checked'
@@ -80,7 +81,7 @@ class SpoilerOnTheWireTests(TestCase):
         return activity.payload["object"], activity
 
     def logged(self, **fields):
-        return Watched.objects.create(
+        return logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -104,7 +105,7 @@ class SpoilerOnTheWireTests(TestCase):
         self.assertNotIn("sensitive", note)
 
     def test_a_grade_alone_carries_no_warning(self):
-        Watched.objects.create(
+        logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0, spoiler=True
         )
 
@@ -114,8 +115,7 @@ class SpoilerOnTheWireTests(TestCase):
     def test_ticking_the_box_alone_rewrites_the_note_with_its_warning(self):
         entry = self.logged()
 
-        entry.spoiler = True
-        entry.save()
+        corrected(entry, spoiler=True)
 
         note, activity = self.note()
         self.assertEqual(activity.type, "Update")
@@ -124,8 +124,7 @@ class SpoilerOnTheWireTests(TestCase):
     def test_unticking_the_box_updates_the_note_without_its_warning(self):
         entry = self.logged(spoiler=True)
 
-        entry.spoiler = False
-        entry.save()
+        corrected(entry, spoiler=False)
 
         note, activity = self.note()
         self.assertEqual(activity.type, "Update")

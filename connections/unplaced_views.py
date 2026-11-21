@@ -30,7 +30,7 @@ from moviebuff.search import may_search
 from moviebuff.throttle import client_address
 from movies.utils import tmdb_poster_url
 from tv.models import TvSeason
-from tv.services.viewings import released_episodes_under
+from tv.selectors import released_episodes_under
 
 SEARCH_HITS = 10
 

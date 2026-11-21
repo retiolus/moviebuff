@@ -18,7 +18,7 @@ from fedi.models import (
 )
 from fedi.services.blocks import mute
 from fedi.utils_actor import ensure_activitypub_identity
-from movies.models import Watched, Watchlist
+from movies.tests.factories import logged, shelved
 from movies.tests.test_logging import complete_movie
 from tv.models import (
     FediRemoteTvReview,
@@ -27,8 +27,8 @@ from tv.models import (
     TvSeason,
     TvShow,
     TvWatch,
-    TvWatchlist,
 )
+from tv.services.watchlist import set_watchlist
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True)
@@ -113,15 +113,13 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_an_account_nobody_follows_is_not_on_the_block(self):
         stranger = self._member("stranger")
-        Watched.objects.create(
-            user=stranger, movie=self.movie, watched_date=timezone.now(), rating=5.0
-        )
+        logged(user=stranger, movie=self.movie, watched_date=timezone.now(), rating=5.0)
 
         self.assertEqual(circle_on(self.movie, self.reader), [])
 
     def test_a_member_the_reader_follows_is(self):
         bob = self.follow(self._member("bob"))
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
 
         (row,) = circle_on(self.movie, self.reader)
 
@@ -132,20 +130,20 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_a_film_only_meant_to_be_watched_says_so(self):
         bob = self.follow(self._member("bob"))
-        Watchlist.objects.create(user=bob, movie=self.movie)
+        shelved(user=bob, movie=self.movie)
 
         self.assertEqual(self.states(self.movie), {"@bob": "watchlist"})
 
     def test_a_film_taken_off_a_list_is_no_longer_on_it(self):
         bob = self.follow(self._member("bob"))
-        Watchlist.objects.create(user=bob, movie=self.movie, removed_at=timezone.now())
+        shelved(user=bob, movie=self.movie, removed_at=timezone.now())
 
         self.assertEqual(circle_on(self.movie, self.reader), [])
 
     def test_watching_it_outranks_meaning_to(self):
         bob = self.follow(self._member("bob"))
-        Watchlist.objects.create(user=bob, movie=self.movie)
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        shelved(user=bob, movie=self.movie)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
 
         self.assertEqual(self.states(self.movie), {"@bob": "watched"})
 
@@ -154,8 +152,8 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
         # viewing and saying nothing about it does not unsay the first.
         bob = self.follow(self._member("bob"))
         older = timezone.now() - datetime.timedelta(days=30)
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=older, rating=5.0)
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        logged(user=bob, movie=self.movie, watched_date=older, rating=5.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
 
         (row,) = circle_on(self.movie, self.reader)
 
@@ -207,9 +205,9 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
         # A one-way follow that watched it, and a mutual one that only means to:
         # the mutual leads, because the block is sorted by who before by what.
         watcher = self.follow(self._member("watcher"))
-        Watched.objects.create(user=watcher, movie=self.movie, watched_date=timezone.now())
+        logged(user=watcher, movie=self.movie, watched_date=timezone.now())
         friend = self.follow(self._member("friend"), mutual=True)
-        Watchlist.objects.create(user=friend, movie=self.movie)
+        shelved(user=friend, movie=self.movie)
 
         self.assertEqual(
             [row["handle"] for row in circle_on(self.movie, self.reader)], ["@friend", "@watcher"]
@@ -217,7 +215,7 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_an_account_the_reader_muted_is_not_on_the_block(self):
         bob = self.follow(self._member("bob"))
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=1.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), rating=1.0)
 
         mute(self.actor, bob.fediactor.actor_id)
 
@@ -225,7 +223,7 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_a_reader_following_nobody_is_told_nothing(self):
         bob = self._member("bob")
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
 
         self.assertEqual(circle_on(self.movie, self.reader), [])
 
@@ -424,7 +422,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
     def test_a_series_only_meant_to_be_watched_says_so(self):
         bob = self.follow(self._member("bob"))
-        TvWatchlist.objects.create(user=bob, show=self.show)
+        set_watchlist(bob, self.show)
 
         self.assertEqual(self.states(self.show), {"@bob": "watchlist"})
 
@@ -496,9 +494,7 @@ class TheGradeThoseAccountsGaveTests(CircleTestCase):
 
     def _graded(self, name, rating):
         member = self.follow(self._member(name))
-        Watched.objects.create(
-            user=member, movie=self.movie, watched_date=timezone.now(), rating=rating
-        )
+        logged(user=member, movie=self.movie, watched_date=timezone.now(), rating=rating)
 
     def test_an_average_of_one_person_is_not_an_average(self):
         self._graded("bob", 4.0)
@@ -514,7 +510,7 @@ class TheGradeThoseAccountsGaveTests(CircleTestCase):
     def test_somebody_who_only_meant_to_watch_it_is_not_counted(self):
         self._graded("bob", 4.0)
         self._graded("dana", 3.0)
-        Watchlist.objects.create(user=self.follow(self._member("eve")), movie=self.movie)
+        shelved(user=self.follow(self._member("eve")), movie=self.movie)
 
         self.assertEqual(circle_rating(circle_on(self.movie, self.reader))[1], 2)
 
@@ -529,9 +525,7 @@ class TheBlockCostsTheSameHoweverManyTests(CircleTestCase):
     def _watchers(self, count, start=0):
         for n in range(start, start + count):
             member = self.follow(self._member(f"member{n}"))
-            Watched.objects.create(
-                user=member, movie=self.movie, watched_date=timezone.now(), rating=4.0
-            )
+            logged(user=member, movie=self.movie, watched_date=timezone.now(), rating=4.0)
 
     def _queries(self):
         with CaptureQueriesContext(connection) as captured:

@@ -24,11 +24,13 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediActor, FediFarewell, FediFollower
 from lists.models import List
-from movies.models import Movie, Watched, Watchlist
+from movies.entries import remove_viewing, shelve_movie, unshelve_movie, watch_today
+from movies.models import Movie, Watched
+from movies.tests.factories import logged
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.services.progress import set_progress
 from tv.services.viewings import quick_watch
-from tv.services.watchlist import set_watchlist
+from tv.services.watchlist import clear_watchlist, set_watchlist
 from users.services import erase_account
 
 User = get_user_model()
@@ -90,10 +92,8 @@ class ErasingAnAccountTests(TestCase):
 
     def setUp(self):
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
-            Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-            )
-            Watchlist.objects.create(user=self.user, movie=self.movie)
+            logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+            shelve_movie(self.user, self.movie)
             set_watchlist(self.user, self.show)
             set_progress(self.user, self.show, TvProgress.WATCHING)
             for episode in self.episodes:
@@ -118,16 +118,14 @@ class ErasingAnAccountTests(TestCase):
         the actor, written before the cascade — ``fedi.services.farewell``.
         """
         with (
-            patch("movies.signals.enqueue_fanout") as films,
-            patch("tv.signals.enqueue_fanout") as series,
+            patch("fedi.services.entry_notes.enqueue_fanout") as entries,
             patch("fedi.services.notes.enqueue_fanout") as withdrawals,
             nothing_leaves(),
         ):
             with self.captureOnCommitCallbacks(execute=True):
                 self.user.delete()
 
-        films.assert_not_called()
-        series.assert_not_called()
+        entries.assert_not_called()
         withdrawals.assert_not_called()
         self.assertEqual(FediFarewell.objects.count(), 1)
 
@@ -185,7 +183,7 @@ class ErasingWhileTheSweepPublishesTests(TestCase):
 
 
 class TakingOneRowBackTests(TestCase):
-    """The withdrawal a member actually makes, which the guard has to leave alone."""
+    """The withdrawal a member actually makes, which an erasure must not resemble."""
 
     @classmethod
     def setUpTestData(cls):
@@ -195,44 +193,32 @@ class TakingOneRowBackTests(TestCase):
 
     @contextmanager
     def committed(self):
-        """Run what the receivers queue for after the commit, as a real request would."""
+        """Run what the gesture queues for after the commit, as a real request would."""
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
             yield
 
-    def a_viewing(self):
+    def test_taking_back_a_viewing_with_its_post_withdraws_its_note(self):
         with self.committed():
-            return Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-            )
-
-    def test_destroying_a_viewing_still_withdraws_its_note(self):
-        entry = self.a_viewing()
+            entry = watch_today(self.user, self.movie)
         with self.committed():
-            entry.delete()
+            remove_viewing(entry, forget=True)
 
         self.assertEqual(FediActivity.objects.get(pk=entry.activity_id).type, "Delete")
 
-    def test_a_queryset_of_viewings_still_withdraws_their_notes(self):
-        entry = self.a_viewing()
+    def test_taking_a_film_off_the_list_with_its_post_withdraws_its_note(self):
         with self.committed():
-            Watched.all_viewings.filter(pk=entry.pk).delete()
-
-        self.assertEqual(FediActivity.objects.get(pk=entry.activity_id).type, "Delete")
-
-    def test_destroying_a_list_entry_still_withdraws_its_note(self):
-        with self.committed():
-            entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+            entry = shelve_movie(self.user, self.movie)
         note_id = entry.ap_object_id
         with self.committed():
-            entry.delete()
+            unshelve_movie(self.user, self.movie, forget=True)
 
         self.assertEqual(FediActivity.objects.get(payload__object=note_id).type, "Delete")
 
-    def test_destroying_a_series_list_entry_still_withdraws_its_note(self):
+    def test_taking_a_series_off_the_list_with_its_post_withdraws_its_note(self):
         with self.committed():
             entry = set_watchlist(self.user, self.show)
         activity_id = entry.activity_id
         with self.committed():
-            entry.delete()
+            clear_watchlist(self.user, self.show, forget=True)
 
         self.assertEqual(FediActivity.objects.get(pk=activity_id).type, "Delete")

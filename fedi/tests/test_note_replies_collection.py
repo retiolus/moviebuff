@@ -7,6 +7,7 @@ from django.utils import timezone
 from fedi.models import FediActivity, FediReply
 from fedi.services.notes import note_collections
 from fedi.utils import absolute_url
+from movies.tests.factories import logged
 
 AP_ACCEPT = "application/activity+json"
 NOTE_UUID = "11111111-1111-1111-1111-111111111111"
@@ -106,10 +107,10 @@ class NoteRepliesCollectionTests(TestCase):
         self.assertEqual(collections["replies"]["type"], "Collection")
 
     def test_a_published_viewing_carries_them(self):
-        from movies.models import Movie, Watched
+        from movies.models import Movie
 
         movie = Movie.objects.create(title="Heat", tmdb_id=949)
-        watched = Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
+        watched = logged(user=self.user, movie=movie, watched_date=timezone.now())
         watched.refresh_from_db()
 
         note = watched.activity.payload["object"]

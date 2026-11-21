@@ -10,7 +10,9 @@ from moviebuff.viewings import SOURCE_MANUAL, grade_holder
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
+from ..selectors import released_episodes_under
 from .completion import carry_completion_up, finish_already_said
+from .notes import said
 from .progress import (
     already_tracked,
     recompute_progress,
@@ -18,6 +20,7 @@ from .progress import (
     set_progress,
     take_back_giving_up,
 )
+from .publishing import watch_written, watches_rewritten
 from .removals import untick_episodes
 from .runs import leave_watch_session, open_watch_session, settle_watch_session
 from .sweeps import carry_the_sweep, record_the_sweep, restamp_the_sweep
@@ -54,7 +57,7 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         # see :class:`~tv.models.TvWatchSession`.
         with transaction.atomic():
             entry = tick_in_a_run(user, subject, watched_date, source=source, source_ref=source_ref)
-            settle_watch_session(entry.session, watched_date)
+            settle_watch_session(entry.session, watched_date, sent=True)
         return entry
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
     # Settled before the viewing is written, as :func:`set_watched` does: its
@@ -69,12 +72,12 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         visibility=default_for(user),
         **{field: subject},
     )
-    entry.sweeping = ticked
     entry.save()
+    watch_written(entry, was=None, sent=True, picked=ticked)
     # What it ticked is the viewing's, as a picker's is: narrowing it later
     # takes those episodes with it, and none ticked before it.
     record_the_sweep(user, entry, ticked)
-    carry_completion_up(user, subject)
+    watches_rewritten(carry_completion_up(user, subject))
     return entry
 
 
@@ -101,7 +104,7 @@ def tick_in_a_run(
     )
     take_back_giving_up(user, episode, dated=when)
     recompute_progress(user, episode)
-    carry_completion_up(user, episode)
+    watches_rewritten(carry_completion_up(user, episode))
     return entry
 
 
@@ -123,23 +126,6 @@ def has_aired(subject) -> bool:
     return aired_on is None or aired_on <= timezone.localdate()
 
 
-def released_episodes_under(subject):
-    """Every episode of a container that has come out, in airing order.
-
-    What a viewing logged at the season or the series level ticks off underneath it. An
-    episode with no air date counts as out — the catalogue lists it, so somebody
-    could have seen it — while one dated ahead of today never does.
-    """
-    today = timezone.localdate()
-    if isinstance(subject, TvSeason):
-        episodes = TvEpisode.objects.filter(season=subject)
-    elif isinstance(subject, TvShow):
-        episodes = TvEpisode.objects.filter(season__show=subject)
-    else:
-        return []
-    return list(episodes.exclude(air_date__gt=today))
-
-
 def set_watched(
     user,
     subject,
@@ -154,6 +140,7 @@ def set_watched(
     fill_only=False,
     visibility=None,
     source=SOURCE_MANUAL,
+    sent=True,
 ):
     """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
 
@@ -233,6 +220,7 @@ def set_watched(
         sweeping=episodes_watched,
         finished_before=finished_before,
         source=source,
+        sent=sent,
     )
     record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
@@ -245,7 +233,7 @@ def set_watched(
         leave_watch_session(watch)
     if not fill_only:
         # Not for an import: it promised the date already on a viewing stands.
-        carry_completion_up(user, subject)
+        watches_rewritten(carry_completion_up(user, subject))
     return watch
 
 
@@ -293,8 +281,8 @@ def _tick_episodes(
 ):
     """Ensure a plain viewing exists for each episode, without a note each.
 
-    ``bulk_create`` is the whole point: it sends no ``post_save``, so a hundred
-    episodes ticked at once raise no hundred activities. An episode already logged
+    One ``bulk_create`` and nothing published: a hundred episodes ticked at once
+    raise no hundred activities. An episode already logged
     is left alone rather than stacked, the way :func:`quick_watch` treats one.
 
     Where the viewing above came from is carried down, so that a member's history
@@ -348,6 +336,7 @@ def _upsert_subject_watch(
     sweeping=(),
     finished_before=False,
     source=SOURCE_MANUAL,
+    sent=True,
 ):
     """Create or update the one viewing that federates on a subject's behalf.
 
@@ -361,20 +350,26 @@ def _upsert_subject_watch(
     entry = subject_watch(user, subject)
     if entry is None:
         entry = TvWatch(user=user, visibility=default_for(user), source=source, **{field: subject})
-    entry.sweeping = sweeping
-    entry.finished_before = finished_before
     if fill_only and entry.pk:
         # Only the gaps. A viewing the member already has keeps its date, and
         # keeps whatever they graded or wrote about it. A review that fills one
         # brings its spoiler warning with it: the warning is about those words.
+        before = said(entry)
         entry.rating = entry.rating if entry.rating is not None else rating
         if not entry.review and review:
             entry.review = review
             entry.spoiler = bool(spoiler)
-        entry.filling_in = True
         entry.save()
+        watch_written(
+            entry,
+            was=before,
+            sent=sent,
+            picked=sweeping,
+            finished_before=finished_before,
+            filling_in=True,
+        )
         return entry
-    entry.filling_in = fill_only
+    before = said(entry) if entry.pk else None
     was = (entry.watched_date, entry.watched_precision) if entry.pk else None
     entry.watched_date = watched_date
     entry.watched_precision = watched_precision
@@ -384,5 +379,13 @@ def _upsert_subject_watch(
     if visibility:
         entry.visibility = visibility
     entry.save()
-    carry_the_sweep(user, entry, was)
+    watch_written(
+        entry,
+        was=before,
+        sent=sent,
+        picked=sweeping,
+        finished_before=finished_before,
+        filling_in=fill_only,
+    )
+    watches_rewritten(carry_the_sweep(user, entry, was))
     return entry

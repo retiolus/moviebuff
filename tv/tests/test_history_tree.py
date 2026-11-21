@@ -42,6 +42,7 @@ from tv.services.progress import set_progress
 from tv.services.runs import settle_watch_session
 from tv.services.viewings import quick_watch, set_watched
 from tv.services.watchlist import set_watchlist
+from tv.tests.factories import rewritten
 
 
 class HistoryReadsDownwardsTests(TestCase):
@@ -383,8 +384,7 @@ class ASweptEpisodeThatSpokeTests(TestCase):
 
     def test_an_episode_given_an_audience_of_its_own_keeps_its_row(self):
         spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
-        spoke.visibility = "followers"
-        spoke.save()
+        rewritten(spoke, visibility="followers")
 
         rows = subject_history(self.show, self.user)
 
@@ -396,8 +396,7 @@ class ASweptEpisodeThatSpokeTests(TestCase):
 
     def test_one_whose_note_was_taken_down_folds_back_under_the_viewing(self):
         spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
-        spoke.visibility = "followers"
-        spoke.save()
+        rewritten(spoke, visibility="followers")
         FediActivity.objects.filter(pk=spoke.activity_id).update(deleted_at=timezone.now())
 
         rows = subject_history(self.show, self.user)

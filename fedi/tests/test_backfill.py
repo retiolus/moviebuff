@@ -18,7 +18,8 @@ from fedi import tasks
 from fedi.backfill import backfilling, is_backfilling
 from fedi.models import FediActivity, FediDelivery, FediFollower
 from fedi.services.list_notes import ListHeader, write_list_note
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import corrected, destroyed, logged
 
 
 def a_note(actor, *, note_id="https://example.test/notes/1"):
@@ -110,14 +111,14 @@ class DeliveryTests(TestCase):
         # The fanout is queued on commit, which a test transaction never reaches
         # on its own — without this the muted case below would pass vacuously.
         with self.captureOnCommitCallbacks(execute=True):
-            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+            logged(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         self.assertTrue(FediDelivery.objects.exists())
 
     def test_a_viewing_written_by_an_import_reaches_nobody(self):
-        with self.captureOnCommitCallbacks(execute=True), backfilling():
-            entry = Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            entry = logged(
+                user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False
             )
 
         # The note exists and is the member's, which is what makes the history
@@ -127,28 +128,21 @@ class DeliveryTests(TestCase):
         self.assertFalse(FediDelivery.objects.exists())
 
     def test_it_is_not_delivered_by_a_later_edit_either(self):
-        with backfilling():
-            entry = Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
-            )
+        entry = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False)
 
         # Outside the block this time: the mark is on the note, not on the
         # moment, so a correction made months later is still not an announcement.
         with self.captureOnCommitCallbacks(execute=True):
-            entry.rating = 4.0
-            entry.save()
+            corrected(entry, rating=4.0)
 
         self.assertFalse(FediDelivery.objects.exists())
 
     def test_taking_an_imported_viewing_back_is_announced(self):
-        with backfilling():
-            entry = Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now()
-            )
+        entry = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False)
         note_id = entry.ap_object_id
 
         with self.captureOnCommitCallbacks(execute=True):
-            entry.delete()
+            destroyed(entry)
 
         # The only half of an imported note that travels. A peer never had it
         # delivered, but it reads the outbox and holds it all the same, and
@@ -167,23 +161,21 @@ class TimelineTests(TestCase):
         )
 
     def test_an_import_does_not_fill_this_servers_public_feed(self):
-        with backfilling():
-            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False)
 
         response = self.client.get(reverse("local_timeline"))
 
         self.assertNotContains(response, "Solaris")
 
     def test_a_viewing_logged_by_hand_is_on_it(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         response = self.client.get(reverse("local_timeline"))
 
         self.assertContains(response, "Solaris")
 
     def test_the_members_own_page_still_shows_what_was_imported(self):
-        with backfilling():
-            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False)
 
         response = self.client.get(reverse("actor", args=[self.user.username]) + "?tab=activity")
 
@@ -192,8 +184,7 @@ class TimelineTests(TestCase):
         self.assertContains(response, "Solaris")
 
     def test_the_outbox_still_publishes_it(self):
-        with backfilling():
-            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False)
 
         response = self.client.get(
             reverse("outbox", args=[self.user.username]) + "?page=1",
@@ -300,7 +291,7 @@ class ANewFollowerGetsEveryListTests(TestCase):
 
     def test_the_slots_past_the_newest_posts_are_for_lists_only(self):
         movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
-        Watched.objects.create(user=self.user, movie=movie, watched_date=self.long_ago)
+        logged(user=self.user, movie=movie, watched_date=self.long_ago)
         entry = FediActivity.objects.get(actor=self.actor, action="watched")
         FediActivity.objects.filter(pk=entry.pk).update(created_at=self.long_ago)
         listed = self.a_list(1, made=self.long_ago)
@@ -314,7 +305,7 @@ class ANewFollowerGetsEveryListTests(TestCase):
 
     def test_at_most_fifty_lists_are_sent_most_recently_changed_first(self):
         movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="", tmdb_poster_path="")
-        Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
+        logged(user=self.user, movie=movie, watched_date=timezone.now())
         entry = FediActivity.objects.get(actor=self.actor, action="watched")
         lists = []
         for number in range(tasks.LISTS_IN_CATCH_UP + 2):

@@ -21,11 +21,15 @@ from fedi.utils import absolute_url
 from lists.services import list_delete
 from moviebuff.mail import send_later
 from moviebuff.shelf_rows import retract
+from movies.publishing import viewing_taken_back, watchlist_line_taken_back
 from notifications.models import Notification
 from notifications.services import tell_member
 from tv.models import TvWatch, TvWatchSession
+from tv.services.notes import standing_taken_back
+from tv.services.notes import watchlist_line_taken_back as series_line_taken_back
 from tv.services.progress import clear_progress, recompute_progress
-from tv.services.runs import taken_down
+from tv.services.publishing import watch_taken_back
+from tv.services.run_notes import taken_down
 from tv.services.watchlist import clear_watchlist
 from users.models import (
     HIDDEN_RESTRICTIONS,
@@ -298,7 +302,7 @@ def _withdraw_run(user, run: TvWatchSession) -> None:
     ticks = list(TvWatch.all_viewings.filter(session=run))
     subjects = [tick.subject for tick in ticks]
     for tick in ticks:
-        retract(tick, forget=True)
+        watch_taken_back(tick, destroyed=retract(tick, forget=True))
     for subject in subjects:
         recompute_progress(user, subject)
     if not taken_down(run):
@@ -308,15 +312,21 @@ def _withdraw_run(user, run: TvWatchSession) -> None:
 
 def _withdraw(user, kind: str, entry) -> None:
     """Take ``entry`` down as its member deleting it for good would, so its post is withdrawn."""
-    if kind in ("film", "film_watchlist"):
-        retract(entry, forget=True)
+    if kind == "film":
+        viewing_taken_back(entry, destroyed=retract(entry, forget=True))
+    elif kind == "film_watchlist":
+        watchlist_line_taken_back(entry, destroyed=retract(entry, forget=True))
     elif kind == "show_viewing":
         subject = entry.subject
-        retract(entry, forget=True)
+        watch_taken_back(entry, destroyed=retract(entry, forget=True))
         recompute_progress(user, subject)
     elif kind in ("show_watchlist", "show_standing"):
         if entry.removed_at is not None:
-            retract(entry, forget=True)
+            destroyed = retract(entry, forget=True)
+            if kind == "show_watchlist":
+                series_line_taken_back(entry, destroyed=destroyed)
+            else:
+                standing_taken_back(entry, destroyed=destroyed)
         elif kind == "show_watchlist":
             clear_watchlist(user, entry.subject, forget=True)
         else:

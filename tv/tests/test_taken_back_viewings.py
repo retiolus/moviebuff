@@ -14,9 +14,10 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity
-from moviebuff.shelf_rows import CORRECTION_WINDOW, retract
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import member_rating, own_rating, show_progress, subject_history
+from tv.services.removals import remove_viewing
 from tv.services.viewings import quick_watch, set_watched
 
 
@@ -43,7 +44,7 @@ class TakenBackViewingTests(TestCase):
         self.assertEqual(show_progress(self.user, self.show), (2, 3))
 
         watch = self.age_out(TvWatch.objects.get(user=self.user, episode=self.episodes[1]))
-        retract(watch)
+        remove_viewing(watch)
 
         self.assertEqual(show_progress(self.user, self.show), (1, 3))
 
@@ -55,7 +56,7 @@ class TakenBackViewingTests(TestCase):
         set_watched(other, self.show, rating=5.0)
         self.assertEqual(member_rating(self.show)[1], 2)
 
-        retract(self.age_out(TvWatch.objects.get(user=self.user, show=self.show)))
+        remove_viewing(self.age_out(TvWatch.objects.get(user=self.user, show=self.show)))
 
         average, graders = member_rating(self.show)
         self.assertEqual(graders, 1)
@@ -65,7 +66,7 @@ class TakenBackViewingTests(TestCase):
     def test_the_history_is_the_one_place_that_still_shows_it(self):
         quick_watch(self.user, self.episodes[0])
         watch = self.age_out(TvWatch.objects.get(user=self.user, episode=self.episodes[0]))
-        retract(watch)
+        remove_viewing(watch)
 
         rows = subject_history(self.show, self.user)
         taken_back = [row for row in rows if row["kind"] == "watch"]
@@ -76,7 +77,7 @@ class TakenBackViewingTests(TestCase):
         quick_watch(self.user, self.episodes[0])
         watch = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
 
-        retract(watch)
+        remove_viewing(watch)
 
         self.assertFalse(TvWatch.all_viewings.filter(pk=watch.pk).exists())
         # Not one line about it anywhere, unlike the taken-back viewing above.
@@ -106,7 +107,7 @@ class TakenBackViewingFederationTests(TestCase):
         )
         watch.refresh_from_db()
 
-        retract(watch)
+        remove_viewing(watch)
 
         self.assertEqual(self.activities().filter(type="Create").count(), 1)
         removal = self.activities().get(type="Remove")
@@ -114,7 +115,7 @@ class TakenBackViewingFederationTests(TestCase):
 
     def test_a_viewing_taken_back_at_once_takes_its_note_with_it(self):
         set_watched(self.user, self.show, rating=4.0)
-        retract(TvWatch.objects.get(user=self.user, show=self.show))
+        remove_viewing(TvWatch.objects.get(user=self.user, show=self.show))
 
         self.assertEqual(self.activities().get().type, "Delete")
         self.assertFalse(self.activities().filter(type="Remove").exists())

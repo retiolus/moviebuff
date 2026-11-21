@@ -16,7 +16,7 @@ the maintainer's homelab is never a source.
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from moviebuff.viewing_dates import OLDEST_FIRST, recency, written_as
+from moviebuff.viewing_dates import OLDEST_FIRST, recency
 
 # Logged by hand, here. The default, and the only one that carries no reference
 # back to something outside this server.
@@ -96,10 +96,13 @@ def beside_the_grade_holder(entry, watched_date, others):
     return holder, place(watched_date, entry.pk) < place(holder.watched_date, holder.pk)
 
 
-def regrade(viewing, grade) -> None:
-    """Give ``viewing`` this rating, review and spoiler warning, unless it has them already."""
+def regrade(viewing, grade) -> bool:
+    """Give ``viewing`` this rating, review and spoiler warning, unless it has them already.
+
+    Returns whether it did, for the caller to publish what the viewing says now.
+    """
     if (viewing.rating, viewing.review, viewing.spoiler) == grade:
-        return
+        return False
     viewing.rating, viewing.review, viewing.spoiler = grade
-    with written_as(viewing.watched_date, viewing.watched_precision, published=viewing.activity):
-        viewing.save()
+    viewing.save()
+    return True

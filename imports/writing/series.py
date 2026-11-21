@@ -22,10 +22,11 @@ from tv.models import (
     TvWatchlist,
     subject_field,
 )
+from tv.selectors import released_episodes_under
 from tv.services.catalogue import ensure_season
 from tv.services.completion import last_episode_seen
 from tv.services.progress import set_progress
-from tv.services.viewings import released_episodes_under, set_watched, tick_episodes
+from tv.services.viewings import set_watched, tick_episodes
 from tv.services.watchlist import set_watchlist
 
 # How long a review may be. A source is free to hand over more than the column holds.
@@ -154,7 +155,7 @@ def _watch_through(user, subject, **viewing) -> str:
     rather than claim the series was logged a second time.
     """
     before = _viewing_of(user, subject)
-    set_watched(user, subject, fill_only=True, **viewing)
+    set_watched(user, subject, fill_only=True, sent=False, **viewing)
     return _("Logged as watched.") if _viewing_of(user, subject) != before else ""
 
 
@@ -199,6 +200,7 @@ def _grade_episodes(user, item, season) -> str:
             **viewing_date(day_of(item.episode_days.get(number))),
             rating=rating,
             fill_only=True,
+            sent=False,
         )
         graded += 1
     if not graded:
@@ -293,7 +295,7 @@ def _put_on_shelf(user, subject, shelf) -> bool:
     if shelf == WATCHLIST:
         if TvWatchlist.objects.live().filter(user=user, **{field: subject}).exists():
             return False
-        set_watchlist(user, subject)
+        set_watchlist(user, subject, sent=False)
         return True
     standing = TvProgress.objects.live().filter(user=user, **{field: subject})
     if standing.filter(derived=False).exists():
@@ -302,7 +304,7 @@ def _put_on_shelf(user, subject, shelf) -> bool:
         # Every episode is already ticked: a row saying it is under way, and not
         # how far, says less than that, and must not take it back.
         return False
-    set_progress(user, subject, shelf)
+    set_progress(user, subject, shelf, sent=False)
     return True
 
 

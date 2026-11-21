@@ -13,6 +13,7 @@ from fedi.models import FediFollowing
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.pagination import REVIEWS_PER_PAGE
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from tv.tests.factories import logged_watch
 
 
 class CataloguePageTests(TestCase):
@@ -101,7 +102,7 @@ class SubjectReviewTests(TestCase):
         cls.other = User.objects.create_user("stranger", password="pass-for-tests")
 
     def watch(self, user, subject_field, subject, **kwargs):
-        return TvWatch.objects.create(
+        return logged_watch(
             user=user, watched_date=timezone.now(), **{subject_field: subject}, **kwargs
         )
 

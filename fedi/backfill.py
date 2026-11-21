@@ -1,12 +1,8 @@
-"""Writing a member's past without announcing it as news.
+"""Writing a list's first post as a record of the past rather than as news.
 
-An import brings years of viewings in at once. Each one is a real entry and has
-to become a real note — a peer reading the account tomorrow should find that
-history there, as it would find anything else — but none of it is news. Sending
-a thousand Creates to every follower would put a decade into their feed in one
-second, and no amount of it being true would make that anything but flooding.
-
-So the notes are made and never announced. An activity written inside
+A list that existed before lists federated is a real thing a peer reading the
+account should find, but none of it is news, and announcing every such list at
+once would flood every follower's feed. An activity written inside
 :func:`backfilling` is marked, and being marked it is:
 
 - delivered to nobody, now or later;
@@ -14,11 +10,8 @@ So the notes are made and never announced. An activity written inside
 - served all the same on the member's own page and in their outbox, which are
   what people read for what somebody has watched.
 
-That distinction — between a record and an announcement — is the whole of this
-module. It is deliberately ambient rather than a parameter: the notes are built
-by signals several layers below whatever asked for the write, and threading a
-flag through every one of them would mean every future signal author remembering
-to. The flag lives on the thread, and Celery gives each task its own.
+A member's entries do not come through here: whoever writes one says whether it
+is news when its note is first written (:mod:`fedi.services.entry_notes`).
 """
 
 from __future__ import annotations

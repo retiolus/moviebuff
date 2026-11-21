@@ -32,6 +32,7 @@ from fedi.utils import enqueue_fanout
 from moviebuff.visibility import FOR_A_FOLLOWER, sayable_in
 from movies.models import Movie, Watched, Watchlist
 from movies.selectors import member_rating, movie_reviews
+from movies.tests.factories import corrected, destroyed, logged
 from notifications.tests.harness import a_member
 
 FOLLOWERS = "https://example.com/users/alice/followers"
@@ -117,7 +118,7 @@ class AnEntryKeptToAFewTests(TestCase):
         self.addCleanup(delivery.stop)
 
     def viewing(self, visibility, **extra):
-        return Watched.objects.create(
+        return logged(
             user=self.alice,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -152,8 +153,7 @@ class AnEntryKeptToAFewTests(TestCase):
         entry.refresh_from_db()
         first, first_note = entry.activity, entry.ap_object_id
 
-        entry.visibility = "followers"
-        entry.save()
+        corrected(entry, visibility="followers")
 
         first.refresh_from_db()
         entry.refresh_from_db()
@@ -168,7 +168,7 @@ class AnEntryKeptToAFewTests(TestCase):
         entry.refresh_from_db()
         activity = entry.activity
 
-        entry.delete()
+        destroyed(entry)
 
         activity.refresh_from_db()
         self.assertEqual(activity.type, "Delete")
@@ -221,7 +221,7 @@ class AnEntryKeptToAFewTests(TestCase):
 
     def test_a_title_s_average_counts_only_what_anyone_may_read(self):
         self.viewing("followers", rating=1.0)
-        Watched.objects.create(
+        logged(
             user=self.carol,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -276,7 +276,7 @@ class AnEntryKeptToAFewTests(TestCase):
 
     def test_the_outbox_holds_what_is_unlisted_and_never_what_is_kept_to_one(self):
         unlisted = self.viewing("unlisted")
-        kept = Watched.objects.create(
+        kept = logged(
             user=self.alice,
             movie=Movie.objects.create(tmdb_id=2, title="Heat"),
             watched_date=timezone.now(),
@@ -473,7 +473,7 @@ class AnAnswerReachesNoWiderTests(TestCase):
         )
 
     def test_a_note_to_self_under_one_s_own_post_is_kept_to_its_author(self):
-        viewing = Watched.objects.create(
+        viewing = logged(
             user=self.dave,
             movie=Movie.objects.create(tmdb_id=3, title="Ran"),
             watched_date=timezone.now(),

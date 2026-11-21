@@ -299,7 +299,7 @@ def _let_it_speak(run_pk) -> None:
     """Raise a run's one note, unless a grade leaving it already did, or took all of it."""
     run = TvWatchSession.objects.filter(pk=run_pk).first()
     if run is not None and run.activity is None and run.ticks.exists():
-        settle_watch_session(run, run.last_tick_at)
+        settle_watch_session(run, run.last_tick_at, sent=True)
 
 
 def _already(rows):

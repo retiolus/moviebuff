@@ -30,9 +30,11 @@ from fedi.models import (
 from imports.models import ImportJob
 from lists.models import List, ListEntry, ListMember, Role
 from moderation.models import AccountDecision, AccountNote, Appeal
-from movies.models import Movie, Watched, Watchlist
+from movies.models import Movie
+from movies.tests.factories import logged, shelved
 from notifications.models import Notification, PushDevice
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
+from tv.tests.factories import logged_watch
 from users.models import (
     EXPORT_EVERY,
     EXPORT_KEPT_FOR,
@@ -119,7 +121,7 @@ class ArchiveCase(TestCase):
         )
         cls.dune = Movie.objects.create(tmdb_id=1, title="Dune", overview="", tmdb_poster_path="")
         day = timezone.make_aware(datetime(2024, 3, 1))
-        Watched.objects.create(
+        logged(
             user=cls.user,
             movie=cls.heat,
             watched_date=day,
@@ -127,27 +129,25 @@ class ArchiveCase(TestCase):
             review="Cold and great.",
             spoiler=True,
         )
-        Watched.objects.create(
-            user=cls.user, movie=cls.heat, watched_date=day + timedelta(days=9), rating=4.26
-        )
-        Watched.objects.create(user=cls.user, movie=cls.alien, watched_date=day, rating=0.0)
-        cls.taken_back = Watched.objects.create(
+        logged(user=cls.user, movie=cls.heat, watched_date=day + timedelta(days=9), rating=4.26)
+        logged(user=cls.user, movie=cls.alien, watched_date=day, rating=0.0)
+        cls.taken_back = logged(
             user=cls.user,
             movie=cls.dune,
             watched_date=day,
             rating=5.0,
             removed_at=timezone.now(),
         )
-        Watched.objects.create(user=cls.other, movie=cls.heat, watched_date=day, rating=1.0)
-        Watchlist.objects.create(user=cls.user, movie=cls.dune)
-        Watchlist.objects.create(user=cls.user, movie=cls.alien, removed_at=timezone.now())
+        logged(user=cls.other, movie=cls.heat, watched_date=day, rating=1.0)
+        shelved(user=cls.user, movie=cls.dune)
+        shelved(user=cls.user, movie=cls.alien, removed_at=timezone.now())
 
     @classmethod
     def make_series(cls):
         cls.show = TvShow.objects.create(tmdb_id=99, title="Twin Peaks", overview="")
         season = TvSeason.objects.create(show=cls.show, season_number=1, name="Season 1")
         cls.episode = TvEpisode.objects.create(season=season, episode_number=2, name="Zen")
-        TvWatch.objects.create(
+        logged_watch(
             user=cls.user,
             episode=cls.episode,
             watched_date=timezone.now(),
@@ -533,7 +533,7 @@ class LetterboxdFilesTests(ArchiveCase):
             tmdb_poster_path="",
             release_date=datetime(2013, 1, 1).date(),
         )
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=film,
             watched_date=timezone.now(),

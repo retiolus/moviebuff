@@ -36,7 +36,8 @@ from fedi.services.profiles import absorb_actor_update, forget_the_person_behind
 from fedi.serving import ReaderRefused, reader_for, reader_given
 from fedi.tests.fakes import APeer
 from fedi.utils import absolute_url, key_signed
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import logged
 
 BOB = APeer("https://peer.example/users/bob")
 CAROL = APeer("https://other.example/users/carol")
@@ -72,7 +73,7 @@ class ReadingByASignedGetTests(TestCase):
         self.kept = self.viewing("followers")
 
     def viewing(self, visibility, tmdb_id=1):
-        entry = Watched.objects.create(
+        entry = logged(
             user=self.alice,
             movie=Movie.objects.create(tmdb_id=tmdb_id, title=f"Film {tmdb_id}"),
             watched_date=timezone.now(),
@@ -241,7 +242,7 @@ class ReadingAsAnAccountKeptOutTests(TestCase):
         delivery = patch("fedi.tasks.deliver_activity.delay")
         delivery.start()
         self.addCleanup(delivery.stop)
-        entry = Watched.objects.create(
+        entry = logged(
             user=self.alice,
             movie=Movie.objects.create(tmdb_id=1, title="Film"),
             watched_date=timezone.now(),

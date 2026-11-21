@@ -19,6 +19,7 @@ from django.dispatch import Signal
 from connections import browse
 from connectors.tmdb_connector import TMDbConnector
 from fedi.models import FediRemoteActivity, FediRemoteListItem, FediRemoteReview
+from fedi.services.notes import withdraw_note_at
 from fedi.utils_remote import local_movie_url
 from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, outranks
@@ -211,6 +212,7 @@ def _collapse_shelf_duplicates(keep, drop):
     on_keep = Watchlist.objects.live().filter(movie=keep).values("user_id")
     for row in Watchlist.objects.live().filter(movie=drop, user_id__in=on_keep):
         row.delete()
+        withdraw_note_at(row.user, row.ap_object_id)
 
 
 def _keep_the_old_address(keep, drop):

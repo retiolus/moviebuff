@@ -97,10 +97,10 @@ def retract(entry, *, forget=False) -> bool:
     """Take a shelf row back, and say whether it was destroyed rather than marked.
 
     The one place the rule lives, because every shelf obeys it and a second copy
-    would be a second rule. Destroying the row is what publishes a ``Delete``
-    through the receivers; marking it leaves the note where it was and keeps the
-    gesture in the member's own history, which reads the rows the shelf no longer
-    does.
+    would be a second rule. A row destroyed takes its note with it; a row marked
+    leaves the note where it was and keeps the gesture in the member's own
+    history, which reads the rows the shelf no longer does. The caller says which
+    to the publisher, from what this returns.
     """
     if forget or within_correction_window(entry):
         entry.delete()
@@ -108,23 +108,3 @@ def retract(entry, *, forget=False) -> bool:
     entry.removed_at = timezone.now()
     entry.save(update_fields=["removed_at"])
     return False
-
-
-def swept_up_in_a_bigger_deletion(row, origin) -> bool:
-    """Whether a shelf row is going because something above it is going too.
-
-    A member destroying one of their rows is a statement withdrawn, and the
-    receivers turn it into a ``Delete``. An account being erased is not, and
-    cannot be: everything a withdrawal is made of leaves in the same pass — the
-    note's activity, the actor whose key would sign the withdrawal, the followers
-    it would be delivered to — so the receivers reach for rows that have already
-    gone and the erasure fails on its way out. It did, every time, which left no
-    way at all to honour somebody asking to be forgotten.
-
-    ``origin`` is what ``delete()`` was called on. A queryset over the row's own
-    table is still a deletion of these rows and stays a withdrawal; anything else
-    that reaches here has swept the row up on its way past.
-    """
-    if origin is None or origin is row:
-        return False
-    return getattr(origin, "model", None) is not type(row)

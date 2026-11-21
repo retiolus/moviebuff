@@ -11,7 +11,8 @@ from django.utils import timezone
 from fedi.models import FediReply
 from fedi.selectors import REPLY_PREVIEW, replies_under
 from fedi.services.replies import post_reply
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import logged
 
 
 def answer(note_id, said, *, minutes_ago, who="bob"):
@@ -83,7 +84,7 @@ class ReplyBandTests(TestCase):
         movie = Movie.objects.create(
             tmdb_id=1, title="The Movie", overview="", release_date="2020-01-01"
         )
-        Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
+        logged(user=cls.user, movie=movie, watched_date=timezone.now())
         cls.page = f"/users/{cls.user.username}?tab=activity"
         cls.note_id = cls.user.fediactor.activities.first().payload["object"]["id"]
 

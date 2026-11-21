@@ -23,12 +23,14 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.services.notes import withdraw_note
-from moviebuff.shelf_rows import CORRECTION_WINDOW, retract
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.services import runs
+from tv.services.removals import remove_viewing
 from tv.services.runs import BINGE_WINDOW, leave_watch_session
 from tv.services.viewings import quick_watch, set_watched
 from tv.signals import restate_watch_session
+from tv.tests.factories import destroyed, rewritten
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -212,7 +214,7 @@ class WatchSessionTests(TestCase):
     def test_an_emptied_run_leaves_the_place_open_again(self):
         quick_watch(self.user, self.e1[0])
         with self.captureOnCommitCallbacks(execute=True):
-            TvWatch.objects.get(user=self.user, episode=self.e1[0]).delete()
+            destroyed(TvWatch.objects.get(user=self.user, episode=self.e1[0]))
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
 
         quick_watch(self.user, self.e1[1])
@@ -303,9 +305,7 @@ class WatchSessionTests(TestCase):
         for episode in self.e1[:2]:
             quick_watch(self.user, episode)
         watch = TvWatch.objects.get(user=self.user, episode=self.e1[1])
-        watch.rating = 5.0
-        watch.review = "the finest hour of television ever made"
-        watch.save()
+        rewritten(watch, rating=5.0, review="the finest hour of television ever made")
 
         leave_watch_session(watch)
 
@@ -319,8 +319,7 @@ class WatchSessionTests(TestCase):
     def test_a_run_emptied_of_its_last_tick_leaves_its_post_where_it_was(self):
         quick_watch(self.user, self.e1[0])
         watch = TvWatch.objects.get(user=self.user, episode=self.e1[0])
-        watch.rating = 4.0
-        watch.save()
+        rewritten(watch, rating=4.0)
 
         leave_watch_session(watch)
 
@@ -561,7 +560,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         self.assertEqual(self.note(run)["watchState"], "complete")
 
         with self.captureOnCommitCallbacks(execute=True):
-            TvWatch.objects.filter(user=self.user, episode=self.episodes[2]).delete()
+            destroyed(*TvWatch.objects.filter(user=self.user, episode=self.episodes[2]))
 
         said = self.note(run)
         self.assertEqual(said["watchState"], "progress")
@@ -569,7 +568,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
     def take_back(self, episode):
         with self.captureOnCommitCallbacks(execute=True):
-            retract(TvWatch.objects.get(user=self.user, episode=episode))
+            remove_viewing(TvWatch.objects.get(user=self.user, episode=episode))
 
     def test_a_run_taken_back_at_once_takes_its_post_with_it(self):
         quick_watch(self.user, self.episodes[0])
@@ -616,7 +615,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         )
 
         with self.captureOnCommitCallbacks(execute=True):
-            TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).delete()
+            destroyed(*TvWatch.objects.filter(user=self.user, episode=self.episodes[0]))
 
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
         self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
@@ -625,8 +624,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         """Tick ``episode`` and grade it, which empties the run and leaves its post out."""
         quick_watch(self.user, episode)
         watch = TvWatch.objects.get(user=self.user, episode=episode)
-        watch.rating = 4.0
-        watch.save()
+        rewritten(watch, rating=4.0)
         leave_watch_session(watch)
         return TvWatchSession.objects.get(user=self.user)
 

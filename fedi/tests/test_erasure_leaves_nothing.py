@@ -22,7 +22,8 @@ from fedi.models import (
     FediReply,
     FediShare,
 )
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import logged
 
 
 class ErasingAMemberTests(TestCase):
@@ -33,9 +34,7 @@ class ErasingAMemberTests(TestCase):
         cls.staying = User.objects.create_user("erin", password="pwd")
         cls.actor_id = cls.leaving.fediactor.actor_id
         movie = Movie.objects.create(tmdb_id=9, title="Stalker", overview="", tmdb_poster_path="")
-        cls.watched = Watched.objects.create(
-            user=cls.leaving, movie=movie, watched_date=timezone.now()
-        )
+        cls.watched = logged(user=cls.leaving, movie=movie, watched_date=timezone.now())
         cls.note_id = cls.watched.ap_object_id
 
         # What the member left under somebody else's post.

@@ -15,8 +15,10 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from fedi.services.notes import note_document
 from fedi.utils import AP_CONTEXT
-from movies.models import Movie, Watched
-from tv.models import TvShow, TvWatchlist
+from movies.models import Movie
+from movies.tests.factories import destroyed, logged
+from tv.models import TvShow
+from tv.services.watchlist import set_watchlist
 
 # The terms a note of ours uses that ActivityStreams 2.0 already defines, and
 # that the context it names first therefore covers. Everything else on a note is
@@ -76,7 +78,7 @@ class WireContextTests(TestCase):
         self.assertEqual(invented - set(context), set())
 
     def test_a_film_entry_declares_every_term_it_uses(self):
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -90,13 +92,13 @@ class WireContextTests(TestCase):
     def test_a_show_entry_declares_every_term_it_uses(self):
         # ``tv`` and ``watchState`` were declared in no context at all: the note
         # said what it was about in words nothing on the wire defined.
-        TvWatchlist.objects.create(user=self.user, show=self.show)
+        set_watchlist(self.user, self.show)
         payload = self.last_activity()
 
         self.assertDeclaresWhatItUses(payload["object"], self.vocabulary(payload))
 
     def test_the_entry_itself_is_declared(self):
-        TvWatchlist.objects.create(user=self.user, show=self.show)
+        set_watchlist(self.user, self.show)
         context = self.vocabulary(self.last_activity())
 
         for term in ("relatedWith", "withRegardTo", "status", "value", "best", "worst"):
@@ -105,21 +107,19 @@ class WireContextTests(TestCase):
     def test_the_note_served_alone_says_what_the_activity_said(self):
         # The same note twice: read inside the delivery, or fetched at its own
         # address by a server that came across it later.
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         payload = self.last_activity()
 
         self.assertEqual(note_document(payload["object"])["@context"], payload["@context"])
 
     def test_every_document_carries_the_one_context(self):
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
 
         self.assertEqual(self.last_activity()["@context"], AP_CONTEXT)
 
     def test_a_withdrawal_carries_it_too(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
-        watched.delete()
+        watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
+        destroyed(watched)
         payload = self.last_activity()
 
         self.assertEqual(payload["type"], "Delete")

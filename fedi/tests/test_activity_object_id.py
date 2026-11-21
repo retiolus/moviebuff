@@ -12,7 +12,8 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, note_id_of
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import corrected, destroyed, logged
 
 
 class ReadingTheNoteOutOfAPayloadTests(SimpleTestCase):
@@ -57,22 +58,17 @@ class TheColumnFollowsThePayloadTests(TestCase):
         return FediActivity.objects.get(actor=self.actor)
 
     def test_a_viewing_names_the_note_it_carries(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, rating=4, watched_date=timezone.now()
-        )
+        logged(user=self.user, movie=self.movie, rating=4, watched_date=timezone.now())
 
         row = self.stored()
         self.assertEqual(row.object_id, row.payload["object"]["id"])
         self.assertNotEqual(row.object_id, "")
 
     def test_correcting_a_grade_leaves_the_note_where_it_was(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, rating=4, watched_date=timezone.now()
-        )
+        watched = logged(user=self.user, movie=self.movie, rating=4, watched_date=timezone.now())
         before = self.stored().object_id
 
-        watched.rating = 5
-        watched.save()
+        corrected(watched, rating=5)
 
         row = self.stored()
         self.assertEqual(row.type, "Update")
@@ -80,12 +76,10 @@ class TheColumnFollowsThePayloadTests(TestCase):
         self.assertEqual(row.object_id, row.payload["object"]["id"])
 
     def test_a_withdrawal_still_names_the_note_it_withdraws(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, rating=4, watched_date=timezone.now()
-        )
+        watched = logged(user=self.user, movie=self.movie, rating=4, watched_date=timezone.now())
         before = self.stored().object_id
 
-        watched.delete()
+        destroyed(watched)
 
         # A Delete names its target as a bare IRI rather than as an object.
         row = self.stored()

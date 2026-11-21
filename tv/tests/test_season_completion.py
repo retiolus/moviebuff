@@ -17,7 +17,9 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
 from tv.services.completion import carry_completion_up, finished_on
 from tv.services.progress import recompute_progress
+from tv.services.publishing import watches_rewritten
 from tv.services.viewings import quick_watch, set_watched, tick_episodes
+from tv.tests.factories import rewritten
 
 
 def offered(form) -> str:
@@ -333,7 +335,7 @@ class TheCorrectionTravelsTests(TestCase):
         )
 
         TvWatch.objects.create(user=self.user, episode=self.episodes[1], watched_date=finished)
-        carry_completion_up(self.user, self.episodes[1])
+        watches_rewritten(carry_completion_up(self.user, self.episodes[1]))
 
         entry = logged_watch(self.season, self.user)
         latest = FediActivity.objects.filter(object_id=entry.ap_object_id).order_by("-id").first()
@@ -421,8 +423,7 @@ class MovingAViewingBackTests(TestCase):
         """The one case the correction must not touch, and the one that must still carry."""
         self.mark(self.today)
         alone = TvWatch.objects.get(user=self.user, episode=self.episodes[2])
-        alone.rating = 5.0
-        alone.save()
+        rewritten(alone, rating=5.0)
 
         self.mark(self.really)
 
@@ -467,8 +468,7 @@ class MovingASeasonOverAnEpisodeThatSpokeTests(TestCase):
             self.user, self.season, episodes_watched=self.episodes, watched_date=timezone.now()
         )
         self.spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
-        self.spoke.visibility = "followers"
-        self.spoke.save()
+        rewritten(self.spoke, visibility="followers")
         self.assertIsNotNone(self.spoke.activity_id)
 
     def test_its_note_moves_to_the_day_the_season_now_says(self):

@@ -19,7 +19,6 @@ import datetime
 import re
 import unicodedata
 from collections.abc import Iterator
-from contextlib import nullcontext
 from typing import TYPE_CHECKING
 
 from django import forms
@@ -30,8 +29,6 @@ from django.utils.dates import MONTHS, MONTHS_3, MONTHS_ALT, MONTHS_AP
 from django.utils.formats import date_format
 from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
-
-from fedi.backfill import backfilling
 
 from .countries import DATE_ORDERS, date_order, reference_country
 
@@ -50,8 +47,7 @@ class Precision(models.TextChoices):
 # A viewing older than this, or not dated to the day, is a member filling in their
 # past rather than telling anybody what they watched: it is written as a record,
 # served on their page and in their outbox, and delivered to nobody — see
-# :mod:`fedi.backfill`. Thirty days, so last month's cinema trip still counts as
-# news.
+# :func:`is_news`. Thirty days, so last month's cinema trip still counts as news.
 NEWS_WINDOW = datetime.timedelta(days=30)
 
 # The first year anything was filmed, so a typo cannot date a viewing to year 15.
@@ -92,30 +88,17 @@ def is_catch_up(moment: datetime.datetime | None, precision: str, now=None) -> b
     return moment < (now or timezone.now()) - NEWS_WINDOW
 
 
-def written_as(
-    moment: datetime.datetime | None, precision: str, *, published=None, announce: bool = False
-):
-    """The block a viewing is written in: as news, or as a record of the past.
+def is_news(moment: datetime.datetime | None, precision: str, *, announce: bool = False) -> bool:
+    """Whether a viewing written now goes to the member's followers or is only published.
 
-    A record is published all the same — on the member's page, in their outbox,
-    with the audience they chose — but delivered to nobody, so filling in years
-    of history does not land in every follower's timeline at once.
-
-    ``published`` is the note the viewing already has, if any. It decides, not
-    the date: a note rewritten for a new audience is withdrawn and published
-    again, and doing that as a record would take a post its followers received
-    away from them with nothing in its place — or announce as news a record
-    nobody was ever sent.
-
-    ``announce`` is the member asking for a viewing of their past to reach their
-    followers all the same. Only a viewing with nothing published yet can be:
-    a note already written keeps what it was.
+    News is a viewing of today, or of a day this last month; anything older or less
+    precise fills in the member's past and is published all the same — on their
+    page, in their outbox, to the audience they chose — but delivered to nobody,
+    so filling in years of history does not land in every follower's timeline at
+    once. ``announce`` is the member asking for a viewing of their past to reach
+    their followers all the same.
     """
-    if published is not None:
-        catch_up = published.backfilled
-    else:
-        catch_up = is_catch_up(moment, precision) and not announce
-    return backfilling() if catch_up else nullcontext()
+    return announce or not is_catch_up(moment, precision)
 
 
 def local_day(moment: datetime.date) -> datetime.date:

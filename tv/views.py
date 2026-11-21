@@ -1,7 +1,7 @@
 """Pages and actions for the local TV catalogue: browse, shelve, log.
 
 What a member does is stored and shown locally and read back through
-:mod:`tv.selectors`; federating it is done by :mod:`tv.signals`, not here.
+:mod:`tv.selectors`; federating it is done by :mod:`tv.services.publishing`, not here.
 These pages also answer a peer that dereferences a subject: the same address
 returns the show, season or episode itself when asked for it as ActivityPub,
 served from what is already known so a peer's request sets off no TMDB call —

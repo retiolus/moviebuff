@@ -285,11 +285,11 @@ class FediActivity(models.Model):
     # out of the payloads would mean reading every note to draw twenty.
     action = models.CharField(max_length=20, blank=True, default="")
     visibility = models.CharField(max_length=20, default="public")
-    # A record of something that happened long ago, written by an import, as
-    # against an announcement of something happening now. Both are public and
-    # both are served — on the member's page, in their outbox — but only an
-    # announcement is delivered and only an announcement belongs in a timeline.
-    # See :mod:`fedi.backfill`. Not a visibility: this is public, and hiding it
+    # A record of something that happened long ago, as against an announcement
+    # of something happening now. Both are public and both are served — on the
+    # member's page, in their outbox — but only an announcement is delivered and
+    # only an announcement belongs in a timeline. Decided when the note is first
+    # written: see :mod:`fedi.services.entry_notes`. Not a visibility: this is public, and hiding it
     # behind a fourth value of that column would take it out of the outbox too.
     backfilled = models.BooleanField(default=False)
     # What the note answers, and whether it is about a film or a series — see
@@ -328,10 +328,8 @@ class FediActivity(models.Model):
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
         self.action = note_action(obj) if isinstance(obj, dict) else ""
         adding = self._state.adding
-        # Settled once, here, rather than at each of the half-dozen places a
-        # signal decides whether to publish: a note written during a backfill is
-        # one whatever built it, and the next signal to be written gets the rule
-        # without having to know about it.
+        # A list's post written during a backfill is a record whatever built it
+        # (:mod:`fedi.backfill`); an entry's caller says so itself.
         if adding and is_backfilling():
             self.backfilled = True
         settle_topic(self, obj)
