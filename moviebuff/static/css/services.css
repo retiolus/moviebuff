@@ -1,6 +1,3 @@
-/* The services a member brings their films from: the grid they pick one from,
-   and the page of the one they picked. Loaded by Settings as a whole, because
-   its tabs open in place and the head is never swapped. */
 
 .svc-tiles {
   display: grid;
@@ -58,7 +55,6 @@
   border-radius: var(--mb-radius);
 }
 
-/* A service with no logo of its own is drawn with its initial. */
 .svc-initial {
   display: inline-flex;
   align-items: center;
@@ -87,7 +83,6 @@
   white-space: nowrap;
 }
 
-/* Numbered steps down a line, so that what to do first is read before how. */
 .svc-steps {
   list-style: none;
   counter-reset: step;

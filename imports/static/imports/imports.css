@@ -1,17 +1,12 @@
-/* The review page: a long list somebody has to scan, and act on, on a phone. */
 
 .import-page {
   max-width: 56rem;
 }
 
-/* A season sits under its series. Indented rather than boxed, so a series with
-   nine seasons stays one block of text instead of nine cards. */
 .import-row-nested {
   padding-left: 1.5rem;
 }
 
-/* The tick column keeps its width on the rows that have no tick, so titles line
-   up down the page whether or not a row can be chosen. */
 .import-tick {
   flex: 0 0 1em;
   width: 1em;
@@ -21,8 +16,6 @@
   border-top: 1px solid var(--mb-border);
 }
 
-/* The button that submits the whole page follows it down. Hundreds of rows
-   otherwise mean scrolling back to the bottom after every decision. */
 .import-actions {
   position: sticky;
   bottom: 0;

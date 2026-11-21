@@ -1,8 +1,4 @@
-/* The page a guest lands on: what MovieBuff is, a way to look something up,
-   and the two ways in. */
 
-/* Lit from one corner in the accent's tint, so the first thing a visitor sees
-   says whose site this is before a word of it is read. */
 .home-hero {
     border: 1px solid var(--mb-border-faint);
     border-radius: var(--mb-radius-lg);

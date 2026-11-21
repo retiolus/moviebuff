@@ -1,7 +1,4 @@
-/* Movie page: poster rail, synopsis column, action panel and reviews. */
 
-/* .movie-stars is global: a grade is
-   read the same way here and in a feed. See css/app.css. */
 
 .movie-poster {
     max-width: 15rem;
@@ -23,14 +20,12 @@
     line-height: 1.65;
 }
 
-/* Separators trail their item, so a wrap never starts a line with a dot. */
 .movie-meta .list-inline-item:not(:last-child)::after {
     content: "·";
     margin-left: 0.5rem;
     color: var(--mb-ink-faint);
 }
 
-/* A legend is a heading by default; here it only labels a field. */
 .rating-fieldset legend {
     float: none;
     width: auto;
@@ -38,9 +33,7 @@
     margin-bottom: 0.25rem;
 }
 
-/* Rating input: half-star radio group, no script needed. The stars read left to
-   right in the document, so every half is drawn filled and the stylesheet swaps
-   in the hollow star for the halves that follow the checked radio. */
+/* Every half is drawn filled; the halves after the checked radio are swapped for the hollow star. */
 .rating-field {
     display: flex;
     align-items: center;
@@ -91,8 +84,7 @@
     visibility: hidden;
 }
 
-/* Hollow out every half that follows the checked radio. The selectors are kept
-   at a low specificity with :where() so that pointing at the strip wins. */
+/* Low specificity via :where() so that pointing at the strip wins. */
 :where(.rating-input:checked ~ .rating-input) + .rating-star .rating-star-on,
 :where(.rating-input-none:checked ~ .rating-input-group) .rating-star-on {
     visibility: hidden;
@@ -103,8 +95,6 @@
     visibility: visible;
 }
 
-/* Pointing at the strip previews the rating under the pointer. The group hugs
-   the stars, so hovering it always means hovering a star. */
 .rating-input-group:hover .rating-star-on {
     visibility: visible;
 }

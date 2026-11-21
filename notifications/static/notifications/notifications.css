@@ -1,12 +1,4 @@
-/* The notifications page: a column of lines, each one a pile of the same thing.
 
-   A line is three columns — the glyph that says what happened, the words, and
-   when — laid out the way an activity card's byline is, so the two pages read
-   as one site. The faces sit above the sentence rather than beside it: at three
-   avatars and a two-name sentence there is no width left on a phone for both. */
-
-/* On a card of its own, like a feed's posts: the lines are one list, and the
-   page behind it is not where they are written. */
 .notif-list {
     margin: 0;
     display: flex;
@@ -30,8 +22,6 @@
 
 .notif-line:last-of-type { border-bottom: 0; }
 
-/* What happened, as the one glyph that says it. Held at a fixed width so every
-   sentence on the page starts at the same place, however wide the glyph. */
 .notif-mark {
     flex-shrink: 0;
     display: flex;
@@ -43,10 +33,6 @@
     color: var(--mb-ink-muted);
 }
 
-/* Each kind keeps the colour it already has elsewhere on the site: the heart is
-   the one on the action strip of a card, the shelf green is "watched", and a
-   follow borrows the accent. Naming them here is what stops the next page from
-   picking its own and meaning something else by them. */
 .notif-line-like .notif-mark { color: var(--mb-danger); }
 .notif-line-boost .notif-mark { color: var(--mb-state-watched); }
 .notif-line-reply .notif-mark,
@@ -60,8 +46,7 @@
 .notif-line-export .notif-mark { color: var(--mb-accent); }
 
 .notif-what {
-    /* A flex child sizes to its content, so a long name would push the moment
-       off the line instead of being cut short. */
+    /* A flex child sizes to its content: without this a long name pushes the moment off the line. */
     min-width: 0;
     flex-grow: 1;
 }
@@ -84,8 +69,6 @@
     color: var(--mb-ink-strong);
 }
 
-/* The people named in the sentence. They read as part of it and not as three
-   controls, so nothing is underlined until somebody reaches for one. */
 .notif-who {
     color: var(--mb-ink-strong);
     font-weight: 600;
@@ -95,7 +78,6 @@
 .notif-who:hover,
 .notif-who:focus-visible { text-decoration: underline; }
 
-/* Which server they are on, under a line about one person. */
 .notif-handle {
     margin: 0;
     font-size: 0.8125rem;
@@ -105,9 +87,6 @@
     white-space: nowrap;
 }
 
-/* The post it was done to, under the sentence and on a ground of its own: the sentence
-   says what happened, this says which of four hundred posts it happened to. A
-   poster is the fastest thing on the page to recognise, so it leads. */
 .notif-about {
     display: flex;
     align-items: center;
@@ -118,8 +97,7 @@
     background-color: var(--mb-surface-sunken);
     color: var(--mb-ink-muted);
     text-decoration: none;
-    /* The words beside it are cut, not the block: a title long enough to run
-       off the end must not widen the line it sits on. */
+    /* The words are cut, not the block: a long title must not widen the line. */
     min-width: 0;
 }
 
@@ -129,8 +107,6 @@
     color: var(--mb-ink-strong);
 }
 
-/* Nothing to show but words — an answer, a mention — so nothing stands where
-   the poster would have, and the block reads as a quotation. */
 .notif-about-words {
     border-left: 3px solid var(--mb-border);
     border-radius: 0 0.6rem 0.6rem 0;
@@ -144,9 +120,6 @@
     object-fit: cover;
 }
 
-/* What it is about, then what was said about it — stacked. On one line the
-   answer read as a third fact about the film, somewhere between the year and
-   the genre. */
 .notif-about-text {
     display: flex;
     flex-direction: column;
@@ -154,8 +127,6 @@
     min-width: 0;
 }
 
-/* The title and its year do share a line: the year is a fact about the name
-   and belongs beside it, the way it does on every card. */
 .notif-about-named {
     display: flex;
     flex-wrap: wrap;
@@ -171,9 +142,6 @@
 
 .notif-about-year { font-size: 0.875rem; }
 
-/* One line of it. The first words of an answer are enough to know which
-   conversation it is, and the whole of one would push every other line off the
-   screen. */
 .notif-about-words-said {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -182,7 +150,6 @@
     font-size: 0.9375rem;
 }
 
-/* The one thing worth doing from a line about somebody following. */
 .notif-act { margin-top: 0.5rem; }
 
 .notif-when {
@@ -193,17 +160,11 @@
     white-space: nowrap;
 }
 
-/* Not yet read. A tint and a rule down the near edge rather than a dot, because
-   several lines in a row are new at once and a column of dots says less than
-   one block of colour does. */
 .notif-unread {
     background-color: var(--mb-accent-tint);
     box-shadow: inset 0.1875rem 0 0 var(--mb-accent);
 }
 
-/* Where the reader stopped last time. A rule with a word on it rather than a
-   change of ground: what is above it is already tinted, and two ways of saying
-   the same thing would leave neither of them meaning anything. */
 .notif-mark-read {
     display: flex;
     align-items: center;
@@ -228,9 +189,6 @@
     padding-top: 0.75rem;
 }
 
-/* What arrived while the page was being read, offered rather than inserted.
-   Empty and taking no room until there is something: a list that grows under
-   the eye moves everything the reader was looking at. */
 .notif-fresh:not(:empty) {
     display: flex;
     justify-content: center;

@@ -1,11 +1,4 @@
-/* MovieBuff's own theme: the values behind every design token the interface
-   reads. The stylesheets of the site never name a colour, a radius or a shadow
-   themselves; they read these, so another look is another copy of this file
-   with other values. The contract — every token, what it is for — is in
-   docs/theming.md.
-
-   Indigo on cool greys: a colour of its own that none of the shelves wear
-   (green, amber and grey) and that is not the gold of a grade. */
+/* Value of every design token; the contract is in docs/theming.md. */
 
 :root {
     --mb-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
@@ -66,9 +59,6 @@
     --mb-star: #d99e1f;
     --mb-star-empty: var(--mb-border);
 
-    /* What a title is to somebody: green for seen, indigo for on the list,
-       amber for a run under way, and two greys told apart by their fill —
-       dropped is a shelf a member is on, untracked is the absence of one. */
     --mb-state-watched: var(--bs-success);
     --mb-state-watched-tint: var(--bs-success-bg-subtle);
     --mb-state-watched-edge: var(--bs-success-border-subtle);
@@ -94,9 +84,6 @@
     --mb-state-untracked-edge: var(--mb-border);
     --mb-state-untracked-ink: var(--mb-ink-muted);
 
-    /* A post that grades or reviews something already finished: a deeper gold
-       than the amber of a run under way, and a slate blue apart from the indigo
-       of the list. */
     --mb-state-rating: #a8740a;
     --mb-state-rating-tint: #fbf4e4;
     --mb-state-rating-edge: #ecd7a6;
@@ -108,9 +95,6 @@
     --mb-state-review-ink: #1f4a73;
 }
 
-/* The same theme at night. Only what differs is restated: the shelves, the
-   grade and the status colours follow Bootstrap's own dark shades through the
-   variables they already read. */
 [data-bs-theme=dark] {
     --mb-bg: #0d0f16;
     --mb-surface: #161925;
@@ -132,8 +116,6 @@
     --mb-border: #2a2f42;
     --mb-border-faint: rgb(255 255 255 / 0.07);
 
-    /* Lighter than by day so it still stands off the dark surface, and so a
-       primary button carries dark words rather than white ones. */
     --mb-accent: #7b7bf0;
     --mb-accent-rgb: 123, 123, 240;
     --mb-accent-hover: #8f8ff3;

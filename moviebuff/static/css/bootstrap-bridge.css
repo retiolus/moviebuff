@@ -1,11 +1,4 @@
-/* Bootstrap, made to read the theme. Its own variables and the components that
-   hard-code its blue are pointed at the design tokens, so a theme reaches every
-   button, field and menu without knowing Bootstrap is underneath — and a
-   theme must therefore never read a --bs-* variable set here, or the two would
-   name each other and both come out empty.
-
-   The selector reaches the dark scheme as well as the light one: Bootstrap sets
-   these on [data-bs-theme=dark] at the same weight, and this file comes later. */
+/* Never read a --bs-* variable set here from a theme. [data-bs-theme] matches the dark scheme at the same weight; this file comes later. */
 
 :root,
 [data-bs-theme] {
@@ -53,8 +46,6 @@ h1, h2, h3, h4, h5, h6,
     letter-spacing: var(--mb-heading-tracking);
 }
 
-/* Bootstrap draws lead paragraphs in a hairline weight that turns grey and thin
-   on a low-density screen. */
 .lead { font-weight: 400; }
 
 .btn-primary {
@@ -87,9 +78,6 @@ h1, h2, h3, h4, h5, h6,
     --bs-btn-disabled-border-color: var(--mb-accent-edge);
 }
 
-/* The everyday button: a quiet control on the surface rather than a grey slab
-   on hover. Pressed — a view picked in a toggle group — it takes the accent's
-   tint, the way a selected tab takes the accent's rule. */
 .btn-outline-secondary {
     --bs-btn-color: var(--mb-ink);
     --bs-btn-bg: var(--mb-surface);
@@ -137,7 +125,6 @@ h1, h2, h3, h4, h5, h6,
     --bs-progress-bar-bg: var(--mb-accent);
 }
 
-/* A card rests on the page rather than being drawn on it. */
 .card {
     --bs-card-border-color: var(--mb-border-faint);
     --bs-card-border-radius: var(--mb-radius-lg);
@@ -151,9 +138,7 @@ h1, h2, h3, h4, h5, h6,
     --bs-modal-box-shadow: var(--mb-shadow-lg);
 }
 
-/* Bootstrap keeps its daytime greens and reds for text at night, which on a dark
-   surface fall under 4.5:1; the emphasis shades it already ships for that
-   scheme are the readable ones. */
+/* Bootstrap's daytime greens and reds fall under 4.5:1 on dark: use its emphasis shades. */
 [data-bs-theme=dark] .text-success { color: var(--bs-success-text-emphasis) !important; }
 [data-bs-theme=dark] .text-danger { color: var(--bs-danger-text-emphasis) !important; }
 [data-bs-theme=dark] .text-info { color: var(--bs-info-text-emphasis) !important; }
