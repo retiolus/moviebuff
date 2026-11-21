@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 
+from django.utils import timezone
+
 from moviebuff.viewing_dates import Precision, start_of
 
 
@@ -28,7 +30,8 @@ def viewing_date(day) -> dict:
     """
     if day is None:
         return {"watched_date": None, "watched_precision": Precision.UNKNOWN}
-    return {"watched_date": start_of(day, Precision.DAY), "watched_precision": Precision.DAY}
+    moment = timezone.now() if day == timezone.localdate() else start_of(day, Precision.DAY)
+    return {"watched_date": moment, "watched_precision": Precision.DAY}
 
 
 def day_of(value) -> datetime.date | None:

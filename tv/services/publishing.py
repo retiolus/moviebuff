@@ -24,7 +24,7 @@ from moviebuff.viewing_dates import OLDEST_FIRST, Precision, is_news
 from ..models import TvWatch, subject_field
 from ..selectors import published_as
 from .notes import item_url, publish_tv_note, said
-from .progress import recompute_progress, recount_around_what_was_typed
+from .progress import recompute_progress
 from .run_notes import unsay_watching_said_just_now
 from .runs import resettle_after_a_tick_went, unsay_runs_about, withdraw_run_emptied_by
 from .wording import (
@@ -44,7 +44,6 @@ def watch_written(
     sent: bool,
     picked=None,
     finished_before=None,
-    filling_in=False,
     news=False,
     quiet=False,
 ) -> None:
@@ -89,12 +88,7 @@ def watch_written(
     if watch.episode_id:
         # The note about to be raised says where the series stands, and the
         # standing is counted from the viewings underneath — this one included.
-        # A write that is only filling in, as an import does, leaves a standing
-        # the member typed.
-        if filling_in:
-            recount_around_what_was_typed(watch.user, watch.episode)
-        else:
-            recompute_progress(watch.user, watch.episode)
+        recompute_progress(watch.user, watch.episode)
     moved = was is not None and was[4] != watch.visibility
     published = not quiet and may_deliver(watch.user)
     post = ""

@@ -122,4 +122,6 @@ class TvProgressForm(forms.Form):
     the subject in the URL.
     """
 
-    state = forms.ChoiceField(choices=TvProgress.STATE_CHOICES)
+    state = forms.ChoiceField(
+        choices=[(s, label) for s, label in TvProgress.STATE_CHOICES if s != TvProgress.WATCHED]
+    )

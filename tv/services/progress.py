@@ -98,19 +98,6 @@ def _containers_of(subject):
     return []
 
 
-def recount_around_what_was_typed(user, subject) -> None:
-    """Recount for a write that only fills in, leaving every standing the member typed.
-
-    A count is not them saying so: it has just been overtaken by these ticks, and two
-    rows of one import landing on one season would otherwise stop at what the first
-    ticked. Per container, because a recount writes all of them, and a recount may
-    otherwise raise a typed "watching" (see :func:`_may_replace`).
-    """
-    for container in _containers_of(subject):
-        if not already_tracked(user, container, derived=False):
-            _store_derived_progress(user, container)
-
-
 def take_back_giving_up(user, subject, *, dated) -> None:
     """Clear a hand-set "dropped" above a subject somebody watched after giving up on it.
 

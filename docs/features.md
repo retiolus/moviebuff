@@ -119,6 +119,7 @@ See [federation.md](federation.md) for what travels between servers.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten. A viewing logged the same day is not doubled; an undated one takes the import's day; an earlier one becomes your first viewing and carries the title's grade.
 - Nothing an import writes is pushed into your followers' feeds, not even a post it completes.
+- A series moves as it does on the site: an episode imported as seen after you dropped it picks it up again, one that finishes it turns Watching into Watched and dates its viewing, and a season with an episode still to come is not finished. A title seen today keeps the time of the import.
 - A title not out yet, a viewing dated in the future, or one you had taken off arrives unticked with the reason; tick it to write it anyway (not for a title not out yet).
 - **Connect your Jellyfin server** with MovieBuff's own plugin: what you watch there is logged here as you watch it, by the site's rules. A play today keeps its time and joins your evening; one of another day keeps the day alone. A play from more than 30 days ago is published without being pushed to your followers.
 - A season or a series marked played in Jellyfin is one post, about a minute later: a viewing of the season or series when you marked all of it, otherwise one evening. Episodes you had already seen are left as they are.

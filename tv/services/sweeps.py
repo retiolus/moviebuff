@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from ..models import TvProgress, TvWatch, container_field
 from .notes import said
-from .progress import recompute_progress, recount_around_what_was_typed
+from .progress import recompute_progress
 
 
 def restamp_the_sweep(
@@ -40,9 +40,7 @@ def restamp_the_sweep(
         .exclude(visibility=viewing.visibility)
         .update(visibility=viewing.visibility)
     )
-    if moved and fill_only:
-        recount_around_what_was_typed(user, viewing.subject)
-    elif moved:
+    if moved:
         recompute_progress(user, viewing.subject)
 
 

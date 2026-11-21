@@ -240,7 +240,7 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         self.assertEqual(logged_watch(self.show, self.user).watched_date, self.started)
         self.assertIsNone(finished_on(self.user, self.show))
 
-    def test_an_import_leaves_the_date_it_was_given(self):
+    def test_an_import_moves_the_season_to_its_last_episode_too(self):
         self.mark_season(self.episodes[:2], self.started)
         TvWatch.objects.create(user=self.user, episode=self.episodes[2], watched_date=self.finished)
 
@@ -252,7 +252,7 @@ class SeasonFollowsItsEpisodesTests(TestCase):
             fill_only=True,
         )
 
-        self.assertEqual(self.season_date(), self.started)
+        self.assertEqual(self.season_date(), self.finished)
 
 
 @override_settings(TIME_ZONE="Europe/Paris")
@@ -556,32 +556,31 @@ class FillingInTests(TestCase):
         self.assertEqual(standing.state, TvProgress.WATCHED)
         self.assertTrue(standing.derived)
 
-    def test_a_grade_on_a_season_leaves_what_was_typed_on_the_series(self):
+    def test_a_watching_typed_on_the_series_turns_watched_once_ticks_finish_it(self):
         typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         tick_episodes(self.user, self.episodes)
 
         set_watched(self.user, self.season, rating=4.0, fill_only=True)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)
 
-    def test_a_grade_on_a_series_leaves_what_was_typed_on_a_season(self):
+    def test_a_dropped_typed_on_a_season_stays_through_a_grade(self):
         typed = TvProgress.objects.create(
-            user=self.user, season=self.season, state=TvProgress.WATCHING
+            user=self.user, season=self.season, state=TvProgress.DROPPED
         )
-        tick_episodes(self.user, self.episodes)
+        tick_episodes(self.user, self.episodes[:1], timezone.now() - timedelta(days=30))
 
         set_watched(self.user, self.show, rating=4.0, fill_only=True)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
+        self.assertEqual((typed.state, typed.removed_at), (TvProgress.DROPPED, None))
 
     def test_ticks_report_only_what_they_added(self):
         self.assertEqual(tick_episodes(self.user, self.episodes[:1]), self.episodes[:1])
         self.assertEqual(tick_episodes(self.user, self.episodes), self.episodes[1:])
 
-    def test_a_viewing_narrower_than_its_ticks_leaves_what_was_typed_on_the_series(self):
+    def test_a_viewing_narrower_than_its_ticks_counts_the_series_as_its_ticks_do(self):
         typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         tick_episodes(self.user, self.episodes)
         TvWatch.objects.create(
@@ -594,5 +593,4 @@ class FillingInTests(TestCase):
         set_watched(self.user, self.season, episodes_watched=self.episodes, fill_only=True)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)

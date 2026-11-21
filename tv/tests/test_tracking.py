@@ -46,10 +46,15 @@ class ProgressActionTests(TestCase):
         # rewrites the row rather than stacking a second one beside it.
         url = reverse("tv_set_progress", args=["show", self.show.id])
         self.client.post(url, {"state": "watching"})
-        self.client.post(url, {"state": "watched"})
+        self.client.post(url, {"state": "dropped"})
         rows = TvProgress.objects.filter(user=self.user, show=self.show)
         self.assertEqual(rows.count(), 1)
-        self.assertEqual(rows.get().state, "watched")
+        self.assertEqual(rows.get().state, "dropped")
+
+    def test_watched_is_never_set_by_hand(self):
+        url = reverse("tv_set_progress", args=["show", self.show.id])
+        self.client.post(url, {"state": "watched"})
+        self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
     def test_recording_progress_leaves_the_watchlist_entry_standing(self):
         # What the split was made for. One column holding both meant marking a
@@ -58,10 +63,10 @@ class ProgressActionTests(TestCase):
         # at the same time.
         set_watchlist(self.user, self.show)
         self.client.post(
-            reverse("tv_set_progress", args=["show", self.show.id]), {"state": "watched"}
+            reverse("tv_set_progress", args=["show", self.show.id]), {"state": "watching"}
         )
         self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
-        self.assertEqual(TvProgress.objects.get(user=self.user, show=self.show).state, "watched")
+        self.assertEqual(TvProgress.objects.get(user=self.user, show=self.show).state, "watching")
 
     def test_a_count_never_lowers_a_standing_the_member_declared(self):
         # A series marked watched from a list that named no episodes is one the

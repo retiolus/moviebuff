@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from moviebuff.viewing_dates import NEWEST_FIRST, Precision
+from moviebuff.viewing_dates import NEWEST_FIRST, Precision, start_of
 from moviebuff.viewings import SOURCE_MANUAL, grade_holder
 from moviebuff.visibility import default_for
 
@@ -16,7 +16,6 @@ from .notes import review_written, said
 from .progress import (
     already_tracked,
     recompute_progress,
-    recount_around_what_was_typed,
     set_progress,
     take_back_giving_up,
 )
@@ -196,15 +195,12 @@ def set_watched(
     # note the viewing raises reads it: a season still coming out travels as "as
     # far as I have got" rather than as "finished", and it can only say so if the
     # count has already been taken. An episode carries no standing in the
-    # interface — its viewing is the whole entry — and a member who has already put this
-    # somewhere themselves is left there when this is only filling in.
-    if not fill_only:
-        take_back_giving_up(user, subject, dated=watched_date)
+    # interface — its viewing is the whole entry.
+    if not fill_only or episodes_watched:
+        dropped_by = _day_alone(watched_date) if fill_only else watched_date
+        take_back_giving_up(user, subject, dated=dropped_by)
     if not isinstance(subject, TvEpisode):
-        if fill_only:
-            recount_around_what_was_typed(user, subject)
-        else:
-            recompute_progress(user, subject)
+        recompute_progress(user, subject)
         nothing_to_pick = not episodes_watched and not episodes_unwatched
         if nothing_to_pick and not already_tracked(user, subject):
             # Nothing was offered, so nothing could be counted: a list that named
@@ -232,9 +228,7 @@ def set_watched(
     )
     record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
-    if not fill_only:
-        # Not for an import: it promised the date already on a viewing stands.
-        watches_rewritten(carry_completion_up(user, subject))
+    watches_rewritten(carry_completion_up(user, subject), quiet=quiet)
     return watch
 
 
@@ -282,6 +276,11 @@ def _same_evening(watch: TvWatch, session) -> bool:
     )
 
 
+def _day_alone(moment):
+    """The start of ``moment``'s day: a source gives a day, never the hour a drop is weighed by."""
+    return start_of(timezone.localdate(moment), Precision.DAY) if moment else None
+
+
 def speaks_on_its_own(watch: TvWatch) -> bool:
     """Whether a viewing ticked in a run is now for somebody the run's note is not for.
 
@@ -301,9 +300,9 @@ def tick_episodes(
     What :func:`set_watched` does to the leaves under a subject, on its own — for
     a member who stopped a series part-way and whose progress is worth keeping
     even though nothing about the series as a whole is being marked. Their
-    standing on the show follows from those ticks, so it is counted again here, as
-    far as they have not typed one. A season they already keep a viewing of has said
-    who it is for, and that goes for these too.
+    standing on the show follows from those ticks, so it is counted again here. A
+    season they already keep a viewing of has said who it is for, and that goes for
+    these too.
     """
     episodes = list(episodes)
     ticked = []
@@ -311,15 +310,20 @@ def tick_episodes(
     # across two seasons left the second with no standing at all.
     for season in TvSeason.objects.filter(pk__in={episode.season_id for episode in episodes}):
         held = subject_watch(user, season)
-        ticked += _tick_episodes(
+        dated = watched_date or (None if watched_precision == Precision.UNKNOWN else timezone.now())
+        new = _tick_episodes(
             user,
             [episode for episode in episodes if episode.season_id == season.pk],
-            watched_date or (None if watched_precision == Precision.UNKNOWN else timezone.now()),
+            dated,
             source=source,
             visibility=held.visibility if held is not None else None,
             precision=watched_precision,
         )
-        recount_around_what_was_typed(user, season)
+        if new:
+            take_back_giving_up(user, season, dated=_day_alone(dated))
+        recompute_progress(user, season)
+        watches_rewritten(carry_completion_up(user, season), quiet=True)
+        ticked += new
     return ticked
 
 
@@ -414,7 +418,6 @@ def _upsert_subject_watch(
             sent=sent,
             picked=sweeping,
             finished_before=finished_before,
-            filling_in=True,
             quiet=quiet,
         )
         return entry
@@ -437,7 +440,6 @@ def _upsert_subject_watch(
         sent=sent,
         picked=sweeping,
         finished_before=finished_before,
-        filling_in=fill_only,
         news=not fill_only and review_written(entry.review, before),
         quiet=quiet,
     )

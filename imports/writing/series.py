@@ -26,11 +26,10 @@ from tv.models import (
     TvWatchRemoval,
     subject_field,
 )
-from tv.selectors import released_episodes_under
 from tv.services.catalogue import ensure_season
 from tv.services.completion import last_episode_seen
 from tv.services.entries import log_viewing
-from tv.services.progress import set_progress
+from tv.services.progress import is_finished, set_progress
 from tv.services.removals import viewings_under
 from tv.services.viewings import has_aired, set_watched, tick_episodes
 from tv.services.watchlist import set_watchlist
@@ -141,7 +140,7 @@ def _write_watched(user, item, subject, source):
                 _ticked_off(len(ticked)) if ticked else "",
                 _grade_episodes(user, item, subject, source),
             ]
-            if _finished(user, subject):
+            if is_finished(user, subject):
                 # The viewing speaks for all of it, whichever row got here last.
                 seen = list(subject.episodes.filter(pk__in=_ticks_in(user, subject)))
                 dated = _last_seen(user, subject)
@@ -311,19 +310,6 @@ def _reported(done, said) -> str:
     """Join what was written to what was not, marking a row that wrote nothing."""
     text = joined(*done, said)
     return text if any(done) else Unwritten(text)
-
-
-def _finished(user, season) -> bool:
-    """Whether a member has seen everything of a season that has come out.
-
-    An episode numbered 0 is out of the run a source counts from one, as a special is.
-    """
-    if season.episode_count > season.episodes.count():
-        return False
-    aired = {
-        episode.pk for episode in released_episodes_under(season) if episode.episode_number > 0
-    }
-    return bool(aired) and not aired - set(_ticks_in(user, season))
 
 
 def _ticks_in(user, season):

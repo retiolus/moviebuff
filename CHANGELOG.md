@@ -39,6 +39,7 @@
 - Settings › Federation no longer has switches per kind of entry: each entry's visibility decides.
 - Moderators remove a review alone or a whole post; the entry stays in your library.
 - When two pages of one movie are merged, your posts about it name the page kept.
+- An import moves a series' standing by the site's rules, and keeps today's time.
 
 ### Fixed
 

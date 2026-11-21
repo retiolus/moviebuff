@@ -338,6 +338,15 @@ class MovieWriteTests(TestCase):
         self.assertEqual(entry.source, "letterboxd")
         self.assertEqual(entry.source_ref, "parasite::2019")
 
+    def test_a_film_seen_today_keeps_the_time_it_was_imported(self):
+        self.item(watched_date=timezone.localdate())
+        before = timezone.now()
+
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertGreaterEqual(entry.watched_date, before)
+
     def test_a_rating_the_member_already_gave_is_not_overwritten(self):
         Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
@@ -647,7 +656,7 @@ class SeriesWriteTests(TestCase):
             list(range(1101, 1113)),
         )
 
-    def test_an_episode_numbered_zero_does_not_keep_a_season_from_being_finished(self):
+    def test_an_episode_numbered_zero_left_unseen_keeps_a_season_unfinished(self):
         season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
         for number in range(3):
             TvEpisode.objects.create(season=season, episode_number=number)
@@ -655,7 +664,7 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        self.assertTrue(TvWatch.objects.filter(user=self.user, season=season).exists())
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=season).exists())
         ticked = TvWatch.objects.filter(user=self.user, episode__season=season)
         self.assertEqual(sorted(ticked.values_list("episode__episode_number", flat=True)), [1, 2])
 
@@ -716,14 +725,14 @@ class SeriesWriteTests(TestCase):
         viewing = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(TvWatch.objects.filter(user=self.user, swept_by=viewing).count(), 24)
 
-    def test_a_row_with_all_that_has_aired_is_a_viewing_of_a_season_still_coming_out(self):
+    def test_a_row_with_all_that_has_aired_is_no_viewing_of_a_season_still_coming_out(self):
         future = timezone.localdate() + datetime.timedelta(days=30)
         self.season.episodes.filter(episode_number__gt=12).update(air_date=future)
         self.item(episodes_watched=12, episodes_total=12)
 
         services.apply(self.job)
 
-        self.assertTrue(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 12)
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
@@ -739,17 +748,16 @@ class SeriesWriteTests(TestCase):
 
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
-    def test_a_standing_typed_on_the_series_survives_a_row_finishing_a_season(self):
+    def test_a_watching_typed_on_the_series_turns_watched_once_a_row_finishes_it(self):
         typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         self.item(episodes_watched=24, episodes_total=24)
 
         services.apply(self.job)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)
 
-    def test_a_standing_typed_on_the_season_survives_the_stretches_that_finish_it(self):
+    def test_a_watching_typed_on_the_season_turns_watched_once_the_stretches_finish_it(self):
         typed = TvProgress.objects.create(
             user=self.user, season=self.season, state=TvProgress.WATCHING
         )
@@ -759,8 +767,78 @@ class SeriesWriteTests(TestCase):
         services.apply(self.job)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)
+
+    def test_a_dropped_series_is_picked_up_again_by_an_episode_seen_after(self):
+        dropped = TvProgress.objects.create(
+            user=self.user, show=self.show, state=TvProgress.DROPPED
+        )
+        TvProgress.objects.filter(pk=dropped.pk).update(
+            updated_at=timezone.now() - datetime.timedelta(days=10)
+        )
+        self.item(
+            shelf="",
+            episodes_watched=1,
+            episode_numbers=[3],
+            watched_date=timezone.localdate() - datetime.timedelta(days=1),
+        )
+
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.live().filter(user=self.user, state=TvProgress.DROPPED).exists()
+        )
+
+    def test_a_series_dropped_this_morning_stays_dropped_for_an_episode_seen_today(self):
+        dropped = TvProgress.objects.create(
+            user=self.user, show=self.show, state=TvProgress.DROPPED
+        )
+        today = timezone.localdate()
+        self.item(shelf="", episodes_watched=1, episode_numbers=[3], watched_date=today)
+
+        services.apply(self.job)
+
+        dropped.refresh_from_db()
+        self.assertIsNone(dropped.removed_at)
+
+    def test_a_dropped_series_stays_dropped_for_an_episode_seen_before(self):
+        dropped = TvProgress.objects.create(
+            user=self.user, show=self.show, state=TvProgress.DROPPED
+        )
+        self.item(
+            shelf="",
+            episodes_watched=1,
+            episode_numbers=[3],
+            watched_date=timezone.localdate() - datetime.timedelta(days=30),
+        )
+
+        services.apply(self.job)
+
+        dropped.refresh_from_db()
+        self.assertIsNone(dropped.removed_at)
+
+    def test_a_season_viewing_moves_to_the_day_an_import_finishes_it(self):
+        started = timezone.now() - datetime.timedelta(days=40)
+        viewing = TvWatch.objects.create(user=self.user, season=self.season, watched_date=started)
+        for episode in TvEpisode.objects.filter(season=self.season, episode_number__lt=24):
+            TvWatch.objects.create(user=self.user, episode=episode, watched_date=started)
+        finished = timezone.localdate() - datetime.timedelta(days=2)
+        self.item(shelf="", episodes_watched=1, episode_numbers=[24], watched_date=finished)
+
+        services.apply(self.job)
+
+        viewing.refresh_from_db()
+        self.assertEqual(timezone.localdate(viewing.watched_date), finished)
+
+    def test_a_season_with_an_episode_still_to_come_is_not_logged_watched(self):
+        last = TvEpisode.objects.get(season=self.season, episode_number=24)
+        last.air_date = timezone.localdate() + datetime.timedelta(days=7)
+        last.save()
+        self.item(episodes_watched=23, episodes_total=24)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
     def test_a_row_that_says_something_short_of_its_season_still_says_it(self):
         # A grade is about the title, and has nowhere else to go.
@@ -1285,7 +1363,7 @@ class EpisodeByEpisodeTests(TestCase):
             (watch.rating, watch.review, watch.spoiler), (4.0, "The twist is X.", True)
         )
 
-    def test_grading_an_episode_leaves_a_standing_the_member_typed(self):
+    def test_a_watching_typed_turns_watched_once_an_import_finishes_the_season(self):
         set_progress(self.user, self.season, TvProgress.WATCHING)
         set_progress(self.user, self.show, TvProgress.WATCHING)
         self.season_item(
@@ -1294,10 +1372,10 @@ class EpisodeByEpisodeTests(TestCase):
 
         services.apply(self.job)
 
-        typed = TvProgress.objects.filter(user=self.user, derived=False)
+        standings = TvProgress.objects.live().filter(user=self.user)
         self.assertEqual(
-            sorted((bool(row.season_id), row.state) for row in typed),
-            [(False, TvProgress.WATCHING), (True, TvProgress.WATCHING)],
+            sorted((bool(row.season_id), row.state) for row in standings),
+            [(False, TvProgress.WATCHED), (True, TvProgress.WATCHED)],
         )
 
     def test_a_finished_season_read_again_is_not_counted_as_added(self):
