@@ -12,7 +12,6 @@ catalogue search at :mod:`moviebuff.search`, shared with the movies.
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.db.models import Count
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -39,10 +38,10 @@ from moviebuff.pagination import (
 )
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
-from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
+from moviebuff.shelf_rows import asks_before_retracting, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewing_dates import Precision, written_as
-from moviebuff.viewings import SOURCE_MANUAL
+from moviebuff.viewing_dates import Precision
+from moviebuff.viewings import SOURCE_MANUAL, NotOutYet, grade_holder
 from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
 
@@ -72,10 +71,17 @@ from .selectors import (
     watchlist_entry,
 )
 from .services.catalogue import ensure_season, ensure_show
-from .services.completion import carry_completion_up, finished_on
-from .services.progress import clear_progress, recompute_progress, set_progress
-from .services.runs import leave_watch_session
-from .services.sweeps import carry_the_sweep, restamp_the_sweep
+from .services.completion import finished_on
+from .services.entries import (
+    catch_up,
+    delete_viewing,
+    log_viewing,
+    mark_watched,
+    set_standing,
+    tick,
+)
+from .services.progress import clear_progress
+from .services.removals import unmark_watched
 from .services.title_page import (
     episode_more_at,
     episode_where_to_watch,
@@ -87,14 +93,7 @@ from .services.title_page import (
     tv_rating_strip,
     tv_ratings_fetch,
 )
-from .services.viewings import (
-    catch_up,
-    has_aired,
-    quick_watch,
-    set_watched,
-    speaks_on_its_own,
-    unmark_watched,
-)
+from .services.viewings import has_aired
 from .services.watchlist import clear_watchlist, set_watchlist
 from .spoilers import spoiler_on
 
@@ -355,11 +354,12 @@ def tv_set_progress(request, level, subject_id):
     # "Watching" and "Dropped" both describe a run under way, which is not
     # something a series nobody could have started yet can be in. Clearing a
     # standing stays open either way: taking something back is never a claim.
-    if refusal := _not_out_yet(request, subject):
-        return refusal
     form = TvProgressForm(request.POST)
     if form.is_valid():
-        set_progress(request.user, subject, form.cleaned_data["state"])
+        try:
+            set_standing(request.user, subject, form.cleaned_data["state"])
+        except NotOutYet:
+            return _not_out_yet(request, subject)
     else:
         messages.error(request, _("That change could not be applied."))
     return redirect(_subject_url(subject))
@@ -499,9 +499,10 @@ def tv_watchlist_remove(request, level, subject_id):
 def tv_quick_watch(request, level, subject_id):
     """Log a viewing dated today, the one-tap way to tick off an episode."""
     subject = _get_subject(level, subject_id)
-    if refusal := _not_out_yet(request, subject):
-        return refusal
-    quick_watch(request.user, subject)
+    try:
+        tick(request.user, subject)
+    except NotOutYet:
+        return _not_out_yet(request, subject)
     return _back_from(request, subject)
 
 
@@ -537,12 +538,9 @@ def tv_edit_watch(request, watch_id):
 @require_POST
 def tv_delete_watch(request, watch_id):
     entry = get_object_or_404(TvWatch, id=watch_id, user=request.user)
-    subject = entry.subject
-    retract(entry, forget=bool(request.POST.get("forget")))
-    # One fewer episode seen is a fact about the season and the series too.
-    recompute_progress(request.user, subject)
+    delete_viewing(entry, forget=bool(request.POST.get("forget")))
     messages.success(request, _("Viewing removed."))
-    return redirect(_subject_url(subject))
+    return redirect(_subject_url(entry.subject))
 
 
 @login_required
@@ -571,24 +569,19 @@ def tv_mark_watched(request, level, subject_id):
         )
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
-            dated = (form.cleaned_data["watched_date"], form.cleaned_data["watched_precision"])
-            with written_as(
-                *dated,
-                published=held.activity if held is not None else None,
+            mark_watched(
+                request.user,
+                subject,
                 announce=form.cleaned_data.get("announce", False),
-            ):
-                set_watched(
-                    request.user,
-                    subject,
-                    episodes_watched=watched,
-                    episodes_unwatched=unwatched,
-                    watched_date=form.cleaned_data["watched_date"],
-                    watched_precision=form.cleaned_data["watched_precision"],
-                    rating=form.cleaned_data["rating"],
-                    review=form.cleaned_data["review"],
-                    spoiler=form.cleaned_data["spoiler"],
-                    visibility=form.cleaned_data["visibility"],
-                )
+                episodes_watched=watched,
+                episodes_unwatched=unwatched,
+                watched_date=form.cleaned_data["watched_date"],
+                watched_precision=form.cleaned_data["watched_precision"],
+                rating=form.cleaned_data["rating"],
+                review=form.cleaned_data["review"],
+                spoiler=form.cleaned_data["spoiler"],
+                visibility=form.cleaned_data["visibility"],
+            )
             # What the standing came to, not what the button was called: a
             # member who cleared most of the boxes was told "Marked as watched"
             # over a season the count had left part way through.
@@ -649,14 +642,13 @@ def tv_catch_up(request, level, subject_id):
         if form.is_valid() and not picked:
             form.add_error(None, _("Tick the episodes you watched."))
         if form.is_valid():
-            dated = (form.cleaned_data["watched_date"], form.cleaned_data["watched_precision"])
-            with written_as(*dated, announce=form.cleaned_data.get("announce", False)):
-                catch_up(
-                    request.user,
-                    picked,
-                    watched_date=form.cleaned_data["watched_date"],
-                    visibility=form.cleaned_data["visibility"],
-                )
+            catch_up(
+                request.user,
+                picked,
+                watched_date=form.cleaned_data["watched_date"],
+                visibility=form.cleaned_data["visibility"],
+                announce=form.cleaned_data.get("announce", False),
+            )
             messages.success(request, _("Your viewing has been saved."))
             return redirect(_subject_url(subject))
     else:
@@ -930,6 +922,8 @@ def _episode_label(episode):
 
 def _log_viewing(request, subject, entry):
     """Create or correct one log entry through the log form."""
+    holder = grade_holder(watch_diary(subject, request.user))
+    graded = holder if holder is not None and holder.pk != entry.pk else None
     if request.method == "POST":
         # Read before the form binds: validating it writes the new day onto the row.
         was = (
@@ -937,38 +931,19 @@ def _log_viewing(request, subject, entry):
             if entry is not None and entry.pk
             else None
         )
-        form = TvWatchForm(request.POST, instance=entry, reader=request.user)
+        form = TvWatchForm(request.POST, instance=entry, reader=request.user, graded=graded)
         if form.is_valid():
-            # One write: a season moved without the episodes it carries is the
-            # correction undone by the next tick.
-            with (
-                transaction.atomic(),
-                written_as(
-                    form.instance.watched_date,
-                    form.instance.watched_precision,
-                    published=form.instance.activity,
-                    announce=form.cleaned_data.get("announce", False),
-                ),
-            ):
-                form.save()
-                carry_the_sweep(request.user, form.instance, was)
-            if speaks_on_its_own(entry):
-                # Saying something about one episode, or to somebody else, takes
-                # it out of the run it was ticked in, so it can carry a note of
-                # its own.
-                leave_watch_session(entry)
-            restamp_the_sweep(request.user, entry)
-            recompute_progress(request.user, subject)
-            if isinstance(subject, TvEpisode):
-                # A date corrected on an episode moves the season it finished.
-                # A date corrected on the season itself is the member telling us
-                # when they finished it, and is left where they put it.
-                carry_completion_up(request.user, subject)
+            log_viewing(
+                request.user,
+                entry,
+                was=was,
+                announce=form.cleaned_data.get("announce", False),
+            )
             messages.success(request, _("Your log has been saved."))
             return redirect(_subject_url(subject))
         messages.error(request, _("Your log could not be saved, please check the form."))
     else:
-        form = TvWatchForm(instance=entry, reader=request.user)
+        form = TvWatchForm(instance=entry, reader=request.user, graded=graded)
     return render(
         request,
         "tv/log_watch.html",

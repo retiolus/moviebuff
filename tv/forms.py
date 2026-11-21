@@ -45,14 +45,18 @@ class TvWatchForm(ViewingDateForm, forms.ModelForm):
     def clean_visibility(self):
         return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, graded=None, **kwargs):
+        """``graded`` is the viewing holding the subject's grade, when it is not this one."""
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
-        if self.instance.pk and self.instance.rating is not None:
+        if graded is not None:
+            self.initial.update(review=graded.review, spoiler=graded.spoiler)
+        rating = (graded or self.instance).rating
+        if rating is not None:
             # A grade off the half-star scale would check no radio at all, and
             # the next save would silently clear it.
-            half_star = min(max(round(self.instance.rating * 2) / 2, 0.5), 5.0)
+            half_star = min(max(round(rating * 2) / 2, 0.5), 5.0)
             self.initial["rating"] = f"{half_star:.1f}"
 
     def clean(self):

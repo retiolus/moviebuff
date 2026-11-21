@@ -16,6 +16,7 @@ from fedi.services.tv import episode_code, rated_or_reviewed
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, last_moment_of, recency
+from moviebuff.viewings import grade_holder
 from moviebuff.visibility import narrowed, readable
 
 from .models import (
@@ -195,12 +196,10 @@ def logged_watch(subject, user):
     """Return the viewing the interface treats as this member's log of subject.
 
     One log per subject in the interface, edited in place, though the model can
-    hold several — a future import, a rewatch. An entry carrying a grade or a
-    review wins over a bare one, exactly as it does for a movie.
+    hold several — an import, a rewatch: the one holding the subject's one rating
+    and one review, else the first, exactly as for a movie.
     """
-    field = subject_field(subject)
-    entries = TvWatch.objects.filter(user=user, **{field: subject})
-    return entries.exclude(rating__isnull=True, review="").first() or entries.first()
+    return grade_holder(TvWatch.objects.filter(user=user, **{subject_field(subject): subject}))
 
 
 def watch_diary(subject, user):

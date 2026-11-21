@@ -1,4 +1,4 @@
-"""Where a viewing came from, for a film and for a series alike.
+"""What a viewing is, for a film and for a series alike: chiefly, where it came from.
 
 A different question from :mod:`moviebuff.catalogues`, which is about where a
 *title* is catalogued. This is about where a *viewing* came from: the member typing
@@ -13,7 +13,10 @@ one table and another name in the other. Each member connects their own account;
 the maintainer's homelab is never a source.
 """
 
+from django.db import models
 from django.utils.translation import gettext_lazy as _
+
+from moviebuff.viewing_dates import OLDEST_FIRST, recency, written_as
 
 # Logged by hand, here. The default, and the only one that carries no reference
 # back to something outside this server.
@@ -44,3 +47,59 @@ SOURCE_CHOICES = [
 # The widest of the values above. A column narrower than this silently truncates
 # a source into one that means something else.
 SOURCE_MAX_LENGTH = 10
+
+
+def source_field() -> models.CharField:
+    """The column an entry keeps where it came from in."""
+    return models.CharField(
+        max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
+    )
+
+
+class NotOutYet(Exception):
+    """A viewing or a grade claimed on a title the catalogue has not released."""
+
+
+def grade_holder(viewings):
+    """The viewing that holds a title's one rating and one review: its first still standing.
+
+    A rewatch adds a day to a member's diary, never a second opinion of the same
+    title. ``viewings`` are one member's live viewings of one title. A grade already
+    held elsewhere — an earlier viewing written since by an import, a first viewing
+    moved later by a correction — keeps its viewing, so that nothing lands a second
+    grade beside it.
+    """
+    ordered = viewings.order_by(*OLDEST_FIRST)
+    return ordered.exclude(rating__isnull=True, review="").first() or ordered.first()
+
+
+# A rating, a review and its spoiler warning: what a viewing holding no grade carries.
+BARE = (None, "", False)
+
+
+def beside_the_grade_holder(entry, watched_date, others):
+    """Return the viewing holding the title's grade beside ``entry``, and whether ``entry`` will.
+
+    ``entry`` is a viewing being written, about to be dated ``watched_date``;
+    ``others`` are the member's other live viewings of the same title. Whichever of
+    ``entry`` and the first of ``others`` comes first holds the grade, in the order
+    :data:`~moviebuff.viewing_dates.OLDEST_FIRST` reads: undated first, then by day,
+    then by when the row was written.
+    """
+    holder = grade_holder(others)
+    if holder is None:
+        return None, True
+
+    def place(day, pk):
+        return (day is not None, recency(day), pk or float("inf"))
+
+    return holder, place(watched_date, entry.pk) < place(holder.watched_date, holder.pk)
+
+
+def regrade(viewing, grade) -> None:
+    """Give ``viewing`` this rating, review and spoiler warning, unless it has them already."""
+    if (viewing.rating, viewing.review, viewing.spoiler) == grade:
+        return
+    viewing.rating, viewing.review, viewing.spoiler = grade
+    with written_as(viewing.watched_date, viewing.watched_precision, published=viewing.activity):
+        viewing.save()

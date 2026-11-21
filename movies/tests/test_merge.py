@@ -137,6 +137,14 @@ class MergeMoviesTests(TestCase):
 
         self.assertEqual(Watchlist.objects.filter(user=self.ana).count(), 1)
 
+    def test_a_film_still_on_the_watchlist_stays_on_it_through_a_merge(self):
+        Watchlist.objects.create(user=self.ana, movie=self.keep, removed_at=timezone.now())
+        Watchlist.objects.create(user=self.ana, movie=self.drop)
+
+        merge_movies(keep=self.keep, drop=self.drop)
+
+        self.assertEqual(Watchlist.objects.live().filter(user=self.ana, movie=self.keep).count(), 1)
+
     def test_two_members_keep_their_own_watchlist_row(self):
         bo = User.objects.create(username="bo")
         Watchlist.objects.create(user=self.ana, movie=self.keep)

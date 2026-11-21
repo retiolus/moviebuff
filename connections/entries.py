@@ -31,13 +31,14 @@ from connectors.plugin_payload import (
     SEASON_ITEM,
     SERIES_ITEM,
 )
-from moviebuff.shelf_rows import retract
 from moviebuff.visibility import default_for
+from movies.entries import remove_viewing as remove_film_viewing
+from movies.entries import unlog_movie
 from movies.models import PROVIDER_IMDB as FILM_IMDB
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.models import Movie, Watched
 from movies.selectors import logged_entry, resolve_movie
-from movies.services import catalogue_movie, unlog_movie
+from movies.services import catalogue_movie
 from tv.models import PROVIDER_IMDB as SHOW_IMDB
 from tv.models import PROVIDER_TMDB as SHOW_TMDB
 from tv.models import PROVIDER_TVDB as SHOW_TVDB
@@ -46,7 +47,8 @@ from tv.numbering import episode_at
 from tv.selectors import logged_watch, resolve_subject
 from tv.services.catalogue import ensure_show
 from tv.services.progress import clear_progress, recompute_progress
-from tv.services.viewings import clear_ticks_from, quick_watch, set_watched
+from tv.services.removals import clear_ticks_from, remove_viewing
+from tv.services.viewings import quick_watch, set_watched
 
 from .models import InboxEvent
 
@@ -276,7 +278,7 @@ def _take_back_film(user, movie, prefix, source):
         return InboxEvent.IGNORED, _("Nothing this connection logged for that movie is on record.")
     if Watched.objects.filter(user=user, movie=movie).exclude(pk__in=ours.values("pk")).exists():
         for entry in ours:
-            retract(entry)
+            remove_film_viewing(entry)
     else:
         unlog_movie(user, movie)
     return InboxEvent.PROCESSED, _("Taken back off your watched movies.")
@@ -294,7 +296,7 @@ def _take_back_subject(user, subject, prefix, source):
     # episodes it swept in ticked off for good under a standing nobody holds.
     with transaction.atomic():
         for entry in ours:
-            retract(entry)
+            remove_viewing(entry)
         # The episodes a viewing of ours swept in go with it, and only those. They
         # carry this connection's name and no reference of their own — one
         # reference names one item on the far side, and the constraint that makes

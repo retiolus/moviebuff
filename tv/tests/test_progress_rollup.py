@@ -24,7 +24,8 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.services.progress import recompute_progress, set_progress
-from tv.services.viewings import quick_watch, set_watched, unmark_watched
+from tv.services.removals import unmark_watched
+from tv.services.viewings import quick_watch, set_watched
 
 
 class RollUpTests(TestCase):

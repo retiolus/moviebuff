@@ -18,6 +18,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, known_visibility, visibility_field
@@ -26,12 +27,12 @@ from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.catalogues import provider_pattern
 
-# Aliased: this module already has a ``SOURCE_CHOICES``, for where a *viewing*
-# came from. Where the pairing of an *id* came from is a different question with
-# a different set of answers, and the two must not be spelled alike here.
+# Aliased: where a *viewing* came from is :func:`moviebuff.viewings.source_field`.
+# Where the pairing of an *id* came from is a different question with a different
+# set of answers, and the two must not be spelled alike here.
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
-from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
+from moviebuff.viewings import source_field
 from movies.utils import tmdb_poster_url
 
 # The order an episode list is presented in. The token names a source and its
@@ -552,6 +553,7 @@ class TvWatchlist(SubjectMixin, models.Model):
         editable=False,
     )
     visibility = visibility_field()
+    source = source_field()
 
     objects = ShelfQuerySet.as_manager()
 
@@ -653,6 +655,7 @@ class TvProgress(SubjectMixin, models.Model):
         editable=False,
     )
     visibility = visibility_field()
+    source = source_field()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -725,9 +728,7 @@ class TvWatch(SubjectMixin, models.Model):
     # The author saying the review gives the episode away. It travels as a
     # content warning, and folds the words here for every reader but them.
     spoiler = models.BooleanField(default=False)
-    source = models.CharField(
-        max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
-    )
+    source = source_field()
     # The provider's own id for this viewing event, so a replay lands on the same
     # row. Empty for a manual log, which is why the uniqueness below is partial.
     source_ref = models.CharField(max_length=255, blank=True, default="")
@@ -802,6 +803,44 @@ class TvWatch(SubjectMixin, models.Model):
 
     def clean(self):
         self._validate_subject()
+
+
+class TvWatchRemoval(SubjectMixin, models.Model):
+    """A viewing of a series, a season or an episode the member took back.
+
+    The series' counterpart of :class:`movies.models.WatchedRemoval`, kept for the
+    same reason: a viewing taken back in its first hour is destroyed, and a source
+    that sent it must still find that it was taken back.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_watch_removals"
+    )
+    show = models.ForeignKey(
+        TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="removals"
+    )
+    season = models.ForeignKey(
+        TvSeason, null=True, blank=True, on_delete=models.CASCADE, related_name="removals"
+    )
+    episode = models.ForeignKey(
+        TvEpisode, null=True, blank=True, on_delete=models.CASCADE, related_name="removals"
+    )
+    watched_date = models.DateTimeField(null=True, blank=True)
+    watched_precision = precision_field()
+    source = source_field()
+    removed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-removed_at", "-pk"]
+        constraints = [
+            dated_as_precise("tv_watch_removal"),
+            models.CheckConstraint(
+                condition=_exactly_one_subject(), name="tv_watch_removal_one_subject"
+            ),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.user_id}:{self.level}:taken back"
 
 
 class TvWatchSession(SubjectMixin, models.Model):

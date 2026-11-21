@@ -45,7 +45,7 @@ def restamp_the_sweep(
         recompute_progress(user, viewing.subject)
 
 
-def _record_the_sweep(user, viewing, episodes) -> None:
+def record_the_sweep(user, viewing, episodes) -> None:
     """Point every episode this viewing swept in back at the viewing that wrote it.
 
     What lets a history draw one line for a season marked whole rather than
@@ -102,9 +102,9 @@ def carry_the_sweep(user, viewing, was) -> None:
     when it moves.
 
     Left behind, they also undid the correction on the spot.
-    :func:`carry_completion_up` reads the latest of them and drags the viewing up to
-    it, so a member setting an earlier day watched the old one come straight
-    back, in the same request, with nothing said about it.
+    :func:`~tv.services.completion.carry_completion_up` reads the latest of them
+    and drags the viewing up to it, so a member setting an earlier day watched the
+    old one come straight back, in the same request, with nothing said about it.
 
     Only the swept ones move. An episode ticked off on its own, or one somebody
     graded or reviewed, was a gesture of theirs and dates itself — and those are

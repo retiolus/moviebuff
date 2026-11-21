@@ -9,13 +9,14 @@ from django.utils import timezone
 
 from fedi.audience import Visibility, narrower, widest
 from moviebuff.shelf_rows import retract
+from moviebuff.viewings import SOURCE_MANUAL
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, container_field
 from ..selectors import progress_includes_specials
 
 
-def set_progress(user, subject, state, *, visibility=None):
+def set_progress(user, subject, state, *, visibility=None, source=SOURCE_MANUAL):
     """Set ``user``'s standing on a show or a season by hand — the fact axis.
 
     What a member types, as opposed to what :func:`recompute_progress` counts.
@@ -33,6 +34,7 @@ def set_progress(user, subject, state, *, visibility=None):
         entry.visibility = visibility or default_for(user)
     entry.state = state
     entry.derived = False
+    entry.source = source
     entry.save()
     return entry
 
@@ -66,7 +68,8 @@ def recompute_progress(user, subject) -> None:
     It runs upwards only. A season is answered by its own episodes and a show by
     its seasons', so there is nothing below an episode to ask and nothing above a
     show to tell — the carry *down* is a separate thing, done by whoever ticks the
-    episodes (:func:`set_watched`, :func:`quick_watch`).
+    episodes (:func:`~tv.services.viewings.set_watched`,
+    :func:`~tv.services.viewings.quick_watch`).
     """
     for container in _containers_of(subject):
         _store_derived_progress(user, container)
@@ -99,11 +102,11 @@ def recount_around_what_was_typed(user, subject) -> None:
     otherwise raise a typed "watching" (see :func:`_may_replace`).
     """
     for container in _containers_of(subject):
-        if not _already_tracked(user, container, derived=False):
+        if not already_tracked(user, container, derived=False):
             _store_derived_progress(user, container)
 
 
-def _take_back_giving_up(user, subject) -> None:
+def take_back_giving_up(user, subject) -> None:
     """Clear a hand-set "dropped" above a subject somebody has just watched.
 
     Watching an episode of a series marked dropped says plainly enough that it
@@ -163,7 +166,7 @@ def _may_replace(said, counted) -> bool:
     is no reason to tell them they are one in and counting.
 
     It may only raise one. Contradicting a member's word is the business of the
-    write that contradicts it — see :func:`_take_back_giving_up`, which runs when
+    write that contradicts it — see :func:`take_back_giving_up`, which runs when
     an episode is *added* — and never of a recount, because a recount also runs
     when one is taken away. It ran there too, so deleting a single viewing under a
     series somebody had given up on put it back on "watching", while every peer
@@ -192,7 +195,7 @@ def _counted_state(user, container):
     return TvProgress.WATCHING
 
 
-def _seasons_counted(user, container):
+def seasons_counted(user, container):
     """Return the seasons whose episodes say where ``user`` stands on ``container``."""
     if isinstance(container, TvSeason):
         return TvSeason.objects.filter(pk=container.pk)
@@ -215,7 +218,7 @@ def _seen_visibility(user, container, state) -> str:
     """
     per_episode: dict[int, list[str]] = {}
     for episode_id, visibility in TvWatch.objects.filter(
-        user=user, episode__season__in=_seasons_counted(user, container)
+        user=user, episode__season__in=seasons_counted(user, container)
     ).values_list("episode_id", "visibility"):
         per_episode.setdefault(episode_id, []).append(visibility)
     each = [widest(seen) for seen in per_episode.values()]
@@ -226,7 +229,7 @@ def _seen_visibility(user, container, state) -> str:
 
 def _seen_and_announced(user, container):
     """Count the episodes ticked under a container, against the number it holds."""
-    seasons = _seasons_counted(user, container)
+    seasons = seasons_counted(user, container)
     seen = (
         TvWatch.objects.filter(user=user, episode__season__in=seasons)
         .values("episode")
@@ -265,7 +268,7 @@ def _more_to_come(container) -> bool:
     )
 
 
-def _already_tracked(user, subject, **only) -> bool:
+def already_tracked(user, subject, **only) -> bool:
     """Whether the member already holds a standing on this subject, typed or counted."""
     return (
         TvProgress.objects.live()

@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from movies.models import Movie, Watched
+from movies.selectors import logged_entry
 
 
 def complete_movie(**overrides):
@@ -165,6 +166,108 @@ class EditViewingTests(TestCase):
         intruder = User.objects.create_user("intruder", password="pass-for-tests")
         self.client.force_login(intruder)
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class OneGradePerTitleTests(TestCase):
+    """A film has one rating and one review, held by its first viewing still standing."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.first = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now() - datetime.timedelta(days=700),
+        )
+        self.rewatch = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now() - datetime.timedelta(days=10),
+        )
+
+    def edit(self, entry, **fields):
+        data = {"watched_date": "", "rating": "", "review": ""}
+        if entry.watched_date is not None:
+            data["watched_date"] = timezone.localdate(entry.watched_date).isoformat()
+        return self.client.post(reverse("edit_watched", args=[entry.id]), data | fields)
+
+    def test_a_grade_given_on_a_rewatch_lands_on_the_first_viewing(self):
+        self.edit(self.rewatch, rating="4.5", review="Better the second time.")
+
+        self.first.refresh_from_db()
+        self.rewatch.refresh_from_db()
+        self.assertEqual((self.first.rating, self.first.review), (4.5, "Better the second time."))
+        self.assertEqual((self.rewatch.rating, self.rewatch.review), (None, ""))
+
+    def test_the_rewatch_form_shows_the_grade_of_the_title(self):
+        Watched.objects.filter(pk=self.first.pk).update(rating=3.0, review="Held by the first.")
+
+        response = self.client.get(reverse("edit_watched", args=[self.rewatch.id]))
+
+        self.assertContains(response, "Held by the first.")
+
+    def test_saving_a_rewatch_untouched_keeps_the_grade_of_the_title(self):
+        Watched.objects.filter(pk=self.first.pk).update(rating=3.0, review="Held by the first.")
+
+        self.edit(self.rewatch, rating="3.0", review="Held by the first.")
+
+        self.first.refresh_from_db()
+        self.assertEqual((self.first.rating, self.first.review), (3.0, "Held by the first."))
+        self.assertFalse(Watched.objects.filter(pk=self.rewatch.pk, rating__isnull=False).exists())
+
+    def test_the_log_form_grades_the_first_viewing(self):
+        self.client.post(
+            reverse("add_to_watched", args=[self.movie.id]),
+            {
+                "watched_date": timezone.localdate(self.rewatch.watched_date).isoformat(),
+                "rating": "2.0",
+                "review": "",
+            },
+        )
+
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.rating, 2.0)
+        self.assertEqual(
+            Watched.objects.filter(user=self.user, movie=self.movie, rating__isnull=False).count(),
+            1,
+        )
+
+    def test_the_log_form_reopens_the_first_viewing_and_leaves_the_rewatch_alone(self):
+        first_day = timezone.localdate(self.first.watched_date).isoformat()
+        rewatched_on = self.rewatch.watched_date
+
+        self.client.post(
+            reverse("add_to_watched", args=[self.movie.id]),
+            {"watched_date": first_day, "rating": "3.5", "review": ""},
+        )
+
+        self.first.refresh_from_db()
+        self.rewatch.refresh_from_db()
+        self.assertEqual(self.first.rating, 3.5)
+        self.assertEqual(self.rewatch.watched_date, rewatched_on)
+
+    def test_a_grade_already_held_by_a_later_viewing_is_not_given_a_second_home(self):
+        # What an import does when it writes an earlier viewing beside a graded one.
+        Watched.objects.filter(pk=self.rewatch.pk).update(rating=5.0)
+
+        self.assertEqual(logged_entry(self.movie, self.user), self.rewatch)
+        self.edit(self.first, rating="4.0")
+
+        graded = Watched.objects.filter(user=self.user, movie=self.movie, rating__isnull=False)
+        self.assertEqual(list(graded.values_list("pk", "rating")), [(self.first.pk, 4.0)])
+
+    def test_once_the_first_viewing_is_gone_the_next_one_holds_no_grade(self):
+        Watched.objects.filter(pk=self.first.pk).update(rating=3.0)
+        self.first.delete()
+
+        self.edit(self.rewatch, rating="5.0")
+
+        self.rewatch.refresh_from_db()
+        self.assertEqual(self.rewatch.rating, 5.0)
 
 
 @override_settings(TIME_ZONE="Europe/Paris")

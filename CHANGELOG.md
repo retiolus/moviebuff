@@ -15,10 +15,12 @@
 - The moderators' notifications tab is now Server, shown only when used.
 - Removing a remote post asks first and can be undone.
 - A title's page puts its grades and details under the poster, and on a phone reads top to bottom.
+- A title has one rating and one review, kept on your first viewing of it.
 
 ### Upgrading
 
 - `sudo systemctl try-restart 'moviebuff*.service'`
+- `venv/bin/python manage.py migrate --noinput`
 
 ## 0.2.2 — 2026-11-19
 

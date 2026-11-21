@@ -34,8 +34,6 @@ from moviebuff.ratings import (
     tmdb_badge,
     tmdb_movie_url,
 )
-from moviebuff.shelf_rows import retract
-from moviebuff.visibility import default_for
 from moviebuff.where_to_watch import where_to_watch
 
 from .models import (
@@ -44,6 +42,7 @@ from .models import (
     MovieAlias,
     MovieExternalId,
     Watched,
+    WatchedRemoval,
     Watchlist,
 )
 from .releases import home_releases, store_providers, store_releases
@@ -152,6 +151,7 @@ def _settle_external_id(external, movie, source):
 # ever be carrying the same value into the survivor.
 ENTRIES_NAMING_A_MOVIE = (
     Watched,
+    WatchedRemoval,
     Watchlist,
     MovieAlias,
     MovieExternalId,
@@ -190,9 +190,9 @@ def merge_movies(*, keep, drop):
     if keep.pk == drop.pk:
         return keep
     with transaction.atomic():
+        _collapse_shelf_duplicates(keep, drop)
         for model in ENTRIES_NAMING_A_MOVIE:
             model.objects.filter(movie=drop).update(movie=keep)
-        _collapse_shelf_duplicates(keep)
         _keep_the_old_address(keep, drop)
         movie_merging.send(sender=type(keep), keep=keep, drop=drop)
         drop.delete()
@@ -200,24 +200,17 @@ def merge_movies(*, keep, drop):
     return keep
 
 
-def _collapse_shelf_duplicates(keep):
-    """Leave one watchlist row per member.
+def _collapse_shelf_duplicates(keep, drop):
+    """Leave a member who had both films on their watchlist with one live row.
 
-    The table does not constrain its pairing, so a film both rows were on would
-    otherwise sit twice on the same shelf. A viewing is left alone: two rows
-    there are two viewings, which is what a rewatch is.
+    Done before the rows move, because the table holds one live row per member and
+    film. The row on ``keep`` stays; the one on ``drop`` goes. A row already taken
+    off is history, not a duplicate, and moves across untouched. A viewing is left
+    alone: two rows there are two viewings, which is what a rewatch is.
     """
-    _keep_the_first_per(Watchlist.objects.filter(movie=keep), "user_id")
-
-
-def _keep_the_first_per(rows, field):
-    seen = set()
-    for row in rows.order_by("pk"):
-        owner = getattr(row, field)
-        if owner in seen:
-            row.delete()
-        else:
-            seen.add(owner)
+    on_keep = Watchlist.objects.live().filter(movie=keep).values("user_id")
+    for row in Watchlist.objects.live().filter(movie=drop, user_id__in=on_keep):
+        row.delete()
 
 
 def _keep_the_old_address(keep, drop):
@@ -569,42 +562,3 @@ def warm_movie_ratings(movie):
     external = any(b["source"] != "tmdb" for b in badges)
     cache.set(key, badges, CACHE_TTL if external else MISS_TTL)
     return badges
-
-
-# --- The watchlist: one intention, and the rule for taking it back ----------
-
-
-def shelve_movie(user, movie):
-    """Put a film on ``user``'s watchlist, idempotently.
-
-    A row the member took back is not in the way: putting it back is a second
-    gesture and gets a second row, so the first stays where it is, marked and
-    dated, as the history and as whatever its note is still doing on other
-    servers.
-    """
-    entry = Watchlist.objects.live().filter(user=user, movie=movie).first()
-    if entry is None:
-        entry = Watchlist.objects.create(user=user, movie=movie, visibility=default_for(user))
-    return entry
-
-
-def unshelve_movie(user, movie, *, forget=False):
-    """Take a film off ``user``'s watchlist, by the shelf rule every shelf obeys.
-
-    A slip caught inside the correction window takes its note down with it; past
-    that the row is marked and the note stays published, and the peers are told
-    the film has left the shelf. See :mod:`moviebuff.shelf_rows`.
-    """
-    for entry in Watchlist.objects.live().filter(user=user, movie=movie):
-        retract(entry, forget=forget)
-
-
-def unlog_movie(user, movie, *, forget=False):
-    """Take a film back out of watched, by the rule every shelf here obeys.
-
-    A viewing of the last hour is a slip and takes its note down with it; an older
-    one stops counting anywhere, keeps its note published, and tells the peers the
-    film has left the watched shelf. See :mod:`moviebuff.shelf_rows`.
-    """
-    for entry in Watched.objects.filter(user=user, movie=movie):
-        retract(entry, forget=forget)

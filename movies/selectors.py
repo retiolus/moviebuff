@@ -8,7 +8,8 @@ from fedi.services.accounts import without_removed
 from fedi.services.blocks import unseen_by
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
-from moviebuff.viewing_dates import NEWEST_FIRST, recency
+from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, recency
+from moviebuff.viewings import grade_holder
 from moviebuff.visibility import readable
 
 from .models import (
@@ -116,11 +117,9 @@ def logged_entry(movie, user):
 
     The model records one entry per viewing, but the interface offers a single
     log per movie, so a member who already has one edits it instead of adding
-    another. Entries expanded from an old rewatch counter carry neither a
-    rating nor a review; the one that carries something wins over them.
+    another: the one holding the film's one rating and one review, else the first.
     """
-    entries = movie_diary(movie, user)
-    return entries.exclude(rating__isnull=True, review="").first() or entries.first()
+    return grade_holder(movie_diary(movie, user))
 
 
 def _latest_remote_per_actor(movie):
@@ -241,15 +240,20 @@ def movie_history(movie, user):
 
 
 def watched_movies(user, visible: tuple[str, ...] | None = None):
-    """Return one entry per movie ``user`` has logged, most recently watched first.
+    """Return one entry per movie ``user`` has logged, latest viewing first, with its ``grade``.
 
     ``visible`` keeps the viewings of those visibilities — see
     :func:`moviebuff.visibility.visible_to` — and every one when ``None``.
     """
     kept = {} if visible is None else {"visibility__in": visible}
-    return Watched.objects.filter(
-        user=user, pk=_latest_entry_per("movie", user=user, **kept)
-    ).select_related("movie")
+    graded = Watched.objects.filter(
+        user=user, movie=OuterRef("movie"), rating__isnull=False, **kept
+    ).order_by(*OLDEST_FIRST)
+    return (
+        Watched.objects.filter(user=user, pk=_latest_entry_per("movie", user=user, **kept))
+        .annotate(grade=Subquery(graded.values("rating")[:1]))
+        .select_related("movie")
+    )
 
 
 def releases_between(movie_ids, country, start, end):

@@ -37,7 +37,7 @@ from connections.models import InboxEvent, MediaServerConnection
 from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
 from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL
-from movies.models import Movie, Watched
+from movies.models import Movie, Watched, WatchedRemoval
 from notifications.models import Notification
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 
@@ -444,6 +444,14 @@ class TakeBackTests(IngestTestCase):
 
         self.assertEqual(event.status, InboxEvent.PROCESSED)
         self.assertFalse(self.viewings().exists())
+
+    def test_an_unmark_is_remembered_as_a_viewing_taken_back(self):
+        self.arrive(an_event("marked_unwatched", a_film(played=False)))
+
+        self.assertEqual(
+            list(WatchedRemoval.objects.filter(user=self.user).values_list("movie", "source")),
+            [(self.movie.pk, SOURCE_JELLYFIN)],
+        )
 
     def test_an_unmark_leaves_a_viewing_the_member_logged_by_hand_standing(self):
         # The half that matters. An unmark on somebody's disk is not them taking

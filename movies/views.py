@@ -20,11 +20,17 @@ from moviebuff.facts import movie_facts
 from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged_render
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.search import out_of_budget
-from moviebuff.shelf_rows import asks_before_retracting, retract, stated_at
+from moviebuff.shelf_rows import asks_before_retracting, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewing_dates import written_as
-from moviebuff.visibility import default_for
+from moviebuff.viewings import grade_holder
 
+from .entries import (
+    log_viewing,
+    remove_viewing,
+    shelve_movie,
+    unshelve_movie,
+    watch_today,
+)
 from .forms import WatchedForm
 from .models import PROVIDER_TMDB, Movie, Watched, Watchlist
 from .selectors import (
@@ -44,8 +50,6 @@ from .services import (
     movie_ratings_fetch,
     movie_where_to_watch,
     refresh_movie,
-    shelve_movie,
-    unshelve_movie,
 )
 
 
@@ -392,13 +396,7 @@ def retract_watchlist(request, movie_id):
 def add_watched(request, movie_id):
     """Log a movie today, without asking for anything else."""
     movie = get_object_or_404(Movie, id=movie_id)
-    if not Watched.objects.filter(user=request.user, movie=movie).exists():
-        Watched.objects.create(
-            user=request.user,
-            movie=movie,
-            watched_date=timezone.now(),
-            visibility=default_for(request.user),
-        )
+    watch_today(request.user, movie)
     return redirect("movie_details", movie_id=movie_id)
 
 
@@ -412,9 +410,8 @@ def remove_watched(request, entry_id):
     asked otherwise on the page that offers the choice.
     """
     entry = get_object_or_404(Watched, id=entry_id, user=request.user)
-    movie_id = entry.movie_id
-    retract(entry, forget=bool(request.POST.get("forget")))
-    return redirect("movie_details", movie_id=movie_id)
+    remove_viewing(entry, forget=bool(request.POST.get("forget")))
+    return redirect("movie_details", movie_id=entry.movie_id)
 
 
 @login_required
@@ -442,7 +439,7 @@ def retract_watched(request, entry_id):
             },
         )
     forget = bool(request.POST.get("forget"))
-    retract(entry, forget=forget)
+    remove_viewing(entry, forget=forget)
     messages.success(
         request,
         _("Taken off, and the post deleted.")
@@ -473,21 +470,27 @@ def edit_watched(request, entry_id):
 
 def _log_viewing(request, entry):
     """Create or correct one diary entry through the log form."""
+    holder = grade_holder(movie_diary(entry.movie, request.user))
+    graded = holder if holder is not None and holder.pk != entry.pk else None
     if request.method == "POST":
-        form = WatchedForm(request.POST, instance=entry, reader=request.user)
+        form = WatchedForm(request.POST, instance=entry, reader=request.user, graded=graded)
         if form.is_valid():
-            with written_as(
-                entry.watched_date,
-                entry.watched_precision,
-                published=entry.activity,
+            log_viewing(
+                request.user,
+                entry,
+                watched_date=form.cleaned_data["watched_date"],
+                watched_precision=form.cleaned_data["watched_precision"],
+                rating=form.cleaned_data["rating"],
+                review=form.cleaned_data["review"],
+                spoiler=form.cleaned_data["spoiler"],
+                visibility=form.cleaned_data["visibility"],
                 announce=form.cleaned_data.get("announce", False),
-            ):
-                form.save()
+            )
             messages.success(request, _("Your log has been saved."))
             return redirect("movie_details", movie_id=entry.movie_id)
         messages.error(request, _("Your log could not be saved, please check the form."))
     else:
-        form = WatchedForm(instance=entry, reader=request.user)
+        form = WatchedForm(instance=entry, reader=request.user, graded=graded)
 
     return render(
         request,

@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.audience import known_visibility, visibility_field
 from fedi.models import FediActivity
@@ -18,7 +19,7 @@ from moviebuff.catalogues import provider_pattern
 from moviebuff.facts import language_name
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
-from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
+from moviebuff.viewings import source_field
 
 from .utils import tmdb_poster_url
 
@@ -312,9 +313,7 @@ class Watched(models.Model):
     # instead of doubling a member's diary. A viewing logged here carries none,
     # which is why the uniqueness below is partial and a rewatch stays free to
     # repeat.
-    source = models.CharField(
-        max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
-    )
+    source = source_field()
     source_ref = models.CharField(max_length=255, blank=True, default="")
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
@@ -381,11 +380,43 @@ class Watchlist(models.Model):
     # offering nothing to open.
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     visibility = visibility_field()
+    source = source_field()
 
     objects = ShelfQuerySet.as_manager()
 
     class Meta:
-        constraints = [known_visibility("watchlist")]
+        constraints = [
+            known_visibility("watchlist"),
+            models.UniqueConstraint(
+                fields=["user", "movie"],
+                condition=models.Q(removed_at__isnull=True),
+                name="uniq_watchlist_live",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.user} · {self.movie}"
+
+
+class WatchedRemoval(models.Model):
+    """A viewing of a film the member took back: which film, which day, from where.
+
+    Kept apart from :class:`Watched` because a viewing taken back in its first hour
+    is destroyed with its note, and a source that sent it — an export read again,
+    a media server replaying its history — must still find that it was taken back
+    rather than put it straight back on the member's diary.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="watched_removals")
+    movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="removals")
+    watched_date = models.DateTimeField(null=True, blank=True)
+    watched_precision = precision_field()
+    source = source_field()
+    removed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-removed_at", "-pk"]
+        constraints = [dated_as_precise("watched_removal")]
+
+    def __str__(self):
+        return f"{self.user} · {self.movie} (taken back)"

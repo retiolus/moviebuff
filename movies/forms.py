@@ -34,14 +34,18 @@ class WatchedForm(ViewingDateForm, forms.ModelForm):
         model = Watched
         fields = ["rating", "review", "spoiler", "visibility"]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, graded=None, **kwargs):
+        """``graded`` is the viewing holding the film's grade, when it is not this one."""
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
-        if self.instance.pk and self.instance.rating is not None:
+        if graded is not None:
+            self.initial.update(review=graded.review, spoiler=graded.spoiler)
+        rating = (graded or self.instance).rating
+        if rating is not None:
             # A rating stored off the half-star scale would check no radio at
             # all, and the next save would silently clear it.
-            half_star = min(max(round(self.instance.rating * 2) / 2, 0.5), 5.0)
+            half_star = min(max(round(rating * 2) / 2, 0.5), 5.0)
             self.initial["rating"] = f"{half_star:.1f}"
 
     def clean_visibility(self):

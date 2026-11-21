@@ -45,7 +45,8 @@ from tv.models import (
 )
 from tv.selectors import in_watchlist, progress_state, subject_history
 from tv.services.progress import clear_progress, recompute_progress, set_progress
-from tv.services.viewings import quick_watch, set_watched, unmark_watched
+from tv.services.removals import unmark_watched
+from tv.services.viewings import quick_watch, set_watched
 from tv.services.watchlist import clear_watchlist, set_watchlist
 from tv.signals import STATE_VERBS
 

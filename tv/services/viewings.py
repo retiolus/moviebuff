@@ -5,23 +5,22 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from moviebuff.shelf_rows import retract
 from moviebuff.viewing_dates import NEWEST_FIRST, Precision
-from moviebuff.viewings import SOURCE_MANUAL
+from moviebuff.viewings import SOURCE_MANUAL, grade_holder
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
 from .completion import carry_completion_up, finish_already_said
 from .progress import (
-    _already_tracked,
-    _take_back_giving_up,
-    clear_progress,
+    already_tracked,
     recompute_progress,
     recount_around_what_was_typed,
     set_progress,
+    take_back_giving_up,
 )
+from .removals import untick_episodes
 from .runs import leave_watch_session, open_watch_session, settle_watch_session
-from .sweeps import _record_the_sweep, carry_the_sweep, restamp_the_sweep
+from .sweeps import carry_the_sweep, record_the_sweep, restamp_the_sweep
 
 
 def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
@@ -54,15 +53,13 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
         # One at a time is a run, and a run raises one note between them all —
         # see :class:`~tv.models.TvWatchSession`.
         with transaction.atomic():
-            entry = _tick_in_a_run(
-                user, subject, watched_date, source=source, source_ref=source_ref
-            )
+            entry = tick_in_a_run(user, subject, watched_date, source=source, source_ref=source_ref)
             settle_watch_session(entry.session, watched_date)
         return entry
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date, source=source)
     # Settled before the viewing is written, as :func:`set_watched` does: its
     # note reads the standing to say whether the season was finished.
-    _take_back_giving_up(user, subject)
+    take_back_giving_up(user, subject)
     recompute_progress(user, subject)
     entry = TvWatch(
         user=user,
@@ -76,44 +73,19 @@ def quick_watch(user, subject, *, source=SOURCE_MANUAL, source_ref=""):
     entry.save()
     # What it ticked is the viewing's, as a picker's is: narrowing it later
     # takes those episodes with it, and none ticked before it.
-    _record_the_sweep(user, entry, ticked)
+    record_the_sweep(user, entry, ticked)
     carry_completion_up(user, subject)
     return entry
 
 
-def catch_up(user, episodes, *, watched_date, visibility=None):
-    """Tick off what aired since a show or a season was marked watched, as one evening.
-
-    Each episode joins a run the way a tick on the season page does, so the
-    evening raises one note naming them, not one each; the runs are settled once
-    the last of their episodes is in, rather than rewritten tick by tick. Episodes
-    of two seasons are two runs: the first is closed when the second opens, and is
-    settled as it stands then, closed.
-    """
-    current = None
-    with transaction.atomic():
-        for episode in sorted(episodes, key=lambda e: (e.season.season_number, e.episode_number)):
-            if TvWatch.objects.filter(user=user, episode=episode).exists():
-                continue
-            entry = _tick_in_a_run(user, episode, watched_date, visibility=visibility)
-            if current is not None and entry.session_id != current.pk:
-                # Opening the new run closed this one in the database, behind the
-                # copy held here; settling the copy as it was would reopen it.
-                current.refresh_from_db(fields=["closed_at"])
-                settle_watch_session(current, watched_date)
-            current = entry.session
-        if current is not None:
-            settle_watch_session(current, watched_date)
-
-
-def _tick_in_a_run(
+def tick_in_a_run(
     user, episode, when, *, visibility=None, source=SOURCE_MANUAL, source_ref=""
 ) -> TvWatch:
     """Log one episode inside the run it belongs to, leaving the run to be settled.
 
     The standing is counted here, before the run is settled, because the note the
     run raises reads it. The caller holds the transaction: the hold
-    :func:`open_watch_session` takes on the run lasts as long as it and no longer,
+    :func:`~tv.services.runs.open_watch_session` takes on the run lasts as long as it and no longer,
     and ending it before the run is settled would let a second tick in at exactly
     the moment the count is being read.
     """
@@ -127,7 +99,7 @@ def _tick_in_a_run(
         source_ref=source_ref,
         visibility=session.visibility,
     )
-    _take_back_giving_up(user, episode)
+    take_back_giving_up(user, episode)
     recompute_progress(user, episode)
     carry_completion_up(user, episode)
     return entry
@@ -181,6 +153,7 @@ def set_watched(
     spoiler=False,
     fill_only=False,
     visibility=None,
+    source=SOURCE_MANUAL,
 ):
     """Mark ``subject`` watched: one viewing federates, its episodes tick off quietly.
 
@@ -212,14 +185,19 @@ def set_watched(
         watched_date, watched_precision = timezone.now(), Precision.DAY
     # What the member chose for the viewing goes for everything the viewing writes:
     # episodes ticked under an "only me" season are not public ticks.
-    held = _subject_watch(user, subject)
+    held = subject_watch(user, subject)
     chosen = visibility or (held.visibility if held is not None else default_for(user))
     # Before anything is ticked: what this gesture finishes, it did not grade afterwards.
     finished_before = not fill_only and finish_already_said(user, subject, chosen)
     _tick_episodes(
-        user, episodes_watched, watched_date, visibility=chosen, precision=watched_precision
+        user,
+        episodes_watched,
+        watched_date,
+        source=source,
+        visibility=chosen,
+        precision=watched_precision,
     )
-    _untick_episodes(user, episodes_unwatched)
+    untick_episodes(user, episodes_unwatched)
     # The standing is settled before the viewing is written, not after, because the
     # note the viewing raises reads it: a season still coming out travels as "as
     # far as I have got" rather than as "finished", and it can only say so if the
@@ -230,17 +208,17 @@ def set_watched(
         if fill_only:
             recount_around_what_was_typed(user, subject)
         else:
-            _take_back_giving_up(user, subject)
+            take_back_giving_up(user, subject)
             recompute_progress(user, subject)
         nothing_to_pick = not episodes_watched and not episodes_unwatched
-        if nothing_to_pick and not _already_tracked(user, subject):
+        if nothing_to_pick and not already_tracked(user, subject):
             # Nothing was offered, so nothing could be counted: a list that named
             # no episodes, or a series whose seasons the catalogue has never
             # opened. Take them at their word. What this must NOT do is answer a
             # member who was offered the boxes and cleared every one of them —
             # that is them saying they have not seen it, and it used to be met
             # with "watched", declared over nothing at all.
-            set_progress(user, subject, TvProgress.WATCHED, visibility=chosen)
+            set_progress(user, subject, TvProgress.WATCHED, visibility=chosen, source=source)
     watch = _upsert_subject_watch(
         user,
         subject,
@@ -253,8 +231,9 @@ def set_watched(
         visibility=visibility,
         sweeping=episodes_watched,
         finished_before=finished_before,
+        source=source,
     )
-    _record_the_sweep(user, watch, episodes_watched)
+    record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
     if isinstance(subject, TvEpisode) and speaks_on_its_own(watch):
         # Said here rather than in the view: the pencil on an episode row, the
@@ -281,35 +260,6 @@ def speaks_on_its_own(watch: TvWatch) -> bool:
     return watch.session_id is not None and watch.visibility != watch.session.visibility
 
 
-def unmark_watched(user, subject, *, forget=False):
-    """Retract ``subject`` from watched, by the rule every shelf here obeys.
-
-    Taking back "watched" at the level that published it stops the viewing
-    counting anywhere — the progress bar, the roll-up, the averages — and the
-    plain episode ticks under it go too, except a viewing a member graded or
-    reviewed on its own, which was deliberate and not part of the sweep.
-    The shelf standing is cleared with it. Clearing a child instead never lands
-    here: that only drops a silent tick, so the parent's note is left untouched.
-
-    What becomes of the note is :func:`moviebuff.shelf_rows.retract`'s to decide,
-    as it is for the two shelves: a viewing of the last hour is a slip and takes
-    its note down with it, an older one is marked, keeps its note published and
-    tells the peers the subject has left the watched shelf. ``forget`` is the
-    member asking for the note to go anyway.
-    """
-    field = subject_field(subject)
-    for watch in TvWatch.objects.filter(user=user, **{field: subject}):
-        retract(watch, forget=forget)
-    _clear_bare_ticks_under(user, subject)
-    if not isinstance(subject, TvEpisode):
-        # Their own word goes first, because they are the one taking it back;
-        # then what survived the sweep is counted again. A season whose episode
-        # three they graded on its own keeps that viewing, so it lands on
-        # "watching" with one seen rather than on nothing at all.
-        clear_progress(user, subject)
-    recompute_progress(user, subject)
-
-
 def tick_episodes(user, episodes, watched_date=None, watched_precision=Precision.DAY):
     """Record that these episodes were seen, without a note for each, and return the new.
 
@@ -325,7 +275,7 @@ def tick_episodes(user, episodes, watched_date=None, watched_precision=Precision
     # Every season they touched, not just the first one's: a list naming a run
     # across two seasons left the second with no standing at all.
     for season in TvSeason.objects.filter(pk__in={episode.season_id for episode in episodes}):
-        held = _subject_watch(user, season)
+        held = subject_watch(user, season)
         ticked += _tick_episodes(
             user,
             [episode for episode in episodes if episode.season_id == season.pk],
@@ -378,61 +328,9 @@ def _tick_episodes(
     return [watch.episode for watch in missing]
 
 
-def _untick_episodes(user, episodes):
-    """Drop the plain ticks for these episodes, keeping any graded or reviewed."""
-    episodes = list(episodes)
-    if not episodes:
-        return
-    TvWatch.objects.filter(user=user, episode__in=episodes, rating__isnull=True, review="").delete()
-
-
-def _bare_ticks_under(user, subject):
-    """The plain episode ticks below a show or a season, and none of the deliberate ones.
-
-    A tick that published a note of its own is not part of any sweep, whatever it
-    carries: somebody logged that episode and it said so on every server holding
-    it. Dropping one fires a ``Delete`` for a post the member made themselves —
-    and taking a season out of "watched" is not them unsaying that they watched
-    episode one.
-    """
-    watches = TvWatch.objects.filter(
-        user=user, rating__isnull=True, review="", activity__isnull=True
-    )
-    if isinstance(subject, TvShow):
-        return watches.filter(episode__season__show=subject)
-    if isinstance(subject, TvSeason):
-        return watches.filter(episode__season=subject)
-    return TvWatch.objects.none()
-
-
-def _clear_bare_ticks_under(user, subject):
-    """Drop every plain episode tick below a show or a season."""
-    _bare_ticks_under(user, subject).delete()
-
-
-def clear_ticks_from(user, subject, source):
-    """Drop only the plain ticks one source swept in below a show or a season.
-
-    What a connection takes back is what it wrote, and never what the member did.
-    A viewing arriving from their media server carries its own name down onto every
-    episode it ticks off, so the rows it is answerable for can be told from the
-    ones somebody sat and ticked here — which is the difference between undoing
-    an unwatch on the far side and quietly erasing an evening of theirs.
-
-    A tick with a reference on it is not part of any sweep either, whoever wrote
-    it. A sweep names the viewing above and leaves the episodes below it unnamed —
-    one reference names one item on the far side, and twenty of them cannot share
-    it — so an episode carrying one of its own is an episode that was watched and
-    reported in its own right. Somebody unmarking a series months later is not
-    unsaying every episode of it they scrobbled along the way.
-    """
-    _bare_ticks_under(user, subject).filter(source=source, source_ref="").delete()
-
-
-def _subject_watch(user, subject):
-    """Return the viewing that speaks for a subject: a graded or reviewed one first."""
-    entries = TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
-    return entries.exclude(rating__isnull=True, review="").first() or entries.first()
+def subject_watch(user, subject):
+    """Return the viewing that speaks for a subject: the one holding its grade."""
+    return grade_holder(TvWatch.objects.filter(user=user, **{subject_field(subject): subject}))
 
 
 def _upsert_subject_watch(
@@ -448,6 +346,7 @@ def _upsert_subject_watch(
     visibility=None,
     sweeping=(),
     finished_before=False,
+    source=SOURCE_MANUAL,
 ):
     """Create or update the one viewing that federates on a subject's behalf.
 
@@ -458,9 +357,9 @@ def _upsert_subject_watch(
     a grade or words given now a rating or a review of it.
     """
     field = subject_field(subject)
-    entry = _subject_watch(user, subject)
+    entry = subject_watch(user, subject)
     if entry is None:
-        entry = TvWatch(user=user, visibility=default_for(user), **{field: subject})
+        entry = TvWatch(user=user, visibility=default_for(user), source=source, **{field: subject})
     entry.sweeping = sweeping
     entry.finished_before = finished_before
     if fill_only and entry.pk:

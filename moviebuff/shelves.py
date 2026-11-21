@@ -409,7 +409,7 @@ def what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
         return seen, graded
     for viewing in watched_movies(reader).filter(movie_id__in=movie_ids):
         seen[("movie", viewing.movie_id)] = viewing.watched_date
-        graded[("movie", viewing.movie_id)] = viewing.rating
+        graded[("movie", viewing.movie_id)] = viewing.grade
     wanted = set(show_ids)
     for show, when in (*watched_shows(reader), *watching_shows(reader)):
         if show.id in wanted:
@@ -433,7 +433,7 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
     of it is logged.
     """
     cards = [
-        movie_card(entry.movie, entry.watched_date, rating=entry.rating)
+        movie_card(entry.movie, entry.watched_date, rating=entry.grade)
         for entry in watched_movies(user, visible)
     ]
     shows = watched_shows(user, visible)

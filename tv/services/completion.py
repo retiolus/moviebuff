@@ -10,7 +10,7 @@ from moviebuff.visibility import sayable_in
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
 from ..selectors import logged_watch, progress_includes_specials, progress_state
-from .progress import _seasons_counted
+from .progress import seasons_counted
 
 
 def finish_already_said(user, subject, visibility) -> bool:
@@ -36,7 +36,7 @@ def finish_already_said(user, subject, visibility) -> bool:
         **told, show=subject, activity__payload__object__watchState=WIRE_COMPLETE
     ).exists():
         return True
-    seasons = _seasons_counted(user, subject).filter(episodes__isnull=False).distinct()
+    seasons = seasons_counted(user, subject).filter(episodes__isnull=False).distinct()
     return seasons.exists() and all(_season_finish_told(season, told) for season in seasons)
 
 

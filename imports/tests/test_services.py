@@ -21,7 +21,7 @@ from imports.models import ImportItem, ImportJob
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 from tv.services.progress import set_progress
-from tv.services.viewings import unmark_watched
+from tv.services.removals import unmark_watched
 
 WATCHED_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"

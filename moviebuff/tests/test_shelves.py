@@ -37,6 +37,17 @@ class WatchedOrderTests(TestCase):
             [f"movie-{self.recent.id}", f"movie-{self.old.id}"],
         )
 
+    def test_a_rewatched_film_shows_the_grade_its_first_viewing_holds(self):
+        now = timezone.now()
+        Watched.objects.create(
+            user=self.user, movie=self.old, watched_date=now - timedelta(days=400), rating=8
+        )
+        Watched.objects.create(user=self.user, movie=self.old, watched_date=now)
+
+        (card,) = watched_cards(self.user)
+
+        self.assertEqual((card["when"], card["rating"]), (now, 8))
+
     def test_a_show_with_no_viewing_is_dated_by_the_day_it_was_shelved(self):
         show = TvShow.objects.create(tmdb_id=1, title="Shelved", tmdb_poster_path="/s.jpg")
         TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
