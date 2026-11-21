@@ -14,6 +14,7 @@ from django.utils import timezone
 from connections import ingest, links, tasks, unplaced
 from connections.models import InboxEvent, MediaServerConnection, TitleLink
 from connections.tests.test_ingest import (
+    AN_EVENING,
     THEIR_ACCOUNT,
     IngestTestCase,
     a_film,
@@ -24,9 +25,12 @@ from connectors.plugin_payload import read
 from fedi.audience import Visibility
 from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
+from moviebuff.viewings import Held
 from movies.models import Movie, Watched
 from movies.services import movie_merging
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
+from tv.services.progress import set_progress
+from tv.services.removals import remove_viewing
 from tv.services.viewings import quick_watch
 from users.models import UserProfile
 
@@ -34,8 +38,8 @@ ONE_PIECE = {"type": "Series", "name": "One Piece", "provider_ids": {"Tmdb": "37
 NOBODY_KNOWS = {"type": "Series", "name": "Nobody Knows", "provider_ids": {}}
 
 
-def s22(number, kind="watched", *, rating=None):
-    item = an_episode(season=22, number=number, title="ToonsHub")
+def s22(number, kind="watched", *, rating=None, seen=AN_EVENING):
+    item = an_episode(season=22, number=number, title="ToonsHub", seen=seen)
     item["state"]["rating"] = rating
     return an_event(kind, item, series=ONE_PIECE)
 
@@ -99,15 +103,32 @@ class ConfirmEpisodesTests(LinkCase):
         event.refresh_from_db()
         self.assertEqual(event.status, InboxEvent.PROCESSED)
 
-    def test_the_viewing_is_dated_when_the_event_arrived(self):
+    def test_the_viewing_is_dated_on_the_day_it_was_played(self):
         event = self.stranded(s22(8), days_ago=20)
 
         self.confirm((event.pk, self.episodes[1096].pk))
 
-        self.assertEqual(TvWatch.objects.get().watched_date, event.created_at)
+        watch = TvWatch.objects.get()
+        self.assertEqual(timezone.localdate(watch.watched_date), datetime.date(2026, 8, 20))
+        self.assertEqual(timezone.localtime(watch.watched_date).hour, 0)
+
+    def test_episodes_played_on_several_days_are_one_note_dated_by_the_last(self):
+        days = ["2026-08-17T20:00:00Z", "2026-08-19T20:00:00Z", "2026-08-19T21:00:00Z"]
+        events = [self.stranded(s22(8 + i, seen=day)) for i, day in enumerate(days)]
+
+        self.confirm(*[(event.pk, self.episodes[1096 + i].pk) for i, event in enumerate(events)])
+
+        self.assertEqual(self.notes().count(), 1)
+        self.assertEqual(
+            sorted(timezone.localdate(w.watched_date) for w in TvWatch.objects.all()),
+            [datetime.date(2026, 8, 17), datetime.date(2026, 8, 19), datetime.date(2026, 8, 19)],
+        )
+        run = TvWatchSession.objects.get()
+        self.assertEqual(timezone.localdate(run.last_tick_at), datetime.date(2026, 8, 19))
 
     def test_several_confirmed_at_once_are_one_note(self):
-        events = [self.stranded(s22(number)) for number in (8, 9, 10)]
+        tonight = timezone.now().isoformat()
+        events = [self.stranded(s22(number, seen=tonight)) for number in (8, 9, 10)]
 
         self.confirm(
             *[(event.pk, self.episodes[1088 + 8 + i].pk) for i, event in enumerate(events)]
@@ -154,17 +175,49 @@ class ConfirmEpisodesTests(LinkCase):
             TvProgress.DROPPED,
         )
 
-    def test_a_viewing_taken_back_by_hand_is_not_brought_back(self):
-        event = self.stranded(s22(8))
+    def test_a_viewing_taken_back_that_day_waits_for_the_member(self):
+        event = self.stranded(s22(8, seen=timezone.now().isoformat()))
         watch = quick_watch(self.user, self.episodes[1096])
-        TvWatch.all_viewings.filter(pk=watch.pk).update(removed_at=timezone.now())
+        remove_viewing(watch)
 
         landed = self.confirm((event.pk, self.episodes[1096].pk))
 
         self.assertEqual(landed.logged, 0)
         event.refresh_from_db()
-        self.assertEqual(event.status, InboxEvent.IGNORED)
+        self.assertEqual((event.status, event.held), (InboxEvent.UNRESOLVED, Held.TAKEN_BACK))
         self.assertFalse(TvWatch.objects.exists())
+
+    def test_a_viewing_taken_back_another_day_does_not_hold_this_one(self):
+        event = self.stranded(s22(8))
+        remove_viewing(quick_watch(self.user, self.episodes[1096]))
+
+        landed = self.confirm((event.pk, self.episodes[1096].pk))
+
+        self.assertEqual(landed.logged, 1)
+
+    def test_an_undated_viewing_takes_the_day_it_was_played(self):
+        TvWatch.objects.create(
+            user=self.user, episode=self.episodes[1096], watched_precision="unknown"
+        )
+        event = self.stranded(s22(8))
+
+        self.confirm((event.pk, self.episodes[1096].pk))
+
+        watch = TvWatch.objects.get()
+        self.assertEqual(timezone.localdate(watch.watched_date), datetime.date(2026, 8, 20))
+
+    def test_an_episode_dated_after_a_drop_takes_the_drop_back(self):
+        set_progress(self.user, self.show, TvProgress.DROPPED)
+        event = self.stranded(s22(8, seen=timezone.now().isoformat()))
+        TvProgress.objects.filter(user=self.user).update(
+            updated_at=timezone.now() - datetime.timedelta(days=2)
+        )
+
+        self.confirm((event.pk, self.episodes[1096].pk))
+
+        self.assertFalse(
+            TvProgress.objects.live().filter(user=self.user, state=TvProgress.DROPPED).exists()
+        )
 
     def test_an_episode_already_logged_is_not_logged_twice(self):
         quick_watch(self.user, self.episodes[1096])
@@ -251,32 +304,24 @@ class ConfirmEpisodesTests(LinkCase):
 
 
 class WhoIsToldTests(LinkCase):
-    def visibility_after(self, *, days_ago=0, hours_ago=0):
-        when = timezone.now() - datetime.timedelta(days=days_ago, hours=hours_ago)
-        return links.audience_for(self.user, when)
-
-    def test_a_recent_viewing_goes_out_as_the_member_chose(self):
-        self.assertEqual(self.visibility_after(hours_ago=23), Visibility.PUBLIC)
-
-    def test_an_old_viewing_goes_out_unlisted(self):
-        self.assertEqual(self.visibility_after(hours_ago=25), Visibility.UNLISTED)
-
-    def test_old_never_widens_what_the_member_chose(self):
+    def test_an_old_viewing_goes_out_to_whom_the_member_chose_without_being_sent(self):
         UserProfile.objects.filter(user=self.user).update(default_visibility=Visibility.FOLLOWERS)
         self.user.refresh_from_db()
-
-        self.assertEqual(self.visibility_after(days_ago=30), Visibility.FOLLOWERS)
-
-    def test_the_oldest_of_what_was_confirmed_decides_for_the_note(self):
         old = self.stranded(s22(8), days_ago=20)
-        recent = self.stranded(s22(9))
 
-        self.confirm((old.pk, self.episodes[1096].pk), (recent.pk, self.episodes[1097].pk))
+        self.confirm((old.pk, self.episodes[1096].pk))
 
-        self.assertEqual(TvWatchSession.objects.get().visibility, Visibility.UNLISTED)
-        self.assertEqual(
-            set(TvWatch.objects.values_list("visibility", flat=True)), {Visibility.UNLISTED}
-        )
+        self.assertEqual(TvWatchSession.objects.get().visibility, Visibility.FOLLOWERS)
+        self.assertTrue(self.notes().get().backfilled)
+
+    def test_a_viewing_of_last_week_confirmed_today_is_sent(self):
+        last_week = (timezone.now() - datetime.timedelta(days=7)).isoformat()
+        event = self.stranded(s22(8, seen=last_week), days_ago=7)
+
+        self.confirm((event.pk, self.episodes[1096].pk))
+
+        self.assertEqual(TvWatchSession.objects.get().visibility, Visibility.PUBLIC)
+        self.assertFalse(self.notes().get().backfilled)
 
 
 class LaterEventsTests(LinkCase):
@@ -494,12 +539,12 @@ class FilmTests(LinkCase):
         event.refresh_from_db()
         self.assertEqual(event.status, InboxEvent.PROCESSED)
 
-    def test_an_old_film_goes_out_unlisted(self):
+    def test_an_old_film_goes_out_as_the_member_chose(self):
         event = self.a_film_with_no_numbers(days_ago=20)
 
         links.link_film(connection=self.connection, event_pk=event.pk, tmdb_id=603)
 
-        self.assertEqual(Watched.objects.get(user=self.user).visibility, Visibility.UNLISTED)
+        self.assertEqual(Watched.objects.get(user=self.user).visibility, Visibility.PUBLIC)
 
     def test_a_later_event_follows_the_link_and_a_take_back_finds_it(self):
         event = self.a_film_with_no_numbers()
@@ -844,10 +889,11 @@ class WhatWasUndoneTests(LinkCase):
 
         self.confirm((last.pk, self.episodes[1096].pk))
 
-        self.assertEqual(TvWatch.objects.get().watched_date, last.created_at)
+        watch = TvWatch.objects.get()
+        self.assertEqual(timezone.localdate(watch.watched_date), datetime.date(2026, 8, 20))
         self.assertEqual(TvWatchSession.objects.get().visibility, Visibility.PUBLIC)
 
-    def test_an_old_film_reported_today_is_still_unlisted(self):
+    def test_an_old_film_reported_today_is_published_without_sending(self):
         event = self.stranded(
             an_event(
                 "marked_watched", a_film(tmdb=None, title="Nameless", seen="2019-01-01T00:00:00Z")
@@ -856,7 +902,9 @@ class WhatWasUndoneTests(LinkCase):
 
         links.link_film(connection=self.connection, event_pk=event.pk, tmdb_id=603)
 
-        self.assertEqual(Watched.objects.get(user=self.user).visibility, Visibility.UNLISTED)
+        entry = Watched.objects.get(user=self.user)
+        self.assertEqual(entry.visibility, Visibility.PUBLIC)
+        self.assertTrue(entry.activity.backfilled)
 
 
 class WhatIsNotAskedTests(LinkCase):
@@ -1108,15 +1156,16 @@ class TakeBackFollowsTheViewingTests(LinkCase):
     def test_a_replay_after_a_retraction_does_not_write_it_again(self):
         event = self.stranded(s22(8))
         self.confirm((event.pk, self.episodes[1096].pk))
-        TvWatch.objects.update(removed_at=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            remove_viewing(TvWatch.objects.get())
         notes = self.notes().count()
 
         replay = InboxEvent.objects.create(connection=self.connection, body=s22(8))
         with self.captureOnCommitCallbacks(execute=True):
             ingest.process(replay)
 
-        self.assertEqual(replay.status, InboxEvent.IGNORED)
-        self.assertEqual(TvWatch.all_viewings.count(), 1)
+        self.assertEqual((replay.status, replay.held), (InboxEvent.UNRESOLVED, Held.TAKEN_BACK))
+        self.assertFalse(TvWatch.objects.exists())
         self.assertEqual(self.notes().count(), notes)
 
 
@@ -1133,13 +1182,14 @@ class OneEpisodeOneTitleTests(LinkCase):
         self.assertEqual(second.status, InboxEvent.UNRESOLVED)
 
     def test_a_viewing_taken_back_is_counted_so_the_page_can_say_so(self):
-        event = self.stranded(s22(8))
+        event = self.stranded(s22(8, seen=timezone.now().isoformat()))
         watch = quick_watch(self.user, self.episodes[1096])
-        TvWatch.all_viewings.filter(pk=watch.pk).update(removed_at=timezone.now())
+        remove_viewing(watch)
 
         landed = self.confirm((event.pk, self.episodes[1096].pk))
 
         self.assertEqual((landed.linked, landed.logged, landed.withdrawn), (1, 0, 1))
+        self.assertTrue(self.connection.events.filter(held=Held.TAKEN_BACK).exists())
 
 
 class IdentityTests(LinkCase):

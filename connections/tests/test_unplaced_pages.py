@@ -16,13 +16,16 @@ from connections.tests.test_ingest import THEIR_ACCOUNT, a_film, an_episode, an_
 from moviebuff.catalogue_search import Found
 from movies.models import Movie, Watched
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.services.removals import remove_viewing
 from tv.services.viewings import quick_watch
 
 ONE_PIECE = {"type": "Series", "name": "One Piece", "provider_ids": {"Tmdb": "37854"}}
 
 
-def s22(number, kind="watched"):
-    return an_event(kind, an_episode(season=22, number=number, title="ToonsHub"), series=ONE_PIECE)
+def s22(number, kind="watched", **seen):
+    return an_event(
+        kind, an_episode(season=22, number=number, title="ToonsHub", **seen), series=ONE_PIECE
+    )
 
 
 @override_settings(LANGUAGE_CODE="en")
@@ -436,12 +439,12 @@ class ConfirmViewTests(PageCase):
 
     def test_a_viewing_taken_back_says_so_and_not_that_it_is_there(self):
         watch = quick_watch(self.user, self.episodes[1096])
-        TvWatch.all_viewings.filter(pk=watch.pk).update(removed_at=timezone.now())
-        event = self.stranded()
+        remove_viewing(watch)
+        event = self.stranded(s22(8, seen=timezone.now().isoformat()))
 
         response = self.post(pair=[f"{event.pk}:{self.episodes[1096].pk}"])
 
-        self.assertContains(response, "You had taken that viewing back")
+        self.assertContains(response, "You had taken that viewing off your account")
         self.assertNotContains(response, "already on your account")
 
     def test_an_episode_already_on_the_account_says_so(self):

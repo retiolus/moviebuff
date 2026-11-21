@@ -46,10 +46,12 @@ def watch_written(
     finished_before=None,
     filling_in=False,
     news=False,
+    quiet=False,
 ) -> None:
     """Publish what a viewing says after a write; ``was`` is :func:`said` before it.
 
-    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was.
+    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was;
+    ``quiet`` delivers nothing, a rewrite included, as an import does.
     """
     spans = episodes_named(watch, picked)
     if was is not None and was == said(watch) and spans == spans_said(watch):
@@ -94,7 +96,7 @@ def watch_written(
         else:
             recompute_progress(watch.user, watch.episode)
     moved = was is not None and was[4] != watch.visibility
-    published = may_deliver(watch.user, "fedi_rating_review")
+    published = not quiet and may_deliver(watch.user, "fedi_rating_review")
     post = ""
     if said_afterwards(watch, moved=moved, finished_before=finished_before) or (
         watch.session_id and (watch.rating is not None or watch.review)
@@ -183,14 +185,16 @@ def watches_taken_back(*, destroyed=(), kept=(), forget=False) -> None:
         )
 
 
-def watches_rewritten(rewritten) -> None:
+def watches_rewritten(rewritten, *, quiet=False) -> None:
     """Publish what each of these viewings says now; each comes with what it said before.
 
     For the viewings a write moved along with it — a season dated by its last
     episode, the episodes a corrected season carries — whose notes say the day too.
     """
     for watch, was in rewritten:
-        watch_written(watch, was=was, sent=is_news(watch.watched_date, watch.watched_precision))
+        watch_written(
+            watch, was=was, sent=is_news(watch.watched_date, watch.watched_precision), quiet=quiet
+        )
 
 
 def _left_the_shelf_if_it_was_the_last(watch: TvWatch) -> None:

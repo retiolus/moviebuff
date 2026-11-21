@@ -43,17 +43,20 @@ def said(watched: Watched) -> tuple:
     )
 
 
-def publish_viewing(watched: Watched, *, sent: bool, news: bool = False) -> FediActivity | None:
+def publish_viewing(
+    watched: Watched, *, sent: bool, news: bool = False, quiet: bool = False
+) -> FediActivity | None:
     """Publish a viewing's note, or rewrite it.
 
-    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was.
+    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was;
+    ``quiet`` delivers nothing, a rewrite included, as an import does.
     """
     return write_entry_note(
         watched.user,
         watched,
         viewing_body(watched, rewatch=is_a_rewatch(watched)),
         pieces=ACTION_TO_WIRE[WATCHED],
-        delivered=may_deliver(watched.user, "fedi_rating_review"),
+        delivered=not quiet and may_deliver(watched.user, "fedi_rating_review"),
         sent=sent,
         news=news,
     )

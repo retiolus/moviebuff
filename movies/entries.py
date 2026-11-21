@@ -66,10 +66,11 @@ def log_viewing(
     spoiler,
     visibility,
     announce=False,
+    imported=False,
 ):
     """Write a new viewing of a film, or correct one; ``None`` when nothing changed.
 
-    The grade stays on the first viewing; a same-day or undated one is not a rewatch.
+    The grade stays on the first viewing; ``imported`` sends nothing and may write an earlier one.
     """
     dated_now = False
     with transaction.atomic():
@@ -88,13 +89,14 @@ def log_viewing(
         stored = Watched.all_viewings.get(pk=entry.pk) if entry.pk is not None else None
         before = said(stored) if stored is not None else None
         others = viewings.exclude(pk=entry.pk) if entry.pk is not None else viewings
-        refuse_before_the_first(
-            entry,
-            stored.watched_date if stored else None,
-            watched_date,
-            watched_precision,
-            others,
-        )
+        if not imported:
+            refuse_before_the_first(
+                entry,
+                stored.watched_date if stored else None,
+                watched_date,
+                watched_precision,
+                others,
+            )
         holder, holds_the_grade = beside_the_grade_holder(entry, watched_date, others)
         grade = (rating, review, spoiler)
         if (stored is None or dated_now) and grade == BARE:
@@ -114,14 +116,18 @@ def log_viewing(
         sent = is_news(watched_date, watched_precision, announce=announce, review=entry.review)
         if said(entry) != before:
             publish_viewing(
-                entry, sent=sent, news=dated_now or review_written(entry.review, before)
+                entry,
+                sent=sent and not imported,
+                news=not imported and (dated_now or review_written(entry.review, before)),
+                quiet=imported,
             )
         held = said(holder) if holder is not None else None
         if holder is not None and regrade(holder, held_grade):
             publish_viewing(
                 holder,
                 sent=is_news(holder.watched_date, holder.watched_precision),
-                news=review_written(holder.review, held),
+                news=not imported and review_written(holder.review, held),
+                quiet=imported,
             )
     return entry
 

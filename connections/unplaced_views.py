@@ -23,6 +23,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from connections import known_services, links, preparing, selectors, tasks, unplaced
 from connections.forms import ConfirmEpisodesForm, FindTitleForm, NameTitleForm
+from connections.models import InboxEvent
 from connections.views import _back, _own
 from fedi.services.tv import episode_code
 from moviebuff import catalogue_search
@@ -93,8 +94,8 @@ def unplaced_confirm(request, pk):
         messages.warning(
             request,
             _(
-                "Linked. You had taken that viewing back here, so it was left off. "
-                "Log it from the title's page if you want it back."
+                "Linked. You had taken that viewing off your account: "
+                "it waits below for your answer."
             ),
         )
     elif not landed.logged:
@@ -139,6 +140,22 @@ def unplaced_name(request, pk, event_pk):
         messages.success(request, _("Noted. It will be on your account in a moment."))
     else:
         messages.success(request, _("Noted. Its episodes will be offered to you here in a moment."))
+    return _to_sort()
+
+
+@login_required
+@require_POST
+def unplaced_keep(request, pk, event_pk):
+    """Write a title the entry rules held back, now that the member said yes to it."""
+    connection = _own(request, pk)
+    if not connection.events.filter(
+        pk=event_pk, status=InboxEvent.UNRESOLVED, held__in=links.ANSWERABLE
+    ).exists():
+        messages.info(request, _("That was no longer waiting. Nothing was changed."))
+    elif tasks.queue_keeping(connection, event_pk):
+        messages.success(request, _("Noted. It will be on your account in a moment."))
+    else:
+        messages.error(request, _("This server could not take that just now. Please try again."))
     return _to_sort()
 
 

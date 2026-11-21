@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 16:14+0100\n"
+"POT-Creation-Date: 2026-11-21 17:51+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -34,53 +34,6 @@ msgstr "Une saison seule ne dit pas à quelle série elle appartient."
 #: connections/entries.py
 msgid "This server has no shelf for that kind of item."
 msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
-
-#: connections/entries.py connections/links.py imports/writing/films.py
-#: imports/writing/series.py
-msgid "Logged as watched."
-msgstr "Consigné comme vu."
-
-#: connections/entries.py connections/links.py
-msgid "This was already logged on your account."
-msgstr "Cela était déjà consigné sur votre compte."
-
-#: connections/entries.py connections/links.py
-msgid "You took that viewing back here, so it was left where you put it."
-msgstr ""
-"Vous aviez retiré ce visionnage ici, il a donc été laissé tel que vous "
-"l'avez mis."
-
-#: connections/entries.py
-msgid "This viewing was already recorded from your media server."
-msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
-
-#: connections/entries.py
-msgid "Nothing this connection logged for that movie is on record."
-msgstr "Cette connexion n'a rien consigné ici pour ce film."
-
-#: connections/entries.py
-msgid "Taken back off your watched movies."
-msgstr "Retiré de vos films vus."
-
-#: connections/entries.py
-msgid "Nothing this connection logged for that is on record."
-msgstr "Cette connexion n'a rien consigné ici pour cela."
-
-#: connections/entries.py
-msgid "Taken back off your watched list."
-msgstr "Retiré de votre liste des vus."
-
-#: connections/entries.py
-msgid "There is nothing logged here to put that rating on."
-msgstr "Il n'y a rien de consigné ici sur quoi poser cette note."
-
-#: connections/entries.py
-msgid "You had already graded that here, so your grade stands."
-msgstr "Vous aviez déjà noté cela ici : votre note reste."
-
-#: connections/entries.py imports/writing/films.py
-msgid "Added the rating you had not recorded."
-msgstr "La note qui manquait a été ajoutée."
 
 #: connections/forms.py
 msgid "The address of your server"
@@ -131,6 +84,39 @@ msgstr "Ce choix n'a pas pu être lu."
 #: connections/forms.py
 msgid "Title"
 msgstr "Titre"
+
+#: connections/gestures.py
+msgid "This viewing was already recorded from your media server."
+msgstr "Ce visionnage avait déjà été consigné depuis votre serveur multimédia."
+
+#: connections/gestures.py connections/links.py imports/writing/films.py
+#: imports/writing/series.py
+msgid "Logged as watched."
+msgstr "Consigné comme vu."
+
+#: connections/gestures.py connections/links.py
+msgid "This was already logged on your account."
+msgstr "Cela était déjà consigné sur votre compte."
+
+#: connections/gestures.py
+msgid "Nothing this connection logged for that is on record."
+msgstr "Cette connexion n'a rien consigné ici pour cela."
+
+#: connections/gestures.py
+msgid "Taken back off your watched list."
+msgstr "Retiré de votre liste des vus."
+
+#: connections/gestures.py
+msgid "You had already graded that here, so your grade stands."
+msgstr "Vous aviez déjà noté cela ici : votre note reste."
+
+#: connections/gestures.py imports/writing/films.py
+msgid "Added the rating you had not recorded."
+msgstr "La note qui manquait a été ajoutée."
+
+#: connections/gestures.py
+msgid "Logged with its rating."
+msgstr "Noté avec sa note."
 
 #: connections/ingest.py
 msgid ""
@@ -729,6 +715,18 @@ msgstr[0] ""
 msgstr[1] ""
 "%(total)s autres sont en attente et viendront à mesure que vous répondrez."
 
+#: connections/templates/connections/components/unplaced.html
+msgid "Add it again"
+msgstr "Le remettre"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Yes, a rewatch"
+msgstr "Oui, revu"
+
+#: connections/templates/connections/components/unplaced.html
+msgid "Log it with this rating"
+msgstr "Le noter vu avec cette note"
+
 #: connections/templates/connections/components/unplaced_candidates.html
 #: connections/templates/connections/unplaced_choose.html
 #: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
@@ -765,13 +763,12 @@ msgstr "Connexions"
 
 #: connections/templates/connections/to_sort.html
 msgid ""
-"Your server saw you watch these, and nothing in this catalogue matched them "
-"for certain. For each one, say what should be logged here: nothing is added "
-"to your account until you answer."
+"Your server saw you watch these. For each one, say what should be logged "
+"here: nothing is added to your account until you answer."
 msgstr ""
-"Votre serveur vous a vu regarder ces titres, et rien dans ce catalogue n'y "
-"correspondait à coup sûr. Pour chacun, dites ce qui doit être noté ici : "
-"rien n'est ajouté à votre compte tant que vous n'avez pas répondu."
+"Votre serveur vous a vu regarder ces titres. Pour chacun, dites ce qui doit "
+"être noté ici : rien n'est ajouté à votre compte tant que vous n'avez pas "
+"répondu."
 
 #: connections/templates/connections/to_sort.html
 msgid ""
@@ -861,11 +858,11 @@ msgstr "Ce n'était plus en attente. Rien n'a été modifié."
 
 #: connections/unplaced_views.py
 msgid ""
-"Linked. You had taken that viewing back here, so it was left off. Log it "
-"from the title's page if you want it back."
+"Linked. You had taken that viewing off your account: it waits below for your "
+"answer."
 msgstr ""
-"Relié. Vous aviez retiré ce visionnage ici, il n'a donc pas été remis. "
-"Ajoutez-le depuis la page du titre si vous le voulez."
+"Relié. Vous aviez retiré ce visionnage de votre compte : il attend votre "
+"réponse ci-dessous."
 
 #: connections/unplaced_views.py
 msgid "Linked. That was already on your account."
@@ -10182,6 +10179,26 @@ msgstr ""
 #, python-format
 msgid "Your first viewing is dated %(day)s: change that one instead."
 msgstr "Votre premier visionnage : %(day)s. Corrigez plutôt celui-là."
+
+#: moviebuff/viewings.py
+msgid "Not out yet here."
+msgstr "Pas encore sorti ici."
+
+#: moviebuff/viewings.py
+msgid "Dated on a day still to come."
+msgstr "Daté d'un jour à venir."
+
+#: moviebuff/viewings.py
+msgid "You took this viewing off your account."
+msgstr "Vous aviez retiré ce visionnage de votre compte."
+
+#: moviebuff/viewings.py
+msgid "Already watched here: a rewatch?"
+msgstr "Déjà vu ici : un revisionnage ?"
+
+#: moviebuff/viewings.py
+msgid "Rated there, never logged here."
+msgstr "Noté là-bas, jamais noté vu ici."
 
 #: moviebuff/visibility.py
 msgid ""

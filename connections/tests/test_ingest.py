@@ -36,7 +36,8 @@ from connections import ingest, services
 from connections.models import InboxEvent, MediaServerConnection
 from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
-from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL
+from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL, Held
+from movies.entries import remove_viewing
 from movies.models import Movie, Watched, WatchedRemoval
 from notifications.models import Notification
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
@@ -272,11 +273,12 @@ class ScrobbleTests(IngestTestCase):
         self.assertEqual(self.viewings().count(), 1)
         self.assertEqual(second.status, InboxEvent.IGNORED)
 
-    def test_the_same_film_watched_on_another_day_is_another_viewing(self):
+    def test_the_same_film_watched_on_another_day_waits_as_a_rewatch(self):
         self.arrive(an_event("watched", a_film()))
-        self.arrive(an_event("watched", a_film(seen=THE_NIGHT_AFTER)))
+        again = self.arrive(an_event("watched", a_film(seen=THE_NIGHT_AFTER)))
 
-        self.assertEqual(self.viewings().count(), 2)
+        self.assertEqual(self.viewings().count(), 1)
+        self.assertEqual((again.status, again.held), (InboxEvent.UNRESOLVED, Held.REWATCH))
 
     def test_viewings_switched_off_write_nothing_and_say_so(self):
         self.connection.record_plays = False
@@ -328,23 +330,32 @@ class EpisodeTests(IngestTestCase):
     def test_an_episode_played_long_ago_is_published_without_sending(self):
         self.arrive(an_event("watched", an_episode(seen=AN_EVENING), series=A_SERIES))
 
-        run = TvWatch.objects.get(user=self.user, episode=self.first).session
-        self.assertTrue(run.activity.backfilled)
+        tick = TvWatch.objects.get(user=self.user, episode=self.first)
+        self.assertIsNone(tick.session)
+        self.assertTrue(tick.activity.backfilled)
 
     @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
     def test_episodes_marked_then_unmarked_at_once_leave_no_post_behind(self):
-        for number in (1, 2):
-            self.arrive(an_event("marked_watched", an_episode(number=number), series=A_SERIES))
-        self.assertTrue(FediActivity.objects.filter(actor__user=self.user).exists())
+        self.together("marked_watched", (1, 2))
+        self.assertEqual(FediActivity.objects.filter(actor__user=self.user).count(), 1)
 
-        for number in (1, 2):
-            with self.captureOnCommitCallbacks(execute=True):
-                self.arrive(
-                    an_event("marked_unwatched", an_episode(number=number), series=A_SERIES)
-                )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.together("marked_unwatched", (1, 2))
 
         self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
         self.assertEqual(FediActivity.objects.get(actor__user=self.user).type, "Delete")
+
+    def together(self, verb, numbers, seen=AN_EVENING):
+        """Store one mark's events the way the hook does, then read the first of them."""
+        events = [
+            InboxEvent.objects.create(
+                connection=self.connection,
+                body=an_event(verb, an_episode(number=number, seen=seen), series=A_SERIES),
+            )
+            for number in numbers
+        ]
+        ingest.process(events[0])
+        return [InboxEvent.objects.get(pk=event.pk) for event in events]
 
     def test_an_episode_scrobble_is_logged_with_where_it_came_from(self):
         event = self.arrive(an_event("watched", an_episode(), series=A_SERIES))
@@ -358,11 +369,12 @@ class EpisodeTests(IngestTestCase):
         # The reason these go through quick_watch rather than around it: a run
         # raises one note between all of its ticks, so a binge reaches everybody
         # else's server as an evening instead of as twelve posts.
-        self.arrive(an_event("watched", an_episode(), series=A_SERIES))
+        tonight = timezone.now().isoformat()
+        self.arrive(an_event("watched", an_episode(seen=tonight), series=A_SERIES))
         self.arrive(
             an_event(
                 "watched",
-                an_episode(number=2, title="The Kingsroad"),
+                an_episode(number=2, title="The Kingsroad", seen=tonight),
                 series=A_SERIES,
             )
         )
@@ -496,13 +508,11 @@ class TakeBackTests(IngestTestCase):
         # Which of the two it was is not something the payload can say — so the
         # member's retraction stands, and what the panel must not do is tell them
         # the viewing was already recorded when their shelf does not hold it.
-        entry = self.viewings().get()
-        Watched.all_viewings.filter(pk=entry.pk).update(removed_at=timezone.now())
+        remove_viewing(self.viewings().get())
 
         event = self.arrive(an_event("marked_watched", a_film()))
 
-        self.assertEqual(event.status, InboxEvent.IGNORED)
-        self.assertIn("took that viewing back", event.outcome)
+        self.assertEqual((event.status, event.held), (InboxEvent.UNRESOLVED, Held.TAKEN_BACK))
         self.assertFalse(self.viewings().exists())
 
     def test_an_unmark_of_something_this_connection_never_wrote_changes_nothing(self):

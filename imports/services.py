@@ -36,10 +36,11 @@ from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
 from imports.own_lists import write_lists
 from imports.sources import Entry, source
-from imports.writing.films import write_movie
-from imports.writing.series import write_series
-from imports.writing.shared import Unwritten
+from imports.writing.films import held_movie, write_movie
+from imports.writing.series import held_series, write_series
+from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.viewings import Held
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
@@ -233,6 +234,7 @@ def _scan_one(item, matcher):
         # Sure of it, so it is ticked and the member only has to look at what is
         # not. Anything less arrives unticked: agreeing to a guess is their act.
         item.selected = match.certain
+        _hold(item)
     item.save(
         update_fields=[
             "movie",
@@ -243,6 +245,7 @@ def _scan_one(item, matcher):
             "state",
             "selected",
             "note",
+            "held",
             "updated_at",
         ]
     )
@@ -350,6 +353,7 @@ def choose(item, tmdb_id: int, kind: str = "") -> bool:
     item.state = ImportItem.MATCHED
     item.selected = True
     item.note = ""
+    _hold(item)
     item.save(
         update_fields=[
             "movie",
@@ -360,6 +364,7 @@ def choose(item, tmdb_id: int, kind: str = "") -> bool:
             "state",
             "selected",
             "note",
+            "held",
             "updated_at",
         ]
     )
@@ -421,8 +426,28 @@ def _write(user, item, source_key):
     if subject is None:
         return ""
     if isinstance(subject, TvShow | TvSeason | TvEpisode):
-        return write_series(user, item, subject)
+        return write_series(user, item, subject, source_key)
     return write_movie(user, item, subject, source_key)
+
+
+def held_back(user, item) -> str:
+    """Why the entry rules hold a matched row back until the member ticks it, or ``""``."""
+    subject = item.subject
+    if subject is None:
+        return ""
+    if isinstance(subject, TvShow | TvSeason | TvEpisode):
+        return held_series(user, item, subject)
+    return held_movie(user, item, subject)
+
+
+def _hold(item) -> None:
+    """Leave a row the entry rules hold back unticked, saying why."""
+    item.held = held_back(item.job.user, item)
+    if item.held:
+        item.selected = False
+        doubt = item.note if item.state == ImportItem.DOUBTFUL else ""
+        item.state = ImportItem.DOUBTFUL
+        item.note = joined(Held(item.held).label, doubt)[:255]
 
 
 def _iso(day: datetime.date | None) -> str | None:

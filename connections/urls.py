@@ -41,6 +41,11 @@ urlpatterns = [
         name="unplaced_name",
     ),
     path(
+        "<int:pk>/unplaced/<int:event_pk>/keep/",
+        unplaced_views.unplaced_keep,
+        name="unplaced_keep",
+    ),
+    path(
         "<int:pk>/unplaced/<int:event_pk>/aside/",
         unplaced_views.unplaced_set_aside,
         name="unplaced_set_aside",

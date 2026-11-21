@@ -24,7 +24,7 @@ from movies.entries import (
     unlog_movie,
     unshelve_movie,
 )
-from movies.models import Watched
+from movies.models import Watched, WatchedRemoval
 from movies.tests.test_logging import complete_movie
 
 LONG_AGO = datetime.datetime(2010, 5, 4, tzinfo=datetime.UTC)
@@ -402,6 +402,14 @@ class OneRemovalRuleTests(TestCase):
         )
 
         self.assertEqual(response["HX-Redirect"], self.page)
+
+    def test_an_old_viewing_that_never_had_a_post_is_deleted_in_one_press(self):
+        Watched.objects.filter(pk=self.entry.pk).update(ap_object_id="", activity=None)
+
+        self.client.post(reverse("remove_watched", args=[self.entry.id]))
+
+        self.assertFalse(Watched.all_viewings.filter(pk=self.entry.pk).exists())
+        self.assertTrue(WatchedRemoval.objects.filter(user=self.user, movie=self.movie).exists())
 
     def test_the_page_answers_with_the_post_deleted(self):
         self.client.post(self.page, {"forget": "1"})

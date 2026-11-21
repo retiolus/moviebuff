@@ -38,6 +38,9 @@ server never asked for is news; a past it went out and asked for is not.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -49,18 +52,21 @@ from connectors.plugin_payload import (
     RATE,
     SCROBBLE,
     SEASON_ITEM,
+    Watch,
 )
 from connectors.plugin_payload import read as read_payload
+from moviebuff.viewings import Held
 from notifications.models import Notification
 from notifications.services import tell_member
 from users.selectors_restrictions import is_held_back
 
-from .entries import GRADE, TAKE_BACK, WATCH, act, subject_of
+from .entries import ARRIVAL_SPREAD, GRADE, TAKE_BACK, WATCH, subject_of, together
+from .gestures import act, log_burst, take_back_plays
 from .known_services import service_named, source_of
 from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
 from .preparing import prepare
-from .unplaced import named_by_link, titles_waiting
+from .unplaced import named_by_link, series_key, titles_waiting
 
 # Far more than any of these payloads runs to, and far less than anything that
 # would hurt. The cap exists so that whoever is posting to the hook does not get
@@ -94,6 +100,10 @@ CATCH_UP = 20
 # The states an event has already been thought about in. Read once at the top of
 # :func:`process`, which is what makes running it twice a no-op the second time.
 SETTLED = (InboxEvent.PROCESSED, InboxEvent.IGNORED, InboxEvent.UNRESOLVED)
+OPEN = (InboxEvent.RECEIVED, InboxEvent.FAILED)
+
+# The marks a member makes on a whole season at once, read together.
+BURSTS = (MARK_PLAYED, MARK_UNPLAYED)
 
 
 # --- Taking an event in -----------------------------------------------------
@@ -223,6 +233,38 @@ def process(event: InboxEvent) -> InboxEvent:
             "",
             _("This was not a media server webhook: nothing in it said what had happened."),
         )
+    reading = _read(event, watch)
+    if isinstance(reading, InboxEvent):
+        return reading
+    if reading.watch.item_kind == EPISODE_ITEM and reading.watch.event in BURSTS:
+        return _burst(event, reading)
+    if reading.subject is None:
+        return _unplaced(event, reading)
+    done = act(
+        event.connection.user,
+        reading.action,
+        reading.subject,
+        reading.watch,
+        event.created_at,
+        source=reading.source,
+    )
+    return _answer(event, reading, done)
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What an event turned out to say, and about which title here."""
+
+    watch: Watch
+    summary: str
+    action: str
+    source: str
+    subject: object = None
+    unplaceable: str = ""
+
+
+def _read(event, watch):
+    """Understand one event, or settle it with the reason it means nothing."""
     summary = _about(watch)
     if is_held_back(event.connection.user_id):
         # The hook has answered and stored the event; what a viewing writes is the
@@ -252,13 +294,84 @@ def process(event: InboxEvent) -> InboxEvent:
         )
     else:
         subject, unplaceable = subject_of(watch)
-    if subject is None:
-        prepare(event, watch)
-        return _hold(event, summary, unplaceable)
-    status, outcome = act(
-        event.connection.user, action, subject, watch, event.created_at, source=source
+    return Reading(watch, summary, action, source, subject, str(unplaceable))
+
+
+def _unplaced(event, reading) -> InboxEvent:
+    prepare(event, reading.watch)
+    return _hold(event, reading.summary, reading.unplaceable)
+
+
+def _answer(event, reading, done, *, suggest=True) -> InboxEvent:
+    """Settle an event with what it came to, or leave it waiting with its reason."""
+    if done.status != InboxEvent.UNRESOLVED:
+        return _settle(event, done.status, reading.summary, done.outcome)
+    event.held = done.held
+    event.save(update_fields=["held", "updated_at"])
+    if suggest and done.held == Held.NOT_OUT:
+        prepare(event, reading.watch)
+    return _hold(event, reading.summary, done.outcome)
+
+
+def _burst(event, reading) -> InboxEvent:
+    """Read every episode marked or unmarked with this one as one gesture."""
+    readings = [(event, reading)]
+    for sibling in _siblings(event, reading.watch):
+        read = _read(sibling, read_payload(sibling.body))
+        if not isinstance(read, InboxEvent):
+            readings.append((sibling, read))
+    placed = [(one, read) for one, read in readings if read.subject is not None]
+    for one, read in readings:
+        if read.subject is None:
+            _unplaced(one, read)
+    user = event.connection.user
+    with transaction.atomic():
+        MediaServerConnection.objects.select_for_update().get(pk=event.connection_id)
+        waiting = set(
+            InboxEvent.objects.filter(
+                pk__in=[one.pk for one, _read in placed], status__in=OPEN
+            ).values_list("pk", flat=True)
+        )
+        placed = [(one, read) for one, read in placed if one.pk in waiting]
+        if reading.watch.event == MARK_UNPLAYED:
+            done = take_back_plays(
+                user, [(read.watch, read.subject) for _one, read in placed], source=reading.source
+            )
+            answers = dict.fromkeys(range(len(placed)), done)
+        else:
+            answers = log_burst(
+                user,
+                [(read.watch, one.created_at, read.subject) for one, read in placed],
+                source=reading.source,
+            )
+        for index, (one, read) in enumerate(placed):
+            _answer(one, read, answers[index], suggest=False)
+    for index, (one, read) in enumerate(placed):
+        if answers[index].held == Held.NOT_OUT:
+            prepare(one, read.watch)
+    event.refresh_from_db()
+    return event
+
+
+def _siblings(event, watch):
+    """The events still waiting that the same mark sent: same verb and series, at once."""
+    found = []
+    near = event.connection.events.filter(
+        status__in=OPEN,
+        created_at__gte=event.created_at - ARRIVAL_SPREAD,
+        created_at__lte=event.created_at + ARRIVAL_SPREAD,
     )
-    return _settle(event, status, summary, outcome)
+    for other in near.exclude(pk=event.pk):
+        said = read_payload(other.body)
+        if (
+            said is not None
+            and said.event == watch.event
+            and said.item_kind == EPISODE_ITEM
+            and series_key(said) == series_key(watch)
+            and together(said.played_at, watch.played_at)
+        ):
+            found.append(other)
+    return found
 
 
 def _settle(event, status, summary, outcome) -> InboxEvent:

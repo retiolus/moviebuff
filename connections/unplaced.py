@@ -24,6 +24,7 @@ from connectors.plugin_payload import (
 )
 from fedi.services.tv import episode_code
 from moviebuff.viewing_dates import NEWEST_FIRST
+from moviebuff.viewings import Held
 from movies.utils import tmdb_poster_url
 from tv.models import (
     PROVIDER_IMDB,
@@ -38,6 +39,7 @@ from tv.models import (
 from tv.selectors import resolve_subject
 from tv.services.viewings import has_aired
 
+from .entries import together
 from .models import InboxEvent, MediaServerConnection, TitleLink
 
 _WATCHED = (SCROBBLE, MARK_PLAYED)
@@ -193,8 +195,8 @@ class Unplaced:
     groups: list = field(default_factory=list)
     # Groups beyond those shown, which come up as those are answered.
     more_groups: int = 0
-    # Understood and not something a link can answer: a season or a series marked
-    # whole, or an event that could no longer be read.
+    # Not something a link can answer: a title the entry rules hold back, a season or a
+    # series marked whole, or an event that could no longer be read.
     others: list = field(default_factory=list)
 
 
@@ -202,11 +204,19 @@ def held_items(connection: MediaServerConnection) -> tuple[dict, list]:
     """Return a connection's unresolved events by title, and those naming no title."""
     items = {}
     others = []
+    marks = []
     for event in connection.events.filter(status=InboxEvent.UNRESOLVED).order_by("pk"):
         watch = read(event.body)
         key = item_key(watch) if watch is not None else None
-        if key is None:
-            others.append(event)
+        if key is None or event.held not in ("", Held.NOT_OUT):
+            # A rewatch is answered for everything one mark covered, so it is asked once.
+            if event.held != Held.REWATCH or watch.item_kind != EPISODE_ITEM:
+                others.append(event)
+            elif not any(
+                key == series_key(watch) and together(at, watch.played_at) for key, at in marks
+            ):
+                marks.append((series_key(watch), watch.played_at))
+                others.append(event)
             continue
         item = items.setdefault(key, Item(key))
         item.events.append(event)

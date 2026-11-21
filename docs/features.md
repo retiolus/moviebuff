@@ -117,12 +117,16 @@ See [federation.md](federation.md) for what travels between servers.
 - A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
-- **An import fills gaps**: grades, reviews and dates you already have are never overwritten.
-- Imported viewings are not pushed into your followers' feeds.
-- **Connect your Jellyfin server** with MovieBuff's own plugin: what you watch there is logged here as you watch it, and a play from more than 30 days ago is published without being pushed to your followers, as on the site.
+- **An import fills gaps**: grades, reviews and dates you already have are never overwritten. A viewing logged the same day is not doubled; an undated one takes the import's day; an earlier one becomes your first viewing and carries the title's grade.
+- Nothing an import writes is pushed into your followers' feeds, not even a post it completes.
+- A title not out yet, a viewing dated in the future, or one you had taken off arrives unticked with the reason; tick it to write it anyway (not for a title not out yet).
+- **Connect your Jellyfin server** with MovieBuff's own plugin: what you watch there is logged here as you watch it, by the site's rules. A play today keeps its time and joins your evening; one of another day keeps the day alone. A play from more than 30 days ago is published without being pushed to your followers.
+- A season or a series marked played in Jellyfin is one post, about a minute later: a viewing of the season or series when you marked all of it, otherwise one evening. Episodes you had already seen are left as they are.
+- Marked unplayed in Jellyfin, what Jellyfin wrote is taken back by the site's rule: within the hour with its post, later keeping the post.
+- A Jellyfin rating fills in a title you have not graded, and never replaces your grade.
 - Choose which events count: finished plays, items marked played, ratings, favourites.
 - **Open a title on your own Jellyfin** from its page here; only you see that link.
-- Titles that could not be identified wait on a "Titles to sort" page for you to say what they are.
+- **Titles to sort**: what Jellyfin could not identify waits for you to say what it is. So do a title not out yet, a play dated in the future, a viewing you had taken off, a rewatch, and a rating of something never logged here, each with one button to log it and "Don't add it". What you confirm goes out like anything else you log, by the date it was played.
 
 ## The app
 

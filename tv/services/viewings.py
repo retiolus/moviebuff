@@ -166,10 +166,12 @@ def set_watched(
     source=SOURCE_MANUAL,
     sent=True,
     forget=False,
+    quiet=False,
 ):
     """Mark ``subject`` watched: one viewing posts, its picked episodes tick off quietly.
 
-    ``fill_only`` keeps what the member wrote; ``forget`` takes cleared episodes' old posts down.
+    ``fill_only`` keeps what the member wrote; ``forget`` takes cleared episodes' old posts down;
+    ``quiet`` delivers nothing (an import).
     """
     if watched_precision == Precision.UNKNOWN:
         watched_date = None
@@ -226,6 +228,7 @@ def set_watched(
         finished_before=finished_before,
         source=source,
         sent=sent,
+        quiet=quiet,
     )
     record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch, fill_only=fill_only)
@@ -290,7 +293,9 @@ def speaks_on_its_own(watch: TvWatch) -> bool:
     return watch.session_id is not None and watch.visibility != watch.session.visibility
 
 
-def tick_episodes(user, episodes, watched_date=None, watched_precision=Precision.DAY):
+def tick_episodes(
+    user, episodes, watched_date=None, watched_precision=Precision.DAY, *, source=SOURCE_MANUAL
+):
     """Record that these episodes were seen, without a note for each, and return the new.
 
     What :func:`set_watched` does to the leaves under a subject, on its own — for
@@ -310,6 +315,7 @@ def tick_episodes(user, episodes, watched_date=None, watched_precision=Precision
             user,
             [episode for episode in episodes if episode.season_id == season.pk],
             watched_date or (None if watched_precision == Precision.UNKNOWN else timezone.now()),
+            source=source,
             visibility=held.visibility if held is not None else None,
             precision=watched_precision,
         )
@@ -378,6 +384,7 @@ def _upsert_subject_watch(
     finished_before=False,
     source=SOURCE_MANUAL,
     sent=True,
+    quiet=False,
 ):
     """Create or update the one viewing that federates on a subject's behalf.
 
@@ -408,6 +415,7 @@ def _upsert_subject_watch(
             picked=sweeping,
             finished_before=finished_before,
             filling_in=True,
+            quiet=quiet,
         )
         return entry
     before = said(entry) if entry.pk else None
@@ -431,6 +439,7 @@ def _upsert_subject_watch(
         finished_before=finished_before,
         filling_in=fill_only,
         news=not fill_only and review_written(entry.review, before),
+        quiet=quiet,
     )
     watches_rewritten(carry_the_sweep(user, entry, was))
     return entry

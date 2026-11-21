@@ -7,12 +7,15 @@ from __future__ import annotations
 
 from collections import defaultdict
 
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST
 from imports.writing.shared import Unwritten, day_of, joined, viewing_date
 from moviebuff.viewing_dates import Precision
+from moviebuff.viewings import Held, taken_back_that_day
+from moviebuff.visibility import default_for
 from tv.models import (
     TvEpisode,
     TvProgress,
@@ -20,20 +23,41 @@ from tv.models import (
     TvShow,
     TvWatch,
     TvWatchlist,
+    TvWatchRemoval,
     subject_field,
 )
 from tv.selectors import released_episodes_under
 from tv.services.catalogue import ensure_season
 from tv.services.completion import last_episode_seen
+from tv.services.entries import log_viewing
 from tv.services.progress import set_progress
-from tv.services.viewings import set_watched, tick_episodes
+from tv.services.removals import viewings_under
+from tv.services.viewings import has_aired, set_watched, tick_episodes
 from tv.services.watchlist import set_watchlist
 
 # How long a review may be. A source is free to hand over more than the column holds.
 TV_REVIEW_LIMIT = 2000
 
 
-def write_series(user, item, subject):
+def held_series(user, item, subject) -> str:
+    """Why the entry rules hold this row back until the member ticks it, or ``""``."""
+    graded = item.rating is not None or bool(item.review)
+    if item.shelf == WATCHLIST or not (item.shelf or item.episodes_watched or graded):
+        return ""
+    if not has_aired(subject):
+        return Held.NOT_OUT
+    if not (item.shelf or item.episodes_watched):
+        return "" if viewings_under(user, subject).exists() else Held.GRADE_ONLY
+    today = timezone.localdate()
+    days = [item.watched_date, *(day_of(on) for on in (item.episode_days or {}).values())]
+    if any(day is not None and day > today for day in days):
+        return Held.TO_COME
+    if _taken_back(user, item, _named_here(subject, item), subject):
+        return Held.TAKEN_BACK
+    return ""
+
+
+def write_series(user, item, subject, source):
     """Write one series, season or episode row, returning what it did or ``""``."""
     if isinstance(subject, TvShow) and item.lone_episode:
         # Put right by hand onto a whole series: which of its episodes this is was
@@ -41,14 +65,19 @@ def write_series(user, item, subject):
         return Unwritten(
             _("A single episode cannot be put on a whole series: nothing was written.")
         )
+    held = held_series(user, item, subject)
+    if held in (Held.NOT_OUT, Held.TO_COME) or (held and held != item.held):
+        return Unwritten(Held(held).label)
+    if held == Held.GRADE_ONLY:
+        return _graded(user, item, subject, source)
     if item.shelf == WATCHED:
-        return _write_watched(user, item, subject)
+        return _write_watched(user, item, subject, source)
     # A media server's season short of played through claims no shelf, and says how
     # far it got. Same writing: what counts is what ends up seen of TMDB's season.
     if not item.shelf and item.episodes_watched and isinstance(subject, TvSeason):
-        return _write_watched(user, item, subject)
+        return _write_watched(user, item, subject, source)
     if isinstance(subject, TvShow) and not item.episodes_watched and item.shelf in ("", DROPPED):
-        return _write_series_said(user, item, subject)
+        return _write_series_said(user, item, subject, source)
     if item.shelf not in (WATCHLIST, WATCHING, DROPPED):
         return ""
 
@@ -57,23 +86,45 @@ def write_series(user, item, subject):
         # How far they got is real, and the list is the only place it is written
         # down. A series dropped at nineteen of twenty-six keeps those nineteen,
         # so the progress reads what happened rather than nothing at all.
-        seen = _not_taken_back(user, _watched_under(subject, item))
+        seen = _watched_under(subject, item)
         if seen:
-            ticked = _tick(user, item, seen)
+            ticked = _tick(user, item, seen, source)
             if ticked:
                 done.append(_ticked_off(len(ticked)))
     # A standing the member set by hand is theirs. A list saying "dropped" about
     # a series they have since marked watched does not get to move it. An episode
     # holds neither standing, so a row naming one leaves only its tick behind.
-    if not isinstance(subject, TvEpisode) and _put_on_shelf(user, subject, item.shelf):
+    if not isinstance(subject, TvEpisode) and _put_on_shelf(user, subject, item.shelf, source):
         done.insert(0, _("Put on your shelf."))
     return " ".join(str(line) for line in done)
 
 
-def _write_watched(user, item, subject):
+def _graded(user, item, subject, source) -> str:
+    """Log a title graded and never logged as seen on an unknown day; no episode is ticked."""
+    review = (item.review or "")[:TV_REVIEW_LIMIT]
+    log_viewing(
+        user,
+        TvWatch(
+            user=user,
+            watched_date=None,
+            watched_precision=Precision.UNKNOWN,
+            rating=item.rating,
+            review=review,
+            spoiler=bool(item.spoiler and review),
+            visibility=default_for(user),
+            source=source,
+            **{subject_field(subject): subject},
+        ),
+        was=None,
+        imported=True,
+    )
+    return _("Logged as watched.")
+
+
+def _write_watched(user, item, subject, source):
     """Write a row saying these were watched: a viewing, if it is about all of it."""
-    named = _watched_under(subject, item)
-    seen = _not_taken_back(user, named)
+    named = _watched_under(subject, item, aired_only=False)
+    seen = [episode for episode in named if has_aired(episode)]
     if named and not seen:
         return ""
     dated = viewing_date(item.watched_date)
@@ -85,10 +136,10 @@ def _write_watched(user, item, subject):
             # nothing to tick as taking their word for the whole season.
             return ""
         if seen:
-            ticked = _tick(user, item, seen)
+            ticked = _tick(user, item, seen, source)
             done = [
                 _ticked_off(len(ticked)) if ticked else "",
-                _grade_episodes(user, item, subject),
+                _grade_episodes(user, item, subject, source),
             ]
             if _finished(user, subject):
                 # The viewing speaks for all of it, whichever row got here last.
@@ -108,6 +159,7 @@ def _write_watched(user, item, subject):
     logged = _watch_through(
         user,
         subject,
+        source=source,
         episodes_watched=seen,
         **dated,
         rating=item.rating,
@@ -117,7 +169,7 @@ def _write_watched(user, item, subject):
     return joined(logged, *done)
 
 
-def _write_series_said(user, item, show):
+def _write_series_said(user, item, show, source):
     """Write what a source says of a series whose episodes came on its seasons.
 
     Its seasons are written first (a source lists them before their series), so whether
@@ -135,6 +187,7 @@ def _write_series_said(user, item, show):
             _watch_through(
                 user,
                 show,
+                source=source,
                 **_last_seen(user, show),
                 rating=item.rating,
                 review=(item.review or "")[:TV_REVIEW_LIMIT],
@@ -142,7 +195,7 @@ def _write_series_said(user, item, show):
             )
         )
     elif not finished:
-        if item.shelf == DROPPED and _put_on_shelf(user, show, DROPPED):
+        if item.shelf == DROPPED and _put_on_shelf(user, show, DROPPED, source):
             done.append(_("Put on your shelf."))
         return _reported(done, _left_out(item))
     return joined(*done)
@@ -155,7 +208,7 @@ def _watch_through(user, subject, **viewing) -> str:
     rather than claim the series was logged a second time.
     """
     before = _viewing_of(user, subject)
-    set_watched(user, subject, fill_only=True, sent=False, **viewing)
+    set_watched(user, subject, fill_only=True, sent=False, quiet=True, **viewing)
     return _("Logged as watched.") if _viewing_of(user, subject) != before else ""
 
 
@@ -167,30 +220,29 @@ def _viewing_of(user, subject):
     )
 
 
-def _tick(user, item, episodes):
+def _tick(user, item, episodes, source):
     """Tick episodes off, each on the day the source says it was first seen.
 
     A source that dates the season as a whole has every episode take that date.
     """
     if not item.episode_days:
-        return tick_episodes(user, episodes, **viewing_date(item.watched_date))
+        return tick_episodes(user, episodes, **viewing_date(item.watched_date), source=source)
     by_day = defaultdict(list)
     for episode in episodes:
         number = str(episode.episode_number - item.episode_offset)
         by_day[day_of(item.episode_days.get(number))].append(episode)
     ticked = []
     for day, group in by_day.items():
-        ticked += tick_episodes(user, group, **viewing_date(day))
+        ticked += tick_episodes(user, group, **viewing_date(day), source=source)
     return ticked
 
 
-def _grade_episodes(user, item, season) -> str:
+def _grade_episodes(user, item, season, source) -> str:
     """Put the grades given to single episodes on their viewings, where they have none."""
     graded = 0
-    taken_back = _taken_back(user, season.episodes.all())
     for number, rating in (item.episode_ratings or {}).items():
         episode = season.episodes.filter(episode_number=int(number) + item.episode_offset).first()
-        if episode is None or episode.pk in taken_back:
+        if episode is None or not has_aired(episode):
             continue
         if TvWatch.objects.filter(user=user, episode=episode, rating__isnull=False).exists():
             continue
@@ -201,6 +253,8 @@ def _grade_episodes(user, item, season) -> str:
             rating=rating,
             fill_only=True,
             sent=False,
+            quiet=True,
+            source=source,
         )
         graded += 1
     if not graded:
@@ -210,25 +264,31 @@ def _grade_episodes(user, item, season) -> str:
     ) % {"count": graded}
 
 
-def _taken_back(user, episodes) -> set[int]:
-    """Return the ids of the episodes whose viewing the member took back and never logged again.
-
-    Looked for among taken-back viewings, as a film's are: a viewing they removed
-    stays removed, however many times a file says they watched it. An episode ticked
-    off by an import carries no reference of its own to look for, so the episode is.
-    """
-    removed = TvWatch.all_viewings.filter(
-        user=user, episode__in=episodes, removed_at__isnull=False
-    ).values_list("episode_id", flat=True)
-    live = TvWatch.objects.filter(user=user, episode__in=episodes).values_list(
-        "episode_id", flat=True
+def _taken_back(user, item, episodes, subject) -> bool:
+    """Whether the member took back a viewing this row names, on the day it gives."""
+    if not TvWatchRemoval.objects.filter(user=user).exists():
+        return False
+    rows = [(subject_field(subject), subject, item.watched_date)]
+    traced = set(
+        TvWatchRemoval.objects.filter(user=user, episode__in=episodes).values_list(
+            "episode_id", flat=True
+        )
     )
-    return set(removed) - set(live)
-
-
-def _not_taken_back(user, episodes) -> list:
-    taken_back = _taken_back(user, episodes)
-    return [episode for episode in episodes if episode.pk not in taken_back]
+    for episode in episodes:
+        if episode.pk in traced:
+            number = str(episode.episode_number - item.episode_offset)
+            day = day_of((item.episode_days or {}).get(number)) or item.watched_date
+            rows.append(("episode", episode, day))
+    for field, title, day in rows:
+        dated = viewing_date(day)
+        if taken_back_that_day(
+            TvWatchRemoval.objects.filter(user=user, **{field: title}),
+            TvWatch.objects.filter(user=user, **{field: title}),
+            dated["watched_date"],
+            dated["watched_precision"],
+        ):
+            return True
+    return False
 
 
 def _left_out(item) -> str:
@@ -278,7 +338,7 @@ def _ticked_off(count) -> str:
     }
 
 
-def _put_on_shelf(user, subject, shelf) -> bool:
+def _put_on_shelf(user, subject, shelf, source) -> bool:
     """File the list's standing on whichever axis it belongs to, if that axis is free.
 
     The two are independent — see :class:`tv.models.TvWatchlist` against
@@ -295,7 +355,7 @@ def _put_on_shelf(user, subject, shelf) -> bool:
     if shelf == WATCHLIST:
         if TvWatchlist.objects.live().filter(user=user, **{field: subject}).exists():
             return False
-        set_watchlist(user, subject, sent=False)
+        set_watchlist(user, subject, source=source, sent=False)
         return True
     standing = TvProgress.objects.live().filter(user=user, **{field: subject})
     if standing.filter(derived=False).exists():
@@ -304,11 +364,11 @@ def _put_on_shelf(user, subject, shelf) -> bool:
         # Every episode is already ticked: a row saying it is under way, and not
         # how far, says less than that, and must not take it back.
         return False
-    set_progress(user, subject, shelf, sent=False)
+    set_progress(user, subject, shelf, source=source, sent=False)
     return True
 
 
-def _watched_under(subject, item):
+def _watched_under(subject, item, *, aired_only=True):
     """Return the episodes of ``subject`` this row says were seen.
 
     Named ones where the source named them, and the first so many otherwise. Only
@@ -318,9 +378,23 @@ def _watched_under(subject, item):
     """
     if item.episode_numbers and isinstance(subject, TvSeason):
         numbers = [number + item.episode_offset for number in item.episode_numbers]
-        window = subject.episodes.filter(episode_number__in=numbers)
-        return list(window.order_by("episode_number"))
-    return _episodes_under(subject, item.episodes_watched, item.episode_offset)
+        window = list(
+            subject.episodes.filter(episode_number__in=numbers).order_by("episode_number")
+        )
+    else:
+        window = _episodes_under(subject, item.episodes_watched, item.episode_offset)
+    return [episode for episode in window if has_aired(episode) or not aired_only]
+
+
+def _named_here(subject, item):
+    """The episodes this row names among those already catalogued, opening nothing."""
+    if isinstance(subject, TvEpisode):
+        return [subject]
+    if isinstance(subject, TvSeason):
+        return _watched_under(subject, item)
+    episodes = TvEpisode.objects.filter(season__show=subject, season__season_number__gt=0)
+    ordered = episodes.order_by("season__season_number", "episode_number")
+    return list(ordered[: item.episodes_watched])
 
 
 def _episodes_under(subject, count, offset=0):

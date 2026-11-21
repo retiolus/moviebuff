@@ -30,6 +30,12 @@
 - In the installed app, a page on its way shows a bar at the top.
 - Touching a link again while its page loads no longer starts the load over.
 - Pages load faster: browsers keep stylesheets and scripts until they change.
+- Imports and Jellyfin hold back titles not out yet, future dates and viewings you took off.
+- Jellyfin asks before logging a rewatch, or a rating with nothing watched.
+- Jellyfin logs a play at the time it happened, and a season marked played as one post.
+- An import never sends anything to your followers, even when it completes a post.
+- A Jellyfin title you sort goes out to your usual audience, no longer unlisted.
+- Taking back an entry that never had a post deletes it.
 
 ### Fixed
 
@@ -44,6 +50,8 @@
 - Changing who sees a posted entry warns that its old replies and reactions are gone.
 - A series viewing already taken back no longer offers Edit and Delete that led nowhere.
 - An episode logged today from its own form joins the evening, like a tick.
+- Importing a movie you had taken back no longer fails with an error.
+- An imported series records which service it came from.
 
 ### Upgrading
 

@@ -120,9 +120,9 @@ def asks_before_retracting(entry) -> bool:
 def retract(entry, *, forget=False) -> bool:
     """Take a shelf row back; return whether it was destroyed rather than marked.
 
-    An old row stays marked: imports and Jellyfin read it so as not to put it back.
+    Only a row whose post is over an hour old stays, marked, unless ``forget``.
     """
-    if forget or within_correction_window(entry):
+    if forget or not has_a_post(entry) or within_correction_window(entry):
         entry.delete()
         return True
     entry.removed_at = timezone.now()

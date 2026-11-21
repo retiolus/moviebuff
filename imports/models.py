@@ -18,6 +18,7 @@ from django.db import models
 
 from imports.sources import SOURCE_CHOICES
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.viewings import Held
 from movies.utils import tmdb_poster_url
 
 KIND_CHOICES = [(MOVIE, "Movie"), (TV, "Series")]
@@ -181,6 +182,8 @@ class ImportItem(models.Model):
     )
     # Why it is doubtful, or why it failed, in one readable line.
     note = models.CharField(max_length=255, blank=True, default="")
+    # Why the entry rules hold it back until the member ticks it; blank when they do not.
+    held = models.CharField(max_length=10, choices=Held.choices, blank=True, default="")
     # What applying it did, so the result page reports rather than guesses.
     outcome = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)

@@ -19,8 +19,17 @@ from fedi.models import FediActivity
 from imports import services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
+from moviebuff.viewings import Held
 from movies.models import Movie, Watched, Watchlist
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.models import (
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+    TvWatchRemoval,
+)
 from tv.services.progress import set_progress
 from tv.services.removals import unmark_watched
 
@@ -1046,7 +1055,7 @@ class ViewingByViewingTests(TestCase):
         again = self.item([["11", "2021-10-29"], ["22", None]])
         services.apply(again.job)
 
-        self.assertEqual(Watched.objects.filter(user=self.user).count(), 2)
+        self.assertEqual(Watched.objects.filter(user=self.user).count(), 1)
         again.refresh_from_db()
         self.assertEqual(again.state, ImportItem.UNCHANGED)
 
@@ -1057,17 +1066,17 @@ class ViewingByViewingTests(TestCase):
             (
                 [(datetime.datetime(2021, 10, 29, 21), "day")],
                 [["11", "2021-10-29"], ["12", "2021-10-29"], ["22", "2021-11-09"]],
-                [evening, evening, datetime.date(2021, 11, 9)],
+                [evening, datetime.date(2021, 11, 9)],
             ),
             (
                 [(datetime.datetime(2021, 10, 29, 21), "day")],
                 [["0", None], ["11", "2021-10-29"]],
-                [None, evening],
+                [evening],
             ),
             (
                 [(None, "unknown")],
                 [["11", "2021-10-29"], ["22", "2021-11-09"]],
-                [None, datetime.date(2021, 11, 9)],
+                [evening, datetime.date(2021, 11, 9)],
             ),
             (
                 [(datetime.datetime(2021, 10, 1), "month")],
@@ -1079,7 +1088,7 @@ class ViewingByViewingTests(TestCase):
                 [["11", "2021-10-29"]],
                 [datetime.date(2021, 1, 1)],
             ),
-            ([], [["0", None], ["1", None]], [None, None]),
+            ([], [["0", None], ["1", None]], [None]),
         ]
         for logged, arriving, afterwards in cases:
             with self.subTest(logged=logged, arriving=arriving):
@@ -1313,6 +1322,7 @@ class EpisodeByEpisodeTests(TestCase):
         for days, grades, rating in cases:
             with self.subTest(days=days, grades=grades, rating=rating):
                 TvWatch.all_viewings.filter(user=self.user).delete()
+                TvWatchRemoval.objects.filter(user=self.user).delete()
                 TvProgress.objects.filter(user=self.user).delete()
                 self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
                 self.season_item(days, episode_ratings=grades, rating=rating)
@@ -1327,10 +1337,11 @@ class EpisodeByEpisodeTests(TestCase):
                 unmark_watched(self.user, second)
 
                 self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
-                self.season_item(days, episode_ratings=grades, rating=rating)
+                again = self.season_item(days, episode_ratings=grades, rating=rating)
                 services.apply(self.job)
 
-                self.assertTrue(TvWatch.all_viewings.filter(user=self.user, episode=second))
+                again.refresh_from_db()
+                self.assertEqual(again.outcome, str(Held.TAKEN_BACK.label))
                 self.assertFalse(TvWatch.objects.filter(user=self.user, episode=second))
 
     def test_another_source_calling_a_finished_series_dropped_does_not_drop_it(self):

@@ -20,7 +20,7 @@ comes back to with the next question up. Takes `rows`, never empty — see
 {% translate "Something this server could not read" as unnamed_event %}
 <div class="app-narrow">
 <h1 class="h4">{% translate "Titles to sort" %}</h1>
-<p class="text-body-secondary">{% translate "Your server saw you watch these, and nothing in this catalogue matched them for certain. For each one, say what should be logged here: nothing is added to your account until you answer." %}</p>
+<p class="text-body-secondary">{% translate "Your server saw you watch these. For each one, say what should be logged here: nothing is added to your account until you answer." %}</p>
 {% for row in rows %}
 <section class="mt-4">
   <h2 class="h5">{{ row.service.name }}</h2>

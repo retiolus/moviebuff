@@ -157,20 +157,20 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
             settle_watch_session(current, watched_date, sent=sent)
 
 
-def log_viewing(user, entry, *, was, announce=False):
+def log_viewing(user, entry, *, was, announce=False, imported=False):
     """Write a new viewing of a subject, or correct one; ``None`` when nothing changed.
 
-    The grade stays on the first viewing; a same-day or undated one is not a rewatch.
+    The grade stays on the first viewing; ``imported`` sends nothing and may write an earlier one.
     """
     with transaction.atomic():
         one_gesture_at_a_time(user)
         viewings = TvWatch.objects.filter(
             user=user, **{subject_field(entry.subject): entry.subject}
         )
-        return _write_viewing(user, entry, viewings, was=was, announce=announce)
+        return _write_viewing(user, entry, viewings, was=was, announce=announce, imported=imported)
 
 
-def _write_viewing(user, entry, viewings, *, was, announce):
+def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
     """The body of :func:`log_viewing`, the member's account held."""
     subject = entry.subject
     dated_now = False
@@ -179,9 +179,13 @@ def _write_viewing(user, entry, viewings, *, was, announce):
             return None
         if not has_aired(subject):
             raise NotOutYet
-        if not viewings.exists() and _tonight(
-            subject,
-            {"watched_date": entry.watched_date, "watched_precision": entry.watched_precision},
+        if (
+            not imported
+            and not viewings.exists()
+            and _tonight(
+                subject,
+                {"watched_date": entry.watched_date, "watched_precision": entry.watched_precision},
+            )
         ):
             return _into_the_evening(
                 user,
@@ -204,13 +208,14 @@ def _write_viewing(user, entry, viewings, *, was, announce):
     stored = TvWatch.all_viewings.get(pk=entry.pk) if entry.pk is not None else None
     before = said(stored) if stored is not None else None
     others = viewings.exclude(pk=entry.pk) if entry.pk is not None else viewings
-    refuse_before_the_first(
-        entry,
-        stored.watched_date if stored else None,
-        entry.watched_date,
-        entry.watched_precision,
-        others,
-    )
+    if not imported:
+        refuse_before_the_first(
+            entry,
+            stored.watched_date if stored else None,
+            entry.watched_date,
+            entry.watched_precision,
+            others,
+        )
     holder, holds_the_grade = beside_the_grade_holder(entry, entry.watched_date, others)
     grade = (entry.rating, entry.review, entry.spoiler)
     if (stored is None or dated_now) and grade == BARE:
@@ -240,10 +245,11 @@ def _write_viewing(user, entry, viewings, *, was, announce):
         watch_written(
             entry,
             was=before,
-            sent=sent,
-            news=dated_now or review_written(entry.review, before),
+            sent=sent and not imported,
+            news=not imported and (dated_now or review_written(entry.review, before)),
+            quiet=imported,
         )
-        watches_rewritten(carry_the_sweep(user, entry, was))
+        watches_rewritten(carry_the_sweep(user, entry, was), quiet=imported)
         if holder is not None:
             held = said(holder)
             if regrade(holder, held_grade):
@@ -251,7 +257,8 @@ def _write_viewing(user, entry, viewings, *, was, announce):
                     holder,
                     was=held,
                     sent=is_news(holder.watched_date, holder.watched_precision),
-                    news=review_written(holder.review, held),
+                    news=not imported and review_written(holder.review, held),
+                    quiet=imported,
                 )
     restamp_the_sweep(user, entry)
     recompute_progress(user, subject)
@@ -259,7 +266,7 @@ def _write_viewing(user, entry, viewings, *, was, announce):
         # A date corrected on an episode moves the season it finished. A date
         # corrected on the season itself is the member telling us when they
         # finished it, and is left where they put it.
-        watches_rewritten(carry_completion_up(user, subject))
+        watches_rewritten(carry_completion_up(user, subject), quiet=imported)
     return entry
 
 

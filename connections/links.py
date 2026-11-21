@@ -1,46 +1,48 @@
-"""A member saying what a title on their server is, and what follows from it.
+"""A member saying what a title on their server is, kept for its later events, and what follows.
 
-The title is not placed by anything here on its own. Everything that writes starts
-from a member confirming it, and what they said is kept for the events that follow,
-a take-back included, so that those land on the same thing.
-
-What a confirmation writes reaches the member's followers, because a viewing other
-servers never hear of has not happened as far as they can tell. It is one note for
-all of what was confirmed, carried by a run of its own that is closed from the
-start. A run assumes time only moves forward, so joining the one open tonight would
-rewrite a note its readers already hold with an evening from last month. And it
-counts the standing without taking back a "dropped" or moving a finished season's
-date, since a viewing reported weeks ago says nothing about either.
-
-Once it is over a day old it goes out unlisted: the people following them still get
-it, and it stays off the public timelines, which are for what is happening. Never
-wider than the member's own setting.
+A confirmation is one post, closed from the start: tonight's evening never takes last month's.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from connectors.plugin_payload import EPISODE_ITEM, RATE, Watch, read
-from fedi.audience import Visibility, narrower
+from moviebuff.viewing_dates import Precision
+from moviebuff.viewings import BeforeTheFirst, Held, NotOutYet, before_the_first, same_day_as
 from moviebuff.visibility import default_for
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.models import Movie, Watched
 from movies.selectors import resolve_movie
 from movies.services import catalogue_movie
-from tv.models import TvEpisode, TvShow, TvWatch, TvWatchSession
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.numbering import episode_on_tmdb
 from tv.services.catalogue import TmdbUnreachable, ensure_show
-from tv.services.progress import recompute_progress
+from tv.services.completion import carry_completion_up
+from tv.services.progress import recompute_progress, take_back_giving_up
+from tv.services.publishing import watches_rewritten
 from tv.services.runs import settle_watch_session
 from tv.services.viewings import has_aired
 
-from .entries import GRADE, _reference, act, log_film
+from .entries import GRADE, WATCH, subject_of, together
+from .gestures import (
+    Done,
+    act,
+    grade,
+    log_play,
+    moment_of,
+    reference,
+    rewatch_whole,
+    whole_of,
+    why_held,
+)
+from .gestures import (
+    held as held_back,
+)
 from .known_services import source_of
 from .models import InboxEvent, MediaServerConnection, TitleLink
 from .preparing import open_what_a_suggestion_reads
@@ -54,9 +56,6 @@ from .unplaced import (
     series_link_key,
     show_of,
 )
-
-# How old a viewing can be and still be told as something that just happened.
-STALE_AFTER = timedelta(hours=24)
 
 
 class Refused(Exception):
@@ -131,7 +130,7 @@ def written_for(user, watch: Watch, source: str):
             .select_related("episode")
             .first()
         )
-        if viewing is not None:
+        if viewing is not None and reading.item_kind == EPISODE_ITEM:
             return viewing.episode, reading
         film = (
             Watched.objects.filter(user=user, source=source, source_ref__startswith=prefix)
@@ -228,10 +227,13 @@ def _taken_by_another_title(connection, chosen) -> bool:
 
 
 def _count_withdrawn(user, chosen) -> int:
-    episodes = [episode for _item, episode in chosen]
-    return TvWatch.all_viewings.filter(
-        user=user, episode__in=episodes, removed_at__isnull=False
-    ).count()
+    return sum(
+        1
+        for item, episode in chosen
+        if item.viewings
+        and why_held(user, episode, moment_of(item.viewings[0][1], item.viewings[0][0].created_at))
+        == Held.TAKEN_BACK
+    )
 
 
 def _remember_episode(connection, item, episode) -> None:
@@ -280,11 +282,25 @@ def _log_past_episodes(user, chosen, source) -> tuple[int, list]:
     seasons: dict = {}
     for item, episode in chosen:
         first_event, first_watch = item.viewings[0]
-        rows = TvWatch.all_viewings.filter(user=user, episode=episode)
-        if rows.exists():
-            _settle_item(item, InboxEvent.IGNORED, _already(rows))
+        moment = moment_of(first_watch, first_event.created_at)
+        why = why_held(user, episode, moment)
+        if why:
+            _hold_item(item, why)
             continue
-        seasons.setdefault(episode.season_id, []).append((item, episode, first_event, first_watch))
+        live = TvWatch.objects.filter(user=user, episode=episode)
+        if same_day_as(live, moment, Precision.DAY) is not None:
+            _settle_item(item, InboxEvent.IGNORED, _("This was already logged on your account."))
+        elif live.exclude(watched_date=None).exists():
+            _hold_item(item, Held.REWATCH)
+        elif live.exists():
+            done = log_play(
+                user, episode, named_by_link(first_watch), first_event.created_at, source=source
+            )
+            _settle_item(item, done.status, done.outcome)
+        else:
+            seasons.setdefault(episode.season_id, []).append(
+                (item, episode, first_event, first_watch)
+            )
     logged = 0
     runs = []
     for ticks in seasons.values():
@@ -302,16 +318,9 @@ def _let_it_speak(run_pk) -> None:
         settle_watch_session(run, run.last_tick_at)
 
 
-def _already(rows):
-    if rows.filter(removed_at__isnull=False).exists():
-        return _("You took that viewing back here, so it was left where you put it.")
-    return _("This was already logged on your account.")
-
-
 def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
-    moments = [event.created_at for _item, _episode, event, _watch in ticks]
-    latest = max(moments)
-    visibility = audience_for(user, min(moments))
+    latest = max(moment_of(watch, event.created_at) for _item, _episode, event, watch in ticks)
+    visibility = default_for(user)
     run = TvWatchSession.objects.create(
         user=user,
         series=ticks[0][1].season.show,
@@ -329,6 +338,13 @@ def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
         else:
             _settle_item(item, InboxEvent.IGNORED, _("This was already logged on your account."))
     if logged:
+        watches_rewritten(
+            [
+                rewritten
+                for _i, episode, _e, _w in ticks
+                for rewritten in carry_completion_up(user, episode)
+            ]
+        )
         return run, logged
     run.delete()
     return None, 0
@@ -341,14 +357,14 @@ def _tick(user, run, episode, event, watch, visibility, source) -> bool:
     that name is taken does the episode go into it: the answer was corrected the same
     day, and the wrong viewing is still on record, taken back.
     """
-    reference = _reference(named_by_link(watch), event.created_at)
-    for name in (reference, f"{reference}:{episode.pk}"[:255]):
+    named = reference(named_by_link(watch), event.created_at)
+    for name in (named, f"{named}:{episode.pk}"[:255]):
         try:
             with transaction.atomic():
                 TvWatch.objects.create(
                     user=user,
                     episode=episode,
-                    watched_date=event.created_at,
+                    watched_date=moment_of(watch, event.created_at),
                     session=run,
                     source=source,
                     source_ref=name,
@@ -356,25 +372,30 @@ def _tick(user, run, episode, event, watch, visibility, source) -> bool:
                 )
         except IntegrityError:
             continue
+        take_back_giving_up(user, episode, dated=moment_of(watch, event.created_at))
         return True
     return False
 
 
-def audience_for(user, moment) -> str:
-    """Return who a viewing from ``moment`` is told to, never wider than they chose."""
-    chosen = default_for(user)
-    if timezone.now() - moment > STALE_AFTER:
-        return narrower(chosen, Visibility.UNLISTED)
-    return chosen
+def _hold_item(item: Item, why) -> None:
+    """Leave a title's viewings waiting on the member again, for another reason."""
+    pks = [event.pk for event in item.events if read(event.body).event != RATE]
+    InboxEvent.objects.filter(pk__in=pks, status=InboxEvent.UNRESOLVED).update(
+        held=why, outcome=str(Held(why).label)[:255], updated_at=timezone.now()
+    )
 
 
-def _settle_item(item: Item, status, outcome) -> None:
+def _settle_item(item: Item, status, outcome, spare=()) -> None:
     """Take a title off the list, sparing any rating still to be read for it.
 
     Through the queryset: a live event arriving meanwhile can have pushed a row out
     of the history, and saving a row that has gone raises.
     """
-    pks = [event.pk for event in item.events if read(event.body).event != RATE]
+    pks = [
+        event.pk
+        for event in item.events
+        if read(event.body).event != RATE and event.pk not in spare
+    ]
     InboxEvent.objects.filter(pk__in=pks, status=InboxEvent.UNRESOLVED).update(
         status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
     )
@@ -387,22 +408,27 @@ def _settle_ratings(user, item, subject, source) -> None:
         if watch.event != RATE:
             continue
         if watch.rating is None:
-            status, outcome = InboxEvent.IGNORED, _("No rating came with that.")
+            done = Done(InboxEvent.IGNORED, str(_("No rating came with that.")))
         else:
-            status, outcome = act(user, GRADE, subject, watch, event.created_at, source=source)
-        InboxEvent.objects.filter(pk=event.pk).update(
-            status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
-        )
+            done = act(user, GRADE, subject, watch, event.created_at, source=source)
+        record(event, done)
 
 
 # --- Saying what a film or a series is ----------------------------------------
 
 
-def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int) -> None:
-    """Keep the film a member named and write their viewings of it. Runs on a worker.
+def record(event, done) -> None:
+    """Leave an event saying what it came to, through the queryset (it may have gone)."""
+    InboxEvent.objects.filter(pk=event.pk).update(
+        status=done.status,
+        outcome=str(done.outcome)[:255],
+        held=done.held,
+        updated_at=timezone.now(),
+    )
 
-    A film has no runs, so each viewing speaks for itself, unlisted past a day old.
-    """
+
+def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int) -> None:
+    """Keep the film a member named and write their viewings of it. Runs on a worker."""
     movie = resolve_movie(FILM_TMDB, tmdb_id) or catalogue_movie(tmdb_id)
     if not isinstance(movie, Movie):
         raise TmdbUnreachable
@@ -415,20 +441,22 @@ def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int)
             connection=connection, key=item.key, defaults={"movie": movie}
         )
         for event, watch in item.viewings:
-            status, outcome = log_film(
-                connection.user,
-                movie,
-                named_by_link(watch),
-                event.created_at,
-                source=source_of(connection),
-                # By the date the viewing will carry, which may be long before it
-                # was reported.
-                visibility=audience_for(connection.user, watch.played_at or event.created_at),
+            record(
+                event,
+                log_play(
+                    connection.user,
+                    movie,
+                    named_by_link(watch),
+                    event.created_at,
+                    source=source_of(connection),
+                ),
             )
-            InboxEvent.objects.filter(pk=event.pk).update(
-                status=status, outcome=str(outcome)[:255], updated_at=timezone.now()
-            )
-        _settle_item(item, InboxEvent.IGNORED, _("Nothing more to do for that movie."))
+        _settle_item(
+            item,
+            InboxEvent.IGNORED,
+            _("Nothing more to do for that movie."),
+            spare={event.pk for event, _watch in item.viewings},
+        )
         _settle_ratings(connection.user, item, movie, source_of(connection))
 
 
@@ -477,3 +505,107 @@ def unlink(*, connection: MediaServerConnection, link_pk: int) -> bool:
     """Forget a link. What it already wrote stays: a viewing is taken back on its own page."""
     deleted, _kinds = TitleLink.objects.filter(connection=connection, pk=link_pk).delete()
     return bool(deleted)
+
+
+# --- Answering what the entry rules held back -----------------------------------------
+
+# What a member can say yes to; a title not out yet is corrected by picking another one.
+ANSWERABLE = (Held.TAKEN_BACK, Held.REWATCH, Held.GRADE_ONLY)
+
+
+def keep_held(*, connection: MediaServerConnection, event_pk: int) -> None:
+    """Write what the member said yes to, by the rules it was held back under. On a worker."""
+    waiting = connection.events.filter(
+        pk=event_pk, status=InboxEvent.UNRESOLVED, held__in=ANSWERABLE
+    )
+    event = waiting.first()
+    if event is None:
+        return
+    # Placed before the hold: it may reach TMDB.
+    watch, subject = _placed(connection, read(event.body))
+    if subject is None:
+        return
+    marked = _marked_with(connection, watch) if event.held == Held.REWATCH else {}
+    with transaction.atomic():
+        MediaServerConnection.objects.select_for_update().get(pk=connection.pk)
+        event = waiting.first()
+        if event is None:
+            return
+        try:
+            _keep(connection, event, watch, subject, marked)
+        except NotOutYet:
+            record(event, held_back(Held.NOT_OUT))
+        except BeforeTheFirst as refused:
+            record(event, Done(InboxEvent.IGNORED, before_the_first(refused)))
+
+
+def _keep(connection, event, watch, subject, marked) -> None:
+    user, source = connection.user, source_of(connection)
+    with transaction.atomic():
+        if event.held == Held.GRADE_ONLY:
+            record(event, grade(user, subject, watch, source=source, kept=ANSWERABLE))
+        elif event.held == Held.REWATCH and isinstance(subject, TvEpisode):
+            _rewatched(connection, event, watch, subject, marked)
+        elif event.held == Held.REWATCH and isinstance(subject, TvShow | TvSeason):
+            record(
+                event,
+                rewatch_whole(user, subject, moment_of(watch, event.created_at), source=source),
+            )
+        elif isinstance(subject, TvShow | TvSeason):
+            record(
+                event,
+                act(user, WATCH, subject, watch, event.created_at, source=source, kept=ANSWERABLE),
+            )
+        else:
+            record(
+                event,
+                log_play(user, subject, watch, event.created_at, source=source, kept=ANSWERABLE),
+            )
+
+
+def _placed(connection, watch):
+    """The event as a link reads it, and the title here it is about."""
+    said = what_was_said(connection, watch)
+    if said.answers:
+        return named_by_link(watch), said.subject
+    return watch, subject_of(watch)[0]
+
+
+def _marked_with(connection, watch) -> dict:
+    """The rewatches one mark left waiting, placed: event, reading and title, by event."""
+    marked = {}
+    for other in connection.events.filter(status=InboxEvent.UNRESOLVED, held=Held.REWATCH):
+        said = read(other.body)
+        if together(said.played_at, watch.played_at) and series_key(said) == series_key(watch):
+            marked[other.pk] = (other, *_placed(connection, said))
+    return marked
+
+
+def _rewatched(connection, event, watch, episode, marked) -> None:
+    """A rewatch of what one mark covered: the whole season or series as one, else the episode."""
+    still = set(
+        InboxEvent.objects.filter(pk__in=marked, status=InboxEvent.UNRESOLVED).values_list(
+            "pk", flat=True
+        )
+    )
+    marked = {pk: one for pk, one in marked.items() if pk in still}
+    whole = whole_of(episode.season.show, [subject for _o, _w, subject in marked.values()])
+    user = connection.user
+    if whole is None:
+        record(
+            event,
+            log_play(
+                user,
+                episode,
+                watch,
+                event.created_at,
+                source=source_of(connection),
+                kept=ANSWERABLE,
+            ),
+        )
+        return
+    done = rewatch_whole(
+        user, whole, moment_of(watch, event.created_at), source=source_of(connection)
+    )
+    for other, _watch, _subject in marked.values():
+        record(other, done)

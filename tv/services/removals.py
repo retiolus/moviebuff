@@ -155,27 +155,12 @@ def _bare_ticks_under(user, subject):
 
 
 def clear_ticks_from(user, subject, source):
-    """Drop only the plain ticks one source swept in below a show or a season.
+    """Take back, by the hour rule, the plain ticks ``source`` swept in below a show or a season.
 
-    What a connection takes back is what it wrote, and never what the member did.
-    A viewing arriving from their media server carries its own name down onto every
-    episode it ticks off, so the rows it is answerable for can be told from the
-    ones somebody sat and ticked here — which is the difference between undoing
-    an unwatch on the far side and quietly erasing an evening of theirs.
-
-    A tick with a reference on it is not part of any sweep either, whoever wrote
-    it. A sweep names the viewing above and leaves the episodes below it unnamed —
-    one reference names one item on the far side, and twenty of them cannot share
-    it — so an episode carrying one of its own is an episode that was watched and
-    reported in its own right. Somebody unmarking a series months later is not
-    unsaying every episode of it they scrobbled along the way.
+    A tick carrying a reference was reported in its own right, and stays.
     """
-    with transaction.atomic():
-        gone = list(
-            _bare_ticks_under(user, subject)
-            .filter(source=source, source_ref="")
-            .select_related("user", "activity", "session")
-        )
-        remember_taken_back(gone)
-        TvWatch.objects.filter(pk__in=[watch.pk for watch in gone]).delete()
-        watches_taken_back(destroyed=gone)
+    take_back(
+        _bare_ticks_under(user, subject)
+        .filter(source=source, source_ref="")
+        .select_related("user", "activity", "session")
+    )

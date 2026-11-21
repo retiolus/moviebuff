@@ -66,6 +66,10 @@ RETRY_DELAY = 300
 # with nothing fetching. Neither is this server's to lose that way.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
 
+# Read this long after arrival: a season marked played sends one event per episode, all
+# of which must be in before the first is read, so that they make one post.
+BURST_WAIT = 30
+
 # TMDB's editors do not publish a numbering often enough to ask more than this.
 CROSSING_EVERY = 24 * 60 * 60
 
@@ -137,7 +141,7 @@ def queue_event(event) -> bool:
     queue is never mistaken for one nothing took.
     """
     try:
-        process_event.delay(event.pk)
+        process_event.apply_async((event.pk,), countdown=BURST_WAIT)
     except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
         logger.warning(
             "Media server event %s could not be queued: %s",
@@ -169,6 +173,30 @@ def name_title(self, connection_id, event_pk, tmdb_id):
         name(connection=connection, event_pk=event_pk, tmdb_id=tmdb_id)
     except TmdbUnreachable as error:
         raise self.retry(exc=error, countdown=RETRY_DELAY) from error
+
+
+@shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)
+def keep_title(self, connection_id, event_pk):
+    """Write a title held back by the entry rules that the member said yes to."""
+    connection = (
+        MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
+    )
+    if connection is None or is_held_back(connection.user_id):
+        return
+    try:
+        links.keep_held(connection=connection, event_pk=event_pk)
+    except TmdbUnreachable as error:
+        raise self.retry(exc=error, countdown=RETRY_DELAY) from error
+
+
+def queue_keeping(connection, event_pk) -> bool:
+    """Hand a member's yes to the worker. Says whether it got there."""
+    try:
+        keep_title.delay(connection.pk, event_pk)
+    except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
+        logger.warning("A title could not be queued: %s", type(error).__name__, exc_info=True)
+        return False
+    return True
 
 
 @shared_task(**KILLED_MEANS_UNDONE)

@@ -71,7 +71,7 @@ class HookTests(TestCase):
         # Nothing is read here on purpose: reading an event can mean several calls
         # across the internet, and what these tests are about is the answer that
         # goes back before any of that happens.
-        with patch.object(tasks.process_event, "delay") as handed_over:
+        with patch.object(tasks.process_event, "apply_async") as handed_over:
             response = client.post(
                 self.address(secret),
                 data=an_event() if body is None else body,
@@ -89,7 +89,8 @@ class HookTests(TestCase):
         self.assertIn("The Matrix", event.body)
         # Handed to a worker rather than read here, which is the whole shape of
         # this view: the sender is holding a socket open.
-        handed_over.assert_called_once_with(event.pk)
+        # Late enough for every episode of a season marked at once to be in.
+        handed_over.assert_called_once_with((event.pk,), countdown=tasks.BURST_WAIT)
 
     def test_an_address_nobody_holds_files_nothing_and_says_nothing(self):
         response, handed_over = self.send(secret="not-a-secret-anybody-was-given")
@@ -168,7 +169,7 @@ class HookTests(TestCase):
         # first event that does reach the worker is the moment this server knows
         # there is something on the other end again, and it is when the stalled
         # ones go over — otherwise they sit unread until the window drops them.
-        with patch.object(tasks.process_event, "delay", side_effect=OSError("no broker")):
+        with patch.object(tasks.process_event, "apply_async", side_effect=OSError("no broker")):
             self.client.post(self.address(), data=an_event(), content_type="application/json")
         stalled = InboxEvent.objects.get()
         self.assertEqual(stalled.status, InboxEvent.RECEIVED)
@@ -177,7 +178,9 @@ class HookTests(TestCase):
         _response, handed_over = self.send()
 
         self.assertEqual(handed_over.call_count, 2)
-        self.assertIn(((stalled.pk,), {}), handed_over.call_args_list)
+        self.assertIn(
+            (((stalled.pk,),), {"countdown": tasks.BURST_WAIT}), handed_over.call_args_list
+        )
         stalled.refresh_from_db()
         # Cleared as it goes, so the next event does not hand it over again.
         self.assertEqual(stalled.outcome, "")

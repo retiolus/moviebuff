@@ -34,6 +34,8 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.viewings import Held
+
 # Which kinds of server there are, and what each of them may be asked, is
 # described next door in :mod:`connections.known_services` — one table the panel
 # and the model both read, rather than a list here and a page that has to agree
@@ -363,6 +365,8 @@ class InboxEvent(models.Model):
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=RECEIVED)
     summary = models.CharField(max_length=255, blank=True, default="")
     outcome = models.CharField(max_length=255, blank=True, default="")
+    # Why a title this catalogue knows waits for the member; blank when it is not known.
+    held = models.CharField(max_length=10, choices=Held.choices, blank=True, default="")
     retry_count = models.PositiveIntegerField(default=0)
     # What a search of TMDB found under the name an unplaced title arrived with,
     # kept here because a page may not ask TMDB and a worker may.

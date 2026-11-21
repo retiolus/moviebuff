@@ -23,6 +23,7 @@ from django.utils.translation import gettext_lazy as _
 from moviebuff.viewing_dates import (
     OLDEST_FIRST,
     Precision,
+    is_still_to_come,
     last_moment_of,
     recency,
     spelled,
@@ -119,6 +120,40 @@ def same_day_as(viewings, moment, precision):
 def undated_among(viewings):
     """The first viewing with no date, if any."""
     return viewings.filter(watched_date__isnull=True).order_by("pk").first()
+
+
+class Held(models.TextChoices):
+    """Why a source's viewing or grade waits for the member instead of being written."""
+
+    NOT_OUT = "not_out", _("Not out yet here.")
+    TO_COME = "to_come", _("Dated on a day still to come.")
+    TAKEN_BACK = "taken_back", _("You took this viewing off your account.")
+    REWATCH = "rewatch", _("Already watched here: a rewatch?")
+    GRADE_ONLY = "grade_only", _("Rated there, never logged here.")
+
+
+def is_to_come(moment, precision) -> bool:
+    """Whether a source's date has not begun yet."""
+    return (
+        moment is not None
+        and precision != Precision.UNKNOWN
+        and is_still_to_come(timezone.localdate(moment), precision)
+    )
+
+
+def taken_back_that_day(removals, viewings, moment, precision) -> bool:
+    """Whether the member took back a viewing of the title that day, and has none of it now.
+
+    ``removals`` and ``viewings`` are the title's trace and live viewings; undated matches any day.
+    """
+    if same_day_as(viewings, moment, precision) is not None:
+        return False
+    if moment is None or precision == Precision.UNKNOWN:
+        return removals.exists()
+    return removals.filter(watched_date__isnull=True).exists() or (
+        precision == Precision.DAY
+        and same_day_as(removals.exclude(watched_date__isnull=True), moment, precision) is not None
+    )
 
 
 def refuse_before_the_first(entry, stored, moment, precision, others) -> None:

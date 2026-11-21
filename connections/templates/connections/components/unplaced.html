@@ -21,7 +21,7 @@ answers the second line and names what it does to it.{% endcomment %}
     <dt class="col-sm-4 fw-normal text-body-secondary">{{ seen_label }}</dt>
     <dd class="col-sm-8 mb-1">{{ item.watch.title|default:unnamed_event }}{% if item.watch.year %} ({{ item.watch.year }}){% endif %} · {{ item.seen_at|date:"DATE_FORMAT" }}</dd>
     <dt class="col-sm-4 fw-normal text-body-secondary">{{ logged_label }}</dt>
-    <dd class="col-sm-8 mb-1">{% if group.candidates %}{% translate "Is it one of these movies?" %}{% else %}{{ not_found }}{% endif %}</dd>
+    <dd class="col-sm-8 mb-1">{% if item.event.held %}{{ item.event.get_held_display }}{% elif group.candidates %}{% translate "Is it one of these movies?" %}{% else %}{{ not_found }}{% endif %}</dd>
   </dl>
   {% include "connections/components/unplaced_candidates.html" %}
   <div class="d-flex flex-wrap gap-2">
@@ -47,7 +47,7 @@ answers the second line and names what it does to it.{% endcomment %}
         <dt class="col-sm-4 fw-normal text-body-secondary">{{ seen_label }}</dt>
         <dd class="col-sm-8 mb-1"><strong>{{ item.code }}</strong>{% if item.watch.title %} <span class="text-body-secondary">{{ item.watch.title }}</span>{% endif %} · {{ item.seen_at|date:"DATE_FORMAT" }}</dd>
         <dt class="col-sm-4 fw-normal text-body-secondary">{{ logged_label }}</dt>
-        <dd class="col-sm-8 mb-1">{% if item.proposal %}<strong>{{ item.proposal_code }}</strong>{% if item.proposal.display_name %} {{ item.proposal.display_name }}{% endif %}{% else %}{{ not_found }}{% endif %}</dd>
+        <dd class="col-sm-8 mb-1">{% if item.proposal %}<strong>{{ item.proposal_code }}</strong>{% if item.proposal.display_name %} {{ item.proposal.display_name }}{% endif %}{% elif item.event.held %}{{ item.event.get_held_display }}{% else %}{{ not_found }}{% endif %}</dd>
       </dl>
       <div class="d-flex flex-wrap gap-2">
         {% if item.proposal and group.proposed|length > 1 %}
@@ -98,12 +98,20 @@ answers the second line and names what it does to it.{% endcomment %}
     <dt class="col-sm-4 fw-normal text-body-secondary">{{ seen_label }}</dt>
     <dd class="col-sm-8 mb-1">{{ event.summary|default:unnamed_event }} · {{ event.created_at|date:"DATE_FORMAT" }}</dd>
     <dt class="col-sm-4 fw-normal text-body-secondary">{{ logged_label }}</dt>
-    <dd class="col-sm-8 mb-1">{{ event.outcome|default:not_found }}</dd>
+    <dd class="col-sm-8 mb-1">{% if event.held %}{{ event.get_held_display }}{% else %}{{ event.outcome|default:not_found }}{% endif %}</dd>
   </dl>
-  <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk event.pk %}">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Don't add it" %}</button>
-  </form>
+  <div class="d-flex flex-wrap gap-2">
+    {% if event.held == "taken_back" or event.held == "rewatch" or event.held == "grade_only" %}
+    <form method="post" action="{% url 'unplaced_keep' row.connection.pk event.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-primary">{% if event.held == "taken_back" %}{% translate "Add it again" %}{% elif event.held == "rewatch" %}{% translate "Yes, a rewatch" %}{% else %}{% translate "Log it with this rating" %}{% endif %}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{% url 'unplaced_set_aside' row.connection.pk event.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Don't add it" %}</button>
+    </form>
+  </div>
 </div>
 {% endfor %}
 {% endwith %}
