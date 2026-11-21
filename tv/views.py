@@ -41,7 +41,13 @@ from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import asks_before_retracting, stated_at
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
 from moviebuff.viewing_dates import Precision
-from moviebuff.viewings import POSTED_AGAIN, SOURCE_MANUAL, NotOutYet, grade_holder
+from moviebuff.viewings import (
+    NOTHING_CHANGED,
+    POSTED_AGAIN,
+    SOURCE_MANUAL,
+    NotOutYet,
+    grade_holder,
+)
 from moviebuff.visibility import default_for
 from movies.utils import tmdb_poster_url
 
@@ -573,7 +579,7 @@ def tv_mark_watched(request, level, subject_id):
         )
         if form.is_valid():
             watched, unwatched = _picked_episodes(request, subject)
-            mark_watched(
+            written = mark_watched(
                 request.user,
                 subject,
                 announce=form.cleaned_data.get("announce", False),
@@ -586,6 +592,9 @@ def tv_mark_watched(request, level, subject_id):
                 spoiler=form.cleaned_data["spoiler"],
                 visibility=form.cleaned_data["visibility"],
             )
+            if written is None:
+                messages.info(request, NOTHING_CHANGED)
+                return _back_from(request, subject)
             # What the standing came to, not what the button was called: a
             # member who cleared most of the boxes was told "Marked as watched"
             # over a season the count had left part way through.
@@ -944,12 +953,15 @@ def _log_viewing(request, subject, entry):
         published_for = entry.visibility if entry is not None and entry.activity_id else None
         form = TvWatchForm(request.POST, instance=entry, reader=request.user, graded=graded)
         if form.is_valid():
-            log_viewing(
+            written = log_viewing(
                 request.user,
                 entry,
                 was=was,
                 announce=form.cleaned_data.get("announce", False),
             )
+            if written is None:
+                messages.info(request, NOTHING_CHANGED)
+                return redirect(_subject_url(subject))
             messages.success(request, _("Your log has been saved."))
             if published_for not in (None, entry.visibility):
                 messages.warning(request, POSTED_AGAIN)

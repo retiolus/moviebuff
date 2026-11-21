@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:12+0100\n"
+"POT-Creation-Date: 2026-11-21 15:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7722,7 +7722,7 @@ msgstr ""
 msgid "Deliveries to %(host)s were not stopped."
 msgstr ""
 
-#: moderation/views/settings.py
+#: moderation/views/settings.py moviebuff/viewings.py
 msgid "Nothing changed."
 msgstr ""
 

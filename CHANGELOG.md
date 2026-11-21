@@ -22,6 +22,7 @@
 - A Jellyfin play older than 30 days is published without being sent to your followers.
 - The hour to take something back in one press counts from its post, not from a later edit.
 - A viewing can no longer be dated in the future; one logged for today keeps its time.
+- Saving a log without changing anything says so and posts nothing.
 
 ### Fixed
 

@@ -82,12 +82,17 @@ def unmark_watched(user, subject, *, forget=False):
     recompute_progress(user, subject)
 
 
+def untickable(user, episodes):
+    """The ticks a picker clearing these episodes takes back: the plain ones."""
+    return TvWatch.objects.filter(user=user, episode__in=episodes, rating__isnull=True, review="")
+
+
 def untick_episodes(user, episodes):
     """Drop the plain ticks for these episodes, keeping any graded or reviewed."""
     episodes = list(episodes)
     if not episodes:
         return
-    _forget(TvWatch.objects.filter(user=user, episode__in=episodes, rating__isnull=True, review=""))
+    _forget(untickable(user, episodes))
 
 
 def _bare_ticks_under(user, subject):

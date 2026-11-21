@@ -63,6 +63,10 @@ POSTED_AGAIN = _(
 )
 
 
+# Said when a correction is saved exactly as it stood: nothing is written or posted.
+NOTHING_CHANGED = _("Nothing changed.")
+
+
 class NotOutYet(Exception):
     """A viewing or a grade claimed on a title the catalogue has not released."""
 

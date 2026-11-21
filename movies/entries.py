@@ -75,6 +75,8 @@ def log_viewing(
     one of the member's own. The film's one rating and one review belong to its
     first viewing still standing (:func:`moviebuff.viewings.grade_holder`), so a
     grade given on a rewatch is written there, and the rewatch keeps only its day.
+
+    Returns the viewing written, or ``None`` when a correction changes nothing.
     """
     if entry.pk is None and not has_come_out(entry.movie):
         raise NotOutYet
@@ -90,12 +92,19 @@ def log_viewing(
         entry.watched_date, entry.watched_precision = watched_date, watched_precision
         entry.visibility = visibility
         entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
+        held_grade = BARE if holds_the_grade else grade
+        if (
+            before is not None
+            and said(entry) == before
+            and (holder is None or (holder.rating, holder.review, holder.spoiler) == held_grade)
+        ):
+            return None
         entry.save()
         sent = is_news(watched_date, watched_precision, announce=announce, review=entry.review)
         if said(entry) != before:
             publish_viewing(entry, sent=sent, review_news=review_written(entry.review, before))
         held = said(holder) if holder is not None else None
-        if holder is not None and regrade(holder, BARE if holds_the_grade else grade):
+        if holder is not None and regrade(holder, held_grade):
             publish_viewing(
                 holder,
                 sent=is_news(holder.watched_date, holder.watched_precision),

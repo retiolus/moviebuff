@@ -502,6 +502,61 @@ class SeriesPublicationTests(TestCase):
 
         self.assertContains(response, "replies and reactions to the old post are gone")
 
+    # --- Nothing changed ----------------------------------------------------------
+
+    def picked_again(self, **changes):
+        held = TvWatch.objects.get(user=self.user, season=self.season)
+        self.client.force_login(self.user)
+        return self.client.post(
+            reverse("tv_mark_watched", args=["season", self.season.id]),
+            {
+                "watched_date": timezone.localdate(held.watched_date).isoformat(),
+                "date_order": "ymd",
+                "visibility": held.visibility,
+                "episode": [episode.id for episode in self.episodes],
+                **changes,
+            },
+            follow=True,
+        )
+
+    def test_a_picker_saved_as_it_stood_says_nothing_changed(self):
+        self.marked_by_hand()
+        notes = FediActivity.objects.count()
+
+        response = self.picked_again()
+
+        self.assertContains(response, "Nothing changed.")
+        self.assertEqual(FediActivity.objects.count(), notes)
+
+    def test_a_picker_that_clears_an_episode_is_saved(self):
+        self.marked_by_hand()
+
+        response = self.picked_again(episode=[self.episodes[0].id])
+
+        self.assertNotContains(response, "Nothing changed.")
+        self.assertFalse(TvWatch.objects.filter(episode=self.episodes[2]).exists())
+
+    def test_an_edit_saved_as_it_stood_says_nothing_changed(self):
+        self.marked_by_hand()
+        held = TvWatch.objects.get(user=self.user, season=self.season)
+        notes = FediActivity.objects.count()
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("tv_edit_watch", args=[held.id]),
+            {
+                "watched_date": timezone.localdate(held.watched_date).isoformat(),
+                "date_order": "ymd",
+                "visibility": held.visibility,
+                "rating": "",
+                "review": "",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "Nothing changed.")
+        self.assertEqual(FediActivity.objects.count(), notes)
+
     # --- Rewatching --------------------------------------------------------------
 
     def test_a_season_watched_again_says_it_was_rewatched(self):

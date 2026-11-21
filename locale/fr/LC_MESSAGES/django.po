@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:12+0100\n"
+"POT-Creation-Date: 2026-11-21 15:35+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8301,7 +8301,7 @@ msgstr "Les livraisons vers %(host)s reprennent."
 msgid "Deliveries to %(host)s were not stopped."
 msgstr "Les livraisons vers %(host)s n'étaient pas arrêtées."
 
-#: moderation/views/settings.py
+#: moderation/views/settings.py moviebuff/viewings.py
 msgid "Nothing changed."
 msgstr "Rien n'a changé."
 

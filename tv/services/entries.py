@@ -18,7 +18,7 @@ from .completion import carry_completion_up
 from .notes import review_written, said
 from .progress import recompute_progress, set_progress, take_back_giving_up
 from .publishing import watch_written, watches_rewritten
-from .removals import remove_viewing
+from .removals import remove_viewing, untickable
 from .runs import settle_watch_session
 from .sweeps import carry_the_sweep, restamp_the_sweep
 from .viewings import (
@@ -42,11 +42,14 @@ def mark_watched(user, subject, *, announce=False, **viewing):
     """Mark ``subject`` watched from its picker; see :func:`.viewings.set_watched`.
 
     ``viewing`` is what :func:`.viewings.set_watched` takes. A subject the member has
-    no viewing of yet must have come out.
+    no viewing of yet must have come out. Returns the viewing written, or ``None``
+    when the picker was saved exactly as it stood.
     """
     held = subject_watch(user, subject)
     if held is None and not has_aired(subject):
         raise NotOutYet
+    if held is not None and _picked_as_it_stands(user, held, viewing):
+        return None
     sent = is_news(
         viewing["watched_date"],
         viewing["watched_precision"],
@@ -54,6 +57,26 @@ def mark_watched(user, subject, *, announce=False, **viewing):
         review=viewing.get("review", ""),
     )
     return set_watched(user, subject, sent=sent, **viewing)
+
+
+def _picked_as_it_stands(user, held, viewing) -> bool:
+    """Whether a picker sent for ``held`` would tick, untick and say nothing new."""
+    review = viewing.get("review") or ""
+    asked = (
+        viewing.get("rating"),
+        review,
+        viewing["watched_date"] if viewing["watched_precision"] != Precision.UNKNOWN else None,
+        bool(viewing.get("spoiler") and review),
+        viewing.get("visibility") or held.visibility,
+        viewing["watched_precision"],
+    )
+    if asked != said(held):
+        return False
+    picked = set(viewing.get("episodes_watched", ()))
+    ticked = TvWatch.objects.filter(user=user, episode__in=picked).values("episode").distinct()
+    if ticked.count() != len(picked):
+        return False
+    return not untickable(user, viewing.get("episodes_unwatched", ())).exists()
 
 
 def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
@@ -91,6 +114,8 @@ def log_viewing(user, entry, *, was, announce=False):
     held before, ``None`` for a new one. The subject's one rating and one review
     belong to its first viewing still standing, so a grade given on a rewatch is
     written there and the rewatch keeps only its day.
+
+    Returns the viewing written, or ``None`` when a correction changes nothing.
     """
     subject = entry.subject
     if entry.pk is None and not has_aired(subject):
@@ -105,6 +130,13 @@ def log_viewing(user, entry, *, was, announce=False):
     grade = (entry.rating, entry.review, entry.spoiler)
     if not holds_the_grade:
         entry.rating, entry.review, entry.spoiler = BARE
+    held_grade = BARE if holds_the_grade else grade
+    if (
+        before is not None
+        and said(entry) == before
+        and (holder is None or (holder.rating, holder.review, holder.spoiler) == held_grade)
+    ):
+        return None
     sent = is_news(
         entry.watched_date, entry.watched_precision, announce=announce, review=entry.review
     )
@@ -124,7 +156,7 @@ def log_viewing(user, entry, *, was, announce=False):
         watches_rewritten(carry_the_sweep(user, entry, was))
         if holder is not None:
             held = said(holder)
-            if regrade(holder, BARE if holds_the_grade else grade):
+            if regrade(holder, held_grade):
                 watch_written(
                     holder,
                     was=held,

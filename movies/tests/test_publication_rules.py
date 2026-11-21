@@ -293,3 +293,71 @@ class AnotherAudienceTests(TestCase):
         response = self.edit("public")
 
         self.assertNotContains(response, "replies and reactions to the old post are gone")
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class NothingChangedTests(TestCase):
+    """A correction saved exactly as it stood writes and posts nothing, and says so."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.movie.refresh_from_db()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.first = log_viewing(
+            self.user,
+            Watched(user=self.user, movie=self.movie),
+            watched_date=LONG_AGO,
+            watched_precision=Precision.DAY,
+            rating=4.0,
+            review="Holds up.",
+            spoiler=False,
+            visibility="public",
+        )
+
+    def edit(self, entry, **changes):
+        sent = {
+            "watched_date": timezone.localdate(entry.watched_date).isoformat(),
+            "rating": "4.0",
+            "review": "Holds up.",
+            "visibility": "public",
+            **changes,
+        }
+        return self.client.post(reverse("edit_watched", args=[entry.id]), sent, follow=True)
+
+    def test_a_correction_saved_as_it_stood_says_nothing_changed(self):
+        notes = FediActivity.objects.count()
+
+        response = self.edit(self.first)
+
+        self.assertContains(response, "Nothing changed.")
+        self.assertNotContains(response, "Your log has been saved.")
+        self.assertEqual(FediActivity.objects.count(), notes)
+
+    def test_a_rewatch_saved_with_the_grade_it_shows_says_nothing_changed(self):
+        rewatch = log_viewing(
+            self.user,
+            Watched(user=self.user, movie=self.movie),
+            watched_date=timezone.now(),
+            watched_precision=Precision.DAY,
+            rating=4.0,
+            review="Holds up.",
+            spoiler=False,
+            visibility="public",
+        )
+        notes = FediActivity.objects.count()
+
+        response = self.edit(rewatch)
+
+        self.assertContains(response, "Nothing changed.")
+        self.assertEqual(FediActivity.objects.count(), notes)
+
+    def test_a_correction_that_changes_something_is_saved(self):
+        response = self.edit(self.first, rating="3.5")
+
+        self.assertContains(response, "Your log has been saved.")
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.rating, 3.5)
