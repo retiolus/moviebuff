@@ -65,6 +65,7 @@ class TimelineHTMLTests(TestCase):
         response = self.client.get("/users/alice", HTTP_ACCEPT="application/activity+json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
 
     def test_outbox_html(self):
         response = self.client.get("/users/alice/outbox")

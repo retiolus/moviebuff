@@ -15,6 +15,7 @@ from django.views.decorators.vary import vary_on_headers
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
+from fedi.serving import shared
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import peer_link, remote_profile_url
@@ -122,8 +123,10 @@ def _wants_ap(request):
 
 
 def _ap_document(subject, level):
-    """Return the subject as an ActivityPub object, telling caches it varies on Accept."""
-    response = JsonResponse(tv_ap_object(subject, level), content_type="application/activity+json")
+    """Return the subject as an ActivityPub object, the same for every peer that asks."""
+    response = shared(
+        JsonResponse(tv_ap_object(subject, level), content_type="application/activity+json")
+    )
     response["Vary"] = "Accept"
     return response
 

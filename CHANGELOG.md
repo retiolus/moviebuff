@@ -43,6 +43,7 @@
 - A review can be 2,000 characters long, for a movie as for a series.
 - Reviews from other servers are kept up to 10,000 characters.
 - A long review or post folds behind Read more in feeds and review lists, never on its own page.
+- A widely shared post no longer slows the server: what is public is cached for a minute.
 
 ### Fixed
 
@@ -69,6 +70,9 @@
 - `venv/bin/python manage.py migrate --noinput`
 - `venv/bin/python manage.py collectstatic --noinput`
 - `venv/bin/python manage.py restore_cut_reviews`
+- `sudo install -d /var/cache/nginx`
+- `sudoedit /etc/nginx/sites-available/moviebuff.conf`, adding the cache of `deploy/nginx/moviebuff.conf`
+- `sudo nginx -t && sudo systemctl reload nginx`
 
 ## 0.2.2 — 2026-11-19
 

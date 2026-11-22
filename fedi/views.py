@@ -148,6 +148,7 @@ from .serving import (
     reader_for,
     refused,
     shaped_by_signer,
+    shared,
     signed_reads_budgeted,
     signer_for,
 )
@@ -1014,7 +1015,7 @@ def _nodeinfo_document(version):
 
 def _nodeinfo_response(version):
     """Serve a NodeInfo document under the content type its schema calls for."""
-    response = JsonResponse(_nodeinfo_document(version))
+    response = shared(JsonResponse(_nodeinfo_document(version)))
     response["Content-Type"] = f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
     return response
 
@@ -1036,7 +1037,7 @@ def nodeinfo_wellknown(request):
             },
         ]
     }
-    return JsonResponse(data)
+    return shared(JsonResponse(data))
 
 
 @nodeinfo_public
@@ -1155,7 +1156,7 @@ def webfinger(request):
         content_type="application/jrd+json",
         status=200,
     )
-    return JsonResponse(data, content_type="application/jrd+json")
+    return shared(JsonResponse(data, content_type="application/jrd+json"))
 
 
 def instance_actor(request: HttpRequest) -> JsonResponse:
@@ -1190,7 +1191,7 @@ def _instance_jrd(subject: str) -> JsonResponse:
         "aliases": [actor_url],
         "links": [{"rel": "self", "type": "application/activity+json", "href": actor_url}],
     }
-    return JsonResponse(data, content_type="application/jrd+json")
+    return shared(JsonResponse(data, content_type="application/jrd+json"))
 
 
 def actor(request, username):
@@ -1212,7 +1213,7 @@ def actor(request, username):
 
     data = actor_document(user, profile=profile, actor=user.fediactor)
 
-    response = JsonResponse(data, content_type="application/activity+json")
+    response = shared(JsonResponse(data, content_type="application/activity+json"))
     response["Vary"] = "Accept"
     log_evt(
         "actor.get",

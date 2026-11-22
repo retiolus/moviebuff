@@ -121,6 +121,12 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   `/static/` for good: their names change with their content.
 - Let `/robots.txt` through to the application, which keeps AI crawlers off the site and
   every crawler off the pages that would read TMDB for titles the server does not hold.
+- Cache ActivityPub objects, follow lists, WebFinger and NodeInfo for the time their
+  `Cache-Control` allows, with `proxy_cache_lock`: a boost brings hundreds of servers for the same
+  post within seconds, more than the workers answer before those servers give up. Keep JSON only,
+  never an outbox nor a request carrying a cookie; leave out `proxy_cache_valid`, which would keep
+  what the application does not mark public, and `proxy_cache_use_stale updating`, which keeps
+  serving a deleted post.
 
 ## Upgrade
 

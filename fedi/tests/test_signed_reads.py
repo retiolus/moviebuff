@@ -37,6 +37,8 @@ from movies.tests.factories import logged
 BOB = APeer("https://peer.example/users/bob")
 CAROL = APeer("https://other.example/users/carol")
 
+SHARED = "public, max-age=60, stale-while-revalidate=60"
+
 
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
@@ -149,6 +151,22 @@ class ReadingByASignedGetTests(TestCase):
         self.assertEqual(note["Cache-Control"], "private, no-store")
         self.assertIn("Signature", note["Vary"])
 
+    def test_an_open_post_may_be_kept_a_minute_by_any_cache_whoever_reads_it(self):
+        entry = self.viewing("public", tmdb_id=2)
+
+        for path in (self.note_path(entry), urlparse(entry.activity.ap_id).path):
+            for peer in (None, BOB, CAROL):
+                with self.subTest(path=path, peer=peer and peer.actor_id):
+                    answer = self.get(path, peer)
+                    self.assertEqual(answer.status_code, 200)
+                    self.assertEqual(answer["Cache-Control"], SHARED)
+
+    def test_the_page_at_an_open_post_s_address_is_never_shared(self):
+        page = self.client.get(self.note_path(self.viewing("public", tmdb_id=2)))
+
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn("public", page.get("Cache-Control", ""))
+
     def test_a_signature_never_opens_the_page_a_person_reads(self):
         signed = {**BOB.signs(self.note_path(self.kept)), "HTTP_ACCEPT": "text/html"}
 
@@ -197,8 +215,12 @@ class ReadingByASignedGetTests(TestCase):
         activity.save()
         path = urlparse(activity.ap_id).path
 
-        self.assertEqual(self.get(path, BOB).status_code, 410)
-        self.assertEqual(self.get(path, CAROL).status_code, 404)
+        gone, refused = self.get(path, BOB), self.get(path, CAROL)
+
+        self.assertEqual(gone.status_code, 410)
+        self.assertEqual(refused.status_code, 404)
+        for answer in (gone, refused):
+            self.assertNotIn("public", answer.get("Cache-Control", ""))
 
     @override_settings(FEDI_SIGNED_GET_RATELIMIT=1)
     def test_signed_reads_are_held_to_a_budget(self):

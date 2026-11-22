@@ -6,7 +6,7 @@ from functools import wraps
 from django.conf import settings
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.urls import get_resolver
-from django.utils.cache import patch_vary_headers
+from django.utils.cache import patch_cache_control, patch_vary_headers
 
 from fedi.audience import OPEN_VISIBILITIES
 from fedi.keys import claimed_signer, signer_of
@@ -18,6 +18,10 @@ from moviebuff.visibility import may_fetch_ours
 
 # Beyond this a page offset overflows the database's 64-bit row counter and the query fails.
 LAST_PAGE = 2**31
+
+# Seconds a shared cache may keep an answer that is the same for every reader: long enough
+# to serve the servers a boost sends all at once from one copy.
+SHARED_FOR = 60
 
 
 def page_number(asked: str) -> int:
@@ -31,6 +35,17 @@ def page_number(asked: str) -> int:
     return page
 
 
+def shared(response):
+    """Let a shared cache keep an answer that is the same for every reader, for a minute.
+
+    A minute more while it asks again, and never beyond: what is deleted stops being served.
+    """
+    patch_cache_control(
+        response, public=True, max_age=SHARED_FOR, stale_while_revalidate=SHARED_FOR
+    )
+    return response
+
+
 def as2(data, *, signer) -> JsonResponse:
     """Answer in ActivityStreams, saying that who signed the request shapes the answer.
 
@@ -40,7 +55,8 @@ def as2(data, *, signer) -> JsonResponse:
     patch_vary_headers(response, ["Accept", "Signature"])
     if signer:
         response["Cache-Control"] = "private, no-store"
-    return response
+        return response
+    return shared(response)
 
 
 def shaped_by_signer(response, *, refused: bool):
@@ -48,7 +64,8 @@ def shaped_by_signer(response, *, refused: bool):
     patch_vary_headers(response, ["Accept", "Signature"])
     if refused:
         response["Cache-Control"] = "private, no-store"
-    return response
+        return response
+    return shared(response)
 
 
 def refused(request: HttpRequest, actor: FediActor) -> bool:

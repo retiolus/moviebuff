@@ -111,6 +111,7 @@ class MovieAddressNegotiationTests(TestCase):
 
         self.assertEqual(response["Content-Type"], "application/activity+json")
         self.assertIn("Accept", response["Vary"].split(", "))
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         self.assertEqual(response.json()["type"], "Movie")
 
     def test_a_browser_still_gets_the_page(self):

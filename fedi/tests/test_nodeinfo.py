@@ -35,6 +35,7 @@ class NodeInfoTests(TestCase):
         request = rf.get("/.well-known/nodeinfo")
         response = nodeinfo_wellknown(request)
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         data = json.loads(response.content)
         self.assertEqual(
             data["links"][0]["href"],
@@ -52,6 +53,7 @@ class NodeInfoTests(TestCase):
         request = rf.get("/nodeinfo/2.1")
         response = nodeinfo_2_1(request)
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         data = json.loads(response.content)
         self.assertEqual(data["software"]["name"], "moviebuff")
         self.assertEqual(data["software"]["version"], "1.0.0+2.4802b251")

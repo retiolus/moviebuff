@@ -21,6 +21,7 @@ class WebfingerTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/jrd+json")
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         data = response.json()
         self.assertEqual(data["subject"], "acct:alice@example.com")
         self.assertEqual(

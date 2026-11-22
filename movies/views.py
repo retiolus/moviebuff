@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
 from fedi.selectors import NO_STRIP, note_address, strips_for
 from fedi.services.movies import movie_ap_object
+from fedi.serving import shared
 from fedi.utils import absolute_url, wants_activitypub
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import peer_link, remote_profile_url
@@ -75,7 +76,9 @@ def movie_details(request, movie_id):
     # ActivityPub §3.2: the same address answers a peer with the movie itself, from what is known:
     # dereferencing must not set off a call to TMDB.
     if settings.ACTIVITYPUB_ENABLED and wants_activitypub(request):
-        response = JsonResponse(movie_ap_object(movie), content_type="application/activity+json")
+        response = shared(
+            JsonResponse(movie_ap_object(movie), content_type="application/activity+json")
+        )
         response["Vary"] = "Accept"
         return response
 

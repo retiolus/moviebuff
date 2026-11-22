@@ -799,6 +799,7 @@ class TvApServingTests(TestCase):
         with patch("tv.views.ensure_show") as ensure:
             response = self.client.get(self.show.get_absolute_url(), HTTP_ACCEPT=self.AP)
         self.assertEqual(response["Content-Type"], "application/activity+json")
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         data = response.json()
         self.assertEqual(data["type"], "TVShow")
         self.assertEqual(data["tmdb_id"], 1396)

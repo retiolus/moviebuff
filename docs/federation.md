@@ -307,8 +307,13 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   fetched actor document. An unknown key reads as unsigned.
 - A signer blocked by or blocking the author, or a suspended one, gets refused, and sees empty
   collections.
-- Signed reads answer with `Vary: Accept, Signature` and `Cache-Control: private, no-store`, and are
+- An answer read for one signer says `Cache-Control: private, no-store`; signed reads are
   rate-limited per IP (`429` with `Retry-After`).
+- Anything read for nobody in particular (what is open, an actor, a title, a collection read
+  unsigned, WebFinger, NodeInfo) says `Cache-Control: public, max-age=60, stale-while-revalidate=60`,
+  so a reverse proxy can answer the servers a boost brings from one copy. The shipped nginx site
+  never keeps an outbox. A post deleted or narrowed can be served from it for two minutes, and an
+  open post to a refused signer, as an unsigned read always could.
 
 **What MovieBuff refuses to fetch**
 
