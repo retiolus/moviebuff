@@ -33,7 +33,7 @@ Every path answers HTML or JSON depending on `Accept`. JSON is served as
 | `/users/<name>/shelf/<state>` | Current standing as an unpaginated `OrderedCollection` of title URLs. `<state>` is `wishlist`, `progress`, `complete` or `dropped`. |
 | `/actor`, `/actor/outbox` | The instance actor: an `Application` named after the domain (`acct:<domain>@<domain>`). Its outbox is always empty. JSON only. |
 | `/notes/<uuid>` | A note, standalone with its own `@context`. Its `/likes`, `/shares` and `/replies` collections sit beside it; `/replies?page=1` is the page its `replies` names as `first`. |
-| `/activities/<uuid>` | The activity that carried a note |
+| `/activities/<uuid>` | The `Create` that carried a note, serving the note as it stands; `410` once withdrawn. Also every activity kept on its own: a `Delete` written as one, an `Announce`, a `Remove`, an `Accept` or `Reject`, an actor's `Update`. |
 | `/movies/details/<id>/` | A film's catalogue document |
 | `/tv/show/<id>/`, `/tv/show/<id>/season/<n>/`, `/tv/episode/<id>/` | A series, season or episode document |
 | `/lists/<id>/`, `/lists/<id>/items` | A list's `Shelf`, and its titles: 100 `ShelfItem`s per page (`?page=N`) |
@@ -262,7 +262,7 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 | `Like` | yes | yes | Kept for notes of this server and served in `/likes`. |
 | `Announce` | yes | yes | Kept for notes of this server (served in `/shares`, public boosts only), or shown as a boost when it comes from a followed account. |
 | `Remove` | yes | yes | A title leaving a shelf: `object` is the title URL, `target` is `/users/<name>/shelf/<state>`. Sent once, only for an entry whose post still stands, and for a viewing only when no other viewing of the title is left. Accepted for TV entries only. |
-| `Block` | yes | yes | Sent with id `<actor>/blocks/<uuid>`. Follows end both ways. Never answered. Undoing it does not restore follows. |
+| `Block` | yes | yes | Sent with id `<actor>#blocks/<uuid>`. Follows end both ways. Never answered. Undoing it does not restore follows. |
 | `Flag` | yes | yes | See Moderation. |
 | anything else | — | `202`, ignored | |
 
@@ -276,6 +276,14 @@ boosts only. A public or unlisted note's `replies` names its one page as `first`
 copy kept elsewhere still leads to the open answers as they stand. A note for fewer gives the
 collection's `id` alone: it is read signed by an account allowed to read the note. The collection
 itself lists its answers inline too.
+
+**Activity ids** answer when dereferenced, spelled as Mastodon spells them. A note's `Create` keeps
+`/activities/<uuid>` for the note's life; its edits are `<note>#updates/<uuid>` and its withdrawal
+`<note>#delete`. A reader who never received the note gets it as a `Create` under the original id.
+`Follow`, `Block` and `Like` are `<actor>#follows/<uuid>`, `<actor>#blocks/<uuid>` and
+`<actor>#likes/<uuid>`; the `Undo` of one is `<actor>#undo/<uuid>`, the same on every send of it.
+An account's erasure is `<actor>#delete/<uuid>`. A fragment resolves to its actor or note. Follows
+and blocks made earlier keep the ids they were sent with.
 
 **Outbox reading:** after an `Accept`, MovieBuff reads the followed account's outbox once, then at
 most every 6 hours. It reads only servers whose NodeInfo says `moviebuff` or lists `neodb`, at most

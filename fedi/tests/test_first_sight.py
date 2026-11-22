@@ -135,6 +135,8 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         walked = next(i for i in resp.json()["orderedItems"] if i["id"] == act.ap_id)
 
         for offered in (caught_up, walked):
+            # Under the id the post was created with, which a peer that saw it already knows.
+            self.assertEqual(offered["id"], act.ap_id)
             self.assertEqual(offered["type"], "Create")
             self.assertNotIn("updated", offered)
             self.assertNotIn("updated", offered["object"])

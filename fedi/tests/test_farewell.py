@@ -274,7 +274,8 @@ class SayingGoodbyeTests(TestCase):
         self.assertEqual(payload["actor"], self.actor.actor_id)
         self.assertEqual(payload["object"], self.actor.actor_id)
         self.assertEqual(payload["to"], [PUBLIC])
-        self.assertTrue(payload["id"].startswith("https://example.com/"))
+        # A fragment of the actor, as Mastodon spells it, with a uuid: a name erased can come back.
+        self.assertTrue(payload["id"].startswith(f"{self.actor.actor_id}#delete/"))
 
 
 @override_settings(

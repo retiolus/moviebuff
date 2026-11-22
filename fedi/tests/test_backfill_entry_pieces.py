@@ -186,8 +186,10 @@ class BackfillEntryPiecesTests(TestCase):
         activity.refresh_from_db()
         self.assertEqual(activity.type, "Update")
         self.assertEqual(activity.payload["type"], "Update")
-        self.assertNotEqual(activity.ap_id, was)
-        self.assertEqual(activity.payload["id"], activity.ap_id)
+        # A new id for the Update, a fragment of the note; the row keeps answering as the Create.
+        note_id = activity.payload["object"]["id"]
+        self.assertTrue(activity.payload["id"].startswith(f"{note_id}#updates/"))
+        self.assertEqual(activity.ap_id, was)
 
     def test_the_update_carries_a_fresh_updated_or_it_is_dropped_unread(self):
         # A catalogue keeps the older entry unless ``updated`` is newer; the entry's day stays in

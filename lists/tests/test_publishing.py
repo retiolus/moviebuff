@@ -172,8 +172,10 @@ class PublishingTests(ListsOnTheWire):
 
         second = self.posts().get()
         self.assertEqual(second.pk, first.pk)
-        self.assertNotEqual(second.ap_id, first.ap_id)
-        self.assertEqual(second.payload["id"], second.ap_id)
+        # The row keeps answering as the Create; the Update is a fragment of the note.
+        self.assertEqual(second.ap_id, first.ap_id)
+        note_id = second.payload["object"]["id"]
+        self.assertTrue(second.payload["id"].startswith(f"{note_id}#updates/"))
         self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_the_note_keeps_its_address_across_updates(self):

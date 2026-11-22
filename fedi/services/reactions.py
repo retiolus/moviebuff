@@ -5,8 +5,6 @@ Only on a post held and readable here (a form field must not choose the address 
 
 from __future__ import annotations
 
-import uuid
-
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -24,7 +22,7 @@ from ..audience import (
 )
 from ..models import FediActivity, FediActor, FediReaction, FediRemoteActivity, FediReply
 from ..selectors import may_read_post
-from ..utils import ap_actor, normalize_ap_id, save_activity
+from ..utils import ap_actor, fragment_id, normalize_ap_id, save_activity, undo_id
 from ..utils_remote import is_local_iri
 from .blocks import kept_apart
 from .replies import local_note_activity
@@ -151,14 +149,6 @@ def author_of(post: dict) -> str:
     return ""
 
 
-def _like_id(actor) -> str:
-    """A Like's id, spelled the way the rest of the fediverse spells one.
-
-    A fragment of the actor document (as Mastodon mints): stable so an Undo can name it.
-    """
-    return f"{actor.actor_id}#likes/{uuid.uuid4()}"
-
-
 def _like_payload(actor, reaction_ap_id: str, note_id: str, author: str) -> dict:
     """A Like is addressed to the one account it concerns and to nobody else."""
     payload = {
@@ -194,7 +184,7 @@ def _undo_payload(actor, kind: str, reaction_ap_id: str, note_id: str, author: s
     """Take a reaction back, naming the activity that made it (ActivityPub §7.12)."""
     payload = {
         "@context": [AS2],
-        "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
+        "id": undo_id(actor, reaction_ap_id),
         "type": "Undo",
         "actor": ap_actor(actor),
         "object": {
@@ -238,7 +228,7 @@ def put_reaction(actor, kind: str, note_id: str) -> FediReaction | None:
             reaction_ap_id = activity.ap_id
         else:
             activity = None
-            reaction_ap_id = _like_id(actor)
+            reaction_ap_id = fragment_id(actor, "likes")
         try:
             reaction = FediReaction.objects.create(
                 actor=actor,
@@ -291,7 +281,10 @@ def take_reaction(actor, kind: str, note_id: str) -> bool:
         # The boost was published, so its withdrawal is too, to the same people.
         boosted.deleted_at = timezone.now()
         boosted.save(update_fields=["deleted_at", "updated_at"])
-        _fanout(save_activity(actor, "Undo", payload))
+        # Kept in a row of its own, so under the row's address: two taps must not share one id.
+        undo = save_activity(actor, "Undo", {k: v for k, v in payload.items() if k != "id"})
+        _fanout(undo)
+        payload = undo.payload
     _tell(actor, author, payload)
     return True
 

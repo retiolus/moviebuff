@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.models import (
+    FediActivity,
     FediActor,
     FediLike,
     FediReaction,
@@ -17,6 +18,7 @@ from fedi.models import (
 )
 from fedi.selectors import reactions_for
 from fedi.services.reactions import put_reaction, take_reaction
+from fedi.utils import undo_id
 
 REMOTE_HOST = "peer.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
@@ -83,6 +85,21 @@ class ReactionTests(TestCase):
         self.assertEqual(payload["type"], "Undo")
         self.assertEqual(payload["object"]["id"], made_by)
         self.assertEqual(payload["object"]["type"], "Like")
+        # Kept in no row: a fragment of the actor, the same whenever it is sent.
+        self.assertEqual(payload["id"], undo_id(self.actor, made_by))
+
+    def test_taking_a_boost_back_twice_over_writes_two_withdrawals_that_answer(self):
+        for _ in range(2):
+            with patch("fedi.tasks.send_to_actor.delay"), patch("fedi.utils.enqueue_fanout"):
+                put_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id)
+                self.assertTrue(take_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id))
+
+        undos = FediActivity.objects.filter(type="Undo")
+        self.assertEqual(undos.count(), 2)
+        for undo in undos:
+            self.assertEqual(undo.payload["id"], undo.ap_id)
+            response = self.client.get(undo.ap_id, HTTP_ACCEPT="application/activity+json")
+            self.assertEqual(response.status_code, 200)
 
     def test_there_is_nothing_to_take_back_from_a_post_never_liked(self):
         self.assertFalse(take_reaction(self.actor, FediReaction.LIKE, self.note_id))

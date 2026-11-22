@@ -455,7 +455,9 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
         # The same post, corrected — not a second one about the same evening.
         self.assertEqual(note["id"], note_id)
         self.assertEqual(run.activity.type, "Update")
-        self.assertNotEqual(run.activity.ap_id, was)
+        # Under an id of its own, a fragment of the note; the row answers as the Create still.
+        self.assertTrue(run.activity.payload["id"].startswith(f"{note_id}#updates/"))
+        self.assertEqual(run.activity.ap_id, was)
         self.assertIn("updated", note)
 
     def test_what_the_evening_said_is_not_counted_afresh(self):

@@ -3,11 +3,8 @@
 Peers holding a copy need ``--deliver``: an ``Update`` with a fresh ``updated``, else it is dropped.
 """
 
-from uuid import uuid4
-
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.urls import reverse
 from django.utils import timezone
 
 from fedi.cards import note_action
@@ -15,7 +12,7 @@ from fedi.models import FediActivity
 from fedi.services.movies import ACTION_TO_WIRE
 from fedi.services.pieces import WIRE_STATES, attach_pieces
 from fedi.services.tv import WATCH_STATE_FIELD
-from fedi.utils import absolute_url, enqueue_fanout
+from fedi.utils import enqueue_fanout, update_id
 
 BATCH = 500
 
@@ -106,9 +103,9 @@ def _repair(row, note, *, deliver: bool) -> int:
         # drops it.
         note["updated"] = now
         row.payload["updated"] = now
-        row.ap_id = row.payload["id"] = absolute_url(reverse("activity", args=[uuid4()]))
+        row.payload["id"] = update_id(note["id"])
         row.type = row.payload["type"] = "Update"
-        fields += ["ap_id", "type"]
+        fields.append("type")
     with transaction.atomic():
         row.save(update_fields=fields)
         if announce:

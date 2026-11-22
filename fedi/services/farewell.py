@@ -4,20 +4,18 @@ Written before the rows it is made of are destroyed: :class:`fedi.models.FediFar
 """
 
 import json
-import uuid
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.urls import reverse
 from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
 from ..audience import AS_PUBLIC
 from ..models import FediAddressedInbox, FediFarewell, FediFollower, server_of
-from ..utils import AP_CONTEXT, absolute_url, ap_actor, build_signed_headers
+from ..utils import AP_CONTEXT, ap_actor, build_signed_headers, fragment_id
 from .domains import is_suspended
 
 # A live retry chain returns at most ``MAX_BACKOFF_S`` apart; the threshold sits above it, or a
@@ -98,7 +96,8 @@ def say_goodbye(user) -> int:
     # these exact bytes, so nothing may re-serialize them.
     payload = {
         "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid.uuid4()])),
+        # Mastodon's spelling, made unique: a name erased can be taken again.
+        "id": fragment_id(actor, "delete"),
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": ap_actor(actor),

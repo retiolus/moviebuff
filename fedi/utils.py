@@ -1469,6 +1469,24 @@ def _activity_id() -> str:
     return absolute_url(reverse("activity", args=[uuid.uuid4()]))
 
 
+def fragment_id(actor, kind: str) -> str:
+    """Mint the id of an activity kept in no row: a fragment of its actor's document, as Mastodon's.
+
+    It resolves, to the actor, and is never reused.
+    """
+    return f"{actor.actor_id}#{kind}/{uuid.uuid4()}"
+
+
+def update_id(note_id: str) -> str:
+    """Mint the id of an ``Update`` of ``note_id``, as Mastodon does; its row keeps the Create's."""
+    return f"{note_id}#updates/{uuid.uuid4()}"
+
+
+def undo_id(actor, undone_id: str) -> str:
+    """Return the id of ``actor``'s ``Undo`` of ``undone_id``: the same for every send of it."""
+    return f"{actor.actor_id}#undo/{uuid.uuid5(uuid.NAMESPACE_URL, undone_id)}"
+
+
 def ap_actor(actor) -> str:
     """Return the actor's IRI, for use as an activity's ``actor`` value.
 

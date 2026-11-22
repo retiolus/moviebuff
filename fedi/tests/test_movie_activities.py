@@ -172,7 +172,9 @@ class MovieActivityTests(TestCase):
         self.assertEqual(FediActivity.objects.count(), 1)
         act = FediActivity.objects.get()
         self.assertEqual(act.type, "Update")
-        self.assertNotEqual(act.ap_id, first_id)
+        # The row keeps the Create's id; the edit goes out under one of its own.
+        self.assertEqual(act.ap_id, first_id)
+        self.assertNotEqual(act.payload["id"], first_id)
         self.assertIn("5.0", act.payload["object"]["content"])
         self.assertEqual(act.payload["object"]["rating"], 5.0)
 

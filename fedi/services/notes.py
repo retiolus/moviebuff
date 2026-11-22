@@ -5,12 +5,9 @@ Mastodon drops a body without a context, so it is part of the note (``AP_CONTEXT
 
 from __future__ import annotations
 
-from uuid import uuid4
-
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models, transaction
-from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import Visibility, addressed_as, narrower, standing_for
@@ -57,10 +54,11 @@ def hashtag_tags(names) -> list[dict]:
     return [{"type": "Hashtag", "name": f"#{name}", "href": hashtag_href(name)} for name in names]
 
 
-def as_first_sight(payload: dict) -> dict:
+def as_first_sight(payload: dict, created_as: str = "") -> dict:
     """Return an activity as it should read to a peer that has never seen it.
 
-    Takahe and Mastodon drop an ``Update`` of an unseen post: it says ``Create``.
+    Takahe and Mastodon drop an ``Update`` of an unseen post: it says ``Create``, under
+    ``created_as``, the id its row keeps, when given.
     """
     if not isinstance(payload, dict) or payload.get("type") != "Update":
         return payload
@@ -70,6 +68,8 @@ def as_first_sight(payload: dict) -> dict:
     # Mastodon marks a status "Edited" whenever ``updated`` differs from ``published``.
     first_sight = {key: value for key, value in payload.items() if key != "updated"}
     first_sight["type"] = "Create"
+    if created_as:
+        first_sight["id"] = created_as
     first_sight["object"] = {key: value for key, value in obj.items() if key != "updated"}
     return first_sight
 
@@ -129,17 +129,17 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
     publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
     act.visibility = standing_for(act.visibility)
     act.type = "Delete"
-    act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
+    # The row keeps the Create's id, which then answers that it is gone.
     act.payload = {
         "@context": AP_CONTEXT,
-        "id": act.ap_id,
+        "id": f"{note_id}#delete",
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",
         "object": note_id,
         **addressed_as(act.visibility, actor.followers_url if actor else ""),
     }
     act.deleted_at = timezone.now()
-    act.save(update_fields=["type", "ap_id", "payload", "deleted_at", "visibility", "updated_at"])
+    act.save(update_fields=["type", "payload", "deleted_at", "visibility", "updated_at"])
     # Whatever the note collected goes with it, or a line would offer a 404.
     from notifications import services as notify
 

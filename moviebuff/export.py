@@ -374,7 +374,10 @@ def outbox(user, actor) -> dict:
         activities = FediActivity.objects.filter(
             actor=actor, type__in=("Create", "Update"), deleted_at__isnull=True
         ).order_by("-created_at", "-pk")
-    items = [as_first_sight(payload) for payload in activities.values_list("payload", flat=True)]
+    items = [
+        as_first_sight(payload, ap_id)
+        for ap_id, payload in activities.values_list("ap_id", "payload")
+    ]
     return {
         "@context": ["https://www.w3.org/ns/activitystreams"],
         "id": url,

@@ -5,8 +5,6 @@ An ActivityPub §7.5 ``Block`` is a statement, not a request, and holds both way
 
 from __future__ import annotations
 
-import uuid
-
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
@@ -23,7 +21,7 @@ from fedi.models import (
     out_of_sight,
 )
 from fedi.services.domains import is_suspended
-from fedi.utils import AP_CONTEXT, actor_spellings, ap_actor, same_actor
+from fedi.utils import AP_CONTEXT, actor_spellings, ap_actor, fragment_id, same_actor, undo_id
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import is_local_iri
 from moviebuff.logs import log_evt
@@ -108,7 +106,7 @@ def block(actor: FediActor, target_actor_id: str) -> FediBlocking | None:
     blocking, made = FediBlocking.objects.get_or_create(
         actor=actor,
         remote_actor_id=target_actor_id,
-        defaults={"block_ap_id": "" if local else f"{actor.actor_id}/blocks/{uuid.uuid4()}"},
+        defaults={"block_ap_id": "" if local else fragment_id(actor, "blocks")},
     )
     if not made:
         return blocking
@@ -142,7 +140,7 @@ def unblock(actor: FediActor, target_actor_id: str) -> bool:
             target_actor_id,
             {
                 "@context": AP_CONTEXT,
-                "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
+                "id": undo_id(actor, blocking.block_ap_id),
                 "type": "Undo",
                 "actor": ap_actor(actor),
                 "object": _block_payload(actor, blocking, context=False),

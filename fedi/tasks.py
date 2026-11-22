@@ -1,7 +1,6 @@
 import json
 import random
 import time
-import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Literal
@@ -84,6 +83,7 @@ from .utils import (
     same_actor,
     same_host_path,
     save_activity,
+    undo_id,
     verify_http_signature,
 )
 from .utils_actor import canonicalize_local_actor
@@ -232,7 +232,6 @@ def answer_follow(
     activity = {"id": follower.follow_ap_id} if follower.follow_ap_id else {}
     answer = {
         "@context": AP_CONTEXT,
-        "id": f"{actor.actor_id}/{kind.lower()}s/{uuid.uuid4()}",
         "type": kind,
         "actor": ap_actor(actor),
         "object": _answered_follow(activity, follower.remote_actor_id, actor.actor_id),
@@ -917,7 +916,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
         # follower who may lack the copy.
         unseen = not holds(act, fol.remote_actor_id)
         # A post sent a peer for the first time may be an old one: its collections as they stand.
-        payload = served([as_first_sight(act.payload)])[0] if unseen else act.payload
+        payload = served([as_first_sight(act.payload, act.ap_id)])[0] if unseen else act.payload
         resp = post_activity(act.actor, target, payload)
         elapsed_ms = int((time.monotonic() - start) * 1000)
         ok = bool(resp and 200 <= resp.status_code < 300)
@@ -1124,7 +1123,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
 
     payload = {
         "@context": AP_CONTEXT,
-        "id": f"{actor.actor_id}/activities/{uuid.uuid4()}",
+        "id": undo_id(actor, follow_ap_id),
         "type": "Undo",
         "actor": ap_actor(actor),
         "object": {

@@ -1293,7 +1293,7 @@ def outbox(request, username):
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
-        items = served([as_first_sight(a.payload) for a in activities[start:end]])
+        items = served([as_first_sight(a.payload, a.ap_id) for a in activities[start:end]])
         data = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"{outbox_url}?page={page}",
@@ -1625,7 +1625,8 @@ def activity(request, activity_id):
     )
     if activity.deleted_at:
         return HttpResponse(status=410)
-    return as2(served([activity.payload])[0], signer=signer)
+    # Its own id still answers once its note is edited: as the Create of the note as it stands.
+    return as2(served([as_first_sight(activity.payload, activity.ap_id)])[0], signer=signer)
 
 
 def acting_actor(request):
@@ -2221,7 +2222,8 @@ def note(request, activity_id):
 
     if activity.deleted_at:
         return HttpResponse(status=410)
-    if not may_read_ours(request.user, activity):
+    # A withdrawal or a boost served here carries no note of ours to open.
+    if activity.type not in ("Create", "Update") or not may_read_ours(request.user, activity):
         raise Http404
 
     obj = activity.payload.get("object", {})

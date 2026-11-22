@@ -43,7 +43,7 @@ class OneFollowingPerTargetTests(TestCase):
 
         following = create_following(self.actor, self.target)
 
-        self.assertTrue(following.follow_ap_id.startswith(f"{self.actor.actor_id}/follows/"))
+        self.assertTrue(following.follow_ap_id.startswith(f"{self.actor.actor_id}#follows/"))
 
     def test_following_two_accounts_is_two_rows_still(self):
         create_following(self.actor, self.target)

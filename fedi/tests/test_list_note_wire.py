@@ -277,7 +277,11 @@ class AListNoteOnTheWireTests(TestCase):
 
         self.assertEqual((act.pk, kept), (first.pk, NOTE_UUID))
         self.assertEqual(act.type, "Update")
-        self.assertEqual(act.ap_id, f"https://example.com/activities/{LATER_ACTIVITY_UUID}")
+        # The row answers to the Create still; the edit is a fragment of the note, as Mastodon's.
+        self.assertEqual(act.ap_id, f"https://example.com/activities/{ACTIVITY_UUID}")
+        self.assertTrue(
+            act.payload["id"].startswith(f"https://example.com/notes/{NOTE_UUID}#updates/")
+        )
         stamp = "2026-11-02T08:00:00.000001+00:00"
         payload = act.payload
         self.assertEqual(payload["updated"], stamp)

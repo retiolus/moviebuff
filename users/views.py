@@ -47,7 +47,7 @@ from fedi.services.notes import tell_who_reacted
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
-from fedi.utils import AP_CONTEXT, ap_actor, enqueue_fanout, normalize_ap_id
+from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, normalize_ap_id
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
@@ -509,7 +509,7 @@ def delete_activity(request, username):
 
     delete_payload = {
         "@context": AP_CONTEXT,
-        "id": f"{actor.actor_id}/activities/{uuid4()}",
+        "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": note_id,

@@ -23,7 +23,15 @@ from fedi.services.domains import published_as
 from fedi.services.note_collections import note_collections
 from fedi.services.notes import stands_in_place, withdraw_note
 from fedi.services.pieces import SHELF_ITEM_TYPE, SHELF_TYPE
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, ap_time, enqueue_fanout, wire_body
+from fedi.utils import (
+    AP_CONTEXT,
+    absolute_url,
+    ap_actor,
+    ap_time,
+    enqueue_fanout,
+    update_id,
+    wire_body,
+)
 
 # Below the 50 KiB over which Takahē, and so NeoDB, refuses an inbox body (JSONLD_MAX_SIZE),
 # with room to spare.
@@ -329,7 +337,11 @@ def write_list_note(
         visibility=published_as(actor, chosen) if activity is None else activity.visibility,
     )
     verb = CREATE if activity is None else UPDATE
-    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    activity_id = (
+        absolute_url(reverse("activity", args=[uuid4()]))
+        if activity is None
+        else update_id(note_url(note_uuid))
+    )
     payload = list_activity(
         header,
         verb=verb,
@@ -356,12 +368,11 @@ def write_list_note(
         act.created_at = header.created_at
     else:
         act = activity
-        act.ap_id = activity_id
         act.type = verb
         act.payload = payload
         if announce:
             act.backfilled = False
-        act.save(update_fields=["ap_id", "type", "payload", "backfilled", "updated_at"])
+        act.save(update_fields=["type", "payload", "backfilled", "updated_at"])
     if settings.ACTIVITYPUB_ENABLED and profile.fedi_enabled:
         transaction.on_commit(lambda: enqueue_fanout(act))
     return act, note_uuid

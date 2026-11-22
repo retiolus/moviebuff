@@ -82,7 +82,7 @@ class BlockingAPeerTests(TestCase):
         self.assertEqual(payload["object"], BOB)
         self.assertEqual(payload["actor"], self.actor.actor_id)
         self.assertEqual(payload["id"], blocking.block_ap_id)
-        self.assertTrue(blocking.block_ap_id.startswith(f"{self.actor.actor_id}/blocks/"))
+        self.assertTrue(blocking.block_ap_id.startswith(f"{self.actor.actor_id}#blocks/"))
 
     def test_blocking_twice_sends_one_block(self):
         self.block_bob()

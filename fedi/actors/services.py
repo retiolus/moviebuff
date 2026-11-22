@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import uuid
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -9,6 +8,7 @@ from django.db import transaction
 from fedi.models import FediActor, FediDelivery, FediFollower, FediFollowing
 from fedi.services.domains import is_suspended, kept_away
 from fedi.tasks import answer_follow, asks_first, send_follow, send_undo_follow, start_reading
+from fedi.utils import fragment_id
 from notifications import services as notify
 
 
@@ -62,12 +62,12 @@ def create_following(actor: FediActor, target_actor_id: str) -> FediFollowing | 
     following, _ = FediFollowing.objects.get_or_create(
         actor=actor,
         remote_actor_id=target_actor_id,
-        defaults={"follow_ap_id": f"{actor.actor_id}/follows/{uuid.uuid4()}"},
+        defaults={"follow_ap_id": fragment_id(actor, "follows")},
     )
     following.state = FediFollowing.PENDING
     following.last_error = ""
     if not following.follow_ap_id:
-        following.follow_ap_id = f"{actor.actor_id}/follows/{uuid.uuid4()}"
+        following.follow_ap_id = fragment_id(actor, "follows")
     following.save(update_fields=["state", "follow_ap_id", "last_error", "updated_at"])
 
     following_id = following.id

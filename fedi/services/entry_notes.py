@@ -27,7 +27,7 @@ from fedi.services.notes import (
 )
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout
+from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, update_id
 
 # What a note keeps when only its body is rewritten.
 _NOTE_FRAME = (
@@ -108,7 +108,9 @@ def write_entry_note(
 
     is_update = row.activity is not None
     activity_type = "Update" if is_update else "Create"
-    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    activity_id = (
+        update_id(note_id) if is_update else absolute_url(reverse("activity", args=[uuid4()]))
+    )
     payload = {
         "@context": AP_CONTEXT,
         "id": activity_id,
@@ -130,10 +132,9 @@ def write_entry_note(
 
     if is_update:
         act = row.activity
-        act.ap_id = activity_id
         act.type = activity_type
         act.payload = payload
-        fields = ["ap_id", "type", "payload", "updated_at"]
+        fields = ["type", "payload", "updated_at"]
         if sent and act.backfilled:
             act.backfilled = False
             fields.append("backfilled")
@@ -224,20 +225,19 @@ def rewrite_unsent(user: AbstractBaseUser, note_id: str, body: dict, *, pieces: 
     note.update(body)
     note["updated"] = now
     attach_pieces(note, pieces)
-    act.ap_id = absolute_url(reverse("activity", args=[uuid4()]))
     act.type = "Update"
     kept = {
         key: act.payload[key] for key in ("@context", "actor", "to", "cc") if key in act.payload
     }
     act.payload = {
         **kept,
-        "id": act.ap_id,
+        "id": update_id(note["id"]),
         "type": "Update",
         "object": note,
         "published": act.payload.get("published", now),
         "updated": now,
     }
-    act.save(update_fields=["ap_id", "type", "payload", "updated_at"])
+    act.save(update_fields=["type", "payload", "updated_at"])
 
 
 def take_down(user: AbstractBaseUser, row: models.Model) -> None:
