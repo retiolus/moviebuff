@@ -155,9 +155,13 @@ class AListNoteOnTheWireTests(TestCase):
                     f'<p><a href="{LIST_URL}">{LIST_URL}</a></p>'
                 ),
                 "published": "2026-10-17T18:02:11.123456+00:00",
-                "likes": {"id": f"{note}/likes", "type": "Collection"},
-                "shares": {"id": f"{note}/shares", "type": "Collection"},
-                "replies": {"id": f"{note}/replies", "type": "Collection"},
+                "likes": {"id": f"{note}/likes", "type": "Collection", "totalItems": 0},
+                "shares": {"id": f"{note}/shares", "type": "Collection", "totalItems": 0},
+                "replies": {
+                    "id": f"{note}/replies",
+                    "type": "Collection",
+                    "first": f"{note}/replies?page=1",
+                },
                 "relatedWith": [
                     {
                         "id": LIST_URL,

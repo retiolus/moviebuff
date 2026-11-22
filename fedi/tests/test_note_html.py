@@ -90,13 +90,28 @@ class NoteHTMLTests(TestCase):
         self.assertContains(response, "Bob")
         self.assertContains(response, "hi", html=True)
 
+    def served_note(self):
+        """The note as stored, naming its collections the way they are served now."""
+        note_id = self.note_obj["id"]
+        return {
+            "@context": AP_CONTEXT,
+            **self.note_obj,
+            "likes": {"id": f"{note_id}/likes", "type": "Collection", "totalItems": 0},
+            "shares": {"id": f"{note_id}/shares", "type": "Collection", "totalItems": 0},
+            "replies": {
+                "id": f"{note_id}/replies",
+                "type": "Collection",
+                "first": f"{note_id}/replies?page=1",
+            },
+        }
+
     def test_note_json(self):
         response = self.client.get(
             f"/notes/{self.note_uuid}", HTTP_ACCEPT="application/activity+json"
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        self.assertJSONEqual(response.content, {"@context": AP_CONTEXT, **self.note_obj})
+        self.assertJSONEqual(response.content, self.served_note())
         self.assertIn("Accept", response["Vary"])
 
     def test_note_likes_collection(self):
@@ -138,7 +153,7 @@ class NoteHTMLTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        self.assertJSONEqual(response.content, {"@context": AP_CONTEXT, **self.note_obj})
+        self.assertJSONEqual(response.content, self.served_note())
         self.assertIn("Accept", response["Vary"])
 
     def test_a_dereferenced_note_declares_its_own_extensions(self):

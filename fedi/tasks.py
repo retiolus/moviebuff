@@ -40,6 +40,7 @@ from .services.boosts import forget_boost, ingest_boost
 from .services.domains import LIMIT, is_suspended, kept_away
 from .services.farewell import pick_up_the_stranded, remember_addressed
 from .services.mentions import speaks_to
+from .services.note_collections import served
 from .services.notes import as_first_sight
 from .services.peer_reactions import forget_reaction, record_reaction
 from .services.profiles import (
@@ -915,7 +916,8 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
         # Read here, not at the fanout: a retry sends the post as it stands, maybe an edit, to a
         # follower who may lack the copy.
         unseen = not holds(act, fol.remote_actor_id)
-        payload = as_first_sight(act.payload) if unseen else act.payload
+        # A post sent a peer for the first time may be an old one: its collections as they stand.
+        payload = served([as_first_sight(act.payload)])[0] if unseen else act.payload
         resp = post_activity(act.actor, target, payload)
         elapsed_ms = int((time.monotonic() - start) * 1000)
         ok = bool(resp and 200 <= resp.status_code < 300)

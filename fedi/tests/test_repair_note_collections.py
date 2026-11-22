@@ -59,7 +59,11 @@ class RepairNoteCollectionsTests(TestCase):
 
         self.assertEqual(
             self.note_of(activity)["replies"],
-            {"id": f"{note_id}/replies", "type": "Collection"},
+            {
+                "id": f"{note_id}/replies",
+                "type": "Collection",
+                "first": f"{note_id}/replies?page=1",
+            },
         )
 
     def test_what_it_already_named_is_left_exactly_as_it_was(self):

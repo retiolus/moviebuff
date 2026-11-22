@@ -46,7 +46,7 @@ from ..utils_remote import account_name, display_name_in, is_local_iri, peer_lin
 from .blocks import kept_apart
 from .domains import is_suspended, published_as
 from .farewell import remember_reactor
-from .notes import note_collections
+from .note_collections import note_collections
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -419,7 +419,7 @@ def post_reply(
         "published": now,
         # An answer is a note like any other: it can be liked, boosted, and answered in its
         # turn, and it has to say where each of those lives.
-        **note_collections(note_uuid),
+        **note_collections(note_uuid, {"to": to, "cc": cc}, new=True),
     }
     activity_id = absolute_url(reverse("activity", args=[uuid4()]))
     payload = {

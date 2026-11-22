@@ -32,7 +32,7 @@ Every path answers HTML or JSON depending on `Accept`. JSON is served as
 | `/users/<name>/followers`, `/following` | `OrderedCollection` |
 | `/users/<name>/shelf/<state>` | Current standing as an unpaginated `OrderedCollection` of title URLs. `<state>` is `wishlist`, `progress`, `complete` or `dropped`. |
 | `/actor`, `/actor/outbox` | The instance actor: an `Application` named after the domain (`acct:<domain>@<domain>`). Its outbox is always empty. JSON only. |
-| `/notes/<uuid>` | A note, standalone with its own `@context`. Its `/likes`, `/shares` and `/replies` collections sit beside it. |
+| `/notes/<uuid>` | A note, standalone with its own `@context`. Its `/likes`, `/shares` and `/replies` collections sit beside it; `/replies?page=1` is the page its `replies` names as `first`. |
 | `/activities/<uuid>` | The activity that carried a note |
 | `/movies/details/<id>/` | A film's catalogue document |
 | `/tv/show/<id>/`, `/tv/show/<id>/season/<n>/`, `/tv/episode/<id>/` | A series, season or episode document |
@@ -69,9 +69,10 @@ activity's) are trimmed:
       { "type": "Hashtag", "name": "#Movie", "href": "https://mb.example/tags/movie" }
     ],
     "attachment": [{ "type": "Document", "mediaType": "image/jpeg", "url": "https://image.tmdb.org/…", "name": "Poster: Stalker" }],
-    "likes":   { "id": "https://mb.example/notes/<uuid>/likes",   "type": "Collection" },
-    "shares":  { "id": "https://mb.example/notes/<uuid>/shares",  "type": "Collection" },
-    "replies": { "id": "https://mb.example/notes/<uuid>/replies", "type": "Collection" },
+    "likes":   { "id": "https://mb.example/notes/<uuid>/likes",   "type": "Collection", "totalItems": 0 },
+    "shares":  { "id": "https://mb.example/notes/<uuid>/shares",  "type": "Collection", "totalItems": 0 },
+    "replies": { "id": "https://mb.example/notes/<uuid>/replies", "type": "Collection",
+                 "first": "https://mb.example/notes/<uuid>/replies?page=1" },
     "relatedWith": [
       { "id": "https://mb.example/notes/<uuid>#status", "type": "Status", "status": "complete",
         "withRegardTo": "https://mb.example/movies/details/123/",
@@ -267,6 +268,14 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 
 **Replies** are ordinary `Note`s with `inReplyTo` and `Mention` tags. When a post is opened, its
 `replies` collections are walked out of band. Missing parents are fetched up to five levels up.
+
+**Collections of a note:** `likes` and `shares` carry `totalItems`, reactions from here and from
+elsewhere, counted when the note is served (as a document, in the outbox, by its activity, in an
+`Update`, or sent to a follower for the first time); a new note says `0`. `shares` counts public
+boosts only. A public or unlisted note's `replies` names its one page as `first`, by address, so a
+copy kept elsewhere still leads to the open answers as they stand. A note for fewer gives the
+collection's `id` alone: it is read signed by an account allowed to read the note. The collection
+itself lists its answers inline too.
 
 **Outbox reading:** after an `Accept`, MovieBuff reads the followed account's outbox once, then at
 most every 6 hours. It reads only servers whose NodeInfo says `moviebuff` or lists `neodb`, at most

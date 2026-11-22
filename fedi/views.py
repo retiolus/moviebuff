@@ -34,7 +34,6 @@ from fedi.audience import (
     PUBLIC_AUDIENCE,
     Visibility,
     addressed,
-    audience_of,
     reach_of,
 )
 from fedi.selectors import (
@@ -123,17 +122,16 @@ from .models import (
     FediFollowing,
     FediInboxActivity,
     FediInstanceActor,
-    FediLike,
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteState,
     FediReply,
-    FediShare,
     is_suspended_member,
 )
 from .services.hashtags import hidden_hashtags
 from .services.movies import ensure_movie_from_note
+from .services.note_collections import likes_of, public_answers_of, public_shares_of, served
 from .services.notes import note_document
 from .services.reactions import NotOpenToAll, known_post, put_reaction, take_reaction
 from .services.readers import read_again
@@ -1295,7 +1293,7 @@ def outbox(request, username):
         last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
         start = (page - 1) * PAGE_SIZE
         end = start + PAGE_SIZE
-        items = [as_first_sight(a.payload) for a in activities[start:end]]
+        items = served([as_first_sight(a.payload) for a in activities[start:end]])
         data = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"{outbox_url}?page={page}",
@@ -1627,7 +1625,7 @@ def activity(request, activity_id):
     )
     if activity.deleted_at:
         return HttpResponse(status=410)
-    return as2(activity.payload, signer=signer)
+    return as2(served([activity.payload])[0], signer=signer)
 
 
 def acting_actor(request):
@@ -2145,14 +2143,13 @@ def note_likes(request, note_uuid):
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     signer = _note_reader(request, note_id)
 
-    likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))
-    likes_qs = FediLike.objects.filter(parent_note_id=note_id).order_by("created_at")
+    likes = likes_of(note_id)
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": likes_url,
+        "id": absolute_url(reverse("note_likes", args=[note_uuid])),
         "type": "Collection",
-        "totalItems": likes_qs.count(),
-        "items": [like.raw for like in likes_qs],
+        "totalItems": len(likes),
+        "items": likes,
     }
     return as2(data, signer=signer)
 
@@ -2170,17 +2167,10 @@ def note_shares(request, note_uuid):
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     signer = _note_reader(request, note_id)
 
-    shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
-    # A boost for its author's followers was delivered to the post's author, not ours to republish.
-    # Judged by the boost's own addressing: one embedding our note carries the note's too.
-    shares = [
-        share.raw
-        for share in FediShare.objects.filter(parent_note_id=note_id).order_by("created_at")
-        if audience_of({**share.raw, "object": None}) == PUBLIC_AUDIENCE
-    ]
+    shares = public_shares_of(note_id)
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": shares_url,
+        "id": absolute_url(reverse("note_shares", args=[note_uuid])),
         "type": "Collection",
         "totalItems": len(shares),
         "items": shares,
@@ -2204,21 +2194,17 @@ def note_replies(request, note_uuid):
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
     signer = _note_reader(request, note_id)
 
-    # What answers this note, not its whole thread (an answer to an answer is in that answer's
-    # collection); public answers only, as it is served to anyone.
-    answers = (
-        FediReply.objects.readable_by(None)
-        .filter(in_reply_to=note_id, deleted_at__isnull=True)
-        .order_by("published", "pk")
-        .values_list("ap_id", flat=True)
-    )
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": absolute_url(reverse("note_replies", args=[note_uuid])),
-        "type": "Collection",
-        "totalItems": len(answers),
-        "items": list(answers),
-    }
+    # Open answers only, as the collection is the same for every reader.
+    answers = public_answers_of(note_id)
+    replies_url = absolute_url(reverse("note_replies", args=[note_uuid]))
+    if "page" in request.GET:
+        # The one page a note's ``replies`` names as its ``first``.
+        if page_number(request.GET["page"]) != 1:
+            raise Http404
+        data = {"id": f"{replies_url}?page=1", "type": "CollectionPage", "partOf": replies_url}
+    else:
+        data = {"id": replies_url, "type": "Collection", "totalItems": len(answers)}
+    data = {"@context": ["https://www.w3.org/ns/activitystreams"], **data, "items": answers}
     return as2(data, signer=signer)
 
 

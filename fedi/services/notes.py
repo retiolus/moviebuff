@@ -16,6 +16,7 @@ from django.utils import timezone
 from fedi.audience import Visibility, addressed_as, narrower, standing_for
 from fedi.models import FediActivity, FediActor, FediFollower, FediLike, FediReply, FediShare
 from fedi.services.domains import is_suspended, published_as
+from fedi.services.note_collections import served
 from fedi.utils import (
     AP_CONTEXT,
     absolute_url,
@@ -29,7 +30,10 @@ from fedi.utils_remote import is_local_iri
 
 def note_document(note: dict) -> dict:
     """Return a stored Note ready to be served under its own id."""
-    if not note or "@context" in note:
+    if not note:
+        return note
+    note = served([{"object": note}])[0]["object"]
+    if "@context" in note:
         return note
     # Kept first, where a reader looks for it.
     return {"@context": AP_CONTEXT, **note}
@@ -51,20 +55,6 @@ def hashtag_tags(names) -> list[dict]:
     A ``#Movie`` in a sentence is only text; servers file by what the post declares.
     """
     return [{"type": "Hashtag", "name": f"#{name}", "href": hashtag_href(name)} for name in names]
-
-
-def note_collections(note_uuid) -> dict:
-    """Return what hangs off a note: its likes, its boosts (ActivityPub §5.7, §5.8) and its
-    answers.
-    """
-    return {
-        name: {"id": absolute_url(reverse(route, args=[note_uuid])), "type": "Collection"}
-        for name, route in (
-            ("likes", "note_likes"),
-            ("shares", "note_shares"),
-            ("replies", "note_replies"),
-        )
-    }
 
 
 def as_first_sight(payload: dict) -> dict:

@@ -20,7 +20,8 @@ from django.utils.html import escape
 from fedi.audience import Visibility, addressed_as
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
-from fedi.services.notes import note_collections, stands_in_place, withdraw_note
+from fedi.services.note_collections import note_collections
+from fedi.services.notes import stands_in_place, withdraw_note
 from fedi.services.pieces import SHELF_ITEM_TYPE, SHELF_TYPE
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, ap_time, enqueue_fanout, wire_body
 
@@ -201,7 +202,7 @@ def _payload(
     }
     if text_edited:
         note["updated"] = text_edited
-    note.update(note_collections(note_uuid))
+    note.update(note_collections(note_uuid, note, new=written is None))
     note["relatedWith"] = [envelope(header, author=author, total=total, works=works)]
     activity = {
         "@context": AP_CONTEXT,

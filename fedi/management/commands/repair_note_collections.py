@@ -3,13 +3,10 @@
 Writes only a missing ``replies`` address, at its served address; safe to run again.
 """
 
-from urllib.parse import urlparse
-
 from django.core.management.base import BaseCommand
-from django.urls import Resolver404, resolve
 
 from fedi.models import FediActivity
-from fedi.services.notes import note_collections
+from fedi.services.note_collections import local_note_uuid, note_collections
 
 BATCH = 500
 
@@ -58,31 +55,14 @@ def _complete(note) -> bool:
 
     A named address stays as it is: a peer may have followed it.
     """
-    if not isinstance(note, dict):
+    if not isinstance(note, dict) or {"likes", "shares", "replies"} <= note.keys():
         return False
-    note_uuid = _note_uuid(note.get("id"))
+    note_uuid = local_note_uuid(note.get("id"))
     if note_uuid is None:
         return False
-    added = False
-    for name, collection in note_collections(note_uuid).items():
-        if name not in note:
-            note[name] = collection
-            added = True
-    return added
-
-
-def _note_uuid(note_id):
-    """Return the uuid a note of ours is served under, or nothing.
-
-    Read through the router; a boost carries someone else's note, not ours to repair.
-    """
-    if not isinstance(note_id, str) or not note_id:
-        return None
-    try:
-        match = resolve(urlparse(note_id).path)
-    except Resolver404:
-        return None
-    return match.kwargs.get("note_uuid") if match.url_name == "note_object" else None
+    for name, collection in note_collections(note_uuid, note).items():
+        note.setdefault(name, collection)
+    return True
 
 
 def _write(rows) -> int:

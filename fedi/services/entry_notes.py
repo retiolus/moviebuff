@@ -17,10 +17,10 @@ from django.utils import timezone
 from fedi.audience import addressed_as, widest
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
+from fedi.services.note_collections import note_collections
 from fedi.services.notes import (
     forget_note,
     note_at,
-    note_collections,
     note_visibility,
     start_over_if_moved,
     withdraw_note,
@@ -104,7 +104,7 @@ def write_entry_note(
         **body,
         "published": now,
     }
-    note.update(note_collections(row.fedi_review_uuid))
+    note.update(note_collections(row.fedi_review_uuid, note, new=row.activity is None))
 
     is_update = row.activity is not None
     activity_type = "Update" if is_update else "Create"
@@ -190,7 +190,7 @@ def write_fresh_note(
         "published": now,
     }
     attach_pieces(note, pieces)
-    note.update(note_collections(note_uuid))
+    note.update(note_collections(note_uuid, note, new=True))
     payload = {
         "@context": AP_CONTEXT,
         "id": activity_id,
