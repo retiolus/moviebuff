@@ -109,6 +109,37 @@ class SendFollowTaskTests(TestCase):
         self.assertEqual(self.following.last_error, FediFollowing.SERVER_REFUSED)
 
     @patch("fedi.tasks.fetch_actor")
+    def test_a_server_refusing_the_account_for_good_is_not_asked_again(self, mock_fetch):
+        mock_fetch.side_effect = HttpSignatureError("forbidden", status=403)
+
+        self.assertFalse(send_follow(self.following.id))
+
+        self.following.refresh_from_db()
+        self.assertEqual(
+            self.following.last_error, f"{FediFollowing.GAVE_UP}{FediFollowing.SERVER_REFUSED}"
+        )
+
+    @patch("fedi.tasks.post_activity")
+    @patch("fedi.tasks.fetch_actor")
+    def test_a_follow_refused_for_good_is_not_sent_again(self, mock_fetch, mock_post):
+        mock_fetch.return_value = {"inbox": "https://remote.example/inbox"}
+        for status, last_error in (
+            (403, f"{FediFollowing.GAVE_UP}{FediFollowing.SERVER_REFUSED}"),
+            (503, FediFollowing.SERVER_REFUSED),
+        ):
+            with self.subTest(status=status):
+                mock_post.return_value = SimpleNamespace(status_code=status)
+                try:
+                    send_follow(self.following.id)
+                    retried = False
+                except Retry:
+                    retried = True
+
+                self.following.refresh_from_db()
+                self.assertEqual(self.following.last_error, last_error)
+                self.assertEqual(retried, status == 503)
+
+    @patch("fedi.tasks.fetch_actor")
     def test_nothing_of_the_exception_reaches_the_row(self, mock_fetch):
         # What is stored goes on the page: an address and a status code are not something a reader
         # can act on or read in their language.

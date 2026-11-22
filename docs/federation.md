@@ -271,9 +271,11 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 most every 6 hours. It reads only servers whose NodeInfo says `moviebuff` or lists `neodb`, at most
 3 pages, 60 items and 1 MiB per page. Items whose id is not on the actor's host are dropped.
 
-**Delivery:** a worker sends activities with exponential backoff and bounded retries. Deliveries to
-a server pause once it has failed on 7 distinct days, and resume after a success or a verified
-incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
+**Delivery:** a worker sends activities with exponential backoff and bounded retries. As on
+Mastodon, a `4xx` other than `401`, `408` and `429`, or a `501`, ends a delivery at once, and so
+does such an answer to reading the recipient's actor; anything else is retried. Deliveries to a
+server pause once it has failed on 7 distinct days, and resume after a success or a verified
+incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` count as failures.
 
 ## Signatures & fetching
 

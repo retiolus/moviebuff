@@ -66,6 +66,7 @@
 - Series posters sent to other servers carry a description for screen readers.
 - Other servers find an account however they write the case of its name.
 - Posts from other servers are accepted up to 1 MB, as on Mastodon.
+- A delivery another server refuses for good is no longer sent again.
 
 ### Upgrading
 

@@ -59,7 +59,7 @@ from .services.remote_sync import (
 )
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
-from .services.servers import delivery_paused, heard_from
+from .services.servers import delivery_paused, heard_from, refused_for_good
 from .services.spam import (
     drop_held,
     forget_old_held,
@@ -946,7 +946,8 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             return True
         else:
             d.retry_count += 1
-            d.status = FediDelivery.FAILED if d.retry_count >= MAX_RETRY else FediDelivery.QUEUED
+            final = refused_for_good(d.last_http_status) or d.retry_count >= MAX_RETRY
+            d.status = FediDelivery.FAILED if final else FediDelivery.QUEUED
             d.last_error = getattr(resp, "text", "")[:500] if resp is not None else "request failed"
             next_backoff_s = (
                 _calc_backoff(d.retry_count) if d.status == FediDelivery.QUEUED else None
@@ -977,6 +978,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
                 status=d.last_http_status,
                 retry=d.retry_count,
                 error=d.last_error,
+                refused_for_good=refused_for_good(d.last_http_status),
                 next_backoff_s=next_backoff_s,
             )
             if d.status == FediDelivery.QUEUED:
@@ -1033,6 +1035,8 @@ def send_follow(self, following_id):
             return _fail_follow(following, FediFollowing.NO_SUCH_ACCOUNT)
         if exc.status is None:
             return _retry_follow(self, following, FediFollowing.SERVER_SILENT)
+        if refused_for_good(exc.status):
+            return _fail_follow(following, FediFollowing.SERVER_REFUSED, status=exc.status)
         return _retry_follow(self, following, FediFollowing.SERVER_REFUSED)
 
     remember_actor(target, document)
@@ -1060,13 +1064,15 @@ def send_follow(self, following_id):
         following.save(update_fields=["last_error", "updated_at"])
         log_evt("follow.send.sent", following_id=following.id, status=status)
         return True
+    if refused_for_good(status):
+        return _fail_follow(following, FediFollowing.SERVER_REFUSED, status=status)
     return _retry_follow(self, following, FediFollowing.SERVER_REFUSED, status=status)
 
 
 def _retry_follow(task, following, trouble, *, status=None):
     """Record ``trouble`` on ``following`` and retry until the budget runs out."""
     if task.request.retries >= MAX_RETRY:
-        return _fail_follow(following, trouble)
+        return _fail_follow(following, trouble, status=status)
     following.last_error = trouble
     following.save(update_fields=["last_error", "updated_at"])
     countdown = _calc_backoff(task.request.retries + 1)
@@ -1080,14 +1086,14 @@ def _retry_follow(task, following, trouble, *, status=None):
     raise task.retry(countdown=countdown)
 
 
-def _fail_follow(following, trouble):
+def _fail_follow(following, trouble, *, status=None):
     """Stop trying, leave the request pending, and say why it never left.
 
     Stored marked as finished with, so the page tells a reader whether to wait or to try again.
     """
     following.last_error = f"{FediFollowing.GAVE_UP}{trouble}"
     following.save(update_fields=["last_error", "updated_at"])
-    log_evt("follow.send.failed", following_id=following.id, error=trouble)
+    log_evt("follow.send.failed", following_id=following.id, error=trouble, status=status)
     return False
 
 
@@ -1106,7 +1112,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     try:
         target_inbox = inbox_for(fetch_actor(target_actor_id))
     except HttpSignatureError as exc:
-        if self.request.retries >= MAX_RETRY:
+        if refused_for_good(exc.status) or self.request.retries >= MAX_RETRY:
             log_evt("unfollow.send.failed", remote_actor=target_actor_id, error=str(exc))
             return False
         raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
@@ -1131,7 +1137,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     if resp is not None and 200 <= status < 300:
         log_evt("unfollow.send.sent", remote_actor=target_actor_id, status=status)
         return True
-    if self.request.retries >= MAX_RETRY:
+    if refused_for_good(status) or self.request.retries >= MAX_RETRY:
         log_evt("unfollow.send.failed", remote_actor=target_actor_id, status=status)
         return False
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
@@ -1164,7 +1170,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     try:
         document = fetch_actor(target_actor_id)
     except HttpSignatureError as exc:
-        if self.request.retries >= MAX_RETRY:
+        if refused_for_good(exc.status) or self.request.retries >= MAX_RETRY:
             log_evt(
                 "direct.send.failed",
                 ap_type=kind,
@@ -1191,7 +1197,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     if resp is not None and 200 <= status < 300:
         log_evt("direct.send.sent", ap_type=kind, remote_actor=target_actor_id, status=status)
         return True
-    if self.request.retries >= MAX_RETRY:
+    if refused_for_good(status) or self.request.retries >= MAX_RETRY:
         log_evt("direct.send.failed", ap_type=kind, remote_actor=target_actor_id, status=status)
         return False
     raise self.retry(countdown=_calc_backoff(self.request.retries + 1))
@@ -1455,9 +1461,9 @@ def deliver_farewell(self, farewell_id):
     farewell.last_error = getattr(resp, "text", "")[:500] if resp is not None else "request failed"
     farewell.last_attempt_at = timezone.now()
     farewell.save(update_fields=["attempts", "last_attempt_at", "last_http_status", "last_error"])
-    if timezone.now() - farewell.created_at >= FAREWELL_WINDOW:
-        # Nothing is accepted past the window and nothing can re-sign: the row goes, leaving the log
-        # line of who still believes.
+    if refused_for_good(status) or timezone.now() - farewell.created_at >= FAREWELL_WINDOW:
+        # Refused for good, or past the window where nothing can re-sign: the row goes, leaving the
+        # log line of who still believes.
         attempts = farewell.attempts
         farewell.delete()
         log_evt(
@@ -1465,6 +1471,7 @@ def deliver_farewell(self, farewell_id):
             farewell_id=farewell_id,
             target_inbox_url=inbox,
             attempts=attempts,
+            status=status,
         )
         return False
     raise self.retry(countdown=_calc_backoff(farewell.attempts))

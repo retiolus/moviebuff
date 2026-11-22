@@ -37,6 +37,13 @@ CLEAN_FOR = 600
 UNANSWERED = frozenset({401, 408, 429})
 
 
+def refused_for_good(status: int | None) -> bool:
+    """Whether a delivery's answer says sending it again will change nothing, as Mastodon judges."""
+    if status is None:
+        return False
+    return status == 501 or (400 <= status < 500 and status not in UNANSWERED)
+
+
 def noticed(host: str) -> None:
     """Keep a row for ``host``, dated the first time this server hears of it. Never this one."""
     if not host or host == server_of(settings.ACTIVITYPUB_DOMAIN):
@@ -97,7 +104,7 @@ def delivery_answered(url: str, status: int | None) -> None:
     host = server_of(url)
     if not host or not _default_port(url):
         return
-    if status is not None and status < 500 and status not in UNANSWERED:
+    if status is not None and (status < 400 or refused_for_good(status)):
         _answered(host)
         return
     _failed(host)

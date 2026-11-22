@@ -425,6 +425,21 @@ class DeliveringAFarewellTests(TestCase):
         self.assertEqual(self.farewell.attempts, 1)
         self.assertEqual(self.farewell.last_error, "no")
 
+    def test_an_inbox_that_refused_it_for_good_is_not_asked_again(self):
+        for status in (403, 404, 410):
+            with (
+                self.subTest(status=status),
+                self.sending(status),
+                patch.object(deliver_farewell, "retry", side_effect=Retry()) as retry,
+            ):
+                farewell = FediFarewell.objects.create(
+                    actor_id=self.farewell.actor_id, inbox=f"https://gone{status}.example/inbox"
+                )
+                self.assertIs(deliver_farewell(farewell.id), False)
+
+                retry.assert_not_called()
+                self.assertFalse(FediFarewell.objects.filter(pk=farewell.pk).exists())
+
     def test_past_the_window_it_is_given_up_on_rather_than_retried(self):
         FediFarewell.objects.filter(pk=self.farewell.pk).update(
             created_at=timezone.now() - FAREWELL_WINDOW - timedelta(minutes=1)
