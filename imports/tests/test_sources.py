@@ -110,6 +110,33 @@ class LetterboxdSourceTests(SimpleTestCase):
         self.assertEqual(entries[0].review, "Sharp.")
         self.assertEqual(entries[0].rating, 4.0)
 
+    def test_a_review_written_in_html_reads_as_plain_text(self):
+        cases = {
+            "<i>Fjord</i> &amp; <b>Mungiu</b>": "Fjord & Mungiu",
+            "One.\r\n\r\nTwo.<br />Three.": "One.\n\nTwo.\nThree.",
+            '<a href="https://example.org/full/">the full review</a>.': (
+                "the full review (https://example.org/full/)."
+            ),
+            '<a href="https://letterboxd.com/film/give-me-pity/">vibrant</a>': "vibrant",
+            '<a href="https://boxd.it/abc">see</a>': "see",
+            '<a href="https://example.org/">https://example.org/</a>': "https://example.org/",
+            '<a href="javascript:alert(1)">click</a>': "click",
+            "<blockquote>Quoted.</blockquote> Mine.": "Quoted.\n\nMine.",
+            "<p>One</p><p>Two</p>": "One\n\nTwo",
+            '<a href="//example.org/x">see</a>': "see (https://example.org/x)",
+            "Loved it <3 and 2 < 3": "Loved it <3 and 2 < 3",
+            "Read x <b and y, <insert joke here>": "Read x <b and y, <insert joke here>",
+            "AT&T &not this &lt;3": "AT&T &not this <3",
+        }
+        for written, read in cases.items():
+            with self.subTest(written=written):
+                body = (
+                    "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date\n"
+                    f'2023-11-02,Parasite,2019,x,4,,"{written.replace(chr(34), chr(34) * 2)}",,\n'
+                )
+                entries = source("letterboxd").entries(letterboxd_archive(**{"reviews.csv": body}))
+                self.assertEqual(entries[0].review, read)
+
     def test_a_film_only_on_the_watchlist_is_one_to_watch(self):
         entries = source("letterboxd").entries(
             letterboxd_archive(

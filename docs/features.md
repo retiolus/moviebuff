@@ -118,6 +118,7 @@ See [federation.md](federation.md) for what travels between servers.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten. A viewing logged the same day is not doubled; an undated one takes the import's day; an earlier one becomes your first viewing and carries the title's grade.
+- A Letterboxd review arrives as plain text: italics, bold and quotes keep their words, and a link to another site keeps its address beside them. A link back into Letterboxd keeps its words only.
 - Nothing an import writes is pushed into your followers' feeds, not even a post it completes.
 - A series moves as it does on the site: an episode imported as seen after you dropped it picks it up again, one that finishes it turns Watching into Watched and dates its viewing, and a season with an episode still to come is not finished. A title seen today keeps the time of the import.
 - A title not out yet, a viewing dated in the future, or one you had taken off arrives unticked with the reason; tick it to write it anyway (not for a title not out yet).

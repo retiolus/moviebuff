@@ -6,9 +6,12 @@ The same film appears in several CSV files: each row keeps its file and the call
 from __future__ import annotations
 
 import csv
+import html
 import io
+import re
 import zipfile
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 # Read order is worth order: a viewing dated by the member outranks one dated at entry, and a
 # review outranks a bare grade; the caller keeps the first answer.
@@ -33,6 +36,9 @@ MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 
 # Letterboxd writes "Yes" and leaves the cell empty otherwise.
 YES = "yes"
+
+# A link back into Letterboxd names a page the member is leaving: its words stay, not its address.
+LETTERBOXD_HOSTS = ("letterboxd.com", "boxd.it")
 
 
 @dataclass(frozen=True)
@@ -107,10 +113,58 @@ def _row(entry, origin) -> LetterboxdRow:
         uri=(entry.get("Letterboxd URI") or "").strip(),
         watched_date=(entry.get("Watched Date") or "").strip(),
         rating=(entry.get("Rating") or "").strip(),
-        review=(entry.get("Review") or "").strip(),
+        review=plain_text(entry.get("Review") or ""),
         rewatch=(entry.get("Rewatch") or "").strip().lower() == YES,
         tags=_tags(entry.get("Tags")),
     )
+
+
+def plain_text(review: str) -> str:
+    """Return a review as the plain text it reads as: Letterboxd exports it in HTML.
+
+    Only the tags Letterboxd writes come off: a ``<`` of the member's own words stays.
+    """
+    text = _LINK.sub(_link_as_text, review[:MAX_REVIEW_MARKUP])
+    text = _BREAK.sub("\n", text)
+    text = _BLOCK.sub("\n\n", text)
+    text = _ENTITY.sub(lambda entity: html.unescape(entity[0]), _INLINE.sub("", text))
+    text = _LINE_EDGES.sub("\n", text.replace("\r\n", "\n").replace("\r", "\n"))
+    return _PARAGRAPHS.sub("\n\n", text).strip()
+
+
+# Read up to here: far more than the 10,000 characters kept, and a bound on the link pattern's work.
+MAX_REVIEW_MARKUP = 40_000
+
+_LINK = re.compile(
+    r"""<a\b[^<>]*?\bhref\s*=\s*("[^"<>]*"|'[^'<>]*'|[^\s<>"']+)[^<>]*>(.{0,1000}?)</a\s*>""",
+    re.I | re.S,
+)
+_BREAK = re.compile(r"<br\s*/?>", re.I)
+_BLOCK = re.compile(r"</?(?:p|blockquote)\b[^<>]*>", re.I)
+_INLINE = re.compile(r"</?(?:a|b|i|u|s|em|strong|sup|sub|span|del|strike)\b[^<>]*>", re.I)
+_ENTITY = re.compile(r"&(?:#\d+|#x[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);", re.I)
+_LINE_EDGES = re.compile(r"[ \t]*\n[ \t]*")
+_PARAGRAPHS = re.compile(r"\n{3,}")
+
+
+def _link_as_text(link: re.Match) -> str:
+    """A link's words, and its address beside them when it leads out of Letterboxd."""
+    href = html.unescape(link[1].strip("\"'"))
+    if href.startswith("//"):
+        href = f"https:{href}"
+    words = _INLINE.sub("", link[2])
+    return f"{words} ({href})" if _shown(href) and href not in words else words
+
+
+def _shown(href: str) -> bool:
+    try:
+        parts = urlsplit(href)
+    except ValueError:
+        return False
+    host = (parts.hostname or "").removeprefix("www.")
+    if parts.scheme not in ("http", "https") or not host:
+        return False
+    return not any(host == own or host.endswith(f".{own}") for own in LETTERBOXD_HOSTS)
 
 
 def _year(value) -> int | None:

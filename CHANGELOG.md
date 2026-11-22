@@ -56,6 +56,7 @@
 - An episode logged today from its own form joins the evening, like a tick.
 - Importing a movie you had taken back no longer fails with an error.
 - An imported series records which service it came from.
+- Imported Letterboxd reviews no longer show their HTML; links to other sites keep their address.
 
 ### Upgrading
 
