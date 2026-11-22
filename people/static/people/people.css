@@ -266,39 +266,10 @@
     color: var(--mb-ink-faint);
 }
 
-.person-bio,
-.person-bio-text {
+.person-bio {
     max-width: 62ch;
-    line-height: 1.65;
-}
-
-.person-bio,
-.person-hero-body > .person-bio-text {
     margin: 0 0 1.25rem;
-}
-
-.person-bio-teaser {
-    margin: 0;
-}
-
-.person-bio-text {
-    white-space: pre-line;
-}
-
-.person-bio-fold > summary {
-    color: var(--mb-link);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.person-bio-fold .person-bio-text {
-    margin: 0.5rem 0 0;
-}
-
-.person-bio:has(.person-bio-fold[open]) .person-bio-teaser,
-.person-bio-fold[open] .person-bio-closed,
-.person-bio-fold:not([open]) .person-bio-open {
-    display: none;
+    line-height: 1.65;
 }
 
 .person-stats {

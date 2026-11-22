@@ -60,9 +60,9 @@ Bands: byline, subject, actions with the menu, conversation. The card is unpadde
             <details class="activity-spoiler">
                 {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler warning=card.warning %}
             {% endif %}
-            {% if card.review %}<p class="activity-review">{{ card.review|linebreaksbr }}</p>{% endif %}
+            {% if card.review %}{% include 'moviebuff/components/long_text.html' with body=card.review|linebreaksbr classes="activity-review" whole=is_permalink %}{% endif %}
 
-            {% if card.content_html %}<div class="activity-review">{{ card.content_html }}</div>{% endif %}
+            {% if card.content_html %}{% include 'moviebuff/components/long_text.html' with body=card.content_html classes="activity-review" whole=is_permalink %}{% endif %}
             {% if card.spoiler or card.warning %}
             </details>
             {% endif %}

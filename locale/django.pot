@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 12:26+0100\n"
+"POT-Creation-Date: 2026-11-22 12:43+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8597,6 +8597,14 @@ msgstr ""
 msgid "<a href=\"%(login)s\">Log in</a> to see everything."
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/long_text.html
+msgid "Read more"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/long_text.html
+msgid "Show less"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/media_facts.html
 msgid "Details"
 msgstr ""
@@ -10653,14 +10661,6 @@ msgid "%(age)s year old"
 msgid_plural "%(age)s years old"
 msgstr[0] ""
 msgstr[1] ""
-
-#: people/templates/people/person.html
-msgid "Read more"
-msgstr ""
-
-#: people/templates/people/person.html
-msgid "Show less"
-msgstr ""
 
 #: people/templates/people/person.html
 msgid "title"

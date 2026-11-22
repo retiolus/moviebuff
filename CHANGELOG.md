@@ -42,6 +42,7 @@
 - An import moves a series' standing by the site's rules, and keeps today's time.
 - A review can be 2,000 characters long, for a movie as for a series.
 - Reviews from other servers are kept up to 10,000 characters.
+- A long review or post folds behind Read more in feeds and review lists, never on its own page.
 
 ### Fixed
 

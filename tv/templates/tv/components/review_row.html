@@ -28,9 +28,9 @@
     {% if review.review and review.spoiler or review.review and review.warning %}
     <details class="activity-spoiler mb-1">
       {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=review.spoiler warning=review.warning %}
-      <p class="mb-1">{{ review.review|linebreaksbr }}</p>
+      {% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}
     </details>
-    {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% elif review.review %}{% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}Answering leads to the post's own page, not a box here.{% endcomment %}
       {% comment %}Only where this server holds the post: likes and boosts need a copy.{% endcomment %}

@@ -325,6 +325,23 @@ a.activity-chip:focus-visible {
 
 .activity-review > :last-child { margin-bottom: 0; }
 
+.long-text-fold > summary {
+    color: var(--mb-link);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.long-text-whole { margin-top: .5rem; }
+
+.long-text-head > :last-child,
+.long-text-whole > :last-child { margin-bottom: 0; }
+
+.long-text:has(.long-text-fold[open]) .long-text-head,
+.long-text-fold[open] .long-text-closed,
+.long-text-fold:not([open]) .long-text-open {
+    display: none;
+}
+
 .activity-spoiler > .spoiler-summary {
     display: flex;
     align-items: center;

@@ -207,6 +207,31 @@ class MoviePageTests(TestCase):
         self.assertNotIn("Theirs, elsewhere.", reviews)
         self.assertIn("Theirs, elsewhere.", body[body.index("movie-remote-reviews-title") :])
 
+    def test_a_long_review_folds_behind_read_more_here_and_from_a_peer_spoiler_or_not(self):
+        words = " ".join(f"w{number}" for number in range(200))
+        actor = FediRemoteActor.objects.create(
+            id="https://peer.example/users/erin", username="erin", host="peer.example"
+        )
+        FediRemoteReview.objects.create(
+            audience="public",
+            ap_id="https://peer.example/notes/2",
+            remote_actor=actor,
+            movie=self.movie,
+            review=f"Theirs {words}",
+            url="https://peer.example/notes/2",
+        )
+        other = User.objects.create_user("other", password="pass-for-tests")
+        logged(
+            user=other, movie=self.movie, watched_date=timezone.now(), review=words, spoiler=True
+        )
+        body = self.client.get(self.url).content.decode()
+
+        local = body[body.index("movie-reviews-title") : body.index("movie-remote-reviews-title")]
+        spoiler = local[local.index('<details class="activity-spoiler') :]
+        self.assertIn("long-text-fold", spoiler)
+        self.assertIn("w199", spoiler)
+        self.assertIn("long-text-fold", body[body.index("movie-remote-reviews-title") :])
+
     def test_a_film_only_peers_have_reviewed_is_not_called_unreviewed(self):
         actor = FediRemoteActor.objects.create(
             id="https://peer.example/users/dana", username="dana", host="peer.example"

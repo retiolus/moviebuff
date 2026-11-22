@@ -48,6 +48,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **What the people you follow made of it**: their status, grade and, on a series, how far in they are.
 - Reviews from this server and from other servers, people you follow first; each has a full page of its own.
 - A review its author marked as a spoiler, here or on another server, stays folded behind its warning until you open it.
+- A long review folds behind Read more after its first lines, in feeds as in a title's reviews; on its own page it is shown whole. So does a long post from another server.
 - **Outside scores** from Rotten Tomatoes, IMDb, Metacritic, Trakt and TMDB.
 - **Details**: status, release dates, runtime, budget and takings, language, countries, studios or networks.
 - **Where to watch**: the streaming services that carry it in your country, by subscription or for free; a season or an episode is offered where its series streams. Your own Jellyfin leads the row, opened at that film, series, season or episode.

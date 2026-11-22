@@ -109,6 +109,11 @@ class SubjectReviewTests(TestCase):
         reviews = body[body.index("tv-reviews-title") :]
         self.assertLess(reviews.index("Mine."), reviews.index("Theirs."))
 
+    def test_a_long_review_folds_behind_read_more(self):
+        self.watch(self.other, "season", self.season, review=" ".join(["word"] * 200))
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, "long-text-fold")
+
     def test_a_viewing_the_reader_wrote_nothing_about_is_not_a_review(self):
         self.watch(self.user, "episode", self.episode, rating=4.0)
         self.client.force_login(self.user)

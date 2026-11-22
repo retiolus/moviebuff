@@ -48,21 +48,7 @@
 
     <div class="person-hero-body">
       {% if page.biography %}
-        {% comment %}Opened, the whole text replaces the head (people.css); the control stays put so focus does not fall off the page.{% endcomment %}
-        {% if page.biography|wordcount > 55 %}
-          <div class="person-bio">
-            <p class="person-bio-teaser">{{ page.biography|truncatewords:55 }}</p>
-            <details class="person-bio-fold">
-              <summary>
-                <span class="person-bio-closed">{% translate "Read more" %}</span>
-                <span class="person-bio-open">{% translate "Show less" %}</span>
-              </summary>
-              <p class="person-bio-text">{{ page.biography }}</p>
-            </details>
-          </div>
-        {% else %}
-          <p class="person-bio-text">{{ page.biography }}</p>
-        {% endif %}
+        {% include 'moviebuff/components/long_text.html' with body=page.biography|linebreaksbr classes="person-bio" length=330 %}
       {% endif %}
 
       {% if work_count %}

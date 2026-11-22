@@ -1,0 +1,12 @@
+{% load i18n long_text %}{% comment %}Past `length` characters (500 by default) the text folds behind Read more, open without a script (app.css). `body` is safe HTML; `whole` never folds.{% endcomment %}{% with limit=length|default:500 %}{% with head=body|head_of:limit %}{% if not whole and head %}
+<div class="long-text {{ classes }}">
+  <div class="long-text-head">{{ head }}</div>
+  <details class="long-text-fold">
+    <summary>
+      <span class="long-text-closed">{% translate "Read more" %}</span>
+      <span class="long-text-open">{% translate "Show less" %}</span>
+    </summary>
+    <div class="long-text-whole">{{ body }}</div>
+  </details>
+</div>
+{% else %}<div class="{{ classes }}">{{ body }}</div>{% endif %}{% endwith %}{% endwith %}

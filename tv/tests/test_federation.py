@@ -967,6 +967,13 @@ class TvRemoteIngestionTests(TestCase):
         self.assertIn("Great", body)
         self.assertIn("@bob@peer.example", body)
 
+    def test_a_long_peer_review_is_kept_whole_and_folds_on_the_show_page(self):
+        words = " ".join(f"w{number}" for number in range(1000))
+        upsert_remote_tv_review(self.actor, self._tv_note(review=words))
+        body = self.client.get(self.show.get_absolute_url()).content.decode()
+        self.assertIn("long-text-fold", body)
+        self.assertIn("w999", body)
+
     def test_a_peer_grade_with_nothing_written_stays_out_of_the_list(self):
         # A bare grade is a rating: it is counted in the average above, and the
         # section that quotes what peers wrote has nothing to quote.

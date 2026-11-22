@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 12:26+0100\n"
+"POT-Creation-Date: 2026-11-22 12:43+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9198,6 +9198,14 @@ msgstr ""
 msgid "<a href=\"%(login)s\">Log in</a> to see everything."
 msgstr "<a href=\"%(login)s\">Connectez-vous</a> pour tout voir."
 
+#: moviebuff/templates/moviebuff/components/long_text.html
+msgid "Read more"
+msgstr "Lire la suite"
+
+#: moviebuff/templates/moviebuff/components/long_text.html
+msgid "Show less"
+msgstr "Afficher moins"
+
 #: moviebuff/templates/moviebuff/components/media_facts.html
 msgid "Details"
 msgstr "Fiche technique"
@@ -11360,14 +11368,6 @@ msgid "%(age)s year old"
 msgid_plural "%(age)s years old"
 msgstr[0] "%(age)s an"
 msgstr[1] "%(age)s ans"
-
-#: people/templates/people/person.html
-msgid "Read more"
-msgstr "Lire la suite"
-
-#: people/templates/people/person.html
-msgid "Show less"
-msgstr "Afficher moins"
 
 #: people/templates/people/person.html
 msgid "title"

@@ -30,9 +30,9 @@ The reader's own leads the list. Each row carries a card's band; it omits the fi
     {% if review.review and review.warning %}
     <details class="activity-spoiler mb-1">
       {% include 'moviebuff/partials/spoiler_summary.html' with warning=review.warning %}
-      <p class="mb-1">{{ review.review|linebreaksbr }}</p>
+      {% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}
     </details>
-    {% elif review.review %}<p class="mb-1">{{ review.review|linebreaksbr }}</p>{% endif %}
+    {% elif review.review %}{% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The strip of a feed post: answering leads to the post's page, not a box in a list of many.{% endcomment %}
       {% comment %}Only where this server holds the post: a like or boost goes on a copy we have.{% endcomment %}
