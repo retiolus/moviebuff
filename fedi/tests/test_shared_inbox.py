@@ -222,6 +222,37 @@ class SharedInboxRoutingTests(TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(FediInboxActivity.objects.count(), 0)
 
+    def test_a_post_is_read_up_to_a_megabyte_like_on_mastodon(self):
+        FediFollowing.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id=self.remote_actor,
+            state=FediFollowing.ACCEPTED,
+        )
+        for size, status in (
+            (200 * 1024, 202),
+            (1024 * 1024, 202),
+            (1024 * 1024 + 1, 413),
+            (3 * 1024 * 1024, 413),
+        ):
+            with self.subTest(size=size):
+                create = {
+                    "type": "Create",
+                    "id": f"https://remote.example/notes/{size}/activity",
+                    "actor": self.remote_actor,
+                    "to": [AS_PUBLIC],
+                    "object": {"type": "Note", "id": f"https://remote.example/notes/{size}"},
+                }
+                padding = size - len(json.dumps({**create, "content": ""}))
+                create["content"] = "x" * padding
+                with patch("fedi.views.process_inbox_activity.delay"):
+                    response = shared_inbox(self.post(create))
+                self.assertEqual(response.status_code, status)
+
+    def test_a_length_that_is_no_number_is_refused(self):
+        request = self.post({"type": "Follow", "actor": self.remote_actor}, CONTENT_LENGTH="abc")
+
+        self.assertEqual(shared_inbox(request).status_code, 400)
+
     @override_settings(FEDI_INBOX_RATELIMIT=2)
     def test_one_delivery_costs_one_turn_of_the_rate_limit(self):
         # Two accounts follow the sender, so one post reaches two inboxes. It

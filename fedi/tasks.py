@@ -364,7 +364,9 @@ def process_inbox_activity(self, inbox_activity_id):
     except HttpSignatureError as exc:
         rec.status = FediInboxActivity.FAILED
         rec.last_error = str(exc)
-        rec.save(update_fields=["status", "last_error"])
+        # Nobody vouches for it: kept, a forged megabyte per member named would stay for good.
+        rec.body = ""
+        rec.save(update_fields=["status", "last_error", "body"])
         log_evt("inbox.verify.failed", inbox_activity_id=rec.id, error=str(exc))
         return False
 

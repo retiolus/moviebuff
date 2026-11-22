@@ -2242,7 +2242,12 @@ def _inbox_refusal(request):
         return HttpResponse(status=405)
     if not is_activitypub_media_type(request.headers.get("Content-Type", "")):
         return HttpResponse(status=415)
-    if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
+    # Judged on the length declared: the body is read no further, and not before the rate limit.
+    try:
+        declared = int(request.headers.get("Content-Length") or 0)
+    except ValueError:
+        return HttpResponse(status=400)
+    if declared > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
     ip = client_address(request)
     if not within_budget("fedi:inbox", ip, settings.FEDI_INBOX_RATELIMIT):

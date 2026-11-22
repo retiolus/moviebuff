@@ -280,10 +280,11 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
 **Incoming deliveries**
 
 - At the door: `401` without a `Signature` `keyId` (an RFC 9421-only sender falls back to
-  draft-cavage), `415` for another media type, `413` over 64 KiB, `429` past the rate limit, `403`
-  from a suspended server or account, `400` for invalid JSON; otherwise `202`.
+  draft-cavage), `415` for another media type, `413` when `Content-Length` says over 1 MiB, `429`
+  past the rate limit, `403` from a suspended server or account, `400` for invalid JSON; otherwise
+  `202`.
 - The signature is verified after the `202` and before any side effect; a delivery that fails
-  verification is dropped.
+  verification is dropped, its body with it.
 - The signature must cover `(request-target)`, `digest` and `date`. `Digest` must be `SHA-256=…` and
   `Date` within 300 s of arrival. Only RSA keys up to 4096 bits are accepted. The body's `actor`
   must be the signer.

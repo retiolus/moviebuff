@@ -87,6 +87,8 @@ class InboxSignatureTests(TestCase):
         record = FediInboxActivity.objects.get()
         self.assertEqual(record.status, FediInboxActivity.FAILED)
         self.assertEqual(record.last_error, "Bad digest")
+        # What nobody vouches for is not kept.
+        self.assertEqual(record.body, "")
         following.refresh_from_db()
         self.assertEqual(following.state, FediFollowing.PENDING)
         self.assertFalse(FediRemoteKey.objects.exists())

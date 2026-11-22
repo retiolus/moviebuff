@@ -369,7 +369,8 @@ REGISTRATION_MODES = ("open", "approval", "closed")
 REGISTRATION_MODE = env.str("REGISTRATION_MODE", default="approval")
 if REGISTRATION_MODE not in REGISTRATION_MODES:
     raise ImproperlyConfigured(f"REGISTRATION_MODE must be one of {', '.join(REGISTRATION_MODES)}")
-FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=64 * 1024)
+# Mastodon's own cap: a long post with its context and signatures fits under it.
+FEDI_INBOX_MAX_BODY = env.int("FEDI_INBOX_MAX_BODY", default=1024 * 1024)
 FEDI_INBOX_RATELIMIT = env.int("FEDI_INBOX_RATELIMIT", default=30)
 # Signed GETs per minute from one address: what a peer reading its followers' posts spends.
 FEDI_SIGNED_GET_RATELIMIT = env.int("FEDI_SIGNED_GET_RATELIMIT", default=300)
