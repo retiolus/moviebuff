@@ -54,6 +54,7 @@ from moviebuff.catalogues import (
     source_rank,
 )
 from moviebuff.logs import log_evt
+from moviebuff.viewings import kept_review
 from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
 from movies.selectors import resolve_movie
 from movies.services import remember_external_id
@@ -79,9 +80,6 @@ ACTION_TO_WIRE = {WATCHED: WIRE_COMPLETE, WATCHLIST: WIRE_WISHLIST}
 
 # What leaves the question of which title a note names open, rather than answered.
 TITLE_UNANSWERED = (TmdbUnavailable, PeerUnavailable)
-
-# A peer decides how long its own reviews are; this bounds what we keep of one.
-MAX_REVIEW_CHARS = 2000
 
 # What TMDB calls a field, and what this project calls it.
 TMDB_FIELDS = {
@@ -476,7 +474,7 @@ def review_of(obj: dict) -> str:
     review = obj.get("review")
     if not isinstance(review, str) or not review.strip():
         review = mark_in(obj).review
-    return review.strip()[:MAX_REVIEW_CHARS]
+    return kept_review(review.strip())
 
 
 def watched_date_of(obj: dict):

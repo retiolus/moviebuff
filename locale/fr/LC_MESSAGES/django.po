@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 20:43+0100\n"
+"POT-Creation-Date: 2026-11-22 12:26+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2180,6 +2180,12 @@ msgstr "Rien de trouvé sur MovieBuff"
 #: imports/templates/imports/components/item_row.html
 msgid "Only part of it was watched, and only that part will be ticked off."
 msgstr "Seule une partie a été vue, et seule cette partie sera cochée."
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "Review over %(limit)s characters: the rest is left out."
+msgstr ""
+"Critique de plus de %(limit)s caractères : la suite est laissée de côté."
 
 #: imports/templates/imports/components/item_row.html
 msgid "Find it"
@@ -8863,17 +8869,18 @@ msgstr ""
 "Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, "
 "et l'ouvrent s'ils le souhaitent."
 
-#: moviebuff/reviews.py moviebuff/shelves.py
-msgid "Rating"
-msgstr "Note"
+#: moviebuff/reviews.py
+#, python-format
+msgid "Optional, %(limit)s characters at most."
+msgstr "Facultatif, %(limit)s caractères maximum."
 
 #: moviebuff/reviews.py users/templates/users/home.html
 msgid "Review"
 msgstr "Critique"
 
-#: moviebuff/reviews.py
-msgid "Optional, 500 characters at most."
-msgstr "Facultatif, 500 caractères maximum."
+#: moviebuff/reviews.py moviebuff/shelves.py
+msgid "Rating"
+msgstr "Note"
 
 #: moviebuff/reviews.py
 msgid "Marked as a spoiler by its author"

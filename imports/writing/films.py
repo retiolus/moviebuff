@@ -13,16 +13,13 @@ from django.utils.translation import ngettext
 from imports.sources import WATCHED, WATCHLIST
 from imports.writing.shared import Unwritten, day_of, joined, viewing_date
 from moviebuff.viewing_dates import Precision
-from moviebuff.viewings import BARE, Held, taken_back_that_day
+from moviebuff.viewings import BARE, Held, kept_review, taken_back_that_day
 from moviebuff.visibility import default_for
 from moviebuff.watchlists import shelve
 from movies.entries import log_viewing
 from movies.models import Watched, WatchedRemoval, Watchlist
 from movies.publishing import publish_viewing, publish_watchlist_line
 from movies.selectors import has_come_out, logged_entry
-
-# A source may hand over more than the column holds.
-MOVIE_REVIEW_LIMIT = 500
 
 
 def held_movie(user, item, movie) -> str:
@@ -64,10 +61,10 @@ def write_movie(user, item, movie, source_key):
         # A film has no "watching" or "dropped" here: only a grade is written.
         if held == Held.GRADE_ONLY:
             return _write_plays(user, item, movie, source_key, [(item.source_ref, None)])
-        return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT) if entry else ""
+        return _fill_in(entry, item, source_key) if entry else ""
     if not item.viewings and entry is not None and entry.watched_date is not None:
         # Not a diary: the viewings here already say when.
-        return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT)
+        return _fill_in(entry, item, source_key)
     return _write_plays(user, item, movie, source_key, _plays(item), again=bool(held))
 
 
@@ -124,12 +121,12 @@ def _write_plays(user, item, movie, source_key, plays, *, again=False):
         done.append(_("Logged as watched."))
     entry = logged_entry(movie, user)
     if entry is not None and already_logged:
-        done.append(_fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT))
+        done.append(_fill_in(entry, item, source_key))
     return joined(*done)
 
 
 def _grade_of(item) -> tuple:
-    review = (item.review or "")[:MOVIE_REVIEW_LIMIT]
+    review = kept_review(item.review or "")
     return item.rating, review, bool(item.spoiler and review)
 
 
@@ -167,14 +164,14 @@ def _same_month_or_year(viewing, day) -> bool:
     return viewing.watched_precision == Precision.YEAR and logged.year == day.year
 
 
-def _fill_in(entry, item, source_key, *, limit):
+def _fill_in(entry, item, source_key):
     """Add to a viewing the member already has, without touching what is there."""
     filled = []
     if entry.rating is None and item.rating is not None:
         entry.rating = item.rating
         filled.append("rating")
     if not entry.review and item.review:
-        entry.review = item.review[:limit]
+        entry.review = kept_review(item.review)
         # The warning is about those words, so it comes with them, and only then.
         entry.spoiler = bool(item.spoiler)
         filled.append("review")

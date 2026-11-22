@@ -15,7 +15,7 @@ from moviebuff.catalogues import provider_pattern
 from moviebuff.facts import language_name
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
-from moviebuff.viewings import source_field
+from moviebuff.viewings import REVIEW_KEPT, source_field
 
 from .utils import tmdb_poster_url
 
@@ -242,7 +242,7 @@ class Watched(models.Model):
     rating = models.FloatField(
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)], null=True, blank=True
     )
-    review = models.TextField(max_length=500, blank=True)
+    review = models.TextField(max_length=REVIEW_KEPT, blank=True)
     # The review gives the film away: travels as a content warning, folded here for every reader but
     # the author.
     spoiler = models.BooleanField(default=False, db_default=False)

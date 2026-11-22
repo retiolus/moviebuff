@@ -1,4 +1,4 @@
-"""Where a viewing came from (typed, scrobbled, imported), for films and series alike.
+"""What films and series share about a viewing: its source, its grade, its review's length.
 
 One list for both apps, or a source is recorded under two names. Not about titles.
 """
@@ -8,6 +8,7 @@ import datetime
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
+from django.utils.text import normalize_newlines
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.viewing_dates import (
@@ -183,3 +184,14 @@ def regrade(viewing, grade) -> bool:
 
 def review_written(review: str, before: tuple | None) -> bool:
     return bool(review) and (before is None or before[1] != review)
+
+
+# What a member writes in one review here.
+REVIEW_LENGTH = 2000
+# What is kept of one written elsewhere, brought by an import or a peer's note.
+REVIEW_KEPT = 10_000
+
+
+def kept_review(text: str) -> str:
+    """Return the part of a review written elsewhere that is kept here, trimmed as a form trims."""
+    return normalize_newlines(text)[:REVIEW_KEPT].strip()

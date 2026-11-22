@@ -90,7 +90,7 @@ activity's) are trimmed:
 | `movie` | `tmdb_id` (int) and `imdb_id` (string), each sent when known. Films only. |
 | `movieAction` | `watched` or `watchlist`. Films only. Older MovieBuff peers read this field. |
 | `rating` | 0.5 to 5 in half steps. Absent when no grade was given. |
-| `review` | Plain text, at most 500 characters sent (up to 2000 accepted). `content` carries the HTML. |
+| `review` | Plain text: at most 2,000 characters written here, up to 10,000 brought by an import; up to 10,000 kept from a peer. `content` carries the HTML. |
 | `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
 | `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
 

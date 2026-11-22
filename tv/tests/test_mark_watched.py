@@ -40,6 +40,24 @@ class MarkWatchedViewTests(TestCase):
         self.assertEqual(self._watched_episode_ids(), {self.e1.id, self.e2.id})
         self.assertEqual(progress_state(self.user, self.season), "watched")
 
+    def test_a_review_brought_longer_may_shrink_never_grow(self):
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], review="w" * 5000)
+
+        def save(review):
+            self.client.post(
+                reverse("tv_mark_watched", args=["season", self.season.id]),
+                {
+                    "watched_date": "2026-08-13",
+                    "episode": [self.e1.id, self.e2.id],
+                    "review": review,
+                },
+            )
+            return len(TvWatch.objects.get(user=self.user, season=self.season).review)
+
+        self.assertEqual(save("w" * 5001), 5000)
+        self.assertEqual(save("w" * 2500), 2500)
+        self.assertEqual(save("w" * 2501), 2500)
+
     def test_clearing_an_episode_on_re_open_drops_its_tick(self):
         self._mark_season([self.e1, self.e2])
         self._mark_season([self.e1])

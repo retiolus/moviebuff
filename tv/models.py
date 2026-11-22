@@ -23,7 +23,7 @@ from moviebuff.catalogues import provider_pattern
 # different question.
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
-from moviebuff.viewings import source_field
+from moviebuff.viewings import REVIEW_KEPT, source_field
 from movies.utils import tmdb_poster_url
 
 # One source can expose several schemes (TheTVDB aired vs DVD), so the token names both.
@@ -596,7 +596,7 @@ class TvWatch(SubjectMixin, models.Model):
         blank=True,
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
     )
-    review = models.TextField(blank=True, default="", max_length=2000)
+    review = models.TextField(blank=True, default="", max_length=REVIEW_KEPT)
     # The review gives the episode away: it travels as a content warning and folds for every reader
     # but the author.
     spoiler = models.BooleanField(default=False)

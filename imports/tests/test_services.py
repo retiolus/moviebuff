@@ -14,7 +14,7 @@ from fedi.models import FediActivity
 from imports import services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
-from moviebuff.viewings import Held
+from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
     TvEpisode,
@@ -346,6 +346,26 @@ class MovieWriteTests(TestCase):
 
         entry = Watched.objects.get(user=self.user, movie=self.movie)
         self.assertEqual(entry.rating, 2.0)
+
+    def test_a_review_arrives_whole_up_to_what_an_import_keeps(self):
+        for written, kept, already_logged in (
+            ("w" * 7000, "w" * 7000, False),
+            ("w" * 7000, "w" * 7000, True),
+            ("w" * (REVIEW_KEPT + 1), "w" * REVIEW_KEPT, False),
+            ("One.\r\nTwo.", "One.\nTwo.", False),
+        ):
+            with self.subTest(length=len(written), already_logged=already_logged):
+                Watched.all_viewings.filter(user=self.user).delete()
+                self.job.items.all().delete()
+                if already_logged:
+                    Watched.objects.create(
+                        user=self.user, movie=self.movie, watched_date=timezone.now()
+                    )
+                self.item(review=written)
+
+                services.apply(self.job)
+
+                self.assertEqual(Watched.objects.get(user=self.user).review, kept)
 
     def test_a_review_the_member_already_wrote_is_not_overwritten(self):
         Watched.objects.create(
@@ -869,6 +889,13 @@ class SeriesWriteTests(TestCase):
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(watch.rating, 2.0)
         self.assertEqual(watch.review, "Theirs.")
+
+    def test_a_season_review_arrives_whole_up_to_what_an_import_keeps(self):
+        self.item(review="w" * 3000)
+
+        services.apply(self.job)
+
+        self.assertEqual(TvWatch.objects.get(user=self.user, season=self.season).review, "w" * 3000)
 
     def test_a_list_saying_wishlist_lands_on_the_watchlist_and_not_on_progress(self):
         self.item(shelf="watchlist", season=None, show=self.show)

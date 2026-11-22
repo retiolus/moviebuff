@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
+from django.utils.text import normalize_newlines
 
 from imports.sources import SOURCE_CHOICES
 from moviebuff.catalogues import MOVIE, TV
-from moviebuff.viewings import Held
+from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.utils import tmdb_poster_url
 
 KIND_CHOICES = [(MOVIE, "Movie"), (TV, "Series")]
@@ -197,6 +198,11 @@ class ImportItem(models.Model):
     @property
     def needs_review(self) -> bool:
         return self.state in (self.DOUBTFUL, self.UNMATCHED)
+
+    @property
+    def review_cut(self) -> bool:
+        """Whether the review is longer than an import keeps."""
+        return len(normalize_newlines(self.review)) > REVIEW_KEPT
 
     @property
     def spans(self) -> list[dict]:

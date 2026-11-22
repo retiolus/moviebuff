@@ -5,6 +5,7 @@ import re
 import time
 
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -165,6 +166,102 @@ class EditViewingTests(TestCase):
         intruder = User.objects.create_user("intruder", password="pass-for-tests")
         self.client.force_login(intruder)
         self.assertEqual(self.client.get(self.url).status_code, 404)
+
+
+class ReviewLengthTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def save(self, review, entry=None):
+        url = (
+            reverse("edit_watched", args=[entry.id])
+            if entry
+            else reverse("add_to_watched", args=[self.movie.id])
+        )
+        return self.client.post(url, {"watched_date": "2026-08-10", "rating": "", "review": review})
+
+    def brought(self, review):
+        return Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.make_aware(datetime.datetime(2026, 8, 10, 12)),
+            review=review,
+        )
+
+    def test_a_review_written_here_is_two_thousand_characters_at_most(self):
+        self.save("w" * 2001)
+        self.assertFalse(Watched.objects.exists())
+
+        self.save("w" * 2000)
+        self.assertEqual(Watched.objects.get().review, "w" * 2000)
+
+    def test_a_line_break_counts_as_one_character_as_in_the_browser(self):
+        self.save("w" * 999 + "\r\n" + "w" * 1000)
+
+        self.assertEqual(Watched.objects.get().review, "w" * 999 + "\n" + "w" * 1000)
+
+    def test_a_longer_review_brought_from_elsewhere_may_shrink_never_grow(self):
+        entry = self.brought("w" * 7000)
+
+        self.save("w" * 7001, entry)
+        entry.refresh_from_db()
+        self.assertEqual(len(entry.review), 7000)
+
+        self.save("w" * 6000, entry)
+        entry.refresh_from_db()
+        self.assertEqual(len(entry.review), 6000)
+
+        self.save("w" * 6001, entry)
+        entry.refresh_from_db()
+        self.assertEqual(len(entry.review), 6000)
+
+    def test_the_form_says_how_long_a_brought_review_may_stay(self):
+        entry = self.brought("w" * 7000)
+
+        response = self.client.get(reverse("edit_watched", args=[entry.id]))
+
+        self.assertContains(response, 'maxlength="7000"')
+        self.assertContains(response, "7,000 characters at most")
+
+    def test_an_emoji_counts_as_two_characters_as_in_the_browser(self):
+        self.save("😀" + "w" * 1999)
+        self.assertFalse(Watched.objects.exists())
+
+        entry = self.brought("😀" * 5 + "w" * 2995)
+        self.assertContains(
+            self.client.get(reverse("edit_watched", args=[entry.id])), 'maxlength="3005"'
+        )
+
+        self.save("😀" * 5 + "w" * 2994, entry)
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "😀" * 5 + "w" * 2994)
+
+    def test_saving_a_review_cut_after_a_space_untouched_changes_nothing(self):
+        entry = self.brought("word " * 2000)
+
+        response = self.save("word " * 2000, entry)
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "word " * 2000)
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)], ["Nothing changed."]
+        )
+
+    def test_saving_a_review_untouched_keeps_the_line_breaks_it_was_stored_with(self):
+        entry = self.brought("One.\r\nTwo.")
+
+        response = self.save("One.\r\nTwo.", entry)
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "One.\r\nTwo.")
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)], ["Nothing changed."]
+        )
 
 
 class OneGradePerTitleTests(TestCase):

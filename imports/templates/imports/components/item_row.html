@@ -76,6 +76,12 @@
           </div>
           {% endif %}
 
+          {% if item.review_cut %}
+          <div class="small text-warning-emphasis">
+            {% blocktranslate with limit=review_kept|floatformat:"g" %}Review over {{ limit }} characters: the rest is left out.{% endblocktranslate %}
+          </div>
+          {% endif %}
+
           {% if item.note %}
           <div class="small text-body-secondary fst-italic">{{ item.note }}</div>
           {% endif %}

@@ -18,6 +18,7 @@ from imports.forms import UploadForm
 from imports.models import ImportItem, ImportJob
 from moviebuff.catalogues import MOVIE, TV
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.viewings import REVIEW_KEPT
 
 # The correction page shows the site's own search page size.
 PER_PAGE = 10
@@ -90,6 +91,7 @@ def review(request, job_id):
             "counts": services.counts(job),
             "progress": services.progress(job),
             "left_out": _left_out(job),
+            "review_kept": REVIEW_KEPT,
             **selectors.review(job),
         },
     )

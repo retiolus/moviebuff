@@ -1,6 +1,10 @@
 """Review row and log forms shared by films and series: spoiler flag, star scale, viewing form."""
 
 from django import forms
+from django.core.validators import MaxLengthValidator
+from django.utils.formats import number_format
+from django.utils.functional import lazy
+from django.utils.text import normalize_newlines
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
@@ -8,6 +12,7 @@ from fedi.audience import shown_as
 from fedi.selectors import NO_STRIP, note_address
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import ViewingDateForm
+from moviebuff.viewings import REVIEW_LENGTH
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 
 # Half a star at a time, lowest first, so the arrow keys move through the star widget as it looks.
@@ -25,6 +30,51 @@ def spoiler_form_field() -> forms.BooleanField:
     )
 
 
+def as_the_browser_counts(text: str) -> int:
+    """A line break is one character and an emoji two, as ``maxlength`` counts them."""
+    return len(normalize_newlines(text).encode("utf-16-le")) // 2
+
+
+class _AtMostAsTheBrowserCounts(MaxLengthValidator):
+    def clean(self, x):
+        return as_the_browser_counts(x)
+
+
+class ReviewField(forms.CharField):
+    """A review, as long as the browser lets one be typed: posted, a line break is two."""
+
+    def __init__(self, *, max_length: int, **kwargs):
+        super().__init__(max_length=max_length, **kwargs)
+        self.validators = [
+            *(v for v in self.validators if not isinstance(v, MaxLengthValidator)),
+            _AtMostAsTheBrowserCounts(max_length),
+        ]
+
+    def to_python(self, value):
+        return normalize_newlines(super().to_python(value))
+
+
+def review_limit(saved: str | None) -> int:
+    """How long a review may be: a longer one brought from elsewhere may shrink, never grow."""
+    return max(REVIEW_LENGTH, as_the_browser_counts(saved or ""))
+
+
+def _at_most(limit: int) -> str:
+    return gettext("Optional, %(limit)s characters at most.") % {
+        "limit": number_format(limit, force_grouping=True)
+    }
+
+
+def review_form_field(limit: int) -> ReviewField:
+    return ReviewField(
+        label=_("Review"),
+        max_length=limit,
+        required=False,
+        help_text=lazy(_at_most, str)(limit),
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": limit}),
+    )
+
+
 def spoils(cleaned: dict) -> bool:
     """Whether a log form's cleaned data marks its review as a spoiler (no words, no fold)."""
     return bool(cleaned.get("spoiler") and cleaned.get("review"))
@@ -38,24 +88,33 @@ class GradeForm(ViewingDateForm):
         required=False,
         empty_value=None,
     )
-    review = forms.CharField(
-        label=_("Review"),
-        max_length=500,
-        required=False,
-        help_text=_("Optional, 500 characters at most."),
-        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
-    )
+    review = review_form_field(REVIEW_LENGTH)
     spoiler = spoiler_form_field()
     visibility = visibility_form_field()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["review"] = review_form_field(review_limit(self.initial.get("review")))
+
+    def clean_review(self):
+        written = self.cleaned_data["review"]
+        saved = self.initial.get("review") or ""
+        # Saved unchanged, a review keeps the text it was stored with: a rewrite would post it.
+        return saved if normalize_newlines(saved).strip() == written else written
 
 
 class LogForm(GradeForm, forms.ModelForm):
     def __init__(self, *args, graded=None, **kwargs):
+        if graded is not None:
+            # Before the form is built: the review's limit is read from it.
+            kwargs["initial"] = {
+                **(kwargs.get("initial") or {}),
+                "review": graded.review,
+                "spoiler": graded.spoiler,
+            }
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
-        if graded is not None:
-            self.initial.update(review=graded.review, spoiler=graded.spoiler)
         rating = (graded or self.instance).rating
         if rating is not None:
             # A rating off the half-star scale would check no radio, and the next save would clear

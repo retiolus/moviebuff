@@ -5,7 +5,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 
 ## Your diary
 
-- **Log a viewing** with a date, an optional half-star grade and a review.
+- **Log a viewing** with a date, an optional half-star grade and a review of up to 2,000 characters. A longer review brought by an import keeps its length, and may be shortened but not lengthened.
 - **Watch it again, log it again**: Watched again today in a watched title's menu, or Watched again… for another day, on a film, a series, a season or an episode. Each viewing is kept, nothing is overwritten, and its post says you rewatched it. A second viewing on a day already logged adds nothing; a day given to a viewing you had left undated dates that viewing; a rewatch dated before your first viewing is refused, and so is a correction moving one there.
 - **One rating and one review per title**, kept on your first viewing of it: a rewatch adds a day to your diary, not a second opinion. Rating it again from a later viewing changes the one grade.
 - A film or a series that is not out yet cannot be marked watched or rated: a film is out once any of its release dates has passed, anywhere, and one dated nowhere counts as out. It can still go on your watchlist.
@@ -118,6 +118,7 @@ See [federation.md](federation.md) for what travels between servers.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten. A viewing logged the same day is not doubled; an undated one takes the import's day; an earlier one becomes your first viewing and carries the title's grade.
+- A review arrives whole up to 10,000 characters; a longer one keeps its first 10,000, and its row says so before anything is written.
 - A Letterboxd review arrives as plain text: italics, bold and quotes keep their words, and a link to another site keeps its address beside them. A link back into Letterboxd keeps its words only.
 - Nothing an import writes is pushed into your followers' feeds, not even a post it completes.
 - A series moves as it does on the site: an episode imported as seen after you dropped it picks it up again, one that finishes it turns Watching into Watched and dates its viewing, and a season with an episode still to come is not finished. A title seen today keeps the time of the import.

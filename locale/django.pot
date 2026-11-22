@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 20:43+0100\n"
+"POT-Creation-Date: 2026-11-22 12:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2006,6 +2006,11 @@ msgstr ""
 
 #: imports/templates/imports/components/item_row.html
 msgid "Only part of it was watched, and only that part will be ticked off."
+msgstr ""
+
+#: imports/templates/imports/components/item_row.html
+#, python-format
+msgid "Review over %(limit)s characters: the rest is left out."
 msgstr ""
 
 #: imports/templates/imports/components/item_row.html
@@ -8276,16 +8281,17 @@ msgid ""
 "want to."
 msgstr ""
 
-#: moviebuff/reviews.py moviebuff/shelves.py
-msgid "Rating"
+#: moviebuff/reviews.py
+#, python-format
+msgid "Optional, %(limit)s characters at most."
 msgstr ""
 
 #: moviebuff/reviews.py users/templates/users/home.html
 msgid "Review"
 msgstr ""
 
-#: moviebuff/reviews.py
-msgid "Optional, 500 characters at most."
+#: moviebuff/reviews.py moviebuff/shelves.py
+msgid "Rating"
 msgstr ""
 
 #: moviebuff/reviews.py

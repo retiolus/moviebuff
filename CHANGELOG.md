@@ -40,6 +40,8 @@
 - Moderators remove a review alone or a whole post; the entry stays in your library.
 - When two pages of one movie are merged, your posts about it name the page kept.
 - An import moves a series' standing by the site's rules, and keeps today's time.
+- A review can be 2,000 characters long, for a movie as for a series.
+- Reviews from other servers are kept up to 10,000 characters.
 
 ### Fixed
 
@@ -57,6 +59,7 @@
 - Importing a movie you had taken back no longer fails with an error.
 - An imported series records which service it came from.
 - Imported Letterboxd reviews no longer show their HTML; links to other sites keep their address.
+- Imports keep reviews whole, up to 10,000 characters.
 
 ### Upgrading
 

@@ -279,6 +279,15 @@ class ReviewTests(TestCase):
 
         self.assertContains(self.client.get(reverse("import_review", args=[self.job.pk])), said)
 
+    def test_a_row_says_when_its_review_is_longer_than_an_import_keeps(self):
+        said = "Review over 10,000 characters: the rest is left out."
+        ImportItem.objects.filter(pk=self.sure.pk).update(review="w" * 10_000)
+        self.assertNotContains(self.client.get(reverse("import_review", args=[self.job.pk])), said)
+
+        ImportItem.objects.filter(pk=self.sure.pk).update(review="w" * 10_001)
+
+        self.assertContains(self.client.get(reverse("import_review", args=[self.job.pk])), said)
+
     def test_the_page_puts_what_needs_a_decision_first(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 

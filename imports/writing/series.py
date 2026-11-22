@@ -13,7 +13,7 @@ from django.utils.translation import ngettext
 from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST
 from imports.writing.shared import Unwritten, day_of, joined, viewing_date
 from moviebuff.viewing_dates import Precision
-from moviebuff.viewings import Held, taken_back_that_day
+from moviebuff.viewings import Held, kept_review, taken_back_that_day
 from moviebuff.visibility import default_for
 from tv.models import (
     TvEpisode,
@@ -32,9 +32,6 @@ from tv.services.progress import is_finished, set_progress
 from tv.services.removals import viewings_under
 from tv.services.viewings import has_aired, set_watched, tick_episodes
 from tv.services.watchlist import set_watchlist
-
-# A source may hand over more than the column holds.
-TV_REVIEW_LIMIT = 2000
 
 
 def held_series(user, item, subject) -> str:
@@ -96,7 +93,7 @@ def write_series(user, item, subject, source):
 
 def _graded(user, item, subject, source) -> str:
     """Log a title graded and never logged as seen on an unknown day; no episode is ticked."""
-    review = (item.review or "")[:TV_REVIEW_LIMIT]
+    review = kept_review(item.review or "")
     log_viewing(
         user,
         TvWatch(
@@ -155,7 +152,7 @@ def _write_watched(user, item, subject, source):
         episodes_watched=seen,
         **dated,
         rating=item.rating,
-        review=(item.review or "")[:TV_REVIEW_LIMIT],
+        review=kept_review(item.review or ""),
         spoiler=item.spoiler,
     )
     return joined(logged, *done)
@@ -178,7 +175,7 @@ def _write_series_said(user, item, show, source):
                 source=source,
                 **_last_seen(user, show),
                 rating=item.rating,
-                review=(item.review or "")[:TV_REVIEW_LIMIT],
+                review=kept_review(item.review or ""),
                 spoiler=item.spoiler,
             )
         )
