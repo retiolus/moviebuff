@@ -52,8 +52,7 @@
         </ul>
 
         {% include 'moviebuff/components/where_to_watch.html' %}
-        {% comment %}On a phone the row goes inside the folded details, where it
-        has room; here it stays under where to watch.{% endcomment %}
+        {% comment %}On a phone the row goes inside the folded details.{% endcomment %}
         <div{% if facts %} class="d-none d-md-block"{% endif %}>{% include 'moviebuff/components/more_at.html' %}</div>
       </div>
 
@@ -75,12 +74,7 @@
 
       {% include 'people/components/credits.html' %}
 
-      {% comment %}The reader's own review, when they wrote one, leads
-      this list rather than standing in a section of its own above it —
-      see `review_row.html`. Their viewings without words are not reviews
-      and are not here: the card beside this says where the subject stands,
-      and the history under it says every gesture that got it there.
-      {% endcomment %}
+      {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
       <div class="title-reviews">
         <section class="mt-5" aria-labelledby="tv-reviews-title">
           <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>

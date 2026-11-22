@@ -1,10 +1,6 @@
-"""The keys peers sign with, and who signed a GET by them, without asking anybody.
+"""The keys peers sign with, and who signed a GET by them, without fetching anything.
 
-A GET is answered inside the request, where nothing may be fetched from
-anywhere, so a key is learned out of band and only from its owner: when a
-delivery it signed has just verified against it, or when the actor document
-that publishes it was read for some other reason. :func:`signer_of` then needs
-nothing but the row.
+A GET is answered inside the request, so a key is learned out of band, only from its owner.
 """
 
 from __future__ import annotations
@@ -29,19 +25,15 @@ from .utils import (
     signed_string,
 )
 
-# What a signed GET has to have signed for it to say who is asking: the request
-# itself, so it cannot be replayed at another address; the host, so it cannot be
-# replayed at another server; and the date, so it cannot be replayed later.
+# What a signed GET must have signed to say who asks: the request, the host and the date, against
+# replay.
 SIGNED_GET_HEADERS = frozenset({"(request-target)", "host", "date"})
 
 
 def remember_key(key_id: str, owner: str, public_key_pem: str) -> bool:
     """Hold ``owner``'s key under the ``key_id`` its signatures name.
 
-    In place of any other held for them: an actor publishes one key, and one it
-    has stopped publishing may be one it stopped trusting. Only a key filed under
-    its owner's own address, though: a document naming somebody else's key is
-    not taking it over.
+    Replaces any other held for them, and only a key filed under its owner's own address.
     """
     if not (key_id and owner and public_key_pem) or not files_under(key_id, owner):
         return False
@@ -65,9 +57,7 @@ def remember_key(key_id: str, owner: str, public_key_pem: str) -> bool:
 def remember_published_key(actor_id: str, document: object) -> bool:
     """Hold the key an actor document publishes, when it is that actor's own.
 
-    The document has to be the actor's, read from its address or sent by it, and
-    the key must not say it belongs to anybody else: a key a document only
-    mentions is not one its subject vouched for.
+    A key a document merely mentions is not one its subject vouched for.
     """
     if not isinstance(document, dict) or not same_actor(document.get("id"), actor_id):
         return False
@@ -90,9 +80,7 @@ def stored_key(key_id: str) -> FediRemoteKey | None:
 def claimed_signer(request: HttpRequest) -> str | None:
     """Return the owner of the key a request's signature names, unchecked, if it is held.
 
-    A first look and never a verdict: anybody may name any key. It tells whether
-    checking the signature could change the answer, so that a read whose answer
-    it could not change is spared the check.
+    A first look, never a verdict: anybody may name any key.
     """
     key_id = parse_signature_header(request.headers.get("Signature", "")).get("keyId", "")
     key = stored_key(key_id) if key_id else None
@@ -102,14 +90,7 @@ def claimed_signer(request: HttpRequest) -> str | None:
 def signer_of(request: HttpRequest) -> str | None:
     """Return the account that signed a GET, or ``None`` for nobody in particular.
 
-    Anything short of a signature that holds — none at all, a key not held yet, a
-    header left out of it, a date out of range — reads as nobody rather than as
-    an error. A GET whose signature fails is still a GET, and it may read
-    whatever anybody may.
-
-    The request line is tried with its query and without: servers differ on
-    which one they sign, and both say the same thing about where the request was
-    going. The host is ours, whatever the request claims it was sent to.
+    Anything short of a valid signature reads as nobody; the host is ours, whatever it claims.
     """
     header = request.headers.get("Signature")
     if not header:
@@ -126,6 +107,7 @@ def signer_of(request: HttpRequest) -> str | None:
     key = stored_key(params.get("keyId", ""))
     if key is None or not signature:
         return None
+    # Servers differ on whether they sign the query: try the path with it and without.
     targets = dict.fromkeys([request.get_full_path(), request.path])
     try:
         candidates = [

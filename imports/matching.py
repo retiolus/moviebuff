@@ -1,45 +1,6 @@
-"""Find the title an imported entry names, cataloguing it when it is missing.
+"""Find the title an imported entry names, cataloguing it when missing, and say how sure it is.
 
-Five ways in, tried in order of how much they prove:
-
-1. **An identifier already paired here.** Certain, and free: the pairing was
-   established once and every import after the first reads it back. Certain of
-   the number, that is, and not of which shelf it belongs on — so what the entry
-   calls itself decides which catalogue the number is put to, and for a number a
-   catalogue keeps two of it decides the only one it is put to at all. A pairing
-   only another server made is not one of them: the first server to claim a
-   number keeps it until a better source says otherwise, so it waits for step 4.
-2. **TMDB's own number, handed over by the source.** A media server's library
-   carries the numbers TMDB catalogues by, and such a number does not suggest a
-   title — it names one. So it is brought straight in rather than turned back
-   into words and searched for, which could only be less certain, and which on a
-   title somebody has filmed twice would sometimes land on the wrong one. An
-   IMDb or TheTVDB number names a title as surely, once TMDB has said which of
-   its own it keeps that number beside.
-3. **The anime correspondence table.** A MyAnimeList number is not something a
-   title search could recover — the same anime is romanised three ways and cut
-   into cours nobody else numbers alike — so the table is what turns it into a
-   TMDB anchor, and the pairing it gives is filed so step 1 answers next time.
-4. **A pairing only another server made.** Offered, never ticked.
-5. **The title, asked of TMDB.** All a Letterboxd export leaves to go on. A
-   title and a year that match exactly, and match one film, is as good as an
-   identifier. Anything less is a guess, and a guess is handed to the member
-   rather than acted on. Both catalogues are asked, because a source is not
-   always in a position to know which of the two it is handing over.
-
-An episode a source names by its own number alone, without its series or its
-place, goes none of these ways: only a catalogue keeping that number can say
-where it sits, so it is placed by the number or not at all.
-
-Whichever of them answered, a row that named a season of a series is narrowed
-onto that season before it is handed back. The numbers a source carries always
-name the series — no catalogue numbers a season in a space a media server keeps
-— so the season is said beside them, and the narrowing is where the two are put
-back together.
-
-Nothing here writes to a member's account. It finds the title, catalogues it if
-this server does not hold it, and says how sure it is; whether that becomes a
-viewing is decided later, by the member, and written by :mod:`imports.services`.
+Five ways in, by strength: a pairing here, TMDB's number, the anime table, a peer, a title.
 """
 
 from __future__ import annotations
@@ -73,12 +34,8 @@ YEARS_LATER = 2
 # How far a title of the other kind may be dated from a source's year.
 YEARS_APART_ACROSS_KINDS = 1
 
-# The catalogues that number their films and their series apart, each from one.
-# 603 is a film on TMDB and also an unrelated series, so a number of theirs read
-# on the wrong shelf does not fail to find anything — it finds something else,
-# and says it is certain. TheTVDB does the same: Wikidata files its film numbers
-# on films and TMDB its series numbers on series. An IMDb number is one space for
-# both and carries no such trap.
+# Catalogues that number films and series apart: 603 is a film and an unrelated series.
+# The wrong shelf finds something else and claims certainty; IMDb numbers share one space.
 TWO_CATALOGUES = ("tmdb", "tvdb")
 
 PEERS_ONLY = _(
@@ -89,11 +46,8 @@ PEERS_ONLY = _(
 
 @dataclass(frozen=True)
 class Match:
-    """Where an entry landed, and how much that is worth.
-
-    ``certain`` is what decides whether the member finds the row ticked or has
-    to tick it themselves. ``note`` says why when it is not, in words meant to
-    be read on the review page.
+    """Where an entry landed and how much that is worth: ``certain`` decides whether the row
+    arrives ticked, ``note`` says why not.
     """
 
     movie: object = None
@@ -112,12 +66,9 @@ class Match:
 
 @dataclass(frozen=True)
 class _Found:
-    """What one of TMDB's two catalogues answered, and how it was asked.
+    """What one of TMDB's two catalogues answered; ``dated`` is whether the year was still asked.
 
-    ``dated`` is whether the year was still on the question when these came
-    back. A search that found nothing for the year given and something without
-    it has answered a different question, and the difference is what stands
-    between a title that is the same film and a title that is a remake.
+    A hit found only after dropping the year may be a remake.
     """
 
     results: list
@@ -125,12 +76,8 @@ class _Found:
 
 
 def normalise(title: str) -> str:
-    """Reduce a title to what two catalogues can be expected to spell alike.
-
-    Accents, case and punctuation are where the same film is written two ways —
-    "Mission: Impossible – Dead Reckoning" against "Mission Impossible Dead
-    Reckoning" — and none of them tells two films apart. What is left is words
-    and digits, which do.
+    """Reduce a title to what two catalogues spell alike: accents, case and punctuation go, words
+    and digits stay.
     """
     stripped = unicodedata.normalize("NFKD", title or "")
     stripped = "".join(ch for ch in stripped if not unicodedata.combining(ch))
@@ -139,19 +86,14 @@ def normalise(title: str) -> str:
 
 
 class Matcher:
-    """Find titles for a run of entries, keeping what it learns along the way.
-
-    Built once per import and reused, because both of the expensive things it
-    needs — the TMDB client and the correspondence table — are worth paying for
-    once across a whole list rather than once per title.
+    """Find titles for a run of entries, built once per import: the TMDB client and the table are
+    costly.
     """
 
     def __init__(self, *, connector=None, mapping=None):
         self._connector = connector
-        # Read on first use, and only by an import that needs it: a Letterboxd
-        # list never asks, and a second import of the same anime list resolves
-        # from the pairings the first one filed, reading the table only for a
-        # cour that lands on a season, to learn where in it the cour begins.
+        # Read on first use: a Letterboxd list never needs the table, and a re-imported anime list
+        # only reads it for a cour's start.
         self._mapping = mapping
         self._mapping_read = mapping is not None
 
@@ -181,23 +123,7 @@ class Matcher:
     def _down_to_the_season(self, entry, found) -> Match:
         """Narrow a series onto the one season the entry was counting.
 
-        Every way in above answers with a series, because a series is what the
-        numbers a source carries name — a media server keeps no catalogue number
-        for a season, so a season of one arrives as the show's numbers and a
-        figure saying which part of it this is. Landing that on the show would
-        mean the count beside it, three episodes of season five, ticking off the
-        first three episodes of season one, which is not something the member
-        would ever notice being wrong.
-
-        The correspondence table has already said which season it meant, and by a
-        surer route — it names the season outright, and knows where inside one a
-        cour begins. Its answer stands.
-
-        A media server's figure is not always TMDB's: see :mod:`tv.numbering`, which
-        says where such a season sits, as a stretch of TMDB's when TMDB files the
-        show as one long one. A season nothing places leaves the series, unticked
-        and with the reason on it, rather than a count landing where it does not
-        belong.
+        A media server keeps no season number: landing on the show would tick the wrong episodes.
         """
         if entry.season_number is None or found.show is None or found.season is not None:
             return found
@@ -229,24 +155,10 @@ class Matcher:
             ),
         )
 
-    # --- 1. An identifier already paired with a title here --------------------
-
     def _by_known_id(self, entry, *, believe_peers: bool = False) -> Match | None:
-        """Answer from a number this catalogue has already paired with a title.
+        """Answer from a number this catalogue already paired with a title.
 
-        The entry's own kind decides which shelf is looked on first, and for a
-        number that means one thing among films and another among series it
-        decides the only shelf looked on. Nothing weighs the two answers against
-        each other, because there is nothing to weigh: both are pairings filed as
-        certain, so the first one reached is the one returned, and a media
-        server's library — the first source to hand over TMDB numbers for series
-        as well as films — would otherwise file somebody's evening under whatever
-        film happened to be catalogued under the series' figure.
-
-        For every other identifier both shelves are still asked. A source is not
-        always right about which of the two it is handing over — a list-keeping
-        site that mostly holds films calls everything one — and an identifier
-        those sites share is one number naming one thing wherever it is filed.
+        The kind picks the shelf (the only one for a number meaning two things); others try both.
         """
         for provider, value in (entry.ids or {}).items():
             for is_movie in _shelves_for(entry, provider):
@@ -256,12 +168,7 @@ class Matcher:
         return None
 
     def _where_the_cour_starts(self, entry, found) -> Match:
-        """Put back where inside its season a cour begins, which a pairing does not keep.
-
-        A pairing names the season and nothing more, so a list's second cour found
-        by it would tick the season's first episodes. The table still knows, as
-        long as it places the number on the same season.
-        """
+        """Put back where inside its season a cour begins: a pairing keeps only the season."""
         mal_id = (entry.ids or {}).get("mal")
         if not mal_id or found.season is None:
             return found
@@ -274,25 +181,10 @@ class Matcher:
             return found
         return replace(found, episode_offset=mapping.episode_offset)
 
-    # --- 2. TMDB's own number, handed over by the source ----------------------
-
     def _by_tmdb_id(self, entry) -> Match | None:
-        """Catalogue what a TMDB number names, instead of searching for its title.
+        """Catalogue what a TMDB number names instead of searching for its title.
 
-        Step 1 answers only for a number some earlier import already paired with
-        a row here, which is nothing at all on a member's first one. But TMDB's
-        number is not evidence about a title, it is the title's name in the
-        catalogue both sides are reading — so there is nothing left to establish,
-        and bringing the film or the show in is the whole of the work.
-
-        The kind the entry declares is believed, unlike at step 5, because the
-        same number means one film and one unrelated series. A source carrying
-        TMDB numbers read them off TMDB itself and knows which of the two shelves
-        it took them from; guessing again here would only lose that.
-
-        ``None`` when the entry names no such number, and when TMDB cannot be
-        reached — the ways below still have their turn, and the last of them says
-        so to the member rather than failing silently.
+        The declared kind is believed: the same number is a film and an unrelated series.
         """
         tmdb_id = _tmdb_number(entry.ids)
         if tmdb_id is None:
@@ -304,13 +196,9 @@ class Matcher:
         return Match(show=show, certain=True) if show is not None else None
 
     def _by_tmdb_find(self, entry) -> Match | None:
-        """Ask TMDB which of its titles another catalogue's number names.
+        """Ask TMDB which title another catalogue's number (IMDb, TheTVDB) names.
 
-        TMDB keeps the IMDb and TheTVDB numbers of what it catalogues, so a source
-        that carries only those — TV Time numbered every series by TheTVDB's — is
-        answered as surely as one carrying TMDB's own. TheTVDB's numbers are only
-        put to series: its films are numbered in another space, which TMDB does not
-        keep. ``None`` when neither number answers, or TMDB cannot be reached.
+        TheTVDB numbers are only put to series: its films live in another space.
         """
         asked = [("imdb", "imdb_id")]
         if not entry.is_movie:
@@ -335,20 +223,10 @@ class Matcher:
                     return Match(show=show, certain=True)
         return None
 
-    # --- An episode named by its number alone ---------------------------------
-
     def _the_episode(self, entry) -> Match:
-        """Place an episode the source names by its own number, and nothing else.
+        """Place an episode the source names by its own number alone, as IMDb does.
 
-        IMDb rates and checks in single episodes under the episode's number and
-        says nothing of where it sits: no series, no season, no place in it. Only
-        a catalogue keeping that number can say, so the title is never searched
-        for — "Breaking Bad: Ozymandias" finds the series at best, and the series
-        is not what was seen. The episode lands as its season, offset to its
-        place, which is how every other source's episodes are written.
-
-        A pairing filed here comes first, then TMDB, then a peer's word, which is
-        offered unticked like any other.
+        Order: a pairing, TMDB, a peer's word unticked; a title search finds only the series.
         """
         found = self._known_episode(entry, believe_peers=False)
         if found is None:
@@ -389,21 +267,10 @@ class Matcher:
         remember_tv_id(episode, "imdb", value, source=SOURCE_TMDB)
         return _episode_match(entry, episode)
 
-    # --- 3. The anime correspondence table ------------------------------------
-
     def _by_mapping(self, entry) -> Match | None:
-        """Turn a MyAnimeList number into a TMDB anchor, and catalogue what it names.
+        """Turn a MyAnimeList number into a TMDB anchor, filing the pairing as used.
 
-        The pairing is filed as it is used, so the same list imported again — or
-        any other member's — resolves at step 1 without reading the table.
-
-        The table decides what a title *is*, because it is the one that knows
-        where TMDB catalogues it. Where the two disagree — the list calling
-        something a film and the table placing it under a series — the pairing
-        is still used, since contradicting it would leave two identities for one
-        title, but it is not treated as certain, and it is not filed. Filing it
-        is what would make the next import certain of it, which is the opposite
-        of leaving the disagreement for the member to settle.
+        If the list's kind and the table's placement disagree: used, but not certain or filed.
         """
         mal_id = (entry.ids or {}).get("mal")
         if not mal_id:
@@ -436,9 +303,8 @@ class Matcher:
             return Match(show=show, certain=agreed, note=disagreement)
         season = ensure_season(show, mapping.season_number, connector=self.connector)
         if season is None:
-            # The series is here and the season it names is not, which TMDB alone
-            # can settle. Offering the series is better than offering nothing,
-            # and saying so is what keeps it from being ticked by default.
+            # The series is here but its season is not, which TMDB alone can settle: offered
+            # unticked beats nothing.
             return Match(
                 show=show,
                 note=_("The season this entry covers could not be read from TMDB."),
@@ -455,15 +321,8 @@ class Matcher:
             episode_offset=mapping.episode_offset,
         )
 
-    # --- 4. A pairing only another server made --------------------------------
-
     def _on_a_peers_word(self, entry) -> Match | None:
-        """Offer the title another server paired with one of the entry's numbers.
-
-        A peer's pairing is filed on its word alone, and the first to claim a
-        number keeps it until a better source says otherwise — so it may be
-        right, and is offered, but never ticked.
-        """
+        """Offer the title another server paired with one of the entry's numbers: never ticked."""
         found = self._by_known_id(entry, believe_peers=True)
         if found is None:
             return None
@@ -476,21 +335,10 @@ class Matcher:
             self._mapping = _mapping_by_mal_id(AnimeListsConnector().fetch())
         return self._mapping or {}
 
-    # --- 5. The title, asked of TMDB ------------------------------------------
-
     def _by_title(self, entry) -> Match:
-        """Look the title up, in the catalogue the source named and in the other.
+        """Look the title up in the catalogue the source named, then the other.
 
-        A source says what it thinks a title is, and is not always in a position
-        to know. Letterboxd files everything as a film because films are nearly
-        all it holds, so the series a member logged there arrive here calling
-        themselves films; asking only TMDB's film catalogue is what leaves those
-        rows with nothing at all.
-
-        The source's own kind is asked first and believed when it answers
-        exactly. The other is asked only when it does not, and never comes back
-        certain: the source did say otherwise, and which of the two was right is
-        the member's to say.
+        Letterboxd files series as films: the other is asked when inexact, never certain.
         """
         own = self._search(entry, entry.is_movie)
         if own is None:
@@ -517,10 +365,7 @@ class Matcher:
     def _take(self, entry, results, found, *, is_movie, exact) -> Match:
         """Catalogue the first of these, and say how much it is worth.
 
-        Certainty is what is left when there is nothing to say about a match:
-        the kind the source gave, one title matching it exactly, and the year
-        still on the question that found it. Anything worth writing on the
-        review page is, by that measure, a reason not to tick the row.
+        Certain means the given kind, one exact title match and the year still on the question.
         """
         note = _why(entry, results, found, is_movie=is_movie, exact=exact)
         if exact and not note and not _in_its_years(entry, results[0], is_movie):
@@ -537,9 +382,8 @@ class Matcher:
         try:
             results = _not_earlier(entry, self._ask(entry.title, entry.year, is_movie), is_movie)
             if not results and entry.year:
-                # A film catalogued under the year it was finished rather than
-                # released — or a series TMDB dates by its first season — is
-                # found by the title alone, and judged on what comes back.
+                # A film catalogued under its finishing year, or a series dated by its first
+                # season, is found by title alone.
                 widened = _not_earlier(entry, self._ask(entry.title, None, is_movie), is_movie)
                 return _Found(widened[:CANDIDATES], False)
         except (requests.RequestException, ValueError):
@@ -585,18 +429,14 @@ def _paired(provider, value, *, is_movie, believe_peers) -> Match | None:
 
 
 def _tv_match(subject, *, certain) -> Match:
-    """Shape a resolved TV subject as a match, keeping its show alongside it.
-
-    The show is filled whichever level resolved, so the review page can group a
-    series' seasons under it without opening every row to find out which series
-    it belongs to.
+    """Shape a resolved TV subject as a match, keeping its show so the review page can group
+    seasons.
     """
     if isinstance(subject, TvSeason):
         return Match(show=subject.show, season=subject, certain=certain)
     if isinstance(subject, TvEpisode):
-        # A source that numbers a whole cour as one title never names an episode,
-        # but an id filed by a peer might; the season it sits in is the level this
-        # catalogue tracks a list entry at.
+        # A source numbering a whole cour as one title names no episode, but a peer's id might:
+        # the season is the level tracked.
         return Match(show=subject.season.show, season=subject.season, certain=certain)
     if isinstance(subject, TvShow):
         return Match(show=subject, certain=certain)
@@ -614,12 +454,8 @@ def _episode_match(entry, episode) -> Match:
 
 
 def _tmdb_number(ids) -> int | None:
-    """Read TMDB's own number out of what a source handed over.
-
-    A number rather than the text it arrived as, since that is what both
-    catalogues here are keyed on. A source that wrote something else under that
-    name is passed over rather than argued with: the ways below still run, and
-    one of them will say what it found.
+    """Read TMDB's own number out of what a source handed over; anything else under that name is
+    passed over.
     """
     value = (ids or {}).get("tmdb")
     try:
@@ -635,13 +471,9 @@ def _remember(remember, subject, ids):
 
 
 def _mapping_by_mal_id(entries) -> dict:
-    """Index the correspondence table by the number MyAnimeList knows a title by.
+    """Index the correspondence table by MyAnimeList number, dropping a number named twice.
 
-    Only the pairings the table states unambiguously — :func:`mappings_in` drops
-    the rest — and a number the table names twice is dropped here too, since two
-    answers are no answer. In the list this was measured against, that cost six
-    titles out of two hundred, which fall through to a title search and are
-    handed to the member unticked.
+    Two answers are no answer (6 of 200 titles, handed over unticked).
     """
     if not entries:
         return {}
@@ -661,12 +493,7 @@ def _mapping_by_mal_id(entries) -> dict:
 
 
 def _why(entry, results, found, *, is_movie, exact) -> str:
-    """Say, in one line the review page can show, what is short of certain here.
-
-    Everything a member would need to know before agreeing to a match, and
-    nothing when there is nothing: an empty line is what a certain match looks
-    like, which is why the caller reads it as one.
-    """
+    """Say, in one line for the review page, what is short of certain; empty means certain."""
     said = []
     if is_movie != entry.is_movie:
         said.append(

@@ -1,10 +1,6 @@
 """A post whose server spells its id with a slash on the end can still be acted on.
 
-NeoDB mints ``https://host/@user/posts/123/``. Every table that files something
-under a post (a reply, a peer's Like, a reaction of ours) is keyed on the normalized
-spelling, so the copy of the post has to be filed that way too, or nothing
-asked about it ever finds it — while what goes back to that server has to name
-the post exactly as it minted it.
+NeoDB ids end with ``/``: tables key the normalized spelling, the wire keeps the minted one.
 """
 
 import uuid
@@ -58,7 +54,6 @@ class SlashSpelledNoteTests(TestCase):
     def test_the_copy_is_filed_under_the_normalized_spelling(self):
         self.row.refresh_from_db()
         self.assertEqual(self.row.object_id, self.note_id)
-        # The payload keeps what the peer minted: it is what goes on the wire.
         self.assertEqual(self.row.payload["object"]["id"], self.minted)
 
     def test_the_post_is_known_under_either_spelling(self):
@@ -101,7 +96,6 @@ class SlashSpelledNoteTests(TestCase):
         self.assertEqual(card["note_id"], self.note_id)
         self.assertTrue(card["liked"])
         self.assertEqual(card["likes"], 1)
-        # A reader is still sent to the address the peer publishes.
         self.assertEqual(card["origin_url"], self.note["url"])
 
     def test_the_page_here_is_found_under_the_normalized_address(self):

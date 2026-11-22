@@ -1,8 +1,4 @@
-"""A member deleting their own account: asked for, hidden at once, erased after the grace.
-
-Until the day it is erased the account is hidden as a suspended one is, and only
-its member can call it off, from the one page they reach once signed in.
-"""
+"""A member deleting their own account: asked for, hidden at once, erased after the grace."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -71,8 +67,7 @@ def account_leave(request):
     if not form.is_valid():
         return _leave_page(request, form, status=400)
     if two_step:
-        # Spent only once the password is right, as on the two-step pages: a
-        # session alone must not use up the tries the owner will need.
+        # Spent only once the password is right: a session alone must not use up the owner's tries.
         if not within_tries(request.user):
             form.add_error(None, _("Too many tries. Wait a few minutes and try again."))
             return _leave_page(request, form, status=429)

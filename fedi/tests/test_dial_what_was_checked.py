@@ -1,9 +1,6 @@
 """A fetch dials the address it checked, not the one the name gives next.
 
-Between the check and the connection a name is free to change its mind, and a
-peer that means us harm changes it on purpose: public while it is being judged,
-127.0.0.1 once the judging is over. The checked address is therefore carried all
-the way down to the socket, and the name is never asked twice.
+A hostile name is public while judged and 127.0.0.1 afterwards: the checked address is pinned.
 """
 
 import json
@@ -49,11 +46,7 @@ def _refusing(dialled, *, answering=()):
 
 
 def _resolving(*answers):
-    """Answer the lookups with these addresses in turn, then keep to the last.
-
-    A name is free to change its mind between two questions, which is the whole
-    subject here; one that is only asked once keeps the answer it was given.
-    """
+    """Answer the lookups with these addresses in turn, then keep to the last."""
     said = [[(socket.AF_INET, None, None, "", (address, 443))] for address in answers]
 
     def resolve(*_args, **_kwargs):
@@ -80,8 +73,8 @@ class DialWhatWasCheckedTests(SimpleTestCase):
         self.assertEqual(dialled, [(A_PUBLIC_ADDRESS, 443), (ANOTHER_PUBLIC_ADDRESS, 443)])
 
     def test_nothing_checked_means_nothing_dialled(self):
-        # If the pinning ever comes unwired, the fetch fails rather than quietly
-        # going back to resolving the name on the way out.
+        # If the pinning ever comes unwired, the fetch fails rather than quietly resolving the
+        # name on the way out.
         dialled = []
         with _refusing(dialled), self.assertRaises(requests.ConnectionError):
             dialling.get(NOTE, [], timeout=1)
@@ -107,18 +100,6 @@ class ANameIsAskedOnceTests(TestCase):
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
 class TwoFetchesThatNeverAskedTests(TestCase):
-    """The two fetches that used to dial a name nobody had judged at all.
-
-    A collection page and a refreshed IRI are both addresses this server was
-    given rather than ones it wrote, and both were dialled on the strength of
-    where they came from: the host had vouched for itself. Where a host resolves
-    is a separate question, and one that is only answered at the moment it is
-    asked.
-
-    The three that were left — WebFinger, NodeInfo and delivery — are judged
-    now too, each in the class below.
-    """
-
     def test_a_collection_page_is_dialled_at_the_address_it_was_judged_at(self):
         with (
             _resolving(A_PUBLIC_ADDRESS),
@@ -180,13 +161,7 @@ def _naming(href):
 
 @override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
 class TheThreeDoorsThatWereLeftTests(TestCase):
-    """Discovery, self-description and delivery, judged like everything else.
-
-    Each is a name this server did not write: one typed into a search box, one
-    lifted out of a peer's own document, one a peer calls its inbox. They were
-    dialled as names for as long as there was no tool to do better, and the last
-    of them writes — a signed request, delivered wherever the name led.
-    """
+    """Discovery, self-description and delivery, judged like everything else."""
 
     def setUp(self):
         cache.clear()
@@ -200,8 +175,7 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
         self.assertEqual(get.call_args.args[1], [A_PUBLIC_ADDRESS])
 
     def test_a_handle_that_resolves_inside_this_network_is_not_asked(self):
-        # The name comes from a search box, so this is the one door a stranger
-        # can aim without being a peer at all.
+        # The name comes from a search box: the one door a stranger can aim without being a peer.
         with _resolving("127.0.0.1"), patch("fedi.utils.dialling.get") as get:
             with self.assertRaises(ServerUnreachable):
                 discover_actor("alice", "peer.example")
@@ -209,8 +183,8 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
         self.assertEqual(get.call_count, 0, "the handle was dialled anyway")
 
     def test_the_address_a_nodeinfo_document_names_is_judged_on_its_own(self):
-        # The first hop is this server's own address for a host; the second is
-        # whatever that host wrote down, and it is the interesting one.
+        # The first hop is this server's own address for a host; the second is whatever that host
+        # wrote down.
         with (
             _resolving(A_PUBLIC_ADDRESS, "169.254.169.254"),
             patch("fedi.utils.dialling.get") as get,
@@ -242,8 +216,8 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
         self.assertEqual(post.call_count, 0, "the activity went out anyway")
 
     def test_a_delivery_follows_no_redirect(self):
-        # A signature is made for one host and one path. Following "put it over
-        # there" is handing a peer this server's signed request to replay.
+        # A signature is made for one host and one path: following a redirect hands a peer a
+        # signed request to replay.
         actor = get_user_model().objects.create_user("bob", password="x").fediactor
         with _resolving(A_PUBLIC_ADDRESS), patch("fedi.utils.dialling.request") as post:
             post.return_value = Mock(status_code=202)
@@ -254,13 +228,7 @@ class TheThreeDoorsThatWereLeftTests(TestCase):
 
 
 class APinnedCallFollowsNothingTests(TestCase):
-    """A redirect is a second address, and the pinning was checked for the first.
-
-    Letting ``requests`` walk it hands the walk back to the name — and a hop to
-    ``http://`` leaves the pinning altogether, because only ``https`` is mounted.
-    Both halves were open: the fetches that walk their own hops said so, and the
-    ones that did not were following on the library's default.
-    """
+    """A redirect is a second address, and the pinning was checked for the first."""
 
     def test_a_pinned_call_does_not_follow_on_its_own(self):
         with patch("moviebuff.dialling.session") as opened:
@@ -276,8 +244,6 @@ class APinnedCallFollowsNothingTests(TestCase):
             dialling.get("http://peer.example/notes/1", [A_PUBLIC_ADDRESS], timeout=1)
 
     def test_nodeinfo_does_not_walk_off_its_own_hop(self):
-        # The document's own address is fetched as a hop of its own, judged on
-        # its own terms; what it answers with is not followed from here.
         with _resolving(A_PUBLIC_ADDRESS), patch("moviebuff.dialling.session") as opened:
             answer = opened.return_value.__enter__.return_value.request.return_value
             answer.status_code = 200

@@ -1,17 +1,6 @@
-"""What the admin is allowed to draw of a connection, and what it must not.
+"""What the admin draws of a connection: neither the hook secret nor the armed API key.
 
-A connection holds two things nobody administering this server has any business
-reading. One is the secret in the hook address, which is the whole of that
-address's authentication and would let whoever saw it write into a member's
-diary. The other lives here for seconds at a time and is worse: the member's own
-API key, on the row between the button they pressed and the worker that spends
-it, opening a machine in their house that this server has nothing to do with.
-
-Neither is refused by anything the admin does — a change form is built from every
-editable column there is, so a field nobody thought about is a field printed into
-an input with its value in it. That is the whole of what is pinned below, and it
-is pinned against the form rather than against a list of field names, because the
-list is what would go on being right while the page stopped being.
+Pinned against the form, not a list of field names.
 """
 
 from django.contrib.auth import get_user_model
@@ -85,9 +74,8 @@ class ChangeFormTests(TestCase):
         self.assertNotContains(response, self.connection.secret)
 
     def test_the_armed_state_is_read_rather_than_typed(self):
-        # An address edited by hand here is an address this server would go and
-        # dial on a member's behalf, and a stamp cleared by hand is a fetch the
-        # panel stops saying anything about while it is still running.
+        # An address edited here would be dialled on a member's behalf; a cleared stamp hides a
+        # running fetch.
         services.arm_backfill(self.connection, base_url=AN_ADDRESS, token=A_KEY)
 
         response = self.page()

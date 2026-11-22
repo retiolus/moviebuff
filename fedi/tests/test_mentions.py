@@ -107,12 +107,9 @@ class InboundMentionTests(TestCase):
         self.assertEqual(row.kind, Notification.MENTION)
         self.assertEqual(row.actor_handle, "@bob@peer.example")
         self.assertEqual(row.subject_text, "@alice you were right about Dune.")
-        # The line leads back to where the words actually are.
         self.assertEqual(row.subject_url, "https://peer.example/@bob/1")
 
     def test_the_note_is_kept_and_opened_here_by_whoever_it_names(self):
-        # Kept to Alice alone, it reads nowhere else for her: her origin is not
-        # where she is signed in.
         private = self.a_mention(cc=[])
         private["cc"] = []
         deliver(private, to="alice", signed_by=self.bob)
@@ -133,8 +130,6 @@ class InboundMentionTests(TestCase):
         self.assertEqual(self.client.get(page).status_code, 404)
 
     def test_a_kept_mention_is_put_on_no_page_anybody_else_reads(self):
-        # Filed under no title and shown in no timeline: naming a member is not
-        # a way into the pages of this server.
         Movie.objects.create(tmdb_id=438631, title="Dune", overview="")
         deliver(
             self.a_mention(
@@ -166,7 +161,6 @@ class InboundMentionTests(TestCase):
         edit.update(id="https://peer.example/activities/2", type="Update")
         deliver(edit, to="alice", signed_by=self.bob)
 
-        # An edit is kept beside the post, and its page reads the newest.
         first = FediRemoteActivity.objects.get(type="Create")
         self.client.force_login(self.alice)
         self.assertContains(self.client.get(reverse("remote_note", args=[first.pk])), "never mind")

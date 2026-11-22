@@ -1,5 +1,4 @@
-{% load i18n %}{% comment %}The form of the pages that ask for the password, and
-for a code when `form` has one. Takes form, and optionally submit_label and danger.{% endcomment %}
+{% load i18n %}{% comment %}Takes form, and optionally submit_label and danger.{% endcomment %}
 {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{% for err in form.non_field_errors %}{{ err }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>{% endif %}
 <form method="post" novalidate>
   {% csrf_token %}

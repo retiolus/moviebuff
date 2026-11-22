@@ -1,9 +1,5 @@
-# ============================================================================
-# File: fedi/services/refresher.py
-# Purpose: on-demand + batch refresh of remote ActivityPub entities (actors,
-#          notes/replies) to reconcile edits and deletions that we may have
-#          missed when our server was down or delivery failed.
-# ----------------------------------------------------------------------------
+# Refresh of remote ActivityPub entities (actors, notes/replies), on demand and in batch, to
+# reconcile edits and deletions missed while we were down or delivery failed.
 from __future__ import annotations
 
 import hashlib
@@ -85,19 +81,9 @@ def _http_get_ap(
     timeout: float = 10.0,
     signer=None,
 ) -> tuple[int, dict | None, requests.Response | None]:
-    """GET an ActivityPub object. Returns (status, json_or_none, response).
+    """GET an ActivityPub object. Returns (status, json_or_none, response). Does **not** raise.
 
-    Uses cached ETag/Last-Modified if provided. Does **not** raise.
-
-    The address is judged again here, and dialled as judged. These IRIs were
-    checked on the day they arrived, and this reads them back weeks later: a name
-    is only public at the moment somebody looks, and the refresher is the one
-    caller that looks a second time.
-
-    Read as every other peer's document is: streamed, capped as it is decoded,
-    and the whole exchange over within ``timeout`` and ``FETCH_BODY_SECONDS``.
-    A body past the cap is no document, and neither is one holding text no
-    database here can store.
+    The address is judged and dialled again: a name is public only when somebody looks.
     """
     headers = {
         "Accept": AcceptHeader,
@@ -156,25 +142,18 @@ def _http_get_ap(
     return resp.status_code, data, resp
 
 
-# ------------------------------
-# Reply refresh
-# ------------------------------
-
-
 def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchResult:
     """Refresh a remote Note/Reply by its IRI (ActivityPub object id).
 
-    - Detects 404/410/Tombstone and soft-deletes locally.
-    - Detects edits via "updated" or content changes; keeps last version snapshot.
-    - Stores ETag/Last-Modified in FediRemoteState for incremental re-fetch.
+    Soft-deletes on 404/410/Tombstone; keeps ETag/Last-Modified in FediRemoteState.
     """
     iri = normalize_ap_id(iri)
     try:
         reply = FediReply.objects.get(ap_id=iri)
     except FediReply.DoesNotExist:
         return {"ok": False, "status": 404, "reason": "local-not-found"}
-    # A withdrawn or emptied answer is not asked again, nor anything of an account
-    # this server stopped dealing with: its words would come back.
+    # A withdrawn or emptied answer is not asked again, nor anything of an account this server
+    # stopped dealing with: its words would come back.
     readable, member = (
         (False, None)
         if reply.deleted_at is not None or is_suspended(reply.author_actor_id)
@@ -204,7 +183,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     elapsed_ms = int((time.monotonic() - t0) * 1000)
     now = timezone.now()
 
-    # Not modified fast-path
     if status == 304:
         remote_state.mark_success(state, now=now)
         log_evt(
@@ -221,14 +199,11 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
 
     refused = member is not None and status in (401, 403, 404)
     if refused and not remote_state.count_refusal(state, now=now):
-        # Refused to the member it was read as. A server says the same of an
-        # answer deleted and of one no longer shown to them — they stopped
-        # following, or it was narrowed past them — so the copy stays until it
-        # has been refused long enough, or a 410 or a Tombstone says it is gone.
+        # A server answers alike for a deleted answer and one hidden from this member: keep the
+        # copy until a 410/Tombstone.
         log_evt("reply.refresh.withheld", reply_id=iri, host=state.host, status=status)
         return {"ok": True, "status": status, "reason": "withheld"}
 
-    # Remote gone
     if refused or status in (404, 410):
         if not reply.deleted_at:
             reply.deleted_at = now
@@ -276,7 +251,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     if isinstance(data, dict) and not isinstance(data.get("content") or "", str):
         data = None
 
-    # Other errors
     if not (200 <= status < 300) or data is None:
         delay = remote_state.mark_error(state, now=now)
         log_evt(
@@ -300,7 +274,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             last_modified=resp.headers.get("Last-Modified"),
         )
 
-    # Tombstone
     if isinstance(data, dict) and data.get("type") == "Tombstone":
         if not reply.deleted_at:
             reply.deleted_at = now
@@ -318,34 +291,28 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         )
         return {"ok": True, "status": status, "deleted": True}
 
-    # Parse fields we care about
     new_html = _sanitize_html(data.get("content", "")) if isinstance(data, dict) else ""
     updated_remote = peer_moment(data.get("updated")) if isinstance(data, dict) else None
 
-    # Decide if changed
     changed = False
-    # Prefer explicit "updated" when available
     if updated_remote and (reply.updated_remote is None or updated_remote > reply.updated_remote):
         changed = True
-    # Otherwise diff content, the peer's as well as what it draws as: the same words can
-    # draw differently under this server's own limits, and that is nobody's edit.
+    # Otherwise diff content, the peer's as well as what it draws as: the same words can draw
+    # differently under this server's own limits, and that is nobody's edit.
     elif new_html and new_html != reply.content_html:
         held = reply.raw.get("content") if isinstance(reply.raw, dict) else None
         changed = held is None or held != data.get("content")
 
     if changed:
-        # Keep last version snapshot
         prev_raw = reply.raw or {}
         reply.raw_last_update = prev_raw
-        # A note naming nobody is addressed as it was held: by the activity that
-        # delivered it, or to the member it was sent to blind. Read bare, an
-        # answer for a few would come back from its server as one for everyone.
+        # A note naming nobody is addressed as held: read bare, an answer for a few would come
+        # back as one for everyone.
         reply.raw = carrying_addressing(prev_raw, data)
         reply.content_html = new_html
         if updated_remote:
             reply.updated_remote = updated_remote
         reply.edit_count = (reply.edit_count or 0) + 1
-        # If the remote now says it's deleted, also reflect it
         if isinstance(data, dict) and data.get("type") == "Tombstone":
             if not reply.deleted_at:
                 forget_notifications_of(iri)
@@ -377,7 +344,6 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
             broadcast({"iri": iri, "kind": "reply", "event": "updated"})
         return {"ok": True, "status": status, "updated": True}
 
-    # No change
     remote_state.mark_success(state, now=now)
     log_evt(
         "reply.refresh.result",
@@ -392,16 +358,10 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
     return {"ok": True, "status": status, "not_modified": True}
 
 
-# ------------------------------
-# Actor refresh (followers / authors)
-# ------------------------------
-
-
 def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> FetchResult:
-    """Refresh remote actor to update profile fields/inboxes on our side.
+    """Refresh a remote actor's profile and inboxes.
 
-    Updates matching FediFollower rows (display name, avatar, inboxes), and keeps
-    the account's own row when someone here follows it or is followed by it.
+    Updates matching FediFollower rows, and the account's own row when followed either way.
     """
     actor_iri = normalize_ap_id(actor_iri)
     if is_suspended(actor_iri):
@@ -485,11 +445,11 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
             last_modified=resp.headers.get("Last-Modified"),
         )
 
-    # Whether the profile was fetched because it was due or pushed by its own
-    # server, what it says about the followers pointing at it is the same.
+    # Whether the profile was fetched because it was due or pushed by its own server, what it
+    # says about the followers pointing at it is the same.
     updated = refresh_follower_records(actor_iri, data)
-    # A follow whose account was never kept here leaves it named only by its
-    # address on every list it is in.
+    # A follow whose account was never kept here leaves it named only by its address on every
+    # list it is in.
     if (
         FediFollower.objects.filter(remote_actor_id=actor_iri).exists()
         or FediFollowing.objects.filter(remote_actor_id=actor_iri).exists()
@@ -522,24 +482,10 @@ def refresh_actor(actor_iri: str, *, budget_remaining: float | None = None) -> F
     return {"ok": True, "status": status, "updated": bool(updated), "not_modified": not updated}
 
 
-# ------------------------------
-# A peer's list nobody here follows
-# ------------------------------
-
-
 def refresh_list_note(iri: str, *, budget_remaining: float | None = None) -> FetchResult:
-    """Ask whether the post carrying a peer's list still stands, its author followed by nobody here.
+    """Ask whether a list's post still stands, its author followed by nobody here.
 
-    Their server tells its followers when the post is taken down or narrowed,
-    and nobody else: a list read off an outbox, or kept after the last follow
-    went, would otherwise be shown here as it was for good. Asked as this
-    server, and whatever the answer, not again for ``LIST_CHECK_EVERY``. Gone —
-    a 404, a 410 or a Tombstone — the list and its post are forgotten; still
-    there, the post is kept as it now reads, so a narrowed one narrows the list.
-
-    Only a public list is asked about: one kept for fewer than everyone is
-    refused to this server whether it stands or not, and its ``Delete`` reaches
-    the members it is for.
+    Only followers are told of a takedown: gone forgets list and post.
     """
     iri = normalize_ap_id(iri)
     row = FediRemoteList.objects.filter(note_id=iri).first()
@@ -549,18 +495,17 @@ def refresh_list_note(iri: str, *, budget_remaining: float | None = None) -> Fet
         or followed_here([row.remote_actor_id])
         or is_suspended(row.remote_actor_id)
     ):
-        # Nothing left to ask about, nothing its answer could tell, or a follower
-        # here whom its Delete reaches.
+        # Nothing left to ask about, nothing its answer could tell, or a follower here whom its
+        # Delete reaches.
         FediRemoteState.objects.filter(ap_id=iri, kind=FediRemoteState.NOTE).delete()
         return {"ok": True, "status": 0, "reason": "not-refetchable"}
     state = remote_state.get_or_create(iri, FediRemoteState.NOTE)
-    # Written before asking, so that an answer that brings its worker down is not
-    # asked for again at the next page drawn, nor by the next sweep.
+    # Written before asking, so that an answer that brings its worker down is not asked for
+    # again at the next page drawn, nor by the next sweep.
     asked = timezone.now()
     state.last_checked_at, state.next_retry_at = asked, asked + LIST_CHECK_EVERY
     state.save(update_fields=["last_checked_at", "next_retry_at", "updated_at"])
-    # Asked as its server minted it: NeoDB's ends in a slash, and the bare one is
-    # a redirect.
+    # Asked as its server minted it: NeoDB's ends in a slash, and the bare one is a redirect.
     minted = (
         FediRemoteActivity.objects.filter(remote_actor_id=row.remote_actor_id, object_id=iri)
         .values_list("payload__object__id", flat=True)
@@ -609,17 +554,10 @@ def refresh_list_note(iri: str, *, budget_remaining: float | None = None) -> Fet
     return {"ok": True, "status": status}
 
 
-# ------------------------------
-# Batch helpers
-# ------------------------------
-
-
 def _read_again(kind: str, iri: str, *, budget_remaining: float | None = None) -> FetchResult:
     """Read one row again; whatever its answer sets off costs that row and nothing else.
 
-    Past here an error would end the batch: nothing behind the row would be read,
-    and the row, not marked, would come first in the next one too. So any failure,
-    whatever raised it, is the row's own, and the row is backed off.
+    An error would end the batch with the row unmarked: any failure backs it off.
     """
     try:
         if kind == FediRemoteState.ACTOR:
@@ -634,10 +572,9 @@ def _read_again(kind: str, iri: str, *, budget_remaining: float | None = None) -
 
 
 def _back_off(kind: str, iri: str) -> None:
-    """Mark a row that failed, as the database now has it.
+    """Mark a row that failed, as the database has it.
 
-    The refresh held its own copy, which may carry changes it never saved, and it
-    may have deleted the row. A list check keeps its own pace.
+    The refresh's own copy may carry unsaved changes, or the row may be deleted.
     """
     backoff = _LIST_CHECK_SECONDS if kind == FediRemoteState.NOTE else None
     try:
@@ -650,11 +587,7 @@ def _back_off(kind: str, iri: str) -> None:
 
 
 def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
-    """Refresh a batch of the most recent replies we know about.
-
-    Chooses replies that are **not** deleted locally and were published
-    in the last `days`. Uses stored ETag/Last-Modified for efficiency.
-    """
+    """Refresh the most recent live replies, published within ``days`` when given."""
     qs = FediReply.objects.filter(deleted_at__isnull=True).order_by("-published")
     if days:
         since = timezone.now() - timezone.timedelta(days=days)
@@ -677,7 +610,6 @@ def refresh_recent_replies(limit: int = 200, days: int = 30) -> dict:
 
 
 def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
-    """Refresh remote entities based on ``FediRemoteState`` scheduling."""
 
     now = timezone.now()
     cutoff = now - timezone.timedelta(days=hard_ttl_days)
@@ -704,9 +636,7 @@ def refresh_remote_batch(limit: int = 100, hard_ttl_days: int = 30) -> dict:
 def refresh_states(states: list[FediRemoteState]) -> dict:
     """Read each of these again, as far as its lock and its host's budget allow.
 
-    A row its host's budget turns away is named in ``throttled_ids``, with the
-    seconds until the budget has room in ``retry_in``, and its lock is let go:
-    the lock says a row was read a moment ago, and this one was not.
+    A row its budget turns away is in ``throttled_ids`` and its lock is let go.
     """
     now = timezone.now()
     processed = throttled = updated = deleted = errors = 0

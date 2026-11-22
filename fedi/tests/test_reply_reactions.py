@@ -54,8 +54,6 @@ class ReplyReactionTests(TestCase):
         )
 
     def test_a_peer_s_answer_is_a_post_this_server_holds(self):
-        # It is held as a reply and nowhere else, which is exactly why the one
-        # kind of post that could not be liked or boosted was the answer.
         answer = peer_answer(self.NOTE)
         self.assertEqual(known_post(answer.ap_id, reader=None)["id"], answer.ap_id)
 
@@ -94,8 +92,6 @@ class ReplyReactionTests(TestCase):
         answer = peer_answer(self.NOTE)
         strip_replies([answer], self.actor)
         self.client.force_login(self.user)
-        # Straight at the endpoint the control posts to, which is the same one
-        # a post's own heart uses.
         response = self.client.post("/posts/like", {"note_id": answer.ap_id, "next": "/local"})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(

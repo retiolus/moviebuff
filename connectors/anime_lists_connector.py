@@ -1,21 +1,6 @@
-"""The anime id mapping the Fribb/anime-lists project publishes.
+"""The Fribb/anime-lists id mapping (AniDB to TheTVDB), read by a backfill, never on a request.
 
-Not a service with an API: a JSON file served out of a repository, joining two
-other projects' lists — manami-project's offline database, which holds the
-MyAnimeList/AniList/Kitsu/AniDB cluster, and the Anime-Lists project's long
-running AniDB-to-TheTVDB pairing, which is where the season numbers come from.
-The join is on AniDB's id, so an anime absent from AniDB is absent here even when
-MyAnimeList numbers it, and the coverage is partial by construction.
-
-Read into a backfill and never on a request. What it asserts is written into this
-server's own tables, so the file is a source rather than a dependency: if it
-stops being published tomorrow, everything already read from it stays.
-
-Two irregularities in the file decide most of what is below. A film's TMDB id
-comes as a list and sometimes holds several, which names no single film and is
-dropped. And a series is named by one entry *per season* — 1237 of the 4259
-series it covers are named more than once — so an id from here binds to the
-season it describes, not to the series, unless the series is named just once.
+A series has one entry *per season*, so its ids bind to the season.
 """
 
 from __future__ import annotations
@@ -30,14 +15,12 @@ from moviebuff.catalogues import MOVIE, TV
 
 URL = "https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-full.json"
 
-# The file is some 7.5 MB and grows; the cap is what stops the far side deciding
-# how much memory this costs, not a guess at the current size.
+# The cap stops the far side deciding our memory use; the file is ~7.5 MB and grows.
 MAX_BYTES = 32 * 1024 * 1024
 CONNECT_TIMEOUT = 5
 READ_TIMEOUT = 60
 
-# What the file calls each catalogue, and what this project calls it. AniDB is
-# the pivot the whole file is joined on, and is carried like any other id.
+# AniDB is the pivot the file is joined on, and is carried like any other id.
 CLUSTER = {
     "mal_id": "mal",
     "anidb_id": "anidb",
@@ -45,24 +28,15 @@ CLUSTER = {
     "kitsu_id": "kitsu",
 }
 
-# A series has two more that a film does not: TheTVDB numbers no film, and IMDb
-# is a canonical anchor on a film's own row, where this table has no business.
+# TheTVDB numbers no film, and IMDb is the canonical anchor of a film's own row, not this table's.
 TV_ONLY = {"tvdb_id": "tvdb", "imdb_id": "imdb"}
 
 
 @dataclass(frozen=True)
 class AnimeMapping:
-    """One pairing the file asserts: a title, and the ids it is known by.
+    """One pairing the file asserts: a title and its ids.
 
-    ``season_number`` is the season an entry describes, and ``None`` means the
-    entry describes the whole series — which is only ever said of a series the
-    file names exactly once.
-
-    ``episode_offset`` is where the entry starts inside that season: an anime
-    numbering its own episodes from one, laid over a season that had run for
-    ``episode_offset`` episodes already. It is what tells two entries sharing a
-    season apart — 397 pairs of series and season are named more than once — and
-    the file gives it for 511 entries out of 7084.
+    ``season_number`` is ``None`` for a series named once.
     """
 
     kind: str
@@ -79,10 +53,8 @@ class AnimeListsConnector:
         self.url = url
 
     def fetch(self) -> list[dict] | None:
-        """Return the file's entries, or ``None`` if it could not be read.
-
-        Bounded the way the rating clients are — one host, no redirects, a capped
-        body — but with room and patience for a file rather than a few kilobytes.
+        """Return the file's entries, or ``None``: one host, no redirects, a capped body, with
+        room for a large file.
         """
         try:
             with requests.get(
@@ -114,13 +86,7 @@ def _entries(payload):
 
 
 def mappings_in(entries) -> list[AnimeMapping]:
-    """Turn the file's entries into the pairings this server can act on.
-
-    Everything ambiguous is dropped rather than guessed at. An entry naming
-    several films names no film; an entry carrying no id beyond the TMDB one it
-    is joined on says nothing; and a series named by several entries has each of
-    them pinned to its own season, since that is what each entry is about.
-    """
+    """Turn the file's entries into pairings, dropping the ambiguous: several films name none."""
     entries = [entry for entry in entries or [] if isinstance(entry, dict)]
     named_once = _series_named_once(entries)
     mappings = []
@@ -132,11 +98,7 @@ def mappings_in(entries) -> list[AnimeMapping]:
 
 
 def _series_named_once(entries) -> set:
-    """Return the TMDB series ids the file names exactly once.
-
-    Those are the entries that describe a whole series rather than a season of
-    one, and the only ones whose ids may be filed against the series itself.
-    """
+    """Return the TMDB series ids the file names once: only those describe a whole series."""
     counted = Counter()
     for entry in entries:
         tmdb_id = _tv_id(entry)
@@ -155,9 +117,8 @@ def _mapping_of(entry, named_once):
             return AnimeMapping(kind=TV, tmdb_id=tv_id, ids=ids)
         season = (entry.get("season") or {}).get("tmdb")
         if not isinstance(season, int):
-            # One of several entries for the series, and nothing says which part
-            # of it this one is. Filing it against the series would say the whole
-            # series is what MyAnimeList numbers here, which it is not.
+            # One of several entries for the series: filing it against the series would claim the
+            # whole series.
             return None
         return AnimeMapping(
             kind=TV,
@@ -209,9 +170,7 @@ def _ids_of(entry, kind) -> dict:
 def _single(value):
     """Return the one value a field holds, or ``None`` when it holds none or several.
 
-    IMDb arrives as a list, and a handful of entries carry several — one anime
-    released as more than one title. Which of them is *the* id has no answer, so
-    the entry keeps none.
+    IMDb arrives as a list; with several, no id is *the* id.
     """
     if isinstance(value, list):
         return value[0] if len(value) == 1 else None

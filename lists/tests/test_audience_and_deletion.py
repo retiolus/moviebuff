@@ -1,8 +1,6 @@
 """A list whose readers change, or that goes, takes its post down at once.
 
-A post keeps its addressing for life, so a change of audience withdraws it from
-the old one in the request and leaves the new post to the next sweep, at a new
-address. Deleting a list withdraws its post the same way.
+The new post waits for the next sweep, at a new address.
 """
 
 from datetime import timedelta

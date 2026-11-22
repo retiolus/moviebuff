@@ -72,17 +72,15 @@ from .services import (
 def movie_details(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
 
-    # ActivityPub §3.2: the same address answers with the movie itself when a
-    # peer asks for it that way. Served from what is already known — a peer
-    # dereferencing an identifier must not set off a call to TMDB.
+    # ActivityPub §3.2: the same address answers a peer with the movie itself, from what is known:
+    # dereferencing must not set off a call to TMDB.
     if settings.ACTIVITYPUB_ENABLED and wants_activitypub(request):
         response = JsonResponse(movie_ap_object(movie), content_type="application/activity+json")
         response["Vary"] = "Accept"
         return response
 
-    # A HEAD only asks whether the address stands: NeoDB sends one before it reads
-    # a title it was handed, as many times as a list holds titles. Answered from
-    # the row, so it sets off no TMDB refresh.
+    # NeoDB sends a HEAD before reading a title it was handed, once per title in a list: answered
+    # from the row, no TMDB refresh.
     if request.method == "HEAD":
         response = HttpResponse()
         response["Vary"] = "Accept"
@@ -107,24 +105,15 @@ def movie_details(request, movie_id):
         diary = list(movie_diary(movie, request.user))
         # A rewatch logged without a rating does not undo the last one given.
         last_rating = next((entry.rating for entry in diary if entry.rating is not None), None)
-        # What the reader wrote is a review like any other and goes in with them,
-        # at the head. It had a list of its own above the reviews, which said a
-        # second time what the panel beside it says — the day, the grade — and
-        # called a review a viewing. What is actually theirs about it is the
-        # handful of things they can do with it, and those travel on the row.
+        # The reader's own text is a review like any other and goes in with them, at the head.
         own_written = [entry for entry in diary if entry.review]
         history = movie_history(movie, request.user)
 
-    # Who among the people the reader follows has touched this film. The block
-    # in the margin says where each of them stands; here it also decides an
-    # order, because a review by somebody whose taste the reader knows is the
-    # one they came to read and it should not be somewhere down a list of
-    # strangers.
+    # Who among the people the reader follows has touched this film: also decides the order, so a
+    # known taste leads.
     circle = circle_on(movie, request.user)
     circle_average, circle_graders = circle_rating(circle)
     members, peers = _review_lists(request, movie, circle, own=own_written)
-    # A screenful of each, and the address of the page holding the rest. The
-    # lists had no end at all: every review ever written about a film was on it.
     reviews, reviews_next = opening_slice(
         members, REVIEWS_PER_PAGE, reverse("movie_reviews", args=[movie.id])
     )
@@ -136,9 +125,8 @@ def movie_details(request, movie_id):
     fedi_average, fedi_rating_count = federated_rating(movie)
     scopes = rating_scopes((average, rating_count), (fedi_average, fedi_rating_count))
 
-    # This address is also the movie's identity in the Fediverse, and it answers
-    # a peer with the movie itself. Two representations, so anything caching it
-    # is told which one it holds.
+    # This address is also the movie's identity in the Fediverse: two representations, so caches are
+    # told which.
     response = render(
         request,
         "movies/movie_details.html",
@@ -156,8 +144,7 @@ def movie_details(request, movie_id):
                 and timezone.localdate(entry.watched_date) == timezone.localdate()
                 for entry in diary
             ),
-            # The card offers to take a lone viewing back; several come off one
-            # at a time from the history.
+            # The card offers to take a lone viewing back; several come off one at a time.
             "watched_asks": len(diary) == 1 and asks_before_retracting(diary[0]),
             "last_rating": last_rating,
             "form": (
@@ -195,14 +182,7 @@ def movie_details(request, movie_id):
 def _review_lists(request, movie, circle, *, own=()):
     """Return the film's two lists of reviews, each led by the accounts followed.
 
-    Read the same way by the film's page and by the pages holding the whole of
-    either list, so that "show more" continues the list it was next to rather
-    than a differently ordered one.
-
-    ``own`` is the reader's own reviewed viewings, which lead the first list
-    whether or not they follow anybody. Every post either list holds gets its
-    strip here, in the three queries the whole page costs rather than three per
-    row: a review is a post, and the rows offer what a post offers.
+    Shared with the pages holding whole lists: "show more" continues the same order.
     """
     here, away = followed_places(circle)
     written = list(
@@ -235,13 +215,7 @@ def _review_lists(request, movie, circle, *, own=()):
 def movie_review_page(request, movie_id, whose):
     """Every review of a film, a screenful at a time.
 
-    The film's page draws the first screenful of each of its two lists and ends
-    on a link here for the rest. A page and not a bare slice, for two reasons:
-    somebody without script has to be able to follow that link to something, and
-    "all the reviews of this film" is worth being an address of its own.
-
-    One list per address rather than both on one. Two paginated lists on a
-    single address cannot say which of them a request for more is about.
+    A page, not a slice: reachable without script. One list per address, so "more" is unambiguous.
     """
     movie = get_object_or_404(Movie, id=movie_id)
     own = []
@@ -270,9 +244,7 @@ def movie_review_page(request, movie_id, whose):
 def movie_ratings(request, movie_id):
     """Fetch and cache a movie's external badges, returning just the strip.
 
-    The page renders without waiting on Rotten Tomatoes or IMDb; HTMX asks this
-    for the badges once the page is up, and a reader without script keeps the
-    TMDB score the page already showed.
+    HTMX asks for it once the page is up; a reader without script keeps the TMDB score.
     """
     movie = get_object_or_404(Movie, id=movie_id)
     badges = movie_ratings_fetch(
@@ -288,15 +260,11 @@ def movie_ratings(request, movie_id):
 def _remote_review_rows(entries, strips):
     """Shape the reviews peers published about a movie as rows to draw.
 
-    Two addresses each, as every peer's post on this site has: the page this
-    server draws it on, where a reply or a like of ours hangs from, and the
-    original, which is where the conversation around it actually is.
+    Two addresses each: this server's page (replies, likes hang here) and the original.
     """
     return [
         {
-            # The IRI as well as the handle: a page that leads with the accounts
-            # the reader follows has to recognise one, and a handle is only
-            # unique on the server that issued it.
+            # The IRI as well as the handle: a handle is only unique on its own server.
             "actor_id": entry.remote_actor.id,
             "handle": f"@{entry.remote_actor.username}@{entry.remote_actor.host}",
             "display_name": entry.remote_actor.display_name or entry.remote_actor.username,
@@ -305,8 +273,7 @@ def _remote_review_rows(entries, strips):
             "rating": entry.rating,
             "review": entry.review,
             "warning": entry.warning,
-            # A peer only tells us when it was watched if it says so; the date the
-            # note was published stands in, rather than showing nothing.
+            # A peer says when it was watched only if it chooses to: the publication date stands in.
             "date": entry.watched_date or entry.published,
             "origin_url": peer_link(entry.url) or peer_link(entry.ap_id),
             **strips.get(entry.ap_id, NO_STRIP),
@@ -326,7 +293,6 @@ def add_watchlist(request, movie_id):
 @login_required
 @require_POST
 def remove_watchlist(request, movie_id):
-    """Take a film off the watchlist, asking first about an old post."""
     movie = get_object_or_404(Movie, id=movie_id)
     entry = Watchlist.objects.live().filter(user=request.user, movie=movie).first()
     forget = retract_answer(request, asks_before_retracting(entry))
@@ -339,7 +305,6 @@ def remove_watchlist(request, movie_id):
 
 @login_required
 def retract_watchlist(request, movie_id):
-    """The page asking whether an old watchlist line's post goes with it."""
     if request.method == "POST":
         return remove_watchlist(request, movie_id)
     movie = get_object_or_404(Movie, id=movie_id)
@@ -357,7 +322,6 @@ def retract_watchlist(request, movie_id):
 
 
 def _retract_page(request, entry, *, action, question, title, movie):
-    """Render the keep-or-delete page for a film."""
     page = reverse("movie_details", args=[movie.id])
     posted = timezone.localtime(stated_at(entry))
     return render(
@@ -378,7 +342,6 @@ def _retract_page(request, entry, *, action, question, title, movie):
 @login_required
 @require_POST
 def add_watched(request, movie_id):
-    """Log a movie today, first seen or seen again."""
     movie = get_object_or_404(Movie, id=movie_id)
     try:
         if watch_today(request.user, movie) is None:
@@ -390,7 +353,6 @@ def add_watched(request, movie_id):
 
 @login_required
 def watch_again(request, movie_id):
-    """Log a rewatch of a film on another day."""
     movie = get_object_or_404(Movie, id=movie_id)
     if not Watched.objects.filter(user=request.user, movie=movie).exists():
         return redirect("add_to_watched", movie_id=movie.id)
@@ -437,7 +399,6 @@ def watch_again(request, movie_id):
 @login_required
 @require_POST
 def remove_watched(request, entry_id):
-    """Take one viewing out of the diary, asking first about an old post."""
     entry = get_object_or_404(Watched, id=entry_id, user=request.user)
     forget = retract_answer(request, asks_before_retracting(entry))
     if forget is None:
@@ -449,7 +410,6 @@ def remove_watched(request, entry_id):
 
 @login_required
 def retract_watched(request, entry_id):
-    """The page asking whether an old viewing's post goes with it."""
     gone = Watched.all_viewings.filter(id=entry_id, user=request.user, removed_at__isnull=False)
     if request.method == "POST" and gone.exists():
         return redirect("movie_details", movie_id=gone.get().movie_id)
@@ -472,8 +432,7 @@ def retract_watched(request, entry_id):
 def add_to_watched(request, movie_id):
     """Log a movie, with an optional rating and an optional review.
 
-    A member gets one log per movie: logging a movie they already logged reopens
-    that entry rather than adding a second one.
+    One log per movie: logging one already logged reopens that entry.
     """
     movie = get_object_or_404(Movie, id=movie_id)
     entry = logged_entry(movie, request.user) or Watched(movie=movie, user=request.user)
@@ -482,13 +441,11 @@ def add_to_watched(request, movie_id):
 
 @login_required
 def edit_watched(request, entry_id):
-    """Correct a viewing already in the member's diary."""
     entry = get_object_or_404(Watched, id=entry_id, user=request.user)
     return _log_viewing(request, entry)
 
 
 def _log_viewing(request, entry):
-    """Create or correct one diary entry through the log form."""
     if entry.pk is None and not has_come_out(entry.movie):
         messages.error(request, _("This is not out yet."))
         return redirect("movie_details", movie_id=entry.movie_id)
@@ -537,12 +494,7 @@ def _log_viewing(request, entry):
 def handle_tmdb_redirect(request, tmdb_id):
     """Take a TMDB movie id to its local page, cataloguing the film the first time.
 
-    The id is the client's to choose, so cataloguing one this server has never
-    held is an outbound call a client can set off by counting: a visitor is asked
-    to sign in first, and a member spends from the budget a search spends. A film
-    already here is found without leaving the building and costs nothing, which
-    is what keeps a reader opening the same page twice out of a bound meant for
-    a sweep.
+    The client picks the id: an unknown one is an outbound call: sign in first, budget spent.
     """
     movie = resolve_movie(PROVIDER_TMDB, tmdb_id)
     if movie is None:
@@ -552,7 +504,6 @@ def handle_tmdb_redirect(request, tmdb_id):
             return response
         movie = catalogue_movie(tmdb_id)
     if movie is None:
-        # A film out of reach is a page that cannot be shown, not a crash — the
-        # same answer a show's own redirect gives.
+        # A film out of reach is a page that cannot be shown, not a crash.
         raise Http404(_("That movie could not be found."))
     return redirect("movie_details", movie_id=movie.id)

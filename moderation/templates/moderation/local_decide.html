@@ -1,10 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}What a moderator tells a member and decides about their account: a warning, a
-limit, a freeze, a suspension, lifting one of them, or removing one entry. Takes `member`,
-`kind`, `form`, `replaces_limit` (a freeze or a suspension of a limited member) and, for a removal, `entry`, `entry_ref` and `entry_label`. A plain form:
-the member reads what is written here, so it is a page of its own.{% endcomment %}
+{% comment %}Takes `member`, `kind`, `form`, `replaces_limit` and, for a removal, `entry`, `entry_ref`, `entry_label`.{% endcomment %}
 
 {% block page_title %}@{{ member.username }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

@@ -1,16 +1,12 @@
 """The token a sign-up link carries to say which member shares it.
 
-Signed with the server's secret, so that nobody can write a link in somebody
-else's name: only the server hands out a member's token, on pages of theirs.
-The name stays readable inside it, which keeps a link short and needs nothing
-stored.
+Signed with the server's secret, so nobody can write a link in somebody else's name.
 """
 
 from django.core import signing
 
 SALT = "users.invitations.via"
-# As long as a signed username can be: what is read from an address is cut
-# before it is checked.
+# As long as a signed username can be: what is read from an address is cut before it is checked.
 TOKEN_MAX = 256
 
 

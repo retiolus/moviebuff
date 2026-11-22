@@ -1,10 +1,4 @@
-"""Reading a MyAnimeList export, and the two things its file leaves unsaid.
-
-Most entries carry no date at all — 194 of the 206 in the export this was
-written against — and every entry is an "anime" whether it ran once or for
-twelve episodes. Both are pinned down here, because both decide what the import
-can honestly claim.
-"""
+"""Reading a MyAnimeList export: most entries have no date, and all are an "anime"."""
 
 import gzip
 import io
@@ -81,8 +75,7 @@ class MyAnimeListExportTests(SimpleTestCase):
 
         self.assertEqual(completed.shelf, "watched")
         self.assertEqual(planned.shelf, "watchlist")
-        # Stopped for now is neither dropped nor being watched, and this project
-        # has no word for it — so the import leaves the standing to the member.
+        # On hold has no word here: the import leaves the standing to the member.
         self.assertEqual(on_hold.shelf, "")
 
     def test_reads_what_the_member_wrote_and_scored(self):

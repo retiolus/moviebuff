@@ -1,13 +1,6 @@
 {% load i18n %}
-{% comment %}
-The body of a card whose post carries a list: the list's name, how many titles
-it holds, and the first few posters. Takes `card`, as `fedi.cards` builds it
-for a list.
-
-The name leads to the list, and each poster to its own title. No title is
-written beside a poster, so the image is what names it. A warning its author
-put over the post folds all of it: the name is the author's words.
-{% endcomment %}
+{% comment %}The body of a list's card. Takes `card`.
+A warning over the post folds all of it: the name is the author's words.{% endcomment %}
 <div class="activity-about">
     {% if card.warning %}
     <details class="activity-spoiler">

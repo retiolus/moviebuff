@@ -1,9 +1,4 @@
-{% load i18n %}{% comment %}
-The Blocked and muted panel of Settings: every account a member blocked or
-muted, with the one button that takes each back.
-
-Reads sections (fedi.views_blocks.panel).
-{% endcomment %}{% url 'settings' as settings_url %}
+{% load i18n %}{% comment %}Reads sections (fedi.views_blocks.panel).{% endcomment %}{% url 'settings' as settings_url %}
 {% for section in sections %}
 <h2 class="h5">{{ section.title }}</h2>
 {% if section.rows %}

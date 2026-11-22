@@ -1,10 +1,4 @@
 {% load i18n %}
-{% comment %}
-The shared dialog an episode row's Edit or Log fills through HTMX, so a single
-episode is logged without leaving the season page. The form is loaded into the
-body on demand and the dialog shown once it lands; without script the same links
-are a plain page. Only worth existing for a signed-in member.
-{% endcomment %}
 {% if user.is_authenticated %}
   <div class="modal fade" id="tv-episode-dialog" tabindex="-1" aria-labelledby="tv-episode-dialog-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">

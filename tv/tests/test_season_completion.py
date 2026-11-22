@@ -175,10 +175,6 @@ class SeasonFollowsItsEpisodesTests(TestCase):
         for episode in self.episodes:
             self.watch(episode, self.finished)
 
-        # Finishing every episode does say the season is watched — that is the
-        # roll-up, and it writes a standing. What it must not do is invent a
-        # viewing of the season: a viewing carries a day, a grade and a review
-        # nobody gave, and it is the thing that federates.
         self.assertIsNone(logged_watch(self.season, self.user))
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
@@ -257,16 +253,7 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
 @override_settings(TIME_ZONE="Europe/Paris")
 class CorrectingAnEpisodeDateTests(TestCase):
-    """A date the member fixes on an episode is the date the season carries.
-
-    Both values below are fixed rather than counted off the clock, and they sit
-    on either side of midnight UTC on purpose. The log form keeps the time of day
-    an entry was stored with, so a viewing first logged at half past midnight in
-    Paris is stored at half past ten the evening before in UTC, and stays there
-    when the member moves it to another day. Asking such a value which day it is
-    only gives the day the member named if it is asked in their timezone; the
-    UTC day is the one before, whatever hour the suite happens to run at.
-    """
+    """A date the member fixes on an episode is the date the season carries."""
 
     # 22:30 UTC is half past midnight the next day in Paris.
     watched_at = datetime(2026, 8, 1, 22, 30, tzinfo=UTC)
@@ -339,12 +326,6 @@ class TheCorrectionTravelsTests(TestCase):
 
         entry = logged_watch(self.season, self.user)
         latest = FediActivity.objects.filter(object_id=entry.ap_object_id).order_by("-id").first()
-        # One note, rewritten in place — the same object a peer already holds,
-        # so the correction reaches them as an Update rather than as a second
-        # viewing of the same season.
-        # Localised, which is the whole point of the field: the offset is what
-        # tells a peer which day this was, and the row was read back from the
-        # database on the way here, so it wears UTC by then.
         self.assertEqual(
             latest.payload["object"]["startTime"],
             timezone.localtime(finished).isoformat(),

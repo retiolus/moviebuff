@@ -1,9 +1,6 @@
 """A title the words plainly name comes first.
 
-TMDB orders by popularity, so a word that is a whole title could come after
-films that merely contain it — "amelie" put a film about a mountain fourth.
-Only TMDB's first page is reordered, so scrolling never moves a hit from one
-screenful to another.
+Only TMDB's first page is reordered, so scrolling never moves a hit between screenfuls.
 """
 
 from unittest.mock import patch

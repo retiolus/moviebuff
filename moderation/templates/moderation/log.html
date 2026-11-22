@@ -1,11 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}
-Every change the staff made, newest first, narrowed by kind or by who made it.
-Old lines keep what was done and when, and say nothing of by whom or to whom
-once their retention has passed (moderation.services.log).
-{% endcomment %}
+{% comment %}Old lines forget by whom and to whom once retention passes (moderation.services.log).{% endcomment %}
 
 {% block page_title %}{% translate "Moderation log" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

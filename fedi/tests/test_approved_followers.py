@@ -1,9 +1,4 @@
-"""A member who approves their followers is asked, and answers each request.
-
-The Follow that reaches them waits; it is let in with an ``Accept`` or turned
-away with a ``Reject``, both quoting the Follow they answer, and the same holds
-for a member of this server asking another. Those already following stay.
-"""
+"""A member who approves their followers is asked, and answers each request."""
 
 import json
 from unittest.mock import patch

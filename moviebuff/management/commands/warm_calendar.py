@@ -1,13 +1,6 @@
-"""Bring the dates a release calendar reads up to date.
+"""Bring the dates a release calendar reads up to date: one request per film, three per series.
 
-One request per film and up to three per series, so it is slow by construction
-and made to be interrupted: what was asked about is stamped as it goes, and
-running it again carries on with whatever is due next. A title TMDB will not
-answer for is left unstamped and picked up on the following run rather than
-written off.
-
-Beat runs the same pass every night (``moviebuff.tasks.warm_calendar``); this is
-for catching up by hand and for seeing what is due.
+Interruptible: asked titles are stamped as it goes. Beat runs the same pass nightly.
 """
 
 from __future__ import annotations
@@ -53,7 +46,6 @@ class Command(BaseCommand):
         self.stdout.write(json.dumps(warm(limit=limit, user=user)))
 
     def _member(self, username):
-        """The member whose shelves to walk, or ``None`` for everybody's."""
         if not username:
             return None
         from django.contrib.auth import get_user_model

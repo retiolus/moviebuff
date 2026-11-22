@@ -66,10 +66,7 @@ class AccountByNameTests(TestCase):
         return [account["handle"] for account in response.context["accounts"]], response
 
     def found_either_way(self, q):
-        """Yield what the words name beside the titles, then what ``@`` + the words lists.
-
-        One reading of accounts by name: the @ only asks for the whole list.
-        """
+        """Yield what the words name beside the titles, then what ``@`` + the words lists."""
         for query in (q, f"@{q}"):
             with self.subTest(query=query):
                 response = self.client.get(reverse("search"), {"q": query})

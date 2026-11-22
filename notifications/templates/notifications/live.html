@@ -1,8 +1,4 @@
-{% load static %}{% comment %}
-What a signed-in page needs for a notification arriving while it sits in a
-background tab: a slower poll that asks only then, the place its answer leaves
-the newest line worth a sound, and the sound itself, if the member wants one.
-{% endcomment %}{% if signed_in %}
+{% load static %}{% comment %}A slower poll that asks only from a background tab; its answer leaves the newest line worth a sound.{% endcomment %}{% if signed_in %}
 {% include 'notifications/partials/poll.html' with away=True %}
 {% include 'notifications/partials/ring.html' %}
 {% if sound %}<audio id="notif-sound" preload="none" src="{{ sound }}"></audio>{% endif %}

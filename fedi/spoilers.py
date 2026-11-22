@@ -1,19 +1,6 @@
 """Fold what a card says about an episode the reader has not reached yet.
 
-A card is also folded under what its author put over it themselves, read by
-:func:`fedi.services.pieces.content_warning`; the templates fold either one.
-
-The card still says who posted, about which series, which episode and with
-what grade — enough to know the post is there and to come back to it. What is
-folded is what can give the episode away: the words, the episode's name, and
-the conversation under it.
-
-Only for a reader who asked to be spared (see ``UserProfile.hides_spoilers``),
-only on a series they are watching or mean to watch (see :mod:`tv.spoilers`),
-and never over their own posts.
-
-And what a peer's author folded inside their own words, in a list's notes and
-description: see :func:`folded_marks`.
+Only for a reader with ``UserProfile.hides_spoilers``, on series they watch, never their own posts.
 """
 
 from __future__ import annotations
@@ -33,17 +20,14 @@ from .services.tv import (
     watched_spans_of,
 )
 
-# NeoDB's marks around words that give something away, in a note and in a
-# collection's description: its authors use them to hide an ending.
+# NeoDB's marks around words that give something away.
 FOLD_OPENS, FOLD_CLOSES = ">!", "!<"
 
 
 def folded_marks(text: str) -> SafeString:
     """Return ``text`` escaped, each stretch between NeoDB's marks folded under "Spoiler".
 
-    Read as NeoDB reads the marks: one left open folds the rest of the text, so
-    a slip of the author's never shows what they meant to hide. A fold opens
-    without a script and is reached by keyboard.
+    One mark left open folds the rest of the text. A fold opens without a script and by keyboard.
     """
     pieces = []
     rest = text
@@ -71,9 +55,7 @@ def _furthest(spans) -> tuple[int, int]:
 def _about(card) -> tuple[int | None, int | None, int | None]:
     """Return the series, season and episode a card is about.
 
-    The furthest episode when a sitting spans several. An answer is about what
-    the post it hangs from is about: a reply under a finale, drawn in a feed as
-    a card of its own, talks about the finale.
+    The furthest episode when a sitting spans several; an answer is about what its parent is about.
     """
     if card.get("show_id") is None:
         return _about_answered(card)
@@ -113,8 +95,7 @@ def _written_by(card, user) -> bool:
 def guard(cards, user):
     """Mark each card that is past where ``user`` stands, with where they stand.
 
-    ``card["spoiler"]`` is left empty on every other card, so a template reads
-    one key whatever the reader.
+    ``card["spoiler"]`` is empty on every other card.
     """
     cards = [card for card in cards if card]
     for card in cards:
@@ -145,12 +126,7 @@ def _fold_if_past(card, reached):
 
 
 def _fold_unplaced(card):
-    """Fold a card that could not be placed: the reader asked to be spared, not to be sure.
-
-    What is folded can only be a post nobody could read a place off, so this costs
-    a click on a post that is odd anyway. The title it answers goes too, since that
-    is what could not be read and might name the episode.
-    """
+    """Fold a card that could not be placed: the reader asked to be spared, not to be sure."""
     card["spoiler"] = {"unplaced": True}
     if card.get("answering"):
         card["answering"] = {**card["answering"], "title": ""}
@@ -159,18 +135,15 @@ def _fold_unplaced(card):
 def _unname(card):
     """Drop the episode's name from a card, wherever the card writes it.
 
-    A name can give an episode away on its own, and it is written beside the
-    number on the chip and after it in the headline, which titles the post's
-    own page and labels the poster — and, on an answer, in the line above it
-    naming what the conversation is about.
+    The chip, the headline, the post's own title and the line above an answer all carry it.
     """
     _unname_answered(card)
     details = card.get("details") or {}
     if card.get("kind") != "episode" or not details.get("episode_code"):
         return
     card["details"] = {**details, "episode_name": ""}
-    # Written again rather than cut: the headline names the episode in the
-    # reader's language, which is not always the name the chip carries.
+    # Rewritten, not cut: the headline names the episode in the reader's language, not the chip's
+    # name.
     card["headline"] = f"{card.get('title') or ''} {details['episode_code']}".strip()
 
 

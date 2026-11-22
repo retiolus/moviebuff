@@ -1,10 +1,4 @@
-"""A season and its episodes are shown in the reader's language.
-
-TMDB gives no episode translations with a season, but a season asked in a
-language comes back with every episode in it translated: one call per language,
-not one per episode. A name TMDB makes up for an episode it has no title for
-("Épisode 2") does not replace the real one.
-"""
+"""A season and its episodes are shown in the reader's language."""
 
 from importlib import import_module
 from unittest.mock import Mock

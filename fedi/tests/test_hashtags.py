@@ -1,11 +1,4 @@
-"""A hashtag is a link and a declaration, not a run of text.
-
-The words a viewing ends on reached Mastodon as characters: nothing linked them,
-nothing declared them, and a server that files posts by word had nothing to file
-ours under. What makes them real is the ``tag`` array (ActivityStreams 2.0 §4.6,
-``Hashtag`` as Mastodon spells it); what makes them clickable is the anchor in
-the sentence. The two have to name the same words.
-"""
+"""A hashtag is a link and a declaration, not a run of text."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -78,8 +71,8 @@ class HashtagTests(TestCase):
         self.assertEqual(first["href"], "https://example.com/tags/movie")
 
     def test_the_work_is_still_the_one_catalogue_entry(self):
-        # A catalogue drops a note naming two works, and reads past everything
-        # it does not know — which is what the hashtags are to it.
+        # A catalogue drops a note naming two works, and reads past everything it does not know,
+        # hashtags included.
         logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0)
         note = self.last_note()
 

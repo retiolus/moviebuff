@@ -1,9 +1,6 @@
-"""Who may open the moderation pages, and what each of them may do there.
+"""Who may open the moderation pages and what each may do there.
 
-Somebody holding no capability is answered 404 on every page here, so the
-addresses do not tell a member or a crawler that a moderation area exists. A
-member of the staff missing the one capability a page needs is answered 403:
-they know the area, and are told what they may not do.
+No capability: 404 everywhere, hiding the area. Staff missing the page's capability: 403.
 """
 
 from functools import wraps

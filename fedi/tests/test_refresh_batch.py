@@ -1,21 +1,4 @@
-"""Asking a peer again is a cost it did not agree to, so the schedule is the contract.
-
-Every remote thing this server keeps is read a second time eventually, and four
-rules decide when: an error pushes the next attempt out exponentially, a
-``Retry-After`` is obeyed as given rather than folded into that ladder, a host
-gets a fixed number of fetches per window whatever has fallen due, and an IRI
-already being fetched is left to whoever holds its lock.
-
-Order matters as much as rate. With fewer slots than candidates, an overdue
-retry and something never read at all go before a reply that is merely old —
-otherwise a large shelf of old content starves the two queues that actually
-carry news.
-
-The per-host budget is one shared instance (``fedi.services.host_budget.HOST_BUDGET``)
-read live by :func:`fedi.swr._has_budget` on every page that draws remote content,
-so a test shrinking it patches rather than rebinds it: a budget left behind here
-is a budget every later test inherits.
-"""
+"""Asking a peer again is a cost it did not agree to, so the schedule is the contract."""
 
 from datetime import timedelta
 from unittest.mock import patch
@@ -58,8 +41,8 @@ class BackoffTests(TestCase):
 class RefreshBatchTests(TestCase):
     def setUp(self):
         cache.clear()
-        # A refresh lock outlives its test by a minute of TTL, and a batch skips
-        # any IRI whose lock is held — including one a neighbour left behind.
+        # A refresh lock outlives its test by a minute, and a batch skips any IRI whose lock is
+        # held.
         self.addCleanup(cache.clear)
 
     def only_recording(self, seen):
@@ -104,11 +87,8 @@ class RefreshBatchTests(TestCase):
             )
         calls = []
 
-        # One token a minute, so the second entity on that host waits its turn
-        # however much has fallen due. The stand-in takes ``budget_remaining``
-        # because the real one does: a double that refuses it used to be caught
-        # and called again without it, which is how a batch came to dial twice
-        # for any error raised inside a refresh.
+        # One token a minute: the second entity on the host waits.
+        # The stand-in takes ``budget_remaining`` like the real one.
         with (
             patch.object(refresher, "HOST_BUDGET", HostBudget(1, 60)),
             patch.object(refresher, "_acquire_lock", lambda iri: True),
@@ -120,7 +100,6 @@ class RefreshBatchTests(TestCase):
         self.assertEqual(result["throttled"], 1)
 
     def test_a_type_error_inside_a_refresh_does_not_dial_the_peer_again(self):
-        """A batch offers the budget once, and an error from the body is not a retry."""
         FediRemoteState.objects.create(ap_id="https://h/one", kind=FediRemoteState.REPLY, host="h")
         calls = []
 

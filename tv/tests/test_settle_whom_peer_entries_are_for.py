@@ -1,8 +1,4 @@
-"""Migration tv.0027 gives a peer's TV entry the audience of the post that stands.
-
-tv.0024 filled the column from whichever of a note's posts it met first, so an
-entry whose note was later narrowed by an edit stayed public.
-"""
+"""Migration tv.0027 gives a peer's TV entry the audience of the post that stands."""
 
 import importlib
 

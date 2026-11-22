@@ -59,7 +59,6 @@ class InboxSignatureTests(TestCase):
             return inbox(request, self.user.username)
 
     def test_inbox_verifies_signature_over_stored_headers(self):
-        """Header lookup stays case-insensitive once headers come back from the database."""
         following = FediFollowing.objects.create(
             actor=self.actor,
             remote_actor_id=self.sender.actor_id,

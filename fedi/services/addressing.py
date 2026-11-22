@@ -1,19 +1,6 @@
-"""Who a delivery to the shared inbox belongs to.
+"""Who a delivery to the shared inbox belongs to (ActivityPub §7.1.3).
 
-ActivityPub §7.1.3 hands the shared inbox one copy of an activity for the whole
-server and leaves it to the receiver to work out which local accounts it is
-for. Three questions answer that, and a delivery can be for the accounts any of
-them names:
-
-* who the activity **addresses** — a local account written in ``to`` or ``cc``;
-* whose **audience** it addresses — the public collection, or the sender's own
-  followers, which stand for every local account that follows them;
-* what the activity is **about** — a Follow and the answers to one carry no
-  addressing at all, a Like or an Announce names the note it is put on rather
-  than the account that wrote it, and a Flag names an account and posts.
-
-Nothing here dereferences a remote address: this runs inside a request cycle,
-where a peer's collection URL is a name to read, never one to dial.
+Nothing here dereferences a remote address: this runs inside a request cycle.
 """
 
 import re
@@ -26,8 +13,8 @@ from fedi.audience import PUBLIC
 from fedi.models import FediActivity, FediFollowing, FediReply
 from fedi.utils import normalize_ap_id
 
-# ``bto`` and ``bcc`` are stripped before delivery, but a peer that leaves them
-# in is naming a recipient all the same.
+# ``bto`` and ``bcc`` are stripped before delivery, but a peer that leaves them in is naming a
+# recipient all the same.
 ADDRESSING_FIELDS = ("to", "cc", "bto", "bcc", "audience")
 
 ACCOUNT_PATH = re.compile(r"^/users/([^/]+)$")
@@ -70,7 +57,6 @@ def author_of(url) -> str | None:
 
 
 def followers_of(actor_id) -> set[str]:
-    """Return the local accounts that follow ``actor_id``."""
     if not actor_id:
         return set()
     return set(
@@ -96,10 +82,7 @@ def addressed_in(activity: dict) -> list[str]:
 def _speaks_to_the_senders_audience(addresses: list[str], sender: str | None) -> bool:
     """Return True when the activity addresses a collection the sender owns.
 
-    The public collection is one, and so is anything hanging off the sender's
-    own actor URL — which is where every implementation puts their followers.
-    Reading it that way costs no request, and a peer's followers collection is
-    not something to fetch while a request is waiting on the answer.
+    The public collection or anything under the sender's actor URL counts; none is fetched.
     """
     prefix = f"{sender.rstrip('/')}/" if sender else None
     return any(
@@ -114,15 +97,14 @@ def _subjects(activity: dict) -> list[str]:
         # A Flag names the account it reports and the posts it is about.
         return [url for item in obj if (url := _id_of(item))]
     if isinstance(obj, dict):
-        # An Accept or a Reject quotes the Follow *we* sent, and that Follow
-        # names us as its actor; an Undo quotes what it undoes.
+        # An Accept or a Reject quotes the Follow *we* sent, and that Follow names us as its
+        # actor; an Undo quotes what it undoes.
         return [url for url in (_id_of(obj.get("object")), _id_of(obj.get("actor"))) if url]
     url = _id_of(obj)
     return [url] if url else []
 
 
 def recipients(activity: dict) -> set[str]:
-    """Return the local accounts a shared-inbox delivery is for."""
     sender = _id_of(activity.get("actor"))
     addresses = addressed_in(activity)
 
@@ -130,13 +112,13 @@ def recipients(activity: dict) -> set[str]:
     if _speaks_to_the_senders_audience(addresses, sender):
         accounts |= followers_of(sender)
     for url in _subjects(activity):
-        # A Follow names the account it asks for; a Like or an Announce names a
-        # note, and it is that note's author the reaction belongs to.
+        # A Follow names the account it asks for; a Like or an Announce names a note, and it is
+        # that note's author the reaction belongs to.
         if name := (account_named(url) or author_of(url)):
             accounts.add(name)
     if activity.get("type") == "Flag":
-        # A report of a peer's answer to one of ours, which Mastodon passes on
-        # to the server the answer was written to (see fedi.services.reports).
+        # A report of a peer's answer to one of ours, which Mastodon passes on to the server
+        # the answer was written to (see fedi.services.reports).
         accounts |= _answered_here(_subjects(activity))
     return accounts
 

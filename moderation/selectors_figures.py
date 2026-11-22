@@ -1,8 +1,6 @@
-"""The figures of the Figures tab: what happened in a period, set beside the one before it.
+"""The Figures tab: what happened in a period, beside the one before; cached ten minutes.
 
-Counted from ``created_at``-style columns each table already carries, a table at a
-time, so the page costs a query per table whatever the period. A period's figures are
-kept for ten minutes: they hold nothing about whoever asks.
+A query per table whatever the period; nothing in it concerns the asker.
 """
 
 from dataclasses import dataclass

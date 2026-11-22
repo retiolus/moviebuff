@@ -1,29 +1,7 @@
 {% load i18n %}
-{% comment %}
-What can be said back to a post: a like, an answer, a boost. Takes `post` — a
-card, or the same handful of fields rebuilt after one of these was used — and
-`here`, the page to come back to when there is no script to swap the bar.
-
-In that order, which is the order they are used in: a like is one tap and the
-answer to most posts, a boost is the deliberate one. The menu beside them is
-not one of them and is included separately, which is also what keeps this
-fragment swappable on its own — it is what the like and the boost redraw.
-
-Glyphs and not words: three verbs side by side under every card would be more
-reading than the post above them, and these three are the ones every reader of
-a federated timeline already knows by their shape. The word each stands for is
-on the control, where a screen reader and a hover both reach it.
-
-Signed out, the numbers are still worth showing and the buttons are not: they
-become plain counts, and the post's own page is a link like any other. A boost
-is offered only on a post written for everyone (`open_to_all`) — or taken back
-from one that has narrowed since: it publishes to everyone.
-
-A count is a number and is grouped like one. Unbroken, four figures read as an
-identifier rather than as a quantity.
-{% endcomment %}
-{% comment %}Named, because a sent answer moves the number on it while what was
-swapped is the thread below — see `_thread_swap` in fedi/views.py.{% endcomment %}
+{% comment %}Takes `post` and `here` (the page to return to without script).
+A boost is offered only on a post open to all (`open_to_all`), or to take back one narrowed since: it publishes to everyone.{% endcomment %}
+{% comment %}Named: a sent answer moves its number while the thread below is swapped (`_thread_swap` in fedi/views.py).{% endcomment %}
 <div class="activity-actions" id="acts-{{ post.note_id|slugify }}"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if post.can_act and post.note_id %}
         <form method="post" action="{% url 'like_post' %}" hx-post="{% url 'like_post' %}"
@@ -47,14 +25,7 @@ swapped is the thread below — see `_thread_swap` in fedi/views.py.{% endcommen
         </span>
     {% endif %}
 
-    {% comment %}The face of the switch standing beside this strip, which is what
-    shows the box an answer is written in — under the post, where the reader
-    already is. It used to lead to the post's own page instead, which for a
-    reader already on it was a link to where they stood.
-
-    Nobody signed in has no switch to throw and gets the page, where being
-    signed out is said in words rather than by a control that does nothing.
-    {% endcomment %}
+    {% comment %}The switch showing the answer box. Signed out there is no switch: the link goes to the post's page, which says so.{% endcomment %}
     {% translate "Reply" as reply_label %}
     {% if say_id and post.can_act and post.note_id %}
     <label class="activity-action activity-say-toggle" for="{{ say_id }}" title="{{ reply_label }}">
@@ -63,9 +34,7 @@ swapped is the thread below — see `_thread_swap` in fedi/views.py.{% endcommen
         <span class="visually-hidden">{{ reply_label }}</span>
     </label>
     {% elif is_permalink or not post.permalink %}
-    {% comment %}On the post's own page there is nowhere to send them: the count
-    is worth reading and stands as one, the way the two beside it do.
-    {% endcomment %}
+    {% comment %}On the post's own page there is no destination: the count is plain.{% endcomment %}
     <span class="activity-action is-idle">
         <i class="bi bi-chat" aria-hidden="true"></i>
         <span class="activity-action-count">{% if post.replies %}{{ post.replies|floatformat:"0g" }}{% endif %}</span>

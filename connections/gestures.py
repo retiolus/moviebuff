@@ -74,7 +74,6 @@ def moment_of(watch, stamped):
 
 
 def act(user, action, subject, watch, stamped, *, source, kept=()) -> Done:
-    """Do what one event said; ``kept`` are the reasons the member answered."""
     if action == TAKE_BACK:
         return take_back_plays(user, [(watch, subject)], source=source)
     if action == GRADE:
@@ -94,9 +93,6 @@ def _one_answer(done: dict) -> Done:
     return Done(InboxEvent.IGNORED, str(ALREADY))
 
 
-# --- One play -------------------------------------------------------------------
-
-
 def _viewings(user, subject):
     if isinstance(subject, Movie):
         return Watched.objects.filter(user=user, movie=subject)
@@ -110,7 +106,6 @@ def _removals(user, subject):
 
 
 def why_held(user, subject, moment) -> str:
-    """Why the entry rules hold a play of ``subject`` back, or ``""``."""
     out = has_come_out(subject) if isinstance(subject, Movie) else has_aired(subject)
     if not out:
         return Held.NOT_OUT
@@ -194,9 +189,6 @@ def _into_the_evening(user, episode, moment, source, name) -> None:
     sent = is_news(moment, Precision.DAY)
     entry = tick_in_a_run(user, episode, moment, source=source, source_ref=name, sent=sent)
     settle_watch_session(entry.session, moment, sent=sent)
-
-
-# --- A season or a series marked played -----------------------------------------
 
 
 def log_burst(user, plays, *, source, kept=()) -> dict:
@@ -296,9 +288,6 @@ def whole_of(show, marked):
     return season if out and out <= marked else None
 
 
-# --- Taken back -----------------------------------------------------------------
-
-
 def take_back_plays(user, plays, *, source) -> Done:
     """Take back what this source wrote for these titles, by the hour rule, and nothing else.
 
@@ -343,9 +332,6 @@ def _written_above(user, watches, source) -> list:
         TvWatch.objects.filter(user=user, source=source, season_id__in=seasons)
         | TvWatch.objects.filter(user=user, source=source, show_id__in=shows)
     )
-
-
-# --- A grade --------------------------------------------------------------------
 
 
 def grade(user, subject, watch, *, source, kept=()) -> Done:

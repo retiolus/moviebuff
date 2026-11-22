@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}What comes of a decision's appeal: the form while the member may still make one, then
-its text, its state and the moderators' answer. Takes `decision` (with `appeal_row`,
-`can_appeal` and `appeal_closes_at` set by the view), `staff`, `may_open_appeals`,
-and `appeal_max`. Plain HTML: it works without JavaScript.{% endcomment %}
+{% comment %}Takes `decision` (with `appeal_row`, `can_appeal`, `appeal_closes_at`), `staff`, `may_open_appeals`, `appeal_max`.{% endcomment %}
 {% with appeal=decision.appeal_row %}
 {% if appeal %}
 <div class="mt-2" id="appeal-{{ appeal.pk }}">

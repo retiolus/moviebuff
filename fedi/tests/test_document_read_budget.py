@@ -45,10 +45,7 @@ class DocumentReadBudgetTests(TestCase):
         self.addCleanup(resolved.stop)
 
     def read(self, url=URL, answer=None, trouble=None, named_from=None):
-        """Read ``url`` with an answer ready, and return it with how many dials it took.
-
-        Named by its own site's words unless ``named_from`` says otherwise.
-        """
+        """Read ``url`` with an answer ready, and return it with how many dials it took."""
         with patch(
             "fedi.utils.dialling.get",
             return_value=answering() if answer is None else answer,

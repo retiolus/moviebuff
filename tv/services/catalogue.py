@@ -1,10 +1,4 @@
-"""Catalogue ingestion from TMDB.
-
-Ingestion is bounded on purpose. A show page reads the show and its season list
-in one TMDB call; a season page reads that season's episodes in one more. Nothing
-walks a whole series in a request — the per-episode external-id enrichment the
-design leans on for the scrobble bridge is a Phase 3 Celery job, not this.
-"""
+"""Catalogue ingestion from TMDB: one call per show, one more per season, never a whole series."""
 
 from __future__ import annotations
 
@@ -28,54 +22,38 @@ from movies.releases import tmdb_providers
 from ..models import TvEpisode, TvSeason, TvShow
 from .external_ids import remember_external_id
 
-# A show already read from TMDB within this window is served from the database
-# rather than fetched again, the way the movie page treats its own freshness.
+# A show read within this window is served from the database, as the movie page does.
 CATALOGUE_TTL = datetime.timedelta(hours=24)
 
-# All of them ride along with the show itself, so the page still costs one call:
-# its ids, the keywords that are the only place TMDB admits to anime, and where
-# a subscription carries it.
-# The translations ride along too, so a page can show the series' title and
-# summary in the reader's language (moviebuff.catalogue_language), and so do the
-# credits of every season together, which the people app keeps (:data:`show_read`).
+# Sections that ride along with the show to keep a page at one call: ids, the keywords (TMDB's only
+# anime marker), where a subscription carries it, translations, and every season's credits.
 SHOW_SECTIONS = "external_ids,keywords,watch/providers,translations,aggregate_credits"
 
-# A season's credits come with its episodes, each of which carries its own crew
-# and guests in the same answer.
+# A season's credits come with its episodes in the same answer.
 SEASON_SECTIONS = "aggregate_credits"
 CREDITS_ASKED_KEY = "tv:season-credits-asked:{season_id}"
 CREDITS_ASKED_TTL = 24 * 60 * 60
-# A season read this recently on being opened is not read again on being opened,
-# whatever it looks like: one TMDB lists no episodes for, or that a language
-# never answers for, would otherwise cost a call at every visit to it or to its
-# episodes.
+# A season read this recently is not read again on opening, whatever it looks like: one with no
+# episodes, or no answer in a language, would cost a call per visit.
 SEASON_READ_KEY = "tv:season-read:{season_id}"
 SEASON_REREAD_AFTER = 60 * 60
 
-# Sent once a series or a season has been read from TMDB, with the row and the
-# ``payload`` as TMDB answered it: what another app keeps of that answer, it
-# keeps from here. For the apps this one cannot import without importing itself
-# back.
+# Sent once a series or a season is read, with the row and TMDB's ``payload``: for apps this one
+# cannot import without a cycle.
 show_read = Signal()
 season_read = Signal()
 
-# How many seasons one series may cost a calendar refresh. A show has one season
-# coming and at most one just gone; opening more is paying for a history the
-# shelves already know.
+# How many seasons one series may cost a calendar refresh: one coming, at most one just gone.
 CALENDAR_SEASONS = 2
 
-# TMDB has no type for animation out of Japan, only this keyword, which is what
-# every tool that tells anime apart from cartoons ends up reading.
+# TMDB has no type for Japanese animation, only this keyword.
 ANIME_KEYWORD_ID = 210024
 
 
 def ensure_show(tmdb_id, *, connector=None):
     """Return the canonical :class:`TvShow` for ``tmdb_id``, fetching if needed.
 
-    A fresh row is served straight from the database. A missing or stale one is
-    read from TMDB in a single call — details, its season summaries and its show
-    level external ids — and never one call per season. Returns ``None`` only
-    when the show is unknown here and TMDB cannot be reached.
+    One TMDB call, never one per season. ``None`` only when unknown here and TMDB is unreachable.
     """
     show = TvShow.objects.filter(tmdb_id=tmdb_id).first()
     if show is not None and not _show_is_stale(show):
@@ -89,13 +67,7 @@ def ensure_show(tmdb_id, *, connector=None):
 def ensure_season(show, season_number, *, connector=None, opened=False):
     """Return ``show``'s season, fetching its episodes the first time it is asked.
 
-    The season row itself may already exist from the show's summary; its episodes
-    are read only when the season is opened, in one TMDB call. Returns ``None``
-    when the season is unknown and TMDB cannot be reached.
-
-    ``opened`` is for a page being drawn: one read on being opened within the
-    hour is not read again however it looks (see :data:`SEASON_READ_KEY`). A
-    media server's hook or an import placing an episode still reads at once.
+    ``opened`` is for a page being drawn: a read within the hour is not repeated.
     """
     season = TvSeason.objects.filter(show=show, season_number=season_number).first()
     read_lately = SEASON_READ_KEY.format(season_id=getattr(season, "pk", None))
@@ -112,10 +84,7 @@ def ensure_season(show, season_number, *, connector=None, opened=False):
 def refresh_season_episodes(show, season_number, *, connector=None):
     """Read a season's episodes again, however complete it already looks.
 
-    :func:`ensure_season` stops asking once the rows it holds reach the count
-    TMDB gave — right for a page somebody opened, and wrong for a calendar,
-    whose whole subject is an announced date that has since moved. Returns
-    ``None`` when TMDB cannot be reached, so a caller keeps what it had.
+    For a calendar, whose subject is a date that moved. ``None`` when TMDB is unreachable.
     """
     data = _fetch(
         lambda c: c.get_tv_season_details(show.tmdb_id, season_number, append=SEASON_SECTIONS),
@@ -133,20 +102,15 @@ def refresh_season_episodes(show, season_number, *, connector=None):
     return season
 
 
-# A name TMDB makes up for an episode it has no title for in that language:
-# "Épisode 5". Shown only when the stored one is made up too, or a French
-# reader of Severance would read "Épisode 1" for "Good News About Hell".
+# TMDB's made-up name for an untitled episode ("Épisode 5"): shown only when the stored one is made
+# up too.
 _MADE_UP_NAME = re.compile(r"\w+ \d+")
 
 
 def _season_translations(show, season_number, data, connector):
     """Read the season again in each other language the site speaks.
 
-    One call per language brings the season and every episode in it, where
-    TMDB's own translations would take one call per episode. The stored text is
-    TMDB's English, so English is not asked twice. A language TMDB did not answer
-    for says nothing about what it holds, so what is stored in it stays, and a
-    season holding nothing yet stays at ``None``, which has it read again when opened.
+    One call per language, not per episode. A language TMDB did not answer for keeps what is stored.
     """
     season: dict = {}
     episodes: dict = {}
@@ -225,13 +189,7 @@ def _text(value) -> str:
 def refresh_show_calendar(show, *, connector=None, today=None):
     """Bring a series' announced episodes up to date, stale or not.
 
-    A show's own refresh writes season summaries and no episodes at all, and the
-    seasons it does hold are never read again once they look complete. So the
-    two things a calendar needs — a new episode of a season already catalogued,
-    and a date that slipped — are exactly the two nothing here would fetch.
-
-    One call for the series, then at most :data:`CALENDAR_SEASONS` for the
-    seasons that can still hold a date. Returns how many seasons were read.
+    A show refresh writes no episodes, so a new episode or a slipped date is missed otherwise.
     """
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     data = _fetch(lambda c: c.get_tv_details(show.tmdb_id, append=SHOW_SECTIONS), connector)
@@ -248,12 +206,7 @@ def refresh_show_calendar(show, *, connector=None, today=None):
 def _calendar_seasons(data, today):
     """Which seasons of a series can still hold a date worth re-reading.
 
-    TMDB names them itself, either side of now: the season the next episode is
-    in, and the one the last aired episode was in. Short of both — a series
-    between seasons, or one TMDB has only announced — the latest season it lists
-    is the only one anything is still expected from. Specials are never read for
-    a calendar: season 0 collects everything a series ever put out beside its
-    run, and its dates are years old.
+    The season of the next episode and of the last aired, else the latest. Never specials.
     """
     numbers = []
     for key in ("next_episode_to_air", "last_episode_to_air"):
@@ -290,13 +243,10 @@ def _airs_from(season):
 def _season_is_current(season):
     """Say whether every episode TMDB gives the season is already catalogued.
 
-    Episodes ingest lazily, so a season with none yet is fetched, and one holding
-    fewer rows than TMDB says it has is fetched again — which is how a still-airing
-    show picks up newly aired episodes once a show refresh has bumped the count.
+    Episodes ingest lazily: a season with fewer rows than TMDB's count is fetched again.
     """
-    # A season held since before translations were kept, or read while TMDB
-    # would not answer in a language, is read again, episodes and all, the next
-    # time it is opened.
+    # A season held since before translations were kept, or one TMDB would not answer in a language
+    # for, is re-read.
     if season.translations is None:
         return False
     catalogued = season.episodes.count()
@@ -304,9 +254,7 @@ def _season_is_current(season):
         return False
     if season.episode_count and catalogued < season.episode_count:
         return False
-    # One held since before credits were kept is read again for them, but at most
-    # once a day: a season TMDB no longer serves never gets them, and would
-    # otherwise cost a call at every visit to it or to any of its episodes.
+    # Credits missing: re-read at most once a day, as a season TMDB does not serve never gets them.
     return season.credits_read or not cache.add(
         CREDITS_ASKED_KEY.format(season_id=season.pk), True, CREDITS_ASKED_TTL
     )
@@ -327,11 +275,9 @@ class TmdbUnreachable(Exception):
 def episode_numbers_on_tmdb(
     *, show: TvShow, season_number: int, connector: TMDbConnector | None = None
 ) -> set[int]:
-    """Return the episode numbers TMDB holds for a season, and none if it has no such season.
+    """Return the episode numbers TMDB holds for a season, none if it has no such season.
 
-    For a caller whose next step depends on the answer being a real one: a season
-    TMDB did not manage to serve is not a season it does not have, so only its own
-    404 reads as that, and anything else raises :class:`TmdbUnreachable`.
+    Only TMDB's own 404 reads as no season; anything else raises :class:`TmdbUnreachable`.
     """
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     try:
@@ -346,10 +292,7 @@ def episode_numbers_on_tmdb(
 def seasons_groups(*, show: TvShow, connector: TMDbConnector | None = None) -> list[dict]:
     """Return the episode groups TMDB's editors named "Seasons" for ``show``.
 
-    Only that name, and that is what stops a "DVD Seasons" or an "Original" order
-    from being read as what a member's media server means by a season: those carry
-    parts called "Season 3" too, cut somewhere else. Raises :class:`TmdbUnreachable`
-    when one of them could not be read, since it might have been the one to disagree.
+    Only that name: other groups ("DVD Seasons") cut seasons elsewhere. Raises on an unread group.
     """
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     try:
@@ -371,8 +314,7 @@ def _not_found(error) -> bool:
 
 
 def _show_is_stale(show):
-    # A series held since before translations were kept fills them in the next
-    # time it is opened, with nothing to run by hand.
+    # A series held since before translations were kept fills them in when next opened.
     return (
         not show.title
         or show.translations is None
@@ -383,19 +325,13 @@ def _show_is_stale(show):
 def ingesting_connector():
     """Return a connector for filing a peer's entry, where no answer is not "no".
 
-    Its reads raise :class:`~connectors.tmdb_connector.TmdbUnavailable`, which
-    :func:`_fetch` lets through, on everything but TMDB's 404, which stays what it
-    is to any other caller: nothing there.
+    Its reads raise :class:`~connectors.tmdb_connector.TmdbUnavailable` except on TMDB's 404.
     """
     return TMDbConnector(api_key=settings.TMDB_API_KEY, raises_unavailable=True)
 
 
 def _fetch(call, connector):
-    """Run one TMDB read, returning ``None`` rather than failing the request.
-
-    TMDB is a third party across the internet; a page that already knows most of
-    what it shows must not 500 because a refresh timed out.
-    """
+    """Run one TMDB read, returning ``None`` rather than failing the request."""
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     try:
         return call(connector)
@@ -431,29 +367,23 @@ def _upsert_show(tmdb_id, data):
         "tmdb_vote_count": data.get("vote_count"),
         "watch_providers": tmdb_providers(data, served_countries()),
     }
-    # Only a payload that actually carried the keywords may speak for them: a
-    # call made without that section must not quietly un-anime a show.
+    # Only a payload that carried the keywords may speak for them: no section must not un-anime a
+    # show.
     keywords = data.get("keywords")
     if keywords is not None:
         defaults["is_anime"] = _is_anime(keywords)
-    # Asked for with the show (SHOW_SECTIONS); an answer without them has none
-    # to give, stored as {} rather than null so it is not asked again each visit.
+    # Asked for with the show; stored as {} rather than null so it is not asked again each visit.
     translations = translations_from(data)
     defaults["translations"] = translations if translations is not None else {}
     show, _ = TvShow.objects.update_or_create(tmdb_id=tmdb_id, defaults=defaults)
-    # TMDB sends its dates as strings, and update_or_create hands back the row
-    # holding exactly what it was given. Reload so the request that ingests a
-    # show renders its dates like every later one, instead of dropping them.
+    # TMDB dates are strings and update_or_create returns what it was given: reload so this request
+    # renders them like later ones.
     show.refresh_from_db()
     return show
 
 
 def _episode_runtime(runtimes):
-    """How long one episode runs, out of the several lengths a show may list.
-
-    TMDB gives a list because a show can run to more than one length; the first
-    positive one is the one that describes an ordinary episode.
-    """
+    """How long one episode runs: the first positive length of the several a show may list."""
     for minutes in runtimes or []:
         if minutes:
             return minutes
@@ -489,8 +419,7 @@ def _upsert_season(show, season_number, data, translations=None):
         "air_date": data.get("air_date") or None,
         "tmdb_poster_path": data.get("poster_path") or "",
     }
-    # The detail response is authoritative for the count when it carries the list;
-    # a summary count that lagged behind an airing season is corrected here.
+    # The detail response is authoritative for the count: a summary count may lag an airing season.
     episodes = data.get("episodes") or []
     if episodes:
         defaults["episode_count"] = len(episodes)
@@ -499,8 +428,7 @@ def _upsert_season(show, season_number, data, translations=None):
     season, _ = TvSeason.objects.update_or_create(
         show=show, season_number=season_number, defaults=defaults
     )
-    # Reloaded for the same reason a show is: TMDB writes its dates as strings,
-    # and the row comes back holding what it was handed.
+    # Reloaded as for a show: TMDB dates are strings.
     season.refresh_from_db()
     return season
 
@@ -510,12 +438,8 @@ def _upsert_episodes(season, episodes, translations=None):
         number = entry.get("episode_number")
         if number is None:
             continue
-        # Anchored on its place in the season: that is the identity our catalogue
-        # owns, and the TMDB episode id rides along as the canonical external
-        # anchor without being what a re-ingest keys on. Each row is its own
-        # transaction so that TMDB moving an episode id between two slots between
-        # ingests — a unique-anchor collision — skips that row and reconciles on
-        # the next pass, rather than failing the page the list is read for.
+        # Anchored on its place in the season. One transaction per row: an episode id moved between
+        # slots collides, skips, and reconciles next pass.
         try:
             with transaction.atomic():
                 TvEpisode.objects.update_or_create(
@@ -539,8 +463,7 @@ def _upsert_episodes(season, episodes, translations=None):
 
 
 def _remember_show_ids(show, external_ids):
-    # Read off the show's own TMDB record, so these outrank anything a peer says
-    # about the same id and are put right by the next refresh if TMDB moves.
+    # Read off the show's own TMDB record: outranks a peer's claim for the same id.
     for provider, key in (("imdb", "imdb_id"), ("tvdb", "tvdb_id")):
         value = external_ids.get(key)
         if value:

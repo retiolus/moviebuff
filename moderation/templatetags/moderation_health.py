@@ -12,10 +12,9 @@ register = template.Library()
 
 @register.filter
 def duration(span: timedelta | None) -> str:
-    """Say a length of time in words, in the reader's language: ``30 seconds``, ``1 day``.
+    """Say a length of time in words, in the reader's language (``30 seconds``).
 
-    ``timesince`` has no unit under a minute, which is where the schedule's fastest
-    tasks run.
+    ``timesince`` has no unit under a minute, where the fastest tasks run.
     """
     if span is None:
         return ""

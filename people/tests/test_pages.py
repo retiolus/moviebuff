@@ -256,8 +256,7 @@ class PersonPageTests(TestCase):
         # No biography in the language asked: the English one stands in.
         self.assertContains(response, "Born.")
         self.assertEqual(Person.objects.get(pk=self.person.pk).name, "Ben Stiller")
-        # Talk shows are left out, appearances kept apart and last, and a title
-        # with no date comes after every dated one.
+        # Talk shows are left out, appearances last, undated titles after dated ones.
         self.assertNotIn("Late Night", body)
         self.assertLess(body.index("Zoolander"), body.index("A Rumour"))
         self.assertLess(body.index("Directing"), body.index("Appearances"))

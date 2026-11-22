@@ -1,10 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One account of another server: who it is, whether it is kept away, what
-this server holds of it, the reports about it and its latest posts, with what a
-moderator can do about each.{% endcomment %}
-
 {% block page_title %}{{ handle }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

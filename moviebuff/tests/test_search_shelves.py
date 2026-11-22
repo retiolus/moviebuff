@@ -1,9 +1,4 @@
-"""A search result says where the reader already has it.
-
-A film logged last year read, in a search, exactly like one never heard of.
-Each result now carries the reader's own shelves for it, in the words those
-shelves use.
-"""
+"""A search result says where the reader already has it, in the words their shelves use."""
 
 from unittest.mock import patch
 

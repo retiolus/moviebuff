@@ -1,19 +1,6 @@
-"""Dial the addresses a fetch has already checked, rather than the name again.
+"""Dial the addresses a fetch already checked, rather than the name again (DNS rebinding).
 
-Checking an address and then handing the name to ``requests`` asks the resolver
-twice, and nothing makes the two answers agree. A peer that answers publicly
-when it is checked and privately when it is dialled is standing inside this
-server's network holding a document we would read as its own — DNS rebinding —
-and no amount of checking closes it, because an address that was public a
-moment ago is a fact about a moment ago.
-
-What closes it is not asking twice. The addresses the check approved are
-carried down to the socket and dialled as written, in the order the resolver
-gave them, so a peer whose first record is unreachable is reached at its second
-exactly as before. Everything else on the request stays the name: the ``Host``
-header a virtual host routes on, the SNI a shared certificate is chosen by, and
-the name that certificate is then matched against. Only where the packets go is
-decided here.
+Host, SNI and certificate matching stay on the name; only where the packets go is decided here.
 """
 
 from __future__ import annotations
@@ -31,12 +18,9 @@ from urllib3.exceptions import ConnectTimeoutError, NewConnectionError
 
 
 class _CheckedConnection(HTTPSConnection):
-    """A connection that goes to a checked address, whatever the name resolves to now."""
-
     checked_addresses: tuple[str, ...] = ()
-    # When the whole exchange has to be over, on the monotonic clock: a timeout
-    # bounds each read from the socket, so a peer sending its headers a byte at a
-    # time is otherwise waited on for as long as it keeps sending.
+    # Monotonic deadline for the whole exchange: a timeout bounds each read, so a slow-drip peer is
+    # otherwise waited on.
     deadline: float | None = None
     _watchdog: threading.Timer | None = None
     _cut_off = False
@@ -58,12 +42,11 @@ class _CheckedConnection(HTTPSConnection):
         if sock is None:
             return
         try:
-            # The plain socket's own call: an SSLSocket's would drop its TLS state
-            # under the thread still reading through it.
+            # The plain socket's call: an SSLSocket's would drop TLS state under the thread still
+            # reading.
             socket.socket.shutdown(sock, socket.SHUT_RDWR)
         except OSError:
-            # Closed meanwhile, or between its TCP and its TLS socket: `connect`
-            # sees the flag.
+            # Closed meanwhile, or between its TCP and TLS socket: `connect` sees the flag.
             pass
 
     def close(self):
@@ -73,14 +56,11 @@ class _CheckedConnection(HTTPSConnection):
 
     def _new_conn(self):
         if not self.checked_addresses:
-            # Fail closed. Reaching here with nothing to dial means the pinning
-            # below has come unwired — a `requests` release that names its hooks
-            # differently, most likely — and falling back on the name is the
-            # hole this module exists to close, quietly.
+            # Fail closed: nothing to dial means the pinning came unwired, and falling back on the
+            # name is the hole.
             raise NewConnectionError(self, "No checked address to dial")
-        # urllib3 dials `_dns_host`, and reads `host` — the Host header, the
-        # SNI, the name the certificate is matched against — only after this
-        # returns. So the name is put back before anyone else looks at it.
+        # urllib3 reads `host` (Host header, SNI, certificate name) only after this returns: put the
+        # name back.
         written = self._dns_host
         try:
             refused: Exception | None = None
@@ -96,8 +76,6 @@ class _CheckedConnection(HTTPSConnection):
 
 
 class _CheckedPool(HTTPSConnectionPool):
-    """A pool that hands every connection it opens the addresses to dial."""
-
     ConnectionCls = _CheckedConnection
     checked_addresses: tuple[str, ...] = ()
     deadline: float | None = None
@@ -110,8 +88,6 @@ class _CheckedPool(HTTPSConnectionPool):
 
 
 class _CheckedAdapter(HTTPAdapter):
-    """Mounted for one fetch, so every pool it opens carries that fetch's addresses."""
-
     def __init__(self, addresses, within: float | None = None, **kwargs):
         self._addresses = tuple(addresses)
         self._within = within
@@ -131,10 +107,7 @@ class _CheckedAdapter(HTTPAdapter):
 class _FollowingNothing(requests.Session):
     """A session that never works out where an answer leads.
 
-    ``Session.send`` works that out even with redirects off, and to release the
-    socket first reads the answer's whole body, inflated, whatever ``stream`` says.
-    A small compressed answer naming a ``Location`` would kill the worker before
-    anyone had seen its status. Whoever walks a redirect reads the header itself.
+    ``Session.send`` inflates the whole body even with redirects off: a zip-bomb kills the worker.
     """
 
     def get_redirect_target(self, resp):
@@ -142,15 +115,9 @@ class _FollowingNothing(requests.Session):
 
 
 def session(addresses, within: float | None = None) -> requests.Session:
-    """Return a session whose every connection goes to one of ``addresses``.
+    """Return a session whose every connection goes to one of ``addresses``; ``https`` only.
 
-    The pinning itself, for a caller that wants to hold it: one server, several
-    requests, and the name asked about none of them. Given ``within``, each
-    request's connection is shut that many seconds after it was asked for, its
-    headers and its body included.
-
-    Pinned for ``https`` and only ``https``, which is why :func:`request` refuses
-    anything else rather than leaving a scheme that would be dialled by name.
+    ``within`` shuts each request's connection that many seconds after it was asked for.
     """
     dialling = _FollowingNothing()
     dialling.mount("https://", _CheckedAdapter(addresses, within))
@@ -162,23 +129,7 @@ def request(
 ) -> requests.Response:
     """Make one request of any verb, dialling ``addresses`` instead of the name.
 
-    A session of its own for each call, the way ``requests.request`` makes one:
-    the addresses belong to this call, and a pool kept between calls would hand
-    them to whatever the name means by then.
-
-    **A pinned call follows nothing.** A redirect is a second address, and the
-    addresses carried here were checked for the first: letting ``requests`` walk
-    it hands the walk back to the name, and a hop to ``http://`` leaves the
-    pinning altogether, since only ``https`` is mounted above. So no call follows
-    one, whatever it passes as ``allow_redirects``, and a caller that needs to walks
-    it a hop at a time, checking each — see ``fedi.utils._follow_to_the_document``.
-
-    The scheme is refused for the same reason it is mounted: what this module
-    promises is that the socket goes where the check went, and it can only keep
-    that promise over ``https``.
-
-    ``within`` bounds the whole exchange in seconds, as :func:`session` says; a
-    cut one raises a :class:`requests.RequestException` like any broken one.
+    Follows no redirect, whatever ``allow_redirects`` says: only the first hop was checked.
     """
     if urlparse(url).scheme != "https":
         raise requests.exceptions.InvalidURL(f"A pinned call is https only: {url}")
@@ -188,5 +139,4 @@ def request(
 
 
 def get(url: str, addresses, **kwargs) -> requests.Response:
-    """GET ``url``, dialling ``addresses`` rather than resolving its name again."""
     return request("GET", url, addresses=addresses, **kwargs)

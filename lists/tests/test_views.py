@@ -49,8 +49,7 @@ def taken_off_meanwhile(entry):
 def deleted_before_sharing(lst):
     """Have ``lst`` deleted by its owner elsewhere once the share form was read.
 
-    Sharing takes no list lock of its own to hook, so the deletion lands on the
-    block check that every share passes before it writes.
+    Hooked on the block check: sharing takes no list lock of its own.
     """
 
     def blocked(*_):

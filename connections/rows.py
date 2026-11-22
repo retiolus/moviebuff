@@ -1,9 +1,6 @@
 """What a service's page and the Connections tab read about a member's connections.
 
-Built here rather than in the views because two pages draw them and neither owns
-the other: the Connections tab draws a tile per kind of server, and a service's
-own page draws the whole of one connection — or the way to make one, which is the
-same row with no connection in it yet.
+Two pages draw them: a tile per kind on the tab, and the whole connection on the service's page.
 """
 
 from __future__ import annotations
@@ -20,16 +17,14 @@ from moviebuff.service_tiles import Tile
 from . import known_services, selectors, unplaced
 from .forms import BrowseAddressForm, pair_form_for, pull_form_for
 
-# How much of one connection's history the page shows. What this list answers is
-# "is any of this working at all", which five rows answer and fifty make a log of.
+# Five rows answer "is any of this working"; fifty make a log.
 EVENTS_SHOWN = 5
 
 
 def is_linked(connection) -> bool:
     """Whether the member's server has ever spoken for this connection.
 
-    A binding names the account on the far side; a hook pasted by hand names
-    nobody until its first event. Either is a server that is talking to this one.
+    A binding names the account; a hand-pasted hook names nobody until its first event.
     """
     return bool(connection.remote_user_name or connection.last_event_at)
 
@@ -45,9 +40,7 @@ def host_of(connection) -> str:
 def tiles(user) -> list[Tile]:
     """Return one tile per kind of server this one can be connected to.
 
-    And one for a connection whose kind was since taken out of the register: it is
-    still the member's, their server may still be calling it, and its page is the
-    only way left to be rid of it.
+    Plus one for a kind since removed from the register: its page is the only way to be rid of it.
     """
     held = {connection.service: connection for connection in selectors.connections_of(user)}
     kinds = [*known_services.KNOWN, *(key for key in held if key not in known_services.KNOWN)]
@@ -78,10 +71,7 @@ def _day(moment) -> str:
 def form_ids(service_key: str, road: str = "") -> str:
     """The pattern one form's fields are given ids from.
 
-    A service's page draws several forms that ask for the same thing — the code
-    road and the key road both begin with the address — and the ids are one
-    namespace for the whole document. A duplicate is a label that puts the cursor
-    in somebody else's field.
+    Ids are one namespace per document: a duplicate puts the cursor in somebody else's field.
     """
     return f"id_{road}{service_key}_%s"
 
@@ -89,8 +79,7 @@ def form_ids(service_key: str, road: str = "") -> str:
 def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> dict:
     """Everything a service's page draws about the member's connection to ``service``.
 
-    ``connection`` is ``None`` until the member's first gesture makes one, and
-    every form here still draws: the first gesture is what makes it.
+    ``connection`` is ``None`` until the first gesture makes one; the forms still draw.
     """
     connection = user.server_connections.filter(service=service.key).first()
     if pull_form is None:
@@ -107,8 +96,7 @@ def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> d
         "connection": connection,
         "service": service,
         "linked": linked,
-        # Which server this is, beside which account on it: a member with two
-        # Jellyfins tells them apart by name, never by account.
+        # A member with two Jellyfins tells them apart by name, never by account.
         "host": host_of(connection) if connection else "",
         "switches": [
             {
@@ -127,7 +115,7 @@ def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> d
         "recent_events": (
             selectors.recent_events(connection, limit=EVENTS_SHOWN) if connection else []
         ),
-        # The plugin is a build artefact a server may not hold, and a repository
-        # address that answers 404 sends an administrator hunting on their side.
+        # A plugin build artefact may be absent; a repository address answering 404 sends an
+        # administrator hunting.
         "plugin_published": plugin_release.published(),
     }

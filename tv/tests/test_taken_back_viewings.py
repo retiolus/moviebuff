@@ -1,11 +1,4 @@
-"""A viewing the member took back counts nowhere, and is remembered anyway.
-
-This is the half of the shelf rule with teeth. A viewing feeds the progress bar,
-the roll-up from episode to season to series, the rating averages and the diary,
-so a reader that went on counting one taken back would be wrong in silence. The
-default manager forgets it — see :mod:`moviebuff.shelf_rows` — and these hold that
-every count agrees, while the history alone still shows the gesture.
-"""
+"""A viewing the member took back counts nowhere, and is remembered anyway."""
 
 from datetime import timedelta
 
@@ -80,9 +73,6 @@ class TakenBackViewingTests(TestCase):
         remove_viewing(watch)
 
         self.assertFalse(TvWatch.all_viewings.filter(pk=watch.pk).exists())
-        # Not one line about it anywhere, unlike the taken-back viewing above.
-        # (The standing counted from it is the caller's to recompute — see
-        # :func:`tv.services.viewings.unmark_watched`, which does.)
         self.assertEqual(
             [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"], []
         )

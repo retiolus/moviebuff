@@ -54,7 +54,6 @@ class FollowViewTests(TestCase):
     @patch("fedi.views.create_following")
     @patch("fedi.views.discover_actor")
     def test_follow_remote_works_on_any_activitypub_server(self, mock_discover, mock_create):
-        """A Follow is core ActivityPub, so a Mastodon account is fair game."""
         mock_discover.return_value = (
             self.remote_actor_id,
             {"id": self.remote_actor_id, "type": "Person"},

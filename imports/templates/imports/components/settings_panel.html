@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}The Import tab of Settings: the import already going, if any, and
-the services a history can be brought from, and the imports already run. Takes
-`import_job`, `tiles` and `past_jobs`.{% endcomment %}
+{% comment %}The Import tab of Settings. Takes `import_job`, `tiles` and `past_jobs`.{% endcomment %}
 {% if import_job %}{% include 'imports/components/waiting.html' %}{% endif %}
 <h2 class="h4 mb-3">{% translate "Where do your movies come from?" %}</h2>
 {% include 'moviebuff/components/service_tiles.html' with origin='import' %}

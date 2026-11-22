@@ -1,18 +1,4 @@
-"""What this server remembers about a remote object outlives the request that read it.
-
-``FediRemoteState`` is the single row saying when a peer's note was last asked
-about, which validators it answered with, and whether asking again is worth the
-call. Three things have to hold for that row to be trustworthy: it is keyed on
-the IRI as normalised rather than as the peer spelled it, the objects stored
-before the table existed were backfilled into it, and every status a peer can
-answer with moves it exactly one way — a fresh copy, an unchanged one, or a
-deletion this server has to mirror.
-
-The last of those is the one that matters most: a reply whose author took it
-back answers ``404`` or ``410``, and that is not a failure to be retried with
-backoff. It is the peer's final answer, so the row counts a success and the
-reply stops being shown here.
-"""
+"""What this server remembers about a remote object outlives the request that read it."""
 
 import importlib
 from datetime import timedelta
@@ -77,9 +63,8 @@ class RemoteStateBackfillTests(TestCase):
     def test_backfill_creates_states(self):
         migration = importlib.import_module("fedi.migrations.0011_backfill_remote_state")
 
-        # Called against the live registry rather than a historical one, so the
-        # claim is about the backfill itself and not about walking the migration
-        # graph — which would cost a TransactionTestCase.
+        # Called against the live registry, not the migration graph, which would cost a
+        # TransactionTestCase.
         migration.backfill(apps, None)
 
         self.assertTrue(
@@ -174,7 +159,6 @@ class RefreshReplyTransitionTests(TestCase):
         self.assertTrue(result["ok"])
         self.assertTrue(result["updated"])
         state = FediRemoteState.objects.get(ap_id=normalize_ap_id(reply.ap_id), kind="reply")
-        # Kept so the next call can offer them and be told nothing changed.
         self.assertEqual(state.etag, 'W/"1"')
         self.assertEqual(state.last_modified, "Mon, 01 Jan 2024 00:00:00 GMT")
         self.assertTrue(state.content_fingerprint)
@@ -190,7 +174,6 @@ class RefreshReplyTransitionTests(TestCase):
             refresher.refresh_reply(reply.ap_id)
 
         state.refresh_from_db()
-        # Gone is an answer, not an error: nothing is scheduled for a retry.
         self.assertEqual(state.error_count, 0)
         self.assertIsNotNone(FediReply.objects.get(pk=reply.pk).deleted_at)
 

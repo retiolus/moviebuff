@@ -1,8 +1,6 @@
-{% comment %}MovieBuff's draft privacy policy, put in the staff's form for them to
-complete and publish; never shown to anybody as it stands. It says what the
-software keeps, sends and for how long, and must change whenever that does.
-A line alone at the head of a block is drawn as a heading, "- " lines as a list
-(moderation/templatetags/moderation_text.py).{% endcomment %}Who is responsible
+{% comment %}Draft policy for the staff's form: update it whenever what the software keeps, sends or retains changes.
+A lone line heads a block, "- " lines a list.{% endcomment %}
+Who is responsible
 This server is run by [name of the person or organisation], who can be reached at [contact address]. It is hosted by [host's name and address].
 
 What is kept about you, why, and on what basis

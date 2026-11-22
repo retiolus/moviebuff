@@ -1,9 +1,4 @@
-"""The search field suggests a few titles as a reader types.
-
-An addition only: the field stays a form that submits to the full search, with
-or without script. Suggestions answer from the same kept TMDB pages as the
-search, and spend a budget of their own.
-"""
+"""The search field suggests a few titles as a reader types, on a budget of its own."""
 
 from unittest.mock import patch
 

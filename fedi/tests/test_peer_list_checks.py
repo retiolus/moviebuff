@@ -1,8 +1,4 @@
-"""A peer's list whose author nobody here follows is asked about again, never on a request.
-
-Their server sends a ``Delete`` to their followers alone, so a list read off an
-outbox, or kept after the last follow went, is otherwise shown as it was for good.
-"""
+"""A peer's list whose author nobody here follows is asked about again, never on a request."""
 
 from datetime import timedelta
 from unittest.mock import patch
@@ -48,7 +44,6 @@ class AskingAfterAListNobodyFollowsTests(TestCase):
             id=BOB, username="bob", host="remote.example", is_moviebuff=True
         )
         self.post = list_post(items=[item(work(1))])
-        # As an outbox walk keeps it: nobody here follows Bob.
         record_remote_activity(BOB, self.post)
 
     def note(self, **changes):

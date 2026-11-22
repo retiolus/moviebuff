@@ -44,9 +44,7 @@ DOTS = ".\u3002\uff0e\uff61"
 def domain_spelling(domain: str) -> str:
     """``domain`` in lower case, without a final dot, and in ASCII for a name in another script.
 
-    So that one provider is one block, however its name was typed: IDNA turns
-    an ideographic or full-width dot into a full stop, so a final one is stripped
-    as well as a plain one.
+    IDNA reads an ideographic or full-width dot as a full stop, so a final one is stripped too.
     """
     domain = domain.strip().rstrip(DOTS).lower()
     try:
@@ -58,8 +56,7 @@ def domain_spelling(domain: str) -> str:
 def mailbox(address: str) -> str:
     """``address`` as the mailbox it reaches: one spelling for every way of typing it.
 
-    A quoted local part reaches the same mailbox unquoted and unescaped, and IDNA
-    folds a domain typed in full-width letters or with invisible characters.
+    A quoted local part equals the unquoted one; IDNA folds full-width and invisible characters.
     """
     local, _sep, domain = address.strip().rpartition("@")
     if len(local) > 1 and local.startswith('"') and local.endswith('"'):
@@ -95,9 +92,7 @@ def usable_invite(code: str) -> Invite | None:
 def maker_may_invite(invite: Invite) -> bool:
     """Whether the member who made ``invite`` can still vouch for the accounts it makes.
 
-    A member who is gone, or held back by the moderators, vouches for nobody: an
-    invitation skips the approval queue, which a member kept back for abuse
-    must not use to make fresh accounts.
+    A member gone or held back vouches for nobody: invitations skip approval.
     """
     maker = invite.created_by
     return maker.is_active and not is_held_back(maker.pk)
@@ -106,7 +101,7 @@ def maker_may_invite(invite: Invite) -> bool:
 def live_sign_ups(now=None) -> QuerySet[SignUpRequest]:
     """The requests still holding their name: none whose link or refusal has run out.
 
-    The nightly sweep deletes the others; until it does, they are read as gone.
+    Until the nightly sweep deletes the others, they are read as gone.
     """
     now = now or timezone.now()
     return (
@@ -140,14 +135,12 @@ def waiting_for_moderators() -> QuerySet[SignUpRequest]:
 def sign_up_standing(username: str, raw_password: str) -> SignUpRequest | None:
     """The request that name and password are, if they are one and it still holds.
 
-    Asked only once signing in has failed, and only with the password: where a
-    name stands is nobody's business but its applicant's.
+    Only with the password: where a name stands is nobody's business but its applicant's.
     """
     # Several, when two spellings of one name were asked for at the same moment.
     asked = list(live_sign_ups().filter(username__iexact=username or ""))
     if not asked:
-        # Hashed all the same: a sign-in that takes longer for a name somebody
-        # asked for than for any other would tell a stranger which names those are.
+        # Hashed all the same: a slower sign-in would reveal which names were asked for.
         make_password(raw_password or "")
         return None
     return next(

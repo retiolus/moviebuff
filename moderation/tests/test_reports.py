@@ -70,8 +70,8 @@ class QueueTests(ReportsTestCase):
         self.assertEqual(order(sort="nonsense"), shown)
         self.assertEqual(order(state="all", sort="oldest"), shown)
         self.assertEqual(order(state="all"), shown[::-1])
-        # The order a status is read in by default is sent as no value, so that changing the
-        # status in the same form brings that status's own order.
+        # The default order is sent as no value, so changing the status in the same form brings that
+        # status's own order.
         self.assertEqual(order(state="all", sort=""), shown[::-1])
         self.assertContains(page, '<option value="" selected>Oldest first</option>', html=True)
         self.assertContains(page, '<option value="newest">Newest first</option>', html=True)

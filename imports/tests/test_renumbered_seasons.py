@@ -1,8 +1,6 @@
 """A library whose seasons TMDB files as one long one, from the dump to the account.
 
-The figures are The Apothecary Diaries' and Black Clover's as TMDB publishes them,
-because the trap is in the sizes: a season of 24 on a season of 60 is found, and
-called watched, by anything that only reads the number on it.
+The sizes are the trap (24 of 60): reading only the season number calls it watched.
 """
 
 import io
@@ -45,8 +43,6 @@ BLACK_CLOVER = {
 
 
 class ConnectorFor(FakeTmdb):
-    """A series as TMDB answers about it, down to the details a catalogue row reads."""
-
     def __init__(self, series, **fault):
         super().__init__(series["seasons"], series["groups"], **fault)
         self.series = series
@@ -77,7 +73,6 @@ class NumberedStraightThrough(ConnectorFor):
 
 
 def a_dump(series, *seasons):
-    """A library saved out of Jellyfin: ``(season, episodes held, how many played)``."""
     items = [
         {
             "Id": SERIES_ID,
@@ -154,8 +149,7 @@ class RenumberedSeasonTests(TestCase):
         self.assertEqual(self.ticks(), [(1, number) for number in range(49, 61)])
 
     def test_the_episodes_a_library_kept_are_crossed_one_by_one(self):
-        # Season 2 kept on disk only from its tenth episode: the counting reading,
-        # from the start of the stretch, would tick nine it does not have.
+        # Season 2 kept from its tenth episode: counting from the start would tick nine it lacks.
         dump = json.load(a_dump(APOTHECARY, (2, 15, 0)))
         for item in dump["Items"]:
             if item["Type"] == "Episode":
@@ -177,8 +171,6 @@ class RenumberedSeasonTests(TestCase):
         self.assertEqual(self.standing(show=season.show), TvProgress.WATCHING)
 
     def test_a_stretch_is_not_announced_as_the_whole_of_the_season(self):
-        # "Watched The Apothecary Diaries — Season 1", served to anybody reading the
-        # outbox, about 24 episodes of 60.
         self.imported(APOTHECARY, (1, 24, 24))
 
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode__isnull=True).exists())
@@ -192,7 +184,6 @@ class RenumberedSeasonTests(TestCase):
         self.assertEqual(self.standing(season=season), TvProgress.WATCHED)
         self.assertEqual(self.standing(show=season.show), TvProgress.WATCHED)
         viewing = TvWatch.objects.get(user=self.user, season=season)
-        # The history draws one line for it, whichever row happened to be the last.
         self.assertEqual(TvWatch.objects.filter(user=self.user, swept_by=viewing).count(), 60)
         self.assertEqual(FediActivity.objects.count(), 1)
 
@@ -261,8 +252,7 @@ class RenumberedSeasonTests(TestCase):
         self.assertEqual(set(ticks.values_list("visibility", flat=True)), {Visibility.DIRECT})
 
     def test_a_library_numbered_tmdbs_way_is_taken_at_its_word(self):
-        # All 170 under season 1, as TMDB has them: not a stretch of anything,
-        # although the group has a season 1 of 51.
+        # All 170 under season 1, as TMDB has them, although the group has a season 1 of 51.
         connector = ConnectorFor(BLACK_CLOVER)
         job = services.start(self.user, "jellyfin", a_dump(BLACK_CLOVER, (1, 170, 170), (2, 26, 3)))
         services.scan(job, matcher=Matcher(connector=connector))
@@ -272,27 +262,25 @@ class RenumberedSeasonTests(TestCase):
         self.assertEqual(items[1].episode_offset, 0)
         self.assertEqual(items[2].season.season_number, 2)
         self.assertEqual(items[2].episode_offset, 0)
-        # Nobody needed the crossing, so nobody paid for it.
         self.assertEqual(connector.group_reads, [])
 
     def test_a_season_bigger_than_tmdbs_of_that_number_is_not_tmdbs(self):
-        # TMDB has a season 2 of 26. A library's season 2 of 51 is not it, even for
-        # the three episodes played, which that season also numbers.
+        # TMDB has a season 2 of 26: a library's season 2 of 51 is not it, even for the three
+        # played.
         item = self.scanned(BLACK_CLOVER, (2, 51, 3)).items.get()
 
         self.assertEqual(item.season.season_number, 1)
         self.assertEqual(item.episode_offset, 51)
 
     def test_a_size_neither_reading_has_is_offered_rather_than_ticked(self):
-        # 27 files against TMDB's season 2 of 26 and the group's season 2 of 51.
         item = self.scanned(BLACK_CLOVER, (2, 27, 3)).items.get()
 
         self.assertEqual(item.state, ImportItem.DOUBTFUL)
         self.assertFalse(item.selected)
 
     def test_a_season_tmdb_failed_to_serve_is_not_read_as_one_it_lacks(self):
-        # TMDB's own season 2 of 26 is the right reading, and the group would otherwise
-        # send it to season 1 for as long as the outage lasted.
+        # TMDB's own season 2 of 26 is right; the group would send it to season 1 for the whole
+        # outage.
         item = self.scanned(BLACK_CLOVER, (2, 26, 3), down_seasons={2}).items.get()
 
         self.assertIsNone(item.season)
@@ -314,8 +302,8 @@ class RenumberedSeasonTests(TestCase):
         self.assertIn("season", item.note)
 
     def test_a_season_numbered_past_tmdbs_is_not_declared_watched_over_nothing(self):
-        # Episode 1 of it is no row here, and set_watched reads no episodes at all as
-        # taking the member's word for the whole season.
+        # No episode 1 row exists, and set_watched reads no episodes as the member's word for the
+        # whole season.
         series = {"tmdb_id": 37854, "seasons": {22: 31}, "groups": []}
         job = services.start(self.user, "jellyfin", a_dump(series, (22, 3, 3)))
         services.scan(job, matcher=Matcher(connector=NumberedStraightThrough(series)))
@@ -334,8 +322,7 @@ class RenumberedSeasonTests(TestCase):
         self.assertFalse(item.selected)
 
     def test_what_one_library_settled_is_not_left_for_everybody_elses_events(self):
-        # Filed as a row, this member's season 2 of 51 would be what any other
-        # member's S02E05 read first, on a server where theirs means TMDB's own.
+        # Filed as a row, this season 2 of 51 would be what another member's S02E05 reads first.
         self.imported(BLACK_CLOVER, (2, 51, 51))
 
         self.assertFalse(TvSourceNumbering.objects.exists())
@@ -352,8 +339,6 @@ class RenumberedSeasonTests(TestCase):
 
 
 class SeasonStoppedPartWayTests(TestCase):
-    """A season not played through carries no shelf, and how far it got is still real."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
@@ -436,7 +421,6 @@ class SeasonStoppedPartWayTests(TestCase):
         )
 
     def test_one_left_on_the_series_writes_nothing_even_if_ticked_by_hand(self):
-        # Nothing placed it, so "three episodes" would be the series' first three.
         series = {**APOTHECARY, "groups": []}
         job = services.start(self.user, "jellyfin", a_dump(series, (3, 12, 3)))
         services.scan(job, matcher=Matcher(connector=ConnectorFor(series)))
@@ -473,8 +457,6 @@ class SeasonStoppedPartWayTests(TestCase):
 
 
 class SeriesNumberedAlikeTests(TestCase):
-    """What the crossing must leave as it was on a series numbered alike on both sides."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
@@ -495,8 +477,7 @@ class SeriesNumberedAlikeTests(TestCase):
         self.assertEqual(connector.listings, 0)
 
     def test_a_file_too_many_keeps_the_season_it_is_on_for_a_person_to_check(self):
-        # Thirteen on disk against TMDB's twelve, and nobody has published a crossing.
-        # A file too many, or Black Clover's 51 against 26: only a person can say.
+        # Thirteen files against TMDB's twelve with no published crossing: only a person can say.
         series = {"tmdb_id": 1396, "seasons": {1: 12}, "groups": []}
         job = services.start(self.user, "jellyfin", a_dump(series, (1, 13, 13)))
         services.scan(job, matcher=Matcher(connector=ConnectorFor(series)))

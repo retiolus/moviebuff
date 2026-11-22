@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}A Jellyfin library fetched with a key the member already holds.
-Folded under the other ways: making a key needs a dashboard most members cannot
-open. Takes `row`.{% endcomment %}
+{% comment %}A library fetched with an existing key; folded, as making one needs an admin dashboard. Takes `row`.{% endcomment %}
 {% if row.pull_form and not row.connection.is_pulling %}
 <h3 class="h6">{% translate "With a key you already have" %}</h3>
 {% if row.connection %}{% url 'connection_pull' row.connection.pk as pull_url %}{% else %}{% url 'connection_start' row.service.key as pull_url %}{% endif %}

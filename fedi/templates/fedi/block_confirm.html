@@ -3,13 +3,8 @@
 
 {% block page_title %}{% blocktranslate with handle=who.handle %}Block {{ handle }}?{% endblocktranslate %}{% endblock %}
 
-{% comment %}Asks before a block, which a stray tap should not make: it ends every
-follow between the two accounts, and unblocking gives none of them back. A page
-rather than a scripted dialog, because a form is the one control that asks a
-question with scripting off.
-
-Reads who (fedi.selectors.described_account) and next.
-{% endcomment %}
+{% comment %}A page, not a scripted dialog: a form is the one control that asks with scripting off.
+Reads who (fedi.selectors.described_account) and next.{% endcomment %}
 
 {% block content %}
 <div class="container-lg">

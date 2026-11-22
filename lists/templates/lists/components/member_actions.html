@@ -1,8 +1,4 @@
-{% load i18n %}{% comment %}
-What the owner of a list can change about somebody on it, at the far end of
-their row on the share page: what they may do, or taking them off. Reads `lst`
-and `member`.
-{% endcomment %}<form method="post" action="{% url 'list_member_role' lst.pk member.pk %}" class="d-flex gap-2">
+{% load i18n %}{% comment %}Reads `lst` and `member`.{% endcomment %}<form method="post" action="{% url 'list_member_role' lst.pk member.pk %}" class="d-flex gap-2">
   {% csrf_token %}
   <label class="visually-hidden" for="role-{{ member.pk }}">{% blocktranslate with name=member.user.username %}What @{{ name }} can do{% endblocktranslate %}</label>
   <select id="role-{{ member.pk }}" name="role" class="form-select form-select-sm w-auto">

@@ -1,8 +1,4 @@
-"""Saying of every post already held whether it is about a film or a series.
-
-The columns are filled as a post is stored from now on; these are the posts
-stored before they existed, settled once by ``fedi.0048``.
-"""
+"""Saying of every post already held whether it is about a film or a series."""
 
 import importlib
 import uuid

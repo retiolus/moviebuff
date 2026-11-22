@@ -1,9 +1,4 @@
-"""What ``merge_movies`` keeps, moves, collapses and adopts.
-
-The only destructive operation in the running code, so it is exercised rather
-than trusted: it is meant to run against a live catalogue, where what it drops
-cannot be got back.
-"""
+"""What ``merge_movies`` keeps, moves, collapses and adopts (destructive, so exercised)."""
 
 import datetime
 from unittest.mock import patch
@@ -35,15 +30,14 @@ from movies.tests.factories import logged, shelved
 
 
 def day(month):
-    """A viewing date, as the model wants it rather than as a string."""
     return datetime.datetime(2026, month, 1, tzinfo=datetime.UTC)
 
 
 class MergeMoviesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        # The case that motivates the whole thing: a film known here only from an
-        # anime list, and the same film catalogued from TMDB by another delivery.
+        # A film known only from an anime list, and the same film catalogued from TMDB by another
+        # delivery.
         cls.keep = Movie.objects.create(title="Ghost in the Shell")
         cls.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
         cls.ana = User.objects.create(username="ana")
@@ -124,8 +118,7 @@ class MergeMoviesTests(TestCase):
         self.assertEqual(FediRemoteListItem.objects.get().movie, self.keep)
 
     def test_two_viewings_of_the_merged_film_both_survive(self):
-        # A rewatch is another row, and a merge must not decide that one of the
-        # viewings never happened.
+        # A rewatch is another row: a merge must not decide a viewing never happened.
         Watched.objects.create(user=self.ana, movie=self.keep, watched_date=day(1))
         Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(2))
 
@@ -164,14 +157,13 @@ class MergeMoviesTests(TestCase):
 
         merge_movies(keep=self.keep, drop=self.drop)
 
-        # Both ways a peer can reach it: by our own address, and as the reference
-        # a note carries.
+        # Both ways a peer can reach it: by our own address, and as the reference a note carries.
         self.assertEqual(local_movie(old_id), self.keep)
         self.assertEqual(movie_from_reference(old_url, allow_fetch=False), self.keep)
 
     def test_a_peer_s_entry_stored_again_after_a_merge_keeps_its_film(self):
-        # ``FediRemoteActivity.save`` re-reads the payload every time, so an edit
-        # arriving after a merge must not leave the entry without a title.
+        # ``FediRemoteActivity.save`` re-reads the payload: an edit after a merge must keep the
+        # title.
         peer = self.peer()
         old_url = local_movie_url(self.drop.pk)
         activity = FediRemoteActivity.objects.create(
@@ -211,8 +203,6 @@ class MergeMoviesTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class MergedPostsTests(TestCase):
-    """What a member posted about the merged film is rewritten to name the film kept."""
-
     @classmethod
     def setUpTestData(cls):
         cls.keep = Movie.objects.create(title="Ghost in the Shell")

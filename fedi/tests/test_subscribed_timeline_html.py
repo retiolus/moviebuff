@@ -150,10 +150,7 @@ class SubscribedTimelineHTMLTests(TestCase):
 class NoIdentityTests(TestCase):
     """The feed opens for a member who never got an ActivityPub identity.
 
-    One is minted when a profile is saved, and only while ActivityPub is on, so
-    a member who joined before it was — or on a server running with it off — has
-    none. "/" sends every member here, which makes this the page that opens the
-    installed app: it is the last one allowed to fail on a missing row.
+    "/" lands here and opens the installed app: it must survive a missing identity row.
     """
 
     @override_settings(ACTIVITYPUB_ENABLED=False)

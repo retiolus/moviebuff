@@ -1,4 +1,4 @@
-{% load i18n %}{% comment %}The two lists of the servers tab: every server known, and the blocks. Takes `blocks_view`.{% endcomment %}
+{% load i18n %}
 <ul class="nav nav-pills mb-3">
   <li class="nav-item"><a class="nav-link{% if not blocks_view %} active" aria-current="page{% endif %}" href="{% url 'moderation_servers' %}">{% translate "Known servers" %}</a></li>
   <li class="nav-item"><a class="nav-link{% if blocks_view %} active" aria-current="page{% endif %}" href="{% url 'moderation_servers' %}?view=blocks">{% translate "Blocks" %}</a></li>

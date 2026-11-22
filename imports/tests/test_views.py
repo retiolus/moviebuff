@@ -1,8 +1,5 @@
-"""The pages an import is driven from.
-
-Two things are checked hardest: that an import is a member's own and nobody
-else's, and that the ticks are read from what the form carries rather than from
-what is missing from it — the mistake that would make a row impossible to untick.
+"""The pages an import is driven from: ownership, and ticks read from the form, never from
+absence.
 """
 
 import io
@@ -97,8 +94,6 @@ def a_file(name, body=b"x"):
 
 
 class PartedUploadTests(TestCase):
-    """A service whose export comes as several files, each asked for in its own field."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="secret")
@@ -173,8 +168,6 @@ class PartedUploadTests(TestCase):
 
 
 class LeftOutTests(TestCase):
-    """What a file held that has nowhere to go here, counted and said in its source's words."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="secret")
@@ -310,8 +303,6 @@ class ReviewTests(TestCase):
 
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 
-        # Both, or the member is being asked to agree to a title with nothing to
-        # weigh it against.
         self.assertContains(response, "A Very Different Film")
         self.assertContains(response, "Mother of Chernobyl")
         self.assertContains(response, "Found on MovieBuff")
@@ -337,8 +328,7 @@ class ReviewTests(TestCase):
 
         self.sure.refresh_from_db()
         self.doubtful.refresh_from_db()
-        # A box that is off sends nothing at all, so what the form says is what
-        # is kept — read the other way round, a row could never be unticked.
+        # An unticked box sends nothing: reading absence would make a row impossible to untick.
         self.assertFalse(self.sure.selected)
         self.assertTrue(self.doubtful.selected)
         queued.assert_called_once()
@@ -393,7 +383,6 @@ class ReviewTests(TestCase):
         self.assertContains(response, "1 already there")
         self.assertContains(response, "Parasite")
         self.assertContains(response, "Jujutsu Kaisen")
-        # Nothing to tick once it is written.
         self.assertNotContains(response, 'name="keep"')
 
     def test_the_review_and_its_search_sit_under_their_service(self):
@@ -442,8 +431,7 @@ class FindTests(TestCase):
         self.assertContains(response, "1995")
 
     def test_the_year_the_export_gave_narrows_the_first_search(self):
-        # What the scan searched with. A page that dropped it would fail to
-        # offer the very title the scan had found and called doubtful.
+        # What the scan searched with: dropping it would hide the very title the scan found.
         self.item.year = 1995
         self.item.save(update_fields=["year"])
 

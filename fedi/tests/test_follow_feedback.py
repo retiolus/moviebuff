@@ -120,8 +120,6 @@ class FollowRequestTests(TestCase):
         self.assertContains(resp, "no longer being tried")
 
     def test_a_reason_written_before_there_was_a_vocabulary_says_nothing(self):
-        # Rows already in the database hold the text of an exception, which is
-        # the one thing this stopped putting under the button.
         resp = self.pending_with("actor unreachable: status 301")
 
         self.assertNotContains(resp, "301")

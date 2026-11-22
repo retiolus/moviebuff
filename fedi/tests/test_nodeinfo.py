@@ -59,7 +59,6 @@ class NodeInfoTests(TestCase):
         self.assertEqual(data["usage"]["users"]["total"], 1)
 
     def test_advertises_neodb_alongside_activitypub(self):
-        """NeoDB reads the protocols list to recognise a catalogue sibling."""
         rf = RequestFactory()
         for version, view in (("2.1", nodeinfo_2_1), ("2.0", nodeinfo_2_0)):
             with self.subTest(version=version):
@@ -67,7 +66,6 @@ class NodeInfoTests(TestCase):
                 self.assertEqual(data["protocols"], ["activitypub", "neodb"])
 
     def test_node_environment_follows_the_deployment(self):
-        """nodeEnvironment is driven by DJANGO_ENV, never an operator string."""
         rf = RequestFactory()
         for env_name in ("production", "development"):
             with self.subTest(env=env_name), override_settings(DJANGO_ENV=env_name):
@@ -75,7 +73,6 @@ class NodeInfoTests(TestCase):
                 self.assertEqual(data["metadata"]["nodeEnvironment"], env_name)
 
     def test_software_name_matches_schema_pattern(self):
-        """A name outside ^[a-z0-9-]+$ makes validating crawlers drop the node."""
         rf = RequestFactory()
         for version, view in (("2.1", nodeinfo_2_1), ("2.0", nodeinfo_2_0)):
             with self.subTest(version=version):
@@ -91,7 +88,6 @@ class NodeInfoTests(TestCase):
                 self.assertEqual(data["version"], version)
 
     def test_2_0_omits_keys_its_schema_forbids(self):
-        """2.0 sets additionalProperties=false; repository/homepage are 2.1 only."""
         rf = RequestFactory()
         data = json.loads(nodeinfo_2_0(rf.get("/nodeinfo/2.0")).content)
         self.assertEqual(set(data["software"]), {"name", "version"})
@@ -103,7 +99,6 @@ class NodeInfoTests(TestCase):
         self.assertTrue(data["software"]["homepage"].startswith("https://"))
 
     def test_readable_cross_origin(self):
-        """Crawlers such as FediDB fetch NodeInfo from a browser."""
         rf = RequestFactory()
         for path, view in (
             ("/.well-known/nodeinfo", nodeinfo_wellknown),
@@ -149,8 +144,6 @@ class NodeInfoTests(TestCase):
 class MovieBuffHostTests(TestCase):
     def setUp(self):
         cache.clear()
-        # Both hops are dialled at checked addresses now, and a name that
-        # resolves to nothing is not asked at all.
         resolver = resolving_publicly()
         resolver.start()
         self.addCleanup(resolver.stop)
@@ -191,7 +184,6 @@ class MovieBuffHostTests(TestCase):
 
     @patch("fedi.utils.dialling.get")
     def test_detects_moviebuff_whatever_the_casing(self, mock_get):
-        """Peers on either side of the lowercasing must still recognise us."""
         for name in ("moviebuff", "MovieBuff"):
             with self.subTest(name=name):
                 cache.clear()

@@ -62,17 +62,11 @@ class Refused(Exception):
     """What was asked cannot be done, and the sentence says why."""
 
 
-# --- What later events read ---------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Said:
     """What a member's links say about an event.
 
-    ``answers`` with no ``subject`` is a whole-season link with no such episode.
-    Falling back on TMDB's own numbering there would log a different series' worth
-    of numbers: having said this season is numbered another way, the member gets
-    asked about what that does not cover.
+    ``answers`` without ``subject`` is a whole-season link: never fall back on TMDB's numbering.
     """
 
     answers: bool = False
@@ -113,10 +107,7 @@ def what_was_said(connection: MediaServerConnection, watch: Watch) -> Said:
 def written_for(user, watch: Watch, source: str):
     """Return what this connection already wrote for a title, and the event as it found it.
 
-    For a take-back, which is about that viewing and not about what the numbers mean
-    today: a link made or changed since must not send it looking somewhere else. A
-    viewing is filed under a link's name or under the event's own id, depending on
-    what placed it. Returns ``None`` when nothing here was written for it.
+    For a take-back: a link made since must not redirect it. ``None`` when nothing was written.
     """
     key = item_key(watch)
     named = named_by_link(watch) if key else None
@@ -142,9 +133,6 @@ def written_for(user, watch: Watch, source: str):
     return None
 
 
-# --- Saying what an episode is ------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Landed:
     """What became of a confirmation."""
@@ -166,9 +154,7 @@ def confirm_episodes(
 ) -> Landed:
     """Keep what a member said about these episodes and write what they watched.
 
-    ``pairs`` are an event of each title and the episode it is. An event gone from
-    the list was answered in another tab, or by a click landing twice, and is not an
-    error. An episode that does not exist or has not aired is one.
+    A missing event (another tab, a double click) is not an error; an unaired episode is.
     """
     with transaction.atomic():
         # Held so that a second press waits for the first and then finds nothing left.
@@ -353,9 +339,7 @@ def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
 def _tick(user, run, episode, event, watch, visibility, source) -> bool:
     """Write one viewing under the name a live event would give it.
 
-    The same name, so that the same event replayed later lands on this row. Only if
-    that name is taken does the episode go into it: the answer was corrected the same
-    day, and the wrong viewing is still on record, taken back.
+    The same name, so a replay lands on this row; the episode joins it only if the name is taken.
     """
     named = reference(named_by_link(watch), event.created_at)
     for name in (named, f"{named}:{episode.pk}"[:255]):
@@ -388,8 +372,7 @@ def _hold_item(item: Item, why) -> None:
 def _settle_item(item: Item, status, outcome, spare=()) -> None:
     """Take a title off the list, sparing any rating still to be read for it.
 
-    Through the queryset: a live event arriving meanwhile can have pushed a row out
-    of the history, and saving a row that has gone raises.
+    Through the queryset: saving a row pushed out of the history raises.
     """
     pks = [
         event.pk
@@ -412,9 +395,6 @@ def _settle_ratings(user, item, subject, source) -> None:
         else:
             done = act(user, GRADE, subject, watch, event.created_at, source=source)
         record(event, done)
-
-
-# --- Saying what a film or a series is ----------------------------------------
 
 
 def record(event, done) -> None:
@@ -485,9 +465,6 @@ def item_holding(connection: MediaServerConnection, event_pk: int) -> Item | Non
     )
 
 
-# --- Changing one's mind ------------------------------------------------------
-
-
 def set_aside(*, connection: MediaServerConnection, event_pk: int) -> int:
     """Take a title off the list without writing anything, and say how many events went."""
     _items, others = held_items(connection)
@@ -506,8 +483,6 @@ def unlink(*, connection: MediaServerConnection, link_pk: int) -> bool:
     deleted, _kinds = TitleLink.objects.filter(connection=connection, pk=link_pk).delete()
     return bool(deleted)
 
-
-# --- Answering what the entry rules held back -----------------------------------------
 
 # What a member can say yes to; a title not out yet is corrected by picking another one.
 ANSWERABLE = (Held.TAKEN_BACK, Held.REWATCH, Held.GRADE_ONLY)

@@ -24,8 +24,7 @@ class MoneyTests(SimpleTestCase):
         self.assertEqual(money(465516248), "$465,516,248")
 
     def test_zero_is_no_figure_at_all(self):
-        # TMDB writes an unknown budget as zero, so a zero cannot be published
-        # as a fact: it would claim a film cost nothing to make.
+        # TMDB writes an unknown budget as zero: publishing it would claim the film cost nothing.
         self.assertEqual(money(0), "")
 
     def test_a_missing_or_unreadable_figure_says_nothing(self):
@@ -33,7 +32,6 @@ class MoneyTests(SimpleTestCase):
         self.assertEqual(money("not a number"), "")
 
     def test_a_figure_stored_as_a_string_still_reads(self):
-        # The legacy budget column is text, and holds its digits as one.
         self.assertEqual(money("103000000"), "$103,000,000")
 
 
@@ -86,8 +84,6 @@ class MovieFactsTests(TestCase):
     def test_the_releases_are_dated_and_named_by_kind(self):
         releases = _row(movie_facts(self.movie), "release_dates")["values"]
 
-        # Theatrical and physical are known, digital is not — and the row shows
-        # the two it has rather than a blank line for the third.
         self.assertEqual(len(releases), 2)
         self.assertEqual(releases[0]["date"], datetime.date(2000, 5, 5))
         self.assertEqual(releases[0]["icon"], "ticket-perforated")
@@ -97,8 +93,6 @@ class MovieFactsTests(TestCase):
         self.assertIsNone(_row(movie_facts(self.movie), "original_title"))
 
     def test_an_original_title_that_differs_is_worth_the_row(self):
-        # An original title in another language than the title is read in: a
-        # reader in the film's own language is shown that title as the title.
         self.movie.original_title = "Le Gladiateur"
         self.movie.original_language = "fr"
 

@@ -1,9 +1,6 @@
 """Reading a member's notifications back, grouped, a screenful at a time.
 
-The grouping was decided when each row was written — see
-:mod:`notifications.services` — so reading is a count per pile and the few
-faces each pile shows, and never a walk through everything a popular post
-collected.
+Grouping is decided at write (:mod:`notifications.services`): reading is a count per pile.
 """
 
 from __future__ import annotations
@@ -43,20 +40,15 @@ from .models import Notification
 from .push import kinds_worth_interrupting, sound_url
 from .told import TOLD_BY_THE_SERVER, link_label, said_by_the_server
 
-# How many people a line names before it starts counting the rest. Three is
-# what fits beside a sentence on a phone.
+# How many people a line names before it counts the rest; three fits beside a sentence on a phone.
 FACES = 3
 
 SERVER_TAB = "moderators"
 
-# What the strip above the list offers, and which rows each answer covers. An
-# answer and a mention are the same thing to a reader — somebody talking to
-# them — and a follow that was returned is still a follow.
+# What the strip offers; an answer and a mention read the same, a returned follow is a follow.
 FILTERS = (
     {
-        # Its own entry rather than the "All" the shelves already carry: what
-        # this one stands in front of has a gender in most of the languages
-        # that have one, and theirs does not.
+        # Its own entry rather than "All": its noun has a gender in most languages that have one.
         "key": "",
         "label": pgettext_lazy("which notifications are shown", "All"),
         "icon": "bi-bell",
@@ -87,9 +79,7 @@ FILTERS = (
         "kinds": (Notification.FOLLOW, Notification.REQUEST, Notification.ACCEPT),
     },
     {
-        # What the server itself says, which most members are never told
-        # anything of: drawn only for whoever it has something for. The key
-        # predates the name and stays, since an address is a promise.
+        # Drawn only for whoever it has something for. The key is an address: it never changes.
         "key": SERVER_TAB,
         "label": gettext_lazy("Server"),
         "icon": "bi-hdd-rack",
@@ -105,9 +95,6 @@ FILTERS = (
 
 KINDS_BY_FILTER = {entry["key"]: entry["kinds"] for entry in FILTERS}
 
-# The glyph a line is marked with. Chosen here rather than in the template so
-# that a kind is named once: the sentence has to be there, because only a
-# template can hold a translated plural, but nothing else does.
 ICONS = {
     Notification.FOLLOW: "bi-person-plus-fill",
     Notification.REQUEST: "bi-person-fill-lock",
@@ -132,15 +119,13 @@ ICONS = {
 
 
 def filter_named(key: str) -> str:
-    """Return the filter an address asks for, or the one that shows everything."""
     return key if key in KINDS_BY_FILTER else ""
 
 
 def filters_for(user, chosen: str) -> list[dict]:
     """Return the strip of filters as ``user`` is shown it.
 
-    The server's tab only when it holds something for them, or is the one asked
-    for: a link to a list that is always empty is a tab nobody needs.
+    The server's tab only when it holds something for them, or is the one asked for.
     """
     if chosen == SERVER_TAB or (
         heard_by(user).filter(kind__in=KINDS_BY_FILTER[SERVER_TAB]).exists()
@@ -150,23 +135,19 @@ def filters_for(user, chosen: str) -> list[dict]:
 
 
 def seen_at(user):
-    """Return how far down this member has read, or ``None`` if never."""
     return getattr(getattr(user, "userprofile", None), "notifications_seen_at", None)
 
 
 def heard_by(user):
     """Return what was raised for ``user`` by accounts they still hear from.
 
-    A mute, a block either way or a suspension made after a line was written
-    takes it away as surely as one made before, which kept it from being written.
-    So does a moderator removing the answer or the mention a line is about.
+    A later mute, block or suspension removes a line too, as does removing the answer it is about.
     """
     rows = Notification.objects.filter(recipient=user)
     actor = actor_of(user)
     if actor is not None:
         rows = rows.exclude(out_of_sight(actor, "actor_id"))
-    # By the address itself: a Like or a follow from a stranger leaves no
-    # account row behind to read a server's name from.
+    # By the address: a Like or follow from a stranger leaves no account row for a server's name.
     suspended = [
         domain
         for domain, severity in domain_blocks().items()
@@ -182,9 +163,7 @@ def heard_by(user):
 def group_stream(user, kinds=()):
     """Return one row per pile, newest first, ready to be paginated.
 
-    ``order_by()`` first because the model has an ordering of its own, and a
-    grouped query silently groups by whatever it is ordered on — which would
-    put every row in a pile of its own.
+    ``order_by()`` first: a grouped query groups by the model's own ordering, one pile per row.
     """
     rows = heard_by(user)
     if kinds:
@@ -206,11 +185,6 @@ def group_stream(user, kinds=()):
 
 
 def unread_count(user) -> int:
-    """Return how many piles hold something this member has not read.
-
-    Piles and not rows, so the number on the badge is the number of lines the
-    page will actually show them.
-    """
     if not getattr(user, "is_authenticated", False):
         return 0
     rows = heard_by(user).filter(read_at__isnull=True)
@@ -223,9 +197,7 @@ def unread_count(user) -> int:
 def newest_worth_a_sound(user) -> int:
     """Return the newest line a page left in the background should ring for, or 0.
 
-    Read lines are left out, so one read on another device never rings. Zero
-    when there is nothing to ring for, or the member hears nothing at all,
-    which also spares the query.
+    Read lines are left out, so one read on another device never rings.
     """
     profile = getattr(user, "userprofile", None)
     kinds = kinds_worth_interrupting(profile) if profile and profile.plays_sound else []
@@ -241,9 +213,7 @@ def newest_worth_a_sound(user) -> int:
 def faces_for(user, keys, limit: int = FACES) -> dict:
     """Return the last few people in each pile, cut to size in the database.
 
-    A post liked four hundred times must not load four hundred rows to draw
-    three faces — the same reason ``fedi.selectors.replies_under`` bounds
-    itself with a window function rather than in Python.
+    A window function, as in ``fedi.selectors.replies_under``: not 400 rows for three faces.
     """
     keys = [key for key in dict.fromkeys(keys) if key]
     if not keys:
@@ -269,10 +239,7 @@ def faces_for(user, keys, limit: int = FACES) -> dict:
 def _named(face) -> str:
     """One person in a sentence: their name, and the way to their page.
 
-    Escaped here rather than by the template, because what comes back is
-    assembled into a translated sentence and handed over whole. The name is a
-    peer's to write, so it goes through ``format_html``; the markup around it
-    is this module's own.
+    Escaped here via ``format_html``: the name is a peer's to write, the markup is ours.
     """
     name = face.actor_name or face.actor_handle
     if not name:
@@ -283,21 +250,9 @@ def _named(face) -> str:
 
 
 def who_did_it(faces, total: int) -> str:
-    """Return the people in a pile as the subject of a sentence.
+    """Return the people in a pile as the subject of a sentence: two names and a count past that.
 
-    Two names and a count past that. Written here rather than in the template
-    because how many names a language shows before it gives up counting is a
-    question about the language.
-
-    Each name is a link. The page used to reach a profile through the faces
-    alone, on the grounds that a sentence naming three people as links reads as
-    several things — but a face is a grey disc thirty-two pixels wide when
-    somebody has no picture, and nothing said it was a door. The count that
-    follows the names is not a link: it stands for people this line does not
-    name.
-
-    Safe because every piece of it is: the names go through ``format_html`` and
-    the sentences around them are our own catalogue's.
+    Each name is a link, the count is not. Safe: names go through ``format_html``.
     """
     names = [said for face in faces if face and (said := _named(face))]
     if not names:
@@ -320,9 +275,7 @@ def who_did_it(faces, total: int) -> str:
     )
 
 
-# What a line can show of the thing it is about, and nothing it cannot: a
-# follow is about a person, and a mention is about a peer's post, which a line
-# shows only in its words.
+# What a line can show of its subject: a mention is about a peer's post, shown only in its words.
 NO_PREVIEW: dict = {
     "poster": "",
     "title": "",
@@ -336,10 +289,7 @@ NO_PREVIEW: dict = {
 def _answers(rows) -> dict[str, tuple[str, int]]:
     """Return the answers a page of notifications names: the post each hangs from, and its row.
 
-    A like names the post outright, or an answer of the reader's, which is not a
-    post — so the post it hangs from is one more lookup away, and the line has
-    to say it was the answer. An answer's own line names the answer it brought
-    too, to open the page right at it. All of it read for the whole page at once.
+    A like of the reader's answer is one more lookup from the post. Read for the whole page at once.
     """
     wanted = {row.object_id for row in rows if row.object_id} | {
         row.subject_url for row in rows if row.kind == Notification.REPLY and row.subject_url
@@ -357,14 +307,7 @@ def _answers(rows) -> dict[str, tuple[str, int]]:
 def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict[str, dict]:
     """Return the note behind each address, for the posts we hold that ``reader`` may read.
 
-    Only ours. A mention is about a peer's post, and the line shows only its
-    words; it opens on the post's page here when the post is held.
-
-    Read under the rule :func:`fedi.selectors.posts_held` applies to our posts:
-    an answer's line is drawn from the post its thread hangs from, which is
-    somebody else's, and whoever stopped following them, or was removed as
-    their follower, or stands across a block from them, is shown the line's
-    words and nothing of that post; so is everybody, once its author is suspended.
+    Only ours, under :func:`fedi.selectors.posts_held`'s rule: unfollow, block or suspension hides.
     """
     note_ids = {note_id for note_id in note_ids if note_id}
     if not note_ids:
@@ -388,7 +331,6 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
 
 
 def _movies(objs) -> dict[int, Movie]:
-    """Return the movie each note is about, for the whole page in one query."""
     wanted = {}
     for note_id, obj in objs.items():
         movie_id = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
@@ -401,19 +343,9 @@ def _movies(objs) -> dict[int, Movie]:
 
 
 def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[int, dict]:
-    """Return what each pile is about — the poster, the title, and where it leads.
+    """Return what each pile is about: the poster, the title, and where it leads.
 
-    A page that said "Asulf517 liked your post" and stopped there was asking the
-    reader which post, of the four hundred they have written. The answer is on
-    the post itself, so this goes and gets it: the same card the feed draws,
-    cut down to the three things that identify a film, or a list, at a glance.
-
-    Everything is read for the whole page at once — the posts, the movies under
-    them, and the pages they are opened on — because a screenful is thirty
-    lines and this used to be nothing at all.
-
-    Only what ``reader`` may still read is drawn (see :func:`_posts`). A like
-    or a boost is on their own post, which they may always read.
+    Read for the whole page at once; only what ``reader`` may still read is drawn (:func:`_posts`).
     """
     answers = _answers(rows)
     about = {
@@ -424,7 +356,6 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     objs = _posts(about.values(), reader=reader)
     movies = _movies(objs)
     lists = list_previews((("", obj) for obj in objs.values()), reaches_out=False)
-    # Ours, and the peers' posts a mention names: one lookup for both.
     pages = post_pages(
         [
             *objs,
@@ -439,11 +370,9 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
     for row in rows:
         note_id = about.get(row.pk, "")
         obj = objs.get(note_id)
-        # What was done to an answer of the reader's, rather than to a post.
         answer = answers.get(row.object_id)
-        # An answer and a mention carry the words that were written, and so does
-        # whatever was done to an answer; a like and a boost of a post carry the
-        # title of what they were put on, which the card says better.
+        # An answer, a mention and what was done to an answer carry the words written; a like or
+        # boost carries the title of what it was put on.
         words = (
             row.subject_text
             if answer or row.kind in (Notification.REPLY, Notification.MENTION)
@@ -453,8 +382,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
             previews[row.pk] = {
                 **NO_PREVIEW,
                 "words": words,
-                # Here rather than at its origin, where a note kept to the few it
-                # names shows to nobody who is not signed in there.
+                # Here, not at its origin, where a note kept to a few shows to nobody signed out.
                 "href": (
                     pages.get(address_in(row.object_id)) if row.kind == Notification.MENTION else ""
                 )
@@ -463,9 +391,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
             }
             continue
         card = build_card(obj, movie=movies.get(note_id), list_preview=lists.get(("", note_id)))
-        # The post, not the film: the reader is being told about something
-        # that happened to what they wrote, and that is the page it happened
-        # on — at the answer itself, further down, when it was about one.
+        # The post, not the film: the reader is told about what happened to what they wrote.
         shown = answers.get(row.subject_url) if row.kind == Notification.REPLY else answer
         page = pages.get(note_id, "")
         previews[row.pk] = {
@@ -482,9 +408,7 @@ def previews_for(rows, reader: AbstractBaseUser | AnonymousUser | None) -> dict[
 def lines_for(groups, user, *, marker=None) -> list[dict]:
     """Turn a page of piles into the lines a template draws.
 
-    ``first_seen`` marks the first line the reader had already read, so the
-    page can rule off where they left it — drawn only when something above it
-    is new, since a rule at the top of a list divides nothing.
+    ``first_seen`` marks the first line already read: the page rules off there if new lines precede.
     """
     piles = faces_for(user, [group["group_key"] for group in groups])
     newest_rows = [
@@ -515,7 +439,6 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
                 "subject_text": newest.subject_text,
                 "subject_url": newest.subject_url,
                 "said": (said := said_by_the_server(newest.kind, newest.subject_text)),
-                # The server speaking has no face to show.
                 "show_faces": not said,
                 "said_link": link_label(newest.kind) if newest.subject_url else "",
             }
@@ -531,9 +454,7 @@ def lines_for(groups, user, *, marker=None) -> list[dict]:
 def _alert_line(newest, faces, group, *, reader) -> dict:
     """What an alert's line says beyond a line's usual pieces, and where it leads.
 
-    Its sentence is its own, since nobody did anything to the reader; its face
-    is drawn only when it names somebody; its link opens the administration;
-    and it says when somebody on the staff has already dealt with it.
+    Its face is drawn only when it names somebody; its link opens the administration.
     """
     total = group["total"]
     named, seen = [], set()
@@ -560,9 +481,6 @@ def _alert_line(newest, faces, group, *, reader) -> dict:
     }
 
 
-# Which switch governs which kind, and what it is called on the panel. The
-# order is the order somebody reads them in: what is said to you, then what is
-# said about you, then the counting ones — which are the ones off by default.
 PUSH_SWITCHES = (
     {"field": "push_on_reply", "label": gettext_lazy("Someone answers my post")},
     {"field": "push_on_mention", "label": gettext_lazy("Someone mentions me")},
@@ -578,15 +496,13 @@ PUSH_SWITCH_FIELDS = tuple(entry["field"] for entry in PUSH_SWITCHES)
 
 
 def push_panel(user) -> dict:
-    """What the Notifications tab of Settings draws."""
     from django.conf import settings as django_settings
 
     from .models import PushDevice
 
     profile = getattr(user, "userprofile", None)
     return {
-        # Every alert's switch: the page shows only those the member's role
-        # may receive, which only the moderation app can say (``ALERTS``).
+        # Every alert's switch: the page shows only those the role may receive (``ALERTS``).
         "alert_switches": [
             {
                 **entry,

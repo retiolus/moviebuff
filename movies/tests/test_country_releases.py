@@ -113,8 +113,7 @@ class ReadingTheReleaseListTests(SimpleTestCase):
         self.assertEqual(found[("FR", MovieRelease.CINEMA)], datetime.date(2000, 5, 24))
 
     def test_a_kind_this_server_has_no_word_for_is_passed_over(self):
-        # 1 is a premiere and 6 a broadcast; neither is a day anybody can buy a
-        # ticket for, and TMDB is free to number more of them later.
+        # 1 is a premiere and 6 a broadcast: no day anybody can buy a ticket for.
         payload = {
             "results": [
                 {
@@ -138,9 +137,8 @@ class ReadingTheReleaseListTests(SimpleTestCase):
     def test_a_subscription_and_a_free_service_are_named_and_a_shop_is_not(self):
         found = tmdb_providers(PAYLOAD, {"FR", "JP"})
 
-        # Rent is a shop: a film is for sale everywhere the week it leaves
-        # cinemas, which says nothing about where to watch it. Subscriptions
-        # lead in TMDB's order, and a service's cheaper plan is the service.
+        # Rent is a shop: a film is for sale everywhere once it leaves cinemas. A service's cheaper
+        # plan is the service.
         self.assertEqual(found, {"FR": FRANCE})
 
     def test_a_plan_ranked_before_its_service_is_named_by_the_service(self):
@@ -322,8 +320,8 @@ class StoringWhatARefreshFindsTests(TestCase):
         with patch("movies.services.served_countries", return_value={"FR"}):
             refresh_movie(self.movie, connector=a_connector())
 
-        # Unlike "the earliest anywhere, ever", which a withdrawal does not
-        # unhappen, a day in one country stops being true when it stops being said.
+        # Unlike "the earliest anywhere", a day in one country stops being true when it stops being
+        # said.
         self.assertFalse(self.movie.releases.filter(kind=MovieRelease.PHYSICAL).exists())
 
     def test_a_country_nobody_asked_about_keeps_its_rows(self, _served):
@@ -366,9 +364,7 @@ class StoringWhatARefreshFindsTests(TestCase):
         with patch("movies.services.served_countries", return_value={"FR"}):
             refresh_movie(self.movie, connector=connector)
             connector.get_movie_details.reset_mock()
-            # Everything the page reads is now on the row, so an ordinary
-            # refresh answers from it — and the date it holds may still have
-            # moved, which is the whole subject of the calendar.
+            # Everything the page reads is on the row, so an ordinary refresh answers from it.
             refresh_movie(self.movie, connector=connector)
             self.assertFalse(connector.get_movie_details.called)
 

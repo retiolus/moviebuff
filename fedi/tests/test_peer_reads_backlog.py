@@ -19,8 +19,6 @@ from fedi.services.remote_list_reading import (
     read_remote_list,
 )
 
-# What the deployment notes take a hostile read to last: a walk stopped at its deadline
-# by a page answering inside its own time limit.
 SECONDS_A_HOSTILE_READ = 160
 SECONDS_BETWEEN_BEATS = 60
 QUEUE = "peer-reads"
@@ -50,12 +48,7 @@ def a_list(host: str, n: int, *, now) -> FediRemoteList:
 
 
 def minutes_until_read(*, sites: int, lists_each: int, arrives_after_s: int, give_up_s: int):
-    """Run one process on a clock of its own, and return how long the honest list waited.
-
-    The sweep goes where the real router sends it. Beside the queue of reads it runs
-    as soon as beat sends it, as on a worker with nothing to do; in that queue it
-    takes its place behind them.
-    """
+    """Run one process on a clock of its own, and return how long the honest list waited."""
     sweep_waits = queue_of("fedi.tasks.read_peer_lists") == queue_of(
         "fedi.tasks.read_remote_list_task"
     )

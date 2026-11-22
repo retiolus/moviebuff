@@ -1,11 +1,4 @@
-"""What a series entry publishes, by the rules a member's posts follow.
-
-An evening is the episodes ticked today, three hours apart at most by the clock,
-and an episode of another day never joins one. A standing's old posts stay, but a
-"Watching" overtaken within the hour by "Dropped" or by the series finished was a
-false start and goes. Leaving a shelf is said once, only about a post that stands.
-An episode graded in an evening stays in it, and its grade is a post of its own.
-"""
+"""What a series entry publishes, by the rules a member's posts follow."""
 
 import datetime
 

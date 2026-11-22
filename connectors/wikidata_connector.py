@@ -1,21 +1,6 @@
-"""Wikidata, read for the identifiers it pairs with a film or a series.
+"""Wikidata's identifiers for a film or series, one SPARQL query per batch of TMDB numbers.
 
-Asked one question: given TMDB numbers this server already holds, which items
-carry them, when were those items last edited, and which external identifiers
-do they hold. One SPARQL query answers it for a whole batch, with a row per
-identifier rather than per item, so a film carrying a hundred of them costs a
-hundred short rows and not a cartesian product of every property it has.
-
-``wdt:`` is what is read, which is Wikidata's own answer to "which value": the
-preferred values of a property when it has any, otherwise the normal ones, never
-the deprecated. And the edit date is read with them, because what this server
-keeps is decided by how long an item has gone unedited — see
-:mod:`moviebuff.wikidata_ids`.
-
-The query service is shared by everybody and says so: a client is known by its
-User-Agent, which has to name the software and a way to reach whoever runs it,
-and one asked to slow down is told how long for. Both are kept here; deciding
-what to do with a "come back later" is the caller's.
+The service knows clients by User-Agent (name plus contact) and says how long to wait.
 """
 
 from __future__ import annotations
@@ -31,28 +16,23 @@ from ._http import Answer, fetch
 
 SPARQL_URL = "https://query.wikidata.org/sparql"
 
-# Twenty-five TMDB numbers to a query. A well-known film carries a hundred and
-# fifty identifiers or more, and the service writes some 560 bytes a row: fifty
-# such films came to 4.3 MB on 2026-11-11, so twenty-five leave the cap below
-# several times over, for the odd item carrying twice as many.
+# 25 TMDB numbers per query: a well-known item has 150+ identifiers at ~560 bytes a row (50 films
+# came to 4.3 MB).
 BATCH = 25
 MAX_BYTES = 16 * 1024 * 1024
 CONNECT_TIMEOUT = 5
 READ_TIMEOUT = 30
 
-# What a query service that asked us to wait without saying how long is given,
-# and the longest it may ask: past an hour it is down rather than busy, and a
-# worker should not be parked on its say-so.
+# The wait given to a service that asks without saying how long, and its longest: past an hour it
+# is down, not busy.
 DEFAULT_RETRY_AFTER = 60
 MAX_RETRY_AFTER = 3600
 
 # The property holding the TMDB number each kind is looked up by.
 ANCHORS = {MOVIE: "P4947", TV: "P4983"}
 
-# The properties this server has a name for, per kind, and what Wikidata writes in
-# front of the slug where it names the kind of page in the value itself. A value
-# without that prefix is some other kind of page — a season, a person — and names
-# nothing of this kind. Every other property is kept under its own number.
+# Named properties per kind; a value without the kind's URL prefix is another kind of page.
+# Every other property is kept under its own number.
 _ANIME = {
     "P4086": ("mal", ""),
     "P8729": ("anilist", ""),
@@ -72,10 +52,8 @@ PROVIDERS = {
         "P1712": ("metacritic", "movie/"),
         **_ANIME,
     },
-    # Not the anime catalogues: they number a series season by season, and the
-    # number Wikidata puts on a series' item is usually its first season's. Filed
-    # on the series, it would answer for the whole of it before the anime tables
-    # could place it on its season, so it is kept under its property's number.
+    # Not the anime catalogues: Wikidata's series number is usually its first season's, so keep it
+    # under the property number.
     TV: {
         "P345": ("imdb", ""),
         "P4835": ("tvdb", ""),
@@ -117,11 +95,8 @@ class WikidataBusy(WikidataError):
 
 @dataclass(frozen=True)
 class WikidataItem:
-    """One item carrying a TMDB number, as the query service last saw it.
-
-    ``claims`` holds every external identifier the item carries, keyed by the
-    property that states it (``P345``), with each of its values. ``modified`` is
-    the item's last edit, which is ``None`` only for an answer missing it.
+    """One item carrying a TMDB number: ``claims`` maps each property (``P345``) to its values,
+    ``modified`` is the last edit.
     """
 
     qid: str
@@ -141,15 +116,9 @@ class WikidataConnector:
         self.user_agent = user_agent
 
     def items_for(self, kind: str, tmdb_ids) -> dict[int, list[WikidataItem]]:
-        """Return the items carrying each of ``tmdb_ids``, keyed by that number.
+        """Return the items carrying each of ``tmdb_ids``, keyed by number; several are all given.
 
-        A number no item carries is absent from the answer. One carried by
-        several items is given all of them: which is right is not for this
-        client to guess.
-
-        Raises :class:`WikidataBusy` when asked to slow down and
-        :class:`WikidataError` on any other failure, so that a caller never
-        mistakes an outage for "Wikidata has nothing on these".
+        Raises :class:`WikidataBusy` when asked to slow down, :class:`WikidataError` otherwise.
         """
         numbers = sorted({int(number) for number in tmdb_ids})
         if not numbers:
@@ -184,10 +153,8 @@ class WikidataConnector:
 
 
 def retry_after(answer: Answer) -> int:
-    """How long a busy service asked to be left alone, in seconds, within bounds.
-
-    ``Retry-After`` is either a number of seconds or a date; anything else, or
-    nothing, gets the default.
+    """How long a busy service asked to be left alone, in seconds, within bounds; ``Retry-After``
+    is seconds or a date.
     """
     raw = (answer.headers.get("Retry-After") or "").strip()
     seconds = DEFAULT_RETRY_AFTER

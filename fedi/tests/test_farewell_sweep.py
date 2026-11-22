@@ -1,12 +1,4 @@
-"""A farewell nobody is carrying any more, and what comes back for it.
-
-One Celery retry chain is the whole of a farewell's delivery: the row holds the
-bytes and the signature, never a schedule. So a broker that drops the message —
-a restart, a memory limit, a queue flushed by hand — leaves a ``Delete`` that was
-signed, written, and then simply never said. Nothing read those rows afterwards
-and nothing displayed them, so the server a member asked to be forgotten by went
-on showing their posts, and the only trace was a row no page has ever drawn.
-"""
+"""A signed farewell ``Delete`` the broker dropped is re-driven by the sweep."""
 
 import json
 from datetime import timedelta
@@ -55,7 +47,6 @@ class PickingUpTheStrandedTests(TestCase):
         self.assertEqual(counted, {"picked_up": 1, "given_up": 0})
 
     def test_one_its_own_worker_is_still_retrying_is_left_alone(self):
-        """Posting to an inbox a live chain is already posting to says it twice."""
         self.farewell(written_ago=timedelta(minutes=50), tried_ago=timedelta(minutes=5))
 
         counted, queued = self.sweep()
@@ -64,7 +55,6 @@ class PickingUpTheStrandedTests(TestCase):
         self.assertEqual(counted, {"picked_up": 0, "given_up": 0})
 
     def test_even_past_the_window_a_live_chain_retires_its_own_row(self):
-        """Deleting it underneath the worker holding it is how a task raises."""
         self.farewell(
             written_ago=FAREWELL_WINDOW + timedelta(minutes=5), tried_ago=timedelta(minutes=1)
         )
@@ -75,7 +65,6 @@ class PickingUpTheStrandedTests(TestCase):
         self.assertEqual(counted["given_up"], 0)
 
     def test_past_the_window_a_stranded_farewell_is_cleared_rather_than_sent(self):
-        """Nothing here can re-sign it, and the row names somebody who is gone."""
         self.farewell(written_ago=FAREWELL_WINDOW + timedelta(minutes=1))
 
         counted, queued = self.sweep()
@@ -93,7 +82,6 @@ class PickingUpTheStrandedTests(TestCase):
         self.assertEqual(counted, {"picked_up": 0, "given_up": 0})
 
     def test_sweeping_twice_does_not_post_the_same_farewell_twice(self):
-        """A timer and an operator can overlap; the second pass must find nothing."""
         self.farewell(written_ago=STRANDED_AFTER + timedelta(minutes=1))
 
         with patch.object(deliver_farewell, "delay") as queued:
@@ -103,7 +91,6 @@ class PickingUpTheStrandedTests(TestCase):
         self.assertEqual(queued.call_count, 1)
 
     def test_a_delivery_writes_down_when_it_last_tried(self):
-        """What the sweep reads to tell a chain that is alive from one that is not."""
         row = self.farewell()
 
         with (
@@ -140,11 +127,9 @@ class PickingUpTheStrandedTests(TestCase):
         self.assertIsNone(FediFarewell.objects.get().last_attempt_at)
 
     def test_a_live_retry_chain_never_goes_quiet_for_as_long_as_the_threshold(self):
-        """Lower it under the longest backoff and the sweep posts over a live worker."""
         self.assertGreater(STRANDED_AFTER.total_seconds(), MAX_BACKOFF_S)
 
     def test_the_sweep_runs_on_a_clock_of_its_own(self):
-        """Nothing triggers it: what it repairs is a task that was lost."""
         scheduled = settings.CELERY_BEAT_SCHEDULE["sweep-farewells"]
 
         self.assertEqual(scheduled["task"], sweep_farewells.name)

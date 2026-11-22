@@ -1,13 +1,4 @@
-"""Pages and actions for the local TV catalogue: browse, shelve, log.
-
-What a member does is stored and shown locally and read back through
-:mod:`tv.selectors`; federating it is done by :mod:`tv.services.publishing`, not here.
-These pages also answer a peer that dereferences a subject: the same address
-returns the show, season or episode itself when asked for it as ActivityPub,
-served from what is already known so a peer's request sets off no TMDB call —
-the way :func:`movies.views.movie_details` does. Finding a show is the one
-catalogue search at :mod:`moviebuff.search`, shared with the movies.
-"""
+"""Pages and actions for the TV catalogue; a peer dereferencing a subject is served from rows."""
 
 from django.conf import settings
 from django.contrib import messages
@@ -115,16 +106,9 @@ _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
 
 
 def _not_out_yet(request, subject):
-    """Turn away a viewing or a standing on something the catalogue has not released yet.
+    """Redirect away from a viewing or standing on something not yet released, else ``None``.
 
-    The pages already hide every way in, so reaching this means a form left open
-    past an air date, a stale cache or a hand-made POST. Refusing here is what
-    makes the rule a rule rather than a decoration: the picker learned the same
-    lesson one level down, where a box checked on a stale season page could log a
-    viewing of an episode that had not been broadcast.
-
-    Returns the redirect to send back, or ``None`` when there is nothing to
-    refuse — so a caller reads ``if response := _not_out_yet(...)``.
+    The pages hide every way in; this catches a stale form or a hand-made POST.
     """
     if has_aired(subject):
         return None
@@ -144,19 +128,10 @@ def _ap_document(subject, level):
     return response
 
 
-# --- Browsing ---------------------------------------------------------------
-
-
 def tv_tmdb_redirect(request, tmdb_id):
     """Take a TMDB show id to its local page, ingesting the show the first time.
 
-    The id is the client's to choose, so ingesting one this server has never held
-    is an outbound call a client can set off by counting: a visitor is asked to
-    sign in first, and a member spends from the budget a search spends. A show
-    already here is found without leaving the building and costs nothing; it is
-    handed on however stale it looks, because the page it lands on refreshes what
-    it shows anyway, and a refresh nobody is reading is not worth a client's
-    say-so.
+    A show never held is an outbound call a client could trigger by counting ids: gated.
     """
     show = resolve_subject(PROVIDER_TMDB, tmdb_id)
     if show is None:
@@ -173,12 +148,10 @@ def tv_tmdb_redirect(request, tmdb_id):
 @vary_on_headers("Accept")
 def tv_show(request, show_id):
     show = get_object_or_404(TvShow, id=show_id)
-    # A peer dereferencing the show is answered from what is known — before any
-    # refresh, so its request never sets off a TMDB call.
+    # Answered from what is known, before any refresh: a peer's request never triggers a TMDB call.
     if _wants_ap(request):
         return _ap_document(show, "show")
-    # A HEAD only asks whether the address stands (NeoDB sends one before reading a
-    # title it was handed): answered from the row, never with a TMDB refresh.
+    # NeoDB sends a HEAD before reading a title: answer from the row, no TMDB refresh.
     if request.method == "HEAD":
         return HttpResponse()
     if show.tmdb_id and may_reach_out(request):
@@ -235,8 +208,7 @@ def tv_show(request, show_id):
 
 @vary_on_headers("Accept")
 def tv_season(request, show_id, season_number):
-    # The show page owns show refresh; a season page refreshes only its own
-    # episodes, so it stays one TMDB call at most.
+    # A season page refreshes only its own episodes: at most one TMDB call.
     show = get_object_or_404(TvShow, id=show_id)
     if _wants_ap(request):
         season = get_object_or_404(TvSeason, show=show, season_number=season_number)
@@ -300,9 +272,8 @@ def tv_episode(request, episode_id):
     )
     if _wants_ap(request):
         return _ap_document(episode, "episode")
-    # An episode's credits come with its season: one read before they were asked
-    # for is read once more, which is what an episode opened straight from a
-    # link, its season never visited since, needs to show them.
+    # An episode's credits come with its season: read them once more for one opened straight from a
+    # link.
     show = episode.season.show
     if not episode.season.credits_read and show.tmdb_id and may_reach_out(request):
         ensure_season(show, episode.season.season_number, opened=True)
@@ -341,11 +312,7 @@ def tv_episode(request, episode_id):
 
 
 def tv_ratings(request, level, subject_id):
-    """Fetch and cache a TV subject's external badges, returning just the strip.
-
-    HTMX asks this once the page is up, so a show or episode page never waits on
-    Rotten Tomatoes or TMDB; a reader without script keeps what the page showed.
-    """
+    """Fetch and cache a TV subject's external badges, returning just the strip."""
     subject = _get_subject(level, subject_id)
     badges = tv_ratings_fetch(
         subject, level, client_ip=client_address(request), reach_out=may_reach_out(request)
@@ -357,17 +324,12 @@ def tv_ratings(request, level, subject_id):
     )
 
 
-# --- Shelf and log actions --------------------------------------------------
-
-
 @login_required
 @require_POST
 def tv_set_progress(request, level, subject_id):
     """Set where the member stands on a show or a season, by hand."""
     subject = _get_container(level, subject_id)
-    # "Watching" and "Dropped" both describe a run under way, which is not
-    # something a series nobody could have started yet can be in. Clearing a
-    # standing stays open either way: taking something back is never a claim.
+    # "Watching" and "Dropped" need a started run; clearing a standing stays open.
     form = TvProgressForm(request.POST)
     if form.is_valid():
         try:
@@ -384,11 +346,7 @@ def tv_set_progress(request, level, subject_id):
 def tv_clear_progress(request, level, subject_id):
     """Take back the standing the member typed, and say what is left standing.
 
-    The ticked episodes survive the clearing and are counted again, so a member
-    who had ticked any lands on the same badge they just cleared — theirs now
-    gone, the count's in its place. The card cannot show that difference, and a
-    press whose whole result is invisible reads as a press that did nothing. So
-    it is said in words instead.
+    The ticked episodes are counted again, so the card shows no change: the message says it.
     """
     subject = _get_container(level, subject_id)
     forget = retract_answer(request, asks_before_retracting(progress_entry(request.user, subject)))
@@ -460,16 +418,7 @@ def _retract_page(request, subject, *, action, title, question, posted, carried=
 def _retract_flags(user, subject):
     """Whether each axis asks before it lets go, for the card to draw the right control.
 
-    Read here rather than in the template, because the answer is about the row's
-    age and the note it published — neither of which a template has any business
-    working out.
-
-    ``progress_is_typed`` answers the question before that one: whether there is
-    a standing to take back at all. A standing a count put there is nobody's
-    sentence — the ticked episodes underneath are the statement — so clearing it
-    deletes a row that :func:`~tv.services.progress.clear_progress` recreates from the
-    same ticks in the same breath. The card offered that, and pressing it moved
-    nothing, however many times it was pressed.
+    ``progress_is_typed`` is false for a count-made standing: clearing it would be recreated.
     """
     if not user.is_authenticated:
         return {
@@ -587,10 +536,8 @@ def tv_log(request, level, subject_id):
     """Log, rate or review a subject, reopening the member's entry if it has one."""
     subject = _get_subject(level, subject_id)
     entry = logged_watch(subject, request.user)
-    # An entry already on the books is always reachable: the rule is about making
-    # a claim on something unreleased, not about trapping one already made — a
-    # date pushed back by the broadcaster must not lock a member out of their own
-    # log.
+    # An entry already on the books stays reachable: a date pushed back must not lock a member out
+    # of their log.
     if entry is None and (refusal := _not_out_yet(request, subject)):
         return refusal
     if entry is None:
@@ -645,21 +592,16 @@ def tv_delete_watch(request, watch_id):
 def tv_mark_watched(request, level, subject_id):
     """Mark a subject watched, its episodes picked season by season, or one by one.
 
-    The film log modal carried up the tree: a show offers its seasons, a season its
-    episodes, each ticked when already watched — and, when first marked watched, every season
-    but the specials. Saving logs the checked ones and clears the rest; the one
-    viewing on the subject is what federates, the episodes riding under it silently.
-    Served as a full page as well, so marking watched works with no script.
+    Saving logs the checked ones and clears the rest; only the one viewing on the subject federates.
     """
     subject = _get_subject(level, subject_id)
     held = logged_watch(subject, request.user)
     if held is None and (refusal := _not_out_yet(request, subject)):
         return refusal
-    # A row's Edit loads the picker into a dialog through HTMX; every other way in
-    # gets the whole page, which is what a plain browser and a form re-render need.
+    # A row's Edit loads the picker into a dialog through HTMX; other ways in get the whole page.
     in_dialog = bool(request.headers.get("HX-Request"))
-    # The dialog shares its page with the page's own picker, whose labels would
-    # otherwise tick the boxes of whichever form came first.
+    # The dialog shares its page with the page's own picker: labels would tick the first form's
+    # boxes.
     auto_id = "dialog_%s" if in_dialog else "id_%s"
     if request.method == "POST":
         form = TvMarkWatchedForm(
@@ -706,9 +648,8 @@ def tv_mark_watched(request, level, subject_id):
             if written is None:
                 messages.info(request, NOTHING_CHANGED)
                 return _back_from(request, subject)
-            # What the standing came to, not what the button was called: a
-            # member who cleared most of the boxes was told "Marked as watched"
-            # over a season the count had left part way through.
+            # What the standing came to, not the button's name: clearing most boxes is not "Marked
+            # as watched".
             if progress_state(request.user, subject) == TvProgress.WATCHED:
                 messages.success(request, _("Marked as watched."))
             else:
@@ -722,9 +663,7 @@ def tv_mark_watched(request, level, subject_id):
             return _back_from(request, subject)
         messages.error(request, _("Your viewing could not be saved, please check the form."))
     else:
-        # A show's season list is refreshed here so a season aired since the last
-        # visit is offered; a season refreshes its own episodes so the picker is
-        # complete even when it is opened before the season page.
+        # A season aired since the last visit is offered; a season refreshes its own episodes.
         if isinstance(subject, TvShow) and subject.tmdb_id:
             subject = ensure_show(subject.tmdb_id) or subject
         elif isinstance(subject, TvSeason):
@@ -753,12 +692,7 @@ def tv_mark_watched(request, level, subject_id):
 
 @login_required
 def tv_catch_up(request, level, subject_id):
-    """Tick off what aired since a show or a season was marked watched.
-
-    Only those episodes, each ticked and free to untick: somebody who saw the
-    first of three new ones had not caught up on the season. The page's dialog
-    loads this through HTMX; on its own it is the page a plain browser gets.
-    """
+    """Tick off what aired since a show or a season was marked watched, each free to untick."""
     subject = _get_container(level, subject_id)
     if request.method == "GET" and may_reach_out(request):
         _read_unopened_seasons(subject)
@@ -818,8 +752,7 @@ def tv_catch_up(request, level, subject_id):
 def _read_unopened_seasons(subject):
     """Read the episodes of a season that has aired but was never opened.
 
-    The count the banner gives includes them, from the season's declared size;
-    the dialog lists rows, and would otherwise come up short of its own banner.
+    The banner counts them from the season's declared size; the dialog would come up short.
     """
     seasons = [subject] if isinstance(subject, TvSeason) else subject.seasons.all()
     today = timezone.localdate()
@@ -860,15 +793,13 @@ def tv_unmark_watched(request, level, subject_id):
     return _back_from(request, subject)
 
 
-# Sent again with the answer when clearing a picker's boxes asks first.
 _PICKER_FIELDS = {"episode", "season", "date_order", "from"}
 
 
 def _picked_episodes(request, subject):
     """Resolve the picker's checkboxes into the episodes to tick and to clear.
 
-    A checked season is ingested so its episodes exist to tick; an unchecked one is
-    read from the rows already there, so clearing it costs no TMDB call.
+    A checked season is ingested; an unchecked one is read from existing rows: no TMDB call.
     """
     if isinstance(subject, TvShow):
         chosen = set(request.POST.getlist("season"))
@@ -877,10 +808,8 @@ def _picked_episodes(request, subject):
         for season in subject.seasons.all():
             if str(season.season_number) in chosen:
                 ensure_season(subject, season.season_number)
-                # Never tick an episode that has not aired, even in a season ticked
-                # whole: an episode still to come is not one the member has seen.
-                # Left out of both lists rather than cleared, so a viewing already
-                # on the books survives a date the broadcaster moved.
+                # Never tick an unaired episode, even in a season ticked whole; leave it out of both
+                # lists so an existing viewing survives a date the broadcaster moved.
                 watched.extend(season.episodes.exclude(air_date__gt=today))
             else:
                 unwatched.extend(season.episodes.all())
@@ -888,17 +817,12 @@ def _picked_episodes(request, subject):
     if isinstance(subject, TvSeason):
         ensure_season(subject.show, subject.season_number)
         chosen = set(request.POST.getlist("episode"))
-        # A viewing already on the books keeps its box, aired or not. Without this,
-        # a broadcaster pushing a date back would make the picker refuse an episode
-        # the member had already logged — and refusing it here means dropping it in
-        # the cleared pile, which would delete their viewing on the next save.
+        # A viewing already on the books keeps its box: dropping it into the cleared pile would
+        # delete it.
         logged = set(episode_logs(request.user, subject))
         watched, unwatched = [], []
         for episode in subject.episodes.all():
-            # An episode still to come is not one anybody has seen, whichever
-            # picker the box was ticked in. The show's list already refused them;
-            # the season's took whatever was posted, so a box left checked from a
-            # stale page could log a viewing of something not yet broadcast.
+            # An unaired episode is never ticked: a box left checked on a stale page could log it.
             pickable = has_aired(episode) or episode.id in logged
             (watched if pickable and str(episode.pk) in chosen else unwatched).append(episode)
         return watched, unwatched
@@ -908,14 +832,10 @@ def _picked_episodes(request, subject):
 def _mark_context(user, subject, state, watched, total):
     """The picker's form, its rows and any new-episode nudge, for a detail page.
 
-    ``new_episodes`` is how a finished show that has aired more since is surfaced
-    rather than silently reading as complete: episodes that came out after the day
-    the member marked it watched and are still unticked. The shelf stays as the member
-    left it — the nudge is the prompt, not an automatic downgrade.
+    ``new_episodes``: episodes aired after the day the member marked it watched and still unticked.
     """
-    # A season watched through the show carries no shelf of its own, so the show's
-    # standing or a complete progress reads as watched too. A standing the member
-    # set by hand (watching, dropped) is left to speak for itself.
+    # A season watched through the show has no shelf of its own; a hand-set standing speaks for
+    # itself.
     is_watched = claims_whole(user, subject) or (not state and bool(total) and watched >= total)
     held = logged_watch(subject, user) if user.is_authenticated else None
     return {
@@ -951,9 +871,8 @@ def _season_children(user, show):
         total = max(season.episode_count, season.episodes.count())
         watched = counts.get(season.id, 0)
         is_special = season.season_number == 0
-        # Checked when already fully watched, or — when first marked watched — every released
-        # season but the specials. A season not out yet (no air date, or dated
-        # ahead) or with no episodes is left for the member to pick, not swept in.
+        # Checked when fully watched, or when first marked watched every released season but the
+        # specials.
         fully_watched = total > 0 and watched >= total
         released = season.air_date is not None and season.air_date <= today
         first_mark = not watched_anything and not is_special and total > 0 and released
@@ -978,8 +897,7 @@ def _episode_children(user, season):
     rows = []
     for episode in season.episodes.order_by("episode_number"):
         seen = episode.id in logs
-        # An episode still to air is never checked by default — it is not one the
-        # member could have seen.
+        # An episode still to air is never checked by default.
         aired = has_aired(episode)
         rows.append(
             {
@@ -987,8 +905,7 @@ def _episode_children(user, season):
                 "value": episode.pk,
                 "label": _episode_label(episode),
                 "watched": seen,
-                # Already logged means already reachable, whatever the catalogue
-                # now says the date is — see :func:`_picked_episodes`.
+                # Already logged means reachable, whatever date the catalogue says.
                 "aired": aired or seen,
                 "checked": seen or (not watched_anything and aired),
             }
@@ -999,8 +916,7 @@ def _episode_children(user, season):
 def _mark_initial(user, subject, entry, *, may_be_finished=True):
     """Prefill the mark form from ``entry``, the member's viewing of the subject, if any.
 
-    ``may_be_finished`` is false when the page has already counted that some
-    episode is unseen, which spares it asking again season by season.
+    ``may_be_finished`` is false when an unseen episode is already counted.
     """
     if entry is None:
         initial = {"visibility": default_for(user)}
@@ -1073,9 +989,6 @@ def _log_viewing(request, subject, entry):
     )
 
 
-# --- Helpers ----------------------------------------------------------------
-
-
 def _get_subject(level, subject_id):
     model = _LEVELS.get(level)
     if model is None:
@@ -1084,12 +997,7 @@ def _get_subject(level, subject_id):
 
 
 def _get_container(level, subject_id):
-    """Resolve a show or a season, refusing an episode outright.
-
-    The two standings are about containers, and no interface offers either on an
-    episode. A hand-made POST asking for one is answered with a 404 rather than
-    the ``TypeError`` :func:`~tv.models.container_field` would raise deeper in.
-    """
+    """Resolve a show or a season, 404 on an episode: no interface offers a standing on one."""
     if level == "episode":
         raise Http404("An episode holds no shelf of its own")
     return _get_subject(level, subject_id)
@@ -1100,12 +1008,7 @@ def _subject_url(subject):
 
 
 def _back_from(request, subject):
-    """Return to the page a tick was pressed on.
-
-    An episode ticked in its season's list goes back to that list, at its own row:
-    landing on the episode's page sent a member ticking a season's worth of them
-    back and forth twenty times.
-    """
+    """Return to the page a tick was pressed on; a tick in a season list returns to its row."""
     if request.POST.get("from") == "season" and isinstance(subject, TvEpisode):
         return redirect(f"{subject.season.get_absolute_url()}#episode-{subject.id}")
     return redirect(_subject_url(subject))
@@ -1127,14 +1030,7 @@ def _subject_label(subject):
 def _episode_code(episode):
     """The short form a breadcrumb wants, as against the picker's fuller label.
 
-    Named apart because it used to be called ``_episode_label`` too, and being the
-    later of the two definitions it won: every checkbox on a season's picker read
-    "S2E42" where it meant to read the episode's title.
-
-    The spelling itself is not this module's to choose: an episode is written one
-    way on this site — see :func:`fedi.services.tv.episode_code` — and a page that
-    spelled it its own way is how "S2E42" and "S02E42" came to name the same
-    episode on two pages a click apart.
+    The spelling comes from :func:`fedi.services.tv.episode_code`, so pages agree on "S02E42".
     """
     return episode_code(episode.season.season_number, episode.episode_number)
 
@@ -1144,12 +1040,7 @@ def _crumb(subject, label):
 
 
 def _subject_trail(subject):
-    """Every page a subject hangs from, itself last: what a form sits under.
-
-    A page rendering the log form was handed one of a show, a season or an
-    episode and cannot tell which from the template, so the chain is worked out
-    here — the one place that already knows the three apart.
-    """
+    """Every page a subject hangs from, itself last: what a form sits under."""
     if isinstance(subject, TvEpisode):
         season = subject.season
         return [
@@ -1170,29 +1061,14 @@ def _own_log(request, subject):
 
 
 def _circle(request, subject):
-    """Return what the accounts the reader follows made of this subject.
-
-    Read once and handed to the page whole, because the same answer decides
-    three things: the card in the margin, the order the reviews are drawn in,
-    and the order the peers' entries are drawn in.
-    """
+    """Return what the accounts the reader follows made of this subject, read once per page."""
     circle = circle_on(subject, request.user)
     average, graders = circle_rating(circle)
     return {"circle": circle, "circle_average": average, "circle_graders": graders}
 
 
 def _reviews(request, subject, circle):
-    """Return what has been written about a subject, the reader's own leading it.
-
-    Their review used to stand in a section above these called "Your viewings",
-    which is neither what it is nor where it belongs: a review is a review, and
-    the panel beside the list already says the day and the grade. What is theirs
-    about it is what may be done with it, and that travels on the row.
-
-    Behind their own come the accounts they follow, because a review by somebody
-    whose taste the reader knows is the one they came for and it should not be
-    somewhere down a list of strangers.
-    """
+    """Return what has been written about a subject, the reader's own first."""
     own = []
     if request.user.is_authenticated:
         own = [entry for entry in watch_diary(subject, request.user) if entry.review]
@@ -1203,8 +1079,7 @@ def _reviews(request, subject, circle):
             exclude_user=request.user if request.user.is_authenticated else None,
         )
     )
-    # The reactions on every post in the list, read in three queries rather than three
-    # per row: a review is a post, and the rows offer what a post offers.
+    # Reactions on the whole list in three queries, not three per row.
     strips = strips_for(
         [note_address(entry) for entry in own + written],
         acting_actor(request),
@@ -1229,12 +1104,7 @@ def _review_row(entry, strips, own=False):
 
 
 def _review_slices(request, subject, level, circle):
-    """Return the first screenful of each list of reviews, and where the rest lives.
-
-    Both lists ran to whatever had ever been written about the subject. The page
-    now shows a screenful of each and ends on the address of the page holding
-    the whole of it.
-    """
+    """Return the first screenful of each list of reviews, and where the rest lives."""
     reviews, reviews_next = opening_slice(
         _reviews(request, subject, circle),
         REVIEWS_PER_PAGE,
@@ -1256,11 +1126,7 @@ def _review_slices(request, subject, level, circle):
 def tv_review_page(request, level, subject_id, whose):
     """Every review of a subject, a screenful at a time.
 
-    The subject's page draws the first screenful of each of its two lists and
-    ends on a link here for the rest. A page and not a bare slice, so that
-    somebody without script follows that link to something; and one list per
-    address, because two paginated lists on one address cannot say which of them
-    a request for more is about.
+    One list per address: two paginated lists on one address cannot say which one a request is for.
     """
     subject = _get_subject(level, subject_id)
     circle = circle_on(subject, request.user)
@@ -1293,9 +1159,7 @@ def _ratings_url(request, level, subject) -> str:
 def _ratings(subject) -> dict:
     """Return every rating figure a subject's page shows, gathered once.
 
-    The two populations are read apart — members here, accounts elsewhere — and
-    handed to the card both apart and put together, which is the one place that
-    knows how many people stand behind each and so how to weigh them.
+    Members and remote accounts are read apart, and handed to the card apart and together.
     """
     here = member_rating(subject)
     elsewhere = remote_rating(subject)
@@ -1309,15 +1173,9 @@ def _ratings(subject) -> dict:
 
 
 def _remote_reviews(request, subject, circle):
-    """Return the entries peers published about ``subject`` as rows to draw.
+    """Return the entries peers published about ``subject`` as rows to draw, followed first.
 
-    Two addresses each, as every peer's post on this site has: the page this
-    server draws it on, where a reply or a like of ours would hang from, and the
-    original, which is where the conversation around it actually is. Both are
-    read for the whole section at once — one query for the pages and one for the
-    counts, rather than two per row.
-
-    Led, as the members' reviews are, by the accounts the reader follows.
+    Each row has two addresses: this server's page and the original, where the conversation is.
     """
     reviews = list(remote_reviews(subject, viewer=request.user))
     strips = strips_for(
@@ -1335,9 +1193,7 @@ def _remote_reviews(request, subject, circle):
         )
         rows.append(
             {
-                # The IRI as well as the handle: a page that leads with the
-                # accounts the reader follows has to recognise one, and a handle
-                # is only unique on the server that issued it.
+                # The IRI as well as the handle: a handle is only unique on its own server.
                 "actor_id": actor.id,
                 "display_name": actor.display_name or username,
                 "handle": f"@{username}@{host}" if host else f"@{username}",

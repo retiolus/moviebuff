@@ -125,7 +125,6 @@ class SpoilerGuardTests(TestCase):
         self.assertEqual(card["spoiler"], {"at": "S01E03"})
 
     def test_a_long_sitting_at_the_series_level_is_folded_by_its_last_episode(self):
-        """Past a few stretches the card stops spelling them out; it still knows the last."""
         self.reach(1)
         note = {
             **episode_note(

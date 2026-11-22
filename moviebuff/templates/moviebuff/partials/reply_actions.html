@@ -1,25 +1,6 @@
 {% load i18n %}
-{% comment %}
-What can be done with an answer. Takes `reply`, with the tally `strip_replies`
-hung on it, `here` — the page to come back to without script — and `reply_to`,
-the post's own page, set only where the answer is drawn as a preview under a
-card in a feed.
-
-The same four controls as under a post, in the same order and in the same
-glyphs, one size down: an answer is a post, and a reader who learned the strip
-under a card should not have to learn a second one under an answer. `reply_to`
-is what the two contexts differ by, and all they differ by — where the whole
-thread is on the page, answering unfolds a box here; where two answers are
-shown out of forty, it leads to the page the thread is on.
-
-A boost of an answer was left out of this strip for a while, on the grounds
-that it lifts half a conversation into a timeline on its own. So does every
-other server that has one, the answer carries what it answers, and leaving it
-out made the strip under an answer a different strip.
-
-The whole row is left undrawn when there is nothing to say and nobody to say
-it: an empty strip under every answer is more furniture than thread.
-{% endcomment %}
+{% comment %}Takes `reply` (with `strip_replies`'s tally), `here`, `reply_to` (set only for a preview under a card).
+Same four controls as under a post: with `reply_to` answering leads to the thread's page, without it a box unfolds here.{% endcomment %}
 {% if reply.reactions.can_act or reply.reactions.likes or reply.reactions.shares or reply.permalink %}
 <div class="activity-reply-acts">
     {% if reply.reactions.can_act %}
@@ -28,10 +9,7 @@ it: an empty strip under every answer is more furniture than thread.
             {% csrf_token %}
             <input type="hidden" name="note_id" value="{{ reply.ap_id }}">
             <input type="hidden" name="next" value="{{ here }}">
-            {% comment %}Sent back with the like so that the strip HTMX draws in
-            place of this one is the strip that was there: which of the two
-            shapes an answer wears is a fact about the page, and the page is
-            gone by the time the answer comes back.{% endcomment %}
+            {% comment %}Sent back with the like so the strip HTMX redraws has the same shape: the page is gone when the answer returns.{% endcomment %}
             <input type="hidden" name="reply_to" value="{{ reply_to }}">
             {% if reply.reactions.liked %}{% translate "Undo like" as like_label %}{% else %}{% translate "Like" as like_label %}{% endif %}
             <button type="submit" class="activity-action activity-action-sm activity-like{% if reply.reactions.liked %} is-on{% endif %}"
@@ -51,9 +29,7 @@ it: an empty strip under every answer is more furniture than thread.
 
     {% translate "Reply" as reply_label %}
     {% if reply_to %}
-        {% comment %}An answer to an answer belongs in the thread, and under a
-        card the thread is two lines out of forty — a box unfolding there would
-        take an answer without showing what it joined.{% endcomment %}
+        {% comment %}Under a card the thread is two lines of forty: a box unfolding there would not show what it joined.{% endcomment %}
         <a class="activity-action activity-action-sm" href="{{ reply.permalink }}" title="{{ reply_label }}">
             <i class="bi bi-chat" aria-hidden="true"></i>
             <span class="visually-hidden">{{ reply_label }}</span>
@@ -89,9 +65,7 @@ it: an empty strip under every answer is more furniture than thread.
         </span>
     {% endif %}
 
-    {% comment %}Taking one's own words back lives in the menu, where taking a
-    post back lives. It was a bin in the strip, which put the one thing here
-    that cannot be undone next to the two that can.{% endcomment %}
+    {% comment %}Taking words back lives in the menu: the one thing that cannot be undone stays out of the strip.{% endcomment %}
     {% if reply.mine %}{% url 'delete_reply' as reply_delete_url %}{% endif %}
     {% translate "Delete this reply for everyone?" as confirm_reply %}
     {% include 'moviebuff/partials/activity_menu.html' with menu=reply is_permalink=reply_to|yesno:",1" delete_url=reply_delete_url delete_field="reply" delete_value=reply.id confirm=confirm_reply small=True report_post=reply.ap_id %}

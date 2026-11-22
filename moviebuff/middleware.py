@@ -47,8 +47,7 @@ def content_security_policy(nonce: str) -> str:
         "default-src": "'self'",
         "script-src": nonced,
         "style-src": nonced,
-        # Posters and avatars come from TMDB and from any peer, and Bootstrap
-        # draws its form controls with data: images.
+        # Posters and avatars come from TMDB and peers; Bootstrap draws controls with data: images.
         "img-src": "'self' https: data:",
         "font-src": "'self'",
         "connect-src": "'self'",
@@ -63,12 +62,9 @@ def content_security_policy(nonce: str) -> str:
 
 
 class ContentSecurityPolicyMiddleware:
-    """Send every page a Content-Security-Policy keyed to a nonce of its own.
+    """Send every page a Content-Security-Policy keyed to its own nonce; JSON answers go without.
 
-    Only what the server wrote into the page carries the nonce, so a script or a
-    handler that reached the markup any other way — a peer's post, a member's
-    profile — does not run. JSON and ActivityPub answers are not documents a
-    browser runs anything in, and go without.
+    Only server-written markup carries the nonce, so injected markup from a peer does not run.
     """
 
     def __init__(self, get_response):
@@ -92,6 +88,5 @@ def _is_page(response) -> bool:
 
 
 def _is_debug_page(response) -> bool:
-    # Django's own error pages under DEBUG carry inline script and style with no
-    # nonce, and are useless unstyled.
+    # Django's error pages under DEBUG carry inline script and style without a nonce.
     return settings.DEBUG and response.status_code >= 400

@@ -1,25 +1,6 @@
-"""File what Wikidata knows about the titles this server holds, a batch at a time.
+"""Store the identifiers Wikidata holds for the titles this server has, a batch at a time.
 
-A title is looked up by the TMDB number it already carries, and the item that
-carries the same number gives every other identifier it holds: the QID itself,
-the catalogues this server can write an address for, and every other one under
-the number of the property stating it. Kept, all of them, so that any one names
-the title here whatever becomes of the service that issued it.
-
-Wikidata is open to anybody's edits, so an item is read only once it has stood
-unedited for a day: a vandal's edit is usually reverted well within that, and an
-item touched more recently is asked about again the moment it has stood that
-long. Its word ranks below TMDB's and the correspondence tables'
-(:data:`moviebuff.catalogues.SOURCE_ORDER`): it fills what they leave empty and
-overturns neither.
-
-Nothing ambiguous is guessed at. A TMDB number two items carry names neither of
-them, nor does an item carrying the numbers of two titles; a property holding
-two values is one this server cannot choose between, so a catalogue it would
-publish an address for takes none of them.
-
-All of it runs out of band, on the worker or from the command line — never while
-a page is being drawn.
+An item is read once unedited for a day (vandalism); ambiguity is never guessed.
 """
 
 from __future__ import annotations
@@ -58,19 +39,16 @@ from tv.services.external_ids import remember_external_id as remember_tv_id
 
 logger = logging.getLogger(__name__)
 
-# How long an item has to have stood unedited before what it says is kept.
+# How long an item must stand unedited before it is believed.
 SETTLED_AFTER = timedelta(hours=24)
-# How long before a title is asked about again once it has been answered for.
+# How long before an answered title is asked about again.
 RECHECK_AFTER = timedelta(days=30)
-# A busy query service is waited out this many times in a row before a run
-# that waits gives up; a run that does not wait stops at the first.
+# Busy-service waits before a waiting run gives up; a run that does not wait stops at the first.
 MAX_WAITS = 5
-# A batch the service fails on is asked about again a day later rather than at
-# the head of every run, where it would stand in front of all the others; and a
-# run that fails this many batches in a row is facing an outage, and stops.
+# A failed batch is put off a day so it does not block every run; several in a row is an outage and
+# stops it.
 FAILED_BACKOFF = timedelta(days=1)
 MAX_FAILURES = 3
-# The longest value the identifier tables hold.
 MAX_VALUE = 255
 
 MODELS = {MOVIE: Movie, TV: TvShow}
@@ -78,8 +56,6 @@ MODELS = {MOVIE: Movie, TV: TvShow}
 
 @dataclass
 class Report:
-    """What a run did, in the terms somebody deciding whether to rerun it needs."""
-
     titles: int = 0
     ids: int = 0
     missing: int = 0
@@ -98,17 +74,12 @@ class Report:
 
 
 def user_agent() -> str:
-    """Name this server the way Wikimedia asks every client to be named.
-
-    Software and version, then how to reach whoever runs it — the operator's own
-    contact if they gave one, the server's address otherwise — then the library.
-    """
+    """Name this server the way Wikimedia asks every client to be named."""
     contact = settings.WIKIDATA_CONTACT or settings.ACTIVITYPUB_DOMAIN
     return f"MovieBuff/{running_version()} ({contact}) python-requests/{requests.__version__}"
 
 
 def due(model, now=None):
-    """The titles of ``model`` that are to be asked about, oldest row first."""
     now = now or timezone.now()
     return model.objects.filter(tmdb_id__isnull=False).filter(
         Q(wikidata_due_at__isnull=True) | Q(wikidata_due_at__lte=now)
@@ -116,7 +87,6 @@ def due(model, now=None):
 
 
 def is_due(row, now=None) -> bool:
-    """Whether ``row`` is to be asked about, read off the row in hand."""
     return row.tmdb_id is not None and (
         row.wikidata_due_at is None or row.wikidata_due_at <= (now or timezone.now())
     )
@@ -125,11 +95,7 @@ def is_due(row, now=None) -> bool:
 def sweep(*, limit=None, dry_run=False, connector=None, wait=None) -> Report:
     """Ask about up to ``limit`` due titles of each kind, a batch to a query.
 
-    ``wait`` is called with the seconds a busy query service asked for, and the
-    same batch is asked again; without it the run stops there, keeping what it
-    had filed, and whatever was left is still due for the next one. A batch the
-    service fails on otherwise is put off for a day and the run goes on, until
-    several fail in a row. Nothing is marked as answered that was not.
+    Without ``wait`` a busy service stops the run, keeping what was filed.
     """
     connector = connector or WikidataConnector(user_agent())
     report = Report()
@@ -155,7 +121,6 @@ _ASKED, _FAILED, _STOP = object(), object(), object()
 
 
 def _ask(kind, rows, connector, dry_run, report, wait):
-    """Look one batch up, waiting out a busy service if allowed. Says how it went."""
     waits = 0
     while True:
         try:
@@ -221,11 +186,7 @@ def look_up(kind, rows, *, connector, dry_run=False, report=None) -> Report:
 def identifiers(kind, item) -> list[tuple[str, str]]:
     """The identifiers an item gives a title, as provider and value.
 
-    A catalogue this server has a name for is taken only on a single value, and
-    only one that its own address reads back unchanged, which is what keeps a
-    slug for a season or a malformed number off the wire. Every other property
-    is kept under its own number, each value of it, since none of them is ever
-    published and any of them names the title here.
+    A named catalogue is taken only on a single value its address reads back unchanged.
     """
     ids = [(PROVIDER_WIKIDATA, item.qid)]
     named = PROVIDERS[kind]
@@ -246,9 +207,7 @@ def identifiers(kind, item) -> list[tuple[str, str]]:
 def _held_elsewhere(kind, row, qid) -> bool:
     """Whether this server already pairs the item with another title, on its own word.
 
-    One item carrying the TMDB numbers of two titles held here, asked about in
-    different batches. Whichever came first would keep the item, and the other
-    would be given its identifiers on top of it — so neither is believed.
+    An item carrying the TMDB numbers of two held titles is believed for neither.
     """
     model = MovieExternalId if kind == MOVIE else TvExternalId
     subject = {"movie": row} if kind == MOVIE else {"show": row}
@@ -270,9 +229,7 @@ def _file(kind, row, ids):
 def _withdraw(row, ids):
     """Drop what Wikidata said about this title last time and says no more.
 
-    A vandal's value that stood its day, a slug since corrected, an item merged
-    away: Wikidata's word is only ever its latest one. What another source said
-    is left alone, as is the IMDb number filled on a film's own row.
+    What another source said, and the IMDb number on a film's own row, is left alone.
     """
     said = set(ids)
     stale = [
@@ -286,18 +243,12 @@ def _withdraw(row, ids):
 
 
 def _fill_imdb(movie, value):
-    """Give a film the IMDb number it lacks, never one in place of TMDB's.
-
-    IMDb is an anchor on the film's own row, which has no word on who set it:
-    so Wikidata only fills it while it is empty, and not with a number another
-    film already holds.
-    """
+    """Give a film the IMDb number it lacks, never one another film holds."""
     if movie.imdb_id or Movie.objects.filter(imdb_id=value).exclude(pk=movie.pk).exists():
         return
     Movie.objects.filter(Q(imdb_id="") | Q(imdb_id__isnull=True), pk=movie.pk).update(imdb_id=value)
 
 
 def _schedule(kind, row, due_at):
-    # ``update`` rather than ``save``: the row is not otherwise touched, and a save
-    # would restamp what other columns say about when it was last read.
+    # ``update``, not ``save``: a save would restamp when other columns were last read.
     MODELS[kind].objects.filter(pk=row.pk).update(wikidata_due_at=due_at)

@@ -1,13 +1,10 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static trail %}
-{% comment %}One service's page: linking it, when it can be linked, and bringing
-across what was watched before. Drawn from `moviebuff.bring_from.page`.{% endcomment %}
+{% comment %}Drawn from `moviebuff.bring_from.page`.{% endcomment %}
 
 {% block page_title %}{{ name }}{% endblock %}
 {% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet">
-{% comment %}While a code waits to be typed into the member's server, the page looks
-again by itself, so that the moment it is linked is seen without pressing
-anything — and without script.{% endcomment %}
+{% comment %}While a code waits to be typed into the member's server, the page reloads itself, without script.{% endcomment %}
 {% if live.connection.is_binding and not live.linked %}<meta http-equiv="refresh" content="5">{% endif %}
 {% endblock %}
 
@@ -49,8 +46,6 @@ anything — and without script.{% endcomment %}
   {% endif %}
 
   {% if roads %}
-  {% comment %}Once a history has been brought across, the way in is folded behind
-  one line saying when: a member coming back reads where they stand, not a form.{% endcomment %}
   {% if import_job %}
   {% include 'imports/components/waiting.html' %}
   {% elif last_import.state == 'done' %}
@@ -70,9 +65,7 @@ anything — and without script.{% endcomment %}
   {% endif %}
   {% endif %}
 
-  {% comment %}Only once the server has spoken: a connection that only holds a code
-  is nothing to set or to leave, and "Forget this code" is its way out. A kind
-  this server no longer knows how to link keeps them, as its only way out.{% endcomment %}
+  {% comment %}Only once the server has spoken. A kind this server cannot link keeps them as its only way out.{% endcomment %}
   {% if live.connection and live.linked or live.connection and not live.service.card_template %}
   {% include 'connections/components/advanced.html' with row=live %}
   {% blocktranslate with name=name asvar confirm_delete %}Disconnect {{ name }}? What it already wrote here stays.{% endblocktranslate %}

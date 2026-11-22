@@ -1,9 +1,4 @@
-"""What a series entry's note says: its verb, its episodes, where the series stands.
-
-Read off the member's entries as they are once a write is done, by the publisher
-(:mod:`tv.services.publishing`) and nowhere else. The note it is said in is built
-in :mod:`fedi`.
-"""
+"""What a series entry's note says: its verb, episodes and standing, read by the publisher only."""
 
 from __future__ import annotations
 
@@ -32,12 +27,7 @@ from .sweeps import episodes_covered
 def watch_wire_state(watch):
     """What a viewing says on the wire: finished, or as far as they have got.
 
-    An episode is atomic — seen or not — so it always travels as finished. A
-    season or a series travels as whatever the count underneath it says, so that
-    marking a run still coming out reads to a peer the way it reads here: up to
-    date, not over. The standing is written before the viewing for this reason,
-    and read whoever it is for: a season marked watched is the member saying so
-    themselves, to whoever they chose.
+    An episode always travels as finished; a season or series as its count says, whoever it is for.
     """
     subject = watch.subject
     if subject is None or isinstance(subject, TvEpisode):
@@ -48,9 +38,7 @@ def watch_wire_state(watch):
 def is_watched(user, container, visibility=None) -> bool:
     """Whether the member's standing on this container says they have finished it.
 
-    Asked for a note addressed ``visibility``, only a standing everyone it
-    reaches may read counts: an evening in public must not tell that a season
-    was finished when one of its episodes was kept to its author.
+    For a note addressed ``visibility``, only a standing everyone it reaches may read counts.
     """
     field = "season" if isinstance(container, TvSeason) else "show"
     standings = TvProgress.objects.live().filter(
@@ -64,22 +52,14 @@ def is_watched(user, container, visibility=None) -> bool:
 def said_afterwards(viewing, *, moved=False, finished_before=None) -> bool:
     """Whether a viewing of a season or a series grades or reviews it after the fact.
 
-    A season finished one episode at a time already said "Finished" in the
-    evening that ended it; a grade or words given to it afterwards are a rating
-    or a review of it, and saying "finished" again posted the same season twice.
-    Decided once, when its note is first written — by whether the standing was
-    already "watched" before this viewing (``finished_before``) — and
-    read back off that note at every later rewrite, so that correcting a date
-    does not turn a review into a second finish, or a finish into a review.
-    Nothing graded and nothing written is no rating and no review, and a season
-    no longer seen whole is not finished: either way the viewing speaks as one.
+    Decided once at the first write (``finished_before``) and read back off the note after.
     """
     if viewing.episode_id or (viewing.rating is None and not viewing.review):
         return False
     if watch_wire_state(viewing) != WIRE_COMPLETE:
         return False
-    # A note moving to another audience is written anew for it, and what was told
-    # to the old one is not what the new one has read.
+    # A note moving to another audience is written anew: the old audience's reading does not carry
+    # over.
     said = viewing.activity.payload.get("object") if viewing.activity else None
     if isinstance(said, dict) and not moved:
         return bool(published_as(viewing))
@@ -89,25 +69,18 @@ def said_afterwards(viewing, *, moved=False, finished_before=None) -> bool:
 def finish_told_before(viewing, finished_before=None) -> bool:
     """Whether the finish of a viewing's subject had been told before this viewing was written.
 
-    ``finished_before`` is the answer the gesture that wrote the viewing took before
-    ticking anything, when it ticked something.
+    ``finished_before`` is what the gesture took before ticking anything, when it ticked something.
     """
     if finished_before is not None:
         return finished_before
-    # Logged with no picker: nothing was ticked, so now is as it was before.
+    # Logged with no picker: nothing was ticked, so the standing is as before.
     return finish_already_said(viewing.user, viewing.subject, viewing.visibility)
 
 
 def episodes_named(viewing, picked=None) -> list[dict]:
     """The stretches a viewing of a season or a series names, when it covered only part.
 
-    "Watched Season 3" over two of its twelve episodes would claim it finished,
-    so a viewing that leaves the subject under way says which episodes it was, as
-    an evening of them does. One that covered every episode out says the subject:
-    a rewatch under way is not two episodes of it. A viewing saved again with no
-    picker behind it, an edit of its grade or its date, keeps the episodes its
-    note already named. ``picked`` are the episodes ticked in the picker it was
-    saved from, ``None`` when there was none.
+    ``picked`` is the picker's ticks, ``None`` when none; a re-save keeps the note's episodes.
     """
     if viewing.episode_id or watch_wire_state(viewing) != WIRE_PROGRESS:
         return []
@@ -130,12 +103,7 @@ def spans_said(row) -> list:
 def session_verb(level, spans, ticks, complete) -> str:
     """How a run opens its sentence: what it did, and to which episodes.
 
-    An episode is atomic and simply watched. A season or a series is either
-    finished or as far in as the evening got — which used to be a bare count, so
-    three evenings on one season published three sentences a reader could not
-    tell apart. The stretches are what tell them apart, and they are said here in
-    the same shape a card says them in: see
-    :func:`~fedi.services.tv.episode_labels`.
+    Stretches tell evenings on one season apart; same shape as a card's.
     """
 
     if level == "episode":
@@ -144,8 +112,7 @@ def session_verb(level, spans, ticks, complete) -> str:
         return "Finished"
     said = _episodes_said(spans)
     if said:
-        # No "episodes" before it: the notation says so, and the link that
-        # follows names the season it belongs to.
+        # No "episodes" before it: the notation says so, and the link names the season.
         return f"Watched {said} of"
     return f"Watched {ticks} episode{'s' if ticks != 1 else ''} of"
 
@@ -153,9 +120,7 @@ def session_verb(level, spans, ticks, complete) -> str:
 def _episodes_said(spans) -> str:
     """The stretches a run covered, in the notation every surface writes them in.
 
-    Not translated and not spelled out: "S03E06–E07" is the same in every
-    language the site speaks, and it is what a card says a line above the same
-    numbers. See :func:`~fedi.services.tv.episode_labels`.
+    "S03E06–E07" is untranslated, the same in every language.
     """
     if not spans or len(spans) > SPELLED_OUT_SPANS:
         return ""
@@ -166,13 +131,9 @@ def _episodes_said(spans) -> str:
 
 
 def watching_said_before(note, user, container, level):
-    """The "Watching" ``user`` published about ``container`` inside the correction window,
-    before ``note``.
+    """The "Watching" ``user`` published about ``container`` in the correction window.
 
-    Read off the notes themselves rather than off the standing: a viewing that
-    finishes the season has moved the standing on, and let go of its note, by the
-    time its own note is written. A standing's note is the one no viewing and no
-    evening carries.
+    Read off the notes, not the standing: a finishing viewing has moved the standing on by then.
     """
     carried = [
         *TvWatch.all_viewings.filter(user=user, activity__isnull=False).values_list(

@@ -1,4 +1,4 @@
-"""Writing the moderation log, and letting go of what it no longer needs to keep."""
+"""Write the moderation log, and drop what it need not keep."""
 
 from datetime import timedelta
 
@@ -9,19 +9,17 @@ from moviebuff.logs import log_evt
 
 from ..models import AccountDecision, Appeal, ModerationAction
 
-# Long enough to answer for a decision that is contested, and no longer: past it
-# an entry keeps what was done and when, and forgets by whom and to whom.
+# Long enough to answer a contested decision; past it an entry keeps what and when, not by whom or
+# to whom.
 DEFAULT_RETENTION_DAYS = 3 * 365
 
 
 def record(
     *, by, kind: str, target_label: str, target_ref: str = "", data: dict | None = None
 ) -> ModerationAction:
-    """Add one line to the log, inside the transaction of the change it records.
+    """Add one line to the log inside the transaction of the change it records.
 
-    Called by the services that make the change and by nothing else, so a line
-    exists exactly when the change does: a change that fails rolls its line
-    back with it.
+    Only the services that make the change call it, so a failed change rolls its line back.
     """
     return ModerationAction.objects.create(
         by=by,
@@ -34,11 +32,9 @@ def record(
 
 
 def anonymise_old_actions(*, now=None) -> int:
-    """Strip who and to whom from the lines, and from the decisions about members, past retention.
+    """Strip who and to whom from the lines and member decisions past retention.
 
-    A decision keeps what it was, when, and the report it came from; the member,
-    the moderator, the reason, the rules cited and the entry taken down go, and
-    with them what its appeal said and what the moderators answered.
+    A decision keeps what, when and its report; everything naming or quoting someone goes.
     """
     days = getattr(settings, "MODERATION_LOG_RETENTION_DAYS", DEFAULT_RETENTION_DAYS)
     cutoff = (now or timezone.now()) - timedelta(days=days)

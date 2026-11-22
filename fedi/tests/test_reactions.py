@@ -63,7 +63,6 @@ class ReactionTests(TestCase):
         self.assertEqual(target, REMOTE_ACTOR_ID)
         self.assertEqual(payload["type"], "Like")
         self.assertEqual(payload["object"], self.note_id)
-        # Addressed to the one account it concerns, and to nobody else.
         self.assertEqual(payload["to"], [REMOTE_ACTOR_ID])
 
     def test_liking_twice_is_liking_once(self):
@@ -153,16 +152,13 @@ class ReactionCountTests(TestCase):
         tally = reactions_for([self.note_id], None)[self.note_id]
         self.assertEqual(tally["likes"], 1)
         self.assertFalse(tally["liked"])
-        # Signed out, the numbers are shown and the controls are not.
         self.assertFalse(tally["can_act"])
 
     def test_a_page_of_posts_is_counted_in_a_fixed_number_of_queries(self):
         ids = [f"https://example.com/notes/{n}" for n in range(20)]
-        # The accounts the moderators keep away are read from the cache, which a
-        # server serving pages has warm.
+        # The accounts the moderators keep away are read from the cache, which a serving process
+        # has warm.
         account_blocks()
-        # Three of the seven say who each post was written for: ours, a peer's,
-        # an answer.
         with self.assertNumQueries(7):
             reactions_for(ids, self.actor)
 

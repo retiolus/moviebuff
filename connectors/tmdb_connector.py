@@ -3,17 +3,15 @@ import functools
 import requests
 import tmdbsimple as tmdb
 
-# TMDB is a third party on the far side of the internet, and a request that never
-# comes back would hold a worker for as long as it feels like it.
+# A request that never comes back would hold a worker: always pass a timeout.
 CONNECT_TIMEOUT = 3.05
 READ_TIMEOUT = 10
 
 
 class TmdbUnavailable(Exception):
-    """TMDB could not say whether it knows a title: unreachable, failing, or refusing us.
+    """TMDB could not say whether it knows a title: unreachable, failing or refusing us.
 
-    Not an answer about the title, so whoever asked keeps the question open
-    rather than recording that the title is unknown.
+    Not an answer about the title: the caller keeps the question open.
     """
 
 
@@ -30,13 +28,9 @@ def why_tmdb_failed(error: Exception) -> str:
 
 
 def _forget_the_key(error: requests.RequestException) -> None:
-    """Leave nothing of a TMDB request's address on the error it raised.
+    """Strip a TMDB request's address from the error it raised.
 
-    tmdbsimple sends the key in the query string. ``requests`` quotes the address
-    in its text, keeps it on the request and the response, and chains what urllib3
-    said about it; past here, an error is logged, retried by Celery, stored on an
-    import job and shown to a member. The class and the status stay: they are
-    what a caller decides by.
+    tmdbsimple puts the key in the query string, and ``requests`` quotes it everywhere.
     """
     status = error.response.status_code if error.response is not None else None
     error.args = (f"TMDB: {why_tmdb_failed(error)}",)
@@ -49,7 +43,7 @@ def _forget_the_key(error: requests.RequestException) -> None:
 
 
 def _keeps_its_key(cls):
-    """Guard every read of ``cls``, so a read added later cannot be the one that leaks."""
+    """Guard every read of ``cls`` so a read added later cannot leak the key."""
 
     def guarded(read):
         @functools.wraps(read)
@@ -80,9 +74,8 @@ class TMDbConnector:
 
     def search_movie(self, query, year=None):
         search = tmdb.Search()
-        # ``year`` narrows to the films released that year, which is what turns a
-        # title an import knows nothing else about into one candidate instead of
-        # a page of remakes.
+        # ``year`` narrows a title nothing else identifies to one candidate instead of a page of
+        # remakes.
         if year:
             search.movie(query=query, year=year)
         else:
@@ -91,8 +84,7 @@ class TMDbConnector:
 
     def get_movie_details(self, movie_id, append=None):
         movie = tmdb.Movies(movie_id)
-        # `append` names the extra sections TMDB folds into the same response, so
-        # credits or alternative titles cost nothing beyond this one request.
+        # `append` folds extra sections (credits, alternative titles) into the same response.
         if append:
             return movie.info(append_to_response=append)
         return movie.info()
@@ -106,17 +98,15 @@ class TMDbConnector:
     def find_tmdb_id(self, external_id, source, is_movie):
         """Return TMDB's number for what another catalogue numbers ``external_id``, or ``None``.
 
-        ``source`` is how TMDB names that catalogue: ``imdb_id`` or ``tvdb_id``.
+        ``source`` is ``imdb_id`` or ``tvdb_id``.
         """
         found = tmdb.Find(external_id).info(external_source=source)
         results = found.get("movie_results" if is_movie else "tv_results") or []
         return results[0].get("id") if results else None
 
     def find_episode(self, external_id, source):
-        """Return where TMDB files the episode another catalogue numbers ``external_id``.
-
-        As ``(series, season, episode)``, TMDB's series number and the episode's
-        place in it, or ``None`` when TMDB keeps no episode under that number.
+        """Return ``(series, season, episode)`` where TMDB files the episode another catalogue
+        numbers, or ``None``.
         """
         found = tmdb.Find(external_id).info(external_source=source)
         for result in found.get("tv_episode_results") or []:
@@ -140,12 +130,9 @@ class TMDbConnector:
         return search.results
 
     def search_page(self, kind, query, *, page=1, year=None, language=None):
-        """Return one page of a search as TMDB sent it: results, and how many there are.
+        """Return one page of a search as TMDB sent it (callers need ``total_pages``).
 
-        ``kind`` is ``multi``, ``movie`` or ``tv``, the three endpoints a reader's
-        search can reach. The whole response is returned rather than its results
-        alone, because what a caller reading further than the first page needs is
-        ``total_pages`` — how far it may go — and ``total_results``.
+        ``kind`` is ``multi``, ``movie`` or ``tv``.
         """
         params = {"query": query, "page": page}
         if language:
@@ -157,8 +144,7 @@ class TMDbConnector:
         return getattr(tmdb.Search(), kind)(**params)
 
     def get_person(self, person_id, append=None, language=None):
-        # ``language`` names the titles of the person's credits as TMDB translates
-        # them, and their biography when it has one in that language.
+        # ``language`` translates the credits' titles and the biography.
         params = {}
         if append:
             params["append_to_response"] = append
@@ -173,8 +159,7 @@ class TMDbConnector:
         return show.info()
 
     def get_tv_season_details(self, tv_id, season_number, append=None, language=None):
-        # ``language`` asks for the season as TMDB translates it, episodes and
-        # all: one call per language rather than one per episode.
+        # ``language`` translates the season and its episodes in one call.
         season = tmdb.TV_Seasons(tv_id, season_number)
         params = {}
         if append:

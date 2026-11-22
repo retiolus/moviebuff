@@ -1,11 +1,5 @@
 {% load i18n lists_tags %}
-{% comment %}
-One list as a row: what it is called, who reads it, what its maker said it was
-for, and the first few works on it — enough to tell two lists apart without
-opening either. Takes `lst`, annotated by the lists selectors with
-`entry_count` and `preview_entries`, and `show_owner` when it is not the
-profile's own.
-{% endcomment %}
+{% comment %}Takes `lst` (with `entry_count`, `preview_entries`) and `show_owner` when it is not the profile's own.{% endcomment %}
 <section class="border rounded p-3 mb-3" data-item-key="list-{{ lst.pk }}">
   <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
     <div class="me-auto min-w-0">

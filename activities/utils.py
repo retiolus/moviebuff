@@ -20,11 +20,9 @@ _cleaner = bleach.Cleaner(tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=Tru
 
 
 def hashtags_for(kind: str, *, watched=False, rating=None) -> list[str]:
-    """Return the words an entry is filed under, in one place for both domains.
+    """Return the words an entry is filed under, shared by both domains.
 
-    The sentence links them and the note declares them, and the two have to be
-    the same words — a post filed under something it never said, or saying
-    something it is not filed under, is worse than one with no hashtags at all.
+    Sentence and note must declare the same hashtags: a mismatch is worse than none.
     """
     names = [kind]
     if watched:
@@ -35,7 +33,7 @@ def hashtags_for(kind: str, *, watched=False, rating=None) -> list[str]:
 
 
 def hashtag_html(names) -> str:
-    """Return those words as the links a hashtag has to be to read as one."""
+    """Return those words as hashtag links."""
     return " ".join(
         f'<a href="{hashtag_href(name)}" class="mention hashtag" rel="tag">#{name}</a>'
         for name in names
@@ -43,10 +41,8 @@ def hashtag_html(names) -> str:
 
 
 def build_activity_content(watched, *, verb: str = "Watched") -> str:
-    """Return sanitized HTML content for a Watched activity.
-
-    ``watched`` is expected to be an instance of ``movies.models.Watched``; ``verb``
-    opens the sentence, "Rewatched" for a viewing that is not the member's first.
+    """Return sanitized HTML content for a Watched activity; ``verb`` is "Rewatched" after a first
+    viewing.
     """
     movie = watched.movie
     title = escape(movie.title)
@@ -57,9 +53,8 @@ def build_activity_content(watched, *, verb: str = "Watched") -> str:
 
     parts: list[str] = []
 
-    # The sentence a Mastodon reader actually sees, so it says the member's day
-    # rather than the one UTC was on when the row was read back, and no more
-    # precisely than the member gave it.
+    # The sentence says the member's day, not the UTC one, and no more precisely than they gave
+    # it.
     when = on_the_wire(watched.watched_date, watched.watched_precision)
     parts.append(f'{verb} <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
 
@@ -91,17 +86,9 @@ def build_tv_activity_content(
     watched=False,
     graded_in_sentence=False,
 ) -> str:
-    """Return sanitized HTML content for a TV entry — a shelf change or a viewing.
+    """Return sanitized HTML content for a TV entry: a shelf change or a viewing.
 
-    The sentence is written for a reader on a server that knows nothing of shows:
-    it names the subject, spells the grade in stars and ends on hashtags, because
-    ``content`` is all such a server renders. A MovieBuff peer reads the note's
-    fields instead. ``verb`` is the standing the entry records (``Watched``,
-    ``Want to watch``…); ``url`` is the absolute address of the subject's page;
-    ``when`` is the date as :func:`~moviebuff.viewing_dates.on_the_wire` spells it,
-    and ``watched`` says the entry is a viewing rather than a standing.
-    ``graded_in_sentence`` puts the grade in the opening sentence, for a note
-    whose verb is the grading itself: "Rated … 3.5/5" said once, not twice.
+    A non-MovieBuff server renders only this sentence: subject, grade in stars, hashtags.
     """
     label_html = escape(label)
     graded = ""

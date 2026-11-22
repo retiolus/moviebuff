@@ -1,10 +1,4 @@
-"""Why a member's server could not be used: one reason per remedy, said in their language.
-
-The connectors raise a reason and never a sentence, so what is pinned here is
-both halves: that each way a server fails comes out as its own reason, and that
-every reason reaches the member — on the address field, after a press, and on the
-panel a worker leaves behind — in the language they read MovieBuff in.
-"""
+"""Why a member's server could not be used: one reason per remedy, said in their language."""
 
 from unittest.mock import Mock, patch
 
@@ -65,8 +59,6 @@ class WordingTests(SimpleTestCase):
 
 
 class ConnectorReasonTests(SimpleTestCase):
-    """Each way the far side fails, told apart by the connector itself."""
-
     def test_each_refusing_status_is_the_reason_it_calls_for(self):
         for status, reason in (
             (401, Refusal.KEY_REFUSED),
@@ -114,8 +106,6 @@ class ConnectorReasonTests(SimpleTestCase):
 
 
 class PanelReasonTests(TestCase):
-    """The reason a worker leaves on the panel, written in the member's language."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")
@@ -154,8 +144,6 @@ class PanelReasonTests(TestCase):
 
 
 class PageReasonTests(TestCase):
-    """The reason told while the member is still on the page, in their language."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")

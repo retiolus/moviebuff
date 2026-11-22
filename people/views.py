@@ -35,10 +35,8 @@ def person(request, person_id):
     language = _language()
     page = cached_page(person, language)
     reaches_out = may_reach_out(request)
-    # Reading a person costs a call to TMDB on the key the search spends, and a
-    # page nobody here has opened yet is one a client can ask for by counting:
-    # a visitor is shown the titles held here, and a member past the budget the
-    # person without their filmography.
+    # A TMDB read costs the search's key and unopened pages can be counted: visitors see held
+    # titles, members over budget no filmography.
     held_only = page is None and not reaches_out
     if held_only:
         page = held_page(person)
@@ -103,10 +101,7 @@ def _date(page, key):
 def person_tmdb_redirect(request, tmdb_id):
     """Take a TMDB person to their page here, giving them one the first time.
 
-    The id is the client's to choose, so a person nobody here has opened costs a
-    call to TMDB: a visitor is asked to sign in first, and a member spends from
-    the search's budget, as for a film
-    (:func:`movies.views.handle_tmdb_redirect`); one already here costs nothing.
+    A new person costs a TMDB call: visitors sign in first, members spend the search's budget.
     """
     person = Person.objects.filter(tmdb_id=tmdb_id).first()
     if person is None:

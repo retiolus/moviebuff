@@ -1,8 +1,4 @@
-"""What a report reads of a stranger's markup is parsed under a waiting page, so only so much is.
-
-The report form strips the content and the warning of each of an account's latest
-posts while the member waits, and a web worker gives up after 30 seconds.
-"""
+"""What a report reads of a stranger's markup is parsed under a waiting page, so only so much is."""
 
 import time
 from unittest.mock import patch
@@ -16,7 +12,6 @@ from fedi.models import FediReport
 from fedi.services.reports import file_report, take_report
 from fedi.tests.test_peer_markup_bound import MAL, MOST_PARSED, MOVIE, stored_by_a_stranger
 
-# One tag of distinct attributes, under what one activity may weigh when fetched.
 ONE_TAG_OF_NOTHING_BUT_ATTRIBUTES = ("<a " + " ".join(f"a{n}=1" for n in range(40_000)))[
     :231_892
 ] + ">"

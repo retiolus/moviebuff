@@ -1,9 +1,4 @@
-"""What a viewing says about episodes nobody ticked off one by one.
-
-A series logged from a list that knew nothing about episodes ticks none of them.
-Reading that as "none seen" put a bare "0 of 4" under a Watched badge and a
-nudge about four episodes that had aired long before the viewing.
-"""
+"""What a viewing says about episodes nobody ticked off one by one."""
 
 import datetime
 
@@ -120,9 +115,6 @@ class ProgressAfterAViewingTests(TestCase):
         self.assertEqual(show_progress(AnonymousUser(), self.show), (0, 4))
 
     def test_the_history_lists_the_viewing_and_offers_the_standing_back(self):
-        # Marking it watched files a viewing and, with it, a progress standing. The
-        # history offers each back on its own: the viewing through its own delete,
-        # the standing through the progress route the shelf column was split into.
         self.mark()
 
         response = self.client.get(self.show.get_absolute_url())
@@ -133,14 +125,7 @@ class ProgressAfterAViewingTests(TestCase):
 
 
 class AViewingThatCameWithAPickerTests(TestCase):
-    """What a viewing says when the same save named the episodes it stands for.
-
-    The bar on a long-running series read four hundred of four hundred the moment
-    a member saved the picker with its first thirteen seasons ticked: the viewing
-    that goes out to the peers was being read as a claim on everything that had
-    aired, over a card that still said "under way" and a season list showing nine
-    seasons with nothing seen in them.
-    """
+    """What a viewing says when the same save named the episodes it stands for."""
 
     @classmethod
     def setUpTestData(cls):
@@ -181,9 +166,6 @@ class AViewingThatCameWithAPickerTests(TestCase):
         self.assertEqual(progress_state(self.user, self.show), TvProgress.WATCHING)
 
     def test_nobody_is_behind_on_a_series_they_have_not_finished(self):
-        # The nudge counts what aired since a member said they were done. Somebody
-        # halfway through is not late for the other half; the bar says where they
-        # are, and saying it twice over would only contradict itself.
         self.mark_the_boxes_ticked(self.seen.episodes.all())
 
         self.assertEqual(new_episodes_for(self.user, self.show), 0)

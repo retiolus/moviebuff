@@ -1,4 +1,4 @@
-"""What a review says about itself, for a film and a series alike."""
+"""Review row and log forms shared by films and series: spoiler flag, star scale, viewing form."""
 
 from django import forms
 from django.utils.translation import gettext
@@ -10,13 +10,11 @@ from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import ViewingDateForm
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 
-# Half a star at a time, lowest first, so that the star widget reads left to
-# right and the arrow keys move through it the way it looks.
+# Half a star at a time, lowest first, so the arrow keys move through the star widget as it looks.
 RATING_CHOICES = [(f"{half / 2:.1f}", f"{half / 2:.1f}") for half in range(1, 11)]
 
 
 def spoiler_form_field() -> forms.BooleanField:
-    """The box an author ticks to say their review gives the title away."""
     return forms.BooleanField(
         label=_("This review contains spoilers"),
         required=False,
@@ -28,16 +26,11 @@ def spoiler_form_field() -> forms.BooleanField:
 
 
 def spoils(cleaned: dict) -> bool:
-    """Whether a log form's cleaned data marks its review as a spoiler.
-
-    A warning over no words would fold nothing, and say so to every server.
-    """
+    """Whether a log form's cleaned data marks its review as a spoiler (no words, no fold)."""
     return bool(cleaned.get("spoiler") and cleaned.get("review"))
 
 
 class GradeForm(ViewingDateForm):
-    """The day, grade, review and audience a member gives a viewing of a film or a series."""
-
     rating = forms.TypedChoiceField(
         label=_("Rating"),
         choices=RATING_CHOICES,
@@ -57,10 +50,7 @@ class GradeForm(ViewingDateForm):
 
 
 class LogForm(GradeForm, forms.ModelForm):
-    """The log of one viewing, edited in place; each side names its model in ``Meta``."""
-
     def __init__(self, *args, graded=None, **kwargs):
-        """``graded`` is the viewing holding the title's grade, when it is not this one."""
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
@@ -68,8 +58,8 @@ class LogForm(GradeForm, forms.ModelForm):
             self.initial.update(review=graded.review, spoiler=graded.spoiler)
         rating = (graded or self.instance).rating
         if rating is not None:
-            # A rating stored off the half-star scale would check no radio at
-            # all, and the next save would silently clear it.
+            # A rating off the half-star scale would check no radio, and the next save would clear
+            # it.
             half_star = min(max(round(rating * 2) / 2, 0.5), 5.0)
             self.initial["rating"] = f"{half_star:.1f}"
 
@@ -85,8 +75,7 @@ class LogForm(GradeForm, forms.ModelForm):
 def review_row(entry, strips, own=False) -> dict:
     """Shape a member's viewing of a film or a series as one row of its title's reviews.
 
-    Every row is a post, with the strip and menu a post carries; the reader's own
-    adds what only they may do with it, which is correcting it and taking it back.
+    The reader's own row adds correcting and taking back.
     """
     profile = getattr(entry.user, "userprofile", None)
     row = {
@@ -97,8 +86,7 @@ def review_row(entry, strips, own=False) -> dict:
         "watched_precision": entry.watched_precision,
         "rating": entry.rating,
         "review": entry.review,
-        # The author's own word that it gives the title away, which folds it for
-        # everybody else.
+        # The author's own word that it gives the title away, folding it for everybody else.
         "warning": gettext("Marked as a spoiler by its author")
         if entry.spoiler and not own
         else "",
@@ -108,8 +96,8 @@ def review_row(entry, strips, own=False) -> dict:
     }
     if own:
         row["asks"] = asks_before_retracting(entry)
-        # Who may read it, which is a fact about the post and not about the
-        # viewing: only the reader's own row says it.
+        # Who may read it is a fact about the post, not the viewing: only the reader's own row says
+        # it.
         row["visibility"] = shown_as(
             getattr(entry.activity, "visibility", ""),
             entry.activity.payload.get("object") if entry.activity else None,

@@ -1,18 +1,5 @@
 {% load i18n ratings viewing_dates %}
-{% comment %}One episode on a season page: number, title, and the member's log of
-it or a one-tap way to mark it watched. Editing and logging open the shared
-episode dialog through HTMX rather than a page of their own.
-
-The actions are glyphs, not words: a season is twenty rows deep and "Edit
-Remove" typed out twenty times reads as a wall rather than as a choice. The
-crossed-out eye is the plain undoing of the eye that sits beside the date on the
-same line, and each button names itself in full to a tooltip and a screen
-reader. Takes `episode` (with own_log set) from context.
-
-A tick and its undo stay on the season: with script they redraw the season in
-place, so the next row is one press away and the card beside the list counts
-along; without it they come back here, to the row. Both buttons carry the same
-id so the keyboard stays on the row it was on.{% endcomment %}
+{% comment %}One episode on a season page. Takes `episode` (with own_log set); a tick and its undo redraw the season, and both buttons share an id to keep keyboard focus.{% endcomment %}
 <li id="episode-{{ episode.id }}" class="tv-episode-row d-flex gap-3 py-2 border-bottom align-items-start" data-item-key="episode-{{ episode.id }}">
   <div class="tv-episode-number text-secondary flex-shrink-0">{{ episode.episode_number }}</div>
   <div class="flex-grow-1">
@@ -39,7 +26,6 @@ id so the keyboard stays on the row it was on.{% endcomment %}
           <i class="bi bi-pencil" aria-hidden="true"></i>
         </button>
         {% blocktranslate asvar unwatch_label with number=episode.episode_number %}Remove episode {{ number }} from watched{% endblocktranslate %}
-        {% comment %}The server sends an old post to the page that asks about it.{% endcomment %}
         <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}"
               hx-post="{% url 'tv_unmark_watched' 'episode' episode.id %}"
               hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
@@ -51,9 +37,7 @@ id so the keyboard stays on the row it was on.{% endcomment %}
           </button>
         </form>
       {% elif not episode.aired %}
-        {% comment %}Nothing to offer on an episode that has not been broadcast:
-        no tick, no log. The date already sits beside the title on this line, so
-        the row says why it is quiet without repeating it.{% endcomment %}
+        {% comment %}Nothing to offer on an unaired episode: no tick, no log.{% endcomment %}
         <span class="small text-secondary text-nowrap">{% translate "Not out yet" %}</span>
       {% else %}
         {% blocktranslate asvar watch_label with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}

@@ -1,12 +1,4 @@
-"""What a notification line shows, and where each part of it leads.
-
-A line used to be a sentence and a scrap of grey text: it said that somebody
-liked your post without saying which post, and the only way to a profile was to
-hit a thirty-two pixel disc that for an account with no picture is a grey
-circle. This is what the line says now — the poster and the title of what was
-liked, the words of an answer, names that are links, and the one action worth
-offering from a line about somebody following.
-"""
+"""What a notification line shows, and where each part of it leads."""
 
 from datetime import timedelta
 
@@ -282,7 +274,5 @@ class NotificationLineTests(TestCase):
         return len(caught)
 
     def test_the_cost_does_not_grow_with_the_screenful(self):
-        # Everything is read for the whole page at once — the posts, the movies
-        # under them and the pages they open on — so twelve lines cost what
-        # three do. A query apiece is what this replaced.
+        # Everything is read for the whole page at once: twelve lines cost what three do.
         self.assertEqual(self.cost_of(3), self.cost_of(12))

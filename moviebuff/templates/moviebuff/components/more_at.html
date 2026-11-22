@@ -1,10 +1,5 @@
 {% load i18n %}
-{% comment %}
-The "More at" row: where to open this title on each service that has it. Reads
-`more_at` from context — a list of {source, name, url} built in moviebuff.ratings
-from the ids already on the row, so it needs no fetch and renders at once. Icons
-are shared with the rating strip.
-{% endcomment %}
+{% comment %}The "More at" row. Reads `more_at`, a list of {source, name, url} from moviebuff.ratings.{% endcomment %}
 {% if more_at %}
 <div class="more-at small">
   <span class="more-at-label text-secondary">{% translate "More at" %}</span>

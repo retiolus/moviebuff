@@ -1,13 +1,4 @@
-"""An entry travels broken into pieces, so a catalogue can file what was done.
-
-A note has always named the work in ``tag``; the entry itself travels beside
-it in ``relatedWith``. Without the second, a catalogue reading one of our notes
-records the film and drops everything the member said about it.
-
-The same three statements for a film and for a show, built in one place — the
-two sides drifted apart once by each spelling for itself what they were both
-saying.
-"""
+"""An entry travels broken into pieces, so a catalogue can file what was done."""
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -99,10 +90,8 @@ class MovieEntryPiecesTests(PublishingTestCase):
         self.assertEqual(piece_of(note, STATUS_TYPE)["status"], WIRE_WISHLIST)
 
     def test_a_film_now_stands_where_a_show_would_stand(self):
-        # The whole of F7: one gesture, one word for it. What the film side has
-        # always said in ``movieAction`` stays put, because every MovieBuff peer
-        # already reads it — the shelf word is an addition beside it, not a
-        # replacement for it.
+        # What the film side says in ``movieAction`` stays put: every MovieBuff peer already reads
+        # it.
         logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         note = self.last_note()
 
@@ -115,9 +104,8 @@ class MovieEntryPiecesTests(PublishingTestCase):
         self.assertEqual(self.last_note()[ACTION_FIELD], WATCHLIST)
 
     def test_a_grade_declares_the_scale_it_was_given_on(self):
-        # A reader rescales from the bounds the piece declares and assumes its
-        # own when they are absent, which is how 3.5 out of 5 arrives as
-        # something nobody meant.
+        # A reader rescales from the bounds the piece declares and assumes its own when absent:
+        # 3.5 out of 5 arrives as something nobody meant.
         logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=3.5)
         rating = piece_of(self.last_note(), RATING_TYPE)
 
@@ -201,9 +189,6 @@ class TvEntryPiecesTests(PublishingTestCase):
         self.assertEqual(piece_types(self.last_note()), [STATUS_TYPE, RATING_TYPE, COMMENT_TYPE])
 
     def test_a_show_meant_to_be_watched_makes_one(self):
-        # An intention now has a table of its own, and the wire word did not move
-        # with it: what leaves this server for a show on the list is the same
-        # ``wishlist`` a film's watchlist entry has always sent.
         set_watchlist(self.user, self.show)
         note = self.last_note()
 
@@ -211,8 +196,6 @@ class TvEntryPiecesTests(PublishingTestCase):
         self.assertEqual(piece_of(note, STATUS_TYPE)["status"], WIRE_WISHLIST)
 
     def test_a_show_under_way_says_so(self):
-        # The fact axis, read off the other table; a standing a member sets by
-        # hand still says ``progress`` on the wire.
         set_progress(self.user, self.show, TvProgress.WATCHING)
 
         self.assertEqual(piece_of(self.last_note(), STATUS_TYPE)["status"], "progress")
@@ -238,12 +221,7 @@ class TvEntryPiecesTests(PublishingTestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class OneWorkPerNoteTests(PublishingTestCase):
-    """A note names one catalogue entry, because a second makes it unreadable.
-
-    A reader takes the single work out of ``tag``; finding two it cannot tell
-    which the entry is about, and drops the post whole rather than guess. Every
-    note this server raises is checked here, at all four levels.
-    """
+    """A note names one catalogue entry, because a second makes it unreadable."""
 
     def setUp(self):
         super().setUp()
@@ -298,7 +276,6 @@ class PiecesWithoutAWorkTests(SimpleTestCase):
         return note
 
     def test_a_note_naming_no_work_carries_nothing(self):
-        # A peer drops such a post before it looks for an entry at all.
         self.assertEqual(related_pieces(self.note(tag=[]), WIRE_COMPLETE), [])
 
     def test_a_tag_that_names_no_catalogue_entry_is_not_one(self):

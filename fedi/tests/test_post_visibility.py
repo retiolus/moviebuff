@@ -1,11 +1,4 @@
-"""An entry is read, and sent, only as far as its author chose.
-
-Four degrees, the ones Mastodon writes on the wire: public, unlisted, followers
-and direct — an entry names nobody, so a direct one is its author's alone. The
-note an entry publishes is addressed that way, delivered that way, served that
-way, and every page that shows the entry to somebody else asks it first. An entry
-whose visibility moves has its note withdrawn and published anew.
-"""
+"""An entry is read, and sent, only as far as its author chose."""
 
 from unittest.mock import patch
 
@@ -450,7 +443,6 @@ class AnAnswerReachesNoWiderTests(TestCase):
         reply = post_reply(self.dave.fediactor, self.post.object_id, "Same!")
         self.client.force_login(self.dave)
 
-        # The sweep left to run later, as it does outside tests.
         with patch("fedi.swr._sweep_soon"):
             page = self.client.get(reverse("remote_note", args=[self.post.id]))
 

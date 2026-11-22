@@ -1,8 +1,4 @@
-"""A search answers in the reader's language.
-
-TMDB answers in English unless told otherwise: a French reader looking for
-Amélie was shown "Amélie" and an English summary, not the title they know.
-"""
+"""A search answers in the reader's language: TMDB answers in English unless told otherwise."""
 
 from unittest.mock import patch
 

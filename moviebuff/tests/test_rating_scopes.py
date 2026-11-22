@@ -1,9 +1,6 @@
 """Three readings of one grade: this server, other servers, both at once.
 
-A title used to carry two figures stacked one above the other, and a reader
-could compare neither them nor tell what the title stood at overall. The card
-now says all three on one line, and the third has to be the honest one — every
-grader counted once, wherever they are.
+The third counts every grader once, wherever they are.
 """
 
 import time
@@ -38,8 +35,7 @@ class RatingScopesTests(SimpleTestCase):
         self.assertEqual((elsewhere["average"], elsewhere["graders"]), (5.0, 1))
 
     def test_everywhere_weighs_each_side_by_the_people_behind_it(self):
-        # Not the mean of the two means, which would be 3.0 and would let one
-        # grader on a quiet peer outweigh the forty members who disagree.
+        # Not the mean of the two means: one grader on a quiet peer would outweigh forty members.
         _, _, everywhere = rating_scopes((1.0, 40), (5.0, 1))
 
         self.assertAlmostEqual(everywhere["average"], 1.0975609756)

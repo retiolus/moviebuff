@@ -82,7 +82,6 @@ class ThreadedReplyTests(TestCase):
         self.assertEqual(mine.parent_reply_id, answered.id)
         self.assertEqual(mine.parent_note_id, self.note_id)
         self.assertEqual(mine.depth, 2)
-        # What the wire says it answers is the answer, not the post above it.
         self.assertEqual(mine.in_reply_to, answered.ap_id)
 
     def test_naming_no_answer_still_answers_the_post(self):
@@ -93,8 +92,8 @@ class ThreadedReplyTests(TestCase):
         self.assertEqual(mine.depth, 1)
 
     def test_an_answer_under_another_post_is_refused(self):
-        # The hidden field is the caller's to edit, and without this a thread
-        # anywhere on the server could be named.
+        # The hidden field is the caller's to edit: without this check a thread anywhere on the
+        # server could be named.
         elsewhere = peer_answer("https://example.com/notes/2")
         self.assertEqual(self.answer_the_answer(elsewhere).status_code, 404)
         self.assertFalse(FediReply.objects.filter(author_actor_id=self.actor.actor_id).exists())
@@ -108,8 +107,6 @@ class ThreadedReplyTests(TestCase):
     def test_the_thread_offers_a_box_under_each_answer(self):
         answered = peer_answer(self.note_id)
         response = self.client.get(f"/notes/{self.note_uuid}")
-        # The switch the answer's own reply control throws, and the field that
-        # says which answer the box under it is hanging from.
         self.assertContains(response, f'id="say-r{answered.id}"')
         self.assertContains(response, 'name="parent_reply"')
 

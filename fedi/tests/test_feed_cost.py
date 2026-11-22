@@ -1,13 +1,4 @@
-"""What a feed reads to draw a screenful, and what it shows once it has.
-
-Every feed on the site shows one card per note, and a note can be carried by
-more than one activity: an edit federates as a second ``Update`` holding the
-first one's object. Deciding between the two used to mean reading every
-activity the account had ever posted — payloads and all — and throwing all but
-twenty of them away in Python. It is decided in SQL now, on a column, and these
-tests pin both halves of that: that the answer is the same, and that the reading
-stops at the page being asked for.
-"""
+"""What a feed reads to draw a screenful, and what it shows once it has."""
 
 from __future__ import annotations
 
@@ -50,12 +41,7 @@ def note_payload(*, activity_id, note_id, content, kind="Create", actor="", publ
 
 
 def reads_every_payload(queries) -> list[str]:
-    """Return the queries that fetch payloads without saying how many.
-
-    A page draws twenty cards. Any query that selects the JSON of an activity
-    and puts no bound on how many rows it wants is reading the whole account to
-    show a screenful of it — which is the thing being fixed.
-    """
+    """Return the queries that fetch payloads without saying how many."""
     offenders = []
     for sql in queries:
         selected = sql.split(" FROM ")[0]
@@ -82,7 +68,6 @@ class FeedTestCase(TestCase):
             host=REMOTE_HOST,
             display_name="Bobby",
             is_moviebuff=True,
-            # Already known, so drawing the page walks to nobody.
             last_synced_at=timezone.now(),
         )
 
@@ -126,8 +111,8 @@ class FeedTestCase(TestCase):
                 content=content,
                 kind=kind,
                 actor=REMOTE_ACTOR_ID,
-                # A peer's post says when it was written, and that is what a
-                # page of them is put in order by — not when we stored it.
+                # A peer's post says when it was written, and a page of them is ordered by that,
+                # not by when we stored it.
                 published=when,
             ),
         )
@@ -167,9 +152,6 @@ class AnEditIsTheSameViewingTests(FeedTestCase):
         self.client.force_login(self.alice)
         body = self.body_of(reverse("actor", args=["alice"]) + "?tab=watched")
 
-        # Two notes, three activities. The strip is drawn while another tab is
-        # open, so this is the count asked for on its own rather than one the
-        # feed happened to work out along the way.
         self.assertRegex(
             body,
             r'(?s)\?tab=activity".*?Activity\s*<span class="quiet-badge[^>]*>\s*2\s*</span>',
@@ -242,8 +224,6 @@ class AFeedReadsThePageNotTheAccountTests(FeedTestCase):
 
     def test_a_peer_s_page_including_its_counts(self):
         self.fill()
-        # The counts under the tabs are what used to read the account twice
-        # over: once to say how many, once to show twenty.
         self.assert_bounded(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
         self.assert_bounded(reverse("remote_profile", args=[REMOTE_HOST, "bob"]) + "?tab=watched")
 

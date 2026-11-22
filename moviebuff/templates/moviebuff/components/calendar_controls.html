@@ -1,30 +1,11 @@
 {% load i18n %}
-{% comment %}
-How the calendar is read, above what it reads: which shape, what it covers, and
-which country's dates it is counting from.
-
-The shape is two links rather than a control, the way the shelf's own bar does
-it: each is a page in its own right, with an address that says which one it is.
-The month names no shape: it is what a desk opens on, and a phone, which reads
-the calendar as the agenda alone, is not offered the choice at all.
-The scopes are a plain GET form, so the answer ends up in the address — what
-continues the list asks for the same thing, the back button returns to the
-previous reading, and the page can be sent to somebody exactly as it is being
-read. Scripting only takes the button away.
-
-    calendar — what moviebuff.calendar.reading() worked out
-{% endcomment %}
+{% comment %}Shape, scopes and the country the calendar counts dates from. Takes `calendar` (`moviebuff.calendar.reading()`).
+A plain GET form: the reading ends up in the address; scripting only hides the button.{% endcomment %}
 <div class="shelf-bar">
-{% comment %}Hidden on a phone, where the calendar is the agenda and there is no
-other shape to switch to.{% endcomment %}
+{% comment %}Hidden on a phone: the calendar is the agenda alone.{% endcomment %}
 <div class="btn-group btn-group-sm shelf-bar-views cal-shape-toggle" role="group"
      aria-label="{% translate 'How to show the calendar' %}">
-    {% comment %}Each link carries the scopes forward: changing shape must not
-    quietly change what the calendar covers. And while the address names no
-    shape, which link is current is marked by the stylesheet, because which one
-    is showing is then a matter of width and no attribute can say that;
-    `aria-current` stays off rather than claiming the wrong one, the shape that
-    is not drawn being display:none and so offered to nobody.{% endcomment %}
+    {% comment %}Links carry the scopes forward. While the address names no shape the stylesheet marks the current link; `aria-current` stays off rather than claim the wrong one.{% endcomment %}
     <a class="btn btn-outline-secondary cal-shape-link-month"
        href="?tab=calendar{{ calendar.carried }}">
         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% translate "Month" %}
@@ -38,9 +19,7 @@ other shape to switch to.{% endcomment %}
 
 <form class="shelf-controls" method="get">
     <input type="hidden" name="tab" value="calendar">
-    {% comment %}Widening what the calendar covers must not also change its
-    shape, so whichever the address asked for is asked for again — including
-    asking for neither, which is how the width goes on deciding.{% endcomment %}
+    {% comment %}Widening the scopes keeps the asked shape, including none (width decides).{% endcomment %}
     {% if calendar.view != 'auto' %}
     <input type="hidden" name="view" value="{{ calendar.view }}">
     {% endif %}
@@ -48,9 +27,7 @@ other shape to switch to.{% endcomment %}
     <input type="hidden" name="month" value="{{ calendar.month|date:'Y-m' }}">
     {% endif %}
     {% include 'moviebuff/components/kind_choice.html' with kind=calendar.kind %}
-    {% comment %}"Watching" is not among them: a calendar of what is coming that
-    left out the series somebody is in the middle of would be answering a
-    different question. These two widen it.{% endcomment %}
+    {% comment %}"Watching" is not among them: a calendar of what is coming must include series in progress.{% endcomment %}
     <div class="form-check form-check-inline">
         <input class="form-check-input" type="checkbox" id="cal-watchlist" name="scope"
                value="watchlist" {% if calendar.shows_watchlist %}checked{% endif %} data-shelf-control>
@@ -65,9 +42,7 @@ other shape to switch to.{% endcomment %}
 </form>
 </div>
 
-{% comment %}Where the dates come from, which is the whole point of the country
-being a setting at all. A line and not a footnote: a reader who takes an American
-opening for a French one has been misled by this page.{% endcomment %}
+{% comment %}Says where the dates come from: an American opening must not be read as a French one.{% endcomment %}
 <p class="small text-body-secondary mb-3">
     {% blocktranslate with flag=calendar.flag country=calendar.country_name trimmed %}
     Cinema, streaming and disc dates for {{ flag }} {{ country }}.

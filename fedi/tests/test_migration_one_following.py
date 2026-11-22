@@ -1,10 +1,4 @@
-"""What ``fedi.0042`` keeps when an account followed a target more than once.
-
-It deletes rows, and it runs once against a database nobody can inspect
-afterwards. What it must not lose is the id of the Follow the peer answered:
-without it an unfollow has nothing to undo (ActivityPub §6.10) and the peer goes
-on sending posts to somebody who left.
-"""
+"""What ``fedi.0042`` keeps when an account followed a target more than once."""
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor

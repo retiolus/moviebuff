@@ -1,10 +1,5 @@
 {% load i18n %}
-{% comment %}
-What a card or a row of a peer's list says its titles leave out: the items that
-are not films or whole series, and the titles that could not be read, as the
-list's own page says them. Takes `left_out`, `unreadable`, `host`, and `class`
-for each line.
-{% endcomment %}
+{% comment %}What a peer's list leaves out: items that are not films or whole series, and unreadable titles. Takes `left_out`, `unreadable`, `host`, `class`.{% endcomment %}
 {% if left_out %}
 <p class="{{ class }}">{% blocktranslate count counter=left_out with host=host %}{{ counter }} other item on this list is not a movie or a whole series and stays on {{ host }}.{% plural %}{{ counter }} other items on this list are not movies or whole series and stay on {{ host }}.{% endblocktranslate %}</p>
 {% endif %}

@@ -1,14 +1,6 @@
-"""File the anime catalogue ids against the titles this server already holds.
+"""File the anime catalogue ids (MyAnimeList, AniDB, AniList, Kitsu) against titles already held.
 
-TMDB says nothing about MyAnimeList, AniDB, AniList or Kitsu, so a title known
-here through TMDB alone cannot be recognised by a peer that knows it through one
-of those. This reads the mapping that pairs them and records what it says about
-the titles this catalogue actually has.
-
-Safe to interrupt and safe to repeat: everything it writes is idempotent, and a
-pairing already recorded by a better-placed source is left alone. Run it with
---dry-run first — it is the only routine on this server that can merge two rows,
-and the count it reports is what it would do.
+Idempotent and interruptible. Run --dry-run first: it is the only routine that can merge rows.
 """
 
 from __future__ import annotations

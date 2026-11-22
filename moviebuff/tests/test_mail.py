@@ -105,12 +105,7 @@ class CertificateNameTests(SimpleTestCase):
     """The name a mail server's certificate is checked against, on each way in."""
 
     def checked_name(self, host: str, *, use_ssl: bool = False) -> ssl.SSLSocket:
-        """Open a connection to ``host`` and wrap a socket as smtplib would.
-
-        Nothing is dialled: the SMTP class is replaced, and the context it is
-        handed wraps an unconnected socket, which keeps the name it was told to
-        check without shaking hands.
-        """
+        """Open a connection to ``host`` with an unconnected socket, as smtplib would."""
         backend = EmailBackend(
             host=host, port=465 if use_ssl else 587, use_tls=not use_ssl, use_ssl=use_ssl
         )

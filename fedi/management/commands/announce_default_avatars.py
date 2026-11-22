@@ -1,14 +1,6 @@
-"""Tell the followers of every member without a picture of the one they now go out with.
+"""Send followers the ``Update`` carrying the MovieBuff mark for members with no picture.
 
-A profile carries the MovieBuff mark as its picture when its member chose none
-(:func:`fedi.actors.document.stand_in_url`). A server that copied the profile
-before then holds it with no picture at all, and nothing tells it otherwise
-until the member next changes something. This sends that ``Update`` now, the one
-a change of picture would have sent.
-
-Running it twice is safe by construction: a member whose last ``Update`` already
-carried the mark is not sent another, and one with no follower to tell is
-skipped, because an ``Update`` is how a profile is pushed, not how it is kept.
+Safe to run twice: a member whose last ``Update`` carried the mark is skipped.
 """
 
 import json

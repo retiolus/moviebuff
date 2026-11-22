@@ -30,8 +30,7 @@ class ReferenceCountryTests(TestCase):
         self.assertEqual(reference_country(self.profile, "en"), "BE")
 
     def test_a_country_nobody_offers_falls_back_rather_than_being_served(self):
-        # Rows carrying a country dropped from the list must not make the page
-        # print a flag for a place nothing was ever fetched for.
+        # A country dropped from the list must not print a flag for a place never fetched.
         self.profile.country = "ZZ"
         self.assertEqual(reference_country(self.profile, "fr"), "FR")
 
@@ -41,9 +40,7 @@ class ReferenceCountryTests(TestCase):
         self.assertEqual(default_country(), "BE")
 
     def test_the_countries_served_hold_every_language_this_server_reads_in(self):
-        # The common case is a member who never opens Settings, so the country
-        # their language implies has to be fetched for whether or not anybody
-        # has stored it.
+        # A member who never opens Settings still gets the country their language implies fetched.
         self.assertLessEqual({"FR", "US"}, served_countries())
 
     def test_a_stored_country_joins_the_ones_served(self):
@@ -83,8 +80,7 @@ class CountrySettingTests(TestCase):
         self.assertEqual(UserProfile.objects.get(user=self.user).country, "BE")
 
     def test_a_post_that_does_not_carry_the_field_leaves_it_alone(self):
-        # Not the same thing as clearing it: a panel that never drew the select
-        # is not a member saying they have no country.
+        # A panel that never drew the select is not a member clearing the country.
         UserProfile.objects.filter(user=self.user).update(country="BE")
         self._account_post()
         self.assertEqual(UserProfile.objects.get(user=self.user).country, "BE")

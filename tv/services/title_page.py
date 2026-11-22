@@ -22,9 +22,7 @@ from moviebuff.where_to_watch import where_to_watch
 def tv_rating_strip(subject, level):
     """A TV subject's external badges for a page render, read from cache alone.
 
-    A show is scored by Rotten Tomatoes and TMDB, an episode by TMDB; a season
-    has no external source, so its strip stays empty and asks for nothing. Never
-    a network call — the fragment does that.
+    A season has no external source: its strip stays empty. Never a network call.
     """
     if level == "season":
         return {"rating_badges": [], "ratings_warm": True}
@@ -44,9 +42,7 @@ def tv_rating_strip(subject, level):
 def external_ids_of(subject):
     """The catalogue numbers a show, season or episode is filed under, as provider to value.
 
-    A subject can hold several numbers in one catalogue: the anime ones number
-    each part of a season aired in parts. The earliest is kept, the part a
-    reader starts from.
+    Anime catalogues may hold several numbers per subject; the earliest is kept.
     """
     ids = {}
     for external in subject.external_ids.all():
@@ -64,8 +60,7 @@ def _number_order(value):
 def show_more_at(show, ids):
     """The 'More at' links for a show: TMDB, then every catalogue that numbers it.
 
-    ``ids`` is :func:`external_ids_of` of the show, read once by the page for this
-    row and the one above it.
+    ``ids`` is :func:`external_ids_of` of the show, read once by the page.
     """
     return show_links(tmdb_id=show.tmdb_id, ids=ids)
 
@@ -73,9 +68,7 @@ def show_more_at(show, ids):
 def season_more_at(season, show_ids):
     """The 'More at' links for a season.
 
-    A season is asked for on the far side by its show's numbers and its own
-    place under it, except by the anime catalogues, which number each season as
-    a work of its own. ``show_ids`` is :func:`external_ids_of` of its show.
+    Asked by the show's numbers and its own place; anime catalogues number each season.
     """
     return season_links(
         tmdb_id=season.show.tmdb_id,
@@ -105,8 +98,7 @@ def show_where_to_watch(show, ids, viewer=None):
 def season_where_to_watch(season, show_ids, viewer=None):
     """Where the reader can watch a season: their server opened at it, then the series' services.
 
-    TMDB lists the services of a series, not of a season, so a season is offered
-    where its series streams.
+    TMDB lists services per series, not per season.
     """
     return _where_to_watch(
         season.show, show_ids, viewer, browse.SEASON, season=season.season_number
@@ -140,9 +132,7 @@ def _where_to_watch(show, show_ids, viewer, kind, **place):
 def _show_numbers(show, ids):
     """The numbers a show is filed under, for a media server's library.
 
-    Three of them because a media server's library is built from whichever
-    provider its owner pointed it at, and these are the three Jellyfin reads.
-    Which one answers is the far side's business.
+    The three Jellyfin reads; which one answers is the far side's business.
     """
     return {"tmdb": show.tmdb_id, "imdb": ids.get("imdb"), "tvdb": ids.get("tvdb")}
 

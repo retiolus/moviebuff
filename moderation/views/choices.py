@@ -1,7 +1,6 @@
 """What a list's address asks for, kept to the values the list knows.
 
-An address is typed, shared and kept in bookmarks: whatever it carries that the
-list does not know reads as the list's default, never as an error.
+A typed or bookmarked address carrying an unknown value reads as the default, never as an error.
 """
 
 OLDEST = "oldest"

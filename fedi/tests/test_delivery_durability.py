@@ -20,8 +20,8 @@ from fedi.utils import enqueue_fanout
 
 class BackoffTests(SimpleTestCase):
     def test_the_wait_never_outlasts_the_brokers_patience(self):
-        # A countdown is an ETA, and past the broker's visibility timeout the
-        # message is handed to a second worker instead of waiting.
+        # A countdown is an ETA: past the broker's visibility timeout the message is handed to a
+        # second worker.
         self.assertLessEqual(_calc_backoff(20), MAX_BACKOFF_S)
 
     def test_the_first_waits_are_still_short(self):
@@ -127,8 +127,6 @@ class RedeliverCommandTests(TestCase):
         report, queued = self.run_command()
 
         self.assertEqual(report["count"], 1)
-        # Named, so the answer lands on the row that was re-driven and not on
-        # whichever of the pair happens to be oldest.
         queued.assert_called_once_with(self.activity.id, self.follower.id, delivery.id)
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, FediDelivery.QUEUED)
@@ -181,11 +179,7 @@ class RedeliverCommandTests(TestCase):
 class TheRowASendAnswersForTests(TestCase):
     """One row says whether an activity reached a follower, and the send writes on it.
 
-    An edit reuses its activity row, so a note rewritten in March and again in
-    September used to leave three rows for the same follower. The task wrote its
-    result onto the oldest of them — sent back in January — and left the row the
-    fanout had just created queued for ever. The post went out; the books said
-    it never did, and a year of those piled up looking like a backlog.
+    An edit reuses its activity row: the result must land on the row the fanout just created.
     """
 
     @classmethod
@@ -228,8 +222,6 @@ class TheRowASendAnswersForTests(TestCase):
         self.assertEqual(delivery.last_http_status, 202)
 
     def test_a_second_fanout_puts_the_row_it_already_has_back_in_the_queue(self):
-        # What an edit does: the same activity goes out again, and the row that
-        # said the first send arrived has to say this one has not yet.
         settled = FediDelivery.objects.create(
             activity=self.activity,
             follower=self.follower,
@@ -249,8 +241,6 @@ class TheRowASendAnswersForTests(TestCase):
         queued.assert_called_once_with(self.activity.id, self.follower.id, settled.id)
 
     def test_a_task_from_before_this_answers_on_the_only_row(self):
-        # Still in the broker across a deploy: it names no row, and there is now
-        # exactly one it could have meant.
         delivery = FediDelivery.objects.create(activity=self.activity, follower=self.follower)
 
         self.deliver()
@@ -279,11 +269,7 @@ class TheRowASendAnswersForTests(TestCase):
 class AWithdrawnPostTests(TestCase):
     """What has been taken down goes out once, as a withdrawal, and never again.
 
-    An entry withdrawn rewrites its own activity row: the Delete that announces it
-    is the row it deletes, wearing the same ``deleted_at``. So the two facts sit
-    on one row, and anything reading the column alone either never withdraws
-    anything or republishes everything. A repair pass over the table did the
-    second, months after the fact, and the mirror took the note back.
+    A withdrawal rewrites the row it deletes: reading ``deleted_at`` alone misreads it.
     """
 
     @classmethod
@@ -331,9 +317,8 @@ class AWithdrawnPostTests(TestCase):
         self.assertEqual(sent, 1)
 
     def test_a_post_taken_back_is_not_sent_by_a_queue_that_predates_it(self):
-        # The fanout is not the only way in: a retry left in the broker, and
-        # `manage.py redeliver`, both arrive holding a row and knowing nothing
-        # of what happened to the post since.
+        # A retry left in the broker and `manage.py redeliver` arrive holding a row, knowing
+        # nothing of what happened to the post since.
         from fedi.tasks import deliver_activity
 
         activity = self.an_activity(deleted_at=timezone.now(), visibility="deleted")

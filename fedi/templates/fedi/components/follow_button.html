@@ -1,9 +1,6 @@
 {% load i18n %}
 {% comment %}
-Three states in words: not following, requested, following. While a request is
-settling the panel refreshes itself, so an Accept lands without a page reload.
-An account that answers each follow itself (`approves`) is asked, and the
-request then waits on that person rather than on their server.
+Not following, requested, following. A settling request refreshes the panel; `approves` waits on that person.
 {% endcomment %}
 <div id="{{ follow.panel_id }}" class="follow-panel d-flex flex-wrap align-items-center gap-2"
      {% if follow.is_settling %}hx-get="{{ follow.state_url }}" hx-trigger="every 3s" hx-target="this" hx-swap="outerHTML"{% endif %}>

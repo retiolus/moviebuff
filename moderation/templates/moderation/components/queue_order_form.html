@@ -1,6 +1,4 @@
-{% load i18n %}{% comment %}The order of a queue that has no other field, as a form of its own.
-Takes `action`, the queue's address; `state`, the view being read; and what
-`queue_order.html` takes.{% endcomment %}
+{% load i18n %}{% comment %}Takes `action`, `state` and what `queue_order.html` takes.{% endcomment %}
 <form class="row g-2 align-items-end mb-3" method="get" action="{{ action }}">
   {% if state %}<input type="hidden" name="state" value="{{ state }}">{% endif %}
   <div class="col-8 col-md-4">

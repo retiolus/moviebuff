@@ -1,9 +1,6 @@
 """Publishing a viewing of a series, a season or an episode, as whoever wrote it says it went.
 
-Every service that writes a viewing calls :func:`watch_written` with what the
-viewing said before, and every one that takes viewings back calls
-:func:`watches_taken_back` with what became of the rows. Nothing here guesses either
-from the rows.
+Writers pass what the viewing said before; nothing here guesses it from the rows.
 """
 
 from __future__ import annotations
@@ -49,15 +46,14 @@ def watch_written(
 ) -> None:
     """Publish what a viewing says after a write; ``was`` is :func:`said` before it.
 
-    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was;
-    ``quiet`` delivers nothing, a rewrite included, as an import does.
+    ``sent`` counts only for a first note; ``news`` sends a rewrite; ``quiet`` delivers nothing.
     """
     spans = episodes_named(watch, picked)
     if was is not None and was == said(watch) and spans == spans_said(watch):
         return
     if published_as(watch) and watch.rating is None and not watch.review:
-        # A rating or a review emptied of its grade and its words says nothing,
-        # and rewritten it would announce the season finished a second time.
+        # A rating or review emptied of grade and words says nothing; a rewrite would announce the
+        # finish again.
         withdraw_note(watch.user, watch.activity, watch.ap_object_id)
         forget_note(watch)
         return
@@ -70,14 +66,11 @@ def watch_written(
         and not rewatch
         and finish_told_before(watch, finished_before)
     ):
-        # Nothing graded and nothing written about a season whose finish was
-        # told already: there is nothing new to say, and saying it would post
-        # that finish a second time.
+        # Nothing graded or written about a season whose finish was told: saying it would post it
+        # twice.
         return
-    # A bare tick inside a run says nothing on its own: the run's note speaks for
-    # every episode in it, which is the whole reason a run exists. Grading or
-    # reviewing one, or giving it an audience of its own, takes it out of the
-    # run — see :func:`tv.services.viewings.speaks_on_its_own` — and it speaks again.
+    # A bare tick inside a run is spoken for by the run's note. Grading, reviewing or an audience of
+    # its own takes it out (:func:`tv.services.viewings.speaks_on_its_own`).
     if (
         watch.session_id
         and watch.rating is None
@@ -86,8 +79,7 @@ def watch_written(
     ):
         return
     if watch.episode_id:
-        # The note about to be raised says where the series stands, and the
-        # standing is counted from the viewings underneath — this one included.
+        # The note says where the series stands, counted from the viewings below, this one included.
         recompute_progress(watch.user, watch.episode)
     moved = was is not None and was[4] != watch.visibility
     published = not quiet and may_deliver(watch.user)
@@ -95,12 +87,12 @@ def watch_written(
     if said_afterwards(watch, moved=moved, finished_before=finished_before) or (
         watch.session_id and (watch.rating is not None or watch.review)
     ):
-        # A season graded after its finish was told, or an episode graded in the
-        # evening that already said it was watched: a rating or a review of it.
+        # A season graded after its finish was told, or an episode graded in an evening that said
+        # it: a rating or review.
         post = REVIEW_POST if watch.review else RATING_POST
     if watch.session_id and watch.activity is None:
-        # Said beside its evening, and sent only if the evening was — and never for
-        # a writer that sends nothing, as an import does.
+        # Said beside its evening, sent only if the evening was, and never by a writer that sends
+        # nothing.
         sent = sent and evening_sent(watch.session)
     if post:
         verb = "Reviewed" if post == REVIEW_POST else "Rated"
@@ -177,8 +169,7 @@ def watches_taken_back(*, destroyed=(), kept=(), forget=False) -> None:
 def watches_rewritten(rewritten, *, quiet=False) -> None:
     """Publish what each of these viewings says now; each comes with what it said before.
 
-    For the viewings a write moved along with it — a season dated by its last
-    episode, the episodes a corrected season carries — whose notes say the day too.
+    For viewings a write moved along, whose notes say the day too.
     """
     for watch, was in rewritten:
         if watch.activity_id is None:
@@ -191,9 +182,7 @@ def watches_rewritten(rewritten, *, quiet=False) -> None:
 def _left_the_shelf_if_it_was_the_last(watch: TvWatch) -> None:
     """Tell, once, that a subject left the watched shelf when its last viewing there went.
 
-    The readers of the notes still standing about it, those of the one that reached
-    furthest; nothing when no viewing of it has a note left standing. An evening
-    speaks for the episodes in it, and rewriting it is all they need.
+    To the readers of the furthest-reaching note still standing; nothing when none is left.
     """
     field = subject_field(watch.subject)
     if TvWatch.objects.filter(user=watch.user, **{field: watch.subject}).exists():

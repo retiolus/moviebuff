@@ -17,8 +17,7 @@ class QueueWarmTests(TestCase):
         cache.clear()
 
     def test_the_first_look_queues_one_pass(self):
-        # The patch has to outlive the commit: the task is named inside a
-        # callback that only runs as the block closes.
+        # The patch must outlive the commit: the task is named in a callback run at close.
         with patch("moviebuff.tasks.warm_calendar_for.delay") as queued:
             with self.captureOnCommitCallbacks(execute=True):
                 self.assertTrue(queue_warm(self.user))
@@ -26,8 +25,7 @@ class QueueWarmTests(TestCase):
         queued.assert_called_once_with(self.user.pk, WARM_ON_OPEN)
 
     def test_looking_again_within_the_cooldown_queues_nothing(self):
-        # Reloading, or opening it on a phone and then on a laptop, must not be
-        # two passes over the same shelves.
+        # Reloading, or a phone then a laptop, must not make two passes over the same shelves.
         with patch("moviebuff.tasks.warm_calendar_for.delay"):
             with self.captureOnCommitCallbacks(execute=True):
                 queue_warm(self.user)
@@ -74,8 +72,7 @@ class OpeningTheCalendarTests(TestCase):
         self.assertFalse(queued.called)
 
     def test_the_page_never_reaches_tmdb_itself(self):
-        # A page that fetches is a page that waits on a third party, and this
-        # one draws a whole shelf's worth of dates.
+        # A page that fetches waits on a third party.
         with patch("connectors.tmdb_connector.TMDbConnector") as connector:
             self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar"})
 

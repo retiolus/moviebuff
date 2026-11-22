@@ -1,13 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}
-Making a role, or changing one ranked below the reader's own. The permissions
-offered are those the reader holds; the ones a role carries beyond them are
-listed under the boxes and kept as they are. Below the form, who holds the
-role, and a field to give it to somebody.
-{% endcomment %}
-
 {% block page_title %}{% if role %}{{ role.name }}{% else %}{% translate "New role" %}{% endif %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
@@ -27,8 +20,7 @@ role, and a field to give it to somebody.
 <form method="post" action="{% if role %}{% url 'moderation_role' role.pk %}{% else %}{% url 'moderation_role_new' %}{% endif %}" class="mb-5" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="alert alert-danger">{% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}</div>{% endif %}
-    {% comment %}The ids are the ones Django names in each input's
-    aria-describedby: `<id>_helptext` for the help, `<id>_error` for the errors.{% endcomment %}
+    {% comment %}Ids are the ones Django names in aria-describedby: `<id>_helptext`, `<id>_error`.{% endcomment %}
     <div class="mb-3">
         <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
         {{ form.name }}

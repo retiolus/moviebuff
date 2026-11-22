@@ -1,11 +1,6 @@
 """What a document says it means, wherever this server publishes one.
 
-A property no context defines is a property a peer normalizing the document into
-JSON-LD drops, and everything an entry records travels in properties of ours. The
-activity used to carry the bare ActivityStreams context while the note inside it
-named a film, a grade and a standing; the note served under its own id declared
-four of those terms and never heard of the other two. One context, shared, is
-what keeps that from happening again.
+A property no context defines is dropped by a peer normalizing to JSON-LD.
 """
 
 from django.contrib.auth import get_user_model
@@ -20,9 +15,6 @@ from movies.tests.factories import destroyed, logged
 from tv.models import TvShow
 from tv.services.watchlist import set_watchlist
 
-# The terms a note of ours uses that ActivityStreams 2.0 already defines, and
-# that the context it names first therefore covers. Everything else on a note is
-# this server's own and has to be declared.
 AS2_TERMS = frozenset(
     {
         "id",
@@ -90,8 +82,8 @@ class WireContextTests(TestCase):
         self.assertDeclaresWhatItUses(payload["object"], self.vocabulary(payload))
 
     def test_a_show_entry_declares_every_term_it_uses(self):
-        # ``tv`` and ``watchState`` were declared in no context at all: the note
-        # said what it was about in words nothing on the wire defined.
+        # ``tv`` and ``watchState`` must be declared in a context, or a peer normalizing to JSON-
+        # LD drops them.
         set_watchlist(self.user, self.show)
         payload = self.last_activity()
 
@@ -105,8 +97,6 @@ class WireContextTests(TestCase):
             self.assertIn(term, context)
 
     def test_the_note_served_alone_says_what_the_activity_said(self):
-        # The same note twice: read inside the delivery, or fetched at its own
-        # address by a server that came across it later.
         logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         payload = self.last_activity()
 

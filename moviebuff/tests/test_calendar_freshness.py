@@ -68,7 +68,6 @@ class WhatIsDueTests(TestCase):
         )
 
     def test_a_film_nobody_shelved_is_never_asked_about(self):
-        # However stale it is. The catalogue is long and most of it is nobody's.
         self.assertEqual(due_films(10, today=TODAY), [])
 
     def test_a_film_on_a_watchlist_is_due_the_first_time(self):
@@ -85,8 +84,6 @@ class WhatIsDueTests(TestCase):
         checked = timezone.now() - datetime.timedelta(hours=13)
         Movie.objects.update(calendar_checked_at=checked)
 
-        # Both were checked thirteen hours ago. Only the one whose date is a
-        # fortnight out is worth asking about again this soon.
         self.assertEqual(due_films(10, today=TODAY), [self.movie])
 
     def test_a_film_checked_a_moment_ago_is_left_alone(self):
@@ -101,14 +98,12 @@ class WhatIsDueTests(TestCase):
         undated = Movie.objects.create(tmdb_id=3, title="Unasked", overview="")
         Watchlist.objects.create(user=self.user, movie=undated)
 
-        # A run cut short by its limit should have spent it on what was about to
-        # be wrong, not on a film with no announced date at all.
         self.assertEqual(due_films(1, today=TODAY), [self.movie])
         self.assertEqual(due_films(2, today=TODAY), [self.movie, undated])
 
     def test_a_title_in_both_queues_does_not_cost_two_slots(self):
-        # Everything near is also far. Dropping the duplicate after the slice
-        # rather than before it spent a run's budget on rows it threw away.
+        # Everything near is also far: dedupe before the slice, or the budget goes on discarded
+        # rows.
         Watchlist.objects.create(user=self.user, movie=self.movie)
         undated = Movie.objects.create(tmdb_id=3, title="Unasked", overview="")
         Watchlist.objects.create(user=self.user, movie=undated)
@@ -189,8 +184,8 @@ class WarmingTests(TestCase):
         ):
             warm(limit=10, connector=a_connector(), today=TODAY)
 
-        # tmdbsimple keeps its key and its timeouts as module globals that the
-        # connector writes on construction, so one per title is churn.
+        # tmdbsimple keeps its key and timeouts as module globals written on construction: one
+        # connector, not one per title.
         self.assertFalse(built.called)
 
     def test_a_series_is_read_and_stamped_without_its_updated_at_moving(self):
@@ -215,9 +210,8 @@ class QueueWarmSurvivesABrokerOutageTests(TestCase):
         cache.clear()
 
     def test_a_broker_that_is_down_costs_neither_the_page_nor_the_next_pass(self):
-        # Nothing runs on a worker here: without ATOMIC_REQUESTS the callback
-        # fires inline, still inside the request, so an unguarded .delay would
-        # raise out of a page whose only crime was being opened.
+        # Without ATOMIC_REQUESTS the callback fires inline in the request: an unguarded .delay
+        # would raise out of the page.
         with patch("moviebuff.tasks.warm_calendar_for.delay", side_effect=OSError("no broker")):
             with self.captureOnCommitCallbacks(execute=True):
                 queue_warm(self.user)

@@ -1,19 +1,6 @@
-"""Where a title is catalogued outside this server, in both directions.
+"""Where a title is catalogued outside this server, as addresses written and read back.
 
-Two servers name the same film differently — each numbers its own catalogue — so
-the only thing they can agree on is an identifier neither of them owns. This is
-the one place those identifiers are spelled as addresses: written into what this
-server publishes, and read back out of what a peer publishes.
-
-One table rather than a constant beside each caller, because the two directions
-have to agree. An address this server writes and cannot read back is an identity
-it silently drops, and that failure is invisible until two servers disagree
-about what a note is even about.
-
-The anime catalogues are listed once and used for both kinds: MyAnimeList and
-its neighbours make no distinction between a film and a series — both are an
-`anime` under a single numbering — which is exactly why a season of a show can
-carry one of their ids while the show carries another.
+One table for both directions: an address written but unreadable is an identity silently dropped.
 """
 
 import re
@@ -21,26 +8,15 @@ import re
 MOVIE = "movie"
 TV = "tv"
 
-# Where a pairing of an id with a title came from, most authoritative first.
-#
-# An id names one thing, so a pairing is exclusive and somebody has to lose when
-# two writers disagree. Without this, the first writer won for good and no later
-# one could put it right — not a peer, not TMDB, not a correction made by hand
-# after a bad run. Which writer is trusted is the whole question, so it is asked
-# once, here, and answered the same way for a film and for a series.
+# Where a pairing of an id with a title came from, most authoritative first: an id names one thing,
+# so a writer must lose.
 SOURCE_MANUAL = "manual"
 SOURCE_TMDB = "tmdb"
 SOURCE_MAPPING = "mapping"
 SOURCE_WIKIDATA = "wikidata"
 SOURCE_PEER = "peer"
-# A person putting a pairing right by hand outranks TMDB: a correction that the
-# next refresh undid would not be a correction. Below TMDB come the curated
-# correspondence tables, which join catalogues TMDB says nothing about. Wikidata
-# fills what those leave empty and overturns none of it: anybody may edit it,
-# and the anime tables file a MyAnimeList number per season where Wikidata often
-# puts one on the whole series. Last comes what another server published —
-# believed, since it is usually right, but never at the cost of what this server
-# established on its own.
+# A hand correction outranks TMDB, then the correspondence tables; Wikidata (open to anyone's
+# edits) only fills what they leave; another server's word ranks last.
 SOURCE_ORDER = (SOURCE_MANUAL, SOURCE_TMDB, SOURCE_MAPPING, SOURCE_WIKIDATA, SOURCE_PEER)
 SOURCE_CHOICES = [
     (SOURCE_MANUAL, "Set by hand"),
@@ -52,20 +28,12 @@ SOURCE_CHOICES = [
 
 
 def outranks(source, other) -> bool:
-    """Say whether ``source`` is trusted over ``other`` when the two disagree.
-
-    Strictly: equal ranks leave what is already recorded alone, so a second
-    writer of the same standing does not get to overturn the first.
-    """
+    """Say whether ``source`` is trusted over ``other``; equal ranks leave the record alone."""
     return source_rank(source) < source_rank(other)
 
 
 def source_rank(source):
-    """Return where a source sits, best first, unknown ones below every known one.
-
-    Failing weak rather than strong: a source nobody has ranked cannot displace
-    a pairing this server established, and is itself displaceable later.
-    """
+    """Return where a source sits, best first; an unranked source sits below every known one."""
     try:
         return SOURCE_ORDER.index(source)
     except ValueError:
@@ -73,19 +41,15 @@ def source_rank(source):
 
 
 def provider_pattern(named) -> str:
-    """The pattern an identifier table's ``provider`` matches: a name, or a property.
+    """The pattern a table's ``provider`` matches: a name, or a Wikidata property such as ``P2603``.
 
-    Wikidata states every identifier it holds under a property number, and the
-    tables keep the ones this server has no name for under that number (``P2603``)
-    rather than drop them. A string, not a validator, so this module stays free of
-    the framework the connectors must not import.
+    A string, not a validator: the connectors must not import the framework.
     """
     names = "|".join(re.escape(name) for name in named)
     return rf"^(?:{names}|P[1-9]\d*)$"
 
 
 def _catalogue(template, pattern):
-    """Pair the address a catalogue serves a title at with the way to read it back."""
     return template, re.compile(r"^https?://(?:www\.)?" + pattern)
 
 
@@ -93,19 +57,17 @@ _ANIME = {
     "mal": _catalogue("https://myanimelist.net/anime/{}", r"myanimelist\.net/anime/(\d+)"),
     "anidb": _catalogue("https://anidb.net/anime/{}", r"anidb\.net/anime/(\d+)"),
     "anilist": _catalogue("https://anilist.co/anime/{}", r"anilist\.co/anime/(\d+)"),
-    # Kitsu moved host and still answers on the old one; both read, the current
-    # one written.
+    # Kitsu moved host and still answers on the old one: both read, the current one written.
     "kitsu": _catalogue("https://kitsu.io/anime/{}", r"kitsu\.(?:io|app)/anime/(\d+)"),
 }
 
-# IMDb numbers a film and a series in one sequence, so it reads the same either way.
+# IMDb numbers a film and a series in one sequence.
 _IMDB = _catalogue("https://www.imdb.com/title/{}/", r"imdb\.com/title/(tt\d+)")
-# Wikidata numbers every item in one sequence too. Its item is the work as a whole,
-# which is why a season or an episode never carries the series' — see
-# :func:`fedi.services.tv._series_ids_legible_at`.
+# Wikidata's item is the work as a whole: a season or episode never carries the series'
+# (:func:`fedi.services.tv._series_ids_legible_at`).
 _WIKIDATA = _catalogue("https://www.wikidata.org/wiki/{}", r"wikidata\.org/(?:wiki|entity)/(Q\d+)")
 
-# Rotten Tomatoes' and Metacritic's slugs, in the characters Wikidata allows them.
+# Rotten Tomatoes' and Metacritic's slugs, in the characters Wikidata allows.
 _RT_SLUG = r"([0-9A-Za-z_][-0-9A-Za-z_'.]*)"
 _METACRITIC_SLUG = r"([-a-z0-9!+_()]+)"
 
@@ -163,41 +125,27 @@ CATALOGUES = {
 }
 
 
-# TMDB is the one catalogue that gives a season and an episode an address of
-# their own rather than routing both through the series. That matters on the
-# wire: a catalogue peer matches a season on exactly this form and refuses the
-# series' address for it, since that address names a different kind of thing than
-# the document it sits in — so a season published with the series' addresses
-# alone arrives with nothing to be matched on at all. Spelled here beside the
-# series' own addresses rather than improvised where they are built.
+# TMDB gives a season and an episode their own address: a catalogue peer matches a season on this
+# form and refuses the series' address.
 _TMDB_SEASON = "https://www.themoviedb.org/tv/{}/season/{}"
 _TMDB_EPISODE = "https://www.themoviedb.org/tv/{}/season/{}/episode/{}"
 
 
 def tmdb_season_url(show_id, season_number):
-    """The address TMDB serves one season at, or ``None`` short of both numbers.
-
-    ``None`` rather than a guess, for the same reason :func:`catalogue_url` gives
-    one: an address that resolves to nothing is worse on the wire than silence.
-    """
+    """The address TMDB serves one season at, or ``None`` short of both numbers: never a guess."""
     if show_id in (None, "") or season_number is None:
         return None
     return _TMDB_SEASON.format(show_id, season_number)
 
 
 def tmdb_episode_url(show_id, season_number, episode_number):
-    """The address TMDB serves one episode at, or ``None`` short of all three."""
     if show_id in (None, "") or season_number is None or episode_number is None:
         return None
     return _TMDB_EPISODE.format(show_id, season_number, episode_number)
 
 
 def catalogue_url(kind, provider, value):
-    """Return the address ``provider`` serves this title at, or ``None``.
-
-    ``None`` for a provider this server has no address for, rather than a guess:
-    an address that resolves to nothing is worse on the wire than saying nothing.
-    """
+    """Return the address ``provider`` serves this title at, or ``None``: never a guess."""
     entry = CATALOGUES.get(kind, {}).get(provider)
     if entry is None or value in (None, ""):
         return None
@@ -205,11 +153,7 @@ def catalogue_url(kind, provider, value):
 
 
 def catalogue_urls(kind, ids):
-    """Return the addresses for ``ids``, a mapping of provider to value.
-
-    Insertion order is kept, so the caller decides what a reader sees first and
-    two renders of one title publish the same list in the same order.
-    """
+    """Return the addresses for ``ids`` (provider to value), in insertion order."""
     urls = []
     for provider, value in ids.items():
         url = catalogue_url(kind, provider, value)
@@ -221,10 +165,7 @@ def catalogue_urls(kind, ids):
 def ids_in(kind, urls):
     """Return every catalogue id readable out of ``urls``, as provider to value.
 
-    The first address to name a catalogue wins, so a peer listing the same
-    catalogue twice does not get to change its mind halfway down the list.
-    Anything unrecognised is passed over: a peer is free to publish addresses
-    that mean nothing here, and one of them is usually its own page.
+    The first address naming a catalogue wins; unrecognised addresses are passed over.
     """
     found = {}
     for url in urls:

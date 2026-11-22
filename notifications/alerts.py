@@ -1,10 +1,6 @@
 """What the staff is alerted to, how each alert reads, and the switch that silences it.
 
-Who receives one is not decided here: that is a question about roles, and the
-moderation app, which owns them, hands over the list (see
-``moderation.services.alerts``). What is decided here is everything a member's
-notifications are made of — the switch on their profile, the sentence in their
-language, the queue a pile of them leads to.
+Who receives one is decided by the moderation app (``moderation.services.alerts``).
 """
 
 from __future__ import annotations
@@ -18,10 +14,8 @@ from users.models import ReleaseAlerts
 
 from .models import Notification
 
-# Which profile switch decides whether an alert of each kind is written at all,
-# and what it is called in Settings, in the order a moderator reads them: the
-# three that wait on somebody, then the two that inform, then the machinery.
-# One is not a switch but a choice among ``choices``, stored as its value.
+# Which profile switch decides whether each alert kind is written, in the order a moderator reads
+# them. One is a choice among ``choices``, stored as its value.
 SWITCHES = (
     {
         "kind": Notification.ALERT_REPORT,
@@ -66,7 +60,7 @@ ALERT_KINDS = tuple(SWITCH_FOR)
 SWITCH_FIELDS = tuple(SWITCH_FOR.values())
 CHOICE_FIELDS = tuple(entry["field"] for entry in SWITCHES if "choices" in entry)
 
-# How a release's alert records that it carries a security fix, after its number.
+# How a release's alert records a security fix, after its number.
 SECURITY_MARK = "+security"
 
 
@@ -100,8 +94,7 @@ def wants(profile, kind: str, detail: str = "") -> bool:
     return switched_on(profile, kind)
 
 
-# Where a pile of them is dealt with, by URL name. A single alert leads to what
-# it is about; several lead to the list they are all in.
+# Where a pile is dealt with, by URL name; a single alert leads to what it is about.
 QUEUE_FOR = {
     Notification.ALERT_REPORT: ("moderation_reports", ""),
     Notification.ALERT_SIGN_UP: ("moderation_sign_ups", ""),
@@ -110,14 +103,11 @@ QUEUE_FOR = {
     # Named, since the accounts' list opens on other servers' for whoever moderates both.
     Notification.ALERT_JOINED: ("moderation_accounts", "?scope=local"),
     Notification.ALERT_HEALTH: ("moderation_health", ""),
-    # A pile of them leads where its newest does (see where_it_leads); this is
-    # where one with no address goes, a page every manager of the server may open.
+    # Where an alert with no address goes: a page every manager may open.
     Notification.ALERT_RELEASE: ("moderation_settings", ""),
 }
 
-# What each problem the health watch can find is called. The key stored on the
-# row is the problem's own name, read here in the reader's language; one whose
-# name carries a detail (a task, a check) puts it after a colon.
+# What each problem the health watch finds is called; a key with a detail puts it after a colon.
 PROBLEMS = {
     "queues:unreachable": gettext_lazy("the task queue does not answer"),
     "beat:failed": gettext_lazy("a task on a clock failed: %(detail)s"),
@@ -158,7 +148,7 @@ def problem_named(key: str) -> str:
 def _said_of(kind: str, total: int) -> str:
     """Return an alert's sentence for ``total`` of them, with ``%(who)s`` to fill in.
 
-    Spelled out kind by kind so that each pair reaches the catalogue.
+    Spelled out kind by kind so each pair reaches the catalogue.
     """
     if kind == Notification.ALERT_REPORT:
         return ngettext("New report: %(who)s.", "New reports: %(who)s.", total)
@@ -174,10 +164,7 @@ def _said_of(kind: str, total: int) -> str:
 
 
 def sentence(kind: str, who: str, total: int, detail: str = "") -> str:
-    """Return what an alert says, ``who`` already safe markup for the people it names.
-
-    A health alert names a problem instead, and counts them when there are several.
-    """
+    """Return what an alert says, ``who`` already safe markup for the people it names."""
     if kind == Notification.ALERT_RELEASE:
         # A pile names its newest: the one version worth upgrading to.
         return _("New version: MovieBuff %(version)s") % {"version": release_of(detail)[0]}
@@ -194,8 +181,7 @@ def sentence(kind: str, who: str, total: int, detail: str = "") -> str:
 
 def where_it_leads(kind: str, url: str, total: int) -> str:
     """Return where following an alert's line goes: what it is about, or its queue."""
-    # Releases pile as one news, the newest; its address was chosen for its reader,
-    # who may not be let into the health page the others lead to.
+    # Releases pile as one news, the newest; its reader may not be let into the health page.
     if kind == Notification.ALERT_RELEASE and url:
         return url
     if total > 1 or not url:
@@ -205,10 +191,7 @@ def where_it_leads(kind: str, url: str, total: int) -> str:
 
 
 def badge(kind: str, detail: str) -> str:
-    """Return the word an alert is marked with beside its sentence, or ``""``.
-
-    A release that fixes a security hole is the one not to leave for later.
-    """
+    """Return the word an alert is marked with beside its sentence, or ``""``."""
     if kind == Notification.ALERT_RELEASE and release_of(detail)[1]:
         return str(_("Security"))
     return ""
@@ -218,11 +201,7 @@ LINK_LABEL = pgettext_lazy("an alert's link", "Open in Administration")
 
 
 def handled_note(*, by_id, by_label: str, handled: int, total: int, reader_id) -> str:
-    """Return what a line says of what the staff already did about it, or ``""``.
-
-    One alert says who handled it, and a problem gone of itself that it went; a
-    pile counts how many of its alerts are done.
-    """
+    """Return what a line says of what the staff already did about it, or ``""``."""
     if not handled:
         return ""
     if total > 1:

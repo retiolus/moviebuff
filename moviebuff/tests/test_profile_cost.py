@@ -30,9 +30,8 @@ class ScrollingCostsLessThanArrivingTests(TestCase):
         return [q["sql"] for q in captured.captured_queries]
 
     def test_a_continuation_does_not_pay_for_the_tabs_it_does_not_draw(self):
-        # The strip of tabs is the only thing that reads the counts, so a
-        # request for twelve more posters — which draws no strip — is handed
-        # them unrun and never asks for them.
+        # Only the tab strip reads the counts: a request for more posters draws no strip and never
+        # asks.
         self.client.force_login(self.user)
         url = reverse("actor", args=["alice"]) + "?tab=watchlist"
 

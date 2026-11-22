@@ -1,9 +1,5 @@
 {% load i18n sign_ups %}
-{% comment %}
-For a visitor, on a page showing only what this server holds: one line saying
-that signing in shows the rest. Nothing about why. Offers an account only where
-anybody may ask for one.
-{% endcomment %}
+{% comment %}One line telling a visitor that signing in shows the rest; offers an account only where anybody may ask for one.{% endcomment %}
 {% if not user.is_authenticated %}
 {% url 'login' as login_url %}{% url 'register' as register_url %}{% sign_ups_open as anyone_may_join %}
 {% with login=login_url|add:"?next="|add:next_url %}

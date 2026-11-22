@@ -1,12 +1,6 @@
 """What a peer that has never seen a note is shown.
 
-An edit rewrites a note's activity in place, so an entry somebody keeps up to date
-is stored as an ``Update`` from its second tick onward. Offered under that verb
-to a server holding no copy, it is discarded in silence — Takahe looks the post
-up with ``create=False`` and swallows the ``DoesNotExist``. So every surface that
-shows a note to somebody who has not got it says ``Create``: the outbox anyone
-may walk, and the catch-up a follower whose server has none is sent. ``Update``
-stays for a delivery to a server that has a copy to correct.
+An edited entry is stored as an ``Update``, which Takahe discards for a post it does not hold.
 """
 
 from unittest.mock import Mock, patch
@@ -52,7 +46,6 @@ class AsFirstSightTests(SimpleTestCase):
         self.assertEqual(out["object"]["published"], "2026-09-01T10:00:00+00:00")
         self.assertEqual(out["object"]["relatedWith"], [piece])
         self.assertEqual(out["actor"], "a")
-        # The stored row is what the live delivery still sends as the edit.
         self.assertEqual(payload["type"], "Update")
         self.assertIn("updated", payload)
         self.assertIn("updated", obj)
@@ -99,8 +92,8 @@ class CatchUpReachesEditedEntriesTests(TestCase):
         )
 
     def test_an_entry_edited_since_it_was_published_is_still_sent(self):
-        # The entry is made, then changed — which is what turns its stored
-        # activity into an Update and used to take it out of the catch-up.
+        # Editing turns the stored activity into an Update, which a server holding no copy
+        # discards in silence.
         watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         corrected(watched, rating=4.0)
         act = FediActivity.objects.filter(actor=self.actor).order_by("-id").first()
@@ -147,9 +140,6 @@ class CatchUpReachesEditedEntriesTests(TestCase):
             self.assertNotIn("updated", offered["object"])
 
     def test_the_outbox_offers_it_the_same_way(self):
-        # The outbox is the other half: a peer that discovers this account later
-        # walks it instead of being sent a catch-up, and would drop every edited
-        # entry for exactly the same reason.
         watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         corrected(watched, rating=4.0)
 

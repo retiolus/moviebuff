@@ -1,7 +1,4 @@
-{% load i18n %}{% comment %}Which end of a queue comes first. Takes `prefix`, naming the field's id,
-`newest_first`, and `default_newest`, the order the queue's view is read in when the address
-says nothing. That order is sent as no value at all, so that it follows the view when another
-field of the form changes it.{% endcomment %}
+{% load i18n %}{% comment %}Takes `prefix`, `newest_first`, `default_newest`. The default order is sent as no value, so it follows the view when another field changes it.{% endcomment %}
 <label class="form-label" for="{{ prefix }}-sort">{% translate "Sort by" %}</label>
 <select class="form-select" id="{{ prefix }}-sort" name="sort">
   <option value="{% if default_newest %}oldest{% endif %}"{% if not newest_first %} selected{% endif %}>{% translate "Oldest first" %}</option>

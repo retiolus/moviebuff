@@ -1,29 +1,18 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}
-One page of one person's movies. There is no second, private copy of it: the
-page you read about yourself is the page your followers read, minus the things
-only you may act on. That is the same rule the rest of the site federates by —
-one address, one answer — and it is why nothing here repeats what the bar above
-already said.
-{% endcomment %}
 
 {% block page_title %}@{{ profile_user.username }}{% endblock %}
 
-{% comment %}Only where it is read. The calendar is one tab of six, and its
-rules are no use to the five that draw a grid of posters.{% endcomment %}
-{% comment %}Wherever the calendar is one of the tabs, and not only on it: a tab
-opened in place replaces the panel and leaves this head as it was.{% endcomment %}
+{% comment %}Only where it is read: the calendar is one tab of six.{% endcomment %}
+{% comment %}Wherever the calendar is a tab, not only on it: a tab opened in place leaves this head as it was.{% endcomment %}
 {% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
   {% include 'moviebuff/components/avatar.html' with src=profile_user.userprofile.avatar_url size=64 eager=True %}
   <div class="me-auto min-w-0">
-    {% comment %}The name a member chose leads, and the handle stays under it:
-    the handle is what anybody has to type to reach them from another server,
-    so it is never the thing that gets dropped.{% endcomment %}
+    {% comment %}The handle stays under the name: it is what anybody types to reach them from another server.{% endcomment %}
     <h1 class="h3 mb-1">{{ profile_user.userprofile.name }}</h1>
     {% if profile_user.userprofile.display_name %}
     <p class="text-body-secondary small mb-1">@{{ profile_user.username }}</p>
@@ -80,7 +69,6 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
   <p class="text-secondary">
     {% if is_owner %}
       {% translate "No lists yet." %}
-      {# A list is made by putting a first title on it, so this is the only place it can start. #}
       {% translate "Open a movie or a series and add it to a new list." %}
     {% else %}
       {% blocktranslate with name=profile_user.username %}@{{ name }} has no list you can see.{% endblocktranslate %}
@@ -97,15 +85,8 @@ opened in place replaces the panel and leaves this head as it was.{% endcomment 
 {% endif %}
 
 {% elif active_tab == 'calendar' %}
-{% comment %}Before the shelf branches, and before the poster grid the last one
-falls through to: this tab draws neither, and `shelf` is empty here.
-
-Both shapes are drawn when the address names neither, and the stylesheet keeps
-the one the screen has room for — the server is never told how wide a screen is,
-and the right answer differs: a grid is the better overview on a desk and
-unreadable at fifty pixels a day. The one that is not shown is `display: none`,
-so it has no box, the agenda's sentinel never intersects, and nothing asks for a
-page nobody is reading.{% endcomment %}
+{% comment %}Both shapes are drawn when the address names neither; the stylesheet keeps the one that fits.
+The hidden one is `display: none`, so the agenda's sentinel never intersects and asks for no page.{% endcomment %}
 <div{% if calendar.view == 'auto' %} class="cal-auto"{% endif %}>
 {% include 'moviebuff/components/calendar_controls.html' %}
 
@@ -161,8 +142,6 @@ page nobody is reading.{% endcomment %}
 </div>
 
 {% elif shelf.view == 'activity' %}
-{% comment %}The entries a shelf was built from, in the order they were written.
-The switch back to the shelf itself is the one thing above them.{% endcomment %}
 {% include 'moviebuff/components/shelf_controls.html' %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
@@ -172,8 +151,7 @@ The switch back to the shelf itself is the one thing above them.{% endcomment %}
 </div>
 
 {% else %}
-{% comment %}Off an empty shelf, where there is nothing to be ordered. What is
-counted is the whole shelf, never the part of it being read.{% endcomment %}
+{% comment %}Counts the whole shelf, never the part being read.{% endcomment %}
 {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>
   {% include 'users/components/poster_card_list.html' %}

@@ -1,10 +1,4 @@
-"""A peer's post is read here by whoever it was written for, and nobody else.
-
-A post held here reached this server for somebody: everyone, the author's
-followers, or the accounts it names. The page of the account and the page of
-the post showed every one of them to anyone who opened it, a stranger with no
-account here included.
-"""
+"""A peer's post is read here by whoever it was written for, and nobody else."""
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings

@@ -1,33 +1,6 @@
 """What the accounts a member follows have made of a title.
 
-A title's page already says what a grade comes to twice over: what members here
-gave it, and what accounts on other servers gave it. Neither answers the
-question a reader actually arrives with, which is not "what does the world
-think" but "what did the handful of people whose taste I know think". Those
-people are not a third population to average — they are scattered through the
-first two, some on this server and some on any other — so the answer cannot be
-another column beside the figures. It is a list of names, drawn from the very
-rows those figures are taken of.
-
-Every account is read the same way whichever server holds it, because the follow
-graph does not tell them apart either: a :class:`~fedi.models.FediFollowing` row
-names its target by IRI, and that IRI belongs either to a
-:class:`~fedi.models.FediActor` of this server or to a
-:class:`~fedi.models.FediRemoteActor` cached from another. One list of ids
-therefore narrows five tables of entries without a single join.
-
-What the two halves can honestly say is not the same, and the shape here follows
-that rather than papering over it. A member of this server keeps shelves, so
-where they stand on a title is a row to be read. A peer keeps none: what reached
-us is the entries their account published, and the last one about a title is where
-that title stands — the fold :mod:`fedi.shelves` reads a whole account by,
-narrowed here to one title. Neither half is asked how far through a series
-somebody is, because only one of them could answer: an outbox is not a register,
-and a fraction drawn from one would claim a precision nobody has. What both can
-say is the furthest episode they have logged, so that is what both say.
-
-Ten queries whatever the count, because a member may follow hundreds of people
-and a page draws one of these blocks.
+A peer keeps no shelves: its last entry about a title is where it stands, with no fraction quoted.
 """
 
 from __future__ import annotations
@@ -69,50 +42,31 @@ from tv.models import (
     subject_field,
 )
 
-# The order the block reads in: what somebody has seen, what they are in the
-# middle of, what they gave up on, and last what they only mean to watch. A fact
-# before an intention, and the giving-up between the two because it is one of
-# each — they did watch it, and they have stopped.
+# The order the block reads in: seen, in progress, given up, then only meant to watch.
 _READING_ORDER = (WATCHED, WATCHING, TvProgress.DROPPED, WATCHLIST)
 
-# One number per tick, so the furthest episode somebody reached is a maximum the
-# database can take: the season above, the episode below. Ordering by the two
-# columns instead would hand over every tick of every account on the block — a
-# long-running series' worth of rows, to draw one line each. Ten thousand,
-# because an absolute-numbered series really does reach four figures.
+# One number per tick (season above, episode below) so the database can take a maximum, not every
+# tick. Ten thousand: an absolute-numbered series reaches four figures.
 _SEASON_STRIDE = 10_000
 
-# Read once, because both halves of the reach take the same maximum of it.
 _PACKED = F("episode__season__season_number") * _SEASON_STRIDE + F("episode__episode_number")
 
-# Where an account that has named no date at all sorts: last, which is not what
-# comparing a date against nothing would have decided.
+# An account with no date sorts last.
 _UNDATED = datetime.min.replace(tzinfo=UTC)
 
-# What a follower reads of a peer's entries: every account read here is one the
-# reader follows. An entry sent to a few accounts by name is a message to them,
-# not where its author stands for their followers, and never counts here.
+# What a follower reads of a peer's entries; an entry sent to accounts by name never counts here.
 _FOR_A_FOLLOWER = (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE)
 
 
 def circle_on(subject, viewer):
     """Return what the accounts ``viewer`` follows have made of ``subject``.
 
-    ``subject`` is a film or any of the three levels of a series; the reader may
-    be anybody, including nobody. An empty list is the answer to every question
-    that has no answer — signed out, no identity minted, following nobody, or
-    following people who have never touched this title — and the page draws no
-    block at all rather than a block saying so.
-
-    Mutual follows lead, because "somebody I follow who follows me back" is the
-    closest this site has to a friend, and it is the one distinction the follow
-    graph can actually draw.
+    ``subject`` is a film or series level; empty means no block is drawn. Mutual follows lead.
     """
     actor = _reading_as(viewer)
     if actor is None:
         return []
-    # A mute keeps the follow and takes the account out of what is read; so does
-    # a suspension, through the weeks before the account goes.
+    # A mute keeps the follow and takes the account out of what is read; so does a suspension.
     follows = list(
         actor.following.filter(state=FediFollowing.ACCEPTED)
         .exclude(remote_actor_id__in=actor.mutes.values("remote_actor_id"))
@@ -137,14 +91,11 @@ def circle_on(subject, viewer):
     rows = []
     for actor_id, held in standing.items():
         face = faces.get(actor_id)
-        # An account we hold no name for cannot be drawn as a row about somebody:
-        # a face with nothing in it would be a blank line with a grade on it.
+        # An account we hold no name for cannot be drawn as a row.
         if not face or not held["state"]:
             continue
         rows.append({**face, "actor_id": actor_id, "mutual": actor_id in mutual, **held})
-    # Two passes rather than one key: the moments are datetimes and want a
-    # plain reverse, and the ranks above them want none. A stable sort is what
-    # makes the second keep what the first decided.
+    # Two passes: moments want a plain reverse, ranks none; a stable sort keeps the first decision.
     rows.sort(key=lambda row: _moment(row["when"]), reverse=True)
     rows.sort(key=_in_reading_order)
     return rows
@@ -153,9 +104,7 @@ def circle_on(subject, viewer):
 def circle_rating(rows):
     """Return the grade those accounts gave, and how many of them gave one.
 
-    Shaped like every other figure on the ratings card so the block can print it
-    the same way. Withheld below two graders: an average of one person is that
-    person's grade said twice, and their grade is already on their own row.
+    Withheld below two graders: the average of one person is their own grade, already on their row.
     """
     grades = [row["rating"] for row in rows if row["rating"] is not None]
     if len(grades) < 2:
@@ -166,11 +115,7 @@ def circle_rating(rows):
 def followed_places(circle):
     """Return where each account on the block stands in it, by how a page names one.
 
-    Two dictionaries, because a page holds its reviews in two lists that name
-    their authors two different ways: a member by the account they signed up
-    with, a peer by the IRI of theirs. The two are not interchangeable — two
-    servers may each hold a "bob" — so they are kept apart rather than merged
-    into one lookup that would answer for the wrong person.
+    Two dictionaries: members by username, peers by IRI; two servers may hold a "bob".
     """
     return (
         {row["username"]: n for n, row in enumerate(circle) if row["is_local"]},
@@ -181,10 +126,7 @@ def followed_places(circle):
 def led_by(rows, places, whose):
     """Return ``rows`` with the accounts on the block at their head, in its order.
 
-    What is left keeps the order it arrived in, because a stable sort is what
-    makes "these first" mean only that. Each row is also told whether it is one
-    of theirs: an order that explains itself nowhere reads as no order at all,
-    and the row is the only place a page can say why it is where it is.
+    The sort is stable; each row is told whether it is one of theirs, so the order explains itself.
     """
     end = len(places)
     ranked = [(places.get(whose(row), end), _marked(row, whose(row) in places)) for row in rows]
@@ -195,12 +137,7 @@ def led_by(rows, places, whose):
 def _marked(row, followed):
     """Say on the row whether the reader follows whoever wrote it.
 
-    A page hands its reviews over as dicts or as the rows they were read from,
-    depending on which of the two it happens to draw; one template reads one
-    name off either, so both are told the same way. Writing it on a model
-    instance writes nothing to the database — it is a note for the page, made
-    on the copy the page is about to draw, the way a season is given its count
-    of watched episodes on the way to the template.
+    Rows are dicts or model instances; setting it on an instance writes nothing to the database.
     """
     if isinstance(row, dict):
         return {**row, "followed": followed}
@@ -211,10 +148,7 @@ def _marked(row, followed):
 def _reading_as(viewer):
     """Return the identity the reader follows people with, or ``None``.
 
-    Deliberately not :func:`fedi.views.acting_actor`, which also asks whether
-    the reader publishes. Somebody who switched posting off still follows
-    people, and blanking this block for them would answer a question about
-    other accounts with a setting about their own.
+    Not :func:`fedi.views.acting_actor`: someone who switched posting off still follows people.
     """
     if viewer is None or not getattr(viewer, "is_authenticated", False):
         return None
@@ -224,9 +158,7 @@ def _reading_as(viewer):
 def _faces(ids):
     """Return how to draw each account, and which member each local one is.
 
-    Two queries whatever the count, and the id decides local from remote by
-    which table it was found in rather than by reading the IRI — the same rule
-    :func:`fedi.selectors._describe` follows, in the vocabulary a card uses.
+    Two queries; the table an id is found in, not its IRI, says local from remote.
     """
     faces = {}
     by_user = {}
@@ -240,8 +172,7 @@ def _faces(ids):
                 display_name=getattr(profile, "display_name", ""),
                 avatar=getattr(profile, "avatar_url", "") or "",
             ),
-            # Beside the card's own vocabulary because a page that files its
-            # reviews under a member's account needs the account back.
+            # A page that files reviews under a member's account needs the account back.
             "username": actor.user.username,
         }
         by_user[actor.user_id] = actor.actor_id
@@ -284,9 +215,8 @@ def _on_film(movie, by_user, ids):
             WATCHLIST, row["added_date"], permalink=row["ap_object_id"]
         )
 
-    # Newest viewing first, so a member's first row settles where the film stands
-    # and which day it was seen. Their older rows are still read, because a
-    # rewatch logged without a grade does not undo the last grade they gave it.
+    # Newest first so the first row settles the day; older rows still count, as a rewatch without a
+    # grade keeps the last grade.
     for row in (
         Watched.objects.filter(movie=movie, user_id__in=by_user, visibility__in=FOR_A_FOLLOWER)
         .order_by(*NEWEST_FIRST)
@@ -312,8 +242,8 @@ def _on_film(movie, by_user, ids):
         if row["remote_actor_id"] in said:
             continue
         said.add(row["remote_actor_id"])
-        # A review is a viewing, so an account whose viewing never reached us but
-        # whose review did still stands as having seen the film.
+        # A review is a viewing: an account whose review reached us but not its viewing has seen the
+        # film.
         held = standing.setdefault(row["remote_actor_id"], _held(WATCHED, None))
         _peer_said(held, row)
 
@@ -336,9 +266,7 @@ def _on_series(subject, by_user, ids):
             standing[by_user[row["user_id"]]] = _held(
                 WATCHLIST, row["added_date"], permalink=row["ap_object_id"]
             )
-        # A standing outranks an intention, and it is the only row that can say
-        # somebody stopped: dropped is a fact about what happened, which is the
-        # axis TvProgress holds and TvWatchlist has no word for.
+        # A standing outranks an intention, and only it can say somebody stopped (dropped).
         for row in (
             TvProgress.objects.live()
             .filter(visibility__in=FOR_A_FOLLOWER)
@@ -384,8 +312,7 @@ def _on_series(subject, by_user, ids):
             continue
         said.add(row["remote_actor_id"])
         held = standing.setdefault(row["remote_actor_id"], _held("", None))
-        # An entry naming no standing but carrying a grade or words is still
-        # somebody saying they watched the thing.
+        # An entry with a grade or words but no standing is still someone saying they watched it.
         held["state"] = WIRE_STATE_DISPLAY.get(row["watch_state"]) or WATCHED
         _peer_said(held, row)
 
@@ -397,27 +324,13 @@ def _on_series(subject, by_user, ids):
 def _gave_up(standing, subject, ids):
     """Say where a peer stands on a series they only ever logged episodes of.
 
-    Their episode entries carry it — an episode is atomic, so its own standing is
-    "complete" whatever the series is doing, and what the series is doing rides
-    beside it. Without reading that, somebody who watched three episodes and gave
-    up read here as somebody still watching, because logged episodes was all this
-    had to go on.
-
-    An entry about the series itself is the more direct statement and keeps its
-    say; this only answers where nothing else did. The episodes are the ones
-    under the subject, so a season's page is told about that season and a
-    series' page about the series.
+    Their episode entries carry it; a series entry keeps its say over this.
     """
     under = _under(subject)
     if under is None:
         return
-    # The entry published last, one per account, and still the one query it costs
-    # whatever they have logged. Not the last one stored: a collection is read
-    # newest first, so backfilling a peer files their oldest entry under the
-    # highest id, and a series somebody gave up on and came back to finish read
-    # here as abandoned. An entry carrying no moment — a note written before entries
-    # carried one — sorts behind every dated one, and of two entries naming the
-    # same instant the row stored last settles it.
+    # The entry published last, one per account, not the last stored: backfilling files the oldest
+    # under the highest id. No moment sorts behind every dated one; the last stored breaks a tie.
     latest = (
         without_removed(
             FediRemoteTvReview.objects.filter(
@@ -445,9 +358,7 @@ def _gave_up(standing, subject, ids):
 def _seen_by(standing, who, when, row):
     """Put an account's viewing in ``standing``, or leave the one already there.
 
-    A member's newest viewing is read first, so the row that arrives second is
-    an older one — it says nothing new about where the film stands and must not
-    move the day back.
+    A member's newest viewing is read first, so a later row is older and must not move the day back.
     """
     held = standing.get(who)
     if held is None or held["state"] != WATCHED:
@@ -466,8 +377,7 @@ def _also_said(held, row):
 def _peer_entries(standing, entries, ids):
     """Read where peers stand from the entries they published about one title.
 
-    Oldest first, so the last thing an account said about the title is what
-    stands: a film wished for and then watched has left the watchlist.
+    Oldest first, so the last thing said stands: a film wished for then watched left the watchlist.
     """
     rows = (
         newest_per_note(
@@ -495,9 +405,7 @@ def _peer_entries(standing, entries, ids):
 def _peer_said(held, row):
     """Lay a peer's own words over the entry that carried them.
 
-    The review is the richer of the two records — it is where the grade and the
-    text are — so it wins those. Where the title stands stays the entry's answer,
-    which is the one that took every later entry into account.
+    The review wins the grade and text; where the title stands stays the entry's answer.
     """
     if row["rating"] is not None:
         held["rating"] = row["rating"]
@@ -510,20 +418,7 @@ def _peer_said(held, row):
 def _reached(standing, subject, by_user, ids):
     """Say how far into the series each account on the block has got, in episodes they logged.
 
-    The furthest episode, never a fraction: only a member of this server has
-    every tick recorded here, and quoting a proportion for a peer would turn the
-    part of their history that happens to have arrived into the whole of it.
-
-    Always as far as the whole series, whichever of its pages the block is on:
-    "up to S01E06" on season one's page, for somebody already into season three,
-    read as somebody who stopped there. Who is on the block is still the page's
-    to say — an account appears for an episode logged under it — and the badge
-    and the grade beside them stay the page's own.
-
-    An account that has logged episodes and said nothing about the subject is
-    watching it. Said of a peer that is a reading rather than a record, and the
-    line beside it shows its working; where their entries do say how the series is
-    going, :func:`_gave_up` has already said it and this leaves it alone.
+    The furthest episode across the whole series, never a fraction; episodes alone read as watching.
     """
     series = {"episode__season__show": _series_of(subject)}
     here = _on_the_page(subject)
@@ -574,8 +469,7 @@ def _on_the_page(subject) -> Q:
 def _under(subject):
     """Return the filter naming the episodes below a subject, or ``None``.
 
-    An episode has nothing below it, and so has no distance into anything to
-    report: it is the thing itself.
+    An episode has nothing below it.
     """
     if isinstance(subject, TvShow):
         return {"episode__season__show": subject}
@@ -604,10 +498,7 @@ def _in_reading_order(row):
 def _moment(when):
     """Return an instant to order by, whatever kind of date was recorded.
 
-    A peer says which *day* it watched something and this server says which
-    moment, and the two land in the same column of the same list. A day is not a
-    moment, so it becomes one — the same conversion :func:`fedi.cards.note_moment`
-    makes on the way in, for the same reason.
+    A peer says a *day*, this server a moment: a day becomes one (:func:`fedi.cards.note_moment`).
     """
     if isinstance(when, datetime):
         return when

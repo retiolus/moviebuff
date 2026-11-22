@@ -1,14 +1,4 @@
-"""An account on a catalogue reads here the way an account on a sibling does.
-
-NeoDB keeps a catalogue of works and logs them as this server logs films: its
-accounts therefore get a page here — what they watched, what they mean to watch,
-what they said — rather than a card pointing at somebody else's server.
-
-Two things bound it. A catalogue holds more kinds of work than this one does,
-and an entry about a book is not something this server can file, show or act on.
-And a catalogue's outbox holds the posts themselves where a sibling's holds the
-activities that raised them, which is not a reason to read neither.
-"""
+"""An account on a catalogue reads here the way an account on a sibling does."""
 
 from unittest.mock import patch
 
@@ -75,14 +65,11 @@ class CataloguePeerSyncTests(TestCase):
             patch("fedi.services.remote_sync.is_moviebuff_actor", return_value=False),
             patch("fedi.services.remote_sync.is_catalogue_actor", return_value=True),
             patch("fedi.services.remote_sync.collection_pages", side_effect=walk),
-            # Nothing here is about resolving a film; that is its own suite.
             patch("fedi.services.movies.fetch_ap_object", return_value=None),
         ):
             return sync_remote_actor(ACTOR_ID)
 
     def test_a_catalogue_account_has_its_history_read(self):
-        # It used to be left alone: only a sibling's outbox was ever opened, so
-        # a catalogue account's page here was a name and a follow button.
         result = self.sync([entry(1), entry(2)])
 
         self.assertTrue(result["read_outbox"])
@@ -94,8 +81,8 @@ class CataloguePeerSyncTests(TestCase):
         stored = FediRemoteActivity.objects.get()
 
         self.assertEqual(stored.type, "Create")
-        # Filed without the slash the catalogue minted it with: the spelling
-        # every table joined to this column uses (see ``note_id_of``).
+        # Filed without the slash the catalogue minted it with: the spelling every table joined to
+        # this column uses (``note_id_of``).
         self.assertEqual(stored.object_id, "https://catalogue.example/posts/1")
         self.assertEqual(stored.payload["object"]["id"], "https://catalogue.example/posts/1/")
 
@@ -128,8 +115,7 @@ class CatalogueDetectionTests(TestCase):
     """What a server has to say about itself to have its entries read."""
 
     def setUp(self):
-        # NodeInfo is fetched at an address that has been checked, so the names
-        # here have to look like they are on the public internet.
+        # NodeInfo is fetched at a checked address, so the names here must look public.
         resolver = resolving_publicly()
         resolver.start()
         self.addCleanup(resolver.stop)
@@ -214,9 +200,6 @@ class CataloguePeerPageTests(TestCase):
             type="Create",
             payload={"type": "Create", "object": entry(1)},
         )
-        # Filed against the film as ingestion files it: a catalogue's note names
-        # the work by an address, and which film that is was settled when the
-        # entry arrived rather than by the page drawing it.
         FediRemoteActivity.objects.filter(pk=stored.pk).update(movie=self.movie)
 
         response = self.page()
@@ -234,14 +217,6 @@ class CataloguePeerPageTests(TestCase):
         FediRemoteActivity.objects.filter(pk=row.pk).update(movie=movie)
 
     def test_the_numbers_count_what_the_tabs_show(self):
-        """Each tab's number is the length of that tab, and nothing else.
-
-        A catalogue account's page is read against the account's own site, where
-        the same numbers are far larger — the outbox holds the latest
-        posts and nothing under them. What this server may not do is disagree
-        with itself: a number that counts something the tab beside it does not
-        list is the one thing a reader can catch us at.
-        """
         other = Movie.objects.create(tmdb_id=550, title="Fight Club", release_date="1999-10-15")
         self.stored(1, self.movie)
         self.stored(2, other, status="wishlist")

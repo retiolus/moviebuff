@@ -65,7 +65,6 @@ class NoteHTMLTests(TestCase):
         response = self.client.get(f"/notes/{self.note_uuid}")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Accept", response["Vary"])
-        # This page is the permalink: a link to it from inside it said nothing.
         self.assertNotContains(response, "Permalink")
         self.assertContains(response, "hello world")
         self.assertContains(
@@ -97,7 +96,6 @@ class NoteHTMLTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        # The stored note, plus the context it needs to stand on its own.
         self.assertJSONEqual(response.content, {"@context": AP_CONTEXT, **self.note_obj})
         self.assertIn("Accept", response["Vary"])
 
@@ -140,7 +138,6 @@ class NoteHTMLTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        # The stored note, plus the context it needs to stand on its own.
         self.assertJSONEqual(response.content, {"@context": AP_CONTEXT, **self.note_obj})
         self.assertIn("Accept", response["Vary"])
 

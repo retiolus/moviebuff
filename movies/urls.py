@@ -4,9 +4,7 @@ from django.views.generic.base import RedirectView
 from . import views
 
 urlpatterns = [
-    # The catalogue search moved up to one address for movies and series alike;
-    # this is where it used to answer, and an installed icon or a bookmark may
-    # still point here, so it forwards the words on rather than 404.
+    # The catalogue search's old address: an installed icon or bookmark forwards the words.
     path(
         "search/",
         RedirectView.as_view(pattern_name="search", query_string=True),
@@ -21,8 +19,7 @@ urlpatterns = [
         views.retract_watched,
         name="retract_watched",
     ),
-    # Where putting a film on a list began before lists held series too. Kept as
-    # an address because a link to it may sit in a bookmark.
+    # Where putting a film on a list began: kept for bookmarks.
     path(
         "watchlist/add/<int:movie_id>/",
         RedirectView.as_view(url="/lists/add/movie/%(movie_id)s/", permanent=True),
@@ -41,9 +38,7 @@ urlpatterns = [
     path("watched/simple/add/<int:movie_id>/", views.add_watched, name="add_watched"),
     path("details/<int:movie_id>/", views.movie_details, name="movie_details"),
     path("details/<int:movie_id>/ratings/", views.movie_ratings, name="movie_ratings"),
-    # Every review of a film, where the film's own page shows only the first
-    # screenful. Two addresses and not one with two paginated lists on it: each
-    # answers for one list, so "show more" is never ambiguous.
+    # Every review of a film, one list per address: "show more" is never ambiguous.
     path(
         "details/<int:movie_id>/reviews/",
         views.movie_review_page,

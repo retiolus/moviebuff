@@ -1,11 +1,5 @@
 {% load i18n moderation_releases %}
-{% comment %}The heading, the groups of the area and the strip of tabs of the group
-the page is in. Takes `sections` (moderation.sections.sections_for). Links, not
-a widget: each tab is a page with its own address. Only the strip of tabs is
-`.app-tabs`, so js/touch_navigation.js slides and opens in place within one
-group, and a group is a whole page away; the groups are swapped in with the
-strip all the same, for the counts they carry. A newer release is announced
-above it all, to whoever is told of one.{% endcomment %}
+{% comment %}Takes `sections`. Only the strip of tabs is `.app-tabs`, so js/touch_navigation.js slides within one group; groups swap with the strip for their counts.{% endcomment %}
 {% release_banner %}
 <h1 class="h4 mb-3" id="tab-heading">{% translate "Administration" %}</h1>
 <nav aria-label="{% translate 'Administration' %}">

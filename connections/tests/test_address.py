@@ -1,15 +1,6 @@
 """Which addresses this server will dial when a member asks it to fetch their library.
 
-The only outbound call on this server whose target is chosen by somebody outside
-it, which makes it the only one that can be pointed back at the machine it runs
-on. MovieBuff lives on a public VPS, where the addresses worth reaching are not
-out on the internet at all — the loopback the site itself listens on, the
-container network beside it, the metadata service one hop away — so what is
-pinned here is a refusal rather than a capability, and each case below is a way
-somebody could try to spend this server's position on the network.
-
-The key travels with the request, which is the other half of it: an address is
-carried only over https, whatever a member typed.
+The target is a stranger's choice: loopback, the container network and metadata are refusals.
 """
 
 import socket
@@ -25,7 +16,6 @@ from connectors.media_server import Refusal, UnreachableServer, safe_base_url
 
 
 def resolving_to(*addresses):
-    """Patch name resolution so a name answers with exactly these addresses."""
     infos = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, 443)) for address in addresses]
     return patch("socket.getaddrinfo", return_value=infos)
 
@@ -51,8 +41,6 @@ class SchemeTests(SimpleTestCase):
 
 
 class InsideTests(SimpleTestCase):
-    """Every address a member's own network lives at, and the one the cloud hides behind."""
-
     def test_an_address_written_as_one_is_judged_without_a_lookup(self):
         inside = (
             "https://127.0.0.1:8096",
@@ -80,8 +68,8 @@ class InsideTests(SimpleTestCase):
             safe_base_url("https://jellyfin.example.org")
 
     def test_a_name_answering_from_both_sides_is_refused(self):
-        # The private answer is the one that can be served on the request that
-        # counts, so a name is judged on all of its records and not the first.
+        # A name is judged on all its records, not the first: the private one may serve the real
+        # request.
         with resolving_to("93.184.216.34", "192.168.1.20"), self.assertRaises(UnreachableServer):
             safe_base_url("https://jellyfin.example.org")
 
@@ -98,11 +86,8 @@ class SlowResolverTests(SimpleTestCase):
     """A name is judged while a member is in front of the form, so it is timed."""
 
     def test_a_resolver_that_never_answers_is_given_up_on_rather_than_waited_out(self):
-        # The one bound none of the timeouts around it covers: a name is looked
-        # up by a library call that answers to the resolver's own budget of tens
-        # of seconds and to nothing said from here. A member who owns a domain
-        # can point it at a nameserver that says nothing at all, and each press
-        # would then hold a worker for as long as it pleased them.
+        # The one bound no timeout covers: the resolver's own budget is tens of seconds, and a
+        # silent nameserver would hold a worker per press.
         answer = threading.Event()
 
         def never(*names, **options):
@@ -117,18 +102,16 @@ class SlowResolverTests(SimpleTestCase):
                 finally:
                     answer.set()
 
-        # And told apart from a name that answers with nothing: "check it for a
-        # typo" is the wrong thing to say to somebody whose address is spelled
-        # perfectly and whose nameserver is asleep.
+        # Told apart from a name answering nothing: "check for a typo" misleads a sleeping
+        # nameserver.
         self.assertEqual(refused.exception.reason, Refusal.LOOKUP_TOO_SLOW)
 
 
 class NormaliseTests(SimpleTestCase):
     def test_a_public_address_comes_back_as_what_every_request_is_glued_to(self):
         with resolving_to("93.184.216.34"):
-            # The path is kept — Jellyfin behind a reverse proxy commonly lives
-            # under one — while the trailing slash, the query and the fragment go,
-            # since this string is glued to a path for every request made with it.
+            # The path is kept (Jellyfin behind a reverse proxy); trailing slash, query and fragment
+            # go.
             self.assertEqual(
                 safe_base_url("https://media.example.org:8920/jellyfin/?x=1#top"),
                 "https://media.example.org:8920/jellyfin",
@@ -136,12 +119,9 @@ class NormaliseTests(SimpleTestCase):
 
 
 class DialledWhereItWasJudgedTests(SimpleTestCase):
-    """Judging the name and dialling it are two questions, asked once between them.
+    """Judging the name and dialling it are asked once between them.
 
-    A member's server is judged while they are looking at the form, and read from
-    minutes later on a worker. A name is free to answer differently in between —
-    that is DNS rebinding, and it is the reason the addresses travel with the
-    connector instead of being thrown away once they have been approved.
+    A name may answer differently minutes later (DNS rebinding).
     """
 
     def test_every_call_is_dialled_at_the_addresses_that_were_judged(self):

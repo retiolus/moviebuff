@@ -1,9 +1,4 @@
-"""A delivery is read only once its signature binds the request, its body and its date.
-
-The key is read where its id says it lives, and has to be its owner's: at the
-actor's own address, or published apart from it by a server that names the
-actor it belongs to, whose own document then carries the same key.
-"""
+"""A delivery is read only once its signature binds the request, its body and its date."""
 
 import json
 from datetime import timedelta

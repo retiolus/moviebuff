@@ -1,8 +1,4 @@
-"""Somebody answering a note of ours has to end up under that note.
-
-The answer comes from a server nobody here follows and knows nothing about
-movies: what it says is a sentence, and where it belongs is the thread.
-"""
+"""Somebody answering a note of ours has to end up under that note."""
 
 import json
 from unittest.mock import patch
@@ -39,9 +35,8 @@ def actor_doc(actor_id=STRANGER, username="someone", name="Someone"):
 class IncomingReplyTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        # The inbox rate-limits per IP through the cache, and the cache outlives
-        # a test: without this, whether a delivery lands depends on how many
-        # other inbox tests ran first.
+        # The inbox rate-limits per IP through the cache, which outlives a test: delivery would
+        # depend on test order.
         User = get_user_model()
         cls.user = User.objects.create_user(username="alice", password="pwd")
         profile = cls.user.userprofile
@@ -98,7 +93,6 @@ class IncomingReplyTests(TestCase):
         }
 
     def test_a_reply_from_a_stranger_is_kept_under_the_note(self):
-        # Nobody follows this account, and nobody needs to: it is answering us.
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
 
         reply = FediReply.objects.get()
@@ -117,7 +111,6 @@ class IncomingReplyTests(TestCase):
         self.assertContains(page, "C VRAI.")
         self.assertContains(page, "1 reply")
         self.assertNotContains(page, "No replies yet")
-        # The post is ours, so the whole conversation is here.
         self.assertNotContains(page, "Partial conversation")
 
     def test_an_answer_to_an_answer_hangs_from_it(self):

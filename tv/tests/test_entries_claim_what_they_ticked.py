@@ -1,8 +1,4 @@
-"""Migration tv.0029 gives a season or series viewing the episodes it ticked.
-
-A viewing logged in one tap never recorded them, so narrowing who may read it left
-its episodes, and the standing counted from them, where they were.
-"""
+"""Migration tv.0029 gives a season or series viewing the episodes it ticked."""
 
 import datetime
 import importlib

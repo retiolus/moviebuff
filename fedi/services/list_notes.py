@@ -1,16 +1,6 @@
 """Write the post a list is published in, and the documents its address serves.
 
-A list goes out the way NeoDB federates a collection: an ordinary ``Note``, which
-any server shows as a post, carrying among its pieces a ``Shelf`` that holds the
-list itself — its name, what it is for, and its titles as ``ShelfItem``s, or
-the address of their pages. A
-catalogue keeps a copy of the list from that envelope and follows its edits; a
-server that knows nothing of catalogues shows the name, the description and a
-link.
-
-The lists app owns the rows and hands this module plain values
-(:class:`ListHeader`, :class:`ListedWork`): the wire format is built here, and
-nothing here reads a list.
+A list goes out as NeoDB federates a collection: a ``Note`` carrying a ``Shelf``.
 """
 
 from __future__ import annotations
@@ -34,8 +24,8 @@ from fedi.services.notes import note_collections, stands_in_place, withdraw_note
 from fedi.services.pieces import SHELF_ITEM_TYPE, SHELF_TYPE
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, ap_time, enqueue_fanout, wire_body
 
-# Below the 50 KiB over which Takahē, and so NeoDB, refuses an inbox body
-# (JSONLD_MAX_SIZE), with room to spare.
+# Below the 50 KiB over which Takahē, and so NeoDB, refuses an inbox body (JSONLD_MAX_SIZE),
+# with room to spare.
 INLINE_BUDGET_BYTES = 40 * 1024
 # NeoDB's AP_PAGE_SIZE: a page of titles holds what one of its own pages holds.
 ITEMS_PAGE_SIZE = 100
@@ -68,7 +58,6 @@ class ListHeader:
 
 
 def note_url(note_uuid: UUID) -> str:
-    """Return the address of the post a list is published in."""
     return absolute_url(reverse("note_object", args=[note_uuid]))
 
 
@@ -80,10 +69,7 @@ def _paragraphs(text: str) -> str:
 def list_content(header: ListHeader, *, described: bool = True) -> str:
     """Return the text a server that knows nothing of lists shows: name, description, link.
 
-    Nothing in it depends on the titles. An add, a removal or a move then sends
-    an ``Update`` whose text is unchanged, which Mastodon records as no edit and
-    tells no booster about; a rename or a new description is an edit, and shows
-    as one.
+    Independent of the titles: Mastodon records an unchanged ``Update`` text as no edit.
     """
     parts = [f"<p><strong>{escape(header.title)}</strong></p>"]
     if described and header.description:
@@ -95,7 +81,7 @@ def list_content(header: ListHeader, *, described: bool = True) -> str:
 def shelf_item(work: ListedWork) -> dict:
     """Return one title as NeoDB writes a member of a collection (``ap_member_entry``).
 
-    No id and no position: the order of the array is the order of the list.
+    No id and no position: array order is list order.
     """
     item = {"type": SHELF_ITEM_TYPE, "withRegardTo": work.url}
     if work.note:
@@ -117,17 +103,15 @@ def envelope(
 ) -> dict:
     """Return the ``Shelf`` a list travels as; ``works=None`` names its titles by reference.
 
-    Never a ``shelfType``: NeoDB routes a ``Shelf`` carrying one to the shelves
-    every account has (watched, wished for…), and one without it to collections.
-    ``updated`` is always there, because NeoDB keeps or drops its copy by it.
+    Never a ``shelfType`` (NeoDB routes those to account shelves); ``updated`` is always set.
     """
     shelf = {
         "id": header.url,
         "type": SHELF_TYPE,
         "name": header.title,
         "content": header.description,
-        # NeoDB renders a collection's brief as Markdown whatever it is told; it is
-        # written here as typed, and plain text reads as Markdown save a few marks.
+        # NeoDB renders a collection's brief as Markdown whatever it is told; it is written
+        # here as typed, and plain text reads as Markdown save a few marks.
         "mediaType": "text/plain",
         "published": ap_time(header.created_at),
         "updated": ap_time(header.updated_at),
@@ -139,8 +123,8 @@ def envelope(
         shelf["first"] = _page_url(header, 1)
         shelf["last"] = _page_url(header, last_page(total))
     else:
-        # An empty array, never a missing one: it is what tells NeoDB to empty
-        # its copy (fetch_remote_list_members).
+        # An empty array, never a missing one: it is what tells NeoDB to empty its copy
+        # (fetch_remote_list_members).
         shelf["orderedItems"] = [shelf_item(work) for work in works]
     return shelf
 
@@ -158,10 +142,9 @@ def items_collection(header: ListHeader, *, total: int) -> dict:
 
 
 def items_page(header: ListHeader, *, total: int, page: int, works: Sequence[ListedWork]) -> dict:
-    """Return page ``page`` of a list's titles, ``works`` being the titles on it.
+    """Return page ``page`` of a list's titles, shaped as NeoDB's (``ap_items_page``).
 
-    Shaped as NeoDB's own pages (``ap_items_page``): ``prev`` and ``next`` only
-    while they name a page that exists, so a page past the end links nowhere.
+    ``prev`` and ``next`` appear only for pages that exist.
     """
     last = last_page(total)
     doc = {
@@ -181,8 +164,7 @@ def items_page(header: ListHeader, *, total: int, page: int, works: Sequence[Lis
 def list_document(header: ListHeader, *, author: str, total: int) -> dict:
     """Return what a list's address answers a peer: its envelope, always by reference.
 
-    Nobody mirrors a list from it — the envelope inside the post is what is
-    read — so it takes the one shape that never grows.
+    Nobody mirrors a list from it, so it takes the one shape that never grows.
     """
     return {"@context": AP_CONTEXT, **envelope(header, author=author, total=total, works=None)}
 
@@ -205,8 +187,8 @@ def _payload(
     addressing = addressed_as(visibility, followers_url)
     content = list_content(header, described=described)
     text_edited = _text_edited(header, content, written) if verb == UPDATE else None
-    # Dated by the list, never by the write: a list's post is filed where the list
-    # was made, here and on Mastodon, so no change brings it back to the top.
+    # Dated by the list, never by the write: a list's post is filed where the list was made,
+    # here and on Mastodon, so no change brings it back to the top.
     published = ap_time(header.created_at)
     note = {
         "id": note_id,
@@ -238,9 +220,7 @@ def _payload(
 def _text_edited(header: ListHeader, content: str, written: dict | None) -> str | None:
     """Return when the post's text last changed, ``None`` while it never has.
 
-    The Note's ``updated`` is what Mastodon, on a post it fetches, and Takahē, on
-    every ``Update``, show as an edit; the titles moving the envelope's clock is
-    not one. ``written`` is the Note the post carries now, if known.
+    Mastodon and Takahē show the Note's ``updated`` as an edit: titles must not move it.
     """
     if not isinstance(written, dict) or written.get("content") != content:
         return ap_time(header.updated_at)
@@ -252,8 +232,8 @@ def _fits(activity: dict) -> bool:
     return len(wire_body(activity)) <= INLINE_BUDGET_BYTES
 
 
-# The fewest bytes one title takes inline. A list with more titles than the
-# budget holds of these cannot travel inline, and is not serialised to find out.
+# The fewest bytes one title takes inline. A list with more titles than the budget holds of
+# these cannot travel inline, and is not serialised to find out.
 _LEAST_ITEM_BYTES = len(wire_body(shelf_item(ListedWork(url="", note=""))))
 
 
@@ -270,23 +250,7 @@ def list_activity(
 ) -> dict:
     """Return the activity a list is published in, its titles by reference or inline.
 
-    By reference, as NeoDB sends its own collections, so that each of its reads
-    walks the titles as they stand: NeoDB retries a read it could not finish
-    with the titles it was first handed, and an inline copy would bring back,
-    minutes later, what a change since took off. Only a followers-only list
-    goes inline, within the budget, because NeoDB reads pages as its own
-    server, which no list kept for followers answers.
-
-    Whether the text carries the description is settled first, on the widest
-    activity this title and description could ever travel in — by reference,
-    edited, to the widest audience, with the most titles a list could declare.
-    So it never changes because the titles did, nor between a ``Create`` and the
-    ``Update``s after it: a text that changed would be an edit on Mastodon. When
-    the description is too heavy for both copies, the text leaves it out and the
-    envelope keeps it whole.
-
-    ``written`` is the Note an ``Update`` replaces: while the text is the same,
-    the Note keeps the ``updated`` it had, or still has none.
+    Inline only for followers-only lists: NeoDB retries by reference with its first titles.
     """
     shape = {
         "author": author,
@@ -346,11 +310,7 @@ def write_list_note(
 ) -> tuple[FediActivity, UUID]:
     """Write the post a list is published in, and send it to whoever it is for.
 
-    ``activity`` and ``note_uuid`` are the post the list stands in now, if any:
-    it is edited in place while it stands for the same readers, and otherwise
-    withdrawn and written anew at a new address, never one used before.
-    ``announce`` is whether it is news: a record is sent by its first edit that is.
-    Atomic on its own, because it writes up to three times.
+    Edited in place for the same readers, else withdrawn and rewritten at a new address.
     """
     actor = owner.fediactor
     profile = owner.userprofile
@@ -389,8 +349,8 @@ def write_list_note(
             narrowed_by_limit=header.visibility != chosen,
             backfilled=not announce,
         )
-        # A list's post stands where the list was made, so no page brings it back
-        # up. ``created_at`` is auto_now_add, which ignores a value given to create.
+        # A list's post stands where the list was made, so no page brings it back up.
+        # ``created_at`` is auto_now_add, which ignores a value given to create.
         FediActivity.objects.filter(pk=act.pk).update(created_at=header.created_at)
         act.created_at = header.created_at
     else:

@@ -1,14 +1,10 @@
-{% comment %}The interface language, for members and signed-out visitors alike. A
-member's choice is written to their profile and follows them to any browser; a
-visitor's is kept in a cookie. Each language is named in itself, which is the one
-label a reader who cannot read the current language still recognises.{% endcomment %}
+{% comment %}The interface language: a member's choice goes to their profile, a visitor's to a cookie.{% endcomment %}
 {% load i18n %}
 {% get_current_language as CURRENT_LANGUAGE %}
 {% get_available_languages as AVAILABLE_LANGUAGES %}
 {% get_language_info_list for AVAILABLE_LANGUAGES as languages %}
 <form action="{% url 'set_language' %}" method="post" class="d-flex align-items-center gap-2">
     {% csrf_token %}
-    {# Back to the page this was submitted from, whichever one that is. #}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <label class="visually-hidden" for="id_language_switcher">{% translate "Language" %}</label>
     <select class="form-select form-select-sm w-auto" id="id_language_switcher" name="language" data-language-switcher>
@@ -16,7 +12,6 @@ label a reader who cannot read the current language still recognises.{% endcomme
         <option value="{{ language.code }}"{% if language.code == CURRENT_LANGUAGE %} selected{% endif %}>{{ language.name_local|capfirst }}</option>
         {% endfor %}
     </select>
-    {% comment %}Hidden once script can submit the form on its own, which is what
-    data-language-switcher does. Without script it is the only way through.{% endcomment %}
+    {% comment %}Hidden once script submits the form itself (data-language-switcher); without it, the only way through.{% endcomment %}
     <button type="submit" class="btn btn-sm btn-outline-secondary" data-language-submit>{% translate "Change" %}</button>
 </form>

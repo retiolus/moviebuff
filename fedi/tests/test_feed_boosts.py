@@ -88,7 +88,6 @@ class FeedBoostTests(TestCase):
 
         html = self.feed()
 
-        # Carol wrote it; Bob only passed it on. The byline names the author.
         self.assertIn("@carol@third.example", html)
 
     def test_nothing_is_passed_on_to_somebody_who_follows_nobody(self):

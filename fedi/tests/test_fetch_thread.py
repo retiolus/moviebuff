@@ -1,10 +1,4 @@
-"""Going to get the answers a peer's post has on the server that holds it.
-
-They were written to an audience that did not include this server, so the only
-way they reach it is by being asked for. What that walk must not do is trust the
-collection it is reading, follow it for ever, or bring back somebody's words on
-another server's say-so.
-"""
+"""Going to get the answers a peer's post has on the server that holds it."""
 
 import json
 import time
@@ -107,8 +101,6 @@ class FetchThreadTests(TestCase):
             patch("fedi.answers.fetch_actor", return_value=actor_doc()),
         ):
             return absorb_thread(POST)
-
-    # --- one hostile answer -------------------------------------------------
 
     def kept(self):
         return set(FediReply.objects.values_list("ap_id", flat=True))
@@ -237,8 +229,6 @@ class FetchThreadTests(TestCase):
 
         self.assertEqual(self.kept(), {ANSWER, second, DEEPER})
 
-    # --- asking for it -------------------------------------------------------
-
     def test_opening_a_peer_s_post_asks_its_server_for_the_conversation(self):
         with patch("fedi.tasks._queue") as queued:
             self.client.get(reverse("remote_note", args=[self.post.id]))
@@ -246,7 +236,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(queued.call_args.args[1:], (POST,))
 
     def test_opening_it_again_asks_nothing(self):
-        """A thread does not change in the time it takes somebody to read it."""
         with patch("fedi.tasks._queue") as queued:
             self.client.get(reverse("remote_note", args=[self.post.id]))
             self.client.get(reverse("remote_note", args=[self.post.id]))
@@ -254,7 +243,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(queued.call_count, 1)
 
     def test_the_page_that_started_a_walk_redraws_the_thread_until_it_is_over(self):
-        """Answers come back while the reader is on the page, and are drawn as they do."""
         page = reverse("remote_note", args=[self.post.id])
         with patch("fedi.tasks._queue"):
             during = self.client.get(page).content.decode()
@@ -267,7 +255,6 @@ class FetchThreadTests(TestCase):
         self.assertIn("Nobody has replied yet.", after)
 
     def test_a_walk_says_it_is_over_even_when_it_fails(self):
-        """Or the page would go on asking for a thread that is never coming."""
         from fedi.tasks import fetch_thread_task
 
         with patch("fedi.tasks._queue"):
@@ -283,8 +270,6 @@ class FetchThreadTests(TestCase):
         self.assertFalse(thread_walking(POST))
 
     def test_a_post_of_our_own_is_asked_about_too(self):
-        # Its own answers all came here; what was said back to one of those was
-        # addressed to whoever wrote it, and reached us only by chance.
         with patch("fedi.tasks._queue") as queued:
             asked = ask_for_thread("https://example.com/notes/ours")
 
@@ -292,9 +277,6 @@ class FetchThreadTests(TestCase):
         queued.assert_called_once()
 
     def test_a_walk_under_our_own_post_starts_at_the_answers_it_holds(self):
-        # Nothing to ask about the post itself — this server serves its
-        # collection — so the walk begins one level in, at each answer a peer
-        # sent us, looking for what was said back to those.
         ours = "https://example.com/notes/ours"
         FediReply.objects.create(
             parent_note_id=ours,
@@ -326,8 +308,6 @@ class FetchThreadTests(TestCase):
         kept = FediReply.objects.get(ap_id=DEEPER)
         self.assertEqual(kept.parent_note_id, ours)
         self.assertEqual(kept.depth, 2)
-
-    # --- walking it ----------------------------------------------------------
 
     def test_an_answer_named_by_the_collection_is_kept_under_the_post(self):
         read = self.walk(
@@ -365,7 +345,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(FediReply.objects.get(ap_id=DEEPER).depth, 2)
 
     def test_an_answer_that_answers_something_else_is_left_where_it_is(self):
-        """A collection is a claim; the answer itself says what it answers."""
         read = self.walk(
             {f"{POST}/replies": [ANSWER]},
             {ANSWER: note(ANSWER, author=STRANGER, answers="https://mamot.example/notes/other")},
@@ -391,7 +370,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(read["kept"], 0)
 
     def test_words_carried_by_the_collection_are_fetched_and_not_believed(self):
-        """A server is authoritative for what it serves under its own name."""
         listed = note(ANSWER, author=STRANGER, answers=POST, content="<p>claimed</p>")
         fetched = note(ANSWER, author=STRANGER, answers=POST, content="<p>actual</p>")
 
@@ -419,12 +397,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(read["asked"], 5)
 
     def test_the_replies_a_note_names_by_reference_are_reached(self):
-        """What the post carries is an id and a type; the walk has to follow it.
-
-        This is the whole path, transport aside: no collection helper is stood
-        in for, because the stub is exactly what used to make every thread come
-        back empty.
-        """
         import json
 
         served = {
@@ -471,7 +443,6 @@ class FetchThreadTests(TestCase):
             {DEEPER: note(DEEPER, author=STRANGER, answers=ANSWER)},
         )
 
-        # The one already here costs nothing; what answers it is still reached.
         self.assertEqual(read, {"asked": 1, "kept": 1})
 
 

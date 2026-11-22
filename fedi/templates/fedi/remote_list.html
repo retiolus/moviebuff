@@ -2,14 +2,8 @@
 {% load i18n trail %}
 
 {% comment %}
-A list an account on another server made, drawn from what this server kept of
-it: the same reading a list of ours is given, and nothing that could change it.
-What could not be read, or was not a film or a series, is counted rather than
-left to pass for the whole of the list. A warning its author put over the post
-keeps the name out of the title and the trail, and folds the page, as the post's
-card and the row on their Lists tab are. A reader who chose how to read it or
-went past the first page has been through the fold, and each of those is a new
-page.
+A list a peer made, drawn from what this server kept of it, as one of ours is. What could not be read
+or was not a film or series is counted. A warning over the post hides the name and folds the page.
 {% endcomment %}
 
 {% block page_title %}{% if remote_list.warning %}{% blocktranslate with name=account %}A list by @{{ name }}{% endblocktranslate %}{% else %}{{ remote_list }}{% endif %}{% endblock %}
@@ -54,8 +48,7 @@ page.
   {% endif %}
 </header>
 
-{% comment %}Read by the controls a shelf is read by, over two titles: one title
-has no order to choose.{% endcomment %}
+{% comment %}One title has no order to choose.{% endcomment %}
 {% if shelf.holds > 1 %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 {% if page_obj.object_list %}
 <ol class="list-entries" data-infinite-list>

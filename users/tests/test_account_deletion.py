@@ -1,16 +1,4 @@
-"""Erasing an account, and what the shelves are allowed to say while it happens.
-
-A member asking to be forgotten is the one request here with a law behind it, and
-it used to fail outright. The shelf receivers turned every row the cascade
-destroyed into a ``Delete`` — reaching for the note's activity, the actor whose
-key would sign it and the followers it would go to, all of them leaving in the
-same pass — so ``delete()`` raised and the account stayed. Nothing about the
-withdrawal a member *does* make has changed, which is the other half of what is
-tested here.
-
-What the peers are told is one sentence about the account rather than a hundred
-about its posts; that half lives in ``fedi/tests/test_farewell.py``.
-"""
+"""Erasing an account, and what the shelves may say while it happens."""
 
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -65,12 +53,9 @@ def a_series():
 
 @contextmanager
 def nothing_leaves():
-    """Let what is queued be queued, and let none of it reach for the network.
+    """Let what is queued be queued, and let none of it reach the network.
 
-    Wrap the ``captureOnCommitCallbacks`` *inside* this, never the other way
-    round: a context manager exits before the ones around it, so a capture on the
-    outside runs its callbacks after this has been lifted — and the suite posts
-    to a real host.
+    Wrap ``captureOnCommitCallbacks`` inside this: outside, callbacks run after it is lifted.
     """
     with (
         patch("fedi.tasks.deliver_activity.delay"),
@@ -109,12 +94,7 @@ class ErasingAnAccountTests(TestCase):
         self.assertFalse(TvWatchSession.objects.exists())
 
     def test_the_shelves_withdraw_nothing_on_the_way_out(self):
-        """Not one post is unsaid: the account leaves in a single sentence.
-
-        A withdrawal per shelf row would be signed by a key being destroyed as
-        each one is queued. What the followers get instead is one ``Delete`` of
-        the actor, written before the cascade — ``fedi.services.farewell``.
-        """
+        """No post is unsaid: the account leaves in one ``Delete`` (``fedi.services.farewell``)."""
         with (
             patch("fedi.services.entry_notes.enqueue_fanout") as entries,
             patch("fedi.services.notes.enqueue_fanout") as withdrawals,
@@ -131,8 +111,7 @@ class ErasingAnAccountTests(TestCase):
 class ErasingWhileTheSweepPublishesTests(TestCase):
     """The erasure holds the member's lists before it reads what to delete.
 
-    The race itself needs two connections and row locks: see
-    ``lists.tests.test_list_locking``.
+    The race needs two connections: see ``lists.tests.test_list_locking``.
     """
 
     @classmethod
@@ -181,8 +160,6 @@ class ErasingWhileTheSweepPublishesTests(TestCase):
 
 
 class TakingOneRowBackTests(TestCase):
-    """The withdrawal a member actually makes, which an erasure must not resemble."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = a_member("keeper")
@@ -191,7 +168,6 @@ class TakingOneRowBackTests(TestCase):
 
     @contextmanager
     def committed(self):
-        """Run what the gesture queues for after the commit, as a real request would."""
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
             yield
 

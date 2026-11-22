@@ -117,8 +117,8 @@ class RemoteReviewIngestionTests(TestCase):
         self.assertEqual(FediRemoteReview.objects.get().review, "Changed my mind.")
 
     def test_a_delete_spelling_its_author_with_a_slash_takes_the_post_down(self):
-        # Takahē writes an actor with a slash on the end, and a boost files
-        # the post it passes on under the address without one.
+        # Takahē writes an actor with a slash on the end; a boost files the post it passes on
+        # without one.
         record_remote_activity(ACTOR_ID, activity(note()))
 
         forget_remote_object(f"{ACTOR_ID}/", NOTE_ID)
@@ -181,7 +181,6 @@ class MoviePageFederatedReviewTests(TestCase):
             tmdb_vote_average=8.2,
             tmdb_vote_count=17000,
             tmdb_poster_path="/poster.jpg",
-            # Anything missing sends the page to TMDB, and tests do no network.
             last_updated=int(time.time()),
         )
         record_remote_activity(ACTOR_ID, activity(note()))
@@ -194,7 +193,6 @@ class MoviePageFederatedReviewTests(TestCase):
         self.assertContains(response, reverse("remote_profile", args=["peer.example", "bob"]))
 
     def test_a_grade_with_nothing_written_under_it_is_not_a_review(self):
-        # It still weighs on the peers' average; the review list is for prose.
         FediRemoteReview.objects.update(review="")
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
@@ -210,8 +208,8 @@ class MoviePageFederatedReviewTests(TestCase):
         self.assertEqual(response.context["fedi_rating_count"], 1)
 
     def test_a_peers_average_counts_an_account_once(self):
-        # A rewatch is another note by the same account; only the latest grade
-        # of that account may weigh on the average.
+        # A rewatch is another note by the same account; only its latest grade may weigh on the
+        # average.
         rewatch = note(
             id="https://peer.example/notes/2",
             url="https://peer.example/notes/2",

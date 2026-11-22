@@ -3,10 +3,7 @@
 
 {% block page_title %}{% blocktranslate with label=subject_label %}Mark {{ label }} watched{% endblocktranslate %}{% endblock %}
 
-{% comment %}The no-script fallback for the watched picker: the same form the
-show and season pages open in a dialog, on its own page for a plain page load.
-A reader who got here without script has no dialog to dismiss, so the trail is
-the only way back to what they were marking.{% endcomment %}
+{% comment %}No-script fallback of the picker dialog: the trail is the only way back.{% endcomment %}
 
 {% block breadcrumb %}
 {% translate "Mark as watched" as here %}

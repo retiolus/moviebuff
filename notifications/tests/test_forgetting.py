@@ -98,8 +98,7 @@ class ForgettingTests(TestCase):
         mentioned(self.alice, remote_brief(self.bob), theirs)
         self.assertEqual(Notification.objects.count(), 1)
 
-        # Carol's server signs a Delete naming Bob's note. Being able to sign
-        # says who is speaking, not what they may take down.
+        # Being able to sign says who is speaking, not what they may take down.
         deliver(
             {
                 "@context": [AS2],

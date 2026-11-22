@@ -1,14 +1,6 @@
 """Fill in the note an activity is about, wherever it is missing.
 
-Migration ``0022`` establishes this for everything already stored, and every
-activity written since settles it as it arrives. This is the repair path for a
-database where neither happened — a deployment that took the columns before the
-migration that fills them, say — because the symptom is quiet: a feed shows one
-card per note, an activity that names no note is no note, and the page goes
-blank rather than wrong.
-
-Safe to run at any time. It only writes rows that are missing something, and
-reads the answer out of the payload that was already there.
+Repair path for a database that skipped migration ``0022``; writes only rows missing it.
 """
 
 from django.core.management.base import BaseCommand
@@ -49,9 +41,8 @@ class Command(BaseCommand):
     def repair(self, model, columns, *, dry_run: bool) -> int:
         name = model.__name__
         total = model.objects.count()
-        # A row that carries a Note and has nowhere recorded which one. Rows
-        # that genuinely have no object — there are a few, and they belong to
-        # no feed — are left alone.
+        # A row carrying a Note with no recorded note; rows with no object belong to no feed and
+        # stay.
         blank = model.objects.filter(object_id="", payload__object__type="Note")
         missing = blank.count()
         self.stdout.write(f"{name}: {total} rows, {missing} with no note recorded")

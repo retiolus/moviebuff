@@ -18,11 +18,7 @@ from tv.models import TvShow
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedLinksLocalTests(TestCase):
-    """A followed peer's entry, once ingested, is linked to our own page.
-
-    The subject is created locally when the entry arrives; the feed must then
-    send a click to that page and not off to the server that published it.
-    """
+    """A followed peer's entry, once ingested, is linked to our own page."""
 
     @classmethod
     def setUpTestData(cls):

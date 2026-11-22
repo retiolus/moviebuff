@@ -70,10 +70,6 @@ class EnsureShowTests(TestCase):
         )
 
     def test_the_ingesting_request_gets_a_date_and_not_the_string_tmdb_sent(self):
-        # The very first visitor to a show used to be handed the row exactly as
-        # it was written, air date included — a string, which the page's date
-        # filter silently drops. The year vanished from the title on that one
-        # request and appeared for everyone after.
         show = ensure_show(1399, connector=a_connector())
 
         self.assertEqual(show.first_air_date, datetime.date(2011, 4, 17))
@@ -110,9 +106,6 @@ class EnsureSeasonTests(TestCase):
         self.assertEqual(episode.tmdb_episode_id, 63056)
 
     def test_the_ingesting_request_gets_a_season_air_date_and_not_a_string(self):
-        # The show's own dates were fixed first; a season kept the fault, so the
-        # first visitor to one saw "First aired" with nothing after it. Its
-        # episodes never did — the page reads those back out of the database.
         season = ensure_season(self.show, 1, connector=self.connector)
 
         self.assertEqual(season.air_date, datetime.date(2011, 4, 17))
@@ -141,8 +134,6 @@ class EnsureSeasonTests(TestCase):
         self.assertEqual(episode.tmdb_episode_id, 63057)
 
     def test_a_season_short_of_its_episodes_is_refetched(self):
-        # A still-airing season: catalogued with two episodes, but TMDB now says
-        # it holds four (a show refresh having bumped the count).
         season = ensure_season(self.show, 1, connector=self.connector)
         self.assertEqual(season.episodes.count(), 2)
         TvSeason.objects.filter(pk=season.pk).update(episode_count=4)

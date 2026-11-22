@@ -1,10 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}Who asked to join: the requests to answer, oldest first unless asked
-otherwise, so that whoever waited longest is answered first, or those turned down
-while their applicants are still told why. Several can be answered at once.{% endcomment %}
-
 {% block page_title %}{% translate "Sign-ups" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

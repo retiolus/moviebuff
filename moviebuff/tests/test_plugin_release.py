@@ -1,19 +1,6 @@
 """The address a Jellyfin administrator adds once, and what it is allowed to hand out.
 
-A plugin repository is two files and no session: a manifest anybody may read and
-an archive anybody may download. That is by design — a media server fetching one
-has no account here and never will — so what stands in for authorisation is that
-there is nothing on the other end worth taking. Which makes the only real
-question what else could be reached through it, and that is what most of this
-file weighs. Everything served comes from one directory, named from one pattern,
-and a name that does not match it is a 404 rather than a read.
-
-The other half is the rewriting. One archive has to be installable from a
-staging server and from production without being built twice, so the addresses
-in the manifest name whichever host answered rather than whichever host the
-packaging script was told about. A manifest that handed out the other server's
-download address would work by accident today and fail the day the two hold
-different versions.
+A name that matches no pattern is a 404, not a read; the manifest names whichever host answered.
 """
 
 import json
@@ -41,9 +28,7 @@ A_MANIFEST = [
 @override_settings(ALLOWED_HOSTS=["moviebuff.example", "testserver"])
 class ManifestTests(SimpleTestCase):
     def setUp(self):
-        # A real directory rather than a mocked one: what is being pinned is
-        # which paths can be reached out of it, and a mock would answer for a
-        # filesystem that is not the one this runs against.
+        # A real directory: what is pinned is which paths can be reached out of it.
         self.where = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(override_settings(JELLYFIN_PLUGIN_DIR=self.where))
 
@@ -62,8 +47,8 @@ class ManifestTests(SimpleTestCase):
         )
 
     def test_everything_else_in_the_document_is_left_exactly_as_it_was(self):
-        # A checksum this rewrote would be a plugin nobody could install, and the
-        # guid is what a server files the settings under.
+        # A rewritten checksum would make the plugin uninstallable; the guid is what a server files
+        # settings under.
         self.held(json.dumps(A_MANIFEST))
 
         given = json.loads(self.client.get("/jellyfin/manifest.json").content)
@@ -73,9 +58,8 @@ class ManifestTests(SimpleTestCase):
         self.assertEqual(given[0]["versions"][0]["targetAbi"], "10.11.0.0")
 
     def test_a_server_where_the_plugin_was_never_built_says_so_plainly(self):
-        # Honest rather than broken: there is genuinely nothing to install on a
-        # machine that has not built it, and an error page about a missing
-        # directory would tell an administrator to fix the wrong thing.
+        # Nothing to install on a machine that has not built it: an honest answer, not an error
+        # about a directory.
         self.assertEqual(self.client.get("/jellyfin/manifest.json").status_code, 404)
 
     def test_a_document_that_cannot_be_read_is_not_half_served(self):
@@ -93,7 +77,7 @@ class ArchiveTests(SimpleTestCase):
         self.enterContext(override_settings(JELLYFIN_PLUGIN_DIR=self.where))
         (self.where / "MovieBuff_1.0.0.0.zip").write_bytes(b"PK\x03\x04 not really")
         (self.where / "manifest.json").write_text("[]", encoding="utf-8")
-        # Something beside them that must stay out of reach whatever is asked for.
+        # Something beside them that must stay out of reach.
         (self.where / "secrets.env").write_text("KEY=hunter2", encoding="utf-8")
 
     def test_a_built_archive_is_served_as_one(self):

@@ -1,2 +1,2 @@
-{% comment %}A count read up to a ceiling: takes `count` ({"n", "more"}) and writes it,
-with a plus sign when there is more than was counted.{% endcomment %}{{ count.n }}{% if count.more %}+{% endif %}
+{% comment %}Takes `count` ({"n", "more"}); a plus sign when there is more than was counted.{% endcomment %}
+{{ count.n }}{% if count.more %}+{% endif %}

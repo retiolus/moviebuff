@@ -1,10 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n trail %}
 
-{% comment %}What a member's servers sent that nothing here could place, every server
-on one page: where a notification and the account menu lead, and where each answer
-comes back to with the next question up. Takes `rows`, never empty — see
-`connections.unplaced_views.unplaced_list`.{% endcomment %}
+{% comment %}Every server's unplaced titles on one page. Takes `rows`, never empty.{% endcomment %}
 
 {% block page_title %}{% translate "Titles to sort" %}{% endblock %}
 

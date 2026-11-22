@@ -99,9 +99,8 @@ class PostOrderTests(TestCase):
         self.assertAlmostEqual(stored.published_at, stored.created_at, delta=timedelta(seconds=5))
 
     def test_an_outbox_read_backwards_still_reads_forwards(self):
-        # An outbox is served newest first, so a walk that reads one stores the
-        # newest post first and the oldest last. Ordering by arrival therefore
-        # turned an account's history upside down.
+        # An outbox is served newest first, so a walk stores the newest post first: ordering by
+        # arrival read an account's history backwards.
         record_remote_activity(PEER, note("newest", published=self.now - timedelta(hours=8)))
         record_remote_activity(PEER, note("oldest", published=self.now - timedelta(days=4)))
 
@@ -141,5 +140,4 @@ class PostOrderTests(TestCase):
         record_remote_activity(PEER, note("undated", published=self.now - timedelta(days=2)))
         FediRemoteActivity.objects.update(published_at=None)
 
-        # Nothing raises and nothing vanishes: the arrival stands in.
         self.assertIn("undated", self.feed())

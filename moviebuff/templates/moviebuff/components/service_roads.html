@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}The ways a service's history is brought across: the first drawn
-whole, the others folded. Takes `roads`, `live` and `refused_road`, as
-`moviebuff/bring_from.html` has them.{% endcomment %}
+{% comment %}The ways a service's history is brought across. Takes `roads`, `live`, `refused_road` (as `moviebuff/bring_from.html`).{% endcomment %}
 {% with first=roads.0 %}{% include first.template with road=first row=live %}{% endwith %}
 {% if roads|length > 1 %}
 <details class="svc-fold"{% if refused_road %} open{% endif %}>

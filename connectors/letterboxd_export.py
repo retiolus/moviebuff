@@ -1,16 +1,6 @@
-"""Read the export archive Letterboxd hands a member.
+"""Read the export zip a Letterboxd member downloads (there is no public API).
 
-Not an API client: Letterboxd has no public one. What a member can get is a zip
-of CSV files, downloaded from their own settings page, and this reads it.
-
-The archive holds one file per thing Letterboxd records, and the same film shows
-up in several of them — a graded viewing is a row in ``diary.csv``, another in
-``ratings.csv`` and another in ``watched.csv``. Which file a fact comes from is
-what says how much it is worth, so each row is kept with the file that carried
-it and the merging is left to the caller.
-
-Nothing here knows what a film is. It reads rows, and the ``imports`` app turns
-them into something this catalogue can act on.
+The same film appears in several CSV files: each row keeps its file and the caller merges.
 """
 
 from __future__ import annotations
@@ -20,19 +10,16 @@ import io
 import zipfile
 from dataclasses import dataclass, field
 
-# The files this reader takes something from, and what each one is worth. A
-# viewing dated by the member outranks one dated by the day it was typed in, and
-# a review outranks a bare grade of the same film, so they are read in this order
-# and the caller keeps the first answer it gets.
+# Read order is worth order: a viewing dated by the member outranks one dated at entry, and a
+# review outranks a bare grade; the caller keeps the first answer.
 DIARY = "diary"
 REVIEWS = "reviews"
 RATINGS = "ratings"
 WATCHED = "watched"
 WATCHLIST = "watchlist"
 
-# Where each lives inside the archive. The ``deleted/`` and ``orphaned/`` copies
-# are deliberately absent: they hold what the member removed or what Letterboxd
-# could no longer place, and importing either would put back something taken out.
+# The ``deleted/`` and ``orphaned/`` copies are absent: importing them would restore what the
+# member removed.
 FILES = {
     DIARY: "diary.csv",
     REVIEWS: "reviews.csv",
@@ -41,9 +28,7 @@ FILES = {
     WATCHLIST: "watchlist.csv",
 }
 
-# A zip is a compressed archive somebody uploaded, so the cap is on what comes
-# out of it rather than on what went in — the ratio between the two is the whole
-# trick of a decompression bomb.
+# Cap what comes out of the zip, not what went in: decompression bombs hide in the ratio.
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 
 # Letterboxd writes "Yes" and leaves the cell empty otherwise.
@@ -54,9 +39,7 @@ YES = "yes"
 class LetterboxdRow:
     """One line of one file, in the terms every file spells alike.
 
-    ``uri`` is the film's address on Letterboxd — a ``boxd.it`` short link, which
-    names the member's own log of the film rather than the film itself, so it is
-    kept for provenance and never read as an identifier.
+    ``uri`` is a ``boxd.it`` link to the member's own log: provenance, never an identifier.
     """
 
     origin: str
@@ -84,12 +67,7 @@ class LetterboxdExport:
 
 
 def read_archive(fileobj) -> LetterboxdExport | None:
-    """Return the rows of a Letterboxd zip, or ``None`` if it is not one.
-
-    A file that is not a zip, or a zip holding none of the files this knows, is
-    not an export — the member picked the wrong download, and saying so is worth
-    more than importing nothing without a word.
-    """
+    """Return the rows of a Letterboxd zip, or ``None`` if it is not one (wrong download)."""
     try:
         with zipfile.ZipFile(fileobj) as archive:
             if _uncompressed_size(archive) > MAX_UNCOMPRESSED_BYTES:
@@ -106,11 +84,8 @@ def _uncompressed_size(archive) -> int:
 
 
 def _read_member(archive, name, origin) -> list[LetterboxdRow] | None:
-    """Return one file's rows, or ``None`` when the archive does not hold it.
-
-    An older export is missing files a newer one has, and a member who never
-    reviewed anything gets no ``reviews.csv`` at all, so absence is normal and
-    never an error.
+    """Return one file's rows, or ``None`` when the archive lacks it: older exports and members
+    with no reviews lack files.
     """
     try:
         raw = archive.read(name)

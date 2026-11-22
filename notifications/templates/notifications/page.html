@@ -1,16 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}
-What happened while a member was away. One line per pile of the same thing —
-thirty people liking one post is one line, not thirty — and the strip above
-narrows the list to one kind of thing without leaving the page or needing a
-script to do it.
-
-Opening the page is what marks it read; the lines that were new are still
-drawn as new this once, because being told what you missed is the whole point
-of coming here.
-{% endcomment %}
+{% comment %}One line per pile of the same thing. Opening marks the page read; new lines still draw as new this once.{% endcomment %}
 
 {% block page_title %}{% translate "Notifications" %}{% endblock %}
 
@@ -22,10 +13,7 @@ of coming here.
 {% block content %}
 <h1 class="h4 mb-3">{% translate "Notifications" %}</h1>
 
-{% comment %}Links and not a form: each filter is a page of its own with an
-address of its own, so one can be shared, bookmarked and gone back to. Drawn as
-the strip of tabs every other page has, and opened in place the same way
-(js/touch_navigation.js).{% endcomment %}
+{% comment %}Links, not a form: each filter has its own address, and opens in place (js/touch_navigation.js).{% endcomment %}
 <ul class="nav app-tabs mb-4" id="tab-strip" aria-label="{% translate 'Filter notifications' %}">
     {% for entry in filters %}
     <li class="nav-item">
@@ -39,9 +27,7 @@ the strip of tabs every other page has, and opened in place the same way
 </ul>
 
 <div id="tab-panel">
-{% comment %}The poll the bar makes everywhere else, asked to bring one thing
-more: whether anything has landed since the page was opened. In the panel, so
-that a filter opened in place brings the poll that asks after it.{% endcomment %}
+{% comment %}In the panel, so a filter opened in place brings the poll that asks after it.{% endcomment %}
 {% include 'notifications/partials/poll.html' with query="?on=list&kind="|add:chosen %}
 
 {% if not lines %}

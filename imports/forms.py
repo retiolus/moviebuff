@@ -8,10 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from imports.sources import SOURCE_CHOICES, source
 
-# What a member's own export can plausibly weigh. A Letterboxd zip of a decade
-# is a few hundred kilobytes and a MyAnimeList list a few dozen; this is room to
-# spare, and a bound on what an upload may cost this server — counted over every
-# file of an export sent in several.
+# Bounds an upload's cost, counted over every file of an export sent in parts.
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
 
@@ -21,16 +18,13 @@ def part_field(key: str) -> str:
 
 
 class UploadForm(forms.Form):
-    """Which service the file came from, and the file — or the files, by kind.
+    """Which service the file came from, and the file (or files, by kind).
 
-    ``upload`` in the cleaned data is what the source's reader is handed: the
-    one file, or for a source sent in parts, each part's files by its key.
+    ``upload`` is what the source's reader is handed: one file, or each part's files by key.
     """
 
-    # Hidden: each service's page says which file it asks for, so the member
-    # never has to say it again.
+    # Hidden: each service's page says which file it asks for.
     source = forms.ChoiceField(choices=SOURCE_CHOICES, widget=forms.HiddenInput)
-    # Drawn by each service's own way in, which names the step it is part of.
     # Not required by the field itself: a source sent in parts uses its own.
     export = forms.FileField(required=False)
 

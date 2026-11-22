@@ -1,9 +1,4 @@
-"""A post kept to a few is read by GET only by an account it is for, signing as itself.
-
-The signature is checked against a key already held — nothing is fetched while a
-request waits — and anything short of one that holds reads as nobody in
-particular: still a GET, answered with what anybody may read.
-"""
+"""A post kept to a few is read by GET only by an account it is for, signing as itself."""
 
 import re
 import uuid
@@ -167,7 +162,6 @@ class ReadingByASignedGetTests(TestCase):
         refused = self.get(self.note_path(self.kept), CAROL)
 
         self.assertEqual(refused.status_code, 404)
-        # The same page, bar the token and the nonce every page draws afresh.
         token = re.compile(rb'(value|nonce)="[^"]*"')
         self.assertEqual(token.sub(b"", refused.content), token.sub(b"", unknown.content))
 
@@ -322,7 +316,6 @@ class ReadingAsAnAccountKeptOutTests(TestCase):
             self.assertIn("Signature", answer["Vary"], path)
 
     def test_naming_a_blocked_account_s_key_without_its_signature_reads_as_nobody(self):
-        """Or anyone could learn whom she blocked by naming accounts until one is refused."""
         FediBlocking.objects.create(actor=self.alice.fediactor, remote_actor_id=CAROL.actor_id)
         forged = {
             "HTTP_ACCEPT": "application/activity+json",

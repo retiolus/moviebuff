@@ -1,13 +1,6 @@
-"""Reading a name out of an actor's address, whichever way a server writes one.
+"""Reading a name out of an actor's address: Takahē (so NeoDB) writes ``/@alice@their.host/``.
 
-Mastodon writes ``/users/alice``, BookWyrm ``/user/alice``, and Takahē — so every
-NeoDB instance — writes ``/@alice@their.host/``, the whole handle in one path
-segment. Read as a name, that last one gives ``alice@their.host``, and the link
-this server builds from it asks for ``/remote/their.host/alice@their.host``,
-which is nobody: a link to a NeoDB account answered Page not found.
-
-No fediverse name may hold an ``@``, so what follows the first one is the host
-saying itself a second time.
+No fediverse name holds an ``@``: what follows the first one is the host saying itself again.
 """
 
 from django.test import SimpleTestCase

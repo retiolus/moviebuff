@@ -1,19 +1,4 @@
-"""A TV entry federates the way a film does: one durable viewing per subject.
-
-Marking a show or a season watched raises a single note — the subject-level
-viewing, the analogue of a film's ``Watched`` — while the episodes under it are
-ticked off silently, so a binge travels as one activity, not one per episode.
-Taking that viewing back deletes the note; clearing a child only drops a silent
-tick and leaves the parent's note alone. The two standings a member holds — the
-watchlist they mean to get to and the progress they have made — are independent
-axes, each raising a note of its own; taking a series off the watchlist is the
-one retraction that says nothing at all on the wire.
-
-A note is one sentence, said once. It is rewritten only to correct itself — a
-grade changed, a date put right, a run of episodes growing — and a different
-standing is a different sentence, so it gets a note of its own and leaves the
-first where it was published, with whatever has collected under it.
-"""
+"""A TV entry federates the way a film does."""
 
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -58,10 +43,7 @@ class StandingVerbTests(SimpleTestCase):
                 self.assertIn(state, STATE_VERBS)
 
 
-# The zone is pinned because these assertions name a day. A note states the day
-# the member says they watched, so the instants below are read where this server
-# thinks it is — and a stamp of an evening is already the next day fourteen hours
-# east of here.
+# Zone pinned: assertions name a day, and an evening is already the next day far east.
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
@@ -84,11 +66,7 @@ class TvEntryFederationTests(TestCase):
         return FediActivity.objects.filter(actor=self.user.fediactor)
 
     def age_out(self, entry):
-        """Push a row's timestamp back past the correction window.
-
-        Through the queryset, because both columns are written by the field
-        itself on save and would put the row straight back in the present.
-        """
+        """Push a row's timestamp back past the correction window."""
         column = "added_date" if hasattr(entry, "added_date") else "updated_at"
         long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
         type(entry).objects.filter(pk=entry.pk).update(**{column: long_ago})
@@ -175,11 +153,6 @@ class TvEntryFederationTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user, episode=self.e2).exists())
 
     def test_changing_a_progress_standing_says_it_in_a_new_note(self):
-        # It used to rewrite the same note, because the two standings share a row
-        # — a storage fact, not something anybody said. So every reply and boost
-        # collected under "Watching" ended up hanging off a post that read
-        # "Dropped". A different standing is a different sentence: it gets a post
-        # of its own, and the first one stays where it was published.
         set_progress(self.user, self.show, TvProgress.WATCHING)
         first = self.object_of(self.activities().get())
         self.assertEqual(first["watchState"], "progress")
@@ -195,9 +168,6 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(sorted(said.values()), ["dropped", "progress"])
 
     def test_the_two_axes_each_raise_a_note_of_their_own(self):
-        # What the split changed: an intention and a fact are two statements, so
-        # a series set aside and then started reads as two notes on the wire.
-        # While one column held both, the second overwrote the first.
         set_watchlist(self.user, self.show)
         set_progress(self.user, self.show, TvProgress.WATCHING)
 
@@ -209,10 +179,6 @@ class TvEntryFederationTests(TestCase):
         )
 
     def test_clearing_the_watchlist_leaves_its_note_where_it_was_published(self):
-        # This pinned the opposite before the axes were split: taking a series off
-        # the list rewrote its note into a Delete. What the member said was true
-        # when they said it, so past the correction window the note stays put on
-        # every server holding it, and only the shelf moves.
         set_watchlist(self.user, self.show)
         activity = self.activities().get()
         note_id = self.object_of(activity)["id"]
@@ -227,9 +193,6 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(self.object_of(activity)["id"], note_id)
 
     def test_taking_it_off_the_list_tells_the_peers_without_touching_the_note(self):
-        # The half a note stream cannot express. The sentence stands; what has
-        # changed is where the member stands, and that travels as a Remove
-        # pointing at the item and at the shelf it left.
         set_watchlist(self.user, self.show)
         self.age_out(TvWatchlist.objects.get(user=self.user, show=self.show))
 
@@ -244,9 +207,6 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(self.activities().filter(type="Create").count(), 1)
 
     def test_a_slip_takes_its_note_down_and_says_nothing_else(self):
-        # Inside the window there is no shelf anybody knew about to remove from:
-        # the note goes, and a Remove pointing at a deleted sentence would be
-        # one activity saying what another already said.
         set_watchlist(self.user, self.show)
 
         clear_watchlist(self.user, self.show)
@@ -267,9 +227,6 @@ class TvEntryFederationTests(TestCase):
         self.assertFalse(self.activities().filter(type="Remove").exists())
 
     def test_a_watchlist_entry_taken_back_at_once_takes_its_note_with_it(self):
-        # The other half of the same rule: a series put on the list and taken off
-        # a minute later is a slip, not a sentence anybody meant to publish, so
-        # the note goes rather than standing as somebody's history.
         set_watchlist(self.user, self.show)
         activity = self.activities().get()
 
@@ -355,9 +312,6 @@ class TvEntryFederationTests(TestCase):
         )
 
     def test_moving_a_viewing_to_another_day_updates_its_note(self):
-        # The bug this guards: only a grade or a review counted as a change, so
-        # a date put right afterwards left the note — here and on every server
-        # holding it — dated the day the viewing was first logged.
         logged = datetime(2026, 8, 17, 19, 41, tzinfo=UTC)
         set_watched(self.user, self.season, watched_date=logged)
         note = self.object_of(self.activities().get())
@@ -480,9 +434,6 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(self.object_of(viewing.activity)["tv"]["post"], "rating")
 
     def test_a_grade_with_no_finish_told_before_it_is_the_finish(self):
-        # An import ticks the episodes without a word, a standing set by hand
-        # publishes nothing, and an evening kept to its author told nobody: the
-        # graded viewing is the first anyone hears, so it says it was finished.
         for how in ("import", "by hand", "only me"):
             with self.subTest(how=how):
                 TvWatch.all_viewings.filter(user=self.user).delete()
@@ -926,9 +877,6 @@ class TvRemoteIngestionTests(TestCase):
         self.assertEqual(review.stands, "")
 
     def test_an_episode_viewing_keeps_what_it_said_about_the_series(self):
-        # The episode is watched by the fact of the note existing, so its own
-        # standing says nothing about the series it is part of. Dropped on
-        # arrival, a peer who gave a series up read as one still watching it.
         season = TvSeason.objects.create(show=self.show, season_number=5, episode_count=16)
         TvEpisode.objects.create(season=season, episode_number=3)
         note = self._tv_note(
@@ -1137,20 +1085,7 @@ class ShelfRemovalIngestionTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class AnEpisodeNoteSaysWhereTheSeriesStandsTests(TestCase):
-    """Every note about an episode says how the series holding it is going.
-
-    An episode is atomic, so its own ``watchState`` is always "complete" and says
-    nothing a reader could place: a peer holding it knows somebody watched an
-    episode and not whether they are three in, done, or long since finished with
-    the thing. The series' standing is what a card puts its badge beside, and it
-    has to be on every note, whichever gesture raised it.
-
-    The gesture is what used to decide. A run of episodes counted the standing
-    before it settled and said it; the log form counted afterwards, so its note
-    went out over a count that was one viewing out of date — and on a first
-    episode, over no count at all; the picker never counted, so it never said
-    anything. Counted where the note is raised, all three say it.
-    """
+    """Every note about an episode says how the series holding it is going."""
 
     @classmethod
     def setUpTestData(cls):
@@ -1201,10 +1136,6 @@ class AnEpisodeNoteSaysWhereTheSeriesStandsTests(TestCase):
     def test_an_episode_of_a_season_given_up_on_says_it_was_given_up_on(self):
         set_progress(self.user, self.season, TvProgress.DROPPED)
         self.log(self.e1)
-        # Their own word outranks the count, here as everywhere: watching one
-        # more episode of something they dropped does not undrop it. Said of the
-        # season rather than of the series because that is the standing the note
-        # reads first — the nearer of the two answers.
         self.assertEqual(self.stands_of_the_note_about(self.e1), "dropped")
 
     def test_a_note_about_a_season_carries_no_standing_of_its_own(self):

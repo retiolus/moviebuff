@@ -1,10 +1,6 @@
 """A member's appeal against a decision, and the moderators' answer.
 
-Accepting applies the inverse of what the decision did: a restriction that still
-stands is lifted, a warning or a removal is only marked overturned (nothing is
-restored of a removed entry: the member may post it again). A restriction a later
-decision set is not the appealed one's to lift: it stays, and the member is told so.
-Turning down changes nothing. Either way the member is told, here and by e-mail.
+Accepting lifts a standing restriction; a warning or removal is only marked overturned.
 """
 
 from django.conf import settings
@@ -60,8 +56,9 @@ def appeal_make(*, user, decision_id: int, text: str) -> Appeal:
 
 
 def may_answer(by, appeal: Appeal) -> bool:
-    """Whether ``by`` may answer ``appeal``: not about themselves, not against their own
-    decision, and not about somebody they may not act on."""
+    """Whether ``by`` may answer ``appeal``: not about or against themselves, nor about somebody out
+    of their reach.
+    """
     decision = appeal.decision
     member = decision.member
     if member is None or decision.by_id == by.pk:
@@ -75,10 +72,9 @@ KEPT_BACK = (Restriction.LIMITED, Restriction.FROZEN, Restriction.SUSPENDED)
 
 
 def _overturn(decision: AccountDecision, *, by) -> bool:
-    """Undo what the decision did, as far as it can be: see the module docstring.
+    """Undo what the decision did; return whether a later decision's restriction stays.
 
-    Returns whether a restriction a later decision set stays on the account. Read
-    under the profile's lock, which a moderator deciding meanwhile takes too.
+    Read under the profile's lock, which a deciding moderator takes too.
     """
     member = decision.member
     held = (
@@ -101,9 +97,7 @@ def _overturn(decision: AccountDecision, *, by) -> bool:
 def appeal_answer(*, by, appeal: Appeal, accept: bool, answer: str = "") -> Appeal:
     """Answer a waiting appeal, undoing the decision if accepted, and tell the member.
 
-    ``PermissionDenied`` when ``by`` may not answer it; :class:`AppealRefused`
-    when somebody answered first. The appeal returned carries ``restriction_kept``:
-    whether a restriction a later decision set stays on the account.
+    Raises ``PermissionDenied`` or :class:`AppealRefused` (answered first).
     """
     appeal = (
         Appeal.objects.select_for_update(of=("self",))

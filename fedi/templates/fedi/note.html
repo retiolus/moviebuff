@@ -2,26 +2,15 @@
 {% load i18n %}
 
 {% comment %}
-One activity on a page of its own, with what people said back. It used to call
-itself "Permalink" in three places — the tab, the heading, and a link inside
-the card pointing at the page it was already on.
-
-The same page draws a post of ours and a peer's. What differs is not the shape
-of the thing but what may be done with it, and the card works that out from the
-post itself.
-
-The page holds almost nothing of its own now. The conversation, the box it is
-added to and the warning about a peer's thread all live in the card's own
-parts, which is what makes an answer here and an answer under a card in a feed
-the same thing drawn the same way — see `activity_replies.html`.
+One activity on a page of its own, with what people said back; a post of ours and a peer's share it.
+The conversation and its box live in the card's own parts: see `activity_replies.html`.
 {% endcomment %}
 
 {% block page_title %}{% if card.headline %}{{ card.headline }}{% else %}{% translate "Activity" %}{% endif %}{% endblock %}
 
 {% block head_extra %}
 {% if card.author.is_local and not card.origin_url %}<link rel="alternate" type="application/activity+json" href="{{ note_id }}">{% endif %}
-{% comment %}Whoever holds the original holds the version worth indexing; ours
-is a copy, and says so.{% endcomment %}
+{% comment %}Whoever holds the original holds the version worth indexing; ours is a copy.{% endcomment %}
 {% if card.origin_url %}<link rel="canonical" href="{{ card.origin_url }}">{% endif %}
 {% endblock %}
 
@@ -32,14 +21,8 @@ is a copy, and says so.{% endcomment %}
 {% endif %}
 
 {% if answered_card %}
-{% comment %}What this post answers, above it, in the shape the post itself is
-in and a shade quieter. A reply read on its own is a card a reader cannot
-place: this is the half of the conversation that places it, and one step up is
-the whole of what is drawn — the line above the card still names the rest.
-
-Only where this server holds the post. Where it does not, the card keeps the
-line it carries everywhere else, which says who was answered and on which
-server. See `fedi/answers.py`.{% endcomment %}
+{% comment %}What this post answers, one step up, only where this server holds it; otherwise the card keeps its
+usual line (who was answered, on which server). See `fedi/answers.py`.{% endcomment %}
 <div class="activity-ancestor">
   {% include 'moviebuff/partials/activity_card.html' with card=answered_card quiet=True is_permalink=False %}
 </div>
@@ -51,9 +34,7 @@ server. See `fedi/answers.py`.{% endcomment %}
 <p class="text-secondary small mt-2">{% translate "This post isn't public: it can't be boosted." %}</p>
 {% endif %}
 {% if not card.can_act %}
-{% comment %}The box is not offered, because an answer would have nowhere to go.
-Said in words under the strip, where the control that opens it would have been.
-{% endcomment %}
+{% comment %}No box: an answer would have nowhere to go. Said in words under the strip.{% endcomment %}
 <p class="text-secondary small mt-2">
   {% if user.is_authenticated %}
     {% translate "Turn federation on in your settings to reply." %}

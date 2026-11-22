@@ -1,9 +1,4 @@
-"""What the project package does when the catalogue says it has read a title.
-
-Neither catalogue app knows Wikidata is asked about anything: each says what it
-read, and a title that is due is looked up a minute later, together with any
-other title read in that minute, in one query.
-"""
+"""When the catalogue reads a title, queue a Wikidata lookup for it."""
 
 from django.core.cache import cache
 from django.db import transaction
@@ -15,9 +10,8 @@ from moviebuff.wikidata_ids import is_due
 from movies.services import movie_read
 from tv.services.catalogue import show_read
 
-# At most one short run queued a minute, however many titles are read in it: an
-# import catalogues hundreds at once, and a batch of each kind is what one query
-# carries. What a run does not reach is due for the next one, or the night's.
+# At most one short run a minute: an import catalogues hundreds at once, and what is not reached
+# stays due.
 SOON = 60
 _SOON_KEY = "wikidata:soon"
 
@@ -42,9 +36,7 @@ def _soon():
 def _enqueue() -> None:
     """Hand the run to the broker, or say in the log that there was none.
 
-    Without ``ATOMIC_REQUESTS`` this fires inline, inside whatever read the
-    title — a page among them — so a broker that is down must not raise out of
-    it. The key goes with the failure, so the next read tries again.
+    This fires inline in a page without ``ATOMIC_REQUESTS``: a down broker must not raise out of it.
     """
     from moviebuff.tasks import sweep_wikidata_ids
 

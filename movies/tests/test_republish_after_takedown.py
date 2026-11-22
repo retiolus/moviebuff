@@ -1,11 +1,4 @@
-"""Saying it again after taking it down.
-
-A member can take a post off their profile, then log the same film again. The
-address the first post had now names a deletion every server holding it has
-filed, and a peer that has seen the ``Delete`` refuses that id for good. So the
-second saying is a new note at a new address, served and delivered like any
-other, while the old row goes on recording what was withdrawn.
-"""
+"""Saying it again after a takedown: a peer refuses a deleted id for good, so a new address."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -26,7 +19,6 @@ class RepublishingAfterATakedownTests(TestCase):
         )
 
     def said_again(self, rating):
-        """Take a viewing's post off the profile, then grade it on a later visit."""
         watched = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         self.client.force_login(self.user)
         self.client.post(

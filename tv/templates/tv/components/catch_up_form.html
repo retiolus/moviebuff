@@ -1,9 +1,5 @@
 {% load i18n %}
-{% comment %}
-What aired since a show or a season was marked watched, each episode a box,
-ticked; shared by the dialog and its no-script page. Reads form, rows, level,
-subject_id, back_url and in_dialog.
-{% endcomment %}
+{% comment %}Reads form, rows, level, subject_id, back_url and in_dialog.{% endcomment %}
 <form method="post" action="{% url 'tv_catch_up' level subject_id %}">
   {% csrf_token %}
   {% if form.non_field_errors %}

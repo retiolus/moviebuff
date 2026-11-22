@@ -86,8 +86,8 @@ class SendFollowTaskTests(TestCase):
 
     @patch("fedi.tasks.fetch_actor")
     def test_a_server_with_nobody_by_that_name_is_not_asked_again(self, mock_fetch):
-        # It has been asked and it has answered. Eight more tries over the next
-        # few hours are eight more of the same answer.
+        # It has been asked and has answered: eight more tries over the next hours are the same
+        # answer.
         mock_fetch.side_effect = HttpSignatureError("no such actor", status=404)
 
         self.assertFalse(send_follow(self.following.id))
@@ -110,8 +110,8 @@ class SendFollowTaskTests(TestCase):
 
     @patch("fedi.tasks.fetch_actor")
     def test_nothing_of_the_exception_reaches_the_row(self, mock_fetch):
-        # What is stored goes on the page. An address and a status code are not
-        # something a reader can read, act on, or read in their own language.
+        # What is stored goes on the page: an address and a status code are not something a reader
+        # can act on or read in their language.
         mock_fetch.side_effect = HttpSignatureError(
             "Error fetching actor https://peer.example/users/x: status 301"
         )

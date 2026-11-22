@@ -1,15 +1,6 @@
 """The note a member's entry publishes: one builder for a film's and a series' alike.
 
-What a viewing, a watchlist line or a standing says is each domain's own business
-(:mod:`movies.publishing`, :mod:`tv.services.publishing`); the note that carries it —
-its address, its audience, ``Create`` or ``Update``, the times it wears and whether
-it is delivered — is the same thing for all of them, and written here.
-
-Whether a note is *sent* is decided once, when it is first written, by whoever
-wrote the entry: news goes to the followers, a record of the past is published
-and delivered to nobody (``FediActivity.backfilled``). Every later rewrite follows
-that first answer, except words written as a review, which are news whenever they
-are written.
+Sent once, when first written; a past record goes to nobody (``FediActivity.backfilled``).
 """
 
 from __future__ import annotations
@@ -63,7 +54,6 @@ def poster_attachment(url: str, name: str = "") -> list[dict]:
 
 
 def may_deliver(user: AbstractBaseUser) -> bool:
-    """Whether what ``user`` publishes may leave this server."""
     profile = getattr(user, "userprofile", None)
     return bool(settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled)
 
@@ -137,9 +127,8 @@ def write_entry_note(
         payload["published"] = row.activity.payload.get("published", now)
         payload["updated"] = now
 
-    # After the times are settled and before the payload is stored: a piece wears
-    # the note's own published and updated, and a catalogue keeps the newest of two
-    # entries by comparing them.
+    # Must run after the times are settled and before the payload is stored: a catalogue keeps
+    # the newest of two entries by comparing them.
     attach_pieces(note, pieces)
 
     if is_update:
@@ -183,8 +172,7 @@ def write_fresh_note(
 ) -> FediActivity | None:
     """Publish ``body`` as a note of its own, at an address no row keeps.
 
-    For a statement made once and never edited — a film put on the watchlist — whose
-    row remembers only where the note can be read.
+    For a statement made once and never edited, such as a watchlist line.
     """
     actor = getattr(user, "fediactor", None)
     if not actor:
@@ -284,9 +272,7 @@ def announce_off_shelf(
 ) -> None:
     """Tell the readers of ``act`` that its subject has left the shelf it put it on.
 
-    Said only for a note still standing — a member who never published anything
-    about an entry has nothing to take back — and addressed as the note was, not
-    as the entry is now: the readers to tell are the ones who were told.
+    Said only for a note still standing, and addressed as the note was.
     """
     if act is None or act.deleted_at is not None:
         return

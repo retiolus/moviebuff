@@ -61,8 +61,6 @@ class FollowListTests(TestCase):
             **kwargs,
         )
 
-    # --- content negotiation -------------------------------------------------
-
     def test_a_peer_still_gets_the_activitypub_collection(self):
         self._follows(CHARLIE)
         resp = self.client.get(self.following_url, HTTP_ACCEPT="application/activity+json")
@@ -76,12 +74,9 @@ class FollowListTests(TestCase):
         self.assertTemplateUsed(resp, "fedi/follow_list.html")
         self.assertContains(resp, "Charlie Chaplin")
         self.assertContains(resp, "@charlie@remote.example")
-        # No picture, on a server that is not MovieBuff: the Fediverse's mark
-        # stands in, and the row keeps its shape all the same.
         self.assertContains(resp, 'src="/static/img/avatar-fediverse.svg"')
 
     def test_an_account_of_another_moviebuff_without_a_picture_wears_its_mark(self):
-        # A face of her own, so the mark can only be the one on the row.
         self.alice.userprofile.avatar_url = "https://example.com/alice.png"
         self.alice.userprofile.save()
         FediRemoteActor.objects.create(
@@ -95,8 +90,6 @@ class FollowListTests(TestCase):
         self.assertContains(resp, 'src="/static/img/avatar-default.png"', count=1)
         self.assertContains(resp, 'src="/static/img/avatar-fediverse.svg"', count=1)
 
-    # --- what each list holds ------------------------------------------------
-
     def test_the_followers_page_names_the_accounts_that_subscribed(self):
         self._followed_by(CHARLIE, display_name="Charlie Chaplin")
         resp = self.client.get(self.followers_url)
@@ -108,7 +101,6 @@ class FollowListTests(TestCase):
         self._follows(self.bob.fediactor.actor_id)
         resp = self.client.get(self.following_url)
         self.assertContains(resp, reverse("actor", args=["bob"]))
-        # The name they chose, over the handle, as on their own page.
         self.assertContains(resp, "Bob Dylan")
         self.assertContains(resp, "@bob")
 
@@ -163,8 +155,6 @@ class FollowListTests(TestCase):
         self.assertContains(resp, "@gwen@toot.example")
         self.assertContains(resp, reverse("remote_profile", args=["toot.example", "gwen"]))
 
-    # --- a request nobody answered is nobody else's business -----------------
-
     def test_a_pending_request_is_shown_to_the_member_who_made_it(self):
         self._follows(CHARLIE, state=FediFollowing.PENDING)
         self.client.force_login(self.alice)
@@ -177,8 +167,6 @@ class FollowListTests(TestCase):
         self.client.force_login(self.bob)
         resp = self.client.get(self.following_url)
         self.assertNotContains(resp, "Charlie Chaplin")
-
-    # --- acting on a row -----------------------------------------------------
 
     def test_an_account_can_be_unfollowed_from_the_list(self):
         self._follows(CHARLIE)
@@ -204,7 +192,6 @@ class FollowListTests(TestCase):
         self.client.force_login(self.bob)
         resp = self.client.get(self.followers_url)
         self.assertContains(resp, "@bob")
-        # Bob is the only row, so no panel at all means none against himself.
         self.assertNotContains(resp, "follow-panel")
 
     def test_each_row_carries_a_button_of_its_own(self):
@@ -222,15 +209,9 @@ class FollowListTests(TestCase):
         self.client.force_login(self.alice)
         resp = self.client.get(self.following_url)
         self.assertContains(resp, "Follow requested", count=2)
-        # Only the bar's count, asked in view and from a background tab — the
-        # same on every page, whoever is looking at whatever. Two rows waiting
-        # must not be two more. (The search field's trigger answers typing,
-        # and polls nothing.)
         polls = re.findall(r'hx-trigger="[^"]*every ', resp.content.decode())
         self.assertEqual(len(polls), 2)
         self.assertNotContains(resp, 'hx-trigger="every 5s"')
-
-    # --- privacy and cost ----------------------------------------------------
 
     def test_a_member_who_left_the_fediverse_shows_nobody(self):
         profile = self.alice.userprofile

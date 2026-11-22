@@ -47,8 +47,7 @@ class WhoIsToldTests(TestCase):
         return reacted("Like", self.note, self.bob, ap_id=ap_id)
 
     def test_a_kind_that_is_switched_off_wakes_nobody(self):
-        # A like is off by default: being made to look at a phone because
-        # somebody liked a review is how notifications get switched off for good.
+        # A like is off by default: pushes for likes get notifications switched off for good.
         row = self.a_like()
 
         self.assertFalse(wanted(row))
@@ -140,14 +139,12 @@ class DeliveryTests(TestCase):
         self.device.refresh_from_db()
         self.assertIsNotNone(self.device.last_sent_at)
         self.assertEqual(self.device.last_error, "")
-        # The private key never travels as a task argument; it is lifted from
-        # settings at the point of use.
+        # The private key never travels as a task argument; it is lifted from settings.
         self.assertEqual(sent.call_args.kwargs["private_key"], "a-private-key")
         self.assertEqual(sent.call_args.kwargs["endpoint"], ENDPOINT)
 
     def test_the_contact_given_is_one_push_services_accept(self):
-        # A contact the library refuses fails every message, and says so only
-        # in the worker's log.
+        # A contact the library refuses fails every message, and says so only in the worker's log.
         for configured, given in (
             ("mailto:admin@example.com", "mailto:admin@example.com"),
             ("", "https://example.com"),
@@ -162,8 +159,7 @@ class DeliveryTests(TestCase):
         taken, _ = self.send(Sent(ok=False, status=410, gone=True))
 
         self.assertFalse(taken)
-        # Nothing sweeps this table: writing to a device is the only way anybody
-        # learns it is finished, so the discovery is acted on or lost.
+        # Nothing sweeps this table: writing to a device is how its end is learned.
         self.assertFalse(PushDevice.objects.exists())
 
     def test_a_service_that_is_merely_down_keeps_the_device_and_says_why(self):
@@ -179,8 +175,7 @@ class DeliveryTests(TestCase):
         self.assertEqual(self.device.last_error, "service down")
 
     def test_a_member_on_the_site_is_not_rung(self):
-        # Any page of theirs in view, on any device, asked for its counts a
-        # moment ago: the page has told them already.
+        # Any page of theirs in view, on any device, asked for counts a moment ago.
         self.client.force_login(self.alice)
         self.client.get(reverse("notification_count"))
 
@@ -290,8 +285,7 @@ class PayloadTests(TestCase):
         self.assertEqual(body["title"], "Bob a aimé votre publication.")
 
     def test_it_leads_to_a_whole_address(self):
-        # What a notification is about is kept as a whole address already, a
-        # post's own id; a path, as an alert keeps, is made whole on this server.
+        # A post's id is already whole; a path, as an alert keeps, is made whole here.
         cases = [
             (self.row.subject_url, self.row.subject_url),
             ("/moderation/reports/", "https://example.com/moderation/reports/"),

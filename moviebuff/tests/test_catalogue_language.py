@@ -1,8 +1,4 @@
-"""A page shows a title and its summary in the reader's language.
-
-The language is the reader's — their setting, their cookie, their browser —
-never one the server imposes: English stays what an English reader gets.
-"""
+"""A page shows a title and its summary in the reader's language, never one the server imposes."""
 
 import time
 from unittest.mock import patch
@@ -48,7 +44,6 @@ class FilmPageLanguageTests(TestCase):
             last_updated=int(time.time()),
             **FRESH,
         )
-        # A fresh row: the page must not go to TMDB to be drawn.
         patcher = patch("movies.services.TMDbConnector")
         self.connector = patcher.start()
         self.addCleanup(patcher.stop)

@@ -1,10 +1,6 @@
 """Which note an activity carries, recorded as a column rather than looked up.
 
-An edit federates as a second activity holding the first one's object
-(ActivityPub §6.3), so telling two activities about the same note apart is what
-every feed does before it draws anything. The answer lives in ``object_id``,
-settled when the activity is stored — and these tests hold it to that, because
-the failure is quiet: an activity that names no note belongs to no feed.
+An edit federates as a second activity holding the first one's object.
 """
 
 from django.contrib.auth import get_user_model
@@ -37,12 +33,7 @@ class ReadingTheNoteOutOfAPayloadTests(SimpleTestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class TheColumnFollowsThePayloadTests(TestCase):
-    """Whatever rewrites an activity rewrites what the feeds group it by.
-
-    Both places that edit an activity in place name the columns they touched,
-    and a column left out of that list is a column that never reaches the
-    database. The note is derived from the payload, so it travels with it.
-    """
+    """Whatever rewrites an activity rewrites what the feeds group it by."""
 
     @classmethod
     def setUpTestData(cls):
@@ -80,7 +71,6 @@ class TheColumnFollowsThePayloadTests(TestCase):
 
         destroyed(watched)
 
-        # A Delete names its target as a bare IRI rather than as an object.
         row = self.stored()
         self.assertEqual(row.type, "Delete")
         self.assertEqual(row.object_id, before)

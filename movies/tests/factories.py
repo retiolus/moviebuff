@@ -1,8 +1,6 @@
 """Film entries written for a test the way the site writes them: rows, then what was said.
 
-A row written straight to the table publishes nothing, as it does in the code; a
-test about what a member's entry publishes writes it through these, which say
-what happened to :mod:`movies.publishing`.
+A row written straight to the table publishes nothing; these tell :mod:`movies.publishing`.
 """
 
 from __future__ import annotations
@@ -18,7 +16,6 @@ from movies.publishing import (
 
 
 def logged(user, movie, *, sent=None, **fields) -> Watched:
-    """Write a viewing and publish it; ``sent`` defaults to what its date says."""
     entry = Watched.objects.create(user=user, movie=movie, **fields)
     if sent is None:
         sent = is_news(entry.watched_date, entry.watched_precision or Precision.DAY)
@@ -28,7 +25,6 @@ def logged(user, movie, *, sent=None, **fields) -> Watched:
 
 
 def corrected(entry: Watched, **changes) -> Watched:
-    """Change a viewing's fields and publish what its note says now, if anything moved."""
     before = said(entry)
     for field, value in changes.items():
         setattr(entry, field, value)
@@ -39,13 +35,11 @@ def corrected(entry: Watched, **changes) -> Watched:
 
 
 def destroyed(entry: Watched) -> None:
-    """Destroy a viewing, as a slip taken back is, and withdraw its note."""
     entry.delete()
     viewing_taken_back(entry, destroyed=True)
 
 
 def shelved(user, movie, *, sent=True, **fields) -> Watchlist:
-    """Put a film on the watchlist and publish the line."""
     entry = Watchlist.objects.create(user=user, movie=movie, **fields)
     publish_watchlist_line(entry, sent=sent)
     return entry

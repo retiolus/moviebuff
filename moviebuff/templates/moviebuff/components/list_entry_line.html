@@ -1,13 +1,5 @@
 {% load i18n movie_tags ratings %}
-{% comment %}
-What a row of a list says about one work, whoever may change the list and
-whichever server it is on: its place, its poster, what it is, what the list is
-being read by, and the note that came with it. Takes a shelf `card` carrying
-`rank` and `seen`, and the `note`, which may be markup already made safe — a
-peer's note, folded where its author folded it; `added_by` is named when it is
-not `owner_id`. The ways to change the row are the caller's: `tools`, when given, is
-a template drawn under the note.
-{% endcomment %}
+{% comment %}One row of a list. Takes a shelf `card` with `rank` and `seen`, `note` (may be markup already made safe), `added_by` (named when not `owner_id`), `tools` (template under the note).{% endcomment %}
 <span class="list-entry-rank">{{ card.rank }}</span>
 <a href="{{ card.href }}" tabindex="-1" aria-hidden="true">
   {% if card.poster_url %}
@@ -20,8 +12,6 @@ a template drawn under the note.
   <a class="list-entry-title fw-semibold link-body-emphasis" href="{{ card.href }}">{{ card.title }}</a>
   <div class="small text-secondary">
     {% if card.kind == 'movie' %}{% translate "Movie" %}{% else %}{% translate "Series" %}{% endif %}{% if card.year %} · {{ card.year }}{% endif %}
-    {% comment %}What the list is being read by, when that is something a row
-    does not otherwise say.{% endcomment %}
     {% if shelf.sort == 'rating' and card.rating is not None %} · {% stars card.rating %} {{ card.rating|floatformat:"-1" }}
     {% elif shelf.sort == 'tmdb' and card.tmdb_rating %} · TMDB {{ card.tmdb_rating|floatformat:1 }}
     {% elif shelf.sort == 'length' and card.minutes %} · {% runtime card.minutes %}

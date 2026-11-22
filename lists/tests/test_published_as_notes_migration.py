@@ -1,10 +1,6 @@
 """Which lists ``lists.0006`` leaves to be news, and which it writes as records.
 
-A list made before lists federated is published as a record the first time, so
-the migration has to say which those are: every row already there, and every row
-the code that predates the column inserts between ``migrate`` and the restart.
-``makemigrations --check`` cannot catch a lost ``db_default``, since the model's
-state would still match, so the rows are checked here.
+``makemigrations --check`` cannot catch a lost ``db_default``, so the rows are checked here.
 """
 
 import datetime

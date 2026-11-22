@@ -1,11 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}What the server says about itself, all on one form: the About page,
-the contact addresses, the legal notice, the terms and the privacy policy. Any
-part left empty is left off the public pages, or they say nothing was published.
-The privacy policy can start from MovieBuff's draft, which says what the
-software keeps; it is put in the form, never saved without a look.{% endcomment %}
+{% comment %}The privacy policy can start from MovieBuff's draft: put in the form, never saved unseen.{% endcomment %}
 
 {% block page_title %}{% translate "This server" context "moderation" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

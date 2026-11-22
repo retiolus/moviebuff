@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}A history brought across as a file the member downloads from the
-other service — or as several, one field per kind, for a source that names its
-`parts`. Takes `road`: its `source` and its `form`.{% endcomment %}
+{% comment %}A history brought as a file, or one field per kind for a source with `parts`. Takes `road`.{% endcomment %}
 <form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
   {% csrf_token %}
   {{ road.form.source }}

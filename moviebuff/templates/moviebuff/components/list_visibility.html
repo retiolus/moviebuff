@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}
-Who may read a list, as a glyph and the word it stands for. Takes `visibility`.
-The glyphs are the ones a post's reach is drawn with.
-{% endcomment %}
+{% comment %}Who may read a list, as glyph and word. Takes `visibility`; same glyphs as a post's reach.{% endcomment %}
 <span class="quiet-badge text-nowrap">
 {% if visibility == 'public' %}<i class="bi bi-globe2" aria-hidden="true"></i>{% translate "Public" %}
 {% elif visibility == 'unlisted' %}<i class="bi bi-unlock" aria-hidden="true"></i>{% translate "Unlisted" %}

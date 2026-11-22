@@ -37,21 +37,16 @@ from .services import (
     settle,
 )
 
-# Sign-ups one address may send in an hour: a household signing up together, and
-# far short of a script reserving every name worth having.
+# Sign-ups one address may send in an hour: a household, far short of a script reserving names.
 SIGN_UPS_PER_HOUR = 5
-# New links one request may be sent in an hour: enough for a mail that went to
-# spam, too few to make this server write to somebody's inbox at will.
+# New links one request may be sent in an hour: enough for a spammed mail, too few to abuse.
 LINKS_PER_HOUR = 3
-# The request whose link this browser may ask to be sent again: the one it just
-# made, or the one whose name and password it just gave at the sign-in page. A
-# signed cookie that lasts as long as a link, rather than a session that would
-# outlive it by two weeks.
+# The request whose link this browser may ask to be sent again. A signed cookie lasting as long
+# as a link, not a session that would outlive it by two weeks.
 PENDING = "sign_up_pending"
 PENDING_SALT = "users.sign_up_pending"
-# Links one address may be sent in an hour and in a day, however many requests
-# name it: a stranger typing somebody's address must not make this server
-# write to them at will.
+# Links one address may be sent in an hour and a day, however many requests name it: a stranger
+# must not make this server write to somebody at will.
 LINKS_TO_AN_ADDRESS_PER_HOUR = 3
 LINKS_TO_AN_ADDRESS_PER_DAY = 10
 # How long an invitation code in an address can be read as one.
@@ -67,8 +62,7 @@ def _invite_from(request):
 def register(request):
     """Make an account, ask a moderator for one, or say that nobody can, per the server's mode.
 
-    An invitation that can still be used makes the account without a moderator,
-    whatever the mode.
+    An invitation that can still be used makes the account without a moderator, whatever the mode.
     """
     code, invite = _invite_from(request)
     mode = registration_mode()
@@ -148,10 +142,7 @@ def invite(request, code):
 
 
 def may_write_to(address: str) -> bool:
-    """Spend one link to ``address`` if its budgets allow, however the address is spelled.
-
-    The mailbox is what is counted, kept hashed.
-    """
+    """Spend one link to ``address`` if its budgets allow; the hashed mailbox is counted."""
     hashed = link_hash(mailbox(address))
     return within_rolling_budget(
         "users:links-to", hashed, LINKS_TO_AN_ADDRESS_PER_HOUR, window=3600

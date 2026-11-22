@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}What the moderators decided about the signed-in member, and how far their
-account is kept back now. Reachable by a suspended member: it is the one page they
-can read.{% endcomment %}
+{% comment %}Reachable by a suspended member: the one page they can read.{% endcomment %}
 
 {% block page_title %}{% translate "Your account standing" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

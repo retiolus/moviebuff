@@ -1,9 +1,4 @@
-"""``movies.0040`` moves a film's grade onto the member's first viewing of it.
-
-The dev mirror applies a migration within seconds of it being written, so the data
-step is exercised here against rows, not only against the empty database the rest
-of the suite migrates.
-"""
+"""``movies.0040`` moves a film's grade onto the member's first viewing of it."""
 
 import datetime
 

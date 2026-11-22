@@ -1,11 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}Mentions held back as likely spam, oldest first so that whoever waited
-longest is read first. A note delivered to several members is one line, its
-edits with it. Nothing here has been stored or shown to a member: releasing a note
-lets every delivery of it through as if it had never been held, rejecting it drops
-them. Several can be decided at once.{% endcomment %}
+{% comment %}Nothing here was stored or shown to a member: releasing lets every delivery through, rejecting drops them.{% endcomment %}
 
 {% block page_title %}{% translate "Held" context "moderation" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

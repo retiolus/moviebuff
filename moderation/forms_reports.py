@@ -11,7 +11,7 @@ from .selectors import active_rules
 
 # What a member writes on their report: a paragraph, as Mastodon asks.
 MEMBER_COMMENT_MAX = 1000
-# A notice is held to substantiate what it says (DSA art. 16(2)(a)): longer.
+# A notice must substantiate what it says (DSA art. 16(2)(a)): longer.
 NOTICE_EXPLANATION_MAX = 3000
 # How many addresses one notice may name.
 NOTICE_LOCATIONS_MAX = 10
@@ -32,8 +32,7 @@ class RuleChoice(forms.ModelMultipleChoiceField):
 class _Categorised(forms.Form):
     """A category, and the rules that go with "breaks a rule"."""
 
-    # Whether the report already cites a rule retired since, which counts as
-    # one even when no box is ticked.
+    # Whether the report already cites a rule retired since, which counts even with no box ticked.
     cites_retired = False
 
     category = forms.ChoiceField(
@@ -70,10 +69,8 @@ class _Categorised(forms.Form):
 
 
 class MemberReportForm(_Categorised):
-    """A member's report of an account, with as many of its recent posts as they tick.
-
-    The view says which posts may be ticked and checks the account before
-    anything is kept.
+    """A member's report of an account, with as many of its recent posts as they tick; the view
+    checks the account first.
     """
 
     account = forms.CharField(max_length=NOTE_ID_MAX, required=False, widget=forms.HiddenInput)
@@ -155,8 +152,7 @@ class NoticeForm(_Categorised):
         label=_("I believe in good faith that what this notice says is accurate and complete."),
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
-    # Left empty by people, whose browsers never show it; filled by the robots
-    # that fill in every field they find.
+    # Left empty by people, whose browsers never show it; robots fill every field.
     website = forms.CharField(
         required=False,
         widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"}),

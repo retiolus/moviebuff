@@ -1,8 +1,4 @@
-"""A list's post, drawn as the list wherever a post of ours is drawn.
-
-The posts are written by the builder, as the lists app will write them, so what
-is drawn is what goes out on the wire.
-"""
+"""A list's post, drawn as the list wherever a post of ours is drawn."""
 
 import json
 from datetime import timedelta
@@ -276,7 +272,6 @@ class AListCardTests(TestCase):
                 self.assertIn(reporting, self.page(reverse(feed), self.bob))
 
     def test_the_owners_menu_on_the_lists_post_page_leads_to_the_list(self):
-        """With scripting off, Copy link is hidden, and the menu has to hold something."""
         _act, note_uuid = self.publish(self.header())
         leading = (
             f'<a class="dropdown-item" href="{reverse("list_detail", args=[1])}">'

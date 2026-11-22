@@ -1,9 +1,4 @@
-"""Series viewings written for a test the way the services write them: rows, then what was said.
-
-A row written straight to the table publishes nothing, as it does in the code; a
-test about what an entry publishes writes it through these, which say what
-happened to :mod:`tv.services.publishing`.
-"""
+"""Series viewings written for a test the way the services write them."""
 
 from __future__ import annotations
 

@@ -1,9 +1,6 @@
-"""What the staff decides about members of this server, each decision told to the member and logged.
+"""What the staff decides about members: each decision is told to the member and logged.
 
-Every sanction is a decision: a row the member reads (:class:`AccountDecision`),
-a line the staff reads (:class:`ModerationAction`) and, when the server can send
-e-mail, a letter. The state a decision sets lives on the member's profile
-(``users.services_restrictions``); this module is the only writer of both.
+The only writer of the decision row, the log line and ``users.services_restrictions`` state.
 """
 
 from collections.abc import Iterable
@@ -83,18 +80,14 @@ class EraseRefused(Exception):
 
 
 class MemberLeaving(Exception):
-    """The member asked for their account to be erased: only they may call it off.
-
-    No decision but a warning is taken about them meanwhile, since any would
-    either undo what they asked or put back in sight an account they took out of it.
+    """The member asked to be erased: only they may call it off, so only a warning may be taken
+    meanwhile.
     """
 
 
 def may_act_on(by, user, capability: str = Capability.MANAGE_USERS) -> bool:
-    """Whether ``by`` may decide about ``user``: not themselves, not a superuser, not their equal.
-
-    Anyone holding a role at or above ``by``'s own is out of reach, which is what
-    keeps two moderators from sanctioning each other.
+    """Whether ``by`` may decide about ``user``: not themselves, a superuser or an equal, so
+    moderators cannot sanction each other.
     """
     if not can(by, capability) or by.pk == user.pk or user.is_superuser:
         return False
@@ -109,9 +102,7 @@ def _may_act(by, user, capability: str = Capability.MANAGE_USERS) -> None:
 def still_hidden(user, *, ended_by: datetime | None = None) -> str:
     """Hold the member's profile and return the suspension or leaving it still carries, or ``""``.
 
-    With ``ended_by``, it must also have run out by then. An erasure cannot be
-    undone, so it reads the row under the lock a lift takes: one that committed a
-    moment ago is seen, not erased over.
+    With ``ended_by`` it must have run out. Read under a lift's lock: erasure is irreversible.
     """
     held = UserProfile.objects.select_for_update().filter(
         user=user, restriction__in=HIDDEN_RESTRICTIONS
@@ -122,10 +113,8 @@ def still_hidden(user, *, ended_by: datetime | None = None) -> str:
 
 
 def erase(user) -> None:
-    """Erase the account, and the appeals of it still waiting for an answer.
-
-    Those are deleted rather than turned down: no moderator answered them, the member
-    can no longer be told, and what they wrote goes with the rest of their account.
+    """Erase the account and the appeals still waiting: nobody answered them, the member cannot be
+    told.
     """
     Appeal.objects.filter(decision__member=user, state=AppealState.PENDING).delete()
     erase_account(user)
@@ -146,10 +135,8 @@ def decide(
     entry: dict | None = None,
     report=None,
 ) -> AccountDecision:
-    """Write the decision, its line in the log, and what tells the member of it.
-
-    ``by`` is ``None`` for what the clock decides: the line and the decision then
-    name nobody.
+    """Write the decision, its line in the log, and what tells the member; ``by`` is ``None`` when
+    the clock decides.
     """
     decision = AccountDecision.objects.create(
         member=user,
@@ -231,12 +218,9 @@ def member_decide(
     ends_at: datetime | None = None,
     report=None,
 ) -> AccountDecision | None:
-    """Warn, limit, freeze, suspend or let back a member. ``None`` when it would change nothing.
+    """Warn, limit, freeze, suspend or let back a member; ``None`` when nothing changes.
 
-    A suspension carries the day the account is erased, which is how long the
-    member has to read why and ask for a mistake to be undone. Raises
-    :class:`MemberLeaving` for anything but a warning about a member who asked
-    for their account to be erased.
+    A suspension carries the erasure day. Raises :class:`MemberLeaving`.
     """
     _may_act(by, user)
     try:
@@ -294,7 +278,7 @@ def member_note_add(*, by, user, text: str) -> AccountNote:
     return note
 
 
-# --- Taking an entry down ---------------------------------------------------------------
+# --- Taking an entry down ---
 
 
 # What a removal keeps in the member's library, by the kind of entry it names.
@@ -395,9 +379,8 @@ def entry_remove(
 def report_entries_remove(
     *, by, user, report, reason: str = "", rules: Iterable[ServerRule] = ()
 ) -> int:
-    """Remove every entry of the member a report names. Returns how many went.
-
-    Notes the report names that no entry of theirs stands behind are skipped.
+    """Remove every entry of the member a report names and return how many went; notes without an
+    entry are skipped.
     """
     _may_act(by, user)
     rules = list(rules)

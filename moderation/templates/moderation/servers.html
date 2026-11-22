@@ -1,9 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The servers this one knows, those it holds the most accounts of first unless
-asked otherwise, with what is kept from them and whether deliveries to them get through.{% endcomment %}
-
 {% block page_title %}{% translate "Servers" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

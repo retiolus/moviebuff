@@ -1,11 +1,4 @@
-"""A visitor who is not signed in reads what this server holds, and asks nobody else.
-
-Every door to the outside — TMDB, a ratings source, another server's WebFinger,
-a document fetched by address, a task queued to read a peer — is watched while a
-visitor goes through the pages that used to open one. A crawler spread over
-seventy addresses read 76,000 people's pages in a day this way, each one a call
-to TMDB on a key both servers share (:func:`moviebuff.throttle.may_reach_out`).
-"""
+"""A visitor who is not signed in reads what this server holds, and asks nobody else."""
 
 from unittest.mock import patch
 from urllib.parse import quote
@@ -121,8 +114,7 @@ class VisitorsStayLocalTests(TestCase):
                     "attributedTo": member.fediactor.actor_id,
                     "to": [PUBLIC],
                     "content": "<p>Watched Fight Club. #rewatch</p>",
-                    # The film is held without a summary: a member's page would
-                    # have it filled in from TMDB.
+                    # Held without a summary: a member's page would fill it from TMDB.
                     "movie": {"tmdb_id": 550},
                     "published": "2026-11-11T20:00:00+00:00",
                 },

@@ -17,12 +17,7 @@ from .progress import is_finished, seasons_counted
 def finish_already_said(user, subject, visibility) -> bool:
     """Whether the member finished ``subject`` and told so to whoever ``visibility`` reaches.
 
-    What makes a grade or words given now a rating or a review of it rather than
-    the post that finishes it. Watched is not enough: a standing set by hand, or
-    counted from an import's ticks, published nothing. Told means a note still
-    standing, readable by everyone the new one reaches, that said this very
-    subject finished — a season by its own evening or episode notes, a series by
-    an evening over it or by every one of its seasons.
+    A hand-set or import-counted standing published nothing: a standing note must say it.
     """
     if isinstance(subject, TvEpisode) or progress_state(user, subject) != TvProgress.WATCHED:
         return False
@@ -44,11 +39,7 @@ def finish_already_said(user, subject, visibility) -> bool:
 def _season_finish_told(season, told) -> bool:
     """Whether a note matching ``told`` said ``season`` was finished.
 
-    An evening over the season says it in its own ``watchState``; an episode,
-    alone or as an evening of one, says where its season stood in ``stands``; a
-    viewing of the season says it in its own ``watchState``. An evening of one
-    episode is always "complete" about that episode, so its ``watchState`` says
-    nothing about the season.
+    An evening of one episode is "complete" about that episode, not about the season.
     """
     complete = {"activity__payload__object__watchState": WIRE_COMPLETE}
     stood = {"activity__payload__object__tv__stands": WIRE_COMPLETE}
@@ -63,18 +54,7 @@ def _season_finish_told(season, told) -> bool:
 def carry_completion_up(user, subject) -> list:
     """Move a finished season or show to the day its last episode was seen.
 
-    A season is marked watched on the day the member marks it, and that used to
-    be the end of it. But a season still airing can only be marked as far as it
-    has aired — the picker offers what is out and leaves the rest — so a member
-    who marks a run part-way through finishes it weeks later, one episode at a
-    time. The season went on saying it was watched the day they started, here
-    and on every server the note had reached.
-
-    Only a viewing the member already holds is moved, and only forwards. Ticking
-    an episode is not a way of claiming the season, and a season logged after
-    its last episode was seen was logged when the member says it was.
-
-    Returns each viewing moved, with what it said before, for its note to follow.
+    Only an existing viewing, and only forwards; returns each moved, with what it said before.
     """
     if isinstance(subject, TvEpisode):
         season, show = subject.season, subject.season.show
@@ -91,8 +71,8 @@ def carry_completion_up(user, subject) -> list:
 def _redate_if_finished(user, subject):
     """Date ``subject``'s viewing by its last episode, when every one is seen."""
     entry = logged_watch(subject, user)
-    # A month, a year or no date at all is the member's own rough answer, and the
-    # day an episode under it was ticked does not make it any more precise.
+    # A month, a year or no date is the member's rough answer: an episode's tick does not sharpen
+    # it.
     if entry is None or entry.watched_precision != Precision.DAY:
         return None
     finished = finished_on(user, subject)
@@ -108,15 +88,9 @@ def _redate_if_finished(user, subject):
 
 
 def finished_on(user, subject):
-    """When the member saw the last of a season or a series, once they have seen every episode.
+    """When the member saw the last of a season or a series, once every episode is seen.
 
-    What a viewing logged on a finished season says by default: a member who
-    grades a season weeks after their last episode is telling us what they
-    thought of it, not that they watched it again that evening. The latest
-    dated episode viewing and how precise its date is, ``(None, UNKNOWN)`` when
-    none of them is dated, ``None`` while some episode is still to be seen. A
-    series is read without its specials when the member does not count them,
-    as :func:`~tv.services.progress.is_finished` reads it.
+    ``(None, UNKNOWN)`` when none is dated, ``None`` while one is unseen; specials only if counted.
     """
     if isinstance(subject, TvEpisode) or not is_finished(user, subject):
         return None

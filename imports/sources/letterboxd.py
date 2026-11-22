@@ -1,14 +1,6 @@
-"""Turn a Letterboxd archive into entries.
+"""Turn a Letterboxd archive into entries, folding the files in order of what each is worth.
 
-The archive says the same thing about one film in several files, and the files
-do not agree about how much they know. A diary line carries the day the member
-says they watched it; a ratings line carries only the day the grade was typed
-in. So the files are folded together in order of what each is worth, and the
-first answer to a question is the one kept.
-
-Letterboxd's export carries no identifier anything else can read — its ``boxd.it``
-link names the member's own log, not the film — so every entry leaves here with
-its title and its year and nothing more. Finding the film is the matcher's job.
+The export has no readable identifier (``boxd.it`` names the member's log): title and year only.
 """
 
 from __future__ import annotations
@@ -27,12 +19,11 @@ from . import WATCHED as SHELF_WATCHED
 from . import WATCHLIST as SHELF_WATCHLIST
 from . import Entry, parse_date
 
-# Read best first. A review says everything a grade says and more; a diary line
-# is dated by the member where a ratings line is dated by the day it was entered.
-# What an earlier file already answered, a later one may not overwrite.
+# Read best first and keep the first answer: a review says more than a grade, a diary line is
+# dated by the member and a ratings line by the day typed.
 ORDER = (REVIEWS, DIARY, RATINGS, WATCHED, WATCHLIST)
 
-# Letterboxd already grades out of five, in halves — the scale this project uses.
+# Letterboxd already grades out of five, in halves.
 MAX_RATING = 5.0
 
 
@@ -49,11 +40,8 @@ def read(fileobj) -> list[Entry] | None:
 
 
 def _key(row) -> str:
-    """What counts as the same film across the files.
-
-    The title and the year, because that is all every file carries. The address
-    cannot serve: each file gives its own row's address, so one film has a
-    different one in each of them.
+    """What counts as the same film across the files: title and year, since each file gives its
+    own row's address.
     """
     return f"{row.name.casefold()}␟{row.year or ''}"
 
@@ -73,8 +61,7 @@ def _fold(merged, row, origin):
             "rewatch": False,
         },
     )
-    # A film on the watchlist and nowhere else is one to watch; a film in any
-    # other file has been seen, and being on the watchlist too does not unsee it.
+    # A film only on the watchlist is one to watch; in any other file it has been seen.
     if origin == WATCHLIST:
         found["shelf"] = found["shelf"] or SHELF_WATCHLIST
     else:
@@ -83,10 +70,8 @@ def _fold(merged, row, origin):
         found["rating"] = _rating(row.rating)
     if not found["review"]:
         found["review"] = row.review
-    # Only the diary's "Watched Date" says when a film was seen. The "Date" every
-    # file carries is the day the row was written on Letterboxd — the day a film
-    # was ticked, rated or added to the watchlist — and taking it for the viewing
-    # dated years of history to the afternoon somebody filled in their account.
+    # Only the diary's "Watched Date" says when a film was seen: the "Date" column is when the row
+    # was written.
     if found["watched_date"] is None:
         found["watched_date"] = parse_date(row.watched_date)
     found["rewatch"] = found["rewatch"] or row.rewatch
@@ -94,9 +79,8 @@ def _fold(merged, row, origin):
 
 def _entry(found) -> Entry:
     return Entry(
-        # The film's own address on Letterboxd is not in the export, so what
-        # names the row is the title and year it was folded on — stable across
-        # two exports of the same account, which is what a re-import needs.
+        # The film's own address is not in the export: the title and year it was folded on name
+        # the row, stable across re-imports.
         source_ref=_reference(found),
         kind=MOVIE,
         title=found["name"],

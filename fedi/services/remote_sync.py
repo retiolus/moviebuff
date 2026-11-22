@@ -1,10 +1,6 @@
 """Pull a followed account's own posts so its profile is not blank.
 
-ActivityPub delivers what an account publishes *after* you follow it. Everything
-it published before is only reachable by reading its outbox, which is what this
-module does once a follow is accepted. Mastodon deliberately skips this step;
-for a movie log an empty profile is useless, so MovieBuff reads the outbox, but
-bounded and only from a server whose posts it can actually interpret.
+Mastodon skips this; here the outbox is read bounded, from interpretable servers only.
 """
 
 from __future__ import annotations
@@ -65,49 +61,39 @@ from moviebuff.throttle import within_budget
 
 logger = logging.getLogger(__name__)
 
-# Verbs that carry a Note we can show. Anything else is another server's
-# business and is left alone.
+# Verbs that carry a Note we can show. Anything else is another server's business and is left
+# alone.
 STORED_TYPES = ("Create", "Update")
 
 SYNC_TTL_HOURS = 6
 
-# What one run reads. A catch-up is the common case — a handful of pages off the
-# top, abandoned as soon as one holds nothing new — while a history read is the
-# once-per-account cost of learning what an account did before this server had
-# heard of it, and is taken a stretch at a time until it runs out.
+# A catch-up (a few pages off the top, stopped at the first with nothing new) is the common
+# case; history is read a stretch at a time.
 CATCHUP_MAX_PAGES = 5
 HISTORY_MAX_PAGES = 40
-# Of one page. NeoDB's hold 100, and a megabyte holds thousands: what a stretch is
-# stopped by comes between pages, so one page is what it cannot be stopped inside.
+# Of one page. NeoDB's hold 100, and a megabyte holds thousands: what a stretch is stopped by
+# comes between pages, so one page is what it cannot be stopped inside.
 PAGE_NOTES_MAX = 200
 
-# How long one run reads before it stops itself, between two pages. Short of the
-# limit a worker is killed at (fedi.tasks.OUTBOX_STRETCH_TIME_LIMIT) by room for a
-# slow page and its notes, because a run killed there asks for no next one: that
-# account's history would wait six hours and then for somebody to open its page.
+# Seconds one run reads before stopping itself, short of the worker kill limit
+# (fedi.tasks.OUTBOX_STRETCH_TIME_LIMIT): a run killed there asks for no next one.
 STRETCH_SECONDS = 7 * 60
-# How long the run after one that took all that time waits. Longer than a host's
-# budget takes to refill, since what a slow server is held to is the share it gets.
+# How long the run after one that took all that time waits. Longer than a host's budget takes
+# to refill, since what a slow server is held to is the share it gets.
 AFTER_A_LONG_STRETCH_SECONDS = 30 * 60
 
-# Longer than the retries of a held entry add up to, so that reading a note again
-# while it waits sets off no second chain beside the first.
+# Longer than the retries of a held entry add up to, so that reading a note again while it
+# waits sets off no second chain beside the first.
 HELD_ENTRY_SECONDS = 2 * 60 * 60
-# How many of those one site's notes may set off in that time: a page of an outbox
-# holds thousands of notes, and every one is otherwise nine reads and a place in a
-# worker's queue. The site holding the document they name has its budgets for that,
-# and a share of its own here would be a stranger's to spend.
+# Notes one site may set off in that time: a page holds thousands, each nine reads and a queue
+# place.
 HELD_ENTRIES_PER_SITE = 20
 
 
 def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) -> dict:
     """Return the profile fields worth keeping for any remote actor.
 
-    ``probe_software`` off leaves out what the server runs, for a caller
-    updating an actor already on file: which software a server runs does not
-    change because somebody edited their name, and finding out costs a request
-    to its nodeinfo. The two questions asked of it read one document — see
-    :func:`fedi.utils.nodeinfo_of_host` — so asking both costs one request.
+    ``probe_software`` off skips the nodeinfo request, for an actor already on file.
     """
     from fedi.services.profiles import icon_url
 
@@ -135,17 +121,15 @@ def actor_defaults(actor_id: str, data: dict, *, probe_software: bool = True) ->
 def _note_of(activity) -> tuple[str, dict] | None:
     """Return ``(ap_id, activity)`` when the entry carries a usable Note."""
     if not isinstance(activity, dict):
-        # A bare IRI would cost one fetch each. The inbox brings the object
-        # along next time the account posts, so it is not worth the traffic.
+        # A bare IRI would cost one fetch each. The inbox brings the object along next time the
+        # account posts, so it is not worth the traffic.
         return None
     ap_id = activity.get("id")
     if not isinstance(ap_id, str):
         return None
     if activity.get("type") == "Note":
-        # An outbox is meant to hold the activities that raised the posts, and
-        # NeoDB's holds the posts themselves. What we came for is the post, so
-        # it is wrapped in the activity that would have carried it rather than
-        # skipped for arriving without one.
+        # NeoDB's outbox holds the posts themselves, not the activities: wrap the post as the
+        # activity that would carry it.
         return ap_id, {"type": "Create", "id": ap_id, "object": activity}
     obj = activity.get("object")
     if not isinstance(obj, dict):
@@ -182,21 +166,15 @@ def _store(
 ) -> bool:
     """Upsert one remote activity. Returns whether it was new.
 
-    ``chase_answers`` off for a post fetched *because* something answered it —
-    that post is the context, and going after its own would walk up a
-    conversation of unknown depth at another server's expense.
-
-    ``left`` is a walk's, which can read a note again: it collects the notes whose
-    filing nobody is left to wait on, and a note already waited on is not read, or
-    a document failing for good would stop every note after it on each pass.
+    ``chase_answers`` is off for a post fetched *because* something answered it.
     """
     if not _theirs_to_store(remote_actor.id, remote_actor.host, ap_id, payload):
         return False
     if not _for_us(remote_actor, payload.get("object")):
         return False
     obj = carrying_addressing(payload, payload.get("object"))
-    # A list is kept with the post that carries it or not at all: one whose post
-    # the database refuses would be carried by none, and nothing would let it go.
+    # A list is kept with the post that carries it or not at all: one whose post the database
+    # refuses would be carried by none, and nothing would let it go.
     with transaction.atomic():
         kept_list = None
         if isinstance(obj, dict) and remote_actor.publishes_entries:
@@ -222,9 +200,8 @@ def _store(
             )
             if activity is None:
                 return False
-    # Filed against the subject here and now, while the payload is at hand: the
-    # pages that show it must not resolve a subject, let alone fetch one, inline.
-    # Each filer reads the note alone, so the note is addressed as its post is.
+    # Filed against the subject now, while the payload is at hand: pages must not resolve or
+    # fetch a subject inline.
     if isinstance(obj, dict):
         if left is None or not _held_entry_waits(activity):
             try:
@@ -234,13 +211,13 @@ def _store(
                     left.append(ap_id)
         file_under_title(activity, obj)
         if chase_answers:
-            # Imported here because what fetches a post a reply answers is what
-            # stores one, so naming it up top would close the circle.
+            # Imported here because what fetches a post a reply answers is what stores one, so
+            # naming it up top would close the circle.
             from fedi.answers import chase_answered_note
 
             chase_answered_note(obj, named_from=remote_actor.id)
-        # An answer is a post in the feed and a line in a thread under what it
-        # answers. It is both, and this is where the second one is written.
+        # An answer is a post in the feed and a line in a thread under what it answers. It is
+        # both, and this is where the second one is written.
         keep_answer_in_thread(remote_actor, obj)
     return created
 
@@ -248,9 +225,7 @@ def _store(
 def file_entry(remote_actor: FediRemoteActor, obj: dict, *, allow_fetch: bool = True) -> bool:
     """File a note under the title it is about, and say whether it came to an entry.
 
-    A note is a film entry or a TV entry, and each filer leaves the other's alone.
-    Raises one of :data:`TITLE_UNANSWERED` when the title waits on a TMDB or a server
-    that could not answer, once both filers have had their say.
+    Raises :data:`TITLE_UNANSWERED` when the title waits on TMDB or a server.
     """
     filed = False
     unanswered = None
@@ -267,10 +242,7 @@ def file_entry(remote_actor: FediRemoteActor, obj: dict, *, allow_fetch: bool = 
 def _file_once_answered(activity: FediRemoteActivity) -> bool:
     """Ask a worker to file an entry whose title nobody could answer for yet.
 
-    Only the filing is tried again: the post is kept, and whoever it told was told.
-    Says whether a worker has it: one may be at it already, and past its sender's
-    site's share none is asked, which leaves the entry to its next edit, a later walk of the page
-    or ``backfill_remote_reviews --fetch``.
+    Says whether a worker has it; past its site's share none is asked.
     """
     from fedi.tasks import file_held_entry_task, queue_with_backoff
 
@@ -303,16 +275,14 @@ def _held_entry_key(remote_actor_id: str, note_id: str) -> str:
 
 
 def held_entry_settled(remote_actor_id: str, note_id: str) -> None:
-    """Say no worker is at that note's filing any more, so a later read may ask one."""
+    """Say no worker is at that note's filing, so a later read may ask one."""
     cache.delete(_held_entry_key(remote_actor_id, note_id))
 
 
 def file_held_entry(remote_actor_id: str, note_id: str) -> bool:
-    """File against its title the entry this server holds for a peer's note.
+    """File against its title the entry this server holds for a peer's note, as last stored.
 
-    Read off the last version stored, as a page reads it: an edit kept since
-    the filing failed is the entry now. Raises one of :data:`TITLE_UNANSWERED`
-    while nobody can answer for the title yet.
+    Raises :data:`TITLE_UNANSWERED` while nobody can answer for the title.
     """
     if is_suspended(remote_actor_id):
         return False
@@ -337,13 +307,7 @@ def file_held_entry(remote_actor_id: str, note_id: str) -> bool:
 def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
     """Whether a peer's post is one this server has anywhere to put.
 
-    A sibling's are, all of them: it holds what this one holds, and its posts
-    read here the way they read there. A catalogue holds more kinds of work
-    than this one does — books, records, games — and an entry about one of those
-    is not something this server can file, show or ever act on. Such an account
-    still reads as an account here: what it watched is on its page, and the
-    rest stays where it belongs. A catalogue's list is ours too: of its titles,
-    the films and series are kept, and the rest counted.
+    A catalogue's books, records and games are not; its films, series and lists are.
     """
     if not isinstance(obj, dict):
         return False
@@ -355,9 +319,7 @@ def _for_us(remote_actor: FediRemoteActor, obj) -> bool:
 def file_under_title(activity, obj: dict) -> None:
     """Point an entry at a title that did not exist when the entry was stored.
 
-    Storing it looked the title up and found nothing, because the two filers
-    above are what bring in a title this server has never seen — and they run
-    after. So this runs after them, and only for the entries still unfiled.
+    Runs after the two filers, which bring in unseen titles, and only for entries still unfiled.
     """
     if activity.movie_id or activity.show_id:
         return
@@ -382,16 +344,15 @@ class _Read(NamedTuple):
     seen: int
     stored: int
     cursor: str
-    # Whether the walk ran out of things this server did not have, rather than
-    # out of budget. A walk that stopped on its budget has more above what it
-    # read, and saying so is what reopens the history below it.
+    # Whether the walk ran out of notes rather than budget: one stopped on budget has more
+    # above, which reopens the history below.
     caught_up: bool
     # Seconds until its host has room, when its budget stopped the stretch.
     wait: float | None = None
     # Whether it stopped at its deadline with more to read.
     out_of_time: bool = False
-    # Whether the last page read with notes on it ended on one this server did not have,
-    # so that what lies under it may be new as well, or left a note to read again.
+    # Whether the last page read with notes on it ended on one this server did not have, so
+    # that what lies under it may be new as well, or left a note to read again.
     above_known: bool = False
 
 
@@ -407,21 +368,7 @@ def _read_stretch(
 ) -> _Read:
     """Store the notes a stretch of an outbox holds, and say where it stopped.
 
-    ``stop_when_known`` ends the walk at the first page whose every note this
-    server already had, which is what makes looking at a profile cost one page
-    once its history has been read. A page carrying no note we can read is not
-    that page: it says nothing about whether there is anything new below it.
-
-    ``remember`` is told where the walk has got to after every page, so that a
-    run which never reaches its end has still left somewhere to carry on from.
-
-    A page with a note whose title could not be asked about, and nobody left to wait
-    on it, is where the stretch stops, to be read again once there is room: going
-    past it would lose that entry, and an account with thousands of titles new to
-    this server asks for more of them at once than any host's budget holds.
-
-    ``deadline``, on the monotonic clock, is checked between pages, so that the place
-    kept is the start of one.
+    Stops at a page of only known notes, or at a note whose title nobody can answer yet.
     """
     pages = seen = stored = 0
     cursor = ""
@@ -430,8 +377,8 @@ def _read_stretch(
     out_of_time = False
     saw_notes = knew_some = False
     reading = start_url
-    # Every request and the time its answer takes, from the budget every other read
-    # of that host draws on.
+    # Every request and the time its answer takes, from the budget every other read of that
+    # host draws on.
     host = (urlparse(outbox).hostname or "").lower()
     admit = HOST_BUDGET.admitting(host)
     asked_at = time.monotonic()
@@ -448,11 +395,8 @@ def _read_stretch(
         notes = [n for n in (_note_of(entry) for entry in entries) if n is not None]
         if stop_when_known and notes:
             saw_notes = True
-            # Asked before they are stored, after which every one of them is known. An id
-            # no database takes is _store's to refuse, one note at a time: in this question
-            # it would end the walk. Only the last note can say the new ones end here: one
-            # further up may be known out of order, from a delivery, a chase or a run killed
-            # partway down this page.
+            # Asked before storing: an id no database takes is _store's to refuse per note.
+            # Only the last note says the new ones end here.
             knew_some = FediRemoteActivity.objects.filter(
                 ap_id__in=[
                     ap_id
@@ -461,8 +405,8 @@ def _read_stretch(
                 ][-1:]
             ).exists()
         elif stop_when_known:
-            # A walk only goes on from a page with something new on it, so the known note
-            # that page ended on was not where the new ones end.
+            # A walk only goes on from a page with something new on it, so the known note that
+            # page ended on was not where the new ones end.
             knew_some = False
         left = []
         fresh = sum(_stored(remote_actor, *note, left=left) for note in notes[:PAGE_NOTES_MAX])
@@ -500,8 +444,7 @@ def _read_stretch(
 def _stored(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, left: list) -> bool:
     """Store one note of an outbox; whatever becomes of it holds up none after it.
 
-    Filing runs once the row is committed, so a note that cannot be filed stays
-    kept: what draws it has to cope with it either way.
+    Filing runs after the commit: an unfileable note stays kept.
     """
     try:
         return _store(remote_actor, ap_id, payload, left=left)
@@ -515,8 +458,8 @@ def _stored(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, left: l
         )
         return False
     except (OperationalError, InterfaceError):
-        # The database's trouble, not the note's: going on would count every note
-        # below as known and move the walk's place past them.
+        # The database's trouble, not the note's: going on would count every note below as
+        # known and move the walk's place past them.
         raise
     except Exception:
         logger.exception("Could not store the post %.200r of %s", ap_id, remote_actor.id)
@@ -526,20 +469,7 @@ def _stored(remote_actor: FediRemoteActor, ap_id: str, payload: dict, *, left: l
 def sync_remote_actor(actor_id: str) -> dict:
     """Refresh a remote actor's profile and backfill its posts.
 
-    Only a server whose posts are entries has its outbox read — a sibling, or a
-    catalogue that says so in its NodeInfo. Another server's posts are not
-    viewings, and showing them as such would be a lie.
-
-    The outbox is read in two parts. What an account published most recently is
-    at the top, so that is where a revisit looks — and it is the only way this
-    server hears about an entry that was never delivered to it, which is every entry
-    an import writes (see :mod:`fedi.services.entry_notes`) and every entry by an account
-    nobody here follows. Below that is history, read downwards a stretch per run
-    and remembered on the actor, because starting from the top every time reads
-    the same newest pages for ever and never reaches the rest.
-
-    ``more`` in the result says another stretch is waiting; ``retry_in``, how many
-    seconds its host's budget wants before that stretch can get anywhere.
+    Outbox only for a sibling or catalogue (NodeInfo); ``retry_in`` is the host budget's wait.
     """
     result = {
         "actor": actor_id,
@@ -571,10 +501,8 @@ def sync_remote_actor(actor_id: str) -> dict:
     if isinstance(outbox, dict):
         outbox = outbox.get("id")
     if not (defaults["is_moviebuff"] or defaults.get("is_catalogue")):
-        # There is no outbox to read here, but the profile above was just
-        # refreshed, and that is the whole of what this account gets. Saying so
-        # is what starts the clock: without it every page view would ask for
-        # this work again.
+        # No outbox to read, but the profile was just refreshed: saying so starts the clock, or
+        # every page view asks again.
         FediRemoteActor.objects.filter(pk=remote_actor.pk).update(last_synced_at=timezone.now())
         return result
     outbox = peer_link(outbox)
@@ -583,21 +511,14 @@ def sync_remote_actor(actor_id: str) -> dict:
 
     result["read_outbox"] = True
 
-    # Read before a page is, because the walk below writes them as it goes: what
-    # this run decides has to be decided against the state it started from.
+    # Read before a page is, because the walk below writes them as it goes: what this run
+    # decides has to be decided against the state it started from.
     cursor, complete = remote_actor.outbox_cursor, remote_actor.outbox_complete
 
     def note_progress(next_url: str) -> None:
         """Record where the walk is, while it is still walking.
 
-        A run that dies partway — a worker restart is enough — used to leave the
-        account exactly as it found it, marked complete, while the notes it did
-        store were already in. The next run's catch-up then met a top it knew,
-        stopped there, and the stretch between the two was never read again: an
-        import's worth of entries, absent for good. Written page by page, the
-        worst a death costs is the pages read twice. The clock starts with the
-        first page, so that a walk stopped at its time limit is not set off again
-        by the next page drawn.
+        A run dying mid-walk would leave the account complete with a gap never read.
         """
         FediRemoteActor.objects.filter(pk=remote_actor.pk).update(
             outbox_cursor=next_url, outbox_complete=False, last_synced_at=timezone.now()
@@ -618,22 +539,16 @@ def sync_remote_actor(actor_id: str) -> dict:
     out_of_time = top.out_of_time
 
     if not top.caught_up and (complete or top.above_known):
-        # The catch-up spent its whole budget on posts this server had never
-        # seen, so the account has run further ahead than one pass holds — an
-        # import writes hundreds at once — and what is under them is unread
-        # again. It is picked up from where the catch-up stopped, above where a
-        # history still being read had got to, which reads that history again:
-        # the next catch-up would find this page known and go straight past the
-        # pages between. A page ending on a known post is where the new ones end, and
-        # a history being read keeps its place.
+        # The catch-up spent its budget on unseen posts: resume from where it stopped, above a
+        # history in progress (the next catch-up would skip the pages between).
         cursor, complete = top.cursor, False
     if not complete:
-        # The first run has no cursor of its own: the catch-up above just read
-        # the top of this outbox, so history carries on from where it stopped.
+        # The first run has no cursor of its own: the catch-up above just read the top of this
+        # outbox, so history carries on from where it stopped.
         start = cursor or top.cursor
         if not start:
-            # The catch-up ran out of pages. There is no history below it, unless
-            # it was the budget that stopped it from reading any.
+            # The catch-up ran out of pages. There is no history below it, unless it was the
+            # budget that stopped it from reading any.
             complete = not refused
         elif refused or out_of_time:
             cursor = start
@@ -648,9 +563,8 @@ def sync_remote_actor(actor_id: str) -> dict:
             )
             result["seen"] += older.seen
             result["stored"] += older.stored
-            # A stretch that read no page at all could not fetch the one it was
-            # sent to. Keeping the cursor on that page tries it again next time,
-            # rather than calling a history read finished that never happened.
+            # A stretch that read no page could not fetch its page: keep the cursor there to
+            # retry.
             cursor = older.cursor if older.pages else start
             complete = bool(older.pages) and not older.cursor
             result["more"] = bool(older.pages) and bool(older.cursor)
@@ -658,8 +572,8 @@ def sync_remote_actor(actor_id: str) -> dict:
             out_of_time = older.out_of_time
 
     if refused:
-        # Waiting for the whole window rather than a token, so that the stretch it
-        # comes back for reads more than a page: a chain is counted in stretches.
+        # Waiting for the whole window rather than a token, so that the stretch it comes back
+        # for reads more than a page: a chain is counted in stretches.
         result["more"], result["retry_in"] = True, HOST_BUDGET.window
     if out_of_time:
         result["more"], result["retry_in"] = True, AFTER_A_LONG_STRETCH_SECONDS
@@ -701,10 +615,7 @@ def remote_actor_for(actor_id: str) -> FediRemoteActor | None:
 def remember_actor(actor_id: str, document: dict) -> FediRemoteActor | None:
     """Keep the row for a peer's account from a profile already read, if none is kept.
 
-    For whoever reads the profile for a reason of their own — a follow coming
-    in, a follow going out — so that an account that ever followed or was
-    followed is one this server knows, and its account search finds, even if
-    it never posts anything this server reads. None for a suspended account.
+    For a follow in either direction; None for a suspended account.
     """
     if is_suspended(actor_id):
         return None
@@ -720,9 +631,7 @@ def remember_actor(actor_id: str, document: dict) -> FediRemoteActor | None:
 def delivered_blind(activity: dict, recipient: str) -> dict:
     """Return ``activity`` naming ``recipient``, if it reached their own inbox naming nobody.
 
-    See :func:`fedi.audience.delivered_to`. Whoever an earlier copy of the same
-    post was delivered to here stays named beside them: a post sent blind to two
-    members arrives twice, once at each inbox.
+    Earlier recipients of the same blind post stay named (:func:`fedi.audience.delivered_to`).
     """
     if addressed(activity):
         return activity
@@ -745,10 +654,7 @@ def delivered_blind(activity: dict, recipient: str) -> dict:
 def record_remote_activity(remote_actor_id: str, activity: dict, *, chase_answers=True):
     """Store a Note that arrived in the inbox from an account we follow.
 
-    Keyed on the activity id, so the same delivery twice leaves one row
-    (ActivityPub §7: delivery has to be idempotent) — and the row comes back
-    either way, because a caller filing something else against the note needs
-    it whether this delivery is the one that stored it or the second copy.
+    Idempotent on the activity id (ActivityPub §7); the row comes back either way.
     """
     parsed = _note_of(activity)
     if parsed is None:
@@ -770,16 +676,7 @@ def keep_mention(
 ) -> FediRemoteActivity | None:
     """Keep a note speaking to a member, from an account nobody here follows.
 
-    A row and nothing more. Not filed under a title, hung in a thread, kept as a
-    list or followed up its conversation: each of those would put a stranger's
-    words on a page others read, or reach out, on nobody's word but theirs. Its
-    page here reads it under the rule every peer's post is read by, which is
-    what the member it was written to needs. See :mod:`fedi.services.mentions`.
-
-    ``addressed_to`` is the member it has to name in its addressing, spelled as
-    that rule spells them: a note naming them otherwise is one their page would
-    refuse them. The account is known by the ``document`` that signed the
-    delivery, and only once the note is kept.
+    A row only: no title, thread, list or chase, so a stranger's word reaches no page.
     """
     parsed = _note_of(activity)
     if parsed is None:
@@ -804,9 +701,8 @@ def keep_mention(
             "payload": payload,
         },
     )
-    # What saving read off the note would put it on timelines and hashtag
-    # pages: kept for the member it speaks to, it is listed there by nobody
-    # until somebody here follows its author, whose next copy says otherwise.
+    # Saving read off the note would put it on timelines and hashtag pages: kept for the member
+    # only, until somebody follows its author.
     FediRemoteActivity.objects.filter(pk=kept.pk).update(
         listed=False, about_a_title=False, hashtags=""
     )
@@ -843,9 +739,7 @@ def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
 def sync_is_due(remote_actor: FediRemoteActor, *, ttl_hours: int = SYNC_TTL_HOURS) -> bool:
     """Return whether this actor is worth asking about again.
 
-    Every cached account ages, not only the ones running MovieBuff: a page that
-    no longer fetches a profile as it renders it is a page showing whatever the
-    last refresh stored, and this is what decides that there was one.
+    Every cached account ages, not only MovieBuff ones.
     """
     if remote_actor.last_synced_at is None:
         return True

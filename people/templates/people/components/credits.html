@@ -1,13 +1,5 @@
 {% load i18n %}
-{% comment %}
-A title's cast and crew, kept short: the page is about the title, and the
-reviews come after this. Reads `credits` from people_tags' `subject_credits`.
-
-The head of the cast in one row of portraits that slides sideways at every
-width, the next one cut at the edge so a thumb knows to slide; then the crafts a
-reader looks for, one line each. Everything else is on the page of the title's
-full credits, one link away, rather than unfolding here.
-{% endcomment %}
+{% comment %}Reads `credits` from people_tags' `subject_credits`.{% endcomment %}
 {% if credits.says_more_than_its_byline %}
 {% url 'subject_credits' credits.kind credits.subject_id as full_credits_url %}
 <section class="credits mt-5" aria-labelledby="credits-title">
@@ -17,8 +9,7 @@ full credits, one link away, rather than unfolding here.
   </div>
 
   {% for row in credits.rows %}
-    {% comment %}A row says what it is only beside another: an episode's season
-    cast and its guests.{% endcomment %}
+    {% comment %}A row says what it is only beside another: an episode's season cast and its guests.{% endcomment %}
     {% if credits.rows|length > 1 %}<h3 class="credits-heading">{{ row.label }}</h3>{% endif %}
     <ul class="credits-cast list-unstyled" aria-label="{{ row.label }}">
       {% for credit in row.shown %}

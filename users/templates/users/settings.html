@@ -30,9 +30,7 @@
     <label for="email" class="form-label">{% translate "Email" %}</label>
     <input type="email" class="form-control" id="email" value="{{ request.user.email }}" readonly>
   </div>
-  {% comment %}These are what leaves this server as the account's profile, so
-  they are rendered from the form that validates them: an address that is not one
-  has to say so next to itself, not as a lost redirect.{% endcomment %}
+  {% comment %}Rendered from the validating form: a bad address says so next to itself, not as a lost redirect.{% endcomment %}
   {% for field in profile_form %}
   <div class="mb-3">
     <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
@@ -46,8 +44,7 @@
     {% get_available_languages as AVAILABLE_LANGUAGES %}
     {% get_language_info_list for AVAILABLE_LANGUAGES as languages %}
     <select class="form-select" id="id_language" name="language">
-      {% comment %}Empty is not "English": it is the absence of a choice, which is
-      what lets the browser keep deciding for a member who never opened this.{% endcomment %}
+      {% comment %}Empty is not "English": it is no choice, which lets the browser keep deciding.{% endcomment %}
       <option value=""{% if not profile.language %} selected{% endif %}>{% translate "Follow my browser" %}</option>
       {% for language in languages %}
       <option value="{{ language.code }}"{% if language.code == profile.language %} selected{% endif %}>{{ language.name_local|capfirst }}</option>
@@ -67,9 +64,7 @@
   <div class="mb-3">
     <label for="id_country" class="form-label">{% translate "Release dates for" %}</label>
     <select class="form-select" id="id_country" name="country">
-      {% comment %}Empty is not "France": it is the absence of a choice, which is
-      what lets the language keep deciding for a member who never opened this.
-      {% endcomment %}
+      {% comment %}Empty is not "France": it is no choice, which lets the language keep deciding.{% endcomment %}
       <option value=""{% if not profile.country %} selected{% endif %}>{% translate "Follow the language I read in" %}</option>
       {% for entry in countries %}
       <option value="{{ entry.code }}"{% if entry.code == profile.country %} selected{% endif %}>{{ entry.flag }} {{ entry.name }}</option>
@@ -84,9 +79,7 @@
       <label class="form-check-label" for="id_progress_includes_specials">{% translate "Count specials in a show's progress" %}</label>
       <div class="form-text">{% translate "Off by default: a show reads as complete once everything but its specials is watched." %}</div>
     </div>
-    {% comment %}The hidden field says the form carries this switch at all: an
-    unchecked box sends nothing, and a switch that is on by default must not be
-    turned off by a form that never showed it.{% endcomment %}
+    {% comment %}The hidden field says the form carries this switch: an unchecked box sends nothing.{% endcomment %}
     <input type="hidden" name="hides_spoilers_shown" value="1">
     <div class="form-check form-switch mt-2">
       <input class="form-check-input" type="checkbox" id="id_hides_spoilers" name="hides_spoilers" {% if profile.hides_spoilers %}checked{% endif %}>
@@ -123,9 +116,7 @@
     <input class="form-check-input" type="checkbox" id="id_approves_followers" name="approves_followers" aria-describedby="approves_followers_help" {% if profile.approves_followers %}checked{% endif %}>
     <label class="form-check-label" for="id_approves_followers">{% translate "Approve new followers" %}</label>
     <p class="form-text mb-0" id="approves_followers_help">{% translate "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting, but for those from a server this one's moderators limit." %}</p>
-    {% comment %}A "private account" elsewhere is two things here, and somebody
-    looking for one finds only the half on this tab: who may follow is this
-    switch, who may read is each entry's visibility.{% endcomment %}
+    {% comment %}Who may follow is this switch; who may read is each entry's visibility.{% endcomment %}
     <p class="form-text mb-0">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy#id_default_visibility" trimmed %}This decides who may follow you, not who may read what you post: that is chosen for each thing you watch, rate, review or add to your watchlist, and by default in <a href="{{ privacy_url }}">Privacy</a>.{% endblocktranslate %}</p>
   </div>
 
@@ -162,9 +153,7 @@
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="tab" value="privacy">
-  {% comment %}What every entry that names no audience takes: one tap, an import,
-  what a media server reports. An entry written through a form says its own.
-  {% endcomment %}
+  {% comment %}What every entry that names no audience takes; a form-written entry says its own.{% endcomment %}
   <div class="mb-3">
     <label class="form-label" for="id_default_visibility">{% translate "Who can see what I watch, rate, review and add to my watchlist, unless I say otherwise" %}</label>
     <select class="form-select" id="id_default_visibility" name="default_visibility" aria-describedby="default_visibility_help">

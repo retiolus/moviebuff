@@ -1,16 +1,6 @@
-"""What a viewing is, for a film and for a series alike: chiefly, where it came from.
+"""Where a viewing came from (typed, scrobbled, imported), for films and series alike.
 
-A different question from :mod:`moviebuff.catalogues`, which is about where a
-*title* is catalogued. This is about where a *viewing* came from: the member typing
-it in, a media server that scrobbled it, a list they exported from somewhere
-else. The two are spelled alike and mean nothing alike, which is why they are
-kept in separate modules with separate words.
-
-One list rather than one per app, because a viewing imported from a Letterboxd
-export is the same kind of fact whether it names a film or a series, and two
-lists that happen to agree are how a source ends up recorded under one name in
-one table and another name in the other. Each member connects their own account;
-the maintainer's homelab is never a source.
+One list for both apps, or a source is recorded under two names. Not about titles.
 """
 
 import datetime
@@ -30,18 +20,16 @@ from moviebuff.viewing_dates import (
     start_of,
 )
 
-# Logged by hand, here. The default, and the only one that carries no reference
-# back to something outside this server.
+# Logged by hand here: the default, and the only source with no reference outside this server.
 SOURCE_MANUAL = "manual"
-# Media servers and trackers. Jellyfin is wired — a member connects their own
-# server in Settings and it posts what they watch to :mod:`connections` — and the
-# rest are the names the next one would take.
+# Media servers and trackers: Jellyfin is wired (:mod:`connections`); the rest are names the next
+# would take.
 SOURCE_TRAKT = "trakt"
 SOURCE_PLEX = "plex"
 SOURCE_JELLYFIN = "jellyfin"
 SOURCE_EMBY = "emby"
 SOURCE_SIMKL = "simkl"
-# Read out of a file a member exported from another service and uploaded here.
+# Read out of a file a member exported from another service.
 SOURCE_LETTERBOXD = "letterboxd"
 SOURCE_MAL = "mal"
 
@@ -56,20 +44,17 @@ SOURCE_CHOICES = [
     (SOURCE_MAL, "MyAnimeList"),
 ]
 
-# The widest of the values above. A column narrower than this silently truncates
-# a source into one that means something else.
+# The widest value above: a narrower column silently truncates a source into another.
 SOURCE_MAX_LENGTH = 10
 
 
 def source_field() -> models.CharField:
-    """The column an entry keeps where it came from in."""
     return models.CharField(
         max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
     )
 
 
-# Said after a correction that changed who may read a viewing: its post is
-# withdrawn and published anew, and what it had collected stays with the old one.
+# After a correction that changed who may read a viewing: its post is withdrawn and published anew.
 POSTED_AGAIN = _(
     "Posted again for its new readers: replies and reactions to the old post are gone."
 )
@@ -79,7 +64,6 @@ NOTHING_CHANGED = _("Nothing changed.")
 
 
 def one_gesture_at_a_time(user) -> None:
-    """Hold ``user``'s account row until the transaction ends: two presses run in turn."""
     get_user_model().objects.select_for_update(no_key=True).filter(pk=user.pk).first()
 
 
@@ -88,15 +72,12 @@ class NotOutYet(Exception):
 
 
 class BeforeTheFirst(Exception):
-    """A rewatch dated before the member's first viewing of the title, held in ``first``."""
-
     def __init__(self, first):
         super().__init__(first)
         self.first = first
 
 
 def before_the_first(refused: BeforeTheFirst) -> str:
-    """The message refusing a rewatch dated before the first viewing."""
     first = refused.first
     return _("Your first viewing is dated %(day)s: change that one instead.") % {
         "day": spelled(first.watched_date, first.watched_precision)
@@ -104,7 +85,6 @@ def before_the_first(refused: BeforeTheFirst) -> str:
 
 
 def same_day_as(viewings, moment, precision):
-    """The viewing a new one dated ``moment`` would repeat, if any; an undated one repeats any."""
     if moment is None or precision == Precision.UNKNOWN:
         return viewings.order_by(*OLDEST_FIRST).first()
     if precision != Precision.DAY:
@@ -118,13 +98,10 @@ def same_day_as(viewings, moment, precision):
 
 
 def undated_among(viewings):
-    """The first viewing with no date, if any."""
     return viewings.filter(watched_date__isnull=True).order_by("pk").first()
 
 
 class Held(models.TextChoices):
-    """Why a source's viewing or grade waits for the member instead of being written."""
-
     NOT_OUT = "not_out", _("Not out yet here.")
     TO_COME = "to_come", _("Dated on a day still to come.")
     TAKEN_BACK = "taken_back", _("You took this viewing off your account.")
@@ -133,7 +110,6 @@ class Held(models.TextChoices):
 
 
 def is_to_come(moment, precision) -> bool:
-    """Whether a source's date has not begun yet."""
     return (
         moment is not None
         and precision != Precision.UNKNOWN
@@ -142,10 +118,7 @@ def is_to_come(moment, precision) -> bool:
 
 
 def taken_back_that_day(removals, viewings, moment, precision) -> bool:
-    """Whether the member took back a viewing of the title that day, and has none of it now.
-
-    ``removals`` and ``viewings`` are the title's trace and live viewings; undated matches any day.
-    """
+    """Whether the member took back a viewing of the title that day, and has none of it now."""
     if same_day_as(viewings, moment, precision) is not None:
         return False
     if moment is None or precision == Precision.UNKNOWN:
@@ -159,7 +132,7 @@ def taken_back_that_day(removals, viewings, moment, precision) -> bool:
 def refuse_before_the_first(entry, stored, moment, precision, others) -> None:
     """Raise :class:`BeforeTheFirst` for a rewatch dated before the first viewing.
 
-    A month or a year is before it only if all of it is; the first viewing itself may move.
+    A month or a year is before it only if all of it is.
     """
     first = others.filter(watched_date__isnull=False).order_by(*OLDEST_FIRST).first()
     if first is None or moment is None:
@@ -174,11 +147,7 @@ def refuse_before_the_first(entry, stored, moment, precision, others) -> None:
 def grade_holder(viewings):
     """The viewing that holds a title's one rating and one review: its first still standing.
 
-    A rewatch adds a day to a member's diary, never a second opinion of the same
-    title. ``viewings`` are one member's live viewings of one title. A grade already
-    held elsewhere — an earlier viewing written since by an import, a first viewing
-    moved later by a correction — keeps its viewing, so that nothing lands a second
-    grade beside it.
+    A grade already held elsewhere keeps its viewing, so no second grade lands beside it.
     """
     ordered = viewings.order_by(*OLDEST_FIRST)
     return ordered.exclude(rating__isnull=True, review="").first() or ordered.first()
@@ -191,11 +160,7 @@ BARE = (None, "", False)
 def beside_the_grade_holder(entry, watched_date, others):
     """Return the viewing holding the title's grade beside ``entry``, and whether ``entry`` will.
 
-    ``entry`` is a viewing being written, about to be dated ``watched_date``;
-    ``others`` are the member's other live viewings of the same title. Whichever of
-    ``entry`` and the first of ``others`` comes first holds the grade, in the order
-    :data:`~moviebuff.viewing_dates.OLDEST_FIRST` reads: undated first, then by day,
-    then by when the row was written.
+    The earlier of ``entry`` and the first of ``others`` holds it, in ``OLDEST_FIRST`` order.
     """
     holder = grade_holder(others)
     if holder is None:
@@ -208,10 +173,7 @@ def beside_the_grade_holder(entry, watched_date, others):
 
 
 def regrade(viewing, grade) -> bool:
-    """Give ``viewing`` this rating, review and spoiler warning, unless it has them already.
-
-    Returns whether it did, for the caller to publish what the viewing says now.
-    """
+    """Give ``viewing`` this rating, review and spoiler warning unless it has them; say if so."""
     if (viewing.rating, viewing.review, viewing.spoiler) == grade:
         return False
     viewing.rating, viewing.review, viewing.spoiler = grade
@@ -220,5 +182,4 @@ def regrade(viewing, grade) -> bool:
 
 
 def review_written(review: str, before: tuple | None) -> bool:
-    """Whether ``review`` is words written now, over the review at ``before[1]`` of a ``said``."""
     return bool(review) and (before is None or before[1] != review)

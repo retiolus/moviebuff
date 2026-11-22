@@ -1,15 +1,6 @@
 {% load i18n %}
-{% comment %}
-Whether a member means to watch a title, as a chip that toggles it: the second
-axis of the tracking card, beside the chip saying where they stand. Shared, so a
-film and every level of a series put a title on the list and take it off the
-same way.
-
-Takes `in_watchlist`, `watchlist_asks`, `is_watched` and the three addresses
-`add_url`, `remove_url` and `retract_url`. A list entry old enough to have been
-read asks what becomes of its post before it goes, on its own page; a slip of
-the last hour takes its post with it in one press.
-{% endcomment %}
+{% comment %}Whether a member means to watch a title, as a toggling chip. Takes `in_watchlist`, `watchlist_asks`, `is_watched`, `add_url`, `remove_url`, `retract_url`.
+An old entry asks what becomes of its post first; a slip of the last hour takes its post with it.{% endcomment %}
 {% if in_watchlist %}
   {% translate "Take it off your watchlist" as watchlist_label %}
   {% if watchlist_asks %}

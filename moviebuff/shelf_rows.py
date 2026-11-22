@@ -1,15 +1,6 @@
-"""The one rule shared by every table that keeps a shelf: what a taken-back row is.
+"""What a taken-back shelf row is, written once for every table that keeps a shelf.
 
-Films and series each own their shelves — :class:`movies.models.Watchlist`,
-:class:`tv.models.TvWatchlist`, :class:`tv.models.TvProgress` — and all three
-answer the same question the same way, so the question is written once here
-rather than three times and left to drift.
-
-A row a member takes back is marked and kept, never destroyed. What was said was
-said: the note it published is out there being read, and the member's own history
-is the one page that has to go on showing the gesture after the shelf has stopped
-counting it. So a reader has to say which it wants, and one that forgets says so
-by listing something taken off months ago.
+A row taken back is marked and kept: its published note is out there and the history shows it.
 """
 
 import datetime
@@ -22,53 +13,32 @@ from django.utils.translation import gettext as _
 
 
 class ShelfQuerySet(models.QuerySet):
-    """A shelf table's rows, told apart by whether the member still stands behind them."""
-
     def live(self):
-        """Only the rows still standing: what the member is on right now."""
         return self.filter(removed_at__isnull=True)
 
 
 class ViewingManager(models.Manager.from_queryset(ShelfQuerySet)):
     """The viewings that still count, and the default way of reading them.
 
-    The shelves ask for ``live()`` and get everything otherwise; the viewings are
-    the other way round, and deliberately so. A viewing feeds every count on the
-    site — the progress bar, the roll-up from episode to season to series, the
-    rating averages, the diary — and a reader that forgot to exclude a viewing the
-    member took back would go on counting it in silence, which is the one failure
-    nobody would notice. So forgetting is the default, and the two readers that
-    genuinely want the whole record say so by name through ``all_viewings``.
+    Excluding is the default: a reader forgetting would silently count a viewing taken back.
     """
 
     def get_queryset(self):
         return super().get_queryset().filter(removed_at__isnull=True)
 
 
-# How long a gesture stays a slip rather than a statement. Inside it, taking
-# something back destroys the row and the note that announced it, because nothing
-# that short-lived is anybody's history — and the fanout runs out of band, so the
-# Delete often catches up with the Create before a peer has read either. Past it,
-# what was said was said: the note stands, and only the shelf moves.
-#
-# It delays nothing. An entry is published the moment it is made, exactly as before;
-# this window is read when something is taken *back*, and never before.
+# How long a gesture stays a slip: inside it, taking back destroys the row and its note.
+# Read only when taking *back*; nothing is delayed.
 CORRECTION_WINDOW = datetime.timedelta(hours=1)
 
 
-# Where each table keeps the moment an entry with no post of its own was made,
-# best first. A standing is dated by its last change, and a viewing by the day it
-# was *logged* — never by the day the film was seen: a viewing entered this minute
-# for a film watched in 2011 is a statement one minute old, and reading it the other
-# way would make every back-dated log un-retractable from the moment it was written.
+# Where each table keeps when an entry was made, best first: a viewing by the day *logged*, not
+# seen, or a back-dated log could never be retracted.
 _STATEMENT_COLUMNS = ("added_date", "updated_at", "created_at", "watched_date")
 
 
 def stated_at(row, arrived=None):
-    """When ``row``'s post was published, or when it was added if it has none.
-
-    An episode in an evening counts from the evening's last tick, unless it has a post of its own.
-    """
+    """When ``row``'s post was published, or when it was added if it has none."""
     if hasattr(row, "ticks"):
         if hasattr(row, "latest_tick_at"):
             latest = row.latest_tick_at
@@ -93,13 +63,11 @@ def stated_at(row, arrived=None):
 
 
 def within_correction_window(row, arrived=None) -> bool:
-    """Whether ``row`` was put there recently enough to be a slip and not a statement."""
     said_at = stated_at(row, arrived)
     return said_at is not None and timezone.now() - said_at <= CORRECTION_WINDOW
 
 
 def has_a_post(row) -> bool:
-    """Whether ``row`` has a post: its own, or its evening's."""
     if getattr(row, "ap_object_id", ""):
         return True
     run = getattr(row, "session", None)
@@ -109,10 +77,7 @@ def has_a_post(row) -> bool:
 def asks_before_retracting(entry) -> bool:
     """Whether taking ``entry`` back is a question for the member rather than a press.
 
-    Only when there is something to lose: a note that was published, and a gesture
-    old enough that destroying it would be destroying somebody's history rather
-    than tidying up a slip. Everything else comes off in one press, because asking
-    a question nobody has a stake in is just a page in the way.
+    Only when there is something to lose: a published note, and a gesture too old to be a slip.
     """
     return bool(entry is not None and has_a_post(entry) and not within_correction_window(entry))
 
@@ -131,7 +96,6 @@ def retract(entry, *, forget=False) -> bool:
 
 
 def retract_answer(request: HttpRequest, asks: bool) -> bool | None:
-    """``True`` to delete the post, ``False`` to keep it, ``None`` to ask first."""
     if "forget" in request.POST:
         return True
     if "keep" in request.POST or not asks:
@@ -140,7 +104,6 @@ def retract_answer(request: HttpRequest, asks: bool) -> bool | None:
 
 
 def ask_first(request: HttpRequest, page: str) -> HttpResponse:
-    """Send the member to ``page``, which asks what becomes of the post."""
     if request.headers.get("HX-Request"):
         response = HttpResponse(status=204)
         response["HX-Redirect"] = page
@@ -149,7 +112,6 @@ def ask_first(request: HttpRequest, page: str) -> HttpResponse:
 
 
 def tell_retracted(request: HttpRequest, forget: bool) -> None:
-    """Say what became of the post, after the asking page was answered."""
     if "keep" in request.POST or "forget" in request.POST:
         messages.success(
             request,

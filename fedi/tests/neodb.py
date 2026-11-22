@@ -1,9 +1,6 @@
 """What a NeoDB server checks before it keeps a copy of a list, re-implemented.
 
-Only the checks that decide whether a post of ours is mirrored, and with which
-visibility: each is read from NeoDB's source at 32a95af (Takahē vendored), and
-each line names where. What NeoDB does once it accepts — resolving titles,
-fetching pages — is not modelled.
+Each check is read from NeoDB's source at 32a95af (Takahē vendored), and each line names where.
 """
 
 from urllib.parse import urlparse
@@ -41,15 +38,14 @@ def _listed(value) -> list:
 
 
 def _compacted(address: str) -> str:
-    # Takahē reads the post after a JSON-LD round trip with the sender's context
-    # (canonicalise, takahe/core/ld.py), which writes the public collection as
-    # the compact IRI "as:Public".
+    # Takahē reads the post after a JSON-LD round trip with the sender's context, which writes the
+    # public collection as the compact IRI "as:Public".
     return "as:Public" if address == AS_PUBLIC else address
 
 
 def _takahe_visibility(note: dict, followers_url: str) -> int:
-    # Post.by_ap: ``to`` and ``cc`` are lowercased, then the followers URI is
-    # looked for in ``to`` as the author's actor document spells it.
+    # Post.by_ap lowercases ``to`` and ``cc``, then looks for the followers URI as the author's
+    # actor document spells it.
     to = [_compacted(x).lower() for x in _listed(note.get("to"))]
     cc = [_compacted(x).lower() for x in _listed(note.get("cc"))]
     if "public" in to or "as:public" in to:
@@ -67,20 +63,16 @@ def _neodb_visibility(takahe: int) -> int:
 
 
 def neodb_would_mirror(activity: dict, author) -> str:
-    """Return :func:`mirrored` with NeoDB's visibility, or the first reason it refuses.
-
-    ``author`` is the ``FediActor`` the activity is sent as.
-    """
+    """Return :func:`mirrored` with NeoDB's visibility, or the first reason it refuses."""
     if len(wire_body(activity)) > INBOX_MAX_BYTES:
         return "inbox body over 50 KiB"
-    # Post.handle_create_ap / handle_update_ap.
     if activity.get("type") not in ("Create", "Update"):
         return "neither a Create nor an Update"
     note = activity.get("object")
     if not isinstance(note, dict):
         return "no object"
-    # Post.by_ap: the primary fields are strings, the note's host is its author's,
-    # and only the stored author may change a post.
+    # Post.by_ap: primary fields are strings, the note's host is its author's, and only the stored
+    # author may change a post.
     if not all(isinstance(note.get(key), str) for key in ("id", "attributedTo", "type")):
         return "id, attributedTo or type is not a string"
     if _host(note["id"]) != _host(note["attributedTo"]):
@@ -124,7 +116,7 @@ def neodb_would_mirror(activity: dict, author) -> str:
     inline = shelf.get("orderedItems")
     if not by_reference and not isinstance(inline, list):
         return "no titles inline and no address for them"
-    # Collection._sync_members_from_ap keeps ShelfItems with a string withRegardTo.
+    # Collection._sync_members_from_ap keeps ShelfItems whose withRegardTo is a string.
     for entry in inline if isinstance(inline, list) else []:
         if not (
             isinstance(entry, dict)

@@ -1,31 +1,6 @@
 """Understanding an event after the answer has already gone back.
 
-A media server is owed a reply in milliseconds and this server owes it nothing
-else. Working out what one of its events meant is another matter entirely: a
-title nobody here holds is a call to TMDB, a series nobody has opened is several,
-and a request may make none of them. So the hook stores what arrived and this is
-what reads it, out of band, where taking a second is nobody's problem.
-
-One event is one run, which is the difference from :mod:`imports.tasks` next
-door. An import is six hundred titles and is cut into batches so that losing a
-run costs seconds; there is nothing here to cut. What the two share is the rule
-about the broker: a request never waits on it, and a queue that is out leaves the
-event on record rather than dropping it, because the member's viewing is not this
-server's to lose while its own plumbing is down.
-
-The backfill runs from here too, for the same reason and under an extra
-constraint. It is fifty requests to an address somebody outside this server
-chose, so it cannot happen in a request; and it needs a credential, which cannot
-be a task argument, because an argument is written to the broker and read by
-everything that ever copies it. So :func:`pull_library` is handed a primary key
-and lifts the credential off the member's own row, where
-:func:`connections.services.arm_backfill` left it seconds earlier. That is also
-why it is the one task here that is never retried: by the time it has failed,
-there is nothing left to try again with. A message handed back by the broker
-because the worker holding it died is not a retry in that sense and is welcome —
-it is the only thing that finishes what a killed run started — and the run that
-turns out to have lost the credential to another simply stops, because the fetch
-it came for is one somebody else is already doing.
+One event is one run; :func:`pull_library` is never retried (its credential is wiped first).
 """
 
 from __future__ import annotations
@@ -48,26 +23,17 @@ from tv.models import TvShow
 from tv.services.catalogue import TmdbUnreachable, ensure_season
 from users.selectors_restrictions import is_held_back
 
-# Twice, and well apart. What makes reading an event fail is TMDB being out or
-# the database going away, and neither is over in ten seconds; what makes it fail
-# for good is a body that will never parse, and that one is settled on the first
-# attempt rather than retried at all.
+# Twice, and well apart: failures are TMDB or the database being out; a body that never parses is
+# settled on the first attempt.
 MAX_RETRY = 2
 RETRY_DELAY = 300
 
-# Acknowledged once the work is done rather than when the message arrives, the
-# way :data:`fedi.tasks.KILLED_MEANS_UNDONE` is and for the same reason: a worker
-# killed by a deploy, a restart or a memory limit hands the message back to the
-# broker instead of taking it to the grave. Both tasks below can be handed the
-# same message twice without harm — an event already settled is left as it is,
-# and a backfill whose credentials another run has taken finds nothing to spend —
-# and both lose something a member cannot get back if the message is dropped: a
-# viewing nobody here ever heard about, or a row left armed and saying "fetching"
-# with nothing fetching. Neither is this server's to lose that way.
+# Acknowledged after the work, like :data:`fedi.tasks.KILLED_MEANS_UNDONE`: a killed worker hands
+# the message back, and both tasks tolerate a second delivery.
 KILLED_MEANS_UNDONE = {"acks_late": True, "reject_on_worker_lost": True}
 
-# Read this long after arrival: a season marked played sends one event per episode, all
-# of which must be in before the first is read, so that they make one post.
+# Read long after arrival: a season marked played sends one event per episode, all in before the
+# first is read.
 BURST_WAIT = 30
 
 # TMDB's editors do not publish a numbering often enough to ask more than this.
@@ -85,14 +51,12 @@ def process_event(self, event_id):
         .first()
     )
     if event is None:
-        # The member deleted the connection while this was queued, which is an
-        # answer: everything it ever sent went with it.
+        # The member deleted the connection while this was queued: its events went with it.
         return
     try:
         ingest.process(event)
     except Exception as error:
-        # Whatever went wrong is theirs to read, so it is written on the event
-        # before the worker is told, and the panel is legible either way.
+        # Written on the event before the worker is told, so the panel is legible either way.
         fail(event, error)
         raise self.retry(exc=error, countdown=RETRY_DELAY) from error
 
@@ -100,20 +64,7 @@ def process_event(self, event_id):
 def fail(event, error):
     """Leave the event saying what went wrong, and counting how often it has.
 
-    Left as failed rather than as settled, deliberately: a failure is the one
-    state :func:`connections.ingest.process` will read again, so the retry this
-    schedules — and a message the broker hands back when a worker dies holding
-    it — both still have something to work on. Nothing on the panel re-reads an
-    event, and nothing should: an event a member could press at is one they have
-    to be told how to judge, and what they can actually act on is the connection
-    itself.
-
-    What the row carries is a sentence, and what the log carries is the fault.
-    An exception's own text is written for whoever wrote the code — a hostname,
-    a query, whatever the library that raised it thought worth saying — and this
-    column is read by a member on their settings page and by an admin in a table
-    neither of them can redact. Nothing is lost by keeping the two apart: the
-    detail is in the log, where failures are debugged from anyway.
+    The row holds a sentence, the log the fault: exception text must not reach a settings page.
     """
     logger.warning(
         "Media server event %s could not be read: %s", event.pk, type(error).__name__, exc_info=True
@@ -127,18 +78,7 @@ def fail(event, error):
 def queue_event(event) -> bool:
     """Hand an event to the worker. Says whether it got there.
 
-    Never run inline instead. Reading one event can mean several calls across the
-    internet, and the caller is a webhook whose sender is holding a socket open —
-    a hook that hangs until gunicorn gives up on it is one the media server marks
-    failed and floods this server with retries of.
-
-    An event that could not be queued keeps its received state on purpose. Nothing
-    has been decided about it, so nothing should be recorded as decided; it says
-    in the panel that the server could not take it in just now, and the next event
-    that does reach the worker takes it along — see
-    :func:`connections.ingest._catch_up`, which reads exactly the sentence
-    written here and nothing else, so an event still waiting its turn on a working
-    queue is never mistaken for one nothing took.
+    Never inline; an unqueued event keeps its sentence for :func:`connections.ingest._catch_up`.
     """
     try:
         process_event.apply_async((event.pk,), countdown=BURST_WAIT)
@@ -227,7 +167,7 @@ def cross_waiting(connection_id):
 def queue_crossing(connection) -> None:
     """Ask for that once a day at most, however often the panel is looked at.
 
-    Called while a page is drawn, so nothing that goes wrong here may reach it.
+    Called while a page is drawn: nothing here may raise.
     """
     try:
         if cache.add(_crossing_asked_for(connection.pk), 1, CROSSING_EVERY):
@@ -271,36 +211,16 @@ def queue_naming(connection, event_pk, tmdb_id) -> bool:
 def pull_library(connection_id):
     """Fetch one member's library, file it as an import, and leave nothing armed.
 
-    Never retried, and the credential is the reason rather than a policy choice.
-    :func:`connections.services.spend_credentials` wipes the key from the row
-    before the first byte leaves this server, so a second attempt would hold the
-    address and nothing to open it with — fifty requests to be refused fifty
-    times. What answers a failed fetch is the member pressing the button again,
-    which puts a key back, and which the panel says in as many words.
-
-    The ``finally`` is not tidiness either. A worker killed by a deploy in the
-    middle of a fetch would otherwise leave a panel claiming to be fetching
-    something nothing is fetching, with no button to press and no way for a
-    member to tell the difference.
-
-    Which is also why it is conditional. This can be running twice over the same
-    row — a member pressing twice, or a broker handing back the copy of a job
-    whose worker died — and only one of the two ever gets the credential off it.
-    The other has fetched nothing, filed nothing and has nothing to report, and
-    the row it would be clearing is the row the run that won is still working
-    from: disarming it would tell a member their fetch had finished while it was
-    still going.
+    Never retried; only the run that took the credential disarms, or the panel lies.
     """
     connection = (
         MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
     )
     if connection is None:
-        # The member deleted the connection while this was queued, which is an
-        # answer: the credential they armed went with the row.
+        # The member deleted the connection while this was queued: the credential went with the row.
         return
     if is_held_back(connection.user_id):
-        # Nothing is fetched for a member who may not act; the credential is wiped
-        # all the same, so that it is not left armed until they may.
+        # Nothing is fetched for a member who may not act; the credential is still wiped.
         services.finish_backfill(
             connection,
             error=_written_for(
@@ -310,8 +230,7 @@ def pull_library(connection_id):
         )
         return
     reason = ""
-    # Whether this run is the one that took the credential, and so the one whose
-    # business the armed state on the row is.
+    # Whether this run took the credential, and so owns the armed state.
     ours = True
     try:
         job = services.pull(connection)
@@ -335,16 +254,7 @@ def pull_library(connection_id):
 def queue_pull(connection) -> bool:
     """Hand a backfill to the worker. Says whether it got there.
 
-    Never run inline instead. A library is up to fifty requests to an address a
-    member typed, with a minute's deadline on the whole of it, and gunicorn gives
-    up on a request well before that — the member would get a proxy's error page
-    for a fetch that carried on without anybody to hand the result to.
-
-    A backfill that could not be queued is disarmed rather than left waiting. The
-    credential on the row is meant to exist for the seconds a queue takes, and a
-    broker that is out turns those seconds into however long it stays out; better
-    to wipe it and say so, since pressing the button again is the whole of the
-    remedy and costs a member nothing.
+    Never inline (outlasts gunicorn); unqueued, it is disarmed so the key does not wait.
     """
     try:
         pull_library.delay(connection.pk)
@@ -369,23 +279,18 @@ def queue_pull(connection) -> bool:
 def _refusal(connection, error) -> str:
     """Say why a fetch stopped, in something the member can act on.
 
-    Worded only once the member's language is active, since the connector hands
-    over a reason and never a sentence.
+    Worded once the member's language is active: the connector hands over a reason, not a sentence.
     """
     if isinstance(error, UnreachableServer):
         return _written_for(connection, lazy(refusals.said, str)(error))
-    # An unreadable answer already raises one of this server's own sentences, so
-    # there is nothing to wrap it in — resolving it is the whole of the work.
+    # An unreadable answer already raises one of this server's own sentences.
     return _written_for(connection, error)
 
 
 def _went_wrong(connection) -> str:
     """Say that a fetch broke here, without handing a member somebody's traceback.
 
-    Same split as :func:`fail` above: the fault goes to the log, where failures
-    are debugged from, and the row carries a sentence a member reads on their own
-    settings page. An exception's own text names a host, a query, a library — none
-    of it theirs, and none of it redactable once written to a column.
+    The fault goes to the log; an exception's text (host, query) must not be written to a column.
     """
     return _written_for(connection, _("Something went wrong here while reading your library."))
 
@@ -393,10 +298,7 @@ def _went_wrong(connection) -> str:
 def _written_for(connection, sentence, **parts) -> str:
     """Render a sentence in the language the member reads their panel in.
 
-    Under an override rather than off a request, because there is no request: the
-    page this was pressed on closed a minute ago, and the language active in a
-    worker is whatever the last job left behind. A member who chose nothing gets
-    this server's own language, which is what their pages are drawn in too.
+    There is no request in a worker: the active language is whatever the last job left behind.
     """
     profile = getattr(connection.user, "userprofile", None)
     language = getattr(profile, "language", "") or settings.LANGUAGE_CODE

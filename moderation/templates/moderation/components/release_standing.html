@@ -1,6 +1,5 @@
 {% load i18n %}
-{% comment %}Where this server stands against the newest official release, as the
-check on a clock last found it. Takes `release` (moderation.selectors_releases.Standing).{% endcomment %}
+{% comment %}Takes `release` (moderation.selectors_releases.Standing).{% endcomment %}
 <p class="mt-3 mb-1" id="release-standing">
   <strong>{% translate "Version:" %}</strong>
   {% if release.state == "available" %}

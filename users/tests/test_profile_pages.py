@@ -76,7 +76,6 @@ class ProfileToggleTests(TestCase):
         profile = self.user.userprofile
         profile.refresh_from_db()
         self.assertTrue(profile.progress_includes_specials)
-        # Submitting the account form without the switch turns it back off.
         self.client.post(url, {"tab": "account", "gravatar_slug": ""})
         profile.refresh_from_db()
         self.assertFalse(profile.progress_includes_specials)
@@ -114,8 +113,6 @@ class ProfileToggleTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedOwnPostsSwitchTests(TestCase):
-    """The switch the feed carries: what it writes, and where it comes back to."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user(
@@ -197,8 +194,7 @@ class UserProfileTabsTests(TestCase):
         self.assertEqual(resp.context["active_tab"], "activity")
 
     def test_the_lists_tab_opens_for_anyone(self):
-        # Each list says who may read it, so the tab itself is nobody's secret;
-        # what it holds for a visitor is tested with the lists.
+        # Each list says who may read it, so the tab is nobody's secret.
         url = reverse("user_profile_legacy", args=[self.user.username])
         self.assertEqual(self.client.get(url + "?tab=lists").context["active_tab"], "lists")
 
@@ -215,8 +211,6 @@ class UserProfileTabsTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ProfileFollowLinksTests(TestCase):
-    """A profile must say how many accounts it deals with, and lead to them."""
-
     @classmethod
     def setUpTestData(cls):
         User = get_user_model()
@@ -262,8 +256,6 @@ class ProfileFollowLinksTests(TestCase):
 
 
 class HomeTests(TestCase):
-    """The landing page is for guests, and a member lands on the feed."""
-
     def test_a_guest_gets_the_landing_page(self):
         resp = self.client.get(reverse("home"))
         self.assertEqual(resp.status_code, 200)
@@ -277,22 +269,18 @@ class HomeTests(TestCase):
         self.assertContains(self.client.get(reverse("home")), "development only")
 
     def test_a_signed_in_member_goes_to_the_feed(self):
-        # "/" is the start_url of the installed app, so this is also what
-        # decides which page opens when the app is launched from a home screen.
+        # "/" is the installed app's start_url.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
         self.assertRedirects(self.client.get(reverse("home")), reverse("subscribed_timeline"))
 
     def test_the_page_the_bar_leads_to_is_not_the_one_the_brand_leads_to(self):
-        # The brand and one of two entries used to land on the same page, which
-        # is what made a menu holding two of them worth nobody's tap.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
         landed_on = self.client.get(reverse("home"), follow=True).redirect_chain[-1][0]
         self.assertNotEqual(landed_on, reverse("actor", args=["bob"]))
 
     def test_signing_in_lands_where_opening_the_app_lands(self):
-        # Two ways in, one idea of where a member starts.
         User = get_user_model()
         User.objects.create_user(username="bob", password="hunter2hunter2")
         signed_in = self.client.post(
@@ -302,8 +290,7 @@ class HomeTests(TestCase):
         self.assertEqual(settings.LOGIN_REDIRECT_URL, reverse("subscribed_timeline"))
 
     def test_the_address_that_stands_for_your_own_page_still_leads_to_it(self):
-        # Nothing opens on it any more, but the launcher shortcut and the way
-        # back from a page that is not there still cannot spell out a username.
+        # The launcher shortcut and the way back from a missing page cannot spell out a username.
         User = get_user_model()
         self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
         self.assertRedirects(self.client.get(reverse("my_movies")), reverse("actor", args=["bob"]))
@@ -365,7 +352,6 @@ class ProfileSearchTests(TestCase):
 
     @patch("users.views.discover_actor")
     def test_a_server_that_did_not_answer_is_not_an_account_that_is_not_there(self, mock_discover):
-        """Nobody was asked, so nobody can be said to be missing."""
         mock_discover.side_effect = ServerUnreachable
         resp = self.client.get(reverse("search"), {"q": "@erin@remote.example"})
         self.assertContains(resp, "No answer from remote.example")
@@ -380,7 +366,7 @@ class ProfileSearchTests(TestCase):
 
     @patch("users.views.discover_actor")
     def test_a_full_handle_is_asked_for_even_beside_a_namesake(self, mock_discover):
-        # Knowing alicette over there says nothing about whether alice is there.
+        # Knowing alicette there says nothing about whether alice is there.
         FediRemoteActor.objects.create(
             id="https://remote.example/actors/alicette", username="alicette", host="remote.example"
         )
@@ -469,9 +455,7 @@ class ProfileSearchTests(TestCase):
         actor_resp = actor_response(actor)
 
         def side_effect(url, *args, **kwargs):
-            # Matched on the path, because the question a WebFinger asks now
-            # travels in the address itself rather than beside it: the request
-            # is built once, checked, and dialled at what was checked.
+            # Matched on the path: the WebFinger question travels in the address itself.
             if url.startswith("https://remote.example/.well-known/webfinger"):
                 return jrd_resp
             if url == actor["id"]:
@@ -479,8 +463,7 @@ class ProfileSearchTests(TestCase):
             raise AssertionError(f"unexpected url {url}")
 
         mock_get.side_effect = side_effect
-        # WebFinger is asked by name, the actor at the address that was checked
-        # for it — two doors out of this server, and the answer is the same.
+        # WebFinger is asked by name, the actor at the address that was checked for it.
         mock_dial.side_effect = side_effect
         url = reverse("search")
         with resolving_publicly():
@@ -524,10 +507,7 @@ class ProfileSearchTests(TestCase):
         url = reverse("search")
         resp = self.client.get(url, {"q": f"@{self.user.username}"})
 
-        # A row used to fall back to a Gravatar keyed on a hash of the member's
-        # address, which handed that hash to a third party for every stranger
-        # who searched — for members who had never asked for a picture. The
-        # stand-in their own page uses is shown instead.
+        # No Gravatar keyed on a hash of the address: that handed the hash to a third party.
         self.assertNotIn("gravatar.com", resp.content.decode())
         self.assertRegex(
             resp.content.decode(),
@@ -535,9 +515,7 @@ class ProfileSearchTests(TestCase):
         )
 
     def test_a_remote_account_is_given_no_follower_count(self):
-        # What used to be printed was how many rows here name that account —
-        # one, most often. An account with two thousand followers on its own
-        # server was announced as having one, which reads as a dead account.
+        # Not how many rows here name that account: a big remote account would read as dead.
         FediRemoteActor.objects.create(
             id="https://remote.example/actors/alice", username="alice", host="remote.example"
         )
@@ -551,8 +529,7 @@ class ProfileSearchTests(TestCase):
 
         self.assertContains(resp, reverse("remote_profile", args=["remote.example", "alice"]))
         self.assertNotContains(resp, "follower")
-        # The two were the wrong way round as well: this row is somebody here
-        # following alice, and it was printed as alice following somebody.
+        # This row is somebody here following alice, not alice following somebody.
         self.assertNotContains(resp, "1 following")
 
 
@@ -624,8 +601,7 @@ class UserActivityTabTests(TestCase):
     def test_activity_tab_shows_delete_for_owner(self):
         self.client.force_login(self.user)
         resp = self.client.get(self.url + "?tab=activity")
-        # The post is named by the form that would take it down, not merely
-        # named somewhere on the page: liking one names it too.
+        # The post is named by the form that would take it down: liking one names it too.
         self.assertContains(resp, reverse("delete_activity", args=["dave"]))
         self.assertContains(resp, "Delete")
 
@@ -655,9 +631,7 @@ class GravatarTests(TestCase):
             "hash": "abc123",
         }
         profile = self.user.userprofile
-        # It points the picture without writing it: the caller is saving a form
-        # and does the one write, so followers hear about the new picture and
-        # whatever else moved in the same Update.
+        # It points the picture without writing: the caller's one save sends followers one Update.
         self.assertTrue(profile.update_avatar_from_gravatar())
         self.assertEqual(
             profile.avatar_url,
@@ -702,15 +676,12 @@ class GravatarTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class SearchingForPeopleTests(TestCase):
-    """One address answers both searches, so both must read the same words."""
-
     @classmethod
     def setUpTestData(cls):
         get_user_model().objects.create_user(username="alice", password="pwd")
 
     def test_a_handle_pasted_with_a_space_still_finds_the_account(self):
-        # A handle copied out of somewhere else, or typed on a phone keyboard
-        # that adds a space, is the same handle.
+        # A handle copied from elsewhere, or typed with a stray space, is the same handle.
         for query in ("@alice", " @alice", "@alice ", "  @alice  "):
             with self.subTest(query=query):
                 response = self.client.get(reverse("search"), {"q": query})
@@ -719,8 +690,6 @@ class SearchingForPeopleTests(TestCase):
 
 
 class TheFederationPanelSaysWhatItDecidesTests(TestCase):
-    """What the panel says leaves this server, with posting on and off."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("alice", password="pwd")
@@ -764,8 +733,6 @@ def _found_on_its_server(username, host):
     ROOT_URLCONF="moviebuff.urls",
 )
 class SearchDiscoveryTests(TestCase):
-    """A handle somewhere else is looked up for a member; a visitor is asked to sign in."""
-
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)

@@ -1,9 +1,6 @@
-"""A person's own page: who they are and everything they worked on, as TMDB lists it.
+"""A person's page: their own filmography as TMDB lists it, kept a day per language.
 
-Most of what somebody made is not in this catalogue, so the filmography is read
-from TMDB rather than from the credits kept here: one call for the person, their
-credits and the translations of their biography, kept a day per language,
-because TMDB names each title in the language it is asked in.
+TMDB names titles in the language asked, hence one entry per language.
 """
 
 import datetime
@@ -38,14 +35,11 @@ PAGE_SECTIONS = "combined_credits,translations"
 FAILED_KEY = "people:page-failed:{tmdb_id}"
 FAILED_TTL = 10 * 60
 
-# TMDB files talk shows and the news among a person's series: an actor's thirty
-# late-night interviews would bury the series they made.
+# TMDB files talk shows and news among series: they would bury an actor's own series.
 HIDDEN_GENRES = {10763, 10767}
 
-# TMDB's genres, by the numbers a filmography gives them under, named the way
-# the catalogue stores them (``Movie.genres``): a genre picked on a person's
-# page is spelled as it is on a shelf. TMDB has kept these numbers unchanged
-# since it first published them.
+# TMDB genre ids, named as the catalogue stores them (``Movie.genres``) so a picked genre matches a
+# shelf's.
 GENRES = {
     12: "Adventure",
     14: "Fantasy",
@@ -76,8 +70,7 @@ GENRES = {
 
 ACTING = "Acting"
 
-# Playing oneself in a documentary, a making-of or a clip show is an appearance,
-# not a part: kept apart, an actor's films are not buried under their interviews.
+# Playing oneself in a documentary or clip show is an appearance, not a part: kept apart.
 APPEARANCES = "Appearances"
 _APPEARING = re.compile(r"^(self|himself|herself|themselves)\b|\(archive footage\)", re.IGNORECASE)
 
@@ -110,11 +103,8 @@ def cached_page(person, language):
 
 
 def read_page(person, language, *, connector=None):
-    """Read the person's page from TMDB, keep it a day, and return it.
-
-    Returns ``None`` when TMDB cannot be reached: the page shows the person
-    without their filmography rather than failing. What the answer says of the
-    person themself — their name, portrait and trade — is written to the row.
+    """Read the person's page from TMDB, keep it a day, and return it; ``None`` when TMDB is
+    unreachable.
     """
     if not person.tmdb_id:
         return None
@@ -128,11 +118,7 @@ def read_page(person, language, *, connector=None):
 def held_page(person) -> dict:
     """Return the person's page as the credits kept here tell it.
 
-    What a visitor is shown when no member has had the page read lately: a
-    visitor sets off no call to TMDB (:func:`moviebuff.throttle.may_reach_out`),
-    so the filmography is the titles this server holds, and nothing is said of
-    the person beyond their name and portrait. Credits on a season or an episode
-    stand for their series, as TMDB's own filmography lists them.
+    For visitors, who cannot trigger a TMDB call (:func:`moviebuff.throttle.may_reach_out`).
     """
     credits = person.credits.select_related(
         "movie", "show", "season__show", "episode__season__show"
@@ -182,11 +168,8 @@ def _held_work(credit) -> dict | None:
 
 
 def person_from_tmdb(tmdb_id, language, *, connector=None):
-    """Read the person TMDB numbers ``tmdb_id`` and return their row, made the first time.
-
-    How somebody found by a search, and never credited on anything here yet,
-    gets a page. Their page is read in the same call and kept, so the page this
-    leads to costs nothing more. ``None`` when TMDB cannot say who that is.
+    """Read the person TMDB numbers ``tmdb_id`` and return their row, made on first use; ``None`` if
+    unknown.
     """
     data = _ask(tmdb_id, language, connector)
     name = _text(data.get("name"))[:255] if data else ""
@@ -199,11 +182,7 @@ def person_from_tmdb(tmdb_id, language, *, connector=None):
 
 
 def _ask(tmdb_id, language, connector):
-    """Ask TMDB about a person, unless it could not answer about them a moment ago.
-
-    Somebody TMDB has dropped, or a TMDB that is down, is not asked again at every
-    visit: each one would spend a call, and the reader's budget, on the same no.
-    """
+    """Ask TMDB about a person, unless it could not answer about them a moment ago."""
     failed = FAILED_KEY.format(tmdb_id=tmdb_id)
     if cache.get(failed):
         return None
@@ -228,8 +207,8 @@ def _page(data) -> dict:
     works = [_work(entry, ACTING) for entry in _listed(credits.get("cast"))]
     works += [_work(entry, entry.get("department")) for entry in _listed(credits.get("crew"))]
     return {
-        # Asked in the reader's language, TMDB leaves the biography empty when it
-        # has none in it; the English one is a better answer than nothing.
+        # The reader's language may leave the biography empty: the English one is better than
+        # nothing.
         "biography": _text(data.get("biography")) or english.get("overview", ""),
         "birthday": _text(data.get("birthday")),
         "deathday": _text(data.get("deathday")),
@@ -281,12 +260,7 @@ def _update_person(person, data) -> None:
 
 
 def seen_by(reader, cards) -> dict:
-    """Mark on each card what ``reader`` made of it, and map each title to it.
-
-    Over the poster, seen or under way; for ordering, the grade they gave and
-    when they last saw it, which only a title this server holds can have. Keyed
-    ``(kind, tmdb_id)``, a title counted once however many trades it is under.
-    """
+    """Mark on each card what ``reader`` made of it, and map each ``(kind, tmdb_id)`` to it."""
     on = shelves_on(reader, cards)
     local = {
         ("movie", tmdb_id): pk
@@ -320,9 +294,7 @@ def seen_by(reader, cards) -> dict:
 def sign_in_to_open(cards) -> None:
     """Send a visitor who opens a title this server does not hold to sign in first.
 
-    Opening one catalogues it, a call to TMDB a visitor may not set off
-    (:func:`moviebuff.throttle.may_reach_out`), and a crawler is told not to
-    follow the link at all. Reads ``held``, which :func:`seen_by` writes.
+    Opening catalogues it, a TMDB call visitors may not make. Reads ``held`` from :func:`seen_by`.
     """
     for card in cards:
         if not card.get("held"):
@@ -331,10 +303,8 @@ def sign_in_to_open(cards) -> None:
 
 
 def sections_of(page, known_for="") -> list[Section]:
-    """Sort a page's works into one section per trade, the person's own first.
-
-    A title they did two jobs on sits once in each section, and once per section
-    however many times TMDB lists it there.
+    """Sort a page's works into one section per trade, the person's own first; a title sits once per
+    section.
     """
     grouped: dict[str, dict[tuple[str, int], dict]] = {}
     roles: dict[tuple[str, str, int], list[str]] = {}
@@ -378,12 +348,7 @@ def sections_of(page, known_for="") -> list[Section]:
 
 
 def _card(entry) -> dict:
-    """Describe a title of the filmography in the shape a shelf's grid draws.
-
-    The same keys as :func:`moviebuff.shelves.movie_card`, so it is drawn by the
-    same template; the address catalogues the title the first time it is opened,
-    as a search result's does.
-    """
+    """Describe a filmography title with the same keys as ``movie_card``, for a shelf grid."""
     kind, tmdb_id = entry["kind"], entry["tmdb_id"]
     released = _date(entry["date"])
     return {

@@ -1,7 +1,6 @@
-"""What ``lists.0002`` carries over from the lists the movies app used to keep.
+"""What ``lists.0002`` carries over from the lists the movies app kept.
 
-It runs once, against databases nobody can inspect afterwards, and the tables it
-reads are dropped right after it — so it is exercised rather than trusted.
+The source tables are dropped right after, so the migration is exercised, not trusted.
 """
 
 import datetime

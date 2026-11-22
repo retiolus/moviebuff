@@ -1,10 +1,6 @@
 """Why a member's media server could not be used, said in their language.
 
-The connectors raise a :class:`connectors.media_server.Refusal` and never a
-sentence, since nothing under ``connectors/`` may import Django. This is where
-each reason becomes one short sentence that says what to do, for every place that
-tells a member: the address field, the messages after a press, and the reason a
-worker leaves on the panel.
+The connectors raise a ``Refusal``, never a sentence: nothing under ``connectors/`` imports Django.
 """
 
 from __future__ import annotations

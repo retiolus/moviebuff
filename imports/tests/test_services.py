@@ -1,9 +1,4 @@
-"""Reading a file into a proposal, and writing an approved one.
-
-The rule under test throughout is the one that makes an import safe to run on an
-account that is already full: **complete, never replace.** Every case where the
-member has already recorded something is checked to be left exactly as it was.
-"""
+"""Reading a file into a proposal, and writing an approved one: complete, never replace."""
 
 import datetime
 import gzip
@@ -191,8 +186,6 @@ class ScanTests(TestCase):
         self.assertFalse(job.items.exclude(state=ImportItem.MATCHED).exists())
 
     def test_a_row_becomes_what_it_matched_rather_than_what_the_file_called_it(self):
-        # Letterboxd files everything as a film; a series found under that name
-        # is a series here, on every page that reads the row afterwards.
         show = TvShow.objects.create(tmdb_id=87108, title="Chernobyl")
         matcher = Mock()
         matcher.match.return_value = Match(show=show, note="This is a series of that name.")
@@ -267,8 +260,6 @@ class ScanTests(TestCase):
 
         left = services.scan(self.job, matcher=matcher, limit=1)
 
-        # Batched because a worker killed mid-run — a deploy, a restart — must
-        # cost one batch and not the whole job.
         self.assertEqual(left, 1)
         self.assertTrue(self.job.items.get(state=ImportItem.MATCHED).selected)
         self.assertEqual(matcher.match.call_count, 1)
@@ -297,8 +288,6 @@ class ScanTests(TestCase):
         matcher.match.reset_mock()
         services.scan(self.job, matcher=matcher)
 
-        # An unmatched row with no word on it would read as "never looked at"
-        # and the batch loop would come back to it every time.
         matcher.match.assert_not_called()
 
 
@@ -332,8 +321,8 @@ class MovieWriteTests(TestCase):
         entry = Watched.objects.get(user=self.user, movie=self.movie)
         self.assertEqual(entry.rating, 4.0)
         self.assertEqual(entry.review, "Sharp.")
-        # Stored as local midnight, the way the log form stores a day it was
-        # given without a time — so it is read back in local time too.
+        # Stored as local midnight, as the log form stores a day without a time: read back in
+        # local time.
         self.assertEqual(timezone.localtime(entry.watched_date).date(), datetime.date(2019, 12, 1))
         self.assertEqual(entry.source, "letterboxd")
         self.assertEqual(entry.source_ref, "parasite::2019")
@@ -422,7 +411,6 @@ class MovieWriteTests(TestCase):
         services.apply(self.job)
 
         entry = Watched.objects.get(user=self.user, movie=self.movie)
-        # The gap is filled, the rest is untouched, and no second viewing appears.
         self.assertEqual(entry.rating, 4.0)
         self.assertEqual(entry.review, "Mine.")
         self.assertEqual(Watched.objects.filter(user=self.user).count(), 1)
@@ -574,8 +562,8 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 24)
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(watch.rating, 4.5)
-        # Progress is the derived axis: the season-level viewing above is what
-        # federates "watched", and this row is what every shelf and profile reads.
+        # Progress is the derived axis every shelf reads; the season viewing is what federates
+        # "watched".
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
             TvProgress.WATCHED,
@@ -588,13 +576,10 @@ class SeriesWriteTests(TestCase):
 
         watched = TvWatch.objects.filter(user=self.user, episode__isnull=False)
         self.assertEqual(watched.count(), 11)
-        # The first eleven, in the order they aired — not eleven arbitrary ones.
         self.assertEqual(sorted(w.episode.episode_number for w in watched), list(range(1, 12)))
 
     def test_a_row_naming_its_episodes_ticks_those_and_not_the_first_so_many(self):
-        # What a media server knows and a list-keeping site does not. Read as a
-        # count, three episodes are the first three of the season; read as the
-        # numbers they are, they are the three the member actually watched.
+        # Named episodes are the three actually watched; a count would read as the first three.
         self.item(episodes_watched=3, episodes_total=3, episode_numbers=[14, 15, 16])
 
         services.apply(self.job)
@@ -605,9 +590,8 @@ class SeriesWriteTests(TestCase):
         )
 
     def test_two_cours_of_one_season_tick_their_own_episodes(self):
-        # A list numbers each cour from one and TMDB numbers the season straight
-        # through, so both rows point here. Without the offset both would tick
-        # the first episodes and the second cour would go unrecorded.
+        # A list numbers each cour from one, TMDB straight through: without the offset both tick
+        # the first episodes.
         self.item(source_ref="41457", episodes_watched=11, episodes_total=11)
         self.item(source_ref="48569", episodes_watched=12, episodes_total=12, episode_offset=11)
 
@@ -641,8 +625,8 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(item.state, ImportItem.APPLIED)
 
     def test_a_cours_offset_is_a_position_not_an_episode_number(self):
-        # TMDB numbers One Piece's season 22 from episode 1089, and the correspondence
-        # table's offset still means twelve episodes into it.
+        # TMDB numbers One Piece's season 22 from episode 1089; the table's offset still means
+        # twelve into it.
         season = TvSeason.objects.create(show=self.show, season_number=22, episode_count=30)
         for number in range(1089, 1119):
             TvEpisode.objects.create(season=season, episode_number=number)
@@ -841,7 +825,6 @@ class SeriesWriteTests(TestCase):
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
     def test_a_row_that_says_something_short_of_its_season_still_says_it(self):
-        # A grade is about the title, and has nowhere else to go.
         self.item(episodes_watched=12, episodes_total=12, rating=4.0)
 
         services.apply(self.job)
@@ -854,18 +837,16 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        # Both words name the progress axis, so the file is refused there: a list
-        # saying "dropped" does not get to move a standing they reached here.
+        # Both words name the progress axis, so the file is refused there: "dropped" must not move
+        # a reached standing.
         self.assertEqual(
             TvProgress.objects.get(user=self.user, show=self.show).state,
             TvProgress.WATCHING,
         )
 
     def test_a_list_saying_wishlist_reaches_past_a_standing_they_already_hold(self):
-        # Since the shelf was split the two axes are independent, and each is left
-        # alone only by a row of its own kind. An intention and a progress are not
-        # in competition, so a hand-set "watching" no longer swallows the list's
-        # "I mean to watch this" the way one shared state column did.
+        # The two axes are independent: a hand-set "watching" must not swallow the list's "I mean
+        # to watch this".
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         self.item(shelf="watchlist", season=None, show=self.show)
 
@@ -887,7 +868,6 @@ class SeriesWriteTests(TestCase):
 
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(watch.rating, 2.0)
-        # The review was a gap, so it is filled.
         self.assertEqual(watch.review, "Theirs.")
 
     def test_a_list_saying_wishlist_lands_on_the_watchlist_and_not_on_progress(self):
@@ -895,9 +875,7 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        # "I mean to watch this" is an intention and has a table of its own now.
-        # There is no watchlist state left on the progress axis for it to fall
-        # through to, so writing it as a standing would be writing nothing.
+        # An intention has a table of its own: no state on the progress axis to fall through to.
         self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
         self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
@@ -906,14 +884,12 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        # The list is the only place that progress is written down, and the
-        # shelf alone would throw it away.
+        # The list is the only place that progress is written down.
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19)
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
             TvProgress.DROPPED,
         )
-        # Nothing about the season as a whole: they did not finish it.
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
     def test_a_series_only_planned_ticks_nothing_off(self):
@@ -925,8 +901,6 @@ class SeriesWriteTests(TestCase):
 
 
 class CorrectionTests(TestCase):
-    """The page a row is put right on, where a wrong kind is what is wrong."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
@@ -1019,8 +993,6 @@ class CorrectionTests(TestCase):
 
 
 class BackfillTests(TestCase):
-    """What an import writes is a record, not an announcement."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
@@ -1042,8 +1014,7 @@ class BackfillTests(TestCase):
 
         entry = Watched.objects.get(user=self.user)
         self.assertIsNotNone(entry.activity)
-        # Real enough for the account and the outbox to serve it, marked enough
-        # for no feed to carry it and no follower to receive it.
+        # Real enough for the account and outbox to serve, marked so no feed carries it.
         self.assertTrue(entry.activity.backfilled)
 
     def test_a_row_giving_no_day_leaves_the_viewing_undated(self):
@@ -1055,8 +1026,6 @@ class BackfillTests(TestCase):
 
 
 class MatcherContractTests(TestCase):
-    """The matcher is handed the item as an Entry, which is the shared shape."""
-
     def test_an_item_reads_back_as_the_entry_it_came_from(self):
         user = get_user_model().objects.create_user("member", password="x")
         job = services.start(user, "mal", mal_gz(anime(1, my_score=8, my_status="Completed")))
@@ -1074,8 +1043,6 @@ class MatcherContractTests(TestCase):
 
 
 class ViewingByViewingTests(TestCase):
-    """A source that logs every viewing of a film, as Trakt does, rather than the film."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
@@ -1206,8 +1173,6 @@ class ViewingByViewingTests(TestCase):
 
 
 class EpisodeByEpisodeTests(TestCase):
-    """A source that dates every episode, and grades series, seasons and episodes."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")

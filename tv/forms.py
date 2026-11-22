@@ -11,11 +11,7 @@ from .models import TvProgress, TvWatch
 
 
 class TvWatchForm(LogForm):
-    """The one log per subject, edited in place — the movie log at any TV level.
-
-    The subject (show, season or episode) is set on the instance by the view;
-    the form only carries what a member fills in.
-    """
+    """The one log per subject, edited in place: the movie log at any TV level."""
 
     class Meta:
         model = TvWatch
@@ -25,20 +21,14 @@ class TvWatchForm(LogForm):
 class TvMarkWatchedForm(GradeForm):
     """Date, grade and review for a viewing spread across a subject's episodes.
 
-    The movie log form carried up to a show or a season: the same three fields the
-    member fills in, but the viewing they describe is written by the service across
-    the episodes the picker checked, so this only validates — which is why it is a
-    plain form, not the ModelForm :class:`TvWatchForm` is. The checkboxes naming the
-    seasons or episodes are read straight off the POST, since they are as many as
-    the subject has.
+    A plain form: the service writes the viewings; the picker's checkboxes are read off the POST.
     """
 
 
 class TvCatchUpForm(ViewingDateForm):
     """The day and audience of an evening spent on what aired since a viewing.
 
-    A day and nothing vaguer: the episodes join a run, and a run is one evening.
-    The boxes naming the episodes are read straight off the POST, as the picker's are.
+    A day and nothing vaguer: a run is one evening.
     """
 
     visibility = visibility_form_field()
@@ -55,12 +45,7 @@ class TvCatchUpForm(ViewingDateForm):
 
 
 class TvProgressForm(forms.Form):
-    """Validate the one thing a standing control submits: which state.
-
-    The intention axis has no form of its own — putting a series on the watchlist
-    or taking it off carries no field at all, so its two views read nothing but
-    the subject in the URL.
-    """
+    """Validate the one thing a standing control submits: which state."""
 
     state = forms.ChoiceField(
         choices=[(s, label) for s, label in TvProgress.STATE_CHOICES if s != TvProgress.WATCHED]

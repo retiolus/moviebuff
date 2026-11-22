@@ -112,8 +112,7 @@ class NarrowingTests(TestCase):
             first_air_date=date(2022, 2, 18),
             genres=["Mystery"],
         )
-        # The watched shelf reads the fact axis, not the intention one: since the
-        # shelf split in two, a series counts here through TvProgress alone.
+        # The watched shelf reads the fact axis: a series counts through TvProgress alone.
         TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
 
         cards, how = self.read("decade=2020&genre=Mystery")

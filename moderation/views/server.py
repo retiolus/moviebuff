@@ -80,10 +80,8 @@ def moderation_rule_retire(request, rule_id):
 
 
 def _privacy_draft() -> dict:
-    """MovieBuff's draft of a privacy policy, in the language the page is read in.
-
-    What the software keeps, and for how long. A server whose staff reads the
-    pages in another language than these two starts from the English one.
+    """MovieBuff's draft privacy policy, in the page's language; other languages start from the
+    English one.
     """
     language = "fr" if (get_language() or "").startswith("fr") else "en"
     return {"privacy": render_to_string(f"moderation/privacy_draft.{language}.txt").strip()}

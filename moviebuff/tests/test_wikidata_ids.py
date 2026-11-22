@@ -1,9 +1,6 @@
 """What Wikidata is allowed to file about the titles held here, and when.
 
-The client is faked at the connector, so these say what this server does with
-an answer: which identifiers it keeps, which it refuses to choose between, what
-it leaves to better sources, and how long an item has to have stood unedited
-before any of it is believed.
+The client is faked: these say which identifiers are kept, refused or left to better sources.
 """
 
 from datetime import timedelta
@@ -98,8 +95,8 @@ class FilingTests(TestCase):
                 ("rottentomatoes", "gladiator"),
                 ("metacritic", "gladiator"),
                 ("allocine", "24944"),
-                # Kept under its property's number, and with every value it has:
-                # none of them is published, and any of them names the film.
+                # Kept under its property number with every value: none is published, any may name
+                # the film.
                 ("P2603", "4537"),
                 ("P214", "183142349"),
                 ("P214", "316752047"),
@@ -109,8 +106,7 @@ class FilingTests(TestCase):
         self.assertEqual(report.titles, 1)
 
     def test_any_identifier_kept_names_the_film(self):
-        # Including one this server has no address for: it is kept to be
-        # recognised by, whatever becomes of the catalogue that issued it.
+        # Including one this server has no address for: kept to recognise by.
         gladiator = film(98)
 
         sweep(connector=FakeConnector({MOVIE: {98: [GLADIATOR]}}))
@@ -240,7 +236,6 @@ class NothingGuessedTests(TestCase):
         self.assertEqual(report.ambiguous, 2)
 
     def test_nor_does_one_already_paired_here_with_another_title(self):
-        # The same thing asked about in two batches.
         other = film(97)
         sweep(connector=FakeConnector({MOVIE: {97: [item("Q128518")]}}))
         gladiator = film(98)
@@ -252,8 +247,8 @@ class NothingGuessedTests(TestCase):
         self.assertEqual(report.ambiguous, 1)
 
     def test_a_series_anime_numbers_are_kept_but_never_as_the_series_own(self):
-        # Wikidata's is usually the first season's, which the anime tables place
-        # on that season; filed on the series, it would answer for all of it.
+        # Wikidata's is usually the first season's: filed on the series it would answer for all of
+        # it.
         show = TvShow.objects.create(tmdb_id=37854, title="One Piece")
         answer = item("Q673", P4086=["21"], P5646=["69"])
 
@@ -273,8 +268,7 @@ class NothingGuessedTests(TestCase):
         self.assertNotIn("letterboxd", ids_of(gladiator))
 
     def test_a_value_naming_another_kind_of_page_is_not_taken(self):
-        # Trakt's series, Rotten Tomatoes' series and a page below a film's are
-        # not the film, whatever item they hang off.
+        # Trakt's, Rotten Tomatoes' and a page below a film's are not the film.
         gladiator = film(98)
         answer = item(
             "Q128518",
@@ -309,8 +303,8 @@ class RankTests(TestCase):
         self.assertEqual(gladiator.imdb_id, "")
 
     def test_a_correspondence_table_keeps_what_it_said(self):
-        # Neither by taking its number from another film, nor by giving this one
-        # a second number at a catalogue the table has already numbered it at.
+        # Neither by taking its number from another film nor by giving it a second at a catalogue it
+        # already has.
         gladiator, other = film(98), film(99)
         remember_movie_id(other, "mal", "43", source=SOURCE_MAPPING)
         remember_movie_id(gladiator, "anidb", "7", source=SOURCE_MAPPING)
@@ -397,8 +391,8 @@ class RunTests(TestCase):
         self.assertTrue(report.stopped)
 
     def test_a_failed_batch_is_put_off_a_day_and_marked_as_nothing(self):
-        # Asked again at the head of every run, a batch the service always fails
-        # on would stand in front of every other title for good.
+        # A batch the service always fails on would otherwise stand in front of every title for
+        # good.
         gladiator = film(98)
 
         report = sweep(connector=FakeConnector(raises=[WikidataError("down")]))

@@ -1,9 +1,4 @@
-"""Reading a Letterboxd archive, and what its shape forces the reader to keep apart.
-
-The same film is a row in three files at once, and only the file it came from
-says whether its date is a viewing or a keystroke. That is the whole reason the
-reader groups rather than merges, so it is pinned down here.
-"""
+"""Reading a Letterboxd archive: only the source file says whether a date is a viewing."""
 
 import io
 import zipfile
@@ -87,8 +82,7 @@ class LetterboxdArchiveTests(SimpleTestCase):
             archive(**{"watchlist.csv": "Date,Name,Year,Letterboxd URI\n2023-11-02,,,\n"})
         )
 
-        # An export whose every row is unusable is still an export, and reads as
-        # empty. Only something that is not one at all comes back as ``None``.
+        # An export whose every row is unusable still reads as empty; only a non-export is ``None``.
         self.assertEqual(export.of(WATCHLIST), [])
         self.assertFalse(export)
 

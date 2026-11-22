@@ -1,14 +1,6 @@
-"""File what Wikidata knows about the titles this server already holds.
+"""File what Wikidata knows about the titles this server holds: the nightly run, all at once.
 
-What the nightly run does a thousand titles at a time, all at once: every film
-and series with a TMDB number that is due — never asked about, answered for a
-month ago, or edited on Wikidata too recently to be kept last time — is looked
-up a batch to a query, and every identifier its item carries is recorded.
-
-Safe to interrupt and safe to repeat: what is filed is idempotent, a pairing a
-better-placed source made is left alone, and a title is marked as asked about
-only once Wikidata has answered for it. A busy query service is waited out for
-as long as it asks, a few times over, before the run gives up.
+Idempotent and interruptible; a title is marked asked only once Wikidata has answered for it.
 """
 
 from __future__ import annotations

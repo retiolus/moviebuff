@@ -17,8 +17,7 @@ def push_contact_is_accepted(
 ) -> list[checks.Warning]:
     """Warn about a push contact the library refuses, which it does on every message.
 
-    Said here, where ``migrate`` and ``check`` print it, because the refusal
-    itself only reaches the worker's log.
+    Said here because the refusal itself only reaches the worker's log.
     """
     if not settings.WEBPUSH_ENABLED:
         return []

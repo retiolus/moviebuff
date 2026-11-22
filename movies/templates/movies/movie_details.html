@@ -52,8 +52,7 @@
           {% endif %}
         </ul>
         {% include 'moviebuff/components/where_to_watch.html' %}
-        {% comment %}On a phone the row goes inside the folded details, where it
-        has room; here it stays under where to watch.{% endcomment %}
+        {% comment %}On a phone the row goes inside the folded details; here it stays under where to watch.{% endcomment %}
         <div{% if facts %} class="d-none d-md-block"{% endif %}>{% include 'moviebuff/components/more_at.html' %}</div>
       </div>
 
@@ -63,10 +62,7 @@
             <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
 
             {% if user.is_authenticated %}
-              {% comment %}The series card's shape, so a reader moving between a
-              film and a show finds the same controls in the same places: where
-              they stand and whether they mean to watch it as two chips, the
-              grade, then the one button that logs.{% endcomment %}
+              {% comment %}The series card's shape, so the same controls sit in the same places on a film and a show.{% endcomment %}
               <div class="standing mb-3">
                 {% if diary %}{% translate "Watched" context "activity badge" as standing_label %}
                 {% else %}{% translate "Not watched" context "activity badge" as standing_label %}{% endif %}
@@ -124,8 +120,7 @@
                 {% include 'moviebuff/components/watchlist_chip.html' with is_watched=diary %}
               </div>
 
-              {% comment %}Where a series shows how far the run has got, a film
-              shows when it was seen.{% endcomment %}
+              {% comment %}Where a series shows how far the run has got, a film shows when it was seen.{% endcomment %}
               {% if last_watched %}
                 <dl class="small mb-0">
                   <div class="d-flex justify-content-between gap-2">
@@ -175,11 +170,7 @@
       {% include 'people/components/credits.html' %}
 
       <div class="title-reviews">
-        {% comment %}The reader's own review, when they wrote one, leads this
-        list rather than standing in a section of its own above it — see
-        `review_row.html`. Their viewings without words are not reviews and are
-        not here: the panel beside this says where the film stands, and the
-        history under it says every gesture that got it there.{% endcomment %}
+        {% comment %}The reader's own review leads this list (`review_row.html`); viewings without words are not reviews.{% endcomment %}
         <section class="mt-5" aria-labelledby="movie-reviews-title">
           <h2 id="movie-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
           {% include 'movies/components/review_rows.html' with next_page_url=reviews_next %}

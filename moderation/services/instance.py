@@ -133,12 +133,9 @@ def instance_update(*, by, **fields) -> InstanceInfo:
 
 
 def _forget_live_announcements() -> None:
-    """Move every reader on to a fresh list once the change is committed.
+    """Move every reader onto a fresh list once the change is committed.
 
-    By a new generation rather than by deleting the list: a reader that read the
-    table before the commit and writes its list after it writes it under the old
-    generation, where nobody looks any more. A random token, set rather than
-    counted, so that it neither expires nor loses a bump to a concurrent one.
+    A random new generation, not a delete: a read before the commit would refill the old one.
     """
     transaction.on_commit(lambda: cache.set(ANNOUNCEMENTS_GENERATION, uuid.uuid4().hex, None))
 

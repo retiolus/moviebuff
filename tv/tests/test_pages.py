@@ -28,7 +28,6 @@ class CataloguePageTests(TestCase):
         )
 
     def test_the_old_landing_forwards_off_the_retired_tv_section(self):
-        # There is no TV landing any more; /tv/ forwards to the member's own page.
         self.assertEqual(self.client.get(reverse("tv_home")).status_code, 302)
 
     def test_the_show_page_lists_its_seasons(self):
@@ -84,12 +83,7 @@ class CataloguePageTests(TestCase):
 
 
 class SubjectReviewTests(TestCase):
-    """Who wrote what about a subject, and what the reader may do with their own.
-
-    It used to be two lists: "Your viewings" above the reviews, holding the
-    reader's own review filed as a viewing, repeating the day and the grade the
-    card beside it already gave.
-    """
+    """Who wrote what about a subject, and what the reader may do with their own."""
 
     @classmethod
     def setUpTestData(cls):

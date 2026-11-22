@@ -84,7 +84,6 @@ class AnnounceDefaultAvatarsTests(TestCase):
         self.assertEqual(self.updates().count(), 1)
 
     def test_a_member_told_without_a_picture_before_is_told_of_the_mark(self):
-        # A profile change before the mark existed went out with no picture.
         FediActivity.objects.create(
             actor=self.alice.fediactor,
             ap_id="https://example.com/activities/old",

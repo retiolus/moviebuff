@@ -1,16 +1,6 @@
-"""Apply the anime id mapping to the catalogue this server actually holds.
+"""Apply the anime id mapping to the catalogue this server holds, cataloguing nothing new.
 
-The mapping covers some 8000 titles; this server holds whatever its members have
-opened. Only the overlap is written, and nothing is catalogued from the mapping
-alone — importing a catalogue nobody asked for is a different thing from filing
-the ids of the one that is here.
-
-The one destructive move it can make is a merge, and it is deliberately hard to
-reach. The mapping saying an id and an anchor name one title is not on its own a
-reason to fold two rows together: the row holding the id may simply have been
-mislabelled by a peer. It is folded only when that row has no anchor of its own
-to be wrong about — which is to say when it exists only because somebody's note
-mentioned it, and the mapping has now told us what it was all along.
+A merge happens only for a row with no TMDB number: a peer may have mislabelled the other.
 """
 
 from __future__ import annotations
@@ -28,8 +18,6 @@ from tv.services.external_ids import remember_external_id as remember_tv_id
 
 @dataclass
 class Report:
-    """What a run did, in the terms somebody deciding whether to rerun it needs."""
-
     titles: int = 0
     ids: int = 0
     merged: int = 0
@@ -44,7 +32,6 @@ class Report:
 
 
 def apply_mappings(mappings, *, dry_run=False) -> Report:
-    """File what the mapping says about the titles this server holds."""
     report = Report()
     for mapping in mappings:
         if mapping.kind == MOVIE:
@@ -68,16 +55,9 @@ def _apply_movie(mapping, dry_run, report):
 
 
 def _fold_in_the_row_holding(provider, value, anchor, dry_run, report):
-    """Merge the film already holding this id into the anchor, when that is what it is.
+    """Merge the film already holding this id into the anchor if it is that; return the survivor.
 
-    Returns the surviving film, which the caller goes on filing against.
-
-    A row holding the id and carrying its own TMDB number is a different film
-    that something got wrong; the id is taken over from it further up and the two
-    rows are left alone. A row holding it with no number of its own is the one
-    case where the mapping is telling us what an otherwise nameless row was: it
-    exists because a peer's note mentioned a title nothing here could place, and
-    that title has just been placed.
+    A row holding the id with its own TMDB number is a different film, left alone.
     """
     held = resolve_movie(provider, value)
     if held is None or held.pk == anchor.pk or held.tmdb_id is not None:
@@ -85,9 +65,8 @@ def _fold_in_the_row_holding(provider, value, anchor, dry_run, report):
     report.merged += 1
     if dry_run:
         return anchor
-    # The older row survives, as everywhere else: it is the one peers are likelier
-    # to already address. Whichever it is, the survivor takes on the anchor's TMDB
-    # number and the other's address is kept.
+    # The older row survives, as everywhere: peers likelier address it. It takes the anchor's TMDB
+    # number.
     keep, drop = sorted((anchor, held), key=lambda row: row.pk)
     return merge_movies(keep=keep, drop=drop)
 
@@ -101,10 +80,8 @@ def _apply_series(mapping, dry_run, report):
     if mapping.season_number is not None:
         subject = TvSeason.objects.filter(show=show, season_number=mapping.season_number).first()
         if subject is None:
-            # Seasons are read from TMDB only when somebody opens one, so a season
-            # nobody has opened has no row to file anything against yet. Counted
-            # rather than forced: ingesting it here would read the whole series
-            # from TMDB to record an id.
+            # Seasons are read from TMDB only when opened; counted, not forced: ingesting one would
+            # read the whole series.
             report.pending += 1
             return
     report.titles += 1

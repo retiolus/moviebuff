@@ -1,9 +1,6 @@
 """The post a list is published in, byte for byte.
 
-A list travels as an ordinary Note carrying NeoDB's ``Shelf`` among its pieces.
-What Mastodon shows is the Note's text, and it must not change when only the
-titles do, or every addition would read there as an edit; what NeoDB keeps is
-the envelope. Both have to fit one inbox body, measured as it is sent.
+The Note's text must not change when only the titles do, or Mastodon reads an edit.
 """
 
 import json
@@ -53,7 +50,6 @@ FILM = ListedWork(url="https://example.com/movies/details/603/", note="")
 SERIES = ListedWork(url="https://example.com/tv/show/42/", note="Season one only.")
 EMOJI = "\U0001f3ac"
 
-# The terms a list's post uses that ActivityStreams 2.0 defines, beyond a note's.
 LIST_AS2_TERMS = AS2_TERMS | {
     "name",
     "mediaType",
@@ -370,7 +366,6 @@ class AListNoteOnTheWireTests(TestCase):
     def test_withregardto_is_the_id_the_catalogue_document_serves_for_films_and_series(self):
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        # Spelled as the lists app spells a title it hands over: by row id, no join.
         works = [
             ListedWork(url=absolute_url(reverse("movie_details", args=[movie.id])), note=""),
             ListedWork(url=absolute_url(reverse("tv_show", args=[show.id])), note=""),
@@ -417,7 +412,6 @@ class AListNoteOnTheWireTests(TestCase):
         base = len(
             wire_body(an_activity(header, [*works[:-1], ListedWork(url=FILM.url, note="x")]))
         )
-        # A note that brings the inline activity exactly to the budget, then a byte past it.
         exact = ListedWork(url=FILM.url, note="x" * (1 + INLINE_BUDGET_BYTES - base))
         over = ListedWork(url=FILM.url, note=exact.note + "x")
 

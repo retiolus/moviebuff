@@ -186,8 +186,8 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
             "may_open_servers": can(request.user, Capability.MANAGE_FEDERATION),
             "others_open": open_reports_on(report),
             "snapshots": snapshots,
-            # Named by the report with no copy: reported before copies were
-            # kept, or kept past the time copies are.
+            # Named by the report with no copy: reported before copies were kept, or past their
+            # retention.
             "uncopied": [note_id for note_id in report.posts if note_id not in copied],
             "notes": [_signed(note) for note in report.notes.all()],
             "closed_by": _handle(report.resolved_by.get_username() if report.resolved_by else ""),
@@ -291,9 +291,8 @@ def moderation_report_forward(request, report_id):
 @staff_required(Capability.MANAGE_REPORTS)
 @require_POST
 def moderation_report_account(request, report_id):
-    """Limit or suspend the reported account, or remove the posts the report names.
-
-    The report is left open: the page offers to close it as acted on.
+    """Limit or suspend the reported account, or remove its posts the report names; the report stays
+    open.
     """
     report = _report(report_id)
     if not report.account or is_local_iri(report.account):
@@ -334,9 +333,8 @@ def moderation_report_account(request, report_id):
 @staff_required(Capability.MANAGE_REPORTS)
 @require_POST
 def moderation_report_member(request, report_id):
-    """Decide about the reported member, or remove the entries the report names.
-
-    The report is left open: the page offers to close it as acted on.
+    """Decide about the reported member, or remove the entries the report names; the report stays
+    open.
     """
     report = _report(report_id)
     member = member_for_actor(report.account) if report.account else None

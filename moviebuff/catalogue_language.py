@@ -1,12 +1,6 @@
-"""A title and its summary in the language of whoever is reading.
+"""A title and its summary in the language of whoever is reading, from TMDB's stored translations.
 
-The catalogue is one row per film or series, shared by every reader, and TMDB
-fills it in English unless asked otherwise — so a French reader opening Amélie
-read "Amélie" over an English summary. Each row now keeps TMDB's translations
-for the languages this site speaks, and a page shows the one of the reader: the
-language their settings, cookie or browser picked, never a default imposed by
-the server. What travels to other servers is untouched and stays the stored
-title, so a note does not change with whoever happened to trigger it.
+What travels to other servers stays the stored title: a note must not change with who triggered it.
 """
 
 from __future__ import annotations
@@ -14,28 +8,21 @@ from __future__ import annotations
 from django.conf import settings
 from django.utils.translation import get_language, pgettext_lazy
 
-# TMDB spells a translation by language and country; where it holds several for
-# one language, the country this site means by it is preferred.
+# TMDB spells a translation by language and country; the country this site means is preferred.
 PREFERRED_REGIONS = {"en": "US", "fr": "FR"}
 
-# What a translation is asked for: TMDB calls a film's name ``title`` and a
-# series' ``name``, and both are stored as ``title``.
+# TMDB calls a film's name ``title`` and a series' ``name``; both are stored as ``title``.
 _TITLE_KEYS = ("title", "name")
 
 
 def spoken() -> list[str]:
-    """Return the languages this site speaks, as TMDB's two-letter codes."""
     return [code.split("-")[0] for code, _name in settings.LANGUAGES]
 
 
 def translations_from(payload, *, summary_key="overview") -> dict:
     """Pick, out of a TMDB ``translations`` section, the ones this site can show.
 
-    Returns ``{language: {"title": …, "overview": …}}``, a field left out when
-    TMDB has it empty — a missing translation falls back, an empty one would
-    blank the page. ``None`` when the payload carried no such section, so a call
-    made without it never erases what an earlier one stored. ``summary_key`` is
-    what TMDB calls the summary: a person's is their ``biography``.
+    An empty field is left out (it would blank the page); ``None`` without the section.
     """
     section = payload.get("translations") if isinstance(payload, dict) else None
     if not isinstance(section, dict):
@@ -70,11 +57,7 @@ def translations_from(payload, *, summary_key="overview") -> dict:
 def in_language(translations, field, fallback, *, native=None, language=None) -> str:
     """Return ``field`` in the reader's language, or ``fallback`` when TMDB has none.
 
-    ``native`` is ``(original_language, original_text)``. TMDB leaves a
-    translation's title empty when it is the original one, so a French reader of
-    a French film found no French title and was handed the English "Amélie" for
-    *Le Fabuleux Destin d'Amélie Poulain*: a work read in its own language is
-    read under its own title.
+    ``native`` is ``(original_language, original_text)``: a work is read under its own title.
     """
     language = (language or get_language() or "").split("-")[0]
     found = (translations or {}).get(language) or {}
@@ -85,10 +68,7 @@ def in_language(translations, field, fallback, *, native=None, language=None) ->
     return fallback
 
 
-# TMDB's genres, by the English names the catalogue stores them under (and a
-# shelf narrows by), with the name a reader is shown. Stored and matched in
-# English, shown in the reader's language: a genre picked on one page still
-# matches the same word everywhere else.
+# TMDB genres by the English names stored and matched everywhere, with the name shown to the reader.
 GENRE_NAMES = {
     "Action": pgettext_lazy("genre", "Action"),
     "Action & Adventure": pgettext_lazy("genre", "Action & Adventure"),
@@ -121,5 +101,4 @@ GENRE_NAMES = {
 
 
 def genre_name(genre: str) -> str:
-    """Name a genre in the reader's language; one TMDB adds later keeps its own word."""
     return str(GENRE_NAMES.get(genre, genre))

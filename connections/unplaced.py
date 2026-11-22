@@ -1,13 +1,6 @@
 """What a member's server reported that nothing here could place, and what to offer them.
 
-Read for the settings panel, so nothing here reaches the network: what a suggestion
-needs from TMDB was fetched by the worker that settled the event, in
-:mod:`connections.links`. Nothing here decides anything either. A suggestion is
-something to confirm, and it can be wrong in ways only the member can see: a next
-episode is only the next if they did not skip one.
-
-An item is one title on the far side, however many events it sent. A group is what
-a member would answer in one go: a season of a series, or one film.
+No network: TMDB is read by the worker. A suggestion is only to confirm.
 """
 
 from __future__ import annotations
@@ -46,9 +39,8 @@ _WATCHED = (SCROBBLE, MARK_PLAYED)
 _ABOUT_WATCHING = (*_WATCHED, MARK_UNPLAYED)
 _SERIES_PROVIDERS = (PROVIDER_TMDB, PROVIDER_TVDB, PROVIDER_IMDB)
 
-# How much is asked at once. The settings page draws this on every visit and a
-# member's server decides how much of it there is, so the rest waits its turn: a
-# question answered brings the next one up.
+# How much is asked at once: the settings page draws this on every visit; answering one brings the
+# next.
 GROUPS_SHOWN = 10
 ITEMS_SHOWN = 20
 LINKS_SHOWN = 100
@@ -70,9 +62,7 @@ def series_key(watch: Watch) -> str:
 def item_key(watch: Watch) -> str | None:
     """Name the title an event is about, or ``None`` if it cannot be linked to anything.
 
-    An episode by its series and its two numbers rather than by the id it arrived
-    with: one with no numbers of its own is named after its title, and a server can
-    call every episode of a season "ToonsHub".
+    By series and numbers, not arrival id: a server can call every episode "ToonsHub".
     """
     if watch.is_movie:
         # With no name and no number on it, two films would be one here.
@@ -95,10 +85,7 @@ def _is_a_place(watch) -> bool:
 def named_by_link(watch: Watch) -> Watch:
     """Return an event as it reads once a link answers for it.
 
-    What a viewing is referred to by is otherwise the event's own id, which for a
-    title with no numbers on it is its name. A server can give every episode the
-    same one, and can rename any of them, and then a take-back no longer finds the
-    viewing. What a link is filed under has neither problem.
+    A server can give every episode one id or rename any: a take-back would miss the viewing.
     """
     return replace(watch, item_id=item_key(watch))
 
@@ -117,8 +104,7 @@ class Item:
 
     key: str
     events: list = field(default_factory=list)
-    # The events that said it was watched since it was last said it was not, with
-    # what they read as.
+    # The events that said it was watched since it was last said not to be, with what they read as.
     viewings: list = field(default_factory=list)
     last_word: str = ""
     proposal: TvEpisode | None = None
@@ -168,8 +154,7 @@ class Group:
     season_number: int | None = None
     show: TvShow | None = None
     is_film: bool = False
-    # Every suggestion sits the same distance from the number the server gives it,
-    # in one TMDB season, so saying so for the whole season means something.
+    # Every suggestion sits the same distance from the server's number in one TMDB season.
     one_offset: bool = False
 
     @property
@@ -195,8 +180,7 @@ class Unplaced:
     groups: list = field(default_factory=list)
     # Groups beyond those shown, which come up as those are answered.
     more_groups: int = 0
-    # Not something a link can answer: a title the entry rules hold back, a season or a
-    # series marked whole, or an event that could no longer be read.
+    # Not answerable by a link: held by the entry rules, marked whole, or unreadable.
     others: list = field(default_factory=list)
 
 
@@ -234,8 +218,7 @@ def held_items(connection: MediaServerConnection) -> tuple[dict, list]:
 def read_unplaced(connection: MediaServerConnection) -> Unplaced:
     """Return what the panel asks a member about.
 
-    A title whose last word was that it was not watched is not asked about. Neither
-    is one that only ever got a rating, which says nothing about a viewing.
+    A title last said not watched is skipped, and so is one only rated.
     """
     items, others = held_items(connection)
     wanted = [item for item in items.values() if item.still_watched]
@@ -275,8 +258,7 @@ def titles_waiting(connection: MediaServerConnection) -> int:
 def titles_waiting_for(user) -> int:
     """Count what a member is asked about across every server they connected.
 
-    Drawn in the bar on every page, so a member with nothing waiting costs one
-    indexed query and nothing is read out of a body.
+    Drawn in the bar on every page: one indexed query, no body read.
     """
     if not InboxEvent.objects.filter(connection__user=user, status=InboxEvent.UNRESOLVED).exists():
         return 0
@@ -303,8 +285,8 @@ def show_of(connection: MediaServerConnection, watch: Watch) -> TvShow | None:
     """Return the series an event belongs to, by its numbers or by what the member said."""
     for provider in _SERIES_PROVIDERS:
         subject = resolve_subject(provider, watch.series_ids.get(provider))
-        # The secondary table holds seasons and episodes under providers of their
-        # own, and a number landing on one of those is not this series.
+        # The secondary table holds seasons and episodes under providers of their own: not this
+        # series.
         if isinstance(subject, TvShow):
             return subject
     link = TitleLink.objects.filter(
@@ -316,12 +298,7 @@ def show_of(connection: MediaServerConnection, watch: Watch) -> TvShow | None:
 def _suggest(connection, group, series) -> None:
     """Put a suggestion on each item that has one, from the surest answer to the loosest.
 
-    What the member said themselves, then what the numbers mean in the order a live
-    event reads them (:func:`tv.numbering.episode_at`), and only then a count from the
-    last viewing, which goes wrong for anybody who logged further by hand.
-
-    In an order of the whole series rather than of one season, so that the episode
-    after a season's last is the next season's first.
+    Last resort is counting from the last viewing, wrong after hand logging.
     """
     episodes = list(
         TvEpisode.objects.filter(season__show=group.show, season__season_number__gt=0)
@@ -364,9 +341,8 @@ def _suggest(connection, group, series) -> None:
         if position is None or not 0 <= position < len(episodes):
             continue
         episode = episodes[position]
-        # Nobody has seen next month's episode, whatever the numbers say. And two
-        # links counting towards each other can land on the same one, which can only
-        # be right for one of the two.
+        # Nobody has seen next month's episode; two links counting toward each other can land on one
+        # episode.
         if has_aired(episode) and episode.pk not in offered:
             offered.add(episode.pk)
             item.proposal = episode

@@ -1,8 +1,6 @@
 """An answer is read by whoever it was written for, and nobody else.
 
-Answers from other servers were kept with nothing saying who they were for:
-one written for its author's followers showed under the post, on its author's
-page and in the ``replies`` collection this server serves, to anyone.
+An answer written for followers must not show to anyone under the post or in ``replies``.
 """
 
 import json
@@ -99,7 +97,6 @@ class AnswerAudienceTests(TestCase):
         self.assertTrue(self.readable(self.answer(to=[BOB_FOLLOWERS]), self.carol))
 
     def test_the_member_it_names_reads_it(self):
-        """Mastodon's followers-only answer names the account answered in ``cc``."""
         reply = self.answer(to=[BOB_FOLLOWERS], cc=[self.alice.fediactor.actor_id])
 
         self.assertTrue(self.readable(reply, self.alice))

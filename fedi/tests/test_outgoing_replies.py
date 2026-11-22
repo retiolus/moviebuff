@@ -60,7 +60,6 @@ class PostReplyTests(TestCase):
         self.assertEqual(payload["type"], "Create")
         self.assertEqual(payload["object"]["inReplyTo"], self.note_id)
         self.assertIn("good film", payload["object"]["content"])
-        # Public, with whoever wrote the post named among the people it is for.
         self.assertEqual(payload["to"], [AS_PUBLIC])
         self.assertIn(REMOTE_ACTOR_ID, payload["cc"])
 

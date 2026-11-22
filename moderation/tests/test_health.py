@@ -198,8 +198,8 @@ class TaskRunTests(HealthTestCase):
         )
         asked_at = datetime(2026, 11, 8, 2, 0, tzinfo=zone)
         for schedule, expected in rhythms:
-            # Celery reads its own clock a moment after ours, which used to land the
-            # second step on the same run as the first.
+            # Celery reads its own clock a moment after ours, which landed the second step on the
+            # first's run.
             ticking = type(schedule)(
                 *schedule.__reduce__()[1],
                 nowfun=lambda: asked_at + timedelta(microseconds=5),
@@ -444,7 +444,7 @@ class ReportCacheTests(HealthTestCase):
         with CaptureQueriesContext(connection) as kept:
             the_page(self.client)
 
-        # A savepoint around each probe is two statements more apiece, and
-        # deliveries read the last hour and the stalled ones besides.
+        # A savepoint per probe costs two statements each; deliveries read the last hour and the
+        # stalled.
         self.assertLessEqual(len(fresh), 34 + 2 * len(selectors_health.PROBES) + 2)
         self.assertLessEqual(len(kept), 12)

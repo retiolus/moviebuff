@@ -19,9 +19,6 @@
 
 {% block content %}
 <div class="person-page container-lg">
-  {% comment %}Laid out as a title's page is: the portrait where its poster
-  would be, then who this is and what they did. On a phone the portrait stays
-  beside the name and everything else runs the full width under both.{% endcomment %}
   <header class="person-hero">
     {% if person.portrait_url_large %}
       <img src="{{ person.portrait_url_large }}" class="person-portrait shadow-sm"
@@ -51,10 +48,7 @@
 
     <div class="person-hero-body">
       {% if page.biography %}
-        {% comment %}The head of the biography, and the rest a click away: a
-        life told in full put the filmography three screens down. Opened, the
-        whole text takes the place of its head (people.css); the control stays
-        where it was, so focus does not fall off the page.{% endcomment %}
+        {% comment %}Opened, the whole text replaces the head (people.css); the control stays put so focus does not fall off the page.{% endcomment %}
         {% if page.biography|wordcount > 55 %}
           <div class="person-bio">
             <p class="person-bio-teaser">{{ page.biography|truncatewords:55 }}</p>
@@ -79,8 +73,6 @@
           </li>
           {% for key, label, count in trades %}
             <li>
-              {% comment %}A trade the form has narrowed off the page has no
-              section left to go to.{% endcomment %}
               {% if key in shown_trades %}
                 <a class="person-stat-box" href="#works-{{ key|slugify }}">
                   <span class="person-stat-value">{{ count }}</span>
@@ -109,8 +101,6 @@
   </header>
 
   <div>
-      {% comment %}The shelves' own form: narrowed and ordered the way a
-      Watched or a Watchlist tab is, every trade at once.{% endcomment %}
       {% if held_only %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mb-3" %}{% endif %}
       {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 

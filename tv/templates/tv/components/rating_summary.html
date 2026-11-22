@@ -1,16 +1,5 @@
 {% load i18n %}
-{% comment %}
-A subject's grades, the three populations of them drawn by the shared component.
-What a grader means here is this app's own rule: each member's grade for the
-thing, folded up their own tree — a season is their grade for it or the mean of
-its episodes, a series their grade for it or the mean of its seasons — so
-somebody who graded nine episodes and never the season is one grader, not nine.
-Peers are folded by the same rule, which is what lets the two figures be weighed
-against each other rather than merely printed side by side. Read from context.
-
-`classes` replace the card's top margin; `circle_folded` adds, on a phone, the
-accounts the reader follows as a folded line under the grades.
-{% endcomment %}
+{% comment %}Each member's grade folded up their own tree, peers by the same rule, so the two figures compare. `classes` replace the card's top margin; `circle_folded` adds the followed accounts as a folded line on a phone.{% endcomment %}
 <section class="card {{ classes|default:'mt-3' }}" aria-labelledby="tv-ratings-title">
   <div class="card-body">
     <h2 id="tv-ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>

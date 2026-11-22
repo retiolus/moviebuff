@@ -1,4 +1,5 @@
-{% comment %}Le brouillon de politique de confidentialité de MovieBuff, en français ; voir privacy_draft.en.txt.{% endcomment %}Responsable
+{% comment %}French draft policy; see privacy_draft.en.txt.{% endcomment %}
+Responsable
 Ce serveur est géré par [nom de la personne ou de l'organisation], joignable à [adresse de contact]. Il est hébergé par [nom et adresse de l'hébergeur].
 
 Ce qui est conservé à votre sujet, pourquoi, et sur quelle base

@@ -10,11 +10,9 @@ from .log import record
 
 @transaction.atomic
 def two_factor_off(*, by, user, via: str = "") -> bool:
-    """Turn off ``user``'s two-step sign-in for them. Returns whether it was on.
+    """Turn off ``user``'s two-step sign-in; return whether it was on.
 
-    For a member who lost their phone and their backup codes, once whoever does
-    it is sure who is asking: the address they signed up with was never verified.
-    ``via`` says where it was done from when nobody signed in did it.
+    Their sign-up address was never verified: be sure who is asking before doing it.
     """
     was_on = turn_off(user)
     if was_on:

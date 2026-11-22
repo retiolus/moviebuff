@@ -1,12 +1,6 @@
 """A member saying what their server reported, when nothing here could place it.
 
-Thin the way the panel's views are, and for the same reasons: whose connection this
-is, what was sent, then a service, then back to the list. The list has a page of its
-own rather than a section at the foot of the panel, because it is where a notification
-and the account menu send a member, and an answer brings the next question up in the
-same place. :func:`unplaced_choose` is the page for when a suggestion is wrong. It
-asks TMDB during the request the way the site's own search does, under the same
-budget.
+:func:`unplaced_choose` asks TMDB during the request, under the site search's budget.
 """
 
 from __future__ import annotations
@@ -45,9 +39,7 @@ def _to_sort():
 def unplaced_list(request):
     """Ask a member about what their servers sent that nothing here could place.
 
-    Only there while something waits: a member with no server has no such page,
-    and one with nothing left is sent to the panel, which is also where the last
-    answer lands with the message saying what it did.
+    Only there while something waits; a member with none is sent to the panel.
     """
     connections = selectors.connections_of(request.user)
     if not connections:

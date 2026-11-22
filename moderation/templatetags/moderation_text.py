@@ -1,9 +1,6 @@
-"""Plain text the staff typed, drawn with the shape it was typed in.
+"""Plain text the staff typed, drawn as typed: a lone first line is a heading, "- " lines a list.
 
-A long legal page is read by its headings: a line on its own at the head of a
-block becomes one, lines starting with "- " a list, the rest paragraphs. Every
-piece is escaped before it is wrapped, so nothing typed becomes markup but the
-links ``urlize`` finds.
+Everything is escaped before wrapping; only the links ``urlize`` finds become markup.
 """
 
 import re

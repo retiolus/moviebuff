@@ -1,15 +1,6 @@
 """Where a page says it is, and whether the way back can be walked.
 
-A trail is drawn only where a page sits under another one: a season in its
-series, an episode in its season, a form under the title it was opened from, a
-list among its owner's lists, a page of the settings or of the administration.
-A film, a series, a person, an account or a post sits under nothing — it is
-reached by a search or a link — and a trail starting at the search said
-otherwise.
-
-These tests read the trail off the rendered page rather than the context, since
-a step that is not a link is the fault being guarded against and only the markup
-shows it.
+The trail is read off the rendered page: a step that is not a link shows only in the markup.
 """
 
 import datetime
@@ -100,8 +91,7 @@ class CrumbsTagTests(SimpleTestCase):
         self.assertEqual(out.strip(), "A=/a/ B=/b/")
 
     def test_a_step_missing_either_half_is_dropped_rather_than_drawn(self):
-        # An account this server draws no page for has nowhere local to point;
-        # an unnamed season has nothing to write. Neither is a step.
+        # An account with no local page and an unnamed season are not steps.
         out = render("{% crumbs '/a/' '' '' 'B' '/c/' 'C' as steps %}{{ steps|length }}")
 
         self.assertEqual(out, "1")
@@ -298,13 +288,11 @@ class TvTrailTests(TestCase):
     def test_the_show_and_season_are_not_drawn_twice_on_an_episode_page(self):
         response = self.client.get(self.episode.get_absolute_url())
 
-        # Once in the trail, and nowhere else: the line under the heading that
-        # used to repeat them was what a trail of one ancestor forced.
+        # Once in the trail, and nowhere else.
         self.assertEqual(response.content.decode().count("Game of Thrones</a>"), 1)
 
     def test_the_pages_carrying_a_trail_leak_no_template_markup(self):
-        # A {# … #} comment holds for one line only; written across two it is
-        # not a comment at all, and the second half is printed above the title.
+        # A {# … #} comment holds for one line only: across two it is printed above the title.
         for url in (
             self.show.get_absolute_url(),
             self.season.get_absolute_url(),

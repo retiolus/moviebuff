@@ -1,12 +1,6 @@
 {% load i18n %}
-{% comment %}
-Films, series, or both. Drawn as one segmented control, the way the switch
-between posters and activity is, but made of radio buttons inside the form it
-belongs to: the kind is one more thing a reading is narrowed to, sent with the
-rest, and with scripting off it waits for the same button they do.
-
-    kind — the kind the reading kept: "movie", "tv", or "" for both.
-{% endcomment %}
+{% comment %}Films, series or both, as radio buttons inside the form so the kind is sent with the rest.
+    kind — "movie", "tv", or "" for both.{% endcomment %}
 <div class="btn-group btn-group-sm shelf-controls-kinds" role="group"
      aria-label="{% translate 'Movies or series' %}">
     <input class="btn-check" type="radio" name="kind" value="" id="shelf-kind-both"

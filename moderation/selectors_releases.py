@@ -1,9 +1,6 @@
 """Where this server stands against the newest release, as the last check found it.
 
-Read from the row the check on a clock keeps (``moderation.services.releases``):
-a page never asks Codeberg itself. The version it compares is the one this
-process runs, so a server upgraded since the last check reads as up to date
-at once, before the check comes round again.
+Pages never ask Codeberg; the running version is compared, so an upgrade reads current at once.
 """
 
 from __future__ import annotations
@@ -25,8 +22,7 @@ from .models import Capability, ReleaseCheck
 from .services.releases import STATE_CACHE_KEY, base_of, notes_url, upgrading_url
 
 logger = logging.getLogger(__name__)
-# Read on every page of the administration, for the banner. The check forgets it
-# when it writes; kept no longer than this where the cache is not shared with it.
+# Read on every admin page for the banner; the check clears it on write.
 STATE_KEPT_FOR = 600
 MISSING = "missing"
 
@@ -102,10 +98,8 @@ def _last_check() -> ReleaseCheck | None:
 
 
 def release_banner_for(user) -> Standing | None:
-    """Return the release to put atop the administration for ``user``, if any.
-
-    Only to whoever is told of it: a manager of the server whose choice in
-    Settings takes in this release.
+    """Return the release banner for ``user``, if any: only managers whose Settings choice takes in
+    this release.
     """
     if not can(user, Capability.MANAGE_SETTINGS):
         return None

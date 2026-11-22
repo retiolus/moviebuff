@@ -1,10 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One member of this server: who they are, how far they are kept back, what this
-server holds of them, the reports about them, what was decided and said to them, and
-their latest entries, with what a moderator can do about each.{% endcomment %}
-
 {% block page_title %}@{{ member.username }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

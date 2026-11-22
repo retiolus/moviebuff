@@ -1,14 +1,6 @@
-"""The one shape every export is read into, and the list of the sources read.
+"""The one shape every export is read into (:class:`Entry`) and the list of sources.
 
-An import has two halves that must not know each other. One knows a format —
-Letterboxd's zip of CSVs, MyAnimeList's XML — and nothing about this catalogue.
-The other matches titles, writes shelves and viewings, and knows nothing about
-where they came from. :class:`Entry` is the seam: a source produces them, and
-everything downstream reads only these.
-
-Adding a source is therefore adding one module here and one line to
-:data:`SOURCES`. Nothing in the matching, the review page or the writes changes,
-which is the whole point of the seam.
+A new source is one module and one line in :data:`SOURCES`.
 """
 
 from __future__ import annotations
@@ -20,9 +12,8 @@ from django.utils.translation import gettext_lazy as _
 
 from moviebuff.catalogues import MOVIE, TV
 
-# The standings an entry can carry, spelled the way this project spells them —
-# ``TvShelf``'s words, which a film reads too. Empty means the source said
-# nothing this project has a shelf for, and the member's own standing is left be.
+# The standings an entry carries, in ``TvShelf``'s words (films read them too); empty leaves the
+# member's own standing alone.
 WATCHLIST = "watchlist"
 WATCHING = "watching"
 WATCHED = "watched"
@@ -33,13 +24,7 @@ DROPPED = "dropped"
 class Entry:
     """One title an export names, with everything the member recorded about it.
 
-    ``ids`` holds the catalogue numbers the source knows — ``{"mal": "41457"}``
-    from an anime list, nothing at all from Letterboxd, whose export carries no
-    identifier a third party can read. Whatever it holds, matching starts there
-    and falls back to the title, never the other way round.
-
-    ``rating`` is already on this project's scale of five, because converting it
-    is the source's job: only the source knows what its own numbers meant.
+    ``ids`` are the source's catalogue numbers (``{"mal": "41457"}``); ``rating`` is out of five.
     """
 
     source_ref: str
@@ -52,45 +37,29 @@ class Entry:
     review: str = ""
     watched_date: datetime.date | None = None
     rewatch: bool = False
-    # How much of a series was seen. Both zero for a film, and for a series the
-    # source numbered without saying how long it runs.
+    # How much of a series was seen: both zero for a film or a series of unknown length.
     episodes_watched: int = 0
     episodes_total: int = 0
-    # Which season of the series this row is about, when the source counts by
-    # season rather than by title. A media server does, since it catalogues every
-    # episode and knows exactly which season each sits in; a list-keeping site
-    # does not, and leaves this empty. Said here rather than left to the ids,
-    # because a season carries the series' numbers and its own place in it is the
-    # one thing those numbers cannot say.
+    # Which season the row is about, for a source counting by season (a media server): a season
+    # carries the series' numbers, which cannot say it.
     season_number: int | None = None
-    # Which episodes of that season were seen, when the source names them one by
-    # one rather than counting them. A media server does — it catalogues every
-    # episode and records what was played off each — and it is the only kind of
-    # source that can, which is why the count beside this stays: read as a count,
-    # three episodes are the first three of the season, and a member who watched
-    # the last three would have three they never saw ticked off instead.
+    # Which episodes were seen when named one by one (media servers only). The count stays: read
+    # alone, three episodes are the first three.
     episode_numbers: tuple[int, ...] = ()
-    # Every viewing of a film, for a source that logs each one rather than the
-    # title: the source's own reference for the viewing, and the day of it. What
-    # lets a film seen three times be three viewings here, and reading the export
-    # again land on the same three. Empty for a source that only says "seen".
+    # Every viewing of a film as the source's reference and day, so a film seen three times is
+    # three viewings and a re-import lands on the same. Empty for a source that only says "seen".
     viewings: tuple[tuple[str, datetime.date | None], ...] = ()
-    # The day each of ``episode_numbers`` was first seen, for a source that dates
-    # episodes one by one. Without it every episode of the season takes
-    # ``watched_date``, and a series watched over three years lands on one day.
+    # The day each of ``episode_numbers`` was first seen; without it every episode takes
+    # ``watched_date``.
     episode_days: tuple[tuple[int, datetime.date | None], ...] = ()
     # Grades given to single episodes of the season, out of five.
     episode_ratings: tuple[tuple[int, float], ...] = ()
     spoiler: bool = False
-    # One episode a source names by its own number alone — IMDb does — without
-    # the season it is in or its place there. Said outright, never inferred from
-    # a missing season, which a source counting an anime by cour also leaves out.
-    # The matcher places it, all of its place in the offset: such an entry numbers
-    # its one episode 0, so that an offset, which cannot be negative, reaches
-    # every episode, a season's episode 0 included.
+    # One episode named by its own number alone (IMDb); a missing season can also mean a cour.
+    # The matcher places it by offset; its episode is numbered 0 so the offset reaches episode 0.
     lone_episode: bool = False
-    # The member's own lists the title is on: the list's reference among the
-    # source's :class:`ListDraft`, the title's place on it, and its note there.
+    # The member's own lists the title is on: the list's reference among :class:`ListDraft`, its
+    # place, its note.
     lists: tuple[tuple[str, int, str], ...] = ()
 
     @property
@@ -100,11 +69,9 @@ class Entry:
 
 @dataclass(frozen=True)
 class ListDraft:
-    """One of the member's own lists, as the source names it, without its titles.
+    """One of the member's own lists as the source names it, without its titles.
 
-    The titles are on the entries, which find their way into this catalogue one
-    by one; the list itself is only made once they have. ``skipped`` counts what
-    the list held that a list here cannot: a season, an episode, a person.
+    ``skipped`` counts what a list here cannot hold: a season, an episode, a person.
     """
 
     ref: str
@@ -118,24 +85,20 @@ class ListDraft:
 class Extras:
     """What a file says beside its titles: the member's own lists, and whether it is whole.
 
-    ``partial`` is the source's own word that it could not write everything out,
-    which only it can know and which the member should hear before trusting it.
+    ``partial`` is the source's word that it could not write everything out.
     """
 
     lists: list[ListDraft] = field(default_factory=list)
     partial: bool = False
-    # What the file held that has nowhere to go here, counted by kind, so the
-    # member is told rather than left to look for it.
+    # What the file held that has nowhere to go here, counted by kind, so the member is told.
     left_out: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class Part:
-    """One kind of file an export comes in, for a service that hands out several.
+    """One kind of file in an export a service hands out in several, asked in its own field.
 
-    Asked for in a field of its own because the files cannot always tell what
-    they are: two of them may share a header, and their names are whatever the
-    member's browser saved them as.
+    Files may share a header and their names are whatever the browser saved.
     """
 
     key: str
@@ -150,31 +113,27 @@ class Source:
 
     key: str
     label: str
-    # The path to the export on the other service's own site, in the member's
-    # words rather than ours: an import fails most often at the download.
+    # The path to the export on the other service's site, in the member's words: downloads are
+    # where imports fail.
     hint: str
-    # What the file picker offers. Not a check — the readers sniff what they are
-    # handed — only a way to save the member from choosing an obvious wrong file.
+    # What the file picker offers: no check (readers sniff), only a guard against an obvious wrong
+    # file.
     accepts: str
     read: object
-    # Reads what the same file says beside its titles, for a source that says more.
+    # Reads what the file says beside its titles, for a source that says more.
     read_extras: object = None
-    # The service a member knows this file from, which is the page it is offered
-    # on. Several sources can share one: a media server read live and read from a
-    # file is still one service to the member.
+    # The service the member knows the file from; sources share one (a media server read live or
+    # from a file).
     service: str = ""
     # Where the other service hands the export out, opened from the first step.
     export_url: str = ""
-    # What draws this way in on the service's page. A file by default; a source
-    # reached by signing in somewhere draws its own.
+    # What draws this way in on the service's page: a file by default.
     road_template: str = "imports/components/roads/file.html"
-    # How the review page words what the file held and this server has nowhere to
-    # put: for each kind the source counts in :attr:`Extras.left_out`, a function of
-    # the count returning the line.
+    # How the review page words what the file held with nowhere to go: kind in
+    # :attr:`Extras.left_out` to a line.
     left_out_words: dict = field(default_factory=dict)
-    # The kinds of file a source sent in several asks for, each in its own field.
-    # Its reader is then handed a mapping of each part's key to the files chosen
-    # for it, rather than one file.
+    # The parts a multi-file source asks for, each in its own field; its reader gets a mapping of
+    # part key to files.
     parts: tuple[Part, ...] = ()
 
     @property
@@ -184,13 +143,11 @@ class Source:
     def entries(self, fileobj) -> list[Entry] | None:
         """Return what the file holds, or ``None`` if it is not this source's.
 
-        ``fileobj`` is the uploaded file, or for a source sent in parts, the files
-        of each part by its key.
+        ``fileobj`` is the upload, or for a source sent in parts, each part's files by key.
         """
         return self.read(fileobj)
 
     def left_out_lines(self, left_out: dict) -> list[str]:
-        """Return the review page's lines for what an import of this source left out."""
         return [
             str(self.left_out_words[kind](count))
             for kind, count in (left_out or {}).items()
@@ -234,8 +191,8 @@ def _jellyfin() -> Source:
     return Source(
         key="jellyfin",
         label=_("Jellyfin"),
-        # Jellyfin has no export: the file is what its own API answers, which
-        # only the road's template can say how to ask for.
+        # Jellyfin has no export: the file is what its API answers, and only the road's template
+        # says how to ask.
         hint="",
         accepts=".json",
         read=read,
@@ -243,12 +200,12 @@ def _jellyfin() -> Source:
     )
 
 
-# Built on demand so that importing this module — which the models do, for the
-# field's choices — does not drag in every reader on the way.
+# Built on demand: the models import this module for the field's choices and must not drag in
+# every reader.
 _BUILDERS = {"letterboxd": _letterboxd, "mal": _myanimelist, "jellyfin": _jellyfin}
 
-# Both the picker and the pipeline read this list. Two lists that happened to
-# agree is how a source ends up offered and unreadable.
+# Picker and pipeline read this one list: two lists that disagreed would offer an unreadable
+# source.
 SOURCE_CHOICES = [
     ("letterboxd", _("Letterboxd")),
     ("mal", _("MyAnimeList")),
@@ -273,11 +230,8 @@ def sources_of(service: str) -> list[Source]:
 
 
 def parse_date(value: str) -> datetime.date | None:
-    """Read a plain ``YYYY-MM-DD`` day, returning ``None`` for anything else.
-
-    Shared because both formats write their dates this way and both have rows
-    where the cell is empty, malformed, or a placeholder standing in for "never
-    said" — none of which is a date, and none of which is worth failing on.
+    """Read a plain ``YYYY-MM-DD`` day, returning ``None`` for anything else (empty or placeholder
+    cells).
     """
     try:
         return datetime.date.fromisoformat((value or "").strip()[:10])

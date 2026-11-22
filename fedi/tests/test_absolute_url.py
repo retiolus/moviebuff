@@ -1,9 +1,6 @@
 """Every identifier this server hands out is an absolute https IRI, or none is built.
 
-ActivityStreams 2.0 §3.1 wants dereferenceable absolute ids, and a peer that gets a
-relative or plaintext one silently drops the object. So a misconfigured
-``ACTIVITYPUB_DOMAIN`` fails loudly at the point an id would be minted, rather than
-shipping an address nobody can fetch.
+A peer silently drops a relative or plaintext id: a bad domain setting must fail at minting.
 """
 
 from django.core.exceptions import ImproperlyConfigured
@@ -18,8 +15,7 @@ class AbsoluteUrlTests(SimpleTestCase):
         self.assertEqual(absolute_url("/foo"), "https://example.com/foo")
 
     def test_absolute_url_requires_the_https_scheme(self):
-        # A bare host parses as a path with no netloc, so nothing can be
-        # assumed about the scheme a peer should dial.
+        # A bare host parses as a path with no netloc: nothing can be assumed about its scheme.
         for domain in ("http://example.com", "example.com"):
             with self.subTest(domain=domain), override_settings(ACTIVITYPUB_DOMAIN=domain):
                 with self.assertRaises(ImproperlyConfigured):

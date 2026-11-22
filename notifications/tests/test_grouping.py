@@ -57,8 +57,7 @@ class GroupingTests(TestCase):
         opened = timezone.now() - GROUP_WINDOW + timedelta(minutes=5)
         first = self.like(BOB, ap_id="https://peer.example/likes/1")
         Notification.objects.filter(pk=first.pk).update(created_at=opened, group_opened_at=opened)
-        # Still inside the window, so it joins — and carries the pile's age with
-        # it rather than restarting the clock.
+        # Inside the window, so it joins and keeps the pile's age.
         second = self.like(CAROL, ap_id="https://third.example/likes/1")
 
         first.refresh_from_db()

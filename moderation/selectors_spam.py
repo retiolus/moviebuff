@@ -21,10 +21,8 @@ REASON_WORDS = {
 }
 TEXT_MOST = 400
 LINKS_MOST = 5
-# A delivery of one note to several members is one row each, and so is each of
-# its edits: what they share is who sent them and the note they are about, as
-# the inbox wrote both down when it held them. Never the body, which is whatever
-# the sender wrote. A row held before those were written down is its own group.
+# A note sent to several members, and each edit, is one row each: grouped by sender and note, never
+# by body.
 NOTE_KEY = Case(
     When(held_note_id="", then=Concat(Value("#"), Cast("pk", CharField()))),
     default=F("held_note_id"),
@@ -48,10 +46,8 @@ def held_note_count() -> int:
 
 
 def held_note_queue():
-    """The held notes, oldest first so whoever waited longest is read first.
-
-    Rows are ``{"key", "first"}``, the key being one of the note's rows, which
-    :func:`held_groups` reads the rest of the note from.
+    """The held notes, oldest first. Rows are ``{"key", "first"}``; :func:`held_groups` reads the
+    rest.
     """
     return _notes(_held()).annotate(key=Min("pk"), first=Min("created_at")).order_by("first", "key")
 
@@ -124,12 +120,7 @@ def _rows_of(anchor: FediInboxActivity) -> Q:
 
 
 def held_groups(keys) -> list[dict]:
-    """The held notes named by ``keys``, in that order, with what a moderator reads of each.
-
-    What is read is the newest version: releasing a note lets every row of it
-    through, its edits too, so the text a moderator reads is the one a member
-    would see. ``versions`` says how many different deliveries it came as.
-    """
+    """The held notes named by ``keys``, in order, at their newest version: releasing frees all."""
     anchors = _anchors([str(key) for key in keys])
     if not anchors:
         return []

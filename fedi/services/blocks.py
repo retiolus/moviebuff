@@ -1,12 +1,6 @@
 """Accounts kept apart: blocks either way, and mutes.
 
-ActivityPub §7.5 makes a ``Block`` a statement and not a request: the server
-that sends one will carry nothing between the two accounts again, and the
-relationship goes in both directions at once. That holds whichever side sent it,
-so a block one of ours makes and a block a peer sends us are read the same way.
-
-A mute is the quiet half of it. Nothing is cut and nobody is told: an account is
-only kept off one member's pages and out of their notifications.
+An ActivityPub §7.5 ``Block`` is a statement, not a request, and holds both ways.
 """
 
 from __future__ import annotations
@@ -38,13 +32,7 @@ from moviebuff.logs import log_evt
 def record_block(actor, remote_actor_id: str) -> bool:
     """Take in a peer blocking one of ours (ActivityPub §7.5).
 
-    A Block is the other server saying it will carry nothing between the two
-    again, so the relationship goes in both directions at once: they no longer
-    receive what our member posts, and our member no longer receives theirs.
-    The row is what remains, so a follow sent afterwards is refused here rather
-    than left pending against a server that will never answer it.
-
-    It is never answered. A Block is a statement, not a request.
+    The row refuses later follows instead of leaving them pending. A Block is never answered.
     """
     if actor is None or not remote_actor_id:
         return False
@@ -70,10 +58,6 @@ def lift_block(actor, remote_actor_id: str) -> bool:
 
 
 def kept_apart(actor, other_id: str) -> bool:
-    """Return whether a block stands between ``actor`` and that account, either way.
-
-    Whoever made it, neither may follow, answer, like or boost the other.
-    """
     return _between(actor, other_id, muted_too=False)
 
 
@@ -83,13 +67,9 @@ def kept_from(actor, other_id: str) -> bool:
 
 
 def reads_nothing_of(actor, reader: str | None) -> bool:
-    """Whether a peer reading as ``reader`` is refused everything ``actor`` publishes.
+    """Whether ``reader`` is refused everything ``actor`` publishes, open posts included.
 
-    A block either way, or the reader's server suspended, open posts included —
-    Mastodon refuses a verified signed fetch by an account its author blocks; a
-    block here keeps the two apart whichever side made it. A read nobody signed is not asked,
-    and still reads what is open: a block keeps an account's server from fetching
-    on its behalf, not the open web.
+    Mastodon too refuses a signed fetch by a blocked account; unsigned reads still see open posts.
     """
     if not reader:
         return False
@@ -118,13 +98,9 @@ def _between(actor, other_id: str, *, muted_too: bool) -> bool:
 
 @transaction.atomic
 def block(actor: FediActor, target_actor_id: str) -> FediBlocking | None:
-    """Block an account on behalf of ``actor``. Returns the block, or ``None`` for oneself.
+    """Block an account on behalf of ``actor``; ``None`` for oneself.
 
-    Every follow between the two ends, a request either way included: ours is
-    taken back with an ``Undo``, theirs refused with a ``Reject``, which every
-    server reads whether or not it knows what a ``Block`` is. A peer is then sent
-    the ``Block`` itself, so its server stops showing them our member's posts.
-    What they had raised in our member's notifications goes too.
+    Follows end: ours by ``Undo``, theirs by ``Reject``; a peer is sent the ``Block``.
     """
     if not target_actor_id or same_actor(target_actor_id, actor.actor_id):
         return None
@@ -151,10 +127,9 @@ def block(actor: FediActor, target_actor_id: str) -> FediBlocking | None:
 
 @transaction.atomic
 def unblock(actor: FediActor, target_actor_id: str) -> bool:
-    """Lift a block ``actor`` made. Returns whether there was one.
+    """Lift a block ``actor`` made, sending a peer the ``Undo``; return whether there was one.
 
-    A peer is sent the ``Undo`` of the ``Block`` it was sent. The follows the
-    block ended do not come back: each side asks again if it wants to.
+    The follows it ended do not come back.
     """
     blocking = actor.blocks.filter(remote_actor_id=target_actor_id).first()
     if blocking is None:
@@ -217,10 +192,7 @@ def unseen_by(
 ) -> QuerySet:
     """Narrow ``qs`` to rows naming, in none of ``fields``, an account kept from ``user``.
 
-    Blocked or muted by them, or blocking them (:func:`fedi.models.out_of_sight`);
-    and, for anybody, an account the moderators keep away, on its own or with its
-    server (:func:`fedi.models.off_the_blocked_domains`, whose ``widely`` this
-    passes on).
+    Blocked, muted, blocking, or kept away by moderators.
     """
     actor = actor_of(user)
     for field in fields:

@@ -46,7 +46,6 @@ HOSTILE = (
     "javascript://mal.example/%0Aalert(1)",
 )
 
-# Where the attribute leads a browser, or runs in it.
 LINK_ATTRIBUTES = {"href", "src", "srcset", "action", "formaction", "poster", "data-copy-link"}
 
 
@@ -339,7 +338,6 @@ class RowsAlreadyStoredTests(_Pages):
 
     def test_a_series_page_draws_no_such_review_address(self):
         show = TvShow.objects.create(tmdb_id=1, title="A show")
-        # An account with no name to reach here by falls back on the addresses it gave.
         nameless = FediRemoteActor.objects.create(
             id="https://mal.example/users/nameless",
             username="",

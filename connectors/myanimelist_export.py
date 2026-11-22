@@ -1,14 +1,6 @@
-"""Read the export file MyAnimeList hands a member.
+"""Read the XML export a MyAnimeList member downloads, gzipped or not.
 
-Not an API client either: what a member can download from their own list page is
-a gzipped XML document, and this reads it — gzipped or not, since a browser that
-decompresses on the way in leaves the plain file behind.
-
-MyAnimeList numbers a film and a series in one sequence and calls both an anime,
-which is why an entry says what it is (``series_type``) rather than being filed
-under a kind. Turning that number into a title this catalogue holds is the
-``imports`` app's job, through the correspondence table the anime backfill
-already reads.
+Films and series share one numbering, so an entry says what it is (``series_type``).
 """
 
 from __future__ import annotations
@@ -17,21 +9,17 @@ import gzip
 from dataclasses import dataclass
 from xml.etree import ElementTree
 
-# The whole document is parsed at once, so the cap is on what is read rather
-# than on what the sender claimed to be sending.
+# The whole document is parsed at once: cap what is read, not what the sender claims.
 MAX_BYTES = 32 * 1024 * 1024
 
 # MyAnimeList's own word for a date it does not have.
 NO_DATE = "0000-00-00"
 
-# What an entry says it is. Everything that is not a film is watched an episode
-# at a time, which is what this catalogue calls a series — an OVA of one episode
-# included, since MyAnimeList still numbers its episodes.
+# Anything that is not a film is watched an episode at a time: a series, an OVA of one episode
+# included.
 MOVIE_TYPES = frozenset({"Movie"})
 
-# The standings a list can put a title in, and what this project calls each.
-# ``On-Hold`` has no shelf here: a member who stopped for now has neither dropped
-# it nor is watching it, and the honest answer is the one they set themselves.
+# ``On-Hold`` has no shelf: the member neither dropped it nor is watching it.
 STATUS = {
     "Completed": "watched",
     "Watching": "watching",
@@ -71,8 +59,7 @@ class MyAnimeListEntry:
 def read_export(fileobj) -> list[MyAnimeListEntry] | None:
     """Return the entries of a MyAnimeList export, or ``None`` if it is not one.
 
-    Gzip is sniffed rather than trusted to a file name: the same document is
-    served compressed and, once a browser has been through it, not.
+    Gzip is sniffed, not trusted to the file name: a browser may have decompressed it.
     """
     try:
         body = fileobj.read(MAX_BYTES + 1)
@@ -105,8 +92,7 @@ def _decompressed(body):
 def _entry(node) -> MyAnimeListEntry | None:
     mal_id = _number(node, "series_animedb_id")
     if not mal_id:
-        # Nothing else in the entry can name the title on its own: the catalogue
-        # is reached through this number, and a title alone would be a guess.
+        # Only this number reaches the catalogue; a title alone would be a guess.
         return None
     return MyAnimeListEntry(
         mal_id=mal_id,

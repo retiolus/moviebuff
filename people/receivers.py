@@ -11,10 +11,8 @@ from .services import store_movie_credits, store_season_credits, store_show_cred
 logger = logging.getLogger(__name__)
 
 
-# Credits are a part of what a page shows, never what it stands on: a page, a
-# peer's entry being filed or an import must not fail because who acted in a
-# title could not be written. Each write is its own savepoint, so a transaction
-# around it goes on as if it had not been tried.
+# Credits never make a page fail: each write is its own savepoint, so the surrounding transaction
+# goes on.
 
 
 @receiver(movie_read)

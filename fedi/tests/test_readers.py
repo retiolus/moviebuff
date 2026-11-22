@@ -1,10 +1,4 @@
-"""A peer's answer kept to a few is read again as the member it is for.
-
-The servers that serve a post for fewer than everyone serve it to the accounts
-it is for, one at a time; so a later copy of it is asked for as the earliest of
-ours to follow its author, or the oldest of ours it names. Refused to that
-member, it is taken for gone only once it has been refused for a week.
-"""
+"""A peer's answer kept to a few is read again as the member it is for."""
 
 from datetime import timedelta
 from unittest.mock import patch

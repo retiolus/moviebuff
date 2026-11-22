@@ -1,19 +1,4 @@
-"""Where a member stands on a series is counted from the episodes underneath.
-
-Ticking an episode is a fact about its season and about its series too. Reading
-that back by counting episodes on every shelf page would cost a query per series,
-so it is counted once on the way in and stored — and the rules it is counted by
-are what this module pins.
-
-Three of them are easy to get wrong and matter most. A run is only *watched* once
-every episode the catalogue announces has been seen, so being up to date with a
-season still coming out reads as under way rather than as over. A count may raise
-a standing or contradict one, but never lower a declaration: somebody who marked a
-series watched from a list that named no episodes is not told they are one in and
-counting when they tick a rewatch. And a counted standing publishes nothing, in
-either direction — the viewing that got there is the statement, and a count going
-away is nobody unsaying anything.
-"""
+"""Where a member stands on a series is counted from the episodes underneath."""
 
 from datetime import timedelta
 
@@ -65,9 +50,6 @@ class RollUpTests(TestCase):
         self.assertEqual(self.state(self.season), TvProgress.WATCHING)
 
     def test_a_season_whose_every_episode_is_seen_is_watched(self):
-        # The rule the old design refused outright: ticking episodes was progress
-        # and never a claim on the season, so a season finished one episode at a
-        # time stayed on no shelf at all.
         self.tick(*self.episodes)
         self.assertEqual(self.state(self.season), TvProgress.WATCHED)
 
@@ -100,9 +82,6 @@ class RollUpTests(TestCase):
         self.assertEqual(self.state(season), TvProgress.WATCHING)
 
     def test_a_series_with_another_episode_dated_ahead_is_never_finished(self):
-        # The series only. The season is answered by its own episodes — judging it
-        # by the series' next episode kept every completed season of every
-        # returning show on "watching" for ever.
         self.show.next_air_date = timezone.localdate() + timedelta(days=7)
         self.show.save()
         self.tick(*self.episodes)
@@ -158,11 +137,6 @@ class RollUpTests(TestCase):
         self.assertIsNone(self.state(self.season))
 
     def test_a_declaration_a_count_contradicted_is_spent(self):
-        # "Dropped", then an episode watched — which says plainly it was not
-        # dropped — then that viewing removed. What is left is nothing, not the
-        # old word: the row holds one standing, and the count wrote over it.
-        # Bringing "dropped" back would mean keeping a second column for a
-        # sentence the member had already been shown to have moved past.
         set_progress(self.user, self.season, TvProgress.DROPPED)
         self.tick(self.episodes[0])
         TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).delete()
@@ -235,13 +209,7 @@ class ACountSaysNothingOnTheWireTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WhatAViewingSaysOnTheWireTests(TestCase):
-    """A viewing travels as far as the count says, never further.
-
-    Marking a run that is still coming out is a member saying they are up to date,
-    not that it is over. It reads that way here, and it has to read that way to a
-    peer as well, or a shelf elsewhere shows a series finished that its own owner's
-    page calls under way.
-    """
+    """A viewing travels as far as the count says, never further."""
 
     @classmethod
     def setUpTestData(cls):
@@ -272,21 +240,13 @@ class WhatAViewingSaysOnTheWireTests(TestCase):
         self.assertEqual(self.wire_state_of(watch), "progress")
 
     def test_an_episode_is_atomic_and_always_travels_as_complete(self):
-        # Ticked one at a time, so the note is the run's rather than the
-        # viewing's — see tv.models.TvWatchSession. The state is the same either
-        # way: an episode is seen or it is not.
         _season, episodes = self._season(3, 9, 2)
         watch = quick_watch(self.user, episodes[0])
         self.assertEqual(self.wire_state_of(watch.session), "complete")
 
 
 class ASeasonIsAnsweredByItsOwnEpisodesTests(TestCase):
-    """A season entirely aired and entirely seen is finished, whatever the series does.
-
-    It used to be judged by the series' own next episode, so any show that was
-    coming back kept every one of its completed seasons on "watching" for ever —
-    which is most shows, and the seasons a member is proudest of finishing.
-    """
+    """A season entirely aired and entirely seen is finished, whatever the series does."""
 
     @classmethod
     def setUpTestData(cls):

@@ -1,10 +1,5 @@
 {% load i18n %}
-{% comment %}
-A plain radio group drawn as half stars. No script is involved: the browser
-keeps the state and the stylesheet fills every star up to the checked one.
-The "no rating" radio comes first so that an empty group means a cleared
-rating, and its label comes last so the strip reads as stars then an escape.
-{% endcomment %}
+{% comment %}Half stars from a plain radio group, no script. The "no rating" radio is first so an empty group means a cleared rating.{% endcomment %}
 <fieldset class="rating-fieldset mb-3">
   <legend class="form-label">{{ field.label }}</legend>
   {% with current=field.value|floatformat:1 %}

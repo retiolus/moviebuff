@@ -5,8 +5,7 @@
 
 {% block breadcrumb %}
 {% translate "Log" as here %}
-{% comment %}The chain comes from the view: only it knows which of the three
-kinds of subject this form was opened for.{% endcomment %}
+{% comment %}The chain comes from the view: only it knows which kind of subject this is.{% endcomment %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
 {% endblock %}
 

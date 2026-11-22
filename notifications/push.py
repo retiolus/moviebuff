@@ -1,12 +1,6 @@
 """What is worth interrupting a member for, what a device is shown, and in whose language.
 
-A worker has no request, so it has no language either. The words are rendered
-here under the reader's own — see ``connections.tasks._written_for``, which
-settled the same problem for a sentence written onto a row.
-
-The sentences are the ones the page already says, character for character. That
-is not tidiness: it means a push and the line it stands for read the same, and
-that the catalogue gains nothing new to translate.
+A worker has no request: words are rendered in the reader's language, as in ``connections.tasks``.
 """
 
 from __future__ import annotations
@@ -34,9 +28,7 @@ from .alerts import wants as alerts_wanted
 from .models import Notification
 from .told import TOLD_BY_THE_SERVER, said_by_the_server
 
-# Singular and plural exactly as ``notifications/partials/line.html`` writes
-# them. A push is about one thing that one person did, so the singular is what
-# is ever asked for — but the pair is what gettext is keyed on.
+# Singular and plural as ``notifications/partials/line.html`` writes them: gettext keys on the pair.
 SENTENCES = {
     Notification.FOLLOW: ("%(who)s followed you.", "%(who)s followed you."),
     Notification.REQUEST: ("%(who)s asked to follow you.", "%(who)s asked to follow you."),
@@ -49,8 +41,7 @@ SENTENCES = {
     Notification.REPLY: ("%(who)s answered your post.", "%(who)s answered your post."),
     Notification.MENTION: ("%(who)s mentioned you.", "%(who)s mentioned you."),
 }
-# The same three, when what was liked, shared or answered is one of the
-# member's answers rather than a post of theirs.
+# The same three, when what was liked, shared or answered is one of the member's answers.
 SENTENCES_ON_AN_ANSWER = {
     Notification.LIKE: ("%(who)s liked your reply.", "%(who)s liked your reply."),
     Notification.BOOST: ("%(who)s shared your reply.", "%(who)s shared your reply."),
@@ -58,9 +49,7 @@ SENTENCES_ON_AN_ANSWER = {
 }
 
 
-# Which switch on the profile governs which kind. Written out rather than
-# derived from the name, because a typo in a name that is derived is a kind
-# that silently stops pushing and nothing says so.
+# Which switch governs which kind. Written out: a derived name with a typo silently stops pushing.
 SWITCH_FOR = {
     Notification.FOLLOW: "push_on_follow",
     # Somebody asking is somebody following, held at the door.
@@ -76,8 +65,7 @@ SWITCH_FOR = {
     Notification.APPEAL: "push_on_moderation",
     Notification.EXPORT: "push_on_moderation",
     Notification.UNPLACED: "push_on_unplaced",
-    # An alert's switch decides whether it is written at all, so it decides
-    # whether it is pushed too.
+    # An alert's switch decides whether it is written, so also whether it is pushed.
     **ALERT_SWITCH_FOR,
 }
 
@@ -102,9 +90,7 @@ def sound_url(name: str) -> str:
 def wanted(row: Notification) -> bool:
     """Say whether this member asked to be interrupted for this kind of thing."""
     switch = SWITCH_FOR.get(row.kind)
-    # Answered before the member is looked at: a kind nothing maps to is one
-    # nobody has a switch for, and reading a switch that does not exist off a
-    # profile is how a new kind would quietly start pushing to everybody.
+    # Answered before the member is looked at: a kind nothing maps to has no switch to read.
     if switch is None:
         return False
     profile = getattr(row.recipient, "userprofile", None)
@@ -116,9 +102,7 @@ def wanted(row: Notification) -> bool:
 def push_contact() -> str:
     """Return the address a push service is given to reach whoever runs this server.
 
-    The operator's own when the library accepts it, the server's address
-    otherwise: a contact it refuses fails every message, and says so only in
-    the worker's log.
+    The operator's own if the library accepts it, else the server's: a refused one fails every push.
     """
     given = settings.WEBPUSH_CONTACT
     if given and webpush.accepts_contact(given):
@@ -158,12 +142,7 @@ def where_it_leads(row: Notification) -> str:
 
 
 def payload_for(row: Notification) -> str:
-    """Return the JSON one device is handed, small enough for a push service.
-
-    Every service caps a body — four kilobytes is the usual figure — and both
-    of the strings below are already cut to the width of their column, so this
-    is nowhere near it.
-    """
+    """Return the JSON one device is handed, small enough for a push service."""
     with translation.override(language_of(row.recipient)):
         body = {
             "title": sentence_for(row),
@@ -175,14 +154,10 @@ def payload_for(row: Notification) -> str:
                 if row.kind in TOLD_BY_THE_SERVER
                 else row.subject_text
             ),
-            # Through this server first, so that opening it marks it read;
-            # absolute, because a service worker opens a window and a window
-            # needs a whole address.
+            # Through this server first, so opening it marks it read; absolute, because a service
+            # worker opens a window that needs a whole address.
             "url": absolute_url(reverse("open_notification", args=[row.pk])),
-            # One notification per event, which is what was asked for: the tag
-            # is the row's own id, so nothing collapses into anything else —
-            # and a delivery retried after a timeout replaces its own attempt
-            # rather than showing twice.
+            # The tag is the row's id: nothing collapses, a retried delivery replaces itself.
             "tag": f"notification-{row.pk}",
         }
     return json.dumps(body)

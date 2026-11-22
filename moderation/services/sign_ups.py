@@ -28,7 +28,7 @@ def _may(by, capability: str) -> None:
 
 
 def sign_ups_accept(*, by, requests: list[SignUpRequest]) -> tuple[list[str], list[str]]:
-    """Make the accounts ``requests`` asked for. Returns the names made and those taken since.
+    """Make the accounts ``requests`` asked for; return the names made and those taken since.
 
     Each in its own transaction, so a name taken meanwhile leaves the others made.
     """
@@ -85,7 +85,7 @@ def sign_up_settings_change(*, by, mode: str, reason_required: bool, closed_mess
     if changes:
         logged = dict(changes)
         if "closed_message" in logged:
-            # The old wording is on the page's history in nobody's interest; that it changed is.
+            # The old wording is of no interest to the page's history; that it changed is.
             logged["closed_message"] = True
         record(
             by=by,
@@ -153,7 +153,7 @@ def may_withdraw(by, invite: Invite) -> bool:
 
 @transaction.atomic
 def invite_withdraw(*, by, invite: Invite) -> bool:
-    """Stop ``invite`` from making any more accounts. Returns whether it still could."""
+    """Stop ``invite`` from making accounts; return whether it still could."""
     if not may_withdraw(by, invite):
         raise PermissionDenied
     withdrawn = invite_revoke(invite)
@@ -168,11 +168,9 @@ def invite_withdraw(*, by, invite: Invite) -> bool:
 
 
 def withdraw_invites_of_the_uninvited(*, by, users) -> int:
-    """Withdraw the open invitations of those in ``users`` who may no longer invite.
+    """Withdraw open invitations of those in ``users`` who cannot invite now; return how many.
 
-    Called by the role services after a change of role: a link outliving its
-    maker's right to make it would keep opening the server in their name.
-    Returns how many were withdrawn.
+    Called after a role change: a link must not outlive its maker's right to make it.
     """
     withdrawn = 0
     for user in users:

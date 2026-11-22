@@ -2,10 +2,7 @@
 {% load i18n %}
 
 {% comment %}
-An account living on another server, drawn as much like a local one as what
-that server tells us allows. The tab strip is the same include as a local page,
-so the two cannot drift apart again: they used to name the same three things in
-opposite orders, with the counts on this page only.
+An account on another server, drawn as much like a local one as its server tells us; the tab strip is shared.
 {% endcomment %}
 
 {% block page_title %}{{ remote_actor.display_name|default:remote_actor.username }}{% endblock %}
@@ -23,9 +20,7 @@ opposite orders, with the counts on this page only.
 </header>
 
 {% if summary_html %}
-  {% comment %}Remote HTML, stripped of everything but text and links when it
-  was stored — see actor_defaults() — which is why it is printed rather than
-  escaped.{% endcomment %}
+  {% comment %}Remote HTML, stripped to text and links when stored (actor_defaults()): printed, not escaped.{% endcomment %}
   <div class="remote-bio mb-4">{{ summary_html }}</div>
 {% endif %}
 
@@ -37,15 +32,10 @@ opposite orders, with the counts on this page only.
     {% endif %}
   </div>
 {% elif not remote_actor.is_moviebuff %}
-  {% comment %}A catalogue holds more kinds of work than this server does, and
-  what it logged of the rest is not something we can show. Saying so beats a
-  page that looks like the whole of somebody's account and is not.{% endcomment %}
+  {% comment %}A catalogue holds more kinds of work than this server shows: say so, or the page looks like the whole account.{% endcomment %}
   <div class="alert alert-light border" role="note">
     {% blocktranslate with host=remote_actor.host %}{{ host }} keeps a catalogue of its own, so what this account watched shows here. Only movies and series do: anything else it logs stays on its server.{% endblocktranslate %}
-    {% comment %}A catalogue hands out its latest posts and nothing under them —
-    there is no page below the first — so an account's back catalogue is not
-    something this server can ask for. The counts are what reached us, and
-    saying so beats letting three stand for the eighteen on their own site.{% endcomment %}
+    {% comment %}A catalogue hands out its latest posts only, so the counts are what reached us.{% endcomment %}
     {% translate "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more." %}
     {% if profile_link %}
       <a href="{{ profile_link }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
@@ -55,17 +45,13 @@ opposite orders, with the counts on this page only.
 
 {% if remote_actor.publishes_entries %}
 {% if still_reading %}
-  {% comment %}An account with more history than one pass can hold is read over
-  several, so what is below may be part of it. Saying so beats letting a half-read
-  account pass for the whole of one.{% endcomment %}
+  {% comment %}More history than one pass holds is read over several: a half-read account must not pass for whole.{% endcomment %}
   <p class="text-secondary small mb-3">
     <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
     {% translate "Still reading this account's older posts from its server. Reload in a moment to see the rest." %}
   </p>
 {% endif %}
-{% comment %}Both passed by name: the include carries the page's whole context,
-so a tab left out by an undefined variable is one that appears the day somebody
-adds a variable of that name.{% endcomment %}
+{% comment %}Both passed by name: the include carries the whole context, so an undefined variable would show a tab.{% endcomment %}
 {% include 'moviebuff/components/profile_tabs.html' with show_lists=show_lists show_calendar=False %}
 
 <div id="tab-panel">
@@ -85,10 +71,7 @@ adds a variable of that name.{% endcomment %}
 </div>
 
 {% elif shelf.view == 'posters' %}
-{% comment %}A peer's shelves are drawn by the same include a member's are: one
-grid of posters, whoever's account it is. What is behind them differs — rows
-here, entries that reached us there — and nothing about that is the reader's
-business.{% endcomment %}
+{% comment %}A peer's shelves use the include a member's use: one grid of posters.{% endcomment %}
 {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>
   {% include 'users/components/poster_card_list.html' %}
@@ -111,8 +94,7 @@ business.{% endcomment %}
 {% endif %}
 
 {% else %}
-{% comment %}The entries a shelf was built from, when a shelf is what is being
-read — and the account's whole feed when it is not.{% endcomment %}
+{% comment %}The entries a shelf was built from, or the whole feed when no shelf is read.{% endcomment %}
 {% if shelf %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
@@ -133,8 +115,7 @@ read — and the account's whole feed when it is not.{% endcomment %}
 {% endif %}
 </div>
 {% else %}
-{% comment %}An account that keeps no shelves has no tabs: only what it said
-here about a title, which the view has already narrowed to.{% endcomment %}
+{% comment %}No shelves, no tabs: only what it said here about a title, already narrowed by the view.{% endcomment %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
   <p class="text-secondary py-3">{% if controls.apart %}{% translate "Nothing of this account is shown to you while a block stands between you." %}{% else %}{% translate "Nothing from this account about a movie or a series has reached this server yet." %}{% endif %}</p>

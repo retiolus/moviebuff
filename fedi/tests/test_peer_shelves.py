@@ -146,13 +146,7 @@ class PeerTvShelfTests(PeerShelfTests):
     """A peer's entries on a show are read the same way, and roll up to the show."""
 
     def episode_entry(self, show, state, *, season=1, episode=1, day=None, stands=""):
-        """One episode a peer ticked off, as the note their server publishes.
-
-        ``state`` is the episode's own standing and ``stands`` the series' —
-        two different things, and the shelf is about the second. A peer running
-        older code sends only the first, which is why it is still what an entry
-        without the second is read by.
-        """
+        """One episode a peer ticked off, as the note their server publishes."""
         extension = {
             "type": "episode",
             "tmdb_id": show.tmdb_id,
@@ -193,8 +187,6 @@ class PeerTvShelfTests(PeerShelfTests):
 
         shelves = peer_shelves(self.peer)
 
-        # Two viewings, one series, one card — and on the shelf the word they carry
-        # names. "Progress" is a run under way, which is a shelf of its own now.
         self.assertEqual([card["title"] for card in shelves[WATCHING]], ["Shogun"])
         self.assertEqual(shelves[WATCHED], [])
 
@@ -225,9 +217,8 @@ class PeerTvShelfTests(PeerShelfTests):
         )
 
     def test_the_last_word_a_peer_said_is_the_shelf_it_stands_on(self):
-        # Finished in 2005, an episode ticked off as a run today: their latest word
-        # is what stands, and it says under way. Only their words reach us, so
-        # taking them at the most recent one is all this server can honestly do.
+        # Finished in 2005, an episode ticked off as a run today: their latest word is what
+        # stands, and it says under way.
         show = self.series(105, "Rewatched")
         self.episode_entry(show, "complete", episode=1, day="2005-04-01T00:00:00+00:00")
 
@@ -247,10 +238,8 @@ class PeerTvShelfTests(PeerShelfTests):
         self.assertEqual(shelves[WATCHLIST], [])
 
     def test_an_evening_on_a_run_still_going_puts_the_series_under_way(self):
-        # The shape a peer actually sends: an episode is atomic, so its own
-        # standing is "complete" whatever the series is doing, and the series'
-        # rides beside it. Read by the episode's alone, every peer who had seen
-        # one episode of a series had that series filed among the finished.
+        # The shape a peer sends: an episode is atomic, so its own standing is "complete" whatever
+        # the series is doing.
         show = self.series(106, "Silo")
         self.episode_entry(show, "complete", episode=4, stands="progress")
 

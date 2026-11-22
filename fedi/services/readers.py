@@ -1,12 +1,6 @@
 """Which of our members a peer's post is for, to read what it holds in their name.
 
-A post for fewer than everyone is refused to a fetch the server signs for
-nobody in particular: the servers that serve one serve it to the accounts it is
-for, one account at a time. So what hangs from it — the answers under it, a
-later copy of it — is asked for as one of those accounts, and always the same
-one: the earliest of ours to follow its author, or the oldest of ours it names.
-Only out of band, and only of the author's own server, so that no other server
-learns who here reads what.
+Read as the earliest of ours to follow the author, only out of band and of the author's server.
 """
 
 from __future__ import annotations
@@ -49,10 +43,7 @@ def _served_by_its_author(url: str, author: str) -> bool:
 def reading_again(reply: FediReply) -> tuple[bool, FediActor | None]:
     """Return whether an answer can be read again where it lives, and as which member.
 
-    Ours lives here, so there is nobody to ask. A peer's public answer is read as
-    anybody. One for fewer than everyone is read as a member it is for, when one
-    of ours is and its author's own server serves it; otherwise not at all, since
-    a refusal to a reader it is not for reads exactly like a deletion.
+    A refusal to a reader it is not for looks like a deletion.
     """
     if is_local_iri(reply.ap_id):
         return False, None
@@ -67,10 +58,8 @@ def reading_again(reply: FediReply) -> tuple[bool, FediActor | None]:
 
 
 def read_again(replies: Iterable[FediReply]) -> set[str]:
-    """Return the addresses of those answers :func:`reading_again` would read again.
-
-    For a page drawing a thread: the same rule, asked of every answer at once in
-    two queries rather than one an answer.
+    """Return the addresses of those answers :func:`reading_again` would read again, in two
+    queries.
     """
     held = [r for r in replies if not is_local_iri(r.ap_id)]
     again = {r.ap_id for r in held if r.audience == PUBLIC_AUDIENCE}

@@ -1,11 +1,4 @@
-"""Naming a title by every id it has, in both directions.
-
-TMDB is what this catalogue is built on, but it is not what identity *is*: a
-film TMDB has never listed still has to be nameable, and a peer that knows a
-title under one catalogue's number has to land on the title this server holds
-rather than on a second copy of it. These are the cases where that is the
-difference between agreeing and quietly disagreeing.
-"""
+"""Naming a title by every id it has, in both directions."""
 
 from unittest.mock import patch
 
@@ -89,7 +82,6 @@ class MoviePublishesEveryIdTests(TestCase):
         self.assertEqual(resolve_movie("wikidata", "Q1"), self.movie)
 
     def test_the_best_source_speaks_for_a_catalogue_held_twice(self):
-        # Whichever value sorts first is no rule at all.
         for value, source in (("1", SOURCE_WIKIDATA), ("2", SOURCE_MAPPING)):
             MovieExternalId.objects.create(
                 movie=self.movie, provider="mal", value=value, source=source
@@ -163,8 +155,7 @@ class MovieReadsEveryIdTests(TestCase):
         self.assertEqual([a.url for a in MovieAlias.objects.all()], [PEER_PAGE])
 
     def test_a_bag_naming_two_films_settles_on_the_surest_and_merges_neither(self):
-        # A merge deletes a row; a stale id in somebody else's payload is not
-        # grounds for that.
+        # A merge deletes a row; a stale id in somebody else's payload is not grounds for that.
         anchored = Movie.objects.create(
             tmdb_id=9323, title="Ghost in the Shell", overview="", tmdb_poster_path=""
         )

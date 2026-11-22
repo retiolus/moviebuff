@@ -1,9 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One server: what this one holds of it, how it is blocked, whether
-deliveries to it get through, the moderators' notes and what was done about it.{% endcomment %}
-
 {% block page_title %}{{ host }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

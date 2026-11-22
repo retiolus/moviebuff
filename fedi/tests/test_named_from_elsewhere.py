@@ -1,8 +1,4 @@
-"""A stranger naming an address on a site costs that site's own accounts nothing.
-
-Any member can have a stranger's outbox read here, and what her notes name is up to
-her. The site named is still asked only so much, and its own traffic goes on.
-"""
+"""A stranger naming an address on a site costs that site's own accounts nothing."""
 
 import json
 from unittest.mock import patch

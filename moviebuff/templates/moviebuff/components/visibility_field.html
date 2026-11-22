@@ -1,7 +1,4 @@
-{% comment %}
-Who may read an entry, asked the same way on every form that writes one. Takes
-`field`, a bound :func:`moviebuff.visibility.visibility_form_field`.
-{% endcomment %}
+{% comment %}Who may read an entry. Takes `field`, a bound `moviebuff.visibility.visibility_form_field`.{% endcomment %}
 <div class="mb-3">
   <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}

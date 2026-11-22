@@ -1,11 +1,5 @@
 {% load i18n %}
-{% comment %}
-One row per catalogue hit, movie or series alike, or a person when the search
-was narrowed to people. Each carries the kind it is,
-so the row can say which and send the reader to the right page: a movie to the
-movie redirect, a show to the TV one. Both take the TMDB id the card holds,
-ingesting the title into the local catalogue the first time it is opened.
-{% endcomment %}
+{% comment %}One row per catalogue hit (or person, when narrowed to people). A movie goes to the movie redirect, a show to the TV one; both ingest the title on first open.{% endcomment %}
 {% for card in page_obj %}
     {% if card.kind == 'person' %}
         {% include 'moviebuff/components/search_person_row.html' %}
@@ -32,9 +26,7 @@ ingesting the title into the local catalogue the first time it is opened.
                 {% else %}
                     <span class="quiet-badge align-middle ms-1"><i class="bi bi-film me-1" aria-hidden="true"></i>{% translate "Movie" %}</span>
                 {% endif %}
-                {% comment %}What the reader has already done with it, in the words
-                their own shelves use. Words and not only a glyph: a check mark
-                alone says nothing to whoever cannot see it.{% endcomment %}
+                {% comment %}Words and not only a glyph: a check mark says nothing to a screen reader.{% endcomment %}
                 {% if 'watched' in card.shelves %}
                     <span class="badge rounded-pill text-bg-success align-middle ms-1"><i class="bi bi-check2 me-1" aria-hidden="true"></i>{% translate "Watched" context "search result shelf" %}</span>
                 {% elif 'watching' in card.shelves %}

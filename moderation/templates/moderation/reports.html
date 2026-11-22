@@ -1,10 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The reports: open ones oldest first unless asked otherwise, so that whoever
-waited longest is read first. Narrowed by where they came from, what they are about and whose
-account; several can be closed at once with the same outcome.{% endcomment %}
-
 {% block page_title %}{% translate "Reports" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

@@ -1,8 +1,6 @@
 """A member reporting an account, or one of its posts, to this server's moderators.
 
-What is wrong with it, which of its recent posts show it, and whether the
-report goes on to the account's own server too, sent by this server so that
-the member is never named there.
+Optionally forwarded to the account's own server by this server, never naming the member.
 """
 
 from django import forms
@@ -32,8 +30,7 @@ from moviebuff.throttle import within_rolling_budget
 from ..forms_reports import CATEGORY_HINTS, MemberReportForm
 from ..services.reports import cited
 
-# Reports a member may file in an hour. Far past what anyone reporting in good
-# faith files, and short of what would bury the moderators' queue.
+# Reports a member may file in an hour: far above good faith, below what would bury the queue.
 REPORTS_PER_HOUR = 20
 
 
@@ -47,8 +44,7 @@ class _Named(forms.Form):
 def _named(actor, data) -> tuple[str, dict | None]:
     """Return the account reported and the post the member came from, or raise ``Http404``.
 
-    A post names its author, so a report of one never takes the account from
-    the form: a hidden field cannot be edited into a report of somebody else.
+    A post names its author: a hidden field cannot be edited into a report of somebody else.
     """
     asked = _Named(data)
     if not asked.is_valid():
@@ -70,9 +66,7 @@ def _named(actor, data) -> tuple[str, dict | None]:
 def _described(actor, post: dict, note_id: str) -> dict:
     """The post a member came from, shown only as far as they may read it.
 
-    A post by an account kept from them may be reported but is read only if
-    anybody may read it: a block or a mute is no way into what its author kept
-    to their followers.
+    A block or mute is no way into what its author kept to followers.
     """
     shown = described_post(post, note_id)
     if known_post(note_id, reader=actor) is None and known_post(note_id, reader=None) is None:

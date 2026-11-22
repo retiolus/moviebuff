@@ -1,10 +1,6 @@
 """Two-step sign-in: an authenticator app's codes, and single-use backup codes.
 
-Optional for every member. Once it is on, a password alone no longer opens the
-account: the sign-in asks for a code as well, from the app or from one of the
-backup codes shown once when it was turned on. django-otp keeps the devices and
-checks the codes, throttling a device that is handed too many wrong ones and
-refusing a time code that was already used.
+django-otp keeps the devices, throttles wrong codes and refuses a time code already used.
 """
 
 import math
@@ -36,26 +32,18 @@ BACKUP_CODE_COUNT = 10
 BACKUP_CODES_LOW = 3
 # How many digits an app's codes have; a code of any other shape is a backup code.
 APP_CODE_DIGITS = 6
-# django-otp doubles the wait after every wrong code and caps it at a century,
-# so somebody who knows the password could lock the owner's app for days by
-# typing wrong codes. Counted no further than this, the wait stays under ten
-# minutes; the budget of tries per account is what stops guessing.
+# django-otp doubles the wait after every wrong code up to a century: counted no further than
+# this, the wait stays under ten minutes, so wrong codes cannot lock the owner's app for days.
 FAILURES_COUNTED = 10
-# Codes one account may be sent in a quarter of an hour from its settings, once
-# the password has been given there, on top of what django-otp's own throttling
-# of each device already refuses. A sign-in counts its tries per session instead,
-# so somebody who knows the password cannot spend the owner's.
+# Codes one account may be sent in a quarter of an hour from its settings, on top of django-otp's
+# per-device throttle. A sign-in counts per session, so a password-holder cannot spend the owner's.
 TRIES = 10
 TRIES_WINDOW = 15 * 60
-# Wrong app codes an account may be sent in any 24 hours. Past it, codes from the
-# app are no longer looked at and only a backup code signs in: an app code is one
-# of a million, and an unending trickle of guesses would get there in the end,
-# while a backup code is one of a trillion. A right code does not reset it, or an
-# attacker would get a fresh allowance after each of the owner's sign-ins.
+# Wrong app codes an account may be sent in 24 hours; past it only a backup code signs in (an app
+# code is one in a million, a backup code one in a trillion). A right code does not reset it.
 APP_WRONG_PER_DAY = 20
 APP_WRONG_WINDOW = timedelta(days=1)
-# What the backup codes are made of (StaticToken.random_token): eight characters
-# of lower-case base32. Anything else is no backup code and is never tried as one.
+# What backup codes are made of (StaticToken.random_token); anything else is never tried as one.
 BACKUP_CODE_LENGTH = 8
 BACKUP_CODE_ALPHABET = frozenset("abcdefghijklmnopqrstuvwxyz234567")
 # Where the secret being set up waits, in the session that is setting it up.
@@ -73,9 +61,7 @@ def backup_codes_left(user) -> int:
 def pending_device(session, user) -> TOTPDevice:
     """Return the device this session is setting up for ``user``, not saved yet.
 
-    The secret lives in the session that asked for it and nowhere else: one
-    that somebody else's session was shown can never become the second step,
-    and reloading the page does not change it under an app that scanned it.
+    The secret lives in the session only: a reload does not change it under a scanned app.
     """
     key = session.get(PENDING_KEY)
     if not key:
@@ -89,8 +75,7 @@ def provisioning(device: TOTPDevice) -> dict:
     secret = b32encode(device.bin_key).decode().rstrip("=")
     return {
         "url": device.config_url,
-        # Without a fixed size the drawing carries a viewBox, so the page can
-        # shrink it to fit a phone instead of cutting its edge off.
+        # Without a fixed size the drawing carries a viewBox, so it shrinks to fit a phone.
         "qr_svg": segno.make(device.config_url, error="m").svg_inline(
             scale=5, dark="#000", light="#fff", omitsize=True
         ),
@@ -115,8 +100,7 @@ def _issue_backup_codes(user) -> list[str]:
 def confirm_enrolment(user, device: TOTPDevice, code: str) -> list[str] | None:
     """Turn two-step sign-in on if ``code`` comes from ``device``'s app; return the backup codes.
 
-    ``None`` when the code is wrong. The time step the code belonged to is
-    kept, so the same code cannot sign in a second time.
+    ``None`` when the code is wrong. The code's time step is kept so it cannot sign in twice.
     """
     token = _normalised(code)
     if not _is_app_code(token):
@@ -136,10 +120,7 @@ def confirm_enrolment(user, device: TOTPDevice, code: str) -> list[str] | None:
 def end_other_sessions(user, *, keep: str | None, spare_verified: bool = False) -> int:
     """Sign ``user`` out everywhere but the session ``keep``. Returns how many ended.
 
-    Turning the second step on is often the answer to a password somebody else
-    learned; a session they opened with it would otherwise stay signed in. With
-    ``spare_verified``, a session that passed the second step is left alone too:
-    one opened since it went on is the member's, whatever its key became.
+    Turning it on often answers a leaked password; ``spare_verified`` spares verified sessions.
     """
     ended = 0
     for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
@@ -186,9 +167,7 @@ def _is_backup_code(token: str) -> bool:
 def _could_come_from(device, token: str) -> bool:
     """Say whether ``token`` has the shape of the codes ``device`` makes.
 
-    A code is only ever handed to the device it could be from: a wrong one
-    counts against the device that refused it, and an app's typo counted
-    against the backup codes would leave them locked on the day they are needed.
+    A typo of an app code counted against the backup codes would lock them when needed.
     """
     if isinstance(device, TOTPDevice):
         return _is_app_code(token)
@@ -225,11 +204,7 @@ def _counted(device):
 def obstacle(user, code: str) -> tuple[str, datetime | None]:
     """Say what stands in the way of ``code`` before it is tried, for the refusal to name.
 
-    ``("closed", None)`` when app codes are refused for the day, ``("locked",
-    until)`` while the device it would go to waits after wrong codes, and
-    ``("", None)`` when nothing does. django-otp makes each wrong code double the
-    wait before the next is looked at, so a right code typed too soon is refused
-    as if it were wrong; read before the code is tried, this tells the two apart.
+    django-otp doubles the wait per wrong code, so a right code typed too soon is refused.
     """
     token = _normalised(code)
     if _is_app_code(token) and app_codes_closed(user):
@@ -248,8 +223,7 @@ def obstacle(user, code: str) -> tuple[str, datetime | None]:
 def verify_second_factor(user, code: str):
     """Return the device that accepts ``code`` for ``user``, or ``None``.
 
-    The device the code could be from is asked, locked, and only while it is not
-    throttled; a backup code is spent by being accepted.
+    Only a non-throttled device is asked, locked; a backup code is spent by being accepted.
     """
     token = _normalised(code)
     if not token:

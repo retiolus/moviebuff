@@ -1,22 +1,6 @@
-"""Reading a file into a proposal, and turning an approved proposal into entries.
+"""Read an export into a proposal and write what the member approved.
 
-Three steps, and a member between each pair of them:
-
-``start`` reads the uploaded file and files one :class:`~imports.models.ImportItem`
-per title. ``scan`` looks every one of them up and says how sure it is. ``apply``
-writes the ones the member kept.
-
-The rule the writes obey, and the reason an import is safe to run on an account
-that is already full: **complete, never replace.** A grade already given is kept
-over the one arriving. A review already written is kept. A date already on a
-viewing stands. A shelf the member set by hand stays where they put it. An import
-fills gaps, and what somebody typed here outranks what a file from elsewhere says
-about them — anything else would make running one a risk rather than a
-convenience.
-
-Everything written here is a record, not an announcement: each entry is
-published as one that is not sent, so the notes exist, the account shows them,
-and nobody's feed is flooded with a decade of viewings.
+The writes complete, never replace: what is already here outranks the file. Nothing is sent.
 """
 
 from __future__ import annotations
@@ -51,19 +35,10 @@ class UnreadableExport(Exception):
     """The file is not the export it was said to be."""
 
 
-# --- 1. Reading the file ----------------------------------------------------
-
-
 def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     """Read an uploaded export and file the proposal it becomes.
 
-    Raises :class:`UnreadableExport` when the file is not what the member picked
-    it as, which is the common mistake and deserves a sentence rather than a
-    stack trace: they downloaded the wrong thing, or unpacked what should have
-    stayed zipped.
-
-    ``fileobj`` is the uploaded file, or for a source sent in parts, each part's
-    files by its key.
+    ``fileobj`` is the upload, or for a source sent in parts, each part's files by key.
     """
     reader = source(source_key)
     if reader is None:
@@ -135,20 +110,10 @@ def _items(job, entries):
         )
 
 
-# --- 2. Looking every title up ----------------------------------------------
-
-
 def scan(job, *, matcher=None, limit=None) -> int:
-    """Look up the titles still unsettled, and return how many are left after.
+    """Look up the titles still unsettled, returning how many are left after.
 
-    One item at a time, each saved as it is settled, so a job interrupted
-    half-way — a worker restarted, a deploy, a member closing the tab — carries
-    on from where it stopped instead of starting over. ``limit`` is what makes
-    that interruption cheap: the caller works through a job a batch at a time,
-    and a run that dies loses one batch rather than an afternoon.
-
-    Nothing here touches the member's account; it only decides what the review
-    page will offer.
+    Saved item by item so an interrupted job resumes; ``limit`` makes a dying run cost one batch.
     """
     matcher = matcher or Matcher()
     _mark(job, ImportJob.SCANNING)
@@ -164,8 +129,7 @@ def scan(job, *, matcher=None, limit=None) -> int:
     if batch and not left:
         _untick_movies_matched_twice(job)
     job.stats = counts(job)
-    # Only finished when nothing is left. A batch that ends with more to do
-    # leaves the job scanning, which is what the page is already saying.
+    # Only finished when nothing is left; a batch ending with more to do leaves the job scanning.
     if not left:
         job.state = ImportJob.REVIEW
         job.scanned = job.total
@@ -202,8 +166,7 @@ def _scan_one(item, matcher):
     try:
         match = matcher.match(_entry_of(item))
     except Exception as error:  # noqa: BLE001 - one bad title must not stop a list
-        # A title that breaks the lookup is one title the member confirms by
-        # hand, not a job that dies at the fortieth of six hundred.
+        # A title that breaks the lookup is one the member confirms by hand, not a dead job.
         item.state = ImportItem.UNMATCHED
         item.note = _("This title could not be looked up: %(reason)s") % {
             "reason": str(error)[:150]
@@ -216,23 +179,18 @@ def _scan_one(item, matcher):
     item.episode_offset = match.episode_offset
     item.note = str(match.note or "")[:255]
     if match.found:
-        # What a row is, is what it turned out to be. The source's word for it
-        # was where the lookup started, not the last word: Letterboxd files
-        # everything as a film, and a series a member logged there is a series
-        # here — on the review page, on the correction page, and when it is
-        # written.
+        # The row is what it turned out to be: Letterboxd files a series as a film, and it is a
+        # series from here on.
         item.kind = MOVIE if match.movie else TV
     if not match.found:
         item.state = ImportItem.UNMATCHED
         item.selected = False
-        # Always a word, even when the matcher had none: an empty note on an
-        # unmatched row reads as "never looked at" to the batch loop, and the
-        # scan would come back to it for ever.
+        # Always a word: an empty note reads as "never looked at" and the batch loop would return
+        # to it forever.
         item.note = item.note or str(_("Nothing here answers to this title."))
     else:
         item.state = ImportItem.MATCHED if match.certain else ImportItem.DOUBTFUL
-        # Sure of it, so it is ticked and the member only has to look at what is
-        # not. Anything less arrives unticked: agreeing to a guess is their act.
+        # Only a sure match arrives ticked: agreeing to a guess is the member's act.
         item.selected = match.certain
         _hold(item)
     item.save(
@@ -272,20 +230,10 @@ def _entry_of(item):
     )
 
 
-# --- Putting a row right by hand --------------------------------------------
-
-
 def candidates(item, query: str, *, year=None) -> list[dict]:
-    """Return what this catalogue offers for a row the member is correcting.
+    """Return what this catalogue offers for a correcting row, its own kind first.
 
-    Both of TMDB's catalogues, the row's own kind first, because the kind is
-    exactly what a row being corrected may have wrong: a Letterboxd export files
-    a series as a film, and a picker that only offers films is a page where that
-    row can never be put right.
-
-    ``year`` is what the export said, and is dropped as soon as it finds
-    nothing — a wrong year in a file must not empty the page. Never raises: a
-    search that could not be run is an empty list and a page that still works.
+    Series may be filed as films; ``year`` is dropped if it finds nothing; never raises.
     """
     connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
     kinds = (MOVIE, TV) if item.is_movie else (TV, MOVIE)
@@ -324,13 +272,8 @@ def _candidate(result, is_movie) -> dict:
 
 
 def choose(item, tmdb_id: int, kind: str = "") -> bool:
-    """Tie a row to the title the member picked, cataloguing it if need be.
-
-    The one place a match is set by a person rather than worked out, and the
-    reason a doubtful row is worth showing at all. The kind is theirs to correct
-    as well, since the export may have had it wrong; unsaid, the row keeps the
-    one it has. Says whether it could be done: the title still has to be read
-    from TMDB, which can be out.
+    """Tie a row to the title the member picked, cataloguing it if need be; says whether it
+    worked.
     """
     kind = kind if kind in (MOVIE, TV) else item.kind
     if kind == MOVIE:
@@ -342,13 +285,12 @@ def choose(item, tmdb_id: int, kind: str = "") -> bool:
         show = ensure_show(tmdb_id)
         if show is None:
             return False
-        # Set on the series, not on the season the scan had guessed at: the
-        # member is answering "which series is this", and a season number
-        # carried over from a wrong series would name a season of the right one.
+        # Set on the series, not the guessed season: a season number from a wrong series would
+        # name one of the right one.
         item.movie, item.show, item.season = None, show, None
     item.kind = kind
-    # The offset belonged to the season the scan had guessed at; on a title the
-    # member picked themselves it would name a stretch of the wrong series.
+    # The offset belonged to the guessed season: on a title the member picked it would name the
+    # wrong stretch.
     item.episode_offset = 0
     item.state = ImportItem.MATCHED
     item.selected = True
@@ -371,17 +313,10 @@ def choose(item, tmdb_id: int, kind: str = "") -> bool:
     return True
 
 
-# --- 3. Writing what the member kept ----------------------------------------
-
-
 def apply(job, *, limit=None) -> int:
     """Write the items the member ticked, filling gaps and replacing nothing.
 
-    Batched and resumable for the same reason the scan is: every item written is
-    marked as written, so a run cut short carries on rather than starting over.
-    Returns how many are left after this batch.
-
-    Every entry becomes a note the account serves and none of them is delivered.
+    Batched and resumable like the scan; returns how many are left. No entry is delivered.
     """
     _mark(job, ImportJob.APPLYING)
     rows = _unwritten(job).select_related("movie", "show", "season")
@@ -470,11 +405,8 @@ def counts(job) -> dict:
 
 
 def progress(job) -> dict:
-    """How far the step now running has got, in the words the page shows.
-
-    A page that says only "working…" is a page somebody cannot tell apart from a
-    page that has stopped — which is the whole reason the job can be restarted
-    from it. So both long steps report a figure, not just a spinner.
+    """How far the running step has got, in the words the page shows: a bare spinner looks like a
+    stall.
     """
     if job.state == ImportJob.APPLYING:
         kept = job.items.filter(selected=True).count()

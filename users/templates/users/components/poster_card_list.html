@@ -1,19 +1,9 @@
 {% load i18n %}
-{% comment %}
-A grid of posters for a member's watched or wished-for things, films and series
-side by side. Each card is a normalised dict — kind, poster, title, year, and
-the address of its page — built in users.views, so this reads one shape whether
-the poster is a movie or a show. A small corner mark names the kind, the only
-thing that tells the two apart at a glance.
-
-Three keys only some grids fill: `rel`, on a link a crawler is not to follow; `shelf`, where the reader stands with a title on
-a grid that is not one of their shelves (a person's filmography), over the
-poster's other corner; and `caption`, a line under it (the part they played).
-{% endcomment %}
+{% comment %}A grid of posters from normalised dicts (kind, poster, title, year, address) built in users.views.
+Optional keys: `rel` (a link crawlers must not follow), `shelf` (the reader's standing on a title), `caption`.{% endcomment %}
 {% for card in page_obj %}
     <div class="col position-relative" data-item-key="{{ card.key }}">
-        {% comment %}Boxed: the card fills its parent's height, and the column may
-        hold a caption under it.{% endcomment %}
+        {% comment %}Boxed: the card fills its parent's height and may hold a caption.{% endcomment %}
         <div>{% include 'partials/poster_card.html' with href=card.href rel=card.rel poster_url=card.poster_url title=card.title year=card.year %}</div>
         {% if card.kind == 'tv' %}
             <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"

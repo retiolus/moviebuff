@@ -1,7 +1,6 @@
 """A stranger's markup is parsed while a page is drawn, so only so much of it is parsed.
 
-bleach takes quadratic time over repeated tags, and a note stores in no time at
-all: the cost lands on whoever opens the feed, in a web worker, on every view.
+bleach takes quadratic time over repeated tags, so the cost lands on whoever opens the feed.
 """
 
 from html.parser import HTMLParser
@@ -36,7 +35,6 @@ PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 MOVIE = {"type": "Movie", "href": "https://mal.example/m/1", "name": "A film"}
 UNNAMED_SEASON = {"type": "TVSeason", "href": "https://mal.example/s/1"}
 TWO_HUNDRED_KB = "<p><b>" * (200_000 // 6)
-# The ellipsis that says it was cut.
 MOST_PARSED = PEER_MARKUP_MAX_CHARS + 1
 
 
@@ -145,13 +143,13 @@ class TheFeedStripsABoundedNoteTests(TestCase):
         self.assertLessEqual(max(lengths), MOST_PARSED)
 
 
-# At each new paragraph the parser rebuilds every formatting element still open, and
-# distinct attributes get past its limit of three alike.
+# At each new paragraph the parser rebuilds every formatting element still open; distinct
+# attributes get past its limit of three alike.
 FORMATTING_REBUILT_AT_EACH_PARAGRAPH = (
     "<p>" + "".join(f"<b a{n}>" for n in range(700)) + "<p>x" * 3000
 )[:PEER_MARKUP_MAX_CHARS]
-# Uncut this comes out as about 9.5 MB. Words alone come out as at most this, every
-# character a ``&gt;``.
+# Uncut this comes out as about 9.5 MB. Words alone come out as at most this, every character a
+# ``&gt;``.
 MOST_DRAWN = 4 * MOST_PARSED
 
 

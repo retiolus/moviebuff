@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}A Jellyfin library brought across by Quick Connect: the member's
-server shows a code, they approve it there, and this server reads the library
-once. No key, and no need to administer that server — but it has to be reachable
-from here. Takes `row`.{% endcomment %}
+{% comment %}Quick Connect: no key and no admin rights, but the server must be reachable from here. Takes `row`.{% endcomment %}
 <h3 class="h6">{% translate "With a code from Jellyfin" %}</h3>
 {% if row.connection.is_pulling %}
 <p role="status" class="mb-1"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% translate "Your library is being fetched." %}</p>

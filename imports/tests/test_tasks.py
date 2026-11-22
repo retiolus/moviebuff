@@ -1,8 +1,5 @@
-"""Running an import's long steps off the request cycle.
-
-What is pinned down is what happens when they do not run: a job that could not
-be queued, or one whose step raised, has to leave a page a member can act on
-rather than a spinner that never resolves.
+"""Running an import's long steps off the request cycle: a failed step must leave a page a member
+can act on.
 """
 
 from unittest.mock import Mock, patch
@@ -38,8 +35,6 @@ class QueueTests(TestCase):
 
         self.job.refresh_from_db()
         self.assertEqual(self.job.state, ImportJob.FAILED)
-        # What happened and what to do next, not a stack trace — and the raw
-        # reason kept alongside it for whoever reads the row.
         self.assertIn("Try again", self.job.last_error)
         self.assertIn("no broker", self.job.last_error)
 
@@ -66,8 +61,8 @@ class QueueTests(TestCase):
     def test_a_step_that_raises_leaves_the_job_saying_why(self):
         with (
             patch.object(tasks.services, "scan", side_effect=RuntimeError("TMDB is out")),
-            # Re-raised so the worker counts it as a failure and retries it; the
-            # job is written before that, so the page is legible either way.
+            # Re-raised so the worker retries; the job is written first so the page is legible
+            # either way.
             self.assertRaises(RuntimeError),
         ):
             tasks.scan_import(self.job.pk)

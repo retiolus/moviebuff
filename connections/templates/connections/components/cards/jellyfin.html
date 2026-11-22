@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}How a Jellyfin is linked: our plugin on it, and a code typed into the
-plugin. The only road that asks nothing of the member's server — no address, no
-key, no way in from here — so it works for one on a home network, which can post
-out all day and can never be dialled. Takes `row`.{% endcomment %}
+{% comment %}Plugin plus a typed code: the only road that works for a server behind a home router. Takes `row`.{% endcomment %}
 <ol class="svc-steps">
   <li>
     <span class="svc-step-title">{% translate "The MovieBuff plugin on your Jellyfin" %}</span>

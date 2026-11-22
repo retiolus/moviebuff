@@ -1,11 +1,4 @@
-"""Keeping a movie's catalogue record, and what it needs beyond its own row.
-
-Five jobs, all of them about a film and the outside world: refreshing the
-record from TMDB, filing the ids other catalogues give it, folding two rows
-together once those ids show they name one film, giving a page of search
-results the names TMDB does not put in them, and reading the external rating
-strip out of cache.
-"""
+"""A movie's catalogue record: TMDB refresh, external ids, merging, search extras, ratings."""
 
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -41,43 +34,21 @@ from .models import (
 )
 from .releases import home_releases, store_providers, store_releases
 
-# A film read from TMDB within this window is served from the database, the way
-# a show is. Past it the next reader pays for one refresh.
 CATALOGUE_TTL = 24 * 60 * 60
 
-# Both ride along with the film on the one call: the per-country release list,
-# the only place TMDB says when a film reached streaming or disc, and where a
-# subscription carries it. Neither costs a request of its own.
-# The translations too, so a page can show a title and its summary in the
-# language of whoever reads it (moviebuff.catalogue_language), and the credits,
-# which the people app keeps (see :data:`movie_read`).
+# Ride along on the one call: release dates (the only place TMDB says when a film reached
+# streaming or disc), watch providers, translations, and the credits (:data:`movie_read`).
 DETAIL_SECTIONS = "release_dates,watch/providers,translations,credits"
 
-# Sent once a film has been read from TMDB, with ``movie`` and the ``payload``
-# as TMDB answered it: what another app keeps of that answer, it keeps from here.
-# For the apps this one cannot import without importing itself back.
+# Sent once a film has been read from TMDB, with ``movie`` and the ``payload``: for apps this one
+# cannot import without a cycle.
 movie_read = Signal()
 
 
 def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
     """Record that ``provider``/``value`` names ``movie``, idempotently.
 
-    The movie half of :func:`tv.services.external_ids.remember_external_id`, and what
-    :func:`fedi.services.movies.remember_alias` does for a peer's address: an id
-    seen once is filed against the film it named, so it resolves next time
-    without asking.
-
-    An id names one thing, so the pairing is exclusive and a disagreement has to
-    be settled rather than averaged. ``source`` says where this one came from,
-    and the better-placed source wins — see :func:`moviebuff.catalogues.outranks`.
-    Equal standing leaves what is recorded alone, so a second writer no better
-    placed than the first does not get to overturn it.
-
-    A repointed id merges nothing. A source that was wrong about which film an id
-    names has shown itself wrong, not shown the two films to be one.
-
-    The canonical anchors are refused here: they belong on the film's own
-    columns, and the resolver reads them only there.
+    The better-placed ``source`` wins (``catalogues.outranks``); a repointed id merges nothing.
     """
     if not provider or value in (None, ""):
         return None
@@ -95,8 +66,8 @@ def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
                 movie=movie, provider=provider, value=value, source=source
             )
     except IntegrityError:
-        # Another writer filed the same id between the read and the insert. The
-        # savepoint is what leaves the surrounding transaction usable.
+        # Another writer filed the same id between read and insert; the savepoint keeps the
+        # transaction usable.
         external = MovieExternalId.objects.filter(provider=provider, value=value).first()
         if external is None:
             raise
@@ -106,15 +77,7 @@ def remember_external_id(movie, provider, value, *, source=SOURCE_PEER):
 def _contradicts_a_better_source(movie, provider, value, source):
     """Say whether this film is already given a different id there, on better word.
 
-    Checking the claim itself rather than only the row it would land on. A peer
-    offering ``mal:99`` for a film a correspondence table has already numbered
-    ``mal:43`` is contradicting what this server knows, even though nothing yet
-    holds ``mal:99`` and the write would collide with nothing.
-
-    It costs the rare film that genuinely carries two numbers at one catalogue —
-    the mapping shows three in eight thousand — the second of them, when it is a
-    lesser source offering it. Refusing a contradiction is worth more than
-    recording an id that is right three times in a thousand.
+    Checks the claim, not only the row: ``mal:99`` for a film numbered ``mal:43`` contradicts us.
     """
     held = (
         MovieExternalId.objects.filter(movie=movie, provider=provider).exclude(value=value).first()
@@ -123,10 +86,9 @@ def _contradicts_a_better_source(movie, provider, value, source):
 
 
 def _settle_external_id(external, movie, source):
-    """Apply the precedence rule to an id already paired with a film."""
     if external.movie_id == movie.pk:
-        # The same pairing said again. Hold it on the better source, so the next
-        # writer to disagree has more to beat.
+        # The same pairing said again: hold it on the better source, so a later disagreement has
+        # more to beat.
         if outranks(source, external.source):
             external.source = source
             external.save(update_fields=["source"])
@@ -142,17 +104,7 @@ def _settle_external_id(external, movie, source):
 def catalogue_movie(tmdb_id, *, data=None, connector=None):
     """Return the film TMDB numbers ``tmdb_id``, cataloguing it the first time.
 
-    The show side's :func:`tv.services.catalogue.ensure_show` for a film, and the one place
-    a TMDB number becomes a row here: a reader following a TMDB link and an
-    import working through somebody's history both arrive at a film this server
-    has never held, and both need it catalogued the same way.
-
-    ``data`` is a payload already in hand — a search result the caller has just
-    read — which spares the call. Whatever it holds is enough to name the film;
-    everything else fills in on the first refresh, which is what opening its page
-    does.
-
-    Returns ``None`` when the film is unknown here and TMDB cannot be reached.
+    ``data`` is a payload in hand (a search result), sparing the call. ``None`` if unreachable.
     """
     movie = Movie.objects.filter(tmdb_id=tmdb_id).first()
     if movie is not None:
@@ -163,13 +115,8 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
             data = connector.get_movie_details(tmdb_id)
         except (requests.RequestException, ValueError):
             return None
-    # A film TMDB has only announced carries none of this yet: no summary, no
-    # poster, no date. Those columns hold text, never a null, so what is missing
-    # is stored as nothing at all and filled in on a later refresh. Keyed on the
-    # id TMDB answers with rather than the one asked for, since it retires ids by
-    # pointing them at the film that kept them; and read back rather than
-    # inserted blindly, so two callers arriving on a film nobody has opened yet
-    # land on one row instead of racing to make two.
+    # Keyed on the id TMDB answers with (it retires ids by pointing at the film that kept them);
+    # get_or_create so two callers land on one row. An announced film stores empty text.
     return Movie.objects.get_or_create(
         tmdb_id=data.get("id") or tmdb_id,
         defaults={
@@ -177,8 +124,8 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
             "overview": data.get("overview") or "",
             "release_date": data.get("release_date") or None,
             "tmdb_poster_path": data.get("poster_path") or "",
-            # The film's details carry it and a search result does not; kept when
-            # there, it is what the next import finds the film by without asking.
+            # Kept when the details carry it (a search result does not): the next import finds the
+            # film by it.
             "imdb_id": data.get("imdb_id") or "",
         },
     )[0]
@@ -187,13 +134,7 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
 def refresh_movie(movie, *, connector=None, force=False):
     """Bring a film's record up to date when it is missing something or stale.
 
-    Returns the movie either way. TMDB is a third party on the far side of the
-    internet: a refresh that times out leaves the page rendering what is already
-    known rather than failing on it, the way a show's ingest already does.
-
-    ``force`` is for the calendar warmer, which asks about films whose dates
-    have moved rather than films whose page is being drawn. Its whole subject is
-    a date that changed under a row this server considers perfectly fresh.
+    A refresh that times out leaves what is known. ``force`` is for the calendar warmer.
     """
     if not movie.tmdb_id or (not force and not _needs_refresh(movie)):
         return movie
@@ -208,9 +149,8 @@ def refresh_movie(movie, *, connector=None, force=False):
     store_releases(movie, data.get("release_dates"), countries)
     store_providers(movie, data, countries)
     movie_read.send(sender=Movie, movie=movie, payload=data)
-    # TMDB sends dates as strings and numbers as floats. Reload so the template
-    # renders them with the types the model declares, instead of the raw API
-    # values that only match after a second request.
+    # TMDB sends dates as strings and numbers as floats: reload so the template gets the model's
+    # types.
     movie.refresh_from_db()
     return movie
 
@@ -218,14 +158,10 @@ def refresh_movie(movie, *, connector=None, force=False):
 def _needs_refresh(movie):
     """Whether the film was never read whole from TMDB, or was read too long ago.
 
-    A field still empty after a read is one TMDB has nothing for, most films
-    having no budget there: asking again at every visit would not fill it, and
-    cost a call to TMDB each time the page is drawn. Rows filed from a search
-    hit or a peer's entry carry no read date, so they are read on first view.
+    A field empty after a read is one TMDB has nothing for: asking again costs a call per visit.
     """
     return (
-        # A film held since before translations were kept fills them in the
-        # next time its page is opened, with nothing to run by hand.
+        # A film held before translations were kept fills them in the next time its page opens.
         movie.translations is None
         or movie.last_updated is None
         or int(time.time()) - movie.last_updated > CATALOGUE_TTL
@@ -235,9 +171,7 @@ def _needs_refresh(movie):
 def _kept(value, current):
     """Return what TMDB sent, or what is stored when it sent nothing.
 
-    The columns these feed no longer accept NULL, and TMDB sends one for any
-    field it has no value for — an absent key and an explicit null both mean
-    "leave it alone".
+    The columns take no NULL: both an absent key and a null from TMDB mean "leave it alone".
     """
     if value is not None:
         return value
@@ -245,12 +179,10 @@ def _kept(value, current):
 
 
 def _apply_details(movie, data):
-    """Copy one TMDB payload onto the row, keeping what it does not mention."""
     movie.title = data.get("title") or movie.title
     movie.original_title = data.get("original_title") or movie.original_title
     movie.overview = data.get("overview") or movie.overview
-    # TMDB sends an empty string when it has no release date; keep whatever we
-    # already know rather than storing a blank.
+    # TMDB sends an empty string for no release date: keep what is known.
     movie.release_date = data.get("release_date") or movie.release_date
     movie.status = data.get("status") or movie.status
     movie.original_language = _kept(data.get("original_language"), movie.original_language)
@@ -263,16 +195,13 @@ def _apply_details(movie, data):
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
     movie.imdb_id = _kept(data.get("imdb_id"), movie.imdb_id)
-    # TMDB sends a null poster for a film it has no artwork for. The column
-    # holds text, so an announced film keeps an empty path rather than failing
-    # the save the page depends on.
+    # TMDB sends a null poster for an announced film: the column holds text, so keep an empty path.
     movie.tmdb_poster_path = data.get("poster_path") or movie.tmdb_poster_path
     digital, physical = home_releases(data.get("release_dates"))
     movie.digital_release_date = digital or movie.digital_release_date
     movie.physical_release_date = physical or movie.physical_release_date
-    # Asked for on every refresh (DETAIL_SECTIONS), so an answer without them
-    # has none to give: that is {} and not null, or the film would be asked
-    # again at every visit.
+    # Asked for on every refresh: an answer without them is {} and not null, or the film is asked
+    # every visit.
     translations = translations_from(data)
     if translations is not None:
         movie.translations = translations
@@ -281,27 +210,20 @@ def _apply_details(movie, data):
     movie.last_updated = int(time.time())
 
 
-# Neither the director of a movie nor the names it was released under change. Caching
-# them for a month means a search costs one extra call per unseen result and none at
-# all for anything already looked at.
+# Neither directors nor release names change: cached a month, a search costs one extra call per
+# unseen result.
 EXTRAS_CACHE_SECONDS = 30 * 24 * 60 * 60
 EXTRAS_CACHE_KEY = "tmdb:search-extras:{tmdb_id}"
 
-# Both come back from the same request as the movie itself, so asking for them costs
-# nothing beyond the one call.
 EXTRAS_SECTIONS = "credits,alternative_titles"
 
-# A popular movie carries dozens of them, one per country it was sold in. Enough to
-# recognise the movie under another name, not the whole distribution history.
+# A popular movie carries dozens, one per country sold in: enough to recognise it, not the history.
 MAX_ALTERNATIVE_TITLES = 10
 
-# The extras of a page of results are fetched side by side, so the page waits for the
-# slowest call rather than for their sum.
 MAX_PARALLEL_LOOKUPS = 8
 
 
 def attach_extras(results):
-    """Give each TMDB search result its directors and its other names, in place."""
     extras = extras_for([r["id"] for r in results if r.get("id")])
     for result in results:
         found = extras.get(result.get("id")) or {}
@@ -310,7 +232,6 @@ def attach_extras(results):
 
 
 def extras_for(tmdb_ids):
-    """Map each TMDB movie id to what a search result shows beyond its own title."""
     tmdb_ids = list(dict.fromkeys(tmdb_ids))
     cached = cache.get_many([EXTRAS_CACHE_KEY.format(tmdb_id=i) for i in tmdb_ids])
     found = {
@@ -328,8 +249,8 @@ def extras_for(tmdb_ids):
         fetched = pool.map(lambda i: _fetch_extras(connector, i), missing)
 
     for tmdb_id, extras in zip(missing, fetched, strict=True):
-        # A lookup that failed is not remembered: TMDB being briefly unreachable must
-        # not cost this movie its director for a month.
+        # A failed lookup is not remembered: a brief TMDB outage must not cost the director for a
+        # month.
         if extras is None:
             continue
         cache.set(EXTRAS_CACHE_KEY.format(tmdb_id=tmdb_id), extras, EXTRAS_CACHE_SECONDS)
@@ -342,8 +263,8 @@ def _fetch_extras(connector, tmdb_id):
     try:
         payload = connector.get_movie_details(tmdb_id, append=EXTRAS_SECTIONS)
     except (requests.RequestException, ValueError):
-        # A result whose details are out of reach still names its movie; showing it
-        # without a director beats failing the whole search.
+        # A result whose details are out of reach still names its movie; no director beats a failed
+        # search.
         return None
     return {
         "directors": _directors(payload.get("credits") or {}),
@@ -360,7 +281,6 @@ def _directors(credits):
 
 
 def _alternative_titles(payload):
-    """List the other names of a movie, skipping the two the result already shows."""
     seen = {(payload.get(field) or "").casefold() for field in ("title", "original_title")}
     names = []
     for entry in (payload.get("alternative_titles") or {}).get("titles", []):
@@ -378,8 +298,6 @@ def movie_rating_strip(movie):
     """A movie's external badges for a page render, read from cache alone.
 
     Never a network call: the page must not wait on Rotten Tomatoes or IMDb.
-    Cold, it shows the TMDB score already on the row and lets the page fetch the
-    rest through the fragment; warm, it is the whole cached strip.
     """
     cached = cache.get(movie_cache_key(movie.pk))
     if cached is not None:
@@ -391,15 +309,13 @@ def movie_rating_strip(movie):
 
 
 def movie_more_at(movie):
-    """The 'More at' links for a film's page — where to read about it elsewhere."""
     return movie_links(tmdb_id=movie.tmdb_id, imdb_id=movie.imdb_id)
 
 
 def movie_where_to_watch(movie, viewer=None):
     """Where the reader can watch a film: their own media server first, then TMDB's list.
 
-    The server is drawn from *their* connection and offered to nobody else. See
-    :func:`connections.browse.open_at`.
+    The server comes from *their* connection, offered to nobody else.
     """
     ids = {"tmdb": movie.tmdb_id, "imdb": movie.imdb_id}
     return where_to_watch(
@@ -413,10 +329,7 @@ def movie_where_to_watch(movie, viewer=None):
 def movie_ratings_fetch(movie, *, client_ip, reach_out):
     """The fragment's badges: cache-first, and a cold fetch only if not throttled.
 
-    A warm title costs nothing and is never throttled; a cold one reaches out
-    only when the caller may (``reach_out``) and is under its per-minute fetch
-    budget, so id enumeration cannot fan a burst of outbound requests out
-    through this endpoint.
+    A cold one reaches out only if ``reach_out`` and under budget: no id-enumeration fan-out.
     """
     cached = cache.get(movie_cache_key(movie.pk))
     if cached is not None:
@@ -427,11 +340,6 @@ def movie_ratings_fetch(movie, *, client_ip, reach_out):
 
 
 def warm_movie_ratings(movie):
-    """Fetch a movie's full strip once and cache it — the HTMX fragment's work.
-
-    Cache-first, so hitting the fragment repeatedly costs one outbound fetch per
-    title per fortnight rather than one per request.
-    """
     key = movie_cache_key(movie.pk)
     cached = cache.get(key)
     if cached is not None:
@@ -439,16 +347,14 @@ def warm_movie_ratings(movie):
     badges = movie_badges(
         tmdb_id=movie.tmdb_id,
         title=movie.title,
-        # A row loaded from the database gives a date; guard the year read so an
-        # in-memory string never turns a rating fetch into an AttributeError.
+        # A row from the database gives a date; guard the year read against an in-memory string.
         year=getattr(movie.release_date, "year", None),
         imdb_id=movie.imdb_id,
         vote_average=movie.tmdb_vote_average,
         vote_count=movie.tmdb_vote_count,
     )
-    # TMDB rides along from the row, so an external score is what makes a hit; a
-    # strip that is TMDB only means the outside sources gave nothing — keep it a
-    # day and try again, not a fortnight.
+    # TMDB rides along from the row: a TMDB-only strip means the outside sources gave nothing, so
+    # keep it a day.
     external = any(b["source"] != "tmdb" for b in badges)
     cache.set(key, badges, CACHE_TTL if external else MISS_TTL)
     return badges

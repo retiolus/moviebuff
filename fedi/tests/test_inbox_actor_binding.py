@@ -35,15 +35,12 @@ class InboxActorBindingTests(TestCase):
         profile.fedi_enabled = True
         profile.save()
         cls.actor = cls.user.fediactor
-        # Alice follows Bob, so anything Bob says is stored — which is exactly
-        # what makes speaking in his name worth something.
         FediFollowing.objects.create(
             actor=cls.actor,
             remote_actor_id=VICTIM,
             state=FediFollowing.ACCEPTED,
             follow_ap_id="https://example.com/users/alice/follows/1",
         )
-        # Already known, so storing what he says costs no network call.
         FediRemoteActor.objects.create(id=VICTIM, username="bob", host="remote.example")
 
     def deliver(self, activity, *, signed_by):

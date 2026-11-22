@@ -1,9 +1,4 @@
-"""A card in the feed names its title in the reader's language.
-
-The card named a film or a series as the catalogue stored it, in TMDB's
-English, whoever read it. It now names it the way the title's own page does;
-what travels to other servers is untouched.
-"""
+"""A card in the feed names its title in the reader's language."""
 
 from django.test import TestCase
 from django.utils import translation

@@ -1,5 +1,6 @@
 """People in the search: the ones the words name above the titles, all of them on a
-narrowed search, the first suggestions, and a page here the first time one is opened."""
+narrowed search, the first suggestions, and a page here the first time one is opened.
+"""
 
 from unittest.mock import patch
 
@@ -121,7 +122,6 @@ class OpeningSomebodyFoundOnTmdbTests(TestCase):
         self.assertRedirects(response, person.get_absolute_url(), fetch_redirect_response=False)
         self.assertEqual(person.name, "Agnès Varda")
         self.assertEqual(person.known_for_department, "Directing")
-        # Read once, and kept: the page it leads to asks TMDB nothing more.
         self.client.get(person.get_absolute_url())
         self.connector.get_person.assert_called_once()
 

@@ -1,14 +1,4 @@
-"""What a TV card names, what it says about it, and where each part leads.
-
-Three things sit on one card and used to be three half-truths. The title names
-the series, so the badge beside it has to be about the series — "Watched" next
-to *American Dad!* reads as a series somebody finished rather than as one
-episode of it they saw. The sentence names which episode, in the notation the
-site writes an episode in everywhere, because bare numbers on a line that names
-only the series leave a reader asking which season. And the name goes to the
-series while the chip beside it goes to the season or the episode, so both are
-reachable rather than one of them being a caption.
-"""
+"""What a TV card names, what it says about it, and where each part leads."""
 
 from django.template.loader import render_to_string
 from django.test import TestCase, override_settings
@@ -72,8 +62,6 @@ class EpisodeCardTests(TestCase):
                 "moviebuff/partials/activity_verb.html", {"card": build_card(obj)}
             )
 
-    # --- what it says ---------------------------------------------------------
-
     def test_the_sentence_names_the_episode(self):
         self.episode()
         said = self.said(episode_note())
@@ -84,8 +72,6 @@ class EpisodeCardTests(TestCase):
         obj = episode_note()
         obj["tv"].pop("episode_number")
         self.assertIn("watched an episode", self.said(obj))
-
-    # --- what the badge is about ----------------------------------------------
 
     def test_the_badge_follows_the_season_the_card_names(self):
         # The title on the card is the series; a green "Watched" beside it would
@@ -99,14 +85,11 @@ class EpisodeCardTests(TestCase):
         self.assertEqual(build_card(episode_note())["state"], "watched")
 
     def test_a_standing_this_server_does_not_know_is_ignored(self):
-        # Remote data, read as remote data.
         self.episode()
         card = build_card(episode_note(stands="halfway"))
         self.assertEqual(card["state"], "watched")
 
     def test_the_badge_and_the_shelf_read_one_note_the_same_way(self):
-        # They used to disagree: the badge said a run was under way while the
-        # shelf the very same note filed the series on said it was finished.
         self.episode()
         for stands, shelf in (("progress", WATCHING), ("complete", WATCHED), ("dropped", NOTE)):
             with self.subTest(stands=stands):
@@ -114,10 +97,7 @@ class EpisodeCardTests(TestCase):
                 self.assertEqual(build_card(obj)["state"], WIRE_STATE_DISPLAY[stands])
                 self.assertEqual(note_action(obj), shelf)
 
-    # --- the chip -------------------------------------------------------------
-
     def test_a_name_that_only_repeats_the_number_is_dropped(self):
-        # What a catalogue fills an untitled episode in with.
         self.episode(name="Episode 18")
         self.assertEqual(build_card(episode_note())["details"]["episode_name"], "")
 
@@ -130,8 +110,6 @@ class EpisodeCardTests(TestCase):
     def test_a_title_that_merely_contains_the_number_is_kept(self):
         self.episode(name="18 Miles Out")
         self.assertEqual(build_card(episode_note())["details"]["episode_name"], "18 Miles Out")
-
-    # --- where the parts lead -------------------------------------------------
 
     def test_the_name_opens_the_series_and_the_chip_the_episode(self):
         episode = self.episode()
@@ -168,7 +146,6 @@ class EpisodeCardTests(TestCase):
             ("show", 4.0, later, "rated a series"),
             ("season", 4.0, that_evening, "finished a season"),
             ("show", 4.0, that_evening, "finished a series"),
-            # Logged late with nothing to say about it: still the finishing.
             ("season", None, later, "finished a season"),
         ):
             with self.subTest(level=level, rating=rating, published=published):
@@ -176,8 +153,8 @@ class EpisodeCardTests(TestCase):
                 self.assertIn(verb, said)
 
     def test_a_rating_or_a_review_says_so_rather_than_finished(self):
-        # Graded and reviewed minutes after the evening that finished it: the
-        # note says so, not the clock.
+        # Graded and reviewed minutes after the evening that finished it: the note says so, not
+        # the clock.
         that_evening = "2026-10-03T22:10:00+02:00"
         for level, post, verb, badge in (
             ("season", "rating", "rated a season", "state-rating"),
@@ -207,8 +184,8 @@ class EpisodeCardTests(TestCase):
 
     @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_sitting_elsewhere_is_read_on_its_own_clock(self):
-        # Finished and graded the same day where the author lives, which is
-        # already tomorrow in Paris for New York, still yesterday for Tokyo.
+        # Finished and graded the same day where the author lives: already tomorrow in Paris for
+        # New York, still yesterday for Tokyo.
         for start, published in (
             ("2026-11-12T20:00:00-05:00", "2026-11-13T01:05:00Z"),
             ("2026-11-12T00:00:00+09:00", "2026-11-12T01:00:00Z"),

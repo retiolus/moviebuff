@@ -1,13 +1,6 @@
 """Read queries over an import, and the shape the review page is drawn from.
 
-The page has one job: let somebody look at six hundred proposed entries and agree
-to them without reading six hundred lines. It does that by splitting the list in
-two — what still needs a decision first, what is ready underneath — and, inside
-each half, by putting a series' seasons under the series instead of scattering
-them alphabetically among the films.
-
-The grouping is done here rather than in the template because a template that
-groups is a template that queries in a loop.
+Grouped here, not in the template: a template that groups queries in a loop.
 """
 
 from __future__ import annotations
@@ -26,10 +19,8 @@ from moviebuff.service_tiles import Tile
 
 @dataclass
 class SeriesGroup:
-    """One series and the rows proposed under it.
-
-    ``show`` is ``None`` for rows nothing was found for: they have no series to
-    sit under yet, and the member searching for one is how they get it.
+    """One series and the rows proposed under it; ``show`` is ``None`` for rows nothing was found
+    for.
     """
 
     show: object = None
@@ -57,12 +48,7 @@ class Half:
 
 
 def review(job) -> dict:
-    """Return the proposal as the page draws it.
-
-    Two halves, and the one needing attention first: a member's time is spent on
-    what this server was not sure of, and everything else is a number they glance
-    at and a button they press.
-    """
+    """Return the proposal as the page draws it: what needs a decision first."""
     rows = list(job.items.select_related("movie", "show", "season").order_by("kind", "title", "pk"))
     doubtful = Half()
     ready = Half()
@@ -73,8 +59,7 @@ def review(job) -> dict:
     return {
         "doubtful": doubtful,
         "ready": ready,
-        # What a finished import wrote and what it found already there, drawn
-        # the same way, so that a member can still read what came across.
+        # A finished import's result is drawn the same way so a member can still read it.
         "written": _half_of(rows, ImportItem.APPLIED),
         "kept_as_is": _half_of(rows, ImportItem.UNCHANGED),
         "failed": [row for row in rows if row.state == ImportItem.FAILED],
@@ -114,9 +99,7 @@ def _place(row, half):
 def _group_for(row, half) -> SeriesGroup:
     """Return the group this row belongs under, making it the first time.
 
-    A series is named by the show it resolved to. A row that resolved to nothing
-    is named by the title the source gave, which keeps two cours of one anime
-    apart while neither of them has a show yet.
+    Unmatched rows are named by the source's title, which keeps two cours of one anime apart.
     """
     wanted = row.show.pk if row.show_id else f"?{row.title}"
     for group in half.series:
@@ -131,12 +114,8 @@ def _group_for(row, half) -> SeriesGroup:
 
 
 def unfinished_job(user):
-    """Return the import a member has on the go, if there is one.
-
-    One at a time: two scans of the same account would each pay for the other's
-    TMDB calls, and leave the member two lists to reconcile instead of one to
-    read. A finished import is not in the way, and neither is a failed one —
-    that is a page they came back to, not work still running.
+    """Return the import a member has on the go, if any: one at a time, scans pay for each other's
+    TMDB calls.
     """
     return (
         user.import_jobs.exclude(state__in=[ImportJob.DONE, ImportJob.FAILED])
@@ -158,10 +137,8 @@ def latest_job_of(user, sources) -> ImportJob | None:
 
 
 def tiles(user) -> list[Tile]:
-    """Return one tile per service a history can be brought from, in picker order.
-
-    The line under each says what came of the member's last import from it, so a
-    member coming back sees at a glance what they have already brought across.
+    """Return one tile per service a history can be brought from, in picker order, with the last
+    import's outcome.
     """
     latest = latest_jobs(user)
     found: dict[str, Tile] = {}

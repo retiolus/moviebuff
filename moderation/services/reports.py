@@ -1,10 +1,6 @@
-"""What the staff does with reports, each step logged, and the notices of the public form.
+"""What the staff does with reports, each step logged, and the public form's notices.
 
-A report is closed with how it ended: action taken, or no violation found.
-Whoever sent it through the public form is told as soon as it is, at their
-private address and by e-mail when the server can send it, as the Digital
-Services Act asks (art. 16(5)). A member who reported is told in their
-notifications, with the outcome and nothing of what the moderators did.
+Closing a notice tells its sender (DSA art. 16(5)); a reporting member sees the outcome only.
 """
 
 import secrets
@@ -37,8 +33,8 @@ from ..models import Capability, ModerationAction, Notice, ReportNote, ServerRul
 from .alerts import report_key
 from .log import record
 
-# How long the copies of reported posts are kept once their report is closed:
-# long enough to answer a member who contests the decision.
+# How long copies of reported posts are kept once the report is closed: enough to answer a
+# contesting member.
 DEFAULT_EVIDENCE_DAYS = 183
 # How long a closed report keeps who sent it and whom it was about.
 DEFAULT_REPORT_DAYS = 3 * 365
@@ -69,16 +65,14 @@ def report_close(
 ) -> int:
     """Close ``report`` with ``outcome``; with ``with_the_others``, every open one on its account.
 
-    ``note`` goes on ``report`` for the other moderators. Returns how many
-    reports were still open and are now closed.
+    Returns how many were still open. ``note`` goes on ``report`` for other moderators.
     """
     _may_handle(by)
     if outcome not in ReportOutcome.values:
         raise ValueError(f"Unknown outcome {outcome!r}")
     if with_the_others and report.account:
-        # One query, in the order every close takes its locks, so that two
-        # moderators closing overlapping sets wait for each other rather than
-        # deadlock.
+        # One query, in the order every close takes its locks, so overlapping closes wait rather
+        # than deadlock.
         reports = list(
             FediReport.objects.select_for_update()
             .filter(Q(pk=report.pk) | Q(account=report.account, resolved_at__isnull=True))
@@ -140,7 +134,7 @@ def report_reopen(*, by, report: FediReport) -> bool:
     before = report.outcome
     report.resolved_at, report.resolved_by, report.outcome = None, None, ""
     report.save(update_fields=["resolved_at", "resolved_by", "outcome"])
-    # The decision it was told of no longer stands: the next one is told afresh.
+    # The decision it was told of is gone: the next one is told afresh.
     Notice.objects.filter(report=report).update(decision_sent_at=None)
     record(
         by=by,
@@ -157,9 +151,9 @@ def report_reopen(*, by, report: FediReport) -> bool:
 def report_recategorise(
     *, by, report: FediReport, category: str, rules: Iterable[ServerRule] = ()
 ) -> bool:
-    """Say what an open report is about. Returns whether anything changed.
+    """Say what an open report is about; return whether anything changed.
 
-    The rules are cited as they read now, as a member citing them would.
+    Rules are cited as they read now.
     """
     _may_handle(by)
     report = _locked(report)
@@ -169,8 +163,7 @@ def report_recategorise(
         raise ValueError(f"Unknown category {category!r}")
     new_rules = cited(rules) if category == ReportCategory.VIOLATION else []
     if category == ReportCategory.VIOLATION:
-        # A rule retired since it was cited has no box to tick again, and is
-        # still what the report said was broken.
+        # A rule retired since it was cited has no box to tick but is still what the report said.
         active = set(
             ServerRule.objects.filter(retired_at__isnull=True).values_list("pk", flat=True)
         )
@@ -215,10 +208,7 @@ def report_note_add(*, by, report: FediReport, text: str) -> ReportNote:
 
 @transaction.atomic
 def report_forward(*, by, report: FediReport) -> bool:
-    """Send ``report`` on to the reported account's server. Returns whether it goes.
-
-    Once: a report already on its way or delivered is not sent again.
-    """
+    """Send ``report`` on to the reported account's server; return whether it goes. Sent once."""
     _may_handle(by)
     report = _locked(report)
     if not pass_on(report):
@@ -320,9 +310,7 @@ def _tell_the_sender(report: FediReport) -> None:
 def _tell_the_member(report: FediReport) -> None:
     """Tell the member who sent ``report`` from this server how it ended.
 
-    The closing's moment is in the key: a report reopened and closed again is
-    told again, while the same closing never is twice. A peer's Flag and a
-    public notice have no member to tell here.
+    The closing moment is in the key: a reopened report is told again, never the same closing twice.
     """
     if report.origin != ReportOrigin.MEMBER or report.reporter is None:
         return
@@ -351,11 +339,9 @@ def outcome_for_the_sender(report: FediReport) -> str:
 
 
 def age_reports(*, now=None) -> dict:
-    """Forget, past their time, the copies of reported posts and who closed reports involved.
+    """Forget, past their time, copies of reported posts and who closed reports.
 
-    The copies go some months after their report is closed; the names, the
-    words and the addresses after some years, leaving what a count needs.
-    Open reports keep everything, however old.
+    Copies go after months, names and addresses after years; open reports keep all.
     """
     now = now or timezone.now()
     evidence_days = getattr(settings, "MODERATION_EVIDENCE_RETENTION_DAYS", DEFAULT_EVIDENCE_DAYS)

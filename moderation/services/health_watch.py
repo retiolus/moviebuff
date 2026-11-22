@@ -1,11 +1,6 @@
-"""Reading the health page on a clock, and alerting the staff when something goes wrong.
+"""Read the health page on a clock and alert the staff when something is wrong.
 
-What counts as wrong is what the page marks as such: a queue that does not
-answer, a task on a clock failed or overdue, most deliveries failing or some
-stalled, an inbox falling behind, farewells nobody carries, migrations waiting, a
-setting to fix, a deployment check, a disk running low. A problem is told the
-first time it is found and not again while it lasts; once it is gone, its
-alerts say so, and it is told afresh if it comes back.
+A problem is told once while it lasts, resolved when gone, and told afresh if it returns.
 """
 
 from __future__ import annotations
@@ -22,8 +17,8 @@ from ..models import HEALTH_PROBLEM_KEY_MAX, HealthProblem
 from ..selectors_health import health_report
 from .alerts import alert
 
-# Which probe each problem comes from, by the start of its key: a probe that
-# cannot be read says nothing about whether its problems are gone.
+# Which probe each problem comes from, by key prefix: an unreadable probe says nothing about its
+# problems being gone.
 PREFIX_OF = {
     "queues": "queues:",
     "beat_tasks": "beat:",
@@ -96,9 +91,8 @@ def _alert_key(problem: HealthProblem) -> str:
 
 
 def watch_health(*, now=None) -> dict:
-    """Compare what the health page shows with what was told, and tell the difference.
-
-    Returns the problems found new and those found gone.
+    """Compare the health page with what was told; return the problems found new and those found
+    gone.
     """
     now = now or timezone.now()
     found, unread = problems_in(health_report())
@@ -107,8 +101,7 @@ def watch_health(*, now=None) -> dict:
 
 
 def _tell_the_difference(found: set[str], unread: tuple[str, ...], now) -> dict:
-    # Two watches at once (one late, one run by hand) take turns: the table may
-    # be empty, and an empty table has no row to lock.
+    # Two watches at once take turns: the table may be empty, and an empty table has no row to lock.
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtext('moderation.health_watch'))")
     known = {problem.key: problem for problem in HealthProblem.objects.all()}

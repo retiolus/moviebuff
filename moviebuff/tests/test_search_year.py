@@ -1,8 +1,6 @@
 """A title followed by the year it came out is found.
 
-"dune 2021" found nothing: TMDB was asked for a title called that. The year is
-now read off the end and used to narrow the title, while the words as typed are
-still asked, since the number may be part of the title.
+The year narrows the title; the words as typed are still asked, as the number may be in it.
 """
 
 from datetime import date

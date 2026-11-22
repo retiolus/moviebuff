@@ -1,8 +1,6 @@
 """What the server itself says to a member, in words drawn at read time.
 
-Rows of these kinds store a short code (``warn``, ``no_violation``…) and never
-a sentence: the page and the push each draw it in the reader's language, which
-the moderator who caused it does not share.
+Rows store a short code (``warn``…), never a sentence: the reader's language is not the moderator's.
 """
 
 from __future__ import annotations

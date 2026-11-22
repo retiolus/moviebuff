@@ -1,18 +1,6 @@
-"""Give the notes raised before a collection existed the one they still lack.
+"""Give the notes that lack their ``replies`` collection one.
 
-Every note this server builds names where its likes, its boosts and its answers
-live, and a server that comes across one follows those addresses to find them.
-The three were not built together: ``replies`` came last, so every note raised
-before it says nothing about the conversation under it — a thread that exists
-here reads, on any other server, as one nobody has ever answered.
-
-A note is rewritten only when the entry behind it changes, so nothing else was
-ever going to fix them. This is the repair path, and the symptom it clears is
-quiet: the collection is served, it is simply never named.
-
-Safe to run at any time, and again afterwards. It writes only a note that is
-missing one, it writes only the address that note's collection has always been
-served at, and it leaves alone anything published somewhere else.
+Writes only a missing ``replies`` address, at its served address; safe to run again.
 """
 
 from urllib.parse import urlparse
@@ -68,9 +56,7 @@ class Command(BaseCommand):
 def _complete(note) -> bool:
     """Add the collections a note does not name. Returns whether any were added.
 
-    What is already named is left as it stands: an address this server once
-    published is one a peer may have followed, and the point here is the
-    collection nobody was told about, not a second opinion on the other two.
+    A named address stays as it is: a peer may have followed it.
     """
     if not isinstance(note, dict):
         return False
@@ -88,10 +74,7 @@ def _complete(note) -> bool:
 def _note_uuid(note_id):
     """Return the uuid a note of ours is served under, or nothing.
 
-    Read off the address through the router rather than by cutting up the
-    string: the route is what decides where a note lives. An address this
-    server does not serve is not ours to repair — a boost carries somebody
-    else's note, and the collections under it are their business.
+    Read through the router; a boost carries someone else's note, not ours to repair.
     """
     if not isinstance(note_id, str) or not note_id:
         return None

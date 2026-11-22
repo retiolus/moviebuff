@@ -1,17 +1,4 @@
-"""The shelf split must carry the rows across, not just the columns.
-
-``tv.0010`` pulls one table into two while a member's real standings are sitting
-in it, and the dev mirror applies a migration within the second of it being
-written — so the data step is exercised here against rows, not only against the
-empty database the rest of the suite migrates.
-
-What it has to get right: an intention keeps the note it published (the row moves,
-the ``FediActivity`` moves with it, and nothing is unsaid on anybody's server), a
-fact stays where it is, the day the member spoke is the day carried over rather
-than the day of the migration, and a standing filed against an episode — which no
-interface ever offered and no column will hold — goes without taking anything else
-with it.
-"""
+"""The shelf split must carry the rows across, not just the columns."""
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -27,10 +14,6 @@ AFTER = ("tv", "0010_tv_watchlist_and_progress")
 
 @tag("slow")
 class ShelfSplitMigrationTests(TransactionTestCase):
-    # The migration itself is the subject, so this walks the real history rather
-    # than starting from the state the runner already migrated to. It leaves the
-    # database back at the head on the way out, or every test that runs after it
-    # would meet a schema from before the split.
     def setUp(self):
         self.executor = MigrationExecutor(connection)
         self.executor.migrate([BEFORE])
@@ -61,9 +44,6 @@ class ShelfSplitMigrationTests(TransactionTestCase):
     def test_an_intention_moves_across_and_keeps_the_note_it_published(self):
         user, show, _season, _episode = self._fixtures()
         TvShelf = self.old.get_model("tv", "TvShelf")
-        # Rewinding ``tv`` also rewinds every ``fedi`` migration that leans on a
-        # later one, so ``fedi`` is read as the database holds it: the real models
-        # would write a column a later migration adds.
         held = self.executor.loader.project_state(
             list(MigrationRecorder(connection).applied_migrations())
         ).apps
@@ -105,7 +85,6 @@ class ShelfSplitMigrationTests(TransactionTestCase):
         self.assertEqual(entry.activity_id, activity.pk)
         # The day the member said it, not the day the column was created.
         self.assertEqual(entry.added_date, said_on)
-        # And it is no longer a fact about how far they got.
         self.assertFalse(new.get_model("tv", "TvProgress").objects.exists())
 
     def test_a_fact_stays_a_fact(self):

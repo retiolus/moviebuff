@@ -1,15 +1,6 @@
 """Read the titles of a peer's list, out of band and within bounds.
 
-A list sent by reference names its titles at an address of its own, and a title
-names a work at the peer's address. Both are read here, by a worker, never while
-a page is drawn and never from the inbox: what is owed is a column
-(``FediRemoteList.read_after``) that a beat sweep reads, so a message the broker
-loses or a worker that dies costs a delay and nothing else.
-
-The walk keeps to the author's host, its page, item and time caps, and the
-budget each host is given (:class:`fedi.services.host_budget.HostBudget`). A
-public list is read unsigned, and only so: NeoDB answers a signature from a key
-it does not hold with 401 rather than reading the request as anonymous.
+A public list is read unsigned only: NeoDB answers an unknown key's signature with 401.
 """
 
 from __future__ import annotations
@@ -66,8 +57,8 @@ from tv.models import TvShow
 
 logger = logging.getLogger(__name__)
 
-# How soon a read comes back for what is left: titles still to look up, or a
-# walk overtaken by a newer copy of the list.
+# How soon a read comes back for what is left: titles still to look up, or a walk overtaken by
+# a newer copy of the list.
 AGAIN_S = 60
 
 
@@ -106,15 +97,7 @@ def claimed_until(now: datetime) -> datetime:
 def claim_due(*, now: datetime, limit: int = READ_SWEEP_LIMIT) -> list[int]:
     """Claim the lists whose titles are owed by ``now``, oldest first, and return them.
 
-    A claim holds a list for ``READ_LEASE``, so that exactly one sweep queues its
-    read, and so that a read lost on the way frees it when the hold runs out.
-    Its read renews the hold as it starts (:func:`read_remote_list`).
-    No site has more than ``READ_SWEEP_PER_HOST`` of these holds at a time, however
-    many hosts it names (:func:`site_of`): one server with a thousand lists due
-    would otherwise hold every other server's behind them, and one answering each
-    request as slowly as it may would fill every worker, sweep after sweep. The
-    share per server is taken in the database, the share per site of what that
-    leaves here.
+    No site gets more than ``READ_SWEEP_PER_HOST`` holds, or one slow server fills every worker.
     """
     due = (
         FediRemoteList.objects.filter(read_after__lte=now)
@@ -167,10 +150,7 @@ def read_remote_list(
 ) -> ReadResult:
     """Walk a peer's list if its titles are owed, look up what is pending, and reschedule.
 
-    ``claim`` is the stamp of the claim that queued the read. The read holds the
-    list from when it starts, as long as that claim is still the list's: a read
-    that waited in the queue past its hold, its list claimed again meanwhile,
-    leaves it to the read of that newer claim.
+    ``claim`` stamps the queuing claim; a read overtaken by a newer claim leaves it to that.
     """
     if claim is not None and not FediRemoteList.objects.filter(
         pk=remote_list_id, read_after=claim
@@ -195,8 +175,8 @@ def read_remote_list(
             again_in = _later(again_in, wait)
         elif pending_items(row).exists():
             again_in = _later(again_in, AGAIN_S)
-    # From when the read ended: counted from its start, one that took longer than
-    # its next delay would be due again as it ends, and hold a worker for good.
+    # From when the read ended: counted from its start, one that took longer than its next
+    # delay would be due again as it ends, and hold a worker for good.
     _reschedule(row.pk, again_in, now=now + timedelta(seconds=time.monotonic() - started))
     log_evt("remote.list.read", remote_list=row.pk, outcome=outcome, again_in=again_in)
     return ReadResult(outcome, again_in)
@@ -218,15 +198,14 @@ def _walk_and_keep(row: FediRemoteList, deadline: float) -> tuple[str, int | Non
         if member is None:
             FediRemoteList.objects.filter(pk=row.pk).update(items_tries=REMOTE_LIST_READ_TRIES)
             return "nobody", None
-    # Counted before it is made, so that a walk its worker was stopped in spends a
-    # try like any other that failed, rather than none for ever.
+    # Counted before it is made, so that a walk its worker was stopped in spends a try like any
+    # other that failed, rather than none for ever.
     tries = _walk_started(row.pk)
     if tries is None:
         return "gone", None
     if member is None:
-        # Not as a follower, even when refused unsigned: what NeoDB shows a follower of
-        # a public collection is not what it shows everyone, and the titles of a
-        # public list are shown here to everyone.
+        # Not as a follower: NeoDB shows a follower of a public collection more than everyone,
+        # and the list here shows everyone.
         walk = _walk(row, member=None, deadline=deadline)
     else:
         walk = _signed_walk(row, member, deadline)
@@ -282,10 +261,7 @@ def _walk_failed(tries: int) -> tuple[str, int | None]:
 def _signed_walk(row: FediRemoteList, member: FediActor, deadline: float) -> _Walk:
     """Read a list's pages as ``member``, from where the list's own document puts them.
 
-    A signature opens whatever the author's server lets that member read, whoever
-    it belongs to there, so the address it is lent to is not the one a post
-    named: it is the one the list's document gives, read as the same member and
-    attributed to the list's author.
+    The address is the document's, not a post's.
     """
     allowed, wait, _left = HOST_BUDGET.consume(row.remote_actor.host.lower())
     if not allowed:
@@ -302,9 +278,7 @@ def _walk(
 ) -> _Walk:
     """Read a list's pages, as ``member`` or unsigned, within its caps and its host's budget.
 
-    It fails when no page could be read, or when one that names a next page was
-    the last that could be and no cap stopped it. An empty collection is one
-    empty page, and is no failure.
+    Fails when no page could be read, or the last readable one names a next page no cap stopped.
     """
     items_url = items_url or row.items_url
     host = (urlparse(items_url).hostname or "").lower()
@@ -351,16 +325,15 @@ def _walk(
 def _look_up(row: FediRemoteList, deadline: float) -> float | None:
     """Look up the pending titles of ``row``; return how soon to carry on, if it stopped short.
 
-    A title that cannot be looked up, whatever the reason, is a failed try at it
-    and no more: the titles after it are still looked up.
+    A title that cannot be looked up is a failed try at it only.
     """
     host = row.remote_actor.host.lower()
     # Every try spent, the last of them cut short with its worker.
     pending_items(row).filter(tries__gte=REMOTE_LIST_ITEM_TRIES).update(
         unmatched=ListItemUnmatched.UNREADABLE
     )
-    # The least tried first, so that a run of titles that keep failing does not
-    # stand for ever in front of those never asked about.
+    # The least tried first, so that a run of titles that keep failing does not stand for ever
+    # in front of those never asked about.
     hrefs = list(
         pending_items(row)
         .order_by("tries", "position")
@@ -397,9 +370,7 @@ def _host_of(href: str) -> str:
 def work_named_by(href: str, *, author_host: str, allow_fetch: bool) -> Named:
     """Say what a title's address on a peer's list names here.
 
-    Ours, or an address already paired, without asking anybody; otherwise, when
-    allowed, the document at the address, read once for both kinds of work, and
-    only on the list's own server.
+    Ours or paired addresses ask nobody; else only on the list's own server.
     """
     if (movie := movie_from_reference(href, allow_fetch=False)) is not None:
         return Named(movie=movie)
@@ -439,8 +410,7 @@ def work_named_by(href: str, *, author_host: str, allow_fetch: bool) -> Named:
 def _pending_at(row: FediRemoteList, href: str):
     """The items of ``row`` still pending at ``href``.
 
-    By address and not by row, so that titles a newer copy of the list brought
-    in meanwhile are written to as well, and none it dropped is written back.
+    By address, not row: titles a newer copy brought in are written to, none it dropped.
     """
     return FediRemoteListItem.objects.filter(
         list_id=row.pk, work_url=href, movie__isnull=True, show__isnull=True, unmatched=""
@@ -461,8 +431,7 @@ def _keep(row: FediRemoteList, href: str, named: Named) -> None:
 def _reschedule(remote_list_id: int, again_in: int | None, *, now: datetime) -> None:
     """Set when the list is next read, from what it owes as it stands now.
 
-    Read under its lock: a post that arrived during the read may owe more than
-    the read knew of, and leaves a held list's schedule alone.
+    Read under its lock: a post that arrived during the read may owe more than the read knew of.
     """
     with transaction.atomic():
         row = FediRemoteList.objects.select_for_update().filter(pk=remote_list_id).first()

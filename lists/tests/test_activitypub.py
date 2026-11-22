@@ -1,7 +1,6 @@
 """A list as another server reads it: its address as a ``Shelf``, and its titles.
 
-Alice's lists, read by Bob, who follows her from afar, by Carol, who does not,
-and by servers that sign as themselves or not at all.
+Read by a follower from afar, a stranger, and servers signing as themselves or not at all.
 """
 
 from django.contrib.auth.models import User

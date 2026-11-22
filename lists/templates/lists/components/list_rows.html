@@ -1,4 +1,3 @@
-{% comment %}One slice of somebody's lists, for the Lists tab of their page.{% endcomment %}
 {% for lst in page_obj %}
 {% include 'lists/components/list_row.html' with show_owner=False %}
 {% endfor %}

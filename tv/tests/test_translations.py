@@ -1,8 +1,4 @@
-"""A series' title and summary are shown in the reader's language.
-
-The series' side of movies/tests/test_translations.py: TMDB fills a show in
-English unless asked, and one row serves every reader.
-"""
+"""A series' title and summary are shown in the reader's language."""
 
 from unittest.mock import Mock
 

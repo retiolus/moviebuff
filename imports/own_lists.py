@@ -1,14 +1,6 @@
 """Make the member's own lists out of an import, once their titles are written.
 
-A list cannot be made when the file is read, because its titles are not known
-to this catalogue yet: each one is an item that still has to be found, and the
-member may untick it. So the lists wait on the job, and are made from the items
-the member kept, after the last of them has been written.
-
-Complete, never replace, as everywhere in an import: a list of theirs with the
-same name and the same audience is the one added to, nothing already on it
-moves, and a note they wrote on an entry stays. Only the same audience: a private
-list completing a public one of the same name would publish what was private.
+Complete, never replace; a private list must not complete a public one of the same name.
 """
 
 from __future__ import annotations
@@ -37,8 +29,7 @@ def write_lists(job) -> None:
     if not drafts:
         return
     places = _places(job)
-    # Two lists the file holds under one name are two lists, so one this import
-    # has just made is never the one another of its lists completes.
+    # Two lists under one name in the file stay two: never complete a list this import just made.
     made_here = {draft["list"] for draft in drafts if draft.get("list")}
     for draft in drafts:
         if draft.get("list") or not places.get(draft["ref"]):
@@ -46,8 +37,7 @@ def write_lists(job) -> None:
         try:
             made = _write_list(job.user, draft, places[draft["ref"]], made_here)
         except Exception:
-            # One list that cannot be made must not keep the import from finishing,
-            # nor the lists after it from being made.
+            # One list that fails must not stop the import finishing or the lists after it.
             logger.exception("imports.list.failed job=%s list=%s", job.pk, draft["ref"])
             continue
         draft["list"] = made.pk
@@ -58,10 +48,8 @@ def write_lists(job) -> None:
 
 
 def _places(job) -> dict[str, list]:
-    """Return what each list holds among the items kept, as ``(place, note, work)``.
-
-    A series is listed as the series, never one season of it: a list here holds
-    whole films and whole series.
+    """Return what each list holds among the items kept, as ``(place, note, work)``; a series is
+    listed whole, never one season.
     """
     places: dict[str, list] = {}
     rows = (

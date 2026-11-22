@@ -4,14 +4,7 @@
 {% block page_title %}{% blocktranslate with handle=who.handle %}Report {{ handle }}{% endblocktranslate %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
-{% comment %}What is wrong, which of the account's recent posts show it, a few words
-for the moderators, and whether the report goes on to the account's own server
-too. Only an account kept elsewhere has one to go to, and what goes there is
-signed by this server: the member is never named.
-
-Reads form (moderation.forms_reports.MemberReportForm), who
-(fedi.selectors.described_account), offered, category_hints and next.
-{% endcomment %}
+{% comment %}Reads form, who (fedi.selectors.described_account), offered, category_hints, next. What goes to the account's server is signed by this one: the member is never named.{% endcomment %}
 
 {% block content %}
 <div class="container-lg">

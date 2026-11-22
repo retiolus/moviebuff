@@ -1,26 +1,6 @@
-"""Letting go of peers' posts nothing here holds on to any more.
+"""Let go of peers' posts nothing here holds on to.
 
-A peer's post is kept because somebody here follows whoever wrote it — that is
-the rule the inbox applies (see :mod:`fedi.tasks`). But a post outlives the
-reason it came in. The follow is undone, or the post was never followed at all:
-it was fetched to say what a followed account was answering, it was read off
-the outbox of a profile somebody opened once, it was passed on by an account
-since unfollowed. Nothing takes such a post down, and nobody reads it again.
-
-Mastodon's answer is ``tootctl statuses remove``: a remote post nobody here has
-touched, past a certain age, goes. This is the same answer. A post stays while
-any of these holds:
-
-- somebody here follows its author, or has asked to;
-- a member liked it or passed it on;
-- a member answered it;
-- it is addressed to a member, as a mention of them is — Mastodon keeps those too;
-- an account somebody here follows passed it on;
-- a post that stays answers it, however far up — it is what that one is about;
-- it came in less than ``days`` ago.
-
-What goes takes with it what hangs from it and from nothing else: the review a
-title's page drew from it, the list it carried, and the lines of its thread.
+A post stays while followed, reacted to, mentioning a member, or younger than ``days``.
 """
 
 from __future__ import annotations
@@ -44,17 +24,15 @@ from fedi.models import (
 )
 from fedi.utils import normalize_ap_id
 
-# How long a post nobody holds on to is kept anyway. Mastodon's default, and
-# long enough that a post fetched for a page somebody is reading is not taken
-# from under them.
+# How long an unheld post is kept anyway (Mastodon's default): a post fetched for a page being
+# read must not vanish.
 PRUNE_AFTER_DAYS = 90
 
 
 @dataclass
 class _Note:
-    # Every account a post under this address came from. An address is the
-    # author's to mint, but rows from two accounts can still name one, and the
-    # one followed here is the one that keeps it.
+    # An address is the author's to mint, but two accounts' rows can name one: the followed
+    # account keeps it.
     authors: set[str] = field(default_factory=set)
     answers: str = ""
     newest: object = None
@@ -104,16 +82,14 @@ def orphans(*, days: int = PRUNE_AFTER_DAYS, now=None) -> dict[str, _Note]:
         )
     )
 
-    # An answer to a line in a thread is an answer to the conversation, and the
-    # conversation is the post the thread hangs from.
+    # An answer to a line in a thread is an answer to the conversation, and the conversation is
+    # the post the thread hangs from.
     lines = dict(
         FediReply.objects.filter(deleted_at__isnull=True).values_list("ap_id", "parent_note_id")
     )
     kept |= {lines[address] for address in kept if address in lines}
 
-    # Up every thread a kept post is part of: what it answers is what it is
-    # about, and a card naming a post this server has just thrown away says
-    # less than it did.
+    # Up every thread a kept post is part of: a card naming a thrown-away post says less.
     frontier = kept & notes.keys()
     while frontier:
         above = {notes[object_id].answers for object_id in frontier}

@@ -1,6 +1,5 @@
 {% load i18n %}
-{% comment %}The log form posts to the page it is served on — tv_log for a first
-entry, tv_edit_watch for a correction — so it needs no action of its own.{% endcomment %}
+{% comment %}Posts to the page it is served on (tv_log or tv_edit_watch).{% endcomment %}
 <form method="post">
   {% csrf_token %}
   {% if form.non_field_errors %}

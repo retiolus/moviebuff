@@ -16,11 +16,9 @@ class Command(BaseCommand):
     help = "Print a fresh VAPID key pair for WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY."
 
     def handle(self, *args, **options):
-        """Print a pair and nothing else. Never write one anywhere.
+        """Print a pair and nothing else; never write one anywhere.
 
-        A secret this command wrote to a file is a secret in the working tree,
-        and the working tree of this project is mirrored to a public server. It
-        is printed once, to whoever asked, on the machine that will hold it.
+        A secret written to a file lands in the working tree, which is mirrored to a public server.
         """
         key = ec.generate_private_key(ec.SECP256R1())
         private = key.private_numbers().private_value.to_bytes(32, "big")

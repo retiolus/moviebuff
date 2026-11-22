@@ -23,16 +23,10 @@ def taken_down(session) -> bool:
 def publish_run(session, *, sent: bool | None = None, rewrite_only: bool = False) -> None:
     """Raise or rewrite the one note a run of episodes carries, as it stands now.
 
-    Every settle rewrites the same note — the same address, the same thread,
-    whatever it has collected — until the window closes and the next tick opens a
-    run of its own. There is no "has anything changed" guard: every caller is a
-    deliberate moment — a tick added, taken back, or leaving the run — so settling
-    is reason enough to speak. ``sent`` is whether the evening is news, when it has
-    no note yet; left out, its last tick's day decides.
+    Every settle rewrites the same note, with no "has anything changed" guard.
     """
     if taken_down(session) or (rewrite_only and session.activity is None):
-        # Taken down by its author, it says nothing more: a later tick, or one
-        # leaving, is no reason to publish it again.
+        # Taken down by its author: a later tick is no reason to publish it again.
         return
     subject, level = session.subject, session.level
     if subject is None:
@@ -40,8 +34,8 @@ def publish_run(session, *, sent: bool | None = None, rewrite_only: bool = False
     episodes = session_episodes(session)
     if not episodes:
         return
-    # Which episodes, not merely how many: three evenings on one season say the
-    # same thing about the season and different things about the evening.
+    # Which episodes, not how many: three evenings on one season say different things about the
+    # evening.
     spans = episode_spans(episodes)
     complete = level == "episode" or is_watched(session.user, subject, session.visibility)
     published = may_deliver(session.user)
@@ -63,15 +57,7 @@ def publish_run(session, *, sent: bool | None = None, rewrite_only: bool = False
 def unsay_watching_said_just_now(entry, note, *, published) -> None:
     """Withdraw the "Watching" a viewing has just overtaken, said moments before it.
 
-    Putting a season on "Watching" and then logging what was seen of it is one
-    gesture in two presses, and must not reach followers as two posts about the
-    same season a few seconds apart. Inside the correction window the standing's
-    note was a step on the way, and the viewing, which says more, takes its place —
-    provided the viewing is news to the same readers: a record of the past reaches
-    nobody's feed, and a narrower audience leaves some readers watching the post go
-    with nothing in its stead. Only a note newer than the "Watching" overtakes it,
-    so correcting an old viewing never takes down what was said since. The
-    standing itself stays where the member put it; only its note goes.
+    Only in the correction window, for a viewing news to the same readers and newer than it.
     """
     if note is None or note.backfilled:
         return

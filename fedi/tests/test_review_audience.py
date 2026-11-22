@@ -1,9 +1,4 @@
-"""A peer's review is shown on a title's page only when it was written for everyone.
-
-A film's page is read by anyone. A review written for its author's followers
-reached this server for them, and was listed under "from other servers" and
-counted in the Fediverse average all the same.
-"""
+"""A peer's review is shown on a title's page only when it was written for everyone."""
 
 from django.test import TestCase
 
@@ -61,7 +56,6 @@ class ReviewAudienceTests(TestCase):
         self.assertEqual(federated_rating(self.movie), (4.0, 1))
 
     def test_a_review_stored_by_code_that_knew_nothing_of_audiences_is_hidden(self):
-        """The narrowest default: shown to nobody rather than to everyone unasked."""
         FediRemoteReview.objects.create(
             ap_id=f"{BOB}/notes/old", remote_actor=self.peer, movie=self.movie, review="?"
         )

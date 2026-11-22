@@ -67,14 +67,13 @@ class ActorDocumentTests(TestCase):
         document = actor_document(self.user)
         terms = self.terms(document)
 
-        # Undeclared, each of these is dropped by a reader that expands the
-        # document before reading it.
+        # Undeclared, each of these is dropped by a reader that expands the document before
+        # reading it.
         for used in ("discoverable", "indexable", "PropertyValue", "value"):
             self.assertIn(used, terms)
         self.assertEqual(terms["discoverable"], "toot:discoverable")
         self.assertIn("toot", terms)
         self.assertIn("schema", terms)
-        # The software hint kept the namespace it always had.
         self.assertEqual(terms["mb"], "https://example.com/ns#")
         self.assertEqual(document["mb:software"], "moviebuff")
 
@@ -92,8 +91,7 @@ class ActorDocumentTests(TestCase):
         self.assertFalse(document["indexable"])
 
     def test_without_a_picture_the_mark_of_moviebuff_travels_as_one(self):
-        # Left out, every server shows its own default, and the account reads as
-        # one nobody finished setting up.
+        # Left out, every server shows its own default and the account reads as unfinished.
         self.assertEqual(
             actor_document(self.user)["icon"],
             {

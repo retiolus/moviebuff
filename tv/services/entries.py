@@ -1,9 +1,6 @@
 """What a member does with a series, a season or an episode: every gesture in one place.
 
-Each gesture is one function, whoever makes it — the site's views today, a media
-server or an import as they move over — so a rule written here holds on every
-path. Each says what it did to the publisher (:mod:`tv.services.publishing`) as it
-does it.
+One function per gesture, whoever makes it, so a rule written here holds on every path.
 """
 
 from __future__ import annotations
@@ -131,11 +128,7 @@ def _picked_as_it_stands(user, held, viewing) -> bool:
 def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
     """Tick off what aired since a show or a season was marked watched, as one evening.
 
-    Each episode joins a run the way a tick on the season page does, so the
-    evening raises one note naming them, not one each; the runs are settled once
-    the last of their episodes is in, rather than rewritten tick by tick. Episodes
-    of two seasons are two runs: the first is closed when the second opens, and is
-    settled as it stands then, closed.
+    Episodes join a run like a season-page tick; runs are settled once their last episode is in.
     """
     current = None
     sent = is_news(watched_date, Precision.DAY, announce=announce)
@@ -147,8 +140,8 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
                 user, episode, watched_date, visibility=visibility, joining=current
             )
             if current is not None and entry.session_id != current.pk:
-                # Opening the new run closed this one in the database, behind the
-                # copy held here; settling the copy as it was would reopen it.
+                # Opening the new run closed this one in the database: settling the held copy would
+                # reopen it.
                 current.refresh_from_db(fields=["closed_at"])
                 settle_watch_session(current, watched_date, sent=sent)
             current = entry.session
@@ -231,9 +224,7 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
     sent = is_news(
         entry.watched_date, entry.watched_precision, announce=announce, review=entry.review
     )
-    # One write: a season moved without the episodes it carries is the correction
-    # undone by the next tick, and a grade moved is a grade nobody holds until both
-    # rows are written.
+    # One write: a season moved without its episodes is the correction undone by the next tick.
     with transaction.atomic():
         # Settled before the viewing is written: the note it raises reads the standing.
         take_back_giving_up(user, subject, dated=entry.watched_date)
@@ -262,9 +253,8 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
     restamp_the_sweep(user, entry)
     recompute_progress(user, subject)
     if isinstance(subject, TvEpisode):
-        # A date corrected on an episode moves the season it finished. A date
-        # corrected on the season itself is the member telling us when they
-        # finished it, and is left where they put it.
+        # A date corrected on an episode moves the season it finished; one on the season is the
+        # member's own.
         watches_rewritten(carry_completion_up(user, subject), quiet=imported)
     return entry
 
@@ -279,8 +269,7 @@ def delete_viewing(watch, *, forget=False):
 def set_standing(user, subject, state):
     """Say where the member stands on a show or a season; see :func:`.progress.set_progress`.
 
-    "Watching" and "Dropped" both describe a run under way, which nothing that has
-    not started yet can be in.
+    "Watching" and "Dropped" need a run under way, which something not started cannot be in.
     """
     if not has_aired(subject):
         raise NotOutYet

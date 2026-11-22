@@ -78,8 +78,7 @@ def software_names() -> list[str]:
 def blocks_covering(host: str) -> list[FediDomainBlock]:
     """Every block that reaches ``host``: its own and its parent domains', nearest first.
 
-    The nearest one that suspends or limits is the one whose severity applies;
-    any of them may refuse its reports.
+    The nearest suspending or limiting one sets the severity; any may refuse its reports.
     """
     names, name = [], host
     while name:

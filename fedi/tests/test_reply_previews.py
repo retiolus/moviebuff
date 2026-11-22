@@ -39,8 +39,6 @@ class RepliesUnderTests(TestCase):
         self.assertEqual(len(under), REPLY_PREVIEW)
 
     def test_the_last_few_are_the_newest_and_are_handed_back_oldest_first(self):
-        # The end of a conversation is the part worth showing; the order it is
-        # read in is the other one.
         answer(self.NOTE, "first", minutes_ago=90)
         answer(self.NOTE, "second", minutes_ago=60)
         answer(self.NOTE, "third", minutes_ago=30)
@@ -108,8 +106,6 @@ class ReplyBandTests(TestCase):
         self.assertContains(self.client.get(self.page), "Say something back")
 
     def test_the_box_is_offered_under_a_post_nobody_has_answered(self):
-        # It is folded shut until the reply control is pressed, so offering it
-        # costs the card nothing — and a conversation has to start somewhere.
         self.client.force_login(self.user)
         self.assertContains(self.client.get(self.page), "Say something back")
 
@@ -143,5 +139,4 @@ class ReplyBandTests(TestCase):
             "/posts/reply",
             {"note_id": self.note_id, "content": "So did I", "next": self.page},
         )
-        # Not to the post's own page: the reader was reading a feed.
         self.assertIn(self.page, response["Location"])

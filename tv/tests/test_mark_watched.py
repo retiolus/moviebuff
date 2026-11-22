@@ -123,10 +123,6 @@ class DetailPageControlsTests(TestCase):
         self.assertContains(response, "new episode")
 
     def test_a_fully_watched_season_reads_as_watched_and_offers_a_rewatch(self):
-        # Marking the whole show ticks the episodes but writes no progress row for
-        # the season; the season page still reads as watched and offers to take it
-        # back. The list is the other axis now, so it stays on offer — worded as a
-        # rewatch, never as a plan to see it for the first time.
         episode = self.season.episodes.get()
         set_watched(self.user, self.show, episodes_watched=[episode])
         response = self.client.get(self.season.get_absolute_url())

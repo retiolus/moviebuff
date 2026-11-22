@@ -12,10 +12,7 @@ register = template.Library()
 def push_script(context):
     """Return whether to offer push at all, and the key a browser subscribes with.
 
-    On every page and not only on the settings panel: a browser replaces a
-    subscription on its own schedule and tells nobody, so the address has to be
-    handed over again wherever the reader happens to be, or a device goes quiet
-    and nothing ever notices.
+    On every page: a browser replaces a subscription silently, so the address is re-sent.
     """
     request = context.get("request")
     user = getattr(request, "user", None)

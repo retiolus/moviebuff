@@ -4,45 +4,44 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('imports', '0005_importitem_episode_numbers'),
+        ("imports", "0005_importitem_episode_numbers"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='importitem',
-            name='episode_days',
+            model_name="importitem",
+            name="episode_days",
             field=models.JSONField(blank=True, default=dict),
         ),
         migrations.AddField(
-            model_name='importitem',
-            name='episode_ratings',
+            model_name="importitem",
+            name="episode_ratings",
             field=models.JSONField(blank=True, default=dict),
         ),
         migrations.AddField(
-            model_name='importitem',
-            name='lists',
+            model_name="importitem",
+            name="lists",
             field=models.JSONField(blank=True, default=list),
         ),
         migrations.AddField(
-            model_name='importitem',
-            name='spoiler',
+            model_name="importitem",
+            name="spoiler",
             field=models.BooleanField(default=False),
         ),
         migrations.AddField(
-            model_name='importitem',
-            name='viewings',
+            model_name="importitem",
+            name="viewings",
             field=models.JSONField(blank=True, default=list),
         ),
         migrations.AddField(
-            model_name='importjob',
-            name='lists',
+            model_name="importjob",
+            name="lists",
             field=models.JSONField(blank=True, default=list),
         ),
         migrations.AddField(
-            model_name='importjob',
-            name='partial',
+            model_name="importjob",
+            name="partial",
             field=models.BooleanField(default=False),
         ),
     ]

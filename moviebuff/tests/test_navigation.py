@@ -17,8 +17,6 @@ class OneListTests(SimpleTestCase):
     """Every list of destinations is drawn from the one in navigation.py."""
 
     def test_the_launcher_offers_what_the_bar_offers(self):
-        # These were two hand-written lists that agreed until they did not: the
-        # manifest went on naming a timeline the bar no longer had.
         payload = json.loads(self.client.get(reverse("manifest")).content)
         offered = {shortcut["url"] for shortcut in payload["shortcuts"]}
         for item in SHORTCUT_ITEMS:
@@ -38,8 +36,6 @@ class WhoSeesWhatTests(TestCase):
     def bar_for(self, path, user):
         request = self.factory.get(path)
         request.user = user
-        # Only ``url_name`` is read, and only for entries that claim a page
-        # they do not link to.
         request.resolver_match = None
         return items_for(request)
 
@@ -47,7 +43,6 @@ class WhoSeesWhatTests(TestCase):
         from django.contrib.auth.models import AnonymousUser
 
         keys = [item["key"] for item in self.bar_for("/local", AnonymousUser())]
-        # A guest has no page of their own; the feed is the one place they reach.
         self.assertEqual(keys, ["feed"])
 
     def test_a_guest_feed_is_the_one_they_can_reach(self):
@@ -68,7 +63,6 @@ class WhoSeesWhatTests(TestCase):
         from django.contrib.auth.models import AnonymousUser
 
         keys = [item["key"] for item in self.bar_for("/local", AnonymousUser())]
-        # There is no account for anything to have happened to.
         self.assertNotIn("notifications", keys)
 
     def test_an_entry_with_nothing_waiting_carries_no_count(self):
@@ -120,8 +114,7 @@ class WhereAmITests(TestCase):
         self.assertTrue(current["library"])
 
     def test_somebody_else_page_lights_nothing(self):
-        # The entry links away from this page, and saying it is current would
-        # be the bar claiming whose account this is.
+        # The entry links away: calling it current would claim whose account this is.
         current = self.bar_for(reverse("actor", args=["bob"]), "actor")
         self.assertFalse(current["library"])
         self.assertFalse(current["feed"])
@@ -146,11 +139,7 @@ class WhereAmITests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class TabBarTests(TestCase):
-    """On a phone the destinations are along the bottom, and nowhere else.
-
-    They used to be behind a control that had to be tapped before it would say
-    it held two entries, one of which was where the brand already led.
-    """
+    """On a phone the destinations are along the bottom, and nowhere else."""
 
     @classmethod
     def setUpTestData(cls):
@@ -170,8 +159,7 @@ class TabBarTests(TestCase):
         self.assertEqual([url for _, url in self.tabs(reverse("search"))], expected)
 
     def test_a_guest_is_given_the_bottom_bar_too(self):
-        # A guest may read the feed, and on a phone this is the only thing that
-        # says so — the strip at the top is not drawn at that width.
+        # On a phone this is the only thing telling a guest they may read the feed.
         self.assertEqual(
             [url for _, url in self.tabs(reverse("local_timeline"))],
             [reverse("local_timeline")],
@@ -191,9 +179,7 @@ class TabBarTests(TestCase):
         self.assertNotIn("navbar-collapse", body)
 
     def test_a_destination_is_offered_once(self):
-        # Both lists are in the document and one of the two is always display:
-        # none, which is what keeps a screen reader from reading the site's
-        # places out twice. Only the count of link elements can be checked here.
+        # One of the two lists is always display: none, so only the link count can be checked here.
         self.client.force_login(self.user)
         body = self.client.get(reverse("search")).content.decode()
         top = re.search(r'<ul class="navbar-nav([^"]*)"', body)
@@ -230,17 +216,13 @@ class WhatIsWaitingTests(TestCase):
 
         response = self.client.get(reverse("local_timeline"))
 
-        # One of the two is hidden by CSS at any width, and which one is a
-        # question about the screen rather than about the reader.
         self.assertContains(response, '<span id="nav-badge-notifications" class="app-nav-badge">')
         self.assertContains(
             response, '<span id="tab-badge-notifications" class="app-tabbar-badge">'
         )
 
     def test_an_empty_count_is_hidden_and_not_absent(self):
-        # Present either way: what refreshes it swaps it by its id while the
-        # page sits open, and an element that is only drawn when the number is
-        # not zero is one the first arrival has nowhere to land in.
+        # Present either way: the refresh swaps it by id, and an absent element has nowhere to land.
         self.client.force_login(self.alice)
 
         response = self.client.get(reverse("local_timeline"))
@@ -268,5 +250,4 @@ class WhatIsWaitingTests(TestCase):
     def test_a_guest_is_asked_to_poll_nothing(self):
         response = self.client.get(reverse("local_timeline"))
 
-        # No account, nothing waiting, and no reason to make a request a minute.
         self.assertNotContains(response, reverse("notification_count"))

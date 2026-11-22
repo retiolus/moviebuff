@@ -58,10 +58,9 @@ def _decide(*, by, group: dict, kind: str, act) -> int:
 
 
 def held_decide(*, by, notes: list[str], action: str) -> Outcome:
-    """Release or reject the held notes, or reject them and suspend whoever sent them.
+    """Release or reject the held notes, or reject them and suspend their senders.
 
-    Suspending takes every other note of those senders still held with it: they
-    are the same wave, and nothing a suspended account sent is worth reading.
+    Suspending takes the senders' other held notes too: the same wave.
     """
     _may(by, Capability.MANAGE_REPORTS)
     if action == SUSPEND:
@@ -104,10 +103,9 @@ def spam_settings_change(
     keywords: str,
     kept_days: int,
 ) -> list[str]:
-    """Save how mentions are screened. Returns the names of the settings that changed.
+    """Save how mentions are screened; return the settings that changed.
 
-    The log keeps which settings changed and how many words the list holds,
-    never the words: they are what a spammer would want to read.
+    The log keeps which settings changed, never the words a spammer would want to read.
     """
     _may(by, Capability.MANAGE_SETTINGS)
     row = FediSpamSettings.objects.select_for_update().filter(pk=1).first() or FediSpamSettings(

@@ -1,7 +1,6 @@
 """Blocking and muting an account, from its page or from the list in Settings.
 
-Each form names the account by its address (:class:`~fedi.forms.AccountForm`),
-so the same four answers serve an account of this server and one of any other.
+Each form names the account by its address (:class:`~fedi.forms.AccountForm`).
 """
 
 from django.contrib import messages
@@ -64,9 +63,7 @@ def page_of(who: dict) -> str:
 def block_account(request):
     """Ask first, then block.
 
-    A block ends every follow between the two accounts, which nobody gets back by
-    unblocking, so it is not something one stray tap does: the page says what
-    will happen and the block is the button on it.
+    A block ends every follow between the two accounts for good, so the page says so first.
     """
     actor, account = _asked(request)
     who = described_account(account)

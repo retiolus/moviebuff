@@ -22,9 +22,7 @@ def expire_unanswered_sign_ups() -> int:
 def end_other_sessions_again(user_id: int, keep: str | None) -> int:
     """Sweep a member's other sessions once more, a minute after the second step went on.
 
-    A sign-in already under way when it went on is saved only as its request
-    ends, after the first sweep has passed it by. Sessions that passed the second
-    step since are the member's own and stay, whatever their key has become.
+    A sign-in under way when it went on is saved only as its request ends, after the first sweep.
     """
     user = get_user_model().objects.filter(pk=user_id).first()
     if user is None:

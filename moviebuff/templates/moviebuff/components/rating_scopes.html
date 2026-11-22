@@ -1,25 +1,6 @@
 {% load i18n ratings %}
-{% comment %}
-The grade a title stands at, read of three populations: what members here gave
-it, what accounts on other servers gave it, and where it lands once both are
-counted. Built in moviebuff.rating_scopes and read from `rating_scopes`; shared,
-so a film and a series say it the same way.
-
-Every server leads, large and with its stars, because it is the one figure that
-answers "is it any good"; the two halves it is made of follow, small, so a reader
-can still see why it sits where it does. Each carries how many people stand
-behind it. A half nobody has graded shows a dash rather than a zero — no grade is
-not a bad grade. Nobody having graded it anywhere leaves the list empty, where a
-sentence says more than three dashes would.
-
-The count is a figure beside a person, spelled out only for a screen reader: a
-number that grows a digit never grows wider than its column, which the words do,
-in every language.
-
-The card lays itself out from its own width (a container query in app.css): the
-narrow rail under a poster stacks the halves under the lead figure, a phone's full
-width sets them beside it.
-{% endcomment %}
+{% comment %}The grade a title stands at: members here, accounts elsewhere, both together. Read from `rating_scopes` (moviebuff.rating_scopes).
+A half nobody has graded shows a dash, not a zero. The count is spelled out for screen readers only. Laid out by container query (app.css).{% endcomment %}
 {% if rating_scopes %}
   {% with everywhere=rating_scopes|last %}
   <dl class="rating-scopes">

@@ -10,9 +10,8 @@ from moviebuff.viewing_dates import Precision, start_of
 
 
 class Unwritten(str):
-    """What a row has to tell the member when it wrote nothing to their account.
-
-    Shown on the result like any outcome, but not counted among what was added.
+    """What a row has to tell the member when it wrote nothing: shown on the result, not counted
+    as added.
     """
 
 
@@ -24,9 +23,7 @@ def joined(*lines) -> str:
 def viewing_date(day) -> dict:
     """Turn the day a source gave into the date a viewing is stored with.
 
-    A source that gave no day — which is most of a MyAnimeList list, where 194 of
-    206 entries carry none — leaves the viewing undated: the member did watch it,
-    and nobody knows when.
+    No day (194 of 206 MyAnimeList entries) leaves the viewing undated.
     """
     if day is None:
         return {"watched_date": None, "watched_precision": Precision.UNKNOWN}

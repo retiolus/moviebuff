@@ -90,9 +90,7 @@ class FediJsonFormatter(logging.Formatter):
             "author_url",
             "obj_attrib_url",
             "authorized",
-            # Notifications: which kind a line is, which device a push went to,
-            # and whether the address it named has gone away. Without a name on
-            # this list a field is dropped from the JSON without a word.
+            # A field missing from this list is dropped from the JSON without a word.
             "kind",
             "device_id",
             "gone",

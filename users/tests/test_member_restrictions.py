@@ -36,8 +36,7 @@ def standing(request):
     return HttpResponse("standing")
 
 
-# The page that tells a member where they stand is written elsewhere; the guard
-# only needs its name to point at.
+# The standing page is written elsewhere; the guard only needs its name.
 urlpatterns = [path("accounts/standing/", standing, name="account_standing"), *site_urls]
 
 

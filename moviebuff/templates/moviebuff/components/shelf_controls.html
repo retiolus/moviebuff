@@ -1,23 +1,9 @@
 {% load catalogue i18n %}
-{% comment %}
-How a shelf is read, above the shelf it reads: what it is narrowed to, and what
-it is ordered by.
-
-A plain GET form, so the answer ends up in the address: what continues the list
-further down asks for the same thing, the back button returns to the previous
-reading, and the page can be sent to somebody exactly as it is being read.
-Scripting only takes the button away — the choice is sent as it is made — which
-is why the button is what it hides and not what it adds.
-
-    shelf — what read_shelf() worked out: which shelf, what it was narrowed to,
-            which ordering, which way round, and everything it could be instead.
-            A list is read with the same form; it is not a tab of a profile and
-            has no activity of its own, so it gets neither the tab nor the views.
-{% endcomment %}
+{% comment %}How a shelf is read. A plain GET form so the reading ends up in the address; scripting only hides the button.
+    shelf — what read_shelf() worked out. A list uses the same form, without the tab or the views.{% endcomment %}
 <div class="shelf-bar">
 {% if shelf.tab %}
-{% comment %}Two links rather than a control: each is a page in its own right,
-with an address that says which one it is.{% endcomment %}
+{% comment %}Two links: each is a page with its own address.{% endcomment %}
 <div class="btn-group btn-group-sm shelf-bar-views" role="group"
      aria-label="{% translate 'How to show this shelf' %}">
     <a class="btn btn-outline-secondary{% if shelf.view == 'posters' %} active{% endif %}"
@@ -73,8 +59,7 @@ with an address that says which one it is.{% endcomment %}
         </select>
     </span>
 
-    {% comment %}Named by the state it is in and the thing it does, because the
-    arrow says the first only to whoever can see it.{% endcomment %}
+    {% comment %}Named by state and action: the arrow says only the first, to those who can see it.{% endcomment %}
     {% if shelf.descending %}
       {% translate "Reading downwards. Turn the order around." as flip_label %}
     {% else %}

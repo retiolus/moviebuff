@@ -1,8 +1,6 @@
 """What the settings panel will need to suggest something, fetched while a worker can.
 
-A page may not ask TMDB, and a worker settling an event may. So what a suggestion or
-a choice by hand reads from is brought in here, when the event arrives: the titles a
-search found under the name it came with, or the seasons of its series.
+A page may not ask TMDB and a worker may, so this runs when the event arrives.
 """
 
 from __future__ import annotations
@@ -35,9 +33,7 @@ CROSSED_AT_ONCE = 20
 def prepare(event: InboxEvent, watch: Watch) -> None:
     """Fetch what the panel will need to suggest something for this event.
 
-    Best effort, and it has to be: the event is settled either way, and a member
-    can still choose by hand when nothing could be read. Only for an event that will
-    be asked about: a take-back or a rating of something unplaced never is.
+    Best effort: the event is settled either way. Only for events that will be asked about.
     """
     if watch.event not in (SCROBBLE, MARK_PLAYED):
         return
@@ -61,11 +57,8 @@ def prepare(event: InboxEvent, watch: Watch) -> None:
 def cross_what_waits(connection: MediaServerConnection) -> None:
     """Look again for where waiting episodes belong, which TMDB may have said since.
 
-    An event is only looked up the day it arrives, and TMDB's editors publish a
-    "Seasons" group whenever they get to it. Without this, the suggestion would count
-    from the last viewing, which is wrong for a member who logged further by hand.
-    What is found is only remembered: the member still confirms it. Raises
-    :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say.
+    TMDB publishes a "Seasons" group late, and an event is looked up only the day it arrives.
+    Raises :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say.
     """
     items, _others = held_items(connection)
     looked_up = 0

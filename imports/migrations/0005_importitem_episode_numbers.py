@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('imports', '0004_importitem_season_number'),
+        ("imports", "0004_importitem_season_number"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='importitem',
-            name='episode_numbers',
+            model_name="importitem",
+            name="episode_numbers",
             field=models.JSONField(blank=True, default=list),
         ),
     ]

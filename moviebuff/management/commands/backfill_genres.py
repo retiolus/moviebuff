@@ -1,13 +1,6 @@
-"""Fill in the genres of what was catalogued before they were kept.
+"""Fill in the genres of what was catalogued before they were kept, one TMDB request per title.
 
-A shelf can be narrowed to one genre, and every film and series catalogued
-before that has an empty list where its genres belong. This asks TMDB for each
-of them once.
-
-One request per title, so it is slow by construction and made to be interrupted:
-only what is still empty is ever read, and running it again carries on from
-where the last one stopped. A title TMDB will not answer for is left empty and
-picked up next time rather than filled with a guess.
+Only empty ones are read, so it resumes where it stopped; an unanswered title stays empty.
 """
 
 from __future__ import annotations
@@ -55,10 +48,8 @@ class Command(BaseCommand):
             self.stdout.write(f"{filled} series")
 
     def _fill(self, rows, read, budget):
-        """Ask TMDB for each row's genres and store them, counting what was stored."""
         filled = 0
-        # Iterated in chunks rather than read whole: the catalogue is as long as
-        # everything anybody here has ever opened.
+        # Chunked: the catalogue is as long as everything anybody here ever opened.
         for row in rows.iterator():
             if budget is not None and filled >= budget:
                 break

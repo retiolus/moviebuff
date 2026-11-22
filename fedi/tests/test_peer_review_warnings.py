@@ -1,8 +1,4 @@
-"""A peer's review stays folded under the warning its author put over it.
-
-On a title's page as in the feeds: the page lists the rows the reviews were
-filed in, so each row keeps the note's ``summary``.
-"""
+"""A peer's review stays folded under the warning its author put over it."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase

@@ -20,15 +20,9 @@ from .spoilers import folded_marks
 def remote_list(
     request: HttpRequest, actor_host: str, username: str, remote_list_id: int
 ) -> HttpResponse:
-    """Render a peer's list, read with the controls a shelf is read by.
+    """Render a peer's list from what this server holds; reading it fetches nothing.
 
-    Drawn from what this server holds and nothing else: reading it fetches
-    nothing, since the titles are read by a worker
-    (:mod:`fedi.services.remote_list_reading`), and one whose author nobody
-    here follows is asked after by a worker too (:func:`schedule_list_checks`).
-    A list kept from its reader
-    answers as one that does not exist, before an address naming the wrong
-    account is set right, so that the redirect says nothing either.
+    A list kept from its reader answers as a missing one, so the redirect says nothing either.
     """
     if not settings.ACTIVITYPUB_ENABLED or is_suspended(f"https://{actor_host}/"):
         raise Http404
@@ -65,8 +59,7 @@ def remote_list(
             "next_page_url": next_page_url,
         },
     )
-    # As a peer's post is: kept off the timelines by its author is kept out of
-    # search engines too.
+    # As a peer's post is: kept off the timelines by its author, kept out of search engines.
     if row.visibility != PUBLIC_AUDIENCE:
         response["X-Robots-Tag"] = "noindex"
     return response

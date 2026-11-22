@@ -1,8 +1,6 @@
 """A list as another server reads it: its ``Shelf`` at the list's address, and its titles.
 
-Who may read it is the list's own visibility, asked of whoever signed the
-request, exactly as a post of its owner's is (:mod:`fedi.serving`). Anything
-somebody may not read answers 404, as a missing list does.
+Access follows the list's visibility for the request's signer; unreadable answers 404.
 """
 
 from django.conf import settings
@@ -21,9 +19,7 @@ from .selectors import list_header, listed_works
 def _list_read(request, list_id):
     """Return a list another server asks for, its author, and who it is read for.
 
-    Who signed is read before anything about the list is: list ids are numbered in
-    sequence, and a 429 owed to some lists and not others would tell a prober which
-    ones are for followers.
+    The signer is read first: with sequential ids, a 429 on some would reveal followers-only lists.
     """
     signer = signer_for(request)
     lst = (
@@ -52,8 +48,8 @@ def list_as_activitystreams(request, list_id):
 def list_items(request, list_id):
     """Answer the collection of a list's titles, or one page of a hundred of them."""
     if not wants_activitypub(request):
-        # An address for servers. A reader is sent to the list's page whatever stands at
-        # this number, so the answer says nothing about which lists exist.
+        # An address for servers. A reader goes to the list's page whatever stands at this number,
+        # so nothing says which lists exist.
         response = redirect("list_detail", list_id=list_id)
         patch_vary_headers(response, ["Accept"])
         return response

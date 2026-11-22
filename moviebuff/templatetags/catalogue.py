@@ -9,5 +9,4 @@ register = template.Library()
 
 @register.filter
 def genre(name: str) -> str:
-    """A genre, as stored and matched, named in the reader's language."""
     return genre_name(name)

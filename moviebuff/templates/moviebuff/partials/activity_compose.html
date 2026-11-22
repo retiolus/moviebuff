@@ -1,26 +1,6 @@
 {% load i18n %}
-{% comment %}
-The box an answer is written in. Takes `note_id` — the post being answered —
-`parent_reply` when the answer hangs from another answer rather than from the
-post, `toggle_id` (the switch that shows this), `field_id`, `here` (where to
-come back to without script), `target` (what a scripted send redraws),
-`error`, on the way back from a send that was refused, and `choices` /
-`chosen`: who the answer may be for, never wider than what it answers, and
-which of those is offered first.
-
-One box, wherever an answer is written: under a post, and under an answer to
-one. It used to be two — a one-line field in the feed, a labelled textarea on
-the post's own page — which is two things to keep in step for no gain, because
-the reader writing in them is doing the same thing either way.
-
-Folded shut and opened by the reply control beside it, which is why it carries
-no heading: what it is for is said by what was pressed to see it.
-
-Sent without script by the button, and with it by the same button through
-HTMX, which puts the answer in the thread rather than redrawing the page under
-the reader. `required` keeps an empty one from being sent at all — the server
-still refuses it, but the reader hears about it before the round trip.
-{% endcomment %}
+{% comment %}Takes `note_id`, `parent_reply`, `toggle_id`, `field_id`, `here`, `target`, `error`, `choices` / `chosen`.
+`required` only spares a round trip: the server refuses an empty answer too.{% endcomment %}
 <form class="activity-say" method="post" action="{% url 'reply_post' %}"
       hx-post="{% url 'reply_post' %}" hx-target="{{ target }}" hx-swap="outerHTML"
       data-reset-on-success data-reset-toggle="{{ toggle_id }}">
@@ -28,15 +8,10 @@ still refuses it, but the reader hears about it before the round trip.
     <input type="hidden" name="note_id" value="{{ note_id }}">
     {% if parent_reply %}<input type="hidden" name="parent_reply" value="{{ parent_reply }}">{% endif %}
     <input type="hidden" name="next" value="{{ here }}">
-    {% comment %}Which thread the answer joins: the whole of one on the post's
-    own page, or the last two of it under a card. Both are drawn from the same
-    fragment and only the caller knows which was on screen.{% endcomment %}
+    {% comment %}The whole thread on the post's page, the last two under a card: only the caller knows which.{% endcomment %}
     <input type="hidden" name="view" value="{% if full %}page{% else %}feed{% endif %}">
     {% if error %}<p class="activity-say-error" role="alert">{{ error }}</p>{% endif %}
     <div class="activity-say-row">
-        {% comment %}The reader's own face, at the size the faces above it are:
-        the box is the next answer in the thread, and lining it up with them is
-        what says so.{% endcomment %}
         <span class="activity-reply-avatar" aria-hidden="true">
             {% include 'moviebuff/components/avatar.html' with src=request.user.userprofile.avatar_url size=32 %}
         </span>
@@ -55,9 +30,6 @@ still refuses it, but the reader hears about it before the round trip.
             {% endfor %}
         </select>
         {% endif %}
-        {% comment %}A label and not a bare glyph: this is the one control on a
-        card that commits something the reader wrote, and it is worth being
-        sure about.{% endcomment %}
         <label class="btn btn-sm btn-outline-secondary" for="{{ toggle_id }}">{% translate "Cancel" %}</label>
         <button class="btn btn-sm btn-primary" type="submit">
             <i class="bi bi-send" aria-hidden="true"></i> {% translate "Reply" %}

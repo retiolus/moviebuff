@@ -1,13 +1,4 @@
-"""Finding the title an imported entry names, and knowing when we are guessing.
-
-The ways in are tried in order of how much each proves, and the order is
-the point: a number already paired here is free and certain, TMDB's own number
-names a title rather than suggesting one, a correspondence table turns a number
-no search could recover into an anchor, and a title is the last resort — good
-enough to offer, never good enough to act on unasked. Whichever answered, a row
-that named a season of a series is then narrowed onto that season, because the
-numbers a source carries name the series and never the part of it.
-"""
+"""Finding the title an imported entry names, and knowing when we are guessing."""
 
 from unittest.mock import Mock
 
@@ -86,8 +77,6 @@ class NormaliseTests(SimpleTestCase):
 
 
 class KnownIdTests(TestCase):
-    """An identifier paired here once resolves for nothing ever after."""
-
     def test_a_films_number_resolves_without_asking_anything(self):
         movie = Movie.objects.create(tmdb_id=129, title="Spirited Away", overview="")
         MovieExternalId.objects.create(
@@ -115,17 +104,12 @@ class KnownIdTests(TestCase):
         )
 
         self.assertEqual(match.season, season)
-        # The show comes along whichever level resolved, so the review page can
-        # group seasons under their series without opening each row.
         self.assertEqual(match.show, show)
         self.assertTrue(match.certain)
 
     def test_a_series_number_is_never_read_off_the_film_shelf(self):
-        # TMDB keeps two catalogues and numbers each from one, so 1396 is a
-        # series there and also an unrelated film. A media server is the first
-        # source to hand those numbers over for series as well as films, and
-        # reading one on whichever shelf answered first files somebody's evening
-        # under a title they have never seen — ticked, and called certain.
+        # 1396 is a series on TMDB and an unrelated film: the wrong shelf would file a viewing as
+        # certain.
         Movie.objects.create(tmdb_id=1396, title="Some unrelated film", overview="")
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
 
@@ -148,8 +132,8 @@ class KnownIdTests(TestCase):
         self.assertEqual(match.movie, movie)
 
     def test_a_tvdb_number_is_never_read_off_the_other_shelf(self):
-        # TheTVDB numbers its films and its series in two spaces that overlap:
-        # Wikidata files the one on films, TMDB the other on series.
+        # TheTVDB numbers films and series in two overlapping spaces (Wikidata files the one, TMDB
+        # the other).
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         TvExternalId.objects.create(show=show, provider="tvdb", value="169", source="tmdb")
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")
@@ -168,9 +152,7 @@ class KnownIdTests(TestCase):
         self.assertIsNone(series.movie)
 
     def test_a_number_meaning_one_thing_on_both_shelves_is_asked_of_both(self):
-        # An IMDb number is one space for films and series alike, so a source
-        # that called a series a film — which the list-keeping ones do — is not
-        # made to lose the pairing it already has here.
+        # An IMDb number is one space for both: a series filed as a film must keep its pairing.
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         TvExternalId.objects.create(
             show=show, provider="imdb", value="tt0903747", source=SOURCE_MAPPING
@@ -184,8 +166,6 @@ class KnownIdTests(TestCase):
 
 
 class PeersPairingTests(TestCase):
-    """A number only another server paired, first claim standing, is never taken as certain."""
-
     @classmethod
     def setUpTestData(cls):
         cls.godfather = Movie.objects.create(tmdb_id=238, title="The Godfather", overview="")
@@ -226,8 +206,6 @@ class PeersPairingTests(TestCase):
 
 
 class MappingTests(TestCase):
-    """The correspondence table, which is the only way in for an anime list."""
-
     def test_a_number_becomes_a_season_and_the_show_is_catalogued(self):
         mapping = {
             "51009": AnimeMapping(
@@ -290,9 +268,8 @@ class MappingTests(TestCase):
         self.assertTrue(match.note)
 
     def test_a_film_the_table_files_under_a_series_is_used_but_not_trusted(self):
-        # What the table does with an anime film: Cowboy Bebop's is season 0 of
-        # the series, not a film of its own. The pairing is still used — two
-        # identities for one title would be worse — but a member is asked.
+        # Cowboy Bebop's film is season 0 of the series: the pairing is used, and the member is
+        # asked.
         mapping = {"5": AnimeMapping(kind=TV, tmdb_id=30991, ids={"mal": "5"}, season_number=0)}
 
         match = Matcher(connector=a_connector(), mapping=mapping).match(
@@ -349,8 +326,6 @@ class MappingTests(TestCase):
         self.assertEqual((again.season.season_number, again.episode_offset), (2, 11))
 
     def test_a_pairing_the_kinds_disagree_about_is_used_but_not_filed(self):
-        # Filing it would make the next import certain of what this one is
-        # asking the member about.
         mapping = {"43": AnimeMapping(kind=TV, tmdb_id=95479, ids={"mal": "43"}, season_number=0)}
 
         match = Matcher(connector=a_connector(), mapping=mapping).match(
@@ -374,8 +349,6 @@ class MappingTests(TestCase):
 
 
 class TmdbFindTests(TestCase):
-    """A source carrying only IMDb's or TheTVDB's numbers, as TV Time did."""
-
     def test_a_series_known_by_its_tvdb_number_is_asked_of_tmdb_and_certain(self):
         connector = a_connector(find_tmdb_id=95479)
 
@@ -446,8 +419,6 @@ def episode_entry(title, imdb):
 
 
 class LoneEpisodeTests(TestCase):
-    """An episode IMDb names by its own number, with no series, season or place."""
-
     def test_tmdb_places_it_on_its_season_at_its_own_episode_and_it_is_filed(self):
         connector = a_connector(find_episode=(95479, 2, 5))
         entry = episode_entry("Jujutsu Kaisen: Hidden Inventory", "tt2301451")
@@ -502,8 +473,8 @@ class LoneEpisodeTests(TestCase):
         self.assertFalse(match.certain)
 
     def test_a_series_row_with_one_episode_and_no_season_is_not_a_lone_episode(self):
-        # An anime counted by cour, as MyAnimeList or Simkl read one: no season,
-        # its episodes numbered from one.
+        # An anime counted by cour, as MyAnimeList or Simkl read one: no season, episodes numbered
+        # from one.
         connector = a_connector(
             search_tv=[{"id": 95479, "name": "Jujutsu Kaisen", "first_air_date": "2020-10-03"}]
         )
@@ -555,8 +526,6 @@ class LoneEpisodeTests(TestCase):
 
 
 class TitleSearchTests(TestCase):
-    """All a Letterboxd export leaves to go on."""
-
     def test_one_exact_title_in_the_right_year_is_as_good_as_an_identifier(self):
         connector = a_connector(
             search_movie=[{"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"}]
@@ -681,7 +650,7 @@ class TitleSearchTests(TestCase):
         match = Matcher(connector=connector).match(movie_entry("Spirited Away"))
 
         self.assertEqual(match.movie.tmdb_id, 129)
-        # An exact title alone is a remake away from being the wrong film.
+        # An exact title alone is a remake away from the wrong film.
         self.assertFalse(match.certain)
 
     def test_the_year_is_dropped_when_it_finds_nothing_at_all(self):
@@ -713,14 +682,6 @@ class TitleSearchTests(TestCase):
 
 
 class CrossKindTests(TestCase):
-    """What a source is not in a position to say.
-
-    Letterboxd holds films, so it files a series a member logged there as a
-    film. Asking TMDB's film catalogue alone is what leaves those rows with
-    nothing at all — and, since the correction page searches the row's kind,
-    with no way back either.
-    """
-
     def test_the_kind_the_source_gave_is_asked_first_and_believed(self):
         connector = a_connector(
             search_movie=[{"id": 129, "title": "Spirited Away", "release_date": "2001-07-20"}],
@@ -742,7 +703,6 @@ class CrossKindTests(TestCase):
 
         self.assertEqual(match.show.tmdb_id, 95479)
         self.assertIsNone(match.movie)
-        # The source did say film, so agreeing to a series is the member's act.
         self.assertFalse(match.certain)
         self.assertIn("series", str(match.note))
 
@@ -764,8 +724,7 @@ class CrossKindTests(TestCase):
         self.assertEqual(str(match.note), "Nothing on TMDB answers to this title.")
 
     def test_a_year_that_found_nothing_is_dropped_but_said(self):
-        # The dangerous one: a title matching exactly, in a year nobody checked,
-        # would otherwise arrive ticked and be written without being read.
+        # A title matching exactly in an unchecked year must not arrive ticked.
         connector = Mock()
         connector.search_movie.side_effect = [
             [],
@@ -795,15 +754,6 @@ class CrossKindTests(TestCase):
 
 
 class SeasonOfASeriesTests(TestCase):
-    """A row that is about one season of a series, named by the series' numbers.
-
-    The shape a media server's library arrives in: it catalogues every episode,
-    so it knows exactly which season each sits in, and it keeps no catalogue
-    number for a season to be named by. Landing such a row on the series would
-    take "three episodes of season five" and tick off the first three episodes of
-    season one — wrong in a way nobody would ever notice.
-    """
-
     def test_a_seasons_row_lands_on_the_season_its_numbers_and_figure_name(self):
         connector = a_connector()
 
@@ -820,8 +770,6 @@ class SeasonOfASeriesTests(TestCase):
         self.assertEqual(match.show.tmdb_id, 95479)
         self.assertEqual(match.season.season_number, 2)
         self.assertTrue(match.certain)
-        # Where the entry starts inside the season is a thing only the anime
-        # table knows; a media server counts each season from its own first.
         self.assertEqual(match.episode_offset, 0)
 
     def test_a_season_tmdb_does_not_hold_is_left_for_the_member_to_settle(self):
@@ -836,8 +784,7 @@ class SeasonOfASeriesTests(TestCase):
 
         self.assertEqual(match.show.tmdb_id, 95479)
         self.assertIsNone(match.season)
-        # Found, and not acted on: the count beside it belongs to a season this
-        # catalogue cannot open, so ticking it would tick the wrong episodes.
+        # Found, not acted on: the count belongs to a season this catalogue cannot open.
         self.assertFalse(match.certain)
         self.assertIn("season", str(match.note))
 

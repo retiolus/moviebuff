@@ -24,20 +24,14 @@ from .services.replies import MAX_REPLY_CHARS
 class ReplyForm(forms.Form):
     """One answer to one post.
 
-    ``note_id`` names the post being answered; the service behind this refuses
-    any that this server does not already hold, so a hidden field cannot be
-    edited into an instruction to go and talk to somewhere else.
+    ``note_id`` must name a post this server holds: a hidden field cannot send us elsewhere.
     """
 
     note_id = forms.CharField(max_length=NOTE_ID_MAX, widget=forms.HiddenInput)
-    # Which answer under that post this one hangs from, when it hangs from one
-    # rather than from the post itself. A row of ours and not an address: the
-    # view checks the row belongs to the post named above, which is what stops
-    # a hidden field being edited into an answer to somebody else's thread.
+    # The answer this one hangs from: a row of ours, which the view checks belongs to the post
+    # above.
     parent_reply = forms.IntegerField(required=False, widget=forms.HiddenInput)
-    # Who the answer is for. Checked against what it answers by the service
-    # behind this form, which refuses anything wider; left out, it is as wide
-    # as what it answers.
+    # Checked by the service, which refuses anything wider than what it answers.
     visibility = forms.ChoiceField(
         label=pgettext_lazy("who may read a post", "Who can see it"),
         choices=Visibility.choices,
@@ -61,9 +55,7 @@ class ReplyForm(forms.Form):
 class ReplyDeleteForm(forms.Form):
     """The one answer being taken back.
 
-    Names a row of ours and nothing else; whether it is the caller's to take
-    back is the service's to decide, and it decides it from the answer's own
-    author rather than from anything sent with this.
+    Names a row of ours; the service decides from the answer's author whether it is the caller's.
     """
 
     reply = forms.IntegerField(widget=forms.HiddenInput)
@@ -86,10 +78,7 @@ class FollowAnswerForm(FollowerForm):
 class AccountForm(forms.Form):
     """An account a member blocks, mutes, or stops doing either to.
 
-    Named by its address, and only an account this server has heard of: one of
-    ours, or a peer it has already looked up. A field edited to name anything
-    else is refused rather than recorded. One ``actor`` already blocks or mutes
-    is known enough, even once it is gone, so that it can be let go of.
+    Only an account this server has heard of; one already blocked or muted can always be let go.
     """
 
     account = forms.CharField(max_length=FediBlocking._meta.get_field("remote_actor_id").max_length)
@@ -113,8 +102,7 @@ class AccountForm(forms.Form):
         return account
 
 
-# Dot-separated labels of letters, digits and inner hyphens, ending in a
-# top-level name that is not all digits (RFC 1123, in its IDNA form).
+# Dot-separated labels, ending in a top-level name that is not all digits (RFC 1123, IDNA form).
 HOST_NAME = re.compile(
     r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]*[a-z][a-z0-9-]*"
 )
@@ -123,8 +111,7 @@ HOST_NAME = re.compile(
 class DomainBlockForm(forms.ModelForm):
     """A server to suspend, limit or refuse the reports of, written however a moderator pastes it.
 
-    The domain is fixed once a block exists: a block is changed in place, and
-    another domain is another block.
+    The domain is fixed once a block exists: another domain is another block.
     """
 
     class Meta:
@@ -175,30 +162,25 @@ class DomainBlockForm(forms.ModelForm):
         return cleaned
 
     def validate_unique(self):
-        # The one unique field is the domain, which clean_domain checks with a
-        # way to the block that has it; the service saves by domain either way.
+        # The one unique field is the domain, which clean_domain checks.
         pass
 
     def clean_domain(self) -> str:
         if self.instance.pk:
             return self.instance.domain
         typed = self.cleaned_data["domain"].strip().lower()
-        # Shared block lists write a domain and its subdomains as "*.domain",
-        # which is what a block here already covers.
+        # Shared block lists write a domain and its subdomains as "*.domain"; a block covers both.
         typed = typed.removeprefix("*.")
         try:
             host = host_name(urlsplit(typed if "//" in typed else f"//{typed}").hostname or "")
         except ValueError as err:
             raise forms.ValidationError(_("That is not a server's name.")) from err
-        # Anything else, a name the codec could not spell in ASCII, a wildcard or
-        # an obfuscated name a list printed, would be kept as a block that
-        # matches no server while the list says it does.
+        # A wildcard or obfuscated name would be kept as a block matching no server.
         if not HOST_NAME.fullmatch(host):
             raise forms.ValidationError(_("That is not a server's name."))
         here = host_name(urlsplit(settings.ACTIVITYPUB_DOMAIN).hostname or "")
         if host == here:
             raise forms.ValidationError(_("That is this server."))
-        # A block covers the servers under a domain, and this one may be one.
         if here.endswith(f".{host}"):
             raise forms.ValidationError(_("This server is under that domain."))
         self.already_blocked = FediDomainBlock.objects.filter(domain=host).first()

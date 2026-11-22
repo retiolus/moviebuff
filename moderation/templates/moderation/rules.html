@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The server's rules, in the order the About page lists them, each to
-reword, move or retire; and a form to add one. A retired rule leaves the list
-and is kept, so that the log's account of it still reads.{% endcomment %}
+{% comment %}A retired rule is kept so the log still reads.{% endcomment %}
 
 {% block page_title %}{% translate "Rules" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

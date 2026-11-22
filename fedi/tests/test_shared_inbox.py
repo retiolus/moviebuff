@@ -121,8 +121,8 @@ class SharedInboxRoutingTests(TestCase):
         self.assertEqual(FediInboxActivity.objects.count(), 0)
 
     def test_a_public_post_reaches_the_accounts_that_follow_its_author(self):
-        # Nothing in a public Create names us: it is addressed to the public
-        # collection and to the sender's own followers, and we are one of them.
+        # Nothing in a public Create names us: it is addressed to the public collection and the
+        # sender's followers, and we are one of them.
         FediFollowing.objects.create(
             actor=self.user.fediactor,
             remote_actor_id=self.remote_actor,
@@ -253,9 +253,8 @@ class SharedInboxRoutingTests(TestCase):
 
     @override_settings(FEDI_INBOX_RATELIMIT=2, TRUSTED_PROXIES=["127.0.0.1"])
     def test_one_peer_spending_its_turn_does_not_cost_another(self):
-        # Every delivery reaches gunicorn from nginx, so counted by the address
-        # on the socket the whole Fediverse shares thirty deliveries a minute and
-        # one chatty server stops every other one from reaching this inbox.
+        # Every delivery reaches gunicorn from nginx, so counted by the socket address the whole
+        # Fediverse would share thirty deliveries a minute.
         def delivery(number):
             return {
                 "type": "Create",

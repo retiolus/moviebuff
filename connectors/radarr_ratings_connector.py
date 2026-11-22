@@ -1,8 +1,5 @@
-"""IMDb, Metacritic and Trakt scores for a movie, keyed by its IMDb id.
-
-The Radarr project runs a public metadata feed that folds several rating sources
-into one answer, addressed by IMDb id and needing no account. It covers films
-only — there is no series equivalent — so this is a movie-side client.
+"""IMDb, Metacritic and Trakt scores for a movie from the Radarr metadata feed, keyed by IMDb id
+(films only).
 """
 
 from __future__ import annotations
@@ -11,9 +8,7 @@ from ._http import request_json
 
 _URL = "https://api.radarr.video/v1/movie/imdb/{imdb_id}"
 
-# What the feed calls each source, mapped to our own keys. Rotten Tomatoes and
-# TMDB are left out on purpose: RT is read richer (critic and audience) from its
-# own index, and TMDB we already store on the row.
+# Rotten Tomatoes is read richer from its own index and TMDB is already on the row.
 _SOURCES = {
     "Imdb": "imdb",
     "Metacritic": "metacritic",

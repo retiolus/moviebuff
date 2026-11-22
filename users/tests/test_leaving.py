@@ -41,8 +41,6 @@ SENT = SimpleNamespace(status_code=202, text="")
     ROOT_URLCONF="moviebuff.urls",
 )
 class LeavingTestCase(TestCase):
-    """Alice leaves; Dave follows her here, and Bob elsewhere."""
-
     def setUp(self):
         cache.clear()
         self.alice = a_member("alice", display_name="Alice A.")
@@ -179,8 +177,7 @@ class HiddenTests(LeavingTestCase):
 
 
 class WhereTheStateIsWrittenTests(LeavingTestCase):
-    """The refusal holds where the row is written, read under the lock taken by key: a check
-    made before it, filtered on the value, would not wait for a leaving not yet committed."""
+    """The refusal holds where the row is written, under the lock taken by key."""
 
     def test_nothing_but_the_member_replaces_or_clears_a_leaving(self):
         self.ask_to_leave()

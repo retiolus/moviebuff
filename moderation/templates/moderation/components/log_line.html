@@ -1,11 +1,5 @@
 {% load i18n %}
-{% comment %}One line of the log. Takes `line`, a ModerationAction carrying what
-moderation.views.log reads off it: `by_shown`, `target_shown` and `changes`, and for
-a post's line read by `lines_shown`, `post_url`, `post_removed` and `post_restorable`,
-which offers the post back to whoever may open account pages; `log_back` is where that
-leads after.
-Names are what was copied at the time, so a line still reads after its author or
-its target is gone; once its retention has passed it has neither, and says so.{% endcomment %}
+{% comment %}Takes `line` with `by_shown`, `target_shown`, `changes` and, for a post's line, `post_url`, `post_removed`, `post_restorable`, `log_back`. Names are copies: past retention a line has neither.{% endcomment %}
 <li class="mod-log-line">
     <time class="mod-log-when text-secondary small" datetime="{{ line.created_at|date:'c' }}">{{ line.created_at|date:"DATETIME_FORMAT" }}</time>
     <p class="mb-0">

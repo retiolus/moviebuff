@@ -1,12 +1,4 @@
-"""The admin panels whose rows other servers hold a copy of, and why they only show.
-
-An edit made here tells no peer anything. A follow deleted here would still stand
-on the other server; a post deleted here would take its answers with it while the
-peer went on serving it; an actor deleted here would leave its account behind, to
-be given a new key on the next save of its profile. Deleting the member is the
-way an account goes, and it has to keep working through these panels' refusals.
-The actor panel never shows the private key.
-"""
+"""The admin panels whose rows other servers hold a copy of, and why they only show."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -110,7 +102,6 @@ class ToldToPeersAdminTests(TestCase):
         self.assertIn(self.actor.public_key_pem.splitlines()[1], page.content.decode())
 
     def test_a_member_can_still_be_erased_from_the_users_panel(self):
-        """The cascade reaches every panel above, and none of them may stop it."""
         User = get_user_model()
         url = reverse(
             f"admin:{User._meta.app_label}_{User._meta.model_name}_delete", args=[self.member.pk]

@@ -1,12 +1,4 @@
-"""One episode, one spelling.
-
-The site wrote an episode two ways. A note's sentence and the card drawn from it
-said "S01E02"; the trail, the heading, the tab and every line of a history said
-"S1E2" — and so did the ``name`` on the tag of the very note whose sentence said
-the other. A card and the page it opened named the same episode differently, and
-the one place that documented the rule documented the spelling the pages did not
-use.
-"""
+"""One episode, one spelling."""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase

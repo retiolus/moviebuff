@@ -14,7 +14,8 @@ SIGN_UP_STATES = ("waiting", "unconfirmed", "refused")
 
 def sign_up_queue(state: str = "waiting", *, newest_first: bool | None = None):
     """The requests to answer or still waiting for their address, oldest first; or those
-    turned down, latest first. ``newest_first`` turns either around."""
+    turned down, latest first. ``newest_first`` turns either around.
+    """
     if state == "refused":
         requests, when = live_sign_ups().filter(refused_at__isnull=False), "refused_at"
     elif state == "unconfirmed":
@@ -28,11 +29,9 @@ def sign_up_queue(state: str = "waiting", *, newest_first: bool | None = None):
 
 
 def with_warnings(requests: list[SignUpRequest]) -> list[SignUpRequest]:
-    """Mark on each request what a moderator should know before answering it.
+    """Mark on each request what a moderator should know before answering it, in two queries.
 
-    ``blocked_by``: the blocked provider its address is from, blocked since it
-    asked. ``address_in_use``: a member already signs in with that address.
-    Two queries for the whole page.
+    ``blocked_by``: provider blocked since it asked; ``address_in_use``: a member signs in with it.
     """
     addresses = {request.email.lower() for request in requests}
     in_use = set(

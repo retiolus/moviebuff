@@ -1,11 +1,4 @@
-"""E-mail from this server, when its operator gave it a mail server to send through.
-
-Every message is optional. A server without ``EMAIL_HOST`` sends nothing and
-says so in its log, and whoever it would have written to reads the same thing
-on a page; nothing a person does is refused or held up for want of e-mail.
-Sending happens out of band, once the change it tells of is committed, so a
-slow or broken mail server costs a worker, never a page.
-"""
+"""E-mail from this server when its operator gave it a mail server, sent out of band."""
 
 import socket
 import ssl
@@ -27,13 +20,9 @@ def can_send() -> bool:
 def send_later(
     *, to: str, template: str, context: dict, language: str, purpose: str, then=None
 ) -> bool:
-    """Write ``template`` to ``to`` in ``language`` once the transaction commits.
+    """Write ``template`` to ``to`` in ``language`` on commit; return whether one was queued.
 
-    ``template`` names two files, ``<template>_subject.txt`` and
-    ``<template>.txt``. ``purpose`` names the message in the log, which never
-    holds the address. ``then`` is a task signature called with whether the
-    mail server took the message, once it is done trying. Returns whether a
-    message was queued.
+    ``purpose`` names the log line; ``then`` is a task signature called once the server has tried.
     """
     if not to:
         return False
@@ -59,9 +48,7 @@ def _queue(to: str, subject: str, body: str, purpose: str, then) -> None:
 class _CheckedAs:
     """An SSL context that checks every certificate against one name.
 
-    smtplib hands its context the host it dialled as ``server_hostname``, used
-    both for the name sent in the handshake and for the one the certificate
-    must carry; ``wrap_socket`` is all it ever calls.
+    smtplib hands its context the dialled host as ``server_hostname``.
     """
 
     def __init__(self, context: ssl.SSLContext, name: str) -> None:
@@ -73,12 +60,9 @@ class _CheckedAs:
 
 
 class EmailBackend(smtp.EmailBackend):
-    """Django's SMTP backend, checking the certificate against ``EMAIL_TLS_SERVER_NAME``.
+    """Django's SMTP backend, checking the certificate against ``EMAIL_TLS_SERVER_NAME`` when set.
 
-    Without the name it is Django's own. With it, the mail server settings
-    accepted it for, one on this machine reached at ``EMAIL_HOST``, has its
-    certificate still verified in full, only against the public name it
-    carries. Any other host a connection is opened to keeps its own name.
+    The certificate is still verified in full, only against the public name it carries.
     """
 
     @cached_property

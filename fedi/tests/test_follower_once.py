@@ -39,8 +39,8 @@ class OneFollowerPerActorTests(TestCase):
             self.make_follower()
 
     def test_a_second_request_finds_the_row_rather_than_raising(self):
-        # Once two rows existed, the ``get`` inside ``get_or_create`` matched
-        # both and threw: the peer's next Follow could not be answered at all.
+        # With two rows, the ``get`` inside ``get_or_create`` matched both and raised: the peer's
+        # next Follow could not be answered.
         first = self.make_follower()
 
         found, created = FediFollower.objects.get_or_create(actor=self.actor, remote_actor_id=PEER)

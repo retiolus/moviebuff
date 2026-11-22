@@ -40,8 +40,7 @@ def drawn(decision: AccountDecision) -> AccountDecision:
 def account_standing(request):
     """List the restriction that holds and the decisions about the member, newest first.
 
-    Opening it is what marks the decisions seen; the ones that were not are drawn
-    as new this once.
+    Opening marks them seen; the unseen are drawn as new this once.
     """
     columns = profile_columns(request)
     restriction = restriction_in_force(columns[1], columns[2]) if columns else ""

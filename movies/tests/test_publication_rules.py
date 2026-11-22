@@ -1,11 +1,4 @@
-"""What a film entry publishes, by the rules a member's posts follow.
-
-Sent or only published is decided when the post is first written: news is sent, a
-record of the past is published without sending — except words written as a
-review, which are news whenever they are written. A correction follows the post
-it corrects. Leaving a shelf is said once, only about a post that stands, and for
-a viewing only once no other viewing of the film is left.
-"""
+"""What a film entry publishes: news is sent, the past only published (reviews are news)."""
 
 import datetime
 
@@ -297,8 +290,6 @@ class AnotherAudienceTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class NothingChangedTests(TestCase):
-    """A correction saved exactly as it stood writes and posts nothing, and says so."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()
@@ -365,8 +356,6 @@ class NothingChangedTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class OneRemovalRuleTests(TestCase):
-    """A press on an old post is asked about by the server, wherever the press came from."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()
@@ -448,8 +437,6 @@ class OneRemovalRuleTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WatchedAgainTests(TestCase):
-    """A rewatch from the site: today in one press, or another day from its form."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()

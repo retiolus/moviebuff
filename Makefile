@@ -1,29 +1,13 @@
-# Translation catalogues.
-#
-# The flags are not optional decoration — they are what keeps the catalogues
-# mergeable when translations arrive from outside this repository:
-#
-#   --add-location=file  line numbers churn on every edit and turn each
-#                        translator's commit into a conflict; the file name is
-#                        enough to find a string.
-#   --keep-pot           locale/django.pot is committed, and is what an external
-#                        platform reads to open a language nobody has started.
-#   --no-obsolete        strings deleted from the source leave with them.
-#   --ignore             docs/ is prose, and the vendor and env trees are not
-#                        ours to translate.
-#
+# Translation catalogues; the flags keep them mergeable with outside translations.
+#   --add-location=file  line numbers would conflict on every translator commit
+#   --keep-pot           locale/django.pot is committed for external platforms
+#   --no-obsolete        deleted strings leave with their source
 # Requires GNU gettext: apt install gettext
 
 PYTHON ?= .venv/bin/python
 
-# Settings read the environment and refuse to import without it, so every target
-# has to load a file before it can call manage.py. Override for another one:
-#   make compile-messages ENV_FILE=env/.env.prod
-#
-# DJANGO_ENV=test is what makes the settings module importable here: outside the
-# test branch it demands a CELERY_BROKER_URL that env/.env.dev does not carry.
-# Extracting strings and building a .mo depend on no environment at all — these
-# targets need the settings to import, not a broker to answer.
+# Settings refuse to import without an env file: override with ENV_FILE=env/.env.prod.
+# DJANGO_ENV=test avoids the CELERY_BROKER_URL that env/.env.dev does not carry.
 ENV_FILE ?= env/.env.dev
 LOAD_ENV = set -a; . ./$(ENV_FILE); DJANGO_ENV=test; set +a;
 
@@ -50,11 +34,9 @@ check-messages:
 		exit 1; \
 	}
 
-# The PostgreSQL env/.env.dev points at: the major version production runs,
-# reachable from this machine only. Its data outlives the container in the
-# moviebuff-pgdata volume; `docker rm -f moviebuff-pg && docker volume rm
-# moviebuff-pgdata` starts over. The readiness probe goes through TCP because
-# the image's first start serves its socket before it has created the database.
+# The PostgreSQL env/.env.dev points at, in the production major version; data lives in the
+# moviebuff-pgdata volume (`docker rm -f moviebuff-pg && docker volume rm moviebuff-pgdata` resets).
+# The readiness probe uses TCP: the first start serves its socket before creating the database.
 DB_CONTAINER = moviebuff-pg
 
 ## Start the local PostgreSQL (Docker), creating it on first use
@@ -65,10 +47,8 @@ db:
 		postgres:17-alpine >/dev/null
 	@until docker exec $(DB_CONTAINER) pg_isready -q -h 127.0.0.1 -U moviebuff; do sleep 1; done
 
-# The tests marked slow are left out unless SLOW is set, as a release wants. The
-# database is kept between runs; one left behind by a run stopped halfway through
-# a test that walks the migrations no longer migrates, and `make test KEEPDB=`
-# builds it afresh.
+# Slow tests need SLOW=1 (before a release). A kept database left by a run stopped
+# mid-migration test fails to migrate: `make test KEEPDB=` rebuilds it.
 KEEPDB ?= --keepdb
 TEST_FLAGS = --parallel auto $(KEEPDB) $(if $(SLOW),,--exclude-tag slow)
 

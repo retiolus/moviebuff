@@ -14,7 +14,6 @@ from movies.selectors import logged_entry
 
 
 def complete_movie(**overrides):
-    """Return a movie TMDB has nothing left to add to, so no view refetches it."""
     fields = {
         "tmdb_id": 550,
         "title": "Fight Club",
@@ -111,8 +110,8 @@ class LogMovieTests(TestCase):
         self.assertEqual(Watched.objects.filter(user=self.user, movie=self.movie).count(), 1)
 
     def test_a_log_expanded_from_an_old_counter_reopens_the_one_holding_the_review(self):
-        # The 0016 migration left blank companions beside the entry that carries
-        # the rating and the review; the interface must reopen the real one.
+        # The 0016 migration left blank companions beside the real entry: the interface must reopen
+        # the real one.
         kept = Watched.objects.create(
             user=self.user,
             movie=self.movie,
@@ -169,8 +168,6 @@ class EditViewingTests(TestCase):
 
 
 class OneGradePerTitleTests(TestCase):
-    """A film has one rating and one review, held by its first viewing still standing."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()

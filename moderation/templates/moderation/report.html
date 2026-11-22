@@ -1,11 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail moderation_text %}
 
-{% comment %}One report: whom it is about and who sent it, the copies of the posts
-it names as they read when it was made, the moderators' notes, and what was done
-with it. Closing asks how it ended; whoever sent it through the public form is
-told.{% endcomment %}
-
 {% block page_title %}{% blocktranslate with number=report.pk %}Report #{{ number }}{% endblocktranslate %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

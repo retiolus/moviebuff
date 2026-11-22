@@ -1,15 +1,5 @@
-{% load i18n %}{% comment %}
-Something arrived while this page was being read. A reader at the very top of
-the whole list has it put in place on its own (`live.js`); one who has
-scrolled is offered it instead, because a list that grows under the eye moves
-everything they were looking at. So is one reading a single kind: opening the
-list marks every kind read, and what arrived may not be of that kind.
-
-Following the link reopens the list in place, which is also what marks the new
-arrivals read: the whole page is asked for, without htmx's headers, so that it
-is the page a visitor would get and not a slice of it. Present and empty when
-there is nothing, so the poll has something to swap into.
-{% endcomment %}<div id="notif-fresh" class="notif-fresh"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% load i18n %}{% comment %}A reader at the top has it put in place (`live.js`); one scrolled, or reading a single kind, is offered it.
+The link reopens the whole page, without htmx's headers, which marks the arrivals read. Present and empty when nothing is new.{% endcomment %}<div id="notif-fresh" class="notif-fresh"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if count %}
     {% url 'notifications' as list_url %}
     <a class="notif-fresh-link btn btn-sm btn-primary"{% if not kind %} data-fresh-lines{% endif %}

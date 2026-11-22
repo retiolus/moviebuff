@@ -1,10 +1,6 @@
 """The one button the remote-state panel offers, and where pressing it lands.
 
-Nothing else refreshes a remote row on demand. The sweep runs on its own clock
-and backs off further with every failure, so somebody administering this server
-who is looking at a row that has been failing for a week has this action or
-nothing. Pinned: that it is drawn on the changelist at all, and that pressing it
-hands the reading to a worker instead of dialling the peer from the admin page.
+The sweep backs off further with every failure, so this action is the only on-demand refresh.
 """
 
 from unittest.mock import patch
@@ -26,16 +22,14 @@ class RemoteStateAdminTests(TestCase):
             username="admin", email="a@example.com", password="pass-for-tests"
         )
         self.client.force_login(staff)
-        # A row has to exist for the panel to offer any action: the changelist
-        # draws the action form only once the query has counted something
-        # (django/contrib/admin/views/main.py:339).
+        # A row must exist: the changelist draws the action form only once the query has counted
+        # something.
         self.state = FediRemoteState.objects.create(
             ap_id="https://ex.com/a", kind=FediRemoteState.ACTOR, host="ex.com"
         )
         self.url = reverse("admin:fedi_fediremotestate_changelist")
 
     def test_admin_refresh_action_hands_the_reading_to_a_worker(self):
-        """The peer may be down, and the admin page must not wait on it to answer."""
         with (
             patch("fedi.tasks.refresh_remote_states.delay") as worker,
             patch("fedi.services.refresher.refresh_actor") as refresh_actor,
@@ -62,7 +56,6 @@ class RemoteStateAdminTests(TestCase):
         self.assertNotContains(answer, "asked to be read again")
 
     def test_the_rows_asked_for_are_read_whatever_else_is_due(self):
-        """A backlog the sweep would read first does not take their place."""
         an_hour_ago = timezone.now() - timezone.timedelta(hours=1)
         for n in range(80):
             FediRemoteState.objects.create(
@@ -88,14 +81,11 @@ class RemoteStateAdminTests(TestCase):
         answer = self.client.get(self.url)
 
         self.assertEqual(answer.status_code, 200)
-        # The action's label goes through gettext like everything else on the
-        # page, so it follows the language served — English under test. It used
-        # to be a bare Python string, which read as French whatever was asked
-        # for, including on a server serving nothing but English.
+        # The action label goes through gettext, so it follows the language served (English under
+        # test).
         self.assertIn("Refresh now", answer.content.decode())
 
     def test_rows_past_their_hosts_budget_are_asked_for_again_once_it_has_room(self):
-        """Nothing else would come back for them before some page set off a sweep."""
         others = [
             FediRemoteState.objects.create(
                 ap_id=f"https://ex.com/r{n}", kind=FediRemoteState.REPLY, host="ex.com"
@@ -116,7 +106,6 @@ class RemoteStateAdminTests(TestCase):
         again.assert_called_once_with(args=[picked[2:]], countdown=7)
 
     def test_a_row_turned_away_is_not_held_as_read_a_moment_ago(self):
-        """Its lock would otherwise make the second try skip it unread."""
         with (
             patch(
                 "fedi.services.host_budget.HOST_BUDGET.consume",

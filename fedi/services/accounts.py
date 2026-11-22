@@ -1,9 +1,6 @@
 """Accounts of other servers kept away one by one, and their posts put out of sight.
 
-What :mod:`fedi.services.domains` does for a whole server, for one account. The
-blocks are read from the cache wherever a domain block is
-(:func:`fedi.models.account_blocks`); each change here forgets it once the change
-is in the database. Nothing here is sent to the account's server.
+Nothing here is sent to the account's server; each change forgets the cached blocks once committed.
 """
 
 from __future__ import annotations
@@ -43,8 +40,7 @@ def block_account(
 ) -> FediAccountBlock:
     """Suspend or limit the account at ``actor_id``, or change how it is kept.
 
-    Suspending cuts its follows across, both ways, without a word to its server,
-    as a domain's suspension does.
+    Suspending cuts its follows both ways, without a word to its server.
     """
     address = bare(actor_id)
     was = (
@@ -91,13 +87,9 @@ def unblock_account(actor_id: str) -> bool:
 
 
 def purge_account(actor_id: str) -> bool:
-    """Forget what a suspended account left here, the way a purged domain's accounts go.
+    """Forget what a suspended account left here; ``False`` unless it is suspended.
 
-    The account with its posts, reviews and lists; its answers tombstoned and
-    emptied, so that our members' answers under them stay; the posts of it a
-    moderator removed, with the marks. Kept: its block, reports and the copies
-    they hold, and what our members decided about it. ``False`` unless it is
-    suspended.
+    Kept: its block, reports and their copies, and what our members decided about it.
     """
     from fedi.services.profiles import forget_remote_actor, forget_the_person_behind
 
@@ -154,11 +146,9 @@ def removed_notes():
 
 
 def without_removed(qs: QuerySet, field: str = "object_id", *, as_minted: bool = False):
-    """Narrow ``qs`` to the rows whose ``field`` names no post or answer a moderator removed.
+    """Narrow ``qs`` to rows whose ``field`` names no post or answer a moderator removed.
 
-    ``as_minted`` for a column keeping the address as its server wrote it, which
-    may end in the slash NeoDB puts there; every other one is spelled as
-    :attr:`FediRemovedPost.note_id` is.
+    ``as_minted``: the column keeps the address as its server wrote it (NeoDB adds a slash).
     """
     qs = qs.exclude(**{f"{field}__in": removed_notes()})
     if as_minted:

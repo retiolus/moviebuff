@@ -43,8 +43,7 @@ SEARCH_MAX = 200
 def _host(host: str, *, for_a_block: bool = True) -> str:
     """``host`` as :func:`fedi.models.server_of` spells it, or ``Http404``.
 
-    A block is on a name; a server this one met may be known by an address or a
-    name no block could take, and still has a page.
+    A block is on a name; a met server known by an address no block could take still has a page.
     """
     try:
         spelled = host_name(host)

@@ -1,10 +1,6 @@
 """A date a peer writes is kept only as one the database can give back.
 
-PostgreSQL stores a moment past 9999 in UTC that no Python datetime can be read
-back as: every page drawing the row would fail on it, for every visitor, and the
-ORM could not even load the row to delete it. A well-formed but impossible date
-(``2026-02-30``) is no date either, never an error stopping the delivery or the
-outbox walk carrying it.
+A moment past 9999 or ``2026-02-30`` cannot be read back: neither may stop a delivery.
 """
 
 import uuid

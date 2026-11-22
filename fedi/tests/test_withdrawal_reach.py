@@ -1,9 +1,6 @@
 """A post taken back is taken back from every server that holds it.
 
-The followers have it from the fanout. A server also holds it when one of its
-accounts liked, boosted or answered it — Takahe fetches the post a reaction
-names — so the ``Delete`` goes to those accounts as well, the way Mastodon's
-does.
+Takahe fetches the post a reaction names, so the ``Delete`` also reaches reacting accounts.
 """
 
 from unittest.mock import patch
@@ -103,7 +100,6 @@ class AWithdrawalReachesWhoReactedTests(TestCase):
             self.assertEqual(call.args[2], self.act.payload)
 
     def test_a_follower_is_told_once(self):
-        # Followed under one spelling, reacted under the other.
         follower = self.follower(BOB)
         self.like(f"{BOB}/")
         self.boost(CAROL)

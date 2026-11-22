@@ -15,8 +15,7 @@ register = template.Library()
 def pwa_head(appearance: str = "auto"):
     """Return the manifest link, the icons and the iOS launch images.
 
-    The manifest is the one of the member's scheme when they chose it outright;
-    one left to the device is light until the page's script reads it back.
+    The manifest follows the member's chosen scheme; a device-chosen one is light until read back.
     """
     manifest = reverse("manifest")
     return {
@@ -35,5 +34,4 @@ def pwa_head(appearance: str = "auto"):
 
 @register.inclusion_tag("moviebuff/pwa/prompts.html")
 def pwa_prompts():
-    """Return the install offer, the iOS instructions and the update notice."""
     return {"app_name": APP_NAME, "icon": static("img/pwa/icon-192.png")}

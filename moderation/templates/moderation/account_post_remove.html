@@ -1,9 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}Asks before a post or an answer of another server's account is put out of
-sight: the post as this server holds it, and a note the other moderators read in the log.{% endcomment %}
-
 {% block page_title %}{% blocktranslate %}Remove a post of {{ handle }}{% endblocktranslate %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

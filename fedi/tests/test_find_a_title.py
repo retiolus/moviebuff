@@ -1,15 +1,4 @@
-"""Which addresses name a film or a series this server can open.
-
-A link is how somebody hands a title to somebody else, and a catalogue's link
-is the one they hold: NeoDB, TMDB, IMDb. Pasting one lands on the title here
-rather than on a search for a film called ``https``.
-
-The order matters as much as the answer. What this server already holds is
-answered out of its own tables — its own page, a pairing worked out when an entry
-came through, a catalogue number legible in the address itself — and only an
-address none of that recognises is asked what stands at it. Nothing that is not
-a film or a series comes back with a page, however many identifiers it carries.
-"""
+"""Which addresses name a film or a series this server can open."""
 
 from unittest.mock import patch
 
@@ -67,8 +56,8 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_called_once_with(WORK)
 
     def test_a_catalogues_address_opens_it_with_a_slash_on_the_end_too(self):
-        # The tidied spelling is asked for as well, which is the one such a
-        # document is usually served under.
+        # The tidied spelling is asked for as well, the one such a document is usually served
+        # under.
         with patch("fedi.services.links.fetch_ap_object") as fetch:
             fetch.side_effect = [None, catalogue_entry()]
             page = page_for_address(f"{WORK}/", reader=None)
@@ -146,7 +135,6 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_not_called()
 
     def test_an_address_already_paired_with_a_film_opens_it(self):
-        # Worked out once, when an entry from that catalogue came through.
         MovieAlias.objects.create(movie=self.movie, url="https://peer.example/movies/details/4/")
 
         page, fetch = self.ask("https://peer.example/movies/details/4/")
@@ -155,7 +143,6 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_not_called()
 
     def test_a_book_is_not_a_film_however_it_is_catalogued(self):
-        # A catalogue holds more kinds of thing than this one does.
         page, _ = self.ask(
             "https://neodb.social/book/1",
             document={"id": "https://neodb.social/book/1", "type": "Edition", "title": "Dune"},
@@ -169,8 +156,7 @@ class FindATitleByItsLinkTests(TestCase):
         self.assertIsNone(page)
 
     def test_nothing_is_asked_of_a_stranger_unless_a_link_was_pasted(self):
-        # A few words with a dot in them are a title, not an invitation to dial
-        # somebody's server.
+        # A few words with a dot in them are a title, not an invitation to dial somebody's server.
         page, fetch = self.ask("neodb.social/movie/0NWnd19YM31Ze9WBXt1m0i", allow_fetch=False)
 
         self.assertIsNone(page)

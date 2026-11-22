@@ -1,9 +1,4 @@
-{% comment %}One screenful of a subject's reviews, and the way to the next.
-
-Drawn by the subject's page for the first screenful and by `tv.views
-.tv_review_page` for every one after it, so a list continued is the same list —
-same rows, same order — rather than a second reading of it.
-{% endcomment %}
+{% comment %}Drawn by the subject's page and by `tv.views.tv_review_page`: a continued list is the same rows in the same order.{% endcomment %}
 {% for review in reviews %}
   {% include 'tv/components/review_row.html' %}
 {% endfor %}

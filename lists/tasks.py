@@ -11,17 +11,15 @@ from .services import PUBLISHED, QUIET, list_publish
 
 logger = logging.getLogger(__name__)
 
-# How many lists one sweep writes; the rest are due at the next one, oldest change first.
+# Lists one sweep writes; the rest are due at the next, oldest change first.
 SWEEP_LIMIT = 200
 
 
 @shared_task
 def publish_quiet_lists(limit: int | None = SWEEP_LIMIT) -> int:
-    """Publish every list that changed and has been still for ``QUIET`` since.
+    """Publish every list that changed and has been still for ``QUIET``.
 
-    On a clock rather than queued by the write: a burst of changes is published
-    once, and a lost message or a broker down only delays a publication, since
-    the next sweep finds the same lists due.
+    On a clock, not queued by the write: a burst publishes once and a lost message only delays.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         return 0

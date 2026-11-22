@@ -1,10 +1,6 @@
 """Which code this server runs, as Git describes it from the last release tag.
 
-A release is a ``vX.Y.Z`` tag and nothing else: no number is written by hand. A
-server on that tag says ``0.2.0``; one that runs past it says how far and on
-which commit, ``0.2.0+5.4802b251`` — build metadata, which SemVer orders after
-the release it names — and ``.modified`` when it serves changes nobody
-committed, as the development server does.
+Never written by hand: ``0.2.0`` on a tag, ``0.2.0+5.4802b251`` past it, ``.modified`` when dirty.
 """
 
 import logging
@@ -19,8 +15,8 @@ logger = logging.getLogger(__name__)
 REPOSITORY = "https://codeberg.org/retiolus/moviebuff"
 
 ROOT = Path(__file__).resolve().parent.parent
-# Filled in by `git archive` (export-subst, see .gitattributes): an install
-# unpacked from a release archive has no history to ask.
+# Filled in by `git archive` (export-subst, see .gitattributes): an unpacked release archive has no
+# history.
 ARCHIVED = Path(__file__).with_name("VERSION")
 
 # "v0.2.0", "v0.2.0-5-g4802b251", or a bare commit before any release was tagged.
@@ -29,7 +25,6 @@ DESCRIBED = re.compile(
     r"|(?P<untagged>[0-9a-f]{4,}))"
     r"(?P<modified>-dirty)?$"
 )
-# What SemVer calls the code before its first release.
 UNRELEASED = "0.0.0"
 UNKNOWN = "unknown"
 
@@ -57,7 +52,6 @@ class Version:
 
     @property
     def url(self) -> str | None:
-        """Where the code it names can be read, when it can be read anywhere."""
         if self.is_release:
             return f"{REPOSITORY}/releases/tag/v{self.release}"
         if self.commit and not self.modified:
@@ -66,7 +60,6 @@ class Version:
 
 
 def parse(described: str | None) -> Version:
-    """Read what ``git describe --long --always --dirty`` or an archive said about the code."""
     found = DESCRIBED.match((described or "").strip())
     if not found:
         return Version()
@@ -80,7 +73,6 @@ def parse(described: str | None) -> Version:
 
 @cache
 def running_version() -> Version:
-    """Return the version of the code this process was started from."""
     return parse(_described())
 
 

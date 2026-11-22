@@ -1,9 +1,6 @@
-"""A profile changed — ours to announce, or a peer's to take in.
+"""A profile changed: ours to announce, or a peer's to take in.
 
-ActivityPub §6.3 says an ``Update`` carries the object as it now stands and
-replaces what its receiver held. A profile is such an object: every server that
-has heard of an account keeps its name, its words and its picture, and both
-halves of keeping those in step live here.
+ActivityPub §6.3: an ``Update`` carries the whole object and replaces the receiver's copy.
 """
 
 from __future__ import annotations
@@ -31,10 +28,8 @@ from fedi.utils import (
 from fedi.utils_remote import display_name_in, peer_link
 from moviebuff.logs import log_evt
 
-# The parts of a profile another server keeps its own copy of. Changing one of
-# them is what an Update is for; changing anything else — a language, whether
-# specials count towards a show — never left this server, and announcing it
-# would be telling followers about something they cannot see.
+# The parts of a profile other servers copy; changing anything else (language, specials) stays
+# here and announcing it would tell followers about what they cannot see.
 FEDERATED_FIELDS = frozenset(
     {
         "display_name",
@@ -51,29 +46,24 @@ FEDERATED_FIELDS = frozenset(
 def publish_profile_update(user, *, profile=None) -> int:
     """Send the account's current document to its followers. Returns deliveries.
 
-    The whole document goes, not the part that moved: an ``Update`` replaces
-    the object it names, and a peer sent half a profile would show half a
-    profile.
+    The whole document goes: an ``Update`` replaces the object.
     """
     from users.models import get_or_create_profile
 
     profile = profile if profile is not None else get_or_create_profile(user)
     actor = getattr(user, "fediactor", None)
     if actor is None or not profile.fedi_enabled:
-        # Nothing this account does leaves the server while that switch is off,
-        # and saying the profile changed is something it does.
+        # Nothing this account does leaves the server while that switch is off, and saying the
+        # profile changed is something it does.
         return 0
     if not actor.followers.filter(state=FediFollower.ACCEPTED).exists():
-        # An Update is how a profile is pushed, not how it is recorded. The
-        # document it carries is what the actor address already answers with,
-        # so one written with nobody to deliver it to tells no reader anything
-        # they could not have fetched, and every profile saved on a quiet
-        # account would leave a copy of itself in the outbox.
+        # An Update pushes a profile, it does not record it: with nobody to deliver to it would
+        # only leave a copy in the outbox on every profile save.
         return 0
 
     document = actor_document(user, profile=profile, actor=actor)
-    # The activity carries the context. An embedded object repeating it states
-    # the same terms twice, and the outer one is what a reader expands against.
+    # The activity carries the context. An embedded object repeating it states the same terms
+    # twice, and the outer one is what a reader expands against.
     context = document.pop("@context")
     activity = save_activity(
         actor,
@@ -94,12 +84,7 @@ def publish_profile_update(user, *, profile=None) -> int:
 def announce_standing(user) -> int:
     """Tell the account's followers it was suspended, or is back. Returns deliveries.
 
-    The document says which (:func:`fedi.actors.document.actor_document`): kept
-    short and marked ``suspended`` while it is, whole again once it is lifted, so
-    a peer hides the account and shows it again without waiting to refetch it.
-    Sent on the same terms as any change of profile — while the member publishes
-    at all, to followers they have — and let through the stand-down that holds
-    everything else of a suspended member's (:func:`fedi.tasks.deliver_activity`).
+    The document is short and ``suspended`` while suspended.
     """
     if getattr(user, "fediactor", None) is None:
         return 0
@@ -112,11 +97,8 @@ def announce_standing(user) -> int:
 
 
 def icon_url(document: dict) -> str:
-    """Return the picture an actor document points at.
-
-    Servers disagree about the shape: an ``Image`` object is the common one, a
-    bare address happens, and a list of sizes comes off some Pleroma builds. A
-    reader that only knows the first shows no picture for the other two.
+    """Return the picture an actor document points at: an ``Image``, a bare address, or (some
+    Pleroma builds) a list of sizes.
     """
     icon = document.get("icon")
     for entry in icon if isinstance(icon, list) else [icon]:
@@ -127,10 +109,8 @@ def icon_url(document: dict) -> str:
 
 
 def names_the_actor(obj, actor_id: str) -> bool:
-    """Return whether ``obj`` is the actor document of whoever sent it.
-
-    The sender has already been checked against the signature, so insisting the
-    document names them is what stops one server rewriting another's profile.
+    """Return whether ``obj`` is the actor document of whoever sent it, or one server could
+    rewrite another's profile.
     """
     if not isinstance(obj, dict) or not is_actor_type(obj.get("type")):
         return False
@@ -138,13 +118,9 @@ def names_the_actor(obj, actor_id: str) -> bool:
 
 
 def refresh_follower_records(actor_id: str, document: dict) -> int:
-    """Point every follower row at what the actor document now says.
+    """Point every follower row at what the actor document says.
 
-    A follower row keeps its own copy of the name, the picture and the inbox,
-    because delivering to it must not wait on a profile being fetched first.
-    A field the document does not carry leaves the stored one alone: a peer
-    that sent no inbox has not closed it, and clearing it would strand every
-    delivery.
+    An omitted field is kept: a missing inbox is not a closed one.
     """
     values = {
         "display_name": display_name_in(document),
@@ -170,11 +146,9 @@ def refresh_follower_records(actor_id: str, document: dict) -> int:
 
 
 def absorb_actor_update(actor_id: str, document: dict) -> bool:
-    """Take in a peer's profile as it now stands. Says whether anything moved.
+    """Take in a peer's profile as it stands. Says whether anything moved.
 
-    Only an account already on file is written: an Update from a stranger is
-    the same open invitation to fill the database with people nobody here
-    follows that the branch reading posts already refuses.
+    Only an account already on file: a stranger's Update must not fill the database.
     """
     from fedi.services.remote_sync import actor_defaults
 
@@ -182,8 +156,8 @@ def absorb_actor_update(actor_id: str, document: dict) -> bool:
     known = FediRemoteActor.objects.filter(id=actor_id).first()
     if known is not None:
         fields = actor_defaults(actor_id, document, probe_software=False)
-        # Assigned as sent, empty included: a peer who cleared their bio meant
-        # to clear it, and this is what a page of theirs is drawn from.
+        # Assigned as sent, empty included: a peer who cleared their bio meant to clear it, and
+        # this is what a page of theirs is drawn from.
         changed = [name for name, value in fields.items() if getattr(known, name) != value]
         if changed:
             for name in changed:
@@ -193,8 +167,8 @@ def absorb_actor_update(actor_id: str, document: dict) -> bool:
 
     if refresh_follower_records(actor_id, document):
         moved = True
-    # Whatever else happened, the copy held for signature checks and delivery is
-    # now the old one — and the key it publishes is the one they now sign with.
+    # The copy held for signature checks and delivery is stale whatever else happened, as is
+    # the published key.
     forget_cached_actor(actor_id)
     remember_published_key(actor_id, document)
     log_evt("profile.update.absorbed", remote_actor=actor_id, moved=moved)
@@ -202,23 +176,9 @@ def absorb_actor_update(actor_id: str, document: dict) -> bool:
 
 
 def forget_the_person_behind(actor_id: str, *, their_notes=()) -> dict:
-    """Take down what still names an account that nobody serves any more.
+    """Take down what still names an account that nobody serves.
 
-    Written once for the two ways an account goes: a peer's server saying it is
-    gone, and a member erased here. Both leave the same debris, because it is
-    debris of the same shape — rows that name a person by address rather than
-    hold them by relation, which is exactly what no cascade reaches.
-
-    A reply is tombstoned rather than dropped, the way a single withdrawn reply
-    is: the same Delete arrives twice often enough. But tombstoned and emptied —
-    the name, the handle, the picture and the words were copied onto the row
-    when it arrived, and a row that is invisible while still holding all four is
-    not an erasure, it is a hidden copy.
-
-    ``their_notes`` is for the account erased here: the reactions a peer left on its
-    posts are filed under the note they are about, so they can only be found
-    while the notes are still there to name. A peer's account has no notes here
-    to be reacted to.
+    Replies are tombstoned and emptied, not dropped: the same Delete arrives twice.
     """
     swept = {
         "followers": FediFollower.objects.filter(remote_actor_id=actor_id).delete()[0],
@@ -253,12 +213,7 @@ def forget_the_person_behind(actor_id: str, *, their_notes=()) -> dict:
 def forget_remote_actor(actor_id: str) -> bool:
     """Drop what is held for an account whose own server says it is gone.
 
-    A deletion arrives as a ``Delete`` naming the actor rather than a post
-    (ActivityPub §6.4). What it names is the person, so what goes is the row
-    for them — and by cascade every entry and review filed under it — along with
-    the follow in either direction and the reactions they left on our posts. Their
-    replies are tombstoned rather than dropped, the way a single withdrawn
-    reply is: the same Delete arrives twice often enough.
+    A ``Delete`` naming the actor (ActivityPub §6.4); replies are tombstoned.
     """
     if not actor_id:
         return False

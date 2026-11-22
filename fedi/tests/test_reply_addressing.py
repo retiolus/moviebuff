@@ -90,9 +90,7 @@ class ReplyAddressingTests(TestCase):
         self.assertEqual(self.targets(), {CAROL})
 
     def test_an_answer_is_addressed_the_way_a_public_post_is(self):
-        # Public in ``to``, everyone it is for in ``cc``. The other way round —
-        # the person answered in ``to`` — is what Mastodon reads as unlisted,
-        # and an unlisted answer is one no third server ever shows.
+        # Public goes in ``to``: Mastodon reads the answered person in ``to`` as unlisted.
         reply = post_reply(self.actor, self.note_id, "Good call.")
 
         self.assertEqual(reply.raw["to"], [AS_PUBLIC])
@@ -108,8 +106,8 @@ class ReplyAddressingTests(TestCase):
         self.assertTrue(FediDelivery.objects.filter(activity=published, follower=follower).exists())
 
     def test_a_follower_who_is_answered_is_not_sent_it_twice(self):
-        # Carol wrote the post and follows the account: the fanout reaches her
-        # inbox, and a second send to the same inbox is the same words again.
+        # Carol wrote the post and follows the account: the fanout reaches her inbox, and a second
+        # send there repeats the same words.
         self.follower(CAROL)
 
         post_reply(self.actor, self.note_id, "Good call.")
@@ -130,8 +128,6 @@ class ReplyAddressingTests(TestCase):
 
         reply = post_reply(self.actor, self.note_id, "True.", parent_reply=answered)
 
-        # Dave wrote what is being answered; Carol owns the thread it hangs
-        # from. Only Carol used to hear about it at all.
         self.assertIn(DAVE, reply.raw["cc"])
         self.assertIn(CAROL, reply.raw["cc"])
         self.assertEqual(reply.raw["inReplyTo"], answered.ap_id)
@@ -216,7 +212,6 @@ class ReplyAddressingTests(TestCase):
 
         self.assertTrue(withdraw_reply(self.actor, reply))
 
-        # Both of them were told about the answer, so both are told it is gone.
         self.assertEqual(self.targets(), {DAVE, CAROL})
 
     def test_taking_an_answer_back_is_said_as_publicly_as_the_answer_was(self):

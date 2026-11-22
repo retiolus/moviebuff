@@ -15,8 +15,6 @@
     <h1 class="h4 mb-2">{% blocktranslate with name=lst.title %}Share {{ name }}{% endblocktranslate %}</h1>
     <p class="small text-secondary mb-4">
       {% include 'moviebuff/components/list_visibility.html' with visibility=lst.visibility %}
-      {% comment %}What sharing adds depends on who can already read it: on an
-      open list only the right to edit is anything new.{% endcomment %}
       {% if lst.visibility == 'public' or lst.visibility == 'unlisted' %}
         {% translate "Anyone can already see it. Sharing lets someone edit it, or keeps them on it if you make it private later." %}
       {% else %}

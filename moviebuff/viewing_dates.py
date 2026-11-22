@@ -1,15 +1,6 @@
 """When a viewing happened, as precisely as the member remembers it.
 
-A film seen last night has a day; one seen "sometime in 2015" has a year, and one
-from a childhood nobody dates has nothing at all. Inventing a day for those is
-the one thing this refuses to do, so a viewing keeps how precise its date is
-beside the date itself, for a film and for a series alike.
-
-A month or a year is stored as its first day, at local midnight, which keeps the
-column sortable and filterable by year as it always was; what the precision
-changes is how the date is spelled and whether it is news. A viewing with no date
-sorts as the oldest of all, since "I don't remember when" nearly always means
-"long ago".
+A month or year is stored as its first day at local midnight; an undated viewing sorts oldest.
 """
 
 from __future__ import annotations
@@ -44,45 +35,39 @@ class Precision(models.TextChoices):
     UNKNOWN = "unknown", _("I don't remember")
 
 
-# A viewing older than this, or not dated to the day, is a member filling in their
-# past rather than telling anybody what they watched: it is written as a record,
-# served on their page and in their outbox, and delivered to nobody — see
-# :func:`is_news`. Thirty days, so last month's cinema trip still counts as news.
+# A viewing older than this, or not dated to the day, is the member filling in their past: published
+# but delivered to nobody (:func:`is_news`).
 NEWS_WINDOW = datetime.timedelta(days=30)
 
 # The first year anything was filmed, so a typo cannot date a viewing to year 15.
 EARLIEST_YEAR = 1878
 
-# What a viewing with no date sorts as wherever the sorting happens in Python.
+# What an undated viewing sorts as wherever Python sorts.
 UNDATED = datetime.datetime.min.replace(tzinfo=datetime.UTC)
 
-# Newest first with the undated at the bottom, and oldest first with them at the
-# top: PostgreSQL puts nulls the other way round in both directions.
+# Newest first puts the undated at the bottom and oldest first at the top: PostgreSQL puts nulls the
+# other way.
 NEWEST_FIRST = (F("watched_date").desc(nulls_last=True), "-pk")
 OLDEST_FIRST = (F("watched_date").asc(nulls_first=True), "pk")
 
 
 def precision_field() -> models.CharField:
-    """The column a viewing keeps how precise its date is in."""
     return models.CharField(
         max_length=7, choices=Precision.choices, default=Precision.DAY, db_default=Precision.DAY
     )
 
 
 def dated_as_precise(prefix: str) -> models.CheckConstraint:
-    """The constraint that keeps a date and its precision saying the same thing."""
     undated = models.Q(watched_date__isnull=True, watched_precision=Precision.UNKNOWN)
     dated = models.Q(watched_date__isnull=False) & ~models.Q(watched_precision=Precision.UNKNOWN)
     return models.CheckConstraint(condition=undated | dated, name=f"{prefix}_dated_as_precise")
 
 
 def recency(moment: datetime.datetime | None) -> datetime.datetime:
-    """Sort key for a viewing's date in Python, the undated as the oldest."""
     return moment if moment is not None else UNDATED
 
 
 def is_catch_up(moment: datetime.datetime | None, precision: str, now=None) -> bool:
-    """Whether a viewing fills in the member's past rather than being news."""
     if precision != Precision.DAY or moment is None:
         return True
     return moment < (now or timezone.now()) - NEWS_WINDOW
@@ -95,28 +80,20 @@ def is_news(
     announce: bool = False,
     review: str = "",
 ) -> bool:
-    """Whether a viewing written now goes to the member's followers or is only published.
+    """Whether a viewing written today is delivered to followers, not only published.
 
-    News is a viewing of today, or of a day this last month; anything older or less
-    precise fills in the member's past and is published all the same — on their
-    page, in their outbox, to the audience they chose — but delivered to nobody,
-    so filling in years of history does not land in every follower's timeline at
-    once. ``announce`` is the member asking for a viewing of their past to reach
-    their followers all the same, and a ``review`` written now is news whatever day
-    it is about.
+    Older or less precise ones are delivered to nobody; ``announce`` or a ``review`` overrides.
     """
     return announce or bool(review) or not is_catch_up(moment, precision)
 
 
 def local_day(moment: datetime.date) -> datetime.date:
-    """The member's day for a stored instant; a peer's note may give a bare day."""
     if isinstance(moment, datetime.datetime):
         return timezone.localdate(moment)
     return moment
 
 
 def spelled(moment: datetime.date | None, precision: str) -> str:
-    """The date as a reader here sees it, no more precise than it was given."""
     if moment is None or precision == Precision.UNKNOWN:
         return ""
     day = local_day(moment)
@@ -128,11 +105,7 @@ def spelled(moment: datetime.date | None, precision: str) -> str:
 
 
 def in_figures(moment: datetime.date | None, precision: str, order: str) -> str:
-    """The date as the member types it: figures and slashes, in their country's ``order``.
-
-    "13/11/2026", "11/2026" and "2026" where the day comes first; the box reads
-    back exactly what it is filled with.
-    """
+    """The date as the member types it: figures and slashes, in their country's ``order``."""
     if moment is None or precision == Precision.UNKNOWN:
         return ""
     day = local_day(moment)
@@ -146,17 +119,14 @@ def in_figures(moment: datetime.date | None, precision: str, order: str) -> str:
 
 
 def figures_order(reader: AbstractBaseUser | AnonymousUser | None) -> str:
-    """The order ``reader`` writes a date in: their country's, else their language's."""
     profile = getattr(reader, "userprofile", None)
     return date_order(reference_country(profile, translation.get_language()))
 
 
 def on_the_wire(moment: datetime.date | None, precision: str) -> str:
-    """The date as a note's sentence says it, in English like the rest of it.
+    """The date as a note's sentence says it, in English.
 
-    ``startTime`` carries a day whatever the precision, the first of the month or
-    the year, so the sentence is where a reader elsewhere learns that the day is
-    not one.
+    ``startTime`` carries a day whatever the precision: the sentence says it is not one.
     """
     if moment is None or precision == Precision.UNKNOWN:
         return ""
@@ -169,7 +139,6 @@ def on_the_wire(moment: datetime.date | None, precision: str) -> str:
 
 
 def start_of(day: datetime.date, precision: str) -> datetime.datetime:
-    """The instant a viewing dated ``day`` at ``precision`` is stored at."""
     if precision == Precision.YEAR:
         day = day.replace(month=1, day=1)
     elif precision == Precision.MONTH:
@@ -178,10 +147,7 @@ def start_of(day: datetime.date, precision: str) -> datetime.datetime:
 
 
 def last_moment_of(moment: datetime.datetime, precision: str) -> datetime.datetime:
-    """The latest instant a date at ``precision`` may stand for, and never later than now.
-
-    What a viewing "in 2015" can speak for is everything out by the end of 2015.
-    """
+    """The latest instant a date at ``precision`` may stand for, and never later than now."""
     day = local_day(moment)
     if precision == Precision.YEAR:
         day = day.replace(month=12, day=31)
@@ -202,13 +168,11 @@ _FILLER = {"st", "nd", "rd", "th", "er", "the", "of", "on", "in", "le", "de", "e
 
 
 def _folded(text: str) -> str:
-    """Lower case, no accents and no full stops, so "Févr." and "fevr" are one word."""
     bare = unicodedata.normalize("NFKD", text)
     return "".join(c for c in bare if not unicodedata.combining(c)).lower().replace(".", "")
 
 
 def _month_numbers() -> dict[str, int]:
-    """Every spelling of a month the reader may type: their language's, and English."""
     numbers = {}
     for language in {translation.get_language() or "en", "en"}:
         with translation.override(language):
@@ -220,8 +184,7 @@ def _month_numbers() -> dict[str, int]:
 def _day_patterns(order: str) -> Iterator[str]:
     """Every way of writing a whole day in figures in ``order``, ISO's first.
 
-    A two-digit year is read only where the year comes last: put first, "13/11/26"
-    would be the 26th of November 2013 to a reader who meant 2026.
+    A two-digit year is read only where the year comes last: first, "13/11/26" would be 2013.
     """
     yield "%Y-%m-%d"
     for year in ("%Y",) if order.startswith("y") else ("%Y", "%y"):
@@ -233,12 +196,7 @@ def _day_patterns(order: str) -> Iterator[str]:
 def read_date(text: str, *, order: str) -> tuple[datetime.date | None, str]:
     """Read a typed date as precisely as it was typed: a day, a month, a year, or nothing.
 
-    Figures are read in the member's ``order``, so "12/03/2015" is the 12th of
-    March in France and the 3rd of December in the United States. Takes what
-    the box is filled with ("13/11/2026", "11/2026", "2015"), a month in words
-    ("March 2015", "10 février 2015", which pages drawn before held), and the
-    ISO day the calendar of such a page sends. Raises
-    :class:`~django.forms.ValidationError`.
+    Figures follow the member's ``order``. Raises :class:`~django.forms.ValidationError`.
     """
     text = text.strip()
     if not text:
@@ -285,7 +243,6 @@ def _check_year(year: int) -> None:
 
 
 def is_still_to_come(day: datetime.date, precision: str) -> bool:
-    """Whether a date at ``precision`` has not begun yet."""
     today = timezone.localdate()
     if precision == Precision.YEAR:
         return day.year > today.year
@@ -295,13 +252,9 @@ def is_still_to_come(day: datetime.date, precision: str) -> bool:
 
 
 class ViewingDateForm(forms.Form):
-    """The date of a log form: a day, a month, a year or none, refused when still to come.
+    """The date of a log form: a day, a month, a year or none, refused when still to come."""
 
-    Figures are read in the order the page was drawn in; ``logged``: the viewing exists.
-    """
-
-    # Named as the date box was before it took text, so a page drawn back then —
-    # the installed app's cache keeps such pages — still logs the day it sends.
+    # Named as the date box was before it took text: the installed app's cache keeps such pages.
     watched_date = forms.CharField(
         label=_("Watched on"),
         required=False,
@@ -311,7 +264,7 @@ class ViewingDateForm(forms.Form):
         ),
     )
 
-    # Drawn only while the date typed makes a catch-up, and read only then.
+    # Drawn only while the date typed makes a catch-up.
     announce = forms.BooleanField(
         label=_("Send to my followers"),
         required=False,
@@ -328,21 +281,19 @@ class ViewingDateForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.logged = logged or bool(getattr(getattr(self, "instance", None), "pk", None))
         if self.logged:
-            # Only a viewing logged now is the member's to send: one on the books
-            # may have come from an import, or ridden silently under another.
+            # Only a viewing just logged is the member's to send: one on the books may be an import.
             del self.fields["announce"]
         drawn = self.data.get("date_order") if self.is_bound else None
         self.date_order = drawn if drawn in DATE_ORDERS else figures_order(reader)
         self._explain_the_box()
         moment, precision = self.held_date = self._held()
-        # A ModelForm seeds self.initial from the instance and prefers it over a
-        # field's own initial, so the box is filled here, in local time.
+        # A ModelForm prefers the instance over a field's own initial, so the box is filled here in
+        # local time.
         if moment is None and precision != Precision.UNKNOWN:
             moment = timezone.now()
         self.initial["watched_date"] = in_figures(moment, precision, self.date_order)
 
     def _explain_the_box(self) -> None:
-        """The pattern an empty box shows, and the line under it: today, as each precision."""
         field = self.fields["watched_date"]
         letters = {
             "d": pgettext("date to type, day", "dd"),
@@ -358,12 +309,7 @@ class ViewingDateForm(forms.Form):
         }
 
     def _held(self) -> tuple[datetime.datetime | None, str]:
-        """The date already on the viewing, from the instance or from ``initial``.
-
-        Nothing held yet is today, to the day, unless the view proposes a day
-        on the new viewing: the form is most often opened straight after
-        watching.
-        """
+        """The date already on the viewing, from the instance or ``initial``; today when none."""
         instance = getattr(self, "instance", None)
         if instance is not None:
             return instance.watched_date, instance.watched_precision
@@ -373,12 +319,10 @@ class ViewingDateForm(forms.Form):
 
     @property
     def today(self) -> str:
-        """The last day the calendar offers."""
         return timezone.localdate().isoformat()
 
     @property
     def news_after(self) -> str:
-        """The last day a viewing is a catch-up on, which the page's script compares with."""
         return timezone.localdate(timezone.now() - NEWS_WINDOW).isoformat()
 
     def clean_watched_date(self):
@@ -402,7 +346,6 @@ class ViewingDateForm(forms.Form):
         return cleaned
 
     def _stored_at(self, day: datetime.date) -> datetime.datetime:
-        """Today as now, another day as the day alone, an unchanged day as it was held."""
         held, precision = self.held_date
         today = timezone.localdate()
         kept = held is not None and precision == Precision.DAY and timezone.localdate(held) == day

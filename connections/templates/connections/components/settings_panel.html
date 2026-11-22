@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}The Connections tab of Settings: the media servers a member can link,
-each with what it has said lately. Takes `tiles`; a kind added to
-`connections.known_services` is drawn without this page being touched.{% endcomment %}
+{% comment %}The Connections tab of Settings. Takes `tiles`.{% endcomment %}
 <h2 class="h4 mb-1">{% translate "Where do you watch?" %}</h2>
 <p class="text-body-secondary mb-3">{% translate "What you watch there arrives here on its own." %}</p>
 {% include 'moviebuff/components/service_tiles.html' with origin='connections' %}

@@ -19,28 +19,14 @@ from fedi.utils_remote import peer_link, remote_profile_url
 
 from .models import HIDDEN_RESTRICTIONS
 
-# How short a search can be before it stops naming anyone in particular: two
-# letters match half the members of a server, so below this only an account
-# whose handle is exactly those letters is found.
+# Below this length only an exact handle is found: two letters match half a server.
 NAME_MIN_LENGTH = 3
 
 
 def accounts_named(words, *, host=None, limit=3) -> list[dict]:
     """Return the accounts whose handle or name holds these words.
 
-    The one reading of accounts by name, whether the reader typed ``@paul`` or
-    plain ``paul`` beside the titles: an exact handle first, then members of
-    this server, then the accounts elsewhere this server already knows.
-    Nothing is fetched — an account this server has never seen
-    is for the ``@`` search to ask its server about.
-
-    ``host`` keeps to one server, this one included. A member who chose not to
-    be found (``fedi_discoverable``) is still
-    found by their exact handle, as on Mastodon: whoever knows the address can
-    reach them, nobody stumbles on them. An account elsewhere is shown as its
-    page here already shows it to anyone, so never one suspended, on its own
-    or with its server. Each is a dict of ``actor_id``, ``name``, ``handle``,
-    ``url``, ``avatar_url`` and ``is_local``.
+    Nothing is fetched. A non-``fedi_discoverable`` member is found by exact handle, as on Mastodon.
     """
     words = " ".join((words or "").split())
     if not words:

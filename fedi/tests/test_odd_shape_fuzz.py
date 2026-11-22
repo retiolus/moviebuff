@@ -1,10 +1,4 @@
-"""Odd-shaped notes and actors, through the real walk and the real pages.
-
-Nothing here says what an odd shape does: only that the walk goes on past it, that
-every page holding it answers, and that it got there without the page's last guard
-having to step in (see :func:`fedi.utils.costing_only_the_note`). A shape that needs
-the guard is a card lost to a cause that can be fixed, and is named here by its field.
-"""
+"""Odd-shaped notes and actors, through the real walk and the real pages."""
 
 import copy
 from unittest.mock import patch
@@ -71,7 +65,6 @@ A_LIST = {
         }
     ],
 }
-# Each field beside what makes the note reach the code reading it.
 NOTE_FIELDS = (
     ("attributedTo", A_FILM),
     ("content", A_FILM),
@@ -149,7 +142,6 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
         member = get_user_model().objects.create_user("alice", password="pwd")
         self.member = Client()
         self.member.force_login(member)
-        # A series to be spared on, so the page places every card it draws.
         show = TvShow.objects.create(tmdb_id=SHOW, title="Severance")
         season = TvSeason.objects.create(show=show, season_number=1, episode_count=9)
         TvEpisode.objects.create(season=season, episode_number=1, name="Good News")
@@ -195,7 +187,6 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
                 with self.subTest(page=page, signed_in=reader is self.member):
                     self.assertEqual(reader.get(page).status_code, 200)
         self.assertEqual(self.member.get(reverse("subscribed_timeline")).status_code, 200)
-        # The member only: a guest's page of a post is the same, placed for nobody.
         for kept in FediRemoteActivity.objects.values_list("pk", flat=True):
             page = reverse("remote_note", args=[kept])
             with self.subTest(page=page):
@@ -212,7 +203,6 @@ class OddShapesThroughTheWalkAndThePagesTests(TestCase):
                 for number, value in enumerate(ODD_VALUES):
                     note = _note(number * 2, **shape)
                     _set(note, field, value)
-                    # Newest first: the answer is kept before what it answers.
                     answers = {"inReplyTo": note["id"]}
                     notes += [_note(number * 2 + 1, **answers), note]
                 with (

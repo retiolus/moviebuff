@@ -1,8 +1,4 @@
-"""A stranger's mention that looks like spam waits for a moderator before anyone hears of it.
-
-Held, a note is nothing: not kept, not told to the members it names. Let
-through, it is taken in as if it had never been held; turned away, it never is.
-"""
+"""A stranger's mention that looks like spam waits for a moderator before anyone hears of it."""
 
 import json
 from datetime import timedelta
@@ -75,8 +71,6 @@ class MentionSpamTests(TestCase):
     def actor_of(self, name):
         return self.members[name].fediactor.actor_id
 
-    # --- What arrives -----------------------------------------------------------
-
     def mention(self, n, *names, content="<p>hello</p>", kind="Create", reply_to=None):
         named = [self.actor_of(name) for name in names]
         note = {
@@ -135,8 +129,6 @@ class MentionSpamTests(TestCase):
 
     def mentions_told(self, user=None):
         return Notification.objects.filter(recipient=user or self.alice, kind=Notification.MENTION)
-
-    # --- What is held -----------------------------------------------------------
 
     def test_a_stranger_naming_three_members_is_held_and_nobody_is_told(self):
         self.deliver(self.mention(1, "alice", "bob", "carol"))
@@ -443,8 +435,6 @@ class MentionSpamTests(TestCase):
         self.assertEqual(self.held().count(), 3)
         self.assertFalse(Notification.objects.exists())
 
-    # --- Released ---------------------------------------------------------------
-
     def test_a_released_mention_is_told_as_if_it_had_never_been_held(self):
         self.deliver(self.mention(1, "alice", "bob", "carol"))
         rec = self.held().get()
@@ -527,8 +517,6 @@ class MentionSpamTests(TestCase):
         self.assertEqual(rec.status, FediInboxActivity.PROCESSED)
         self.assertFalse(Notification.objects.exists())
 
-    # --- Rejected ---------------------------------------------------------------
-
     def test_a_rejected_mention_is_never_taken_in(self):
         self.deliver(self.mention(1, "alice", "bob", "carol"))
         rec = self.held().get()
@@ -555,8 +543,6 @@ class MentionSpamTests(TestCase):
         self.assertEqual(rec.status, FediInboxActivity.REJECTED)
         self.assertFalse(Notification.objects.exists())
 
-    # --- Edited, deleted --------------------------------------------------------
-
     def test_an_edit_of_a_held_note_is_held_with_it_whatever_it_says(self):
         self.deliver(self.mention(1, "alice", "bob", "carol", reply_to=NOTE_ID))
         edit = self.mention(1, "alice", content="<p>innocent</p>", kind="Update", reply_to=NOTE_ID)
@@ -575,7 +561,6 @@ class MentionSpamTests(TestCase):
         )
         create, update = self.held()
 
-        # The edit first, as a queue may run them: the note still goes in first.
         with self.captureOnCommitCallbacks(execute=True):
             release_held(update)
             release_held(create)
@@ -595,8 +580,6 @@ class MentionSpamTests(TestCase):
         self.deliver(self.deletion(1))
 
         self.assertEqual([_note_of(rec) for rec in self.held()], ["https://spam.example/notes/9"])
-
-    # --- Forgotten --------------------------------------------------------------
 
     def test_held_and_rejected_rows_go_once_older_than_the_moderators_keep_them(self):
         self.screen(kept_days=3)

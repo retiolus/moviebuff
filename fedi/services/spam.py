@@ -1,17 +1,6 @@
 """Strangers' mentions screened for spam: held for the moderators, then released or rejected.
 
-A note from an account nobody here follows, naming or answering members here,
-is held when it names many of them at once, carries a word the moderators
-listed, or comes with a link from an account this server had never seen before
-the last day or so. Held, it is nothing yet: not stored, not told to anyone,
-not shown. A moderator either lets it through, and it is taken in as the inbox
-would have taken it, or drops it.
-
-The screening is asked by the inbox task (``fedi.tasks.process_inbox_activity``)
-once the delivery's signature is verified, and the verified actor document is
-kept with the held row: releasing it is taking it in later, and there is
-nothing to verify again by then — a signature carries a ``Date`` its own
-server's peers stop accepting within hours.
+The verified actor document is kept with the row: a signature's ``Date`` expires within hours.
 """
 
 from __future__ import annotations
@@ -82,9 +71,7 @@ def released(rec: FediInboxActivity) -> bool:
 def rows_of_the_note(sender: str, note_id: str, statuses: list[str], **narrower):
     """The kept-back deliveries ``sender`` made of the note at ``note_id``, oldest first.
 
-    A note goes to one row per member it reaches, and its edits after it; they
-    are matched on the sender the signature named and the note the body named,
-    as :func:`hold` wrote them down.
+    One row per member reached, and edits; matched as :func:`hold` wrote them.
     """
     sender, note_id = held_address(sender), held_address(note_id)
     if not sender or not note_id:
@@ -101,8 +88,7 @@ def rows_of_the_note(sender: str, note_id: str, statuses: list[str], **narrower)
 def kept_back(author: str, note_id: str) -> bool:
     """Whether a moderator holds, or turned away, what ``author`` wrote at ``note_id``.
 
-    Read wherever else a note could come in by: fetched along a thread, a held
-    note would be stored before anybody decided, and a rejected one after.
+    Read wherever a note can come in (a thread fetch), or it is stored around the decision.
     """
     return rows_of_the_note(
         author, note_id, [FediInboxActivity.HELD, FediInboxActivity.REJECTED]
@@ -112,10 +98,7 @@ def kept_back(author: str, note_id: str) -> bool:
 def _reasons_already_given(sender: str, note_id: str) -> list[str]:
     """Why the note an edit is about is already held, or nothing when it is not.
 
-    An edit of a held note is held with it, whatever it says now: let through on
-    its own, it would be the note, stored and told, with nobody having read it.
-    Every row of a held note carries the reasons its first one was held for, so
-    one row says them all.
+    An edit of a held note is held with it, or the unread note would be stored and told.
     """
     # Any one row, unordered: ordering them would read every row of a wave.
     reasons = next(
@@ -147,7 +130,6 @@ def _members_named(obj: dict) -> int:
 
 
 def _markup_of(obj: dict) -> str:
-    """Everything a note says, as the markup it came in."""
     parts = [obj.get(field) for field in ("name", "summary", "content")]
     content_map = obj.get("contentMap")
     if isinstance(content_map, dict):
@@ -207,8 +189,7 @@ def visible_text(markup) -> str:
 def quoted_text(markup) -> str:
     """The words a piece of a note's markup shows a reader, as one line, to quote it.
 
-    Each entity is read once, as a browser would: ``&amp;lt;`` is the text ``&lt;``.
-    :func:`visible_text` reads them twice, so that spam cannot hide a word that way.
+    Each entity is read once, as a browser would; :func:`visible_text` reads twice.
     """
     if not isinstance(markup, str):
         return ""
@@ -246,12 +227,7 @@ def _profile_of(mention: dict) -> tuple[str, str]:
 def _not_out(obj: dict, sender: str) -> set[str]:
     """The links a note may carry that lead to nothing but the Fediverse itself.
 
-    An account it mentions, by its address or its profile page, and a hashtag
-    page of the sender's own server. A ``Mention`` tag is the sender's to write,
-    so one naming a shop's page must not let a link to it pass: an account must
-    be known here, or its profile sit on a server this one already knows; a tag
-    page must be the sender's own server's, which says nothing a link to their
-    profile would not.
+    A ``Mention`` tag is the sender's to write: the account must be known here.
     """
     hrefs = [
         href for href in mentioned_in(obj) if isinstance(href, str) and not is_local_iri(href)
@@ -295,8 +271,7 @@ def _leads_out(href: str, accounts: set[str]) -> bool:
 def _links_of(obj: dict, sender: str) -> tuple[list[str], bool]:
     """The addresses a note's links lead to off this server, and whether it writes one out bare.
 
-    A link's class makes it neither a mention nor a hashtag: it is the sender's
-    to write. What does not count is said by :func:`_not_out`.
+    A link's class is the sender's to write (see :func:`_not_out`).
     """
     reading = _read(_markup_of(obj))
     outward = [href for href in reading.hrefs if _leads_out(href, set())]
@@ -320,10 +295,7 @@ def carries_a_link(obj: dict, sender: str) -> bool:
 def _listed_word(obj: dict, keywords: str, sender: str) -> bool:
     """Whether a note shows a listed word, or links to an address holding one.
 
-    Matched on what the note shows, never on its markup: a word split by a tag
-    or an entity is still read as the word, and a word only the markup holds
-    (a class, a ``rel``) is never read at all. The addresses its links lead out
-    to are looked in too, apart, so that a listed domain holds a link to it.
+    Matched on what the note shows, never its markup (a word split by a tag still counts).
     """
     words = {word for line in keywords.splitlines() if (word := _plain(line).casefold())}
     if not words:
@@ -336,9 +308,7 @@ def _listed_word(obj: dict, keywords: str, sender: str) -> bool:
 def _new_here(sender: str, hours: int) -> bool:
     """Whether this server had never seen ``sender`` before the last ``hours``.
 
-    Seen means known as an account, or answering something here: either older
-    than the window makes it a known face. Both are read through an index, as
-    every delivery of a wave asks it again.
+    Read through an index: a wave of deliveries asks each time.
     """
     before = timezone.now() - timedelta(hours=hours)
     spellings = actor_spellings(sender)
@@ -356,8 +326,7 @@ def _new_here(sender: str, hours: int) -> bool:
 def held_for(activity: dict, obj: dict, *, recipient: str, sender: str) -> list[str]:
     """Why a note delivered to ``recipient`` is held, or nothing when it goes through.
 
-    Only a note that names or answers members here is screened, and only from an
-    account nobody here follows: following somebody is reading what they send.
+    Only from an account nobody follows: following is reading.
     """
     if not isinstance(obj, dict) or not sender:
         return []
@@ -382,8 +351,7 @@ def held_for(activity: dict, obj: dict, *, recipient: str, sender: str) -> list[
 def hold(rec: FediInboxActivity, reasons: list[str], signed_actor: dict, note_id) -> None:
     """Keep a verified delivery back for the moderators, with what releasing it needs.
 
-    Says so through :data:`mention_held`, for the staff to be told by an app
-    this one does not know.
+    Says so through :data:`mention_held`, for an app this one does not know to tell the staff.
     """
     signed_actor = signed_actor if isinstance(signed_actor, dict) else {}
     rec.status = FediInboxActivity.HELD
@@ -409,8 +377,7 @@ def hold(rec: FediInboxActivity, reasons: list[str], signed_actor: dict, note_id
 def drop_held(sender: str, note_id: str) -> int:
     """Forget what is kept back of a note its author deleted. Returns how many rows went.
 
-    A note let through and not yet taken in goes too: taken in after the
-    ``Delete``, it would come back.
+    A let-through note not yet taken in goes too, or it would return after the ``Delete``.
     """
     removed, _ = rows_of_the_note(
         sender, note_id, [FediInboxActivity.HELD, FediInboxActivity.RECEIVED]
@@ -446,11 +413,7 @@ def _decide(rec: FediInboxActivity, status: str) -> bool:
 def release_held(rec: FediInboxActivity) -> bool:
     """Let a held delivery through, as if it had never been held. Returns whether it was held.
 
-    The row goes back to ``received`` and is taken in out of band, on the
-    worker, by the same path the inbox runs: the note is stored, or told to
-    whoever it names, exactly as it would have been. Another moderator's
-    release, or rejection, of the same row in the meantime makes this one do
-    nothing.
+    A concurrent release or rejection of the same row makes this one do nothing.
     """
     let_through = _decide(rec, FediInboxActivity.RECEIVED)
     if let_through:
@@ -461,9 +424,7 @@ def release_held(rec: FediInboxActivity) -> bool:
 def reject_held(rec: FediInboxActivity) -> bool:
     """Drop a held delivery for good. Returns whether it was held.
 
-    The row stays, ``rejected``, until it is as old as the moderators keep
-    them (:func:`forget_old_held`), so that what was turned away can still be
-    looked at; nothing of it is ever taken in.
+    The row stays ``rejected`` until :func:`forget_old_held`; nothing is ever taken in.
     """
     dropped = _decide(rec, FediInboxActivity.REJECTED)
     if dropped:

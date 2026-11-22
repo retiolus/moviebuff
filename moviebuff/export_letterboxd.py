@@ -1,20 +1,6 @@
-"""A member's films as the CSV files Letterboxd imports, for the archive they ask for.
+"""A member's films as the CSV files Letterboxd imports, readable back by this site.
 
-The columns are the ones :mod:`connectors.letterboxd_export` reads, which are the
-ones Letterboxd writes: so what leaves here can be imported there, and read back
-here. Films only: Letterboxd has no series, which are in ``series.json`` instead.
-
-One exception: a title or a review that starts with ``=``, ``+``, ``@``, a tab or a
-carriage return is written with an apostrophe in front, which a spreadsheet opening
-the file shows as text rather than running. Such a title does not match until the
-apostrophe is taken off; the archive's README says so. A leading ``-`` is left alone:
-real titles and reviews start with one far more often, and these files are made for
-Letterboxd and the importer here, where they must come back as they left.
-
-A grade is stored out of five in halves, which is Letterboxd's scale, so nothing is
-converted but the rounding a stored grade off the half-star scale needs — the rule
-the grade form applies when it shows one. A grade of zero says nothing and is left out,
-as the import reads it.
+A cell starting with ``=``, ``+``, ``@``, a tab or CR gets an apostrophe: spreadsheets run formulas.
 """
 
 from __future__ import annotations
@@ -53,13 +39,11 @@ REVIEWS_COLUMNS = (
 )
 WATCHLIST_COLUMNS = WATCHED_COLUMNS
 
-# What a spreadsheet reads as a formula when a cell starts with it. A film's title can
-# come from another server, and the file is opened by double-clicking it.
+# What a spreadsheet reads as a formula; not "-", which real titles start with.
 FORMULA_STARTS = ("=", "+", "@", "\t", "\r")
 
 
 def letterboxd_files(user) -> dict[str, str]:
-    """Return the five files, by their path in the archive."""
     viewings = list(
         Watched.objects.filter(user=user).select_related("movie").order_by(*OLDEST_FIRST)
     )
@@ -71,8 +55,8 @@ def letterboxd_files(user) -> dict[str, str]:
         seen.add(movie.pk)
         name, year = _safe(movie.title), _year(movie)
         logged = _day(viewing.created_at or viewing.watched_date)
-        # Letterboxd keeps a day or nothing: a month or a year written as a day
-        # would be a date this member never gave, so it goes over as undated.
+        # Letterboxd keeps a day or nothing: a month or year written as a day would be a date the
+        # member never gave.
         day = _day(viewing.watched_date) if viewing.watched_precision == Precision.DAY else ""
         rating = _grade(viewing.rating)
         diary.append(
@@ -130,7 +114,6 @@ def _year(movie) -> str:
 
 
 def _grade(value) -> str:
-    """Return a grade as Letterboxd writes it, from 0.5 to 5, or nothing for no grade."""
     if value is None or value <= 0:
         return ""
     return f"{min(max(round(value * 2) / 2, 0.5), 5.0):.1f}"

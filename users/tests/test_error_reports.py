@@ -5,8 +5,6 @@ from django.views.debug import SafeExceptionReporterFilter
 
 
 class AccountFormsInErrorReportsTests(TestCase):
-    """What the account forms receive is shown masked in an error report."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="pass-for-tests")

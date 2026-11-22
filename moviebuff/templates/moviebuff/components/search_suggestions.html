@@ -1,11 +1,5 @@
 {% load i18n %}
-{% comment %}
-What the search field suggests while a reader types — swapped in under the field
-by htmx, and nothing but an addition to it: without it, the field is a form that
-submits to the full search. Links and nothing else, so the keyboard reaches them
-the way it reaches any link, and Enter in the field still means "search".
-Empty when there is nothing to suggest, which is what hides the list.
-{% endcomment %}
+{% comment %}Suggestions swapped in under the field by htmx; links only, so Enter still means "search". Empty when there is nothing to suggest, which hides the list.{% endcomment %}
 {% if suggestions %}
 <ul class="list-unstyled mb-0" aria-label="{% translate 'Suggestions' %}">
     {% for card in suggestions %}

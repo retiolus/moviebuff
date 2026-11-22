@@ -104,7 +104,6 @@ class WithdrawReplyTests(TestCase):
         self.assertIsNone(theirs.deleted_at)
 
     def test_taking_the_same_one_back_twice_is_not_an_error(self):
-        # Two taps on a slow phone are two requests, and the words are gone.
         reply = self.mine()
         with patch("fedi.tasks.send_to_actor.delay") as sent:
             withdraw_reply(self.actor, reply)
@@ -142,12 +141,11 @@ class WithdrawReplyTests(TestCase):
         self.mine()
         self.theirs()
         response = self.client.get(f"/notes/{self.note_uuid}")
-        # Two answers under the post, and one of them is the reader's.
         self.assertContains(response, "/posts/reply/delete", count=1)
 
     def test_a_delete_is_not_mistaken_for_the_post_it_withdraws(self):
-        # It names its target as a Tombstone under the same key the Create
-        # names the note under, so the lookup has to say which it wants.
+        # It names its target as a Tombstone under the key the Create names the note under, so the
+        # lookup must say which it wants.
         reply = self.mine()
         with patch("fedi.tasks.send_to_actor.delay"):
             withdraw_reply(self.actor, reply)

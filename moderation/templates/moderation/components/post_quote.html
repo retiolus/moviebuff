@@ -1,5 +1,4 @@
-{% load i18n %}{% comment %}What this server holds of a post or an answer of another server's account:
-when, where it was posted, its warning and its words. Takes `post`.{% endcomment %}
+{% load i18n %}
 <p class="small text-secondary mb-1 text-break">
   {% if post.when %}<time datetime="{{ post.when|date:'c' }}">{{ post.when|date:"DATETIME_FORMAT" }}</time> · {% endif %}
   {% if post.url %}<a href="{{ post.url }}" rel="nofollow noopener noreferrer" target="_blank">{% translate "Open where it was posted" %}</a>{% else %}{{ post.note_id }}{% endif %}

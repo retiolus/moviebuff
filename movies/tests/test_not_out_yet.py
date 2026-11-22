@@ -1,11 +1,4 @@
-"""A film nobody can have seen yet cannot be marked watched or rated.
-
-The rule the series already follow, carried over: a film is out once any date the
-catalogue knows for it has passed — its main release, a digital or a physical one,
-or its release in any country — and a film the catalogue dates nowhere counts as
-out. The views refuse as well as the page, because a page left open overnight or a
-hand-made POST reaches them with the buttons long gone.
-"""
+"""A film nobody can have seen yet cannot be marked watched or rated, by view as well as page."""
 
 import datetime
 

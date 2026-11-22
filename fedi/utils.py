@@ -64,32 +64,15 @@ logger = logging.getLogger(__name__)
 AS_NAMESPACE = "https://www.w3.org/ns/activitystreams"
 AP_MEDIA_TYPE = f'application/ld+json; profile="{AS_NAMESPACE}"'
 
-# What this server asks for when it fetches a document from a peer: both
-# spellings ActivityPub §3.2 makes equivalent, and **no parameters on either**.
-#
-# The profile parameter belongs on what a server sends, not on what it asks
-# for. NeoDB matches the header it receives against a handful of exact strings,
-# so ``application/activity+json`` is answered with a catalogue entry while the
-# same thing carrying ``profile=`` — or a ``q=`` — is answered with a web page,
-# and a film asked for the polite way came back as 28 kB of HTML that parses as
-# nothing at all. Measured against neodb.social; a server that reads the header
-# properly is unaffected by which of the two it finds.
+# What we ask peers for: both spellings ActivityPub §3.2 equates, with **no parameters**.
+# NeoDB matches it against exact strings: ``profile=`` or ``q=`` gets a web page, not the entry.
 AP_ACCEPT = "application/activity+json, application/ld+json"
 
-# The namespace this server's own terms live under. One spelling for all of
-# them: a term only means anything if it means the same thing on every instance.
+# The namespace of this server's own terms; one spelling on every instance.
 MOVIEBUFF_NS = "https://moviebuff.social/ns#"
 
-# The context every document this server publishes carries — the activity as it
-# is delivered and the note as it is served, which are the same note twice and
-# were not saying the same thing.
-#
-# A property no context defines is a property a peer normalizing the document
-# into JSON-LD drops, and what would be dropped here is the whole of what the
-# note records: the work, the grade, the standing, the entry itself. Declaring a
-# term a document does not happen to use costs it a line; leaving one out costs
-# the entry. So there is one context, shared, rather than one per kind of
-# activity — the way the last two got out of step with what was being sent.
+# The one context every document carries: a peer normalizing to JSON-LD drops undefined properties,
+# which would drop the whole entry. Declaring an unused term costs a line.
 AP_CONTEXT = [
     AS_NAMESPACE,
     {
@@ -100,21 +83,16 @@ AP_CONTEXT = [
         "review": "moviebuff:review",
         "tv": "moviebuff:tv",
         "watchState": "moviebuff:watchState",
-        # Mastodon's term for a note folded under its summary; not in the
-        # ActivityStreams context, so declared where it is used.
+        # Mastodon's term for a note folded under its summary; not in the ActivityStreams context.
         "sensitive": "as:sensitive",
-        # The entry broken into the pieces a catalogue files it under, and what
-        # each piece says. The words are a catalogue's rather than this
-        # server's, and no peer resolves them through a context — they are
-        # declared under this namespace so that a reader which expands the
-        # document keeps them, not to claim they were invented here.
+        # The entry's pieces, in a catalogue's words; declared here so a reader that expands the
+        # document keeps them.
         "relatedWith": "moviebuff:relatedWith",
         "withRegardTo": "moviebuff:withRegardTo",
         "status": "moviebuff:status",
         "value": "moviebuff:value",
         "best": "moviebuff:best",
         "worst": "moviebuff:worst",
-        # A list, in the words NeoDB carries one in.
         "Shelf": "moviebuff:Shelf",
         "ShelfItem": "moviebuff:ShelfItem",
         "commentText": "moviebuff:commentText",
@@ -125,8 +103,7 @@ AP_CONTEXT = [
 def same_actor(one: str | None, other: str | None) -> bool:
     """Return whether two actor ids name the same actor.
 
-    Compared as written, bar a trailing slash: an actor id is an opaque address
-    and two that differ anywhere else are two different people.
+    Compared as written, bar a trailing slash: an actor id is an opaque address.
     """
     if not one or not other:
         return False
@@ -136,9 +113,7 @@ def same_actor(one: str | None, other: str | None) -> bool:
 def files_under(key_id: str, owner: str) -> bool:
     """Whether ``key_id`` is filed under the address of ``owner``.
 
-    As a fragment of it (``…/users/bob#main-key``) or a path below it
-    (``…/users/bob/main-key``): every server on the Fediverse files a key one of
-    those two ways, and a key filed anywhere else could be anybody's.
+    A fragment of it (``…/bob#main-key``) or a path below it; anywhere else could be anybody's.
     """
     bare = owner.rstrip("/")
     filed = key_id.split("#", 1)[0].rstrip("/")
@@ -157,15 +132,8 @@ def holds(activity: FediActivity, remote_actor_id: str) -> bool:
 
 
 def absolute_url(path: str) -> str:
-    """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN``.
-
-    This ensures that local identifiers are absolute IRIs as required by
-    ActivityStreams 2.0 §3.1.
-
-    Parameters
-    ----------
-    path: str
-        The path portion beginning with ``/``.
+    """Return an absolute HTTPS URL for ``path`` using ``ACTIVITYPUB_DOMAIN`` (AS2 §3.1 wants
+    absolute IRIs).
     """
     parsed = urlparse(settings.ACTIVITYPUB_DOMAIN)
     if parsed.scheme != "https" or not parsed.netloc:
@@ -176,14 +144,13 @@ def absolute_url(path: str) -> str:
     return f"{origin}{path}"
 
 
-# The years a moment a peer wrote is kept within. PostgreSQL stores a moment past
-# 9999 in UTC that no Python datetime can be read back as, and every page drawing
-# the row would fail on it.
+# PostgreSQL stores a moment past 9999 that no Python datetime reads back; every page drawing it
+# would fail.
 STORABLE_YEARS = (1900, 9998)
 
 
-# What no column here can hold: a NUL, and a UTF-16 surrogate standing alone,
-# which JSON can spell and UTF-8 cannot.
+# What no column can hold: a NUL, and a lone UTF-16 surrogate, which JSON can spell and UTF-8
+# cannot.
 _UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
 
 
@@ -215,8 +182,7 @@ def storable(moment: datetime) -> datetime | None:
 def peer_moment(value) -> datetime | None:
     """Return the moment a peer wrote as one a database gives back, or ``None``.
 
-    A moment without an offset is read as UTC. One that cannot be (``2026-02-30``)
-    is no moment at all rather than an error escaping its caller.
+    A moment with no offset is read as UTC; an impossible one (``2026-02-30``) is no moment.
     """
     if not isinstance(value, str):
         return None
@@ -230,10 +196,8 @@ def peer_moment(value) -> datetime | None:
 
 
 def normalize_ap_id(ap_id: str) -> str:
-    """Normalize ActivityPub IDs for comparison.
-
-    Lowercase the host and strip any trailing slash from the path while
-    preserving the original scheme.
+    """Normalize ActivityPub IDs for comparison: lowercase host, trailing slash stripped,
+    scheme kept.
     """
     parsed = urlparse(ap_id)
     netloc = parsed.netloc.lower()
@@ -259,9 +223,7 @@ def _minted(note) -> object:
 def costing_only_the_note(note) -> Iterator[None]:
     """Keep what a stranger put in a post from taking down the page reading it.
 
-    A note is whatever shape its server gave it, and it comes back on every page
-    holding it for as long as it is on them: a feed anyone may open, a profile,
-    the post itself. Whatever raises in here costs that step on that note.
+    A note comes back on every page holding it: whatever raises here costs that step on that note.
     """
     try:
         yield
@@ -270,11 +232,7 @@ def costing_only_the_note(note) -> Iterator[None]:
 
 
 def read_each_note(read: Callable[[list], dict], notes: Iterable) -> dict:
-    """Read a page of notes at once, and failing that one by one, losing only what raises.
-
-    What is read at once is a query or two where one at a time is a query or two
-    per card, so the second way is kept for a page that has a note it needs.
-    """
+    """Read a page of notes at once, and failing that one by one, losing only what raises."""
     notes = list(notes)
     try:
         return read(notes)
@@ -288,11 +246,8 @@ def read_each_note(read: Callable[[list], dict], notes: Iterable) -> dict:
 
 
 def same_host_path(url_a: str, url_b: str) -> bool:
-    """Check whether two URLs share the same host and path.
-
-    The comparison is case-insensitive and ignores the URL scheme, port numbers
-    and any trailing slash. This is useful when validating that an ActivityPub
-    object refers to the expected local actor.
+    """Check whether two URLs share the same host and path, ignoring scheme, port and trailing
+    slash.
     """
     parsed_a = urlparse(url_a)
     parsed_b = urlparse(url_b)
@@ -306,10 +261,7 @@ def same_host_path(url_a: str, url_b: str) -> bool:
 def written_by(sender_id: str, obj) -> bool:
     """Whether a post is its sender's own: minted on their server and attributed to them.
 
-    A signature says who sent an activity, not whose post it carries. A post
-    naming another's address would take that post's place here, and the entry,
-    the list or the answer filed under the address with it. Mastodon and Takahē
-    refuse the same shape.
+    A signature says who sent an activity, not whose post it carries; Mastodon refuses it too.
     """
     if not isinstance(obj, dict):
         return True
@@ -341,23 +293,7 @@ def _ids_named(value) -> list[str]:
 
 
 def ensure_note_collections(activity: FediActivity) -> bool:
-    r"""Ensure Note activities expose ``likes`` and ``shares`` Collections.
-
-    ActivityPub §5.7 and §5.8 require that `Note` objects include ``likes`` and
-    ``shares`` properties referencing their corresponding :term:`Collection`\s.
-    Older activities may lack these fields; when missing we add empty Collections
-    as permitted by ActivityPub.
-
-    Parameters
-    ----------
-    activity: :class:`FediActivity`
-        Activity carrying a ``Note`` object.
-
-    Returns
-    -------
-    bool
-        ``True`` if the payload was modified.
-    """
+    r"""Add the ``likes`` and ``shares`` a Note lacks (ActivityPub §5.7, §5.8); say if any."""
 
     obj = activity.payload.get("object")
     if not isinstance(obj, dict):
@@ -380,12 +316,7 @@ def ensure_note_collections(activity: FediActivity) -> bool:
 
 
 def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
-    """Return a local :class:`Movie`, creating it if necessary.
-
-    The function looks up an existing ``Movie`` by ``tmdb_id`` or ``imdb_id`` and
-    only stores the identifiers if present. Additional ``defaults`` are passed to
-    :func:`Movie.objects.create` when a new record is needed.
-    """
+    """Return a local :class:`Movie` by ``tmdb_id`` or ``imdb_id``, creating it if necessary."""
     qs = Movie.objects.all()
     movie = None
     if tmdb_id is not None:
@@ -393,7 +324,6 @@ def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
     if movie is None and imdb_id:
         movie = qs.filter(imdb_id=imdb_id).first()
     if movie is None:
-        # Persist the IDs if provided
         create_defaults = dict(defaults)
         if tmdb_id is not None:
             create_defaults["tmdb_id"] = tmdb_id
@@ -409,14 +339,7 @@ def ensure_movie(*, tmdb_id=None, imdb_id=None, **defaults) -> Movie:
 def _create_or_reread(create_defaults, tmdb_id) -> Movie:
     """Catalogue the film, or return the one another delivery just catalogued.
 
-    Looking a film up and then creating it is two statements, and an inbox runs
-    them for several notes at once: two deliveries naming the same film each find
-    nothing and each insert. ``Movie.tmdb_id`` is unique, so the second insert is
-    refused rather than silently doubling the catalogue — losing that race is the
-    normal outcome, not a failure, and the film the winner filed is the answer.
-
-    The savepoint is what makes the recovery possible: an ``IntegrityError``
-    leaves the surrounding transaction unusable without one.
+    Losing the insert race on the unique ``tmdb_id`` is normal; the savepoint keeps the transaction.
     """
     try:
         with transaction.atomic():
@@ -436,9 +359,7 @@ MOVIEBUFF_HOST_TTL = 3600
 def advertises_moviebuff(data: dict) -> bool:
     """Return ``True`` if a NodeInfo document names MovieBuff as its software.
 
-    Matched case-insensitively: MovieBuff advertised ``MovieBuff`` before the
-    name was lowercased to satisfy the NodeInfo schema (``^[a-z0-9-]+$``), so a
-    peer running either side of that change has to keep resolving.
+    Case-insensitive: older MovieBuff servers advertise ``MovieBuff``.
     """
     name = data.get("software", {}).get("name")
     return isinstance(name, str) and name.lower() == "moviebuff"
@@ -447,10 +368,7 @@ def advertises_moviebuff(data: dict) -> bool:
 def advertises_catalogue(data: dict) -> bool:
     """Return ``True`` if a NodeInfo document says the server keeps a catalogue.
 
-    ``neodb`` in ``protocols`` is the token a film and TV catalogue advertises
-    to be recognised as one — NeoDB's own, and this server's beside it. What it
-    buys a peer is the reading of its entries: a server that speaks it says what
-    somebody did with a work in terms this one can file.
+    ``neodb`` in ``protocols`` is the token a film and TV catalogue advertises; ours carries it too.
     """
     protocols = data.get("protocols")
     return isinstance(protocols, list) and "neodb" in protocols
@@ -459,9 +377,7 @@ def advertises_catalogue(data: dict) -> bool:
 def _nodeinfo_href(links) -> str:
     """Return the newest NodeInfo document a server's discovery names.
 
-    2.1 by preference and 2.0 when that is all there is — which is all NeoDB
-    offers, so a server looking only for the newer one decides that a running
-    catalogue is not one.
+    2.1 by preference, 2.0 when that is all there is (NeoDB offers only 2.0).
     """
     found = {}
     for link in links if isinstance(links, list) else []:
@@ -478,15 +394,7 @@ def _nodeinfo_href(links) -> str:
 def _dialled_document(url: str, *, headers: dict, timeout: float):
     """GET ``url`` at an address it has been checked at, and return the JSON it answers.
 
-    The short way to the rule for a caller with no redirects to walk: judge the
-    name, then dial what was judged rather than ask the name again on the way
-    out (:mod:`moviebuff.dialling`). A url whose addresses cannot all be checked
-    is not fetched at all, and says so the way a fetch says anything — by
-    raising, so a caller that already handles an unreachable peer handles this.
-
-    Read as every other peer's document is, capped as it is decoded
-    (:func:`read_capped`): a body past the cap raises :class:`ValueError`, as
-    one that is not JSON does.
+    Dials what was judged, not the name again (:mod:`moviebuff.dialling`); oversized raises.
     """
     addresses = checked_addresses(url)
     if not addresses:
@@ -512,10 +420,7 @@ def _dialled_document(url: str, *, headers: dict, timeout: float):
 def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
     """Return a server's NodeInfo document, or an empty one when it has none.
 
-    Kept whole rather than read down to one answer on the way in: what a peer
-    says about itself is asked several questions — which software it runs, and
-    whether it keeps a catalogue — and fetching the same document once per
-    question is a request a peer does not owe us.
+    Kept whole: one fetch answers several questions about the peer.
     """
     cache_key = f"fedi:nodeinfo:{host}"
     cached = cache.get(cache_key)
@@ -533,11 +438,8 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
             found = _dialled_document(well_known, headers=headers, timeout=3)
             endpoint = _nodeinfo_href(found.get("links") if isinstance(found, dict) else None)
         if endpoint:
-            # The second hop is an address the peer wrote, in its own document or
-            # in its actor, and it is the reason this function is on the list of
-            # doors out of here. It is checked on its own terms — scheme and
-            # every address it resolves to — rather than on the strength of the
-            # host that named it.
+            # The second hop is an address the peer wrote: checked on its own terms (scheme and
+            # every resolved address).
             read = _dialled_document(endpoint, headers=headers, timeout=3)
             document = read if isinstance(read, dict) else {}
     except (requests.RequestException, ValueError, KeyError, RecursionError):
@@ -571,10 +473,7 @@ def is_catalogue_actor(actor_id: str, data: dict) -> bool:
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified.
 
-    ``status`` is what the peer answered, when the failure came of asking it
-    something and it answered at all. A caller that has to tell a server saying
-    "nobody by that name" from one saying nothing whatever needs the difference,
-    and the text of the exception is not somewhere to go looking for it.
+    ``status`` is what the peer answered, if it did: "no such name" differs from silence.
     """
 
     def __init__(self, *args, status: int | None = None):
@@ -595,20 +494,7 @@ def signed_get(
 ):
     """GET ``url``, signed by ``signer`` or, for nobody in particular, by the server itself.
 
-    Every fetch of ours is signed unless ``signed`` says otherwise or
-    ``FEDI_SIGNED_FETCH_ENABLED`` is off: a peer that reads only signed
-    requests — GoToSocial, a Mastodon in authorized fetch — reads us as nobody
-    otherwise. The response says who signed it (``signed_by``), which is who
-    whatever it holds was shown to.
-
-    ``addresses`` are the ones a caller has already checked for this url. Given
-    them, the socket goes to one of those rather than to whatever the name
-    answers at the moment of dialling — see :mod:`moviebuff.dialling`. Without them
-    the name is resolved again by ``requests``, which is all an address this
-    server wrote itself needs, and not enough for one out of a payload.
-
-    ``within`` bounds a pinned exchange as a whole, headers and body, in seconds
-    (:func:`moviebuff.dialling.request`).
+    Signed by default: GoToSocial and Mastodon authorized fetch read an unsigned GET as nobody.
     """
     headers = dict(headers or {})
     signing = signed and settings.FEDI_SIGNED_FETCH_ENABLED
@@ -616,8 +502,8 @@ def signed_get(
         signer = signer or FediInstanceActor.current()
         headers.update(build_signed_headers(signer, url, b"", method="get")[0])
     response = _plain_get(url, headers, timeout, addresses, within, **kwargs)
+    # Some servers verify the signature against the path alone, query left off.
     if signing and response.status_code == 401 and urlparse(url).query:
-        # Some servers check a signature against the path alone, query left off.
         response.close()
         headers.update(build_signed_headers(signer, url, b"", method="get", query=False)[0])
         response = _plain_get(url, headers, timeout, addresses, within, **kwargs)
@@ -633,23 +519,18 @@ def _plain_get(url, headers, timeout, addresses, within, **kwargs):
     return requests.get(url, headers=headers, timeout=timeout, **kwargs)
 
 
-# An address lifted out of a payload can name this host's own network as easily
-# as a peer's, so what a fetch may reach and bring back is bounded.
+# A payload address can name this host's own network, so what a fetch may reach and bring back is
+# bounded.
 FETCH_TIMEOUT_S = 5.0
 FETCH_MAX_BYTES = 256 * 1024
-# A timeout bounds each read from the socket, not the body: a peer sending a
-# byte at a time would otherwise hold a worker for as long as it pleased. The
-# whole exchange, headers included, gets the timeout and this on top.
+# A timeout bounds each socket read, not the body: a byte-at-a-time peer would hold a worker.
 FETCH_BODY_SECONDS = 20.0
 
 
 def read_capped(response, limit: int, *, seconds: float) -> bytes:
     """Return the decoded body of a streamed ``response``, up to ``limit + 1`` bytes.
 
-    Decoded as it arrives and only so far, so that a small compressed body is
-    never inflated past what is kept; and read for ``seconds`` at most, which
-    raises :class:`requests.Timeout`. An answer cut short or that does not
-    decode raises a :class:`requests.RequestException` too.
+    Decoded as it arrives, so a small compressed body is never inflated past the limit.
     """
     deadline = time.monotonic() + seconds
     body = bytearray()
@@ -666,24 +547,15 @@ def read_capped(response, limit: int, *, seconds: float) -> bytes:
     return bytes(body)
 
 
-# An actor is fetched on the critical path of verifying an inbound signature, and
-# a peer under load is slower than one serving a note, so this one keeps the
-# longer patience it always had.
+# Fetched on the critical path of verifying an inbound signature, so it keeps a longer patience.
 ACTOR_FETCH_TIMEOUT_S = 10.0
 
-# A signing key changes about never, and fetching one costs a request to the
-# peer's server while ours is held open waiting on it. Uncached, a boost is
-# enough to bring a server down on its own: a few hundred peers arrive at once,
-# each signed request spends most of its time dialling out, and the workers are
-# all busy waiting. Cached, a burst from one server costs a single fetch.
+# Keys change about never; uncached, a boost makes hundreds of peers each hold a worker dialling
+# out.
 ACTOR_CACHE_TTL_S = getattr(settings, "FEDI_ACTOR_CACHE_TTL", 3600)
 
-# A peer answering "not here, one door along" is ordinary HTTP, and on every
-# server built on Django — NeoDB and Takahé among them — it is the answer to the
-# same address written without the slash on the end: actors, notes and the
-# collections hanging off them alike. Refusing it costs us the whole of those
-# servers, so the chain is walked rather than refused, and bounded because a
-# chain nobody bounds is a peer deciding how long we wait.
+# Django servers (NeoDB, Takahē) redirect an address written without the slash: refusing costs us
+# all of them. The chain is walked, and bounded so a peer cannot decide how long we wait.
 MAX_REDIRECTS = 3
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
@@ -702,30 +574,7 @@ def _follow_to_the_document(
 ):
     """Dial ``url``, walk any redirect it answers, and return ``(response, url)``.
 
-    The chain is walked here rather than handed to ``requests`` because
-    ``requests`` re-runs none of this on the address it ends up dialling: not the
-    check that the host is on the public internet, not the scheme, and not the
-    signature, which is built for one host and one path and would travel verbatim
-    to whatever the next hop turns out to be.
-
-    The walk stays on the host that was asked for. A server saying "the same
-    thing, with a slash" is the redirect this exists to follow; a server saying
-    "that account is over there" is a claim about who somebody is, and only the
-    server whose name is in the address gets to make it.
-
-    That one host is why ``addresses`` covers the whole walk: they were checked
-    for the address the caller was given, and every hop is that same host at a
-    path of its own.
-
-    ``across_hosts`` is for the one question where handing it on *is* the answer
-    rather than a claim: WebFinger, where a domain's whole reply can be "the
-    account you are asking about is kept over there" (RFC7033 §3.1, and how a
-    split-domain setup works). The hop is still not taken on trust — the new host
-    is checked in its own right and dialled at its own addresses, because nothing
-    the first host said about the second is worth anything.
-
-    The whole walk, the document's headers and body included, is over within
-    ``timeout`` and ``FETCH_BODY_SECONDS``.
+    Walked here as ``requests`` would not re-check each hop; ``across_hosts`` is for WebFinger.
     """
     stayed_with = urlparse(url).hostname
     walked = set()
@@ -751,8 +600,8 @@ def _follow_to_the_document(
 
                 fetched_from(url)
             return response, url
-        # Read as latin-1 and written as UTF-8, the way `requests` reads one:
-        # `http.client` hands every header back decoded the wrong way round.
+        # Read as latin-1 and written as UTF-8, as `requests` does: `http.client` decodes headers
+        # the wrong way round.
         location = response.headers.get("Location") or ""
         location = location.encode("latin1", "ignore").decode("utf8", "ignore")
         response.close()
@@ -761,6 +610,7 @@ def _follow_to_the_document(
         except ValueError as exc:
             raise requests.exceptions.InvalidURL(f"Unreadable redirect from {url}") from exc
         if urlparse(moved_to).hostname != stayed_with:
+            # Who somebody is may be claimed only by the host their address names.
             if not across_hosts:
                 raise requests.TooManyRedirects(f"{url} points off its own host")
             addresses = checked_addresses(moved_to)
@@ -778,34 +628,16 @@ def checked_addresses(
 ) -> list[str]:
     """Return the addresses ``url`` may be dialled at, or none when it is refused.
 
-    Every address the name resolves to has to be public: one A record pointing
-    inside is enough to make the request useful to an attacker, and a name is
-    judged on all of its records rather than on the one that happens to be tried
-    first.
-
-    What comes back is the list itself, because a check is only half of this.
-    The other half is dialling what was checked instead of asking the name again
-    on the way out — the same name can answer twice and mean it differently, and
-    the second answer is the one a connection would use. See
-    :mod:`moviebuff.dialling`, and hand these to :func:`signed_get`.
-
-    A server the moderators suspended is refused here too, which is what keeps
-    every fetch and every delivery away from it (:class:`FediDomainBlock`).
-
-    ``raise_unavailable`` raises :class:`PeerUnavailable` when the resolver could
-    not say for now, leaving the address alone in ``reads``. A name it says does not
-    exist is refused like any other.
+    Every resolved address must be public; the caller dials these, not the name.
     """
     if "\\" in url:
-        # requests ends the host at a backslash and urlparse does not: the host
-        # checked here would not be the host the request goes to.
+        # requests ends the host at a backslash and urlparse does not: the host checked would not be
+        # the host dialled.
         return []
     try:
         parsed = urlparse(url)
         host, port = parsed.hostname, parsed.port
     except ValueError:
-        # A bracket that does not hold an IPv6 address, or a port that is not
-        # a number: no server to check, so none to reach.
         return []
     if parsed.scheme != "https" or not host:
         return []
@@ -839,16 +671,13 @@ def is_public_https_url(url: str) -> bool:
     return bool(checked_addresses(url))
 
 
-# It did answer, with a walk that goes nowhere or an address nobody can dial.
 _ANSWERED_AFTER_ALL = (requests.TooManyRedirects, requests.exceptions.InvalidURL)
 
 
 class PeerUnavailable(Exception):
     """A server could not say what stands at an address: down, failing, or slowing us.
 
-    Not an answer about the address, so whoever asked keeps the question open
-    rather than recording that nothing stands there. ``asked_nothing`` says no
-    request went out to find this out.
+    Not an answer about the address, so the question stays open.
     """
 
     def __init__(self, reason: str = "", *, asked_nothing: bool = False):
@@ -876,8 +705,7 @@ def _seconds_asked_for(response) -> int:
 def _not_answering_for_now(status: int) -> bool:
     """Whether a status asks to be asked later, or is a server failing as a whole.
 
-    Any 5xx, not only the standard ones: a proxy in front of a server that is down
-    says so in numbers of its own (Cloudflare's 520 to 530).
+    Any 5xx, not only the standard ones: proxies use their own (Cloudflare 520 to 530).
     """
     return status in (408, 425, 429) or status >= 500
 
@@ -906,24 +734,7 @@ def fetch_ap_object(
 ) -> dict | None:
     """Fetch an ActivityStreams object a remote payload pointed at.
 
-    Asked as ``signer`` when given — a member the object is for — and as the
-    server otherwise.
-
-    ``raise_unavailable`` raises :class:`PeerUnavailable` for a failure that says
-    nothing about the document, a resolver that could not say among them; otherwise
-    every failure gives ``None``. What a server answered itself (a 404, a refusal, a
-    document that does not parse) stays ``None``, as does an address this server will
-    not dial. It is for a read one peer's words set off, as many times as a page of
-    them has notes, so it also draws on a budget, by the request and by the time its
-    answer took, and an address that could not answer is not asked again for a while:
-    while either stands it raises the same way with no request made. ``named_from`` is
-    the address of those words, and what it draws on is
-    :func:`~fedi.services.host_budget.budget_for`'s to say: nobody's naming spends what
-    another site's own accounts need.
-
-    A redirect names a second address the check above never saw, so the chain is
-    walked one hop at a time and each address checked in its turn — see
-    :func:`_follow_to_the_document`.
+    ``raise_unavailable`` raises :class:`PeerUnavailable` on a failure that says nothing of it.
     """
     host, authority = _host_in(url), authority_of(url)
     reads = budget_for(url, named_from)
@@ -950,9 +761,8 @@ def fetch_ap_object(
             raise_unavailable=raise_unavailable,
             reads=reads,
         )
-        # Read as a stream, so the connection stays ours until it is given back.
-        # Left open it is not returned to the pool and not closed either, and a
-        # worker that reads a few thousand documents runs out of sockets.
+        # Streamed: left open, the connection is not returned to the pool and a busy worker runs out
+        # of sockets.
         try:
             if response.status_code != 200:
                 log_evt("remote.object.failed", target_url=url, status=response.status_code)
@@ -986,9 +796,7 @@ def fetch_ap_object(
 def is_activitypub_media_type(value: str) -> bool:
     """Return whether a ``Content-Type`` value, or one ``Accept`` range, names ActivityStreams.
 
-    ActivityPub §3.2 makes ``application/activity+json`` and the profiled
-    ``application/ld+json`` equivalent. A JSON-LD profile is a space-separated
-    list, so the ActivityStreams one only has to be among them.
+    A JSON-LD profile is a space-separated list; ActivityStreams only has to be among them.
     """
     media_type, params = parse_header_parameters(value)
     if media_type == "application/activity+json":
@@ -997,12 +805,7 @@ def is_activitypub_media_type(value: str) -> bool:
 
 
 def wants_activitypub(request) -> bool:
-    """Return whether the client asked for the ActivityStreams representation.
-
-    ActivityPub §3.2 requires the ActivityStreams representation when ``Accept``
-    carries the profiled ``application/ld+json``, and recommends it for
-    ``application/activity+json``.
-    """
+    """Return whether the client asked for the ActivityStreams representation (ActivityPub §3.2)."""
     accept = request.META.get("HTTP_ACCEPT", "")
     return any(is_activitypub_media_type(media_range) for media_range in accept.split(","))
 
@@ -1010,23 +813,7 @@ def wants_activitypub(request) -> bool:
 def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tuple[int, dict]:
     """Ask ``host`` about ``resource`` and return ``(status, document)``.
 
-    The one place a WebFinger question is put on the wire, because there were two
-    and only one of them could be fixed at a time. A host is asked at addresses
-    that have been checked and dialled as checked (:mod:`moviebuff.dialling`):
-    the name here is typed by a member into a search box, so it is exactly the
-    kind of name that can be made to answer about somebody else's network.
-
-    A redirect is walked rather than handed to ``requests``, and it may leave the
-    host — that is what a delegating domain answers — but the host it leaves for
-    is checked in its own right first.
-
-    The document comes back empty when the answer was not one. Transport
-    failures, and a refusal to ask at all, are raised as ``requests`` exceptions,
-    which is what both callers already turn into their own way of saying the
-    server could not be asked.
-
-    What comes back is read as every other peer's document is, capped as it is
-    decoded (:func:`read_capped`); a body past the cap is no document.
+    Dialled at checked addresses, as a member types the name; a redirect may leave the host.
     """
     url = f"https://{host}/.well-known/webfinger?{urlencode({'resource': resource})}"
     addresses = checked_addresses(url)
@@ -1036,7 +823,6 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
         "Accept": "application/jrd+json",
         "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
     }
-    # Unsigned: WebFinger is not ActivityStreams, and a server answers it to anyone.
     response, _ = _follow_to_the_document(
         url,
         headers=headers,
@@ -1061,17 +847,12 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
     return status, document if isinstance(document, dict) else {}
 
 
-# What an account can call itself (ActivityStreams 2.0 Vocabulary §2, Actor
-# Types). Anything else is an object, however it came to be read as an account.
+# What an account can call itself (ActivityStreams 2.0 Vocabulary §2, Actor Types).
 ACTOR_TYPES = frozenset({"Person", "Service", "Group", "Organization", "Application"})
 
 
 def is_actor_type(kind: object) -> bool:
-    """Return whether an object's ``type`` makes it an actor.
-
-    JSON-LD lets ``type`` be a list, and one that names an actor type among
-    others is still an actor.
-    """
+    """Return whether an object's ``type`` makes it an actor; a JSON-LD list naming one counts."""
     kinds = kind if isinstance(kind, list) else [kind]
     return any(isinstance(each, str) and each in ACTOR_TYPES for each in kinds)
 
@@ -1079,15 +860,7 @@ def is_actor_type(kind: object) -> bool:
 def fetch_actor(actor_id: str) -> dict:
     """Fetch a remote actor and return its JSON data.
 
-    The address is one a stranger put in the ``keyId`` of a header, so it is
-    checked and the answer is bounded exactly as for any other address out of a
-    payload, redirects included — see :func:`_follow_to_the_document`.
-
-    Whatever answers at that address speaks for its host, so the answer has to
-    be served as ActivityStreams and be an actor. A server that keeps what its
-    users upload under its own name serves their JSON too, as ``application/json``
-    or an unprofiled ``application/ld+json``: read as an actor, a file anyone can
-    put there would sign as an account of that server. Mastodon refuses the same.
+    Must be served as ActivityStreams and be an actor: an uploaded JSON file would sign as the host.
     """
     addresses = checked_addresses(actor_id)
     if not addresses:
@@ -1109,14 +882,11 @@ def fetch_actor(actor_id: str) -> dict:
         response, _read_from = _follow_to_the_document(
             actor_id, headers=headers, timeout=ACTOR_FETCH_TIMEOUT_S, addresses=addresses
         )
-        # See `fetch_ap_object`: a streamed answer holds its connection until it
-        # is closed, whichever way this block is left.
+        # A streamed answer holds its connection until closed (see `fetch_ap_object`).
         try:
             status = response.status_code
             response.raise_for_status()
-            # `raise_for_status` lets a 3xx through, and one that reaches here is
-            # a chain that ran past its bound rather than a body meant as an
-            # actor.
+            # `raise_for_status` lets a 3xx through: this is a chain that ran past its bound.
             if status != 200:
                 raise requests.HTTPError(f"status {status}", response=response)
             content_type = response.headers.get("Content-Type", "")
@@ -1186,7 +956,6 @@ def sanitize_remote_html(html) -> str:
         drawn = bleach.clean(kept, tags=REMOTE_ALLOWED_TAGS, attributes=REMOTE_ALLOWED_ATTRS)
         if len(drawn) <= PEER_MARKUP_MOST_DRAWN:
             return drawn
-    # Words alone have nothing to rebuild: at most 4 characters for each one kept.
     return bleach.clean(kept, tags=set(), strip=True)
 
 
@@ -1213,19 +982,14 @@ def _actor_cache_key(actor_id: str) -> str:
 
 
 def forget_cached_actor(actor_id: str) -> None:
-    """Drop the cached copy of a peer's actor document.
-
-    Called when the peer says it has changed, so the next reader fetches the
-    document rather than being handed the name and picture it has just replaced.
-    """
+    """Drop the cached copy of a peer's actor document, when the peer says it changed."""
     cache.delete(_actor_cache_key(actor_id))
 
 
 def cached_actor(actor_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
     """Return a peer's actor document, and whether it came from the cache.
 
-    Only a document that was fetched is cached; a failure is left uncached so a
-    peer that was briefly unreachable is not written off for the hour.
+    Only fetched documents are cached, so a briefly unreachable peer is not written off for an hour.
     """
     key = _actor_cache_key(actor_id)
     if not refresh:
@@ -1240,9 +1004,7 @@ def cached_actor(actor_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
 def signed_host_spellings() -> list[str]:
     """Return how a peer may have written our host in what it signed.
 
-    Ours, whatever the request says it was sent to: a signature made for another
-    server must not be good here. Lower-cased, and with its port and without it
-    when the port is not the default one, since servers differ on keeping it.
+    Ours, whatever the request says: a signature made for another server must not be good here.
     """
     parsed = urlparse(settings.ACTIVITYPUB_DOMAIN)
     hostname = (parsed.hostname or "").lower()
@@ -1282,9 +1044,7 @@ def signed_string(
 def _signed_string_candidates(request, headers_list) -> list[str]:
     """Return the strings the peer may have signed, the likeliest first.
 
-    Some servers sign ``Content-Type`` without the optional charset parameter.
-    ActivityStreams 2.0 §3.1 makes UTF-8 the default, so both readings are
-    honest and both are tried.
+    Some servers sign ``Content-Type`` without the charset; both readings are tried.
     """
     content_types = [None]
     content_type = request.headers.get("Content-Type", "")
@@ -1303,8 +1063,7 @@ def _signed_string_candidates(request, headers_list) -> list[str]:
     ]
 
 
-# The largest key a signature is checked against: past it, checking costs more
-# than a request is worth, and no server in the Fediverse mints one.
+# Past this, checking costs more than a request is worth; no server mints one.
 MAX_KEY_BITS = 4096
 
 
@@ -1317,8 +1076,7 @@ def _key_signed(actor_data: dict, signature: bytes, candidates: list[str]) -> bo
 def key_signed(pem: str | None, signature: bytes, candidates: list[str]) -> bool:
     """Return whether the RSA key in ``pem`` signed any of ``candidates``.
 
-    RSA with SHA-256 is what every signature on the Fediverse is made with, and
-    the only thing checked here: a key of any other kind signed nothing.
+    RSA with SHA-256 is all the Fediverse signs with; any other key signed nothing.
     """
     if not pem:
         return False
@@ -1342,9 +1100,7 @@ def key_signed(pem: str | None, signature: bytes, candidates: list[str]) -> bool
     return False
 
 
-# What a delivery has to have signed: the request, so it cannot be replayed at
-# another address; the body, through its digest; and the date, so it cannot be
-# replayed later.
+# What a delivery has to have signed: the request, the body (digest) and the date, against replay.
 SIGNED_POST_HEADERS = frozenset({"(request-target)", "digest", "date"})
 
 
@@ -1353,9 +1109,7 @@ def verify_http_signature(
 ) -> tuple[dict, str]:
     """Verify the HTTP signature of a delivery, and return its signer's actor and ``keyId``.
 
-    Out of band only — this fetches the signer's key when it is not held. The
-    ``Date`` is weighed against ``received_at`` when given: a delivery that
-    waited in our queue was not late when it arrived.
+    Out of band only: it fetches the key. ``Date`` is weighed against ``received_at`` when given.
     """
     sig_header = request.headers.get("Signature")
     if not sig_header:
@@ -1382,8 +1136,7 @@ def verify_http_signature(
             raise
         from_cache = False
     if not _key_signed(actor_data, signature, candidates):
-        # A key rotated since we cached it fails exactly like a forgery does.
-        # Give the peer's current one a chance before calling it one.
+        # A key rotated since cached fails like a forgery: give the current one a chance first.
         if not from_cache:
             raise HttpSignatureError("Bad signature")
         actor_data, _ = _signing_actor(key_id, refresh=True)
@@ -1405,13 +1158,7 @@ def verify_http_signature(
 def _signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
     """Return the actor that publishes ``key_id``, and whether it came from the cache.
 
-    The key is read where its id says it lives and has to be filed under its
-    owner's address; read anywhere but at that address, it also has to call itself
-    by that id. A document may only answer for the address it was fetched from —
-    anyone can serve their own key under somebody else's ``id`` — so where the key
-    was read from decides whose it is. A server that publishes its keys apart from
-    its actors (``…/users/bob/main-key``) answers there for an actor it names,
-    whose own document then has to carry the same key.
+    A document answers only for the address it was fetched from: where the key was read decides.
     """
     key_url = key_id.split("#", 1)[0]
     document, from_cache = cached_actor(key_url, refresh=refresh)
@@ -1421,9 +1168,8 @@ def _signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
         raise HttpSignatureError("No public key")
     if not isinstance(key.get("publicKeyPem"), str) or not key["publicKeyPem"]:
         raise HttpSignatureError("No public key")
-    # Read at its owner's own address, where it was read says whose it is, however
-    # the key calls itself — servers name it without the fragment, or not at all.
-    # Published apart from its owner, it has to answer to the id it was asked by.
+    # Read at its owner's address, it is theirs however it calls itself; published apart, it must
+    # answer to its asked id.
     at_home = same_actor(owner, key_url)
     names_it = at_home or key.get("id") == key_id
     if not (owner and files_under(key_id, owner) and names_it):
@@ -1445,10 +1191,9 @@ def _signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
 
 
 def _held_for_the_gone(key_id: str) -> dict | None:
-    """Return the key held for an actor its server no longer serves, as its document had it.
+    """Return the key held for an actor whose server stopped serving it, as its document had it.
 
-    An account erased elsewhere says goodbye signed by a key its server has just
-    stopped publishing: the copy kept here is what lets the goodbye be read.
+    An erased account's goodbye is signed by a key just unpublished.
     """
     held = FediRemoteKey.objects.filter(key_id=key_id).first()
     if held is None:
@@ -1482,20 +1227,7 @@ def check_signature_date(date_header: str | None, *, now: datetime | None = None
 def build_signed_headers(
     actor, url: str, body: bytes, method: str = "post", *, query: bool = True
 ) -> tuple[dict, str]:
-    """Build headers with HTTP signatures for an outgoing request.
-
-    Parameters
-    ----------
-    actor: FediActor-like
-        Local actor used to sign the request. Must expose ``actor_id`` and
-        ``private_key_pem`` attributes.
-    url: str
-        Target URL of the request.
-    body: bytes
-        Raw request body. For ``GET`` requests this should be ``b""``.
-    method: str, optional
-        HTTP method used for the request. Defaults to ``"post"``.
-    """
+    """Build the signed headers of an outgoing request; ``body`` is ``b""`` for a ``GET``."""
     parsed = urlparse(url)
     host = parsed.netloc
     path = parsed.path or "/"
@@ -1505,9 +1237,8 @@ def build_signed_headers(
     if not (isinstance(key_id_actor, str) and key_id_actor.startswith(("http://", "https://"))):
         key_id_actor = absolute_url(reverse("actor", args=[actor.user.username]))
     if method == "get":
-        # A GET has no body to bind, and says where it is going and when: that,
-        # query included, is what a reader checks — and only that, so the
-        # ``Accept`` the caller chose is left as it chose it.
+        # A GET binds no body, only where and when (query included); the caller's ``Accept`` is left
+        # alone.
         target = f"{path}?{parsed.query}" if parsed.query and query else path
         signed_string = f"(request-target): get {target}\nhost: {host}\ndate: {date}"
         signature = _sign(actor, signed_string)
@@ -1553,8 +1284,8 @@ def _sign(actor, signed_string: str) -> str:
     ).decode()
 
 
-# How long a peer has to take a delivery and say how it went, and how much of what
-# it says is kept. A timeout bounds each read from the socket, not the exchange.
+# How long a peer has to take a delivery and say how it went; a timeout bounds each read, not the
+# exchange.
 DELIVERY_TIMEOUT_S = 10
 DELIVERY_SECONDS = DELIVERY_TIMEOUT_S + FETCH_BODY_SECONDS
 REFUSAL_MAX_BYTES = 2048
@@ -1565,8 +1296,7 @@ REFUSAL_SECONDS = 5.0
 class DeliveryAnswer:
     """How a peer answered a delivery, and no more of it than is ever read.
 
-    ``text`` says why it refused, in a bounded piece; a peer's answer to a delivery
-    it took is nobody's business here, so that one is never read at all.
+    ``text`` says why it refused, bounded; the answer to an accepted delivery is never read.
     """
 
     status_code: int
@@ -1578,7 +1308,6 @@ def _refusal(response) -> str:
     try:
         said = read_capped(response, REFUSAL_MAX_BYTES, seconds=REFUSAL_SECONDS)
     except (requests.RequestException, OSError):
-        # The status arrived, and it is what the delivery is judged on.
         return ""
     return said[:REFUSAL_MAX_BYTES].decode("utf-8", "replace").replace("\x00", "")
 
@@ -1586,20 +1315,7 @@ def _refusal(response) -> str:
 def _dialled_post(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
     """POST ``body`` to an address ``url`` has been checked at, following nothing.
 
-    The delivery door, and the only one of these that writes: what goes through
-    it is signed, and a signature is made for one host and one path. So a
-    redirect is not followed — a peer answering "put it over there" is asking for
-    this server's signed request to be replayed at an address of its choosing,
-    and a delivery that does not land is a delivery that will be tried again
-    anyway.
-
-    An inbox comes out of a peer's own actor document, which is exactly the kind
-    of address that should never be dialled by name.
-
-    Anyone whose server signs a Follow gets answered through here, so what comes
-    back is streamed and the exchange bounded as a whole: read whole, a small
-    compressed answer inflates until the worker is killed, and the message
-    goes back on the queue to kill the next one.
+    A redirect would replay a signed request at an address the peer chose.
     """
     addresses = checked_addresses(url)
     if not addresses:
@@ -1623,19 +1339,14 @@ def _dialled_post(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
 
 
 def wire_body(activity: dict) -> bytes:
-    """Return the bytes an activity is delivered as.
-
-    Shared with what measures an activity before storing it, so the measure
-    can never drift from what is sent.
-    """
+    """Return the bytes an activity is delivered as; size checks measure these same bytes."""
     return json.dumps(activity).encode()
 
 
 def ap_time(moment: datetime) -> str:
     """Return a moment as a list activity writes it, always to the microsecond.
 
-    A bare ``isoformat()`` drops the fraction when the microsecond is zero, and
-    the size a list's post is measured at relies on every date having one width.
+    ``isoformat()`` drops a zero fraction, and a list post's measured size relies on one width.
     """
     return moment.isoformat(timespec="microseconds")
 
@@ -1664,10 +1375,7 @@ class DeliveryPaused(Exception):
 def _delivered(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
     """POST a delivery, unless deliveries to its server are stopped, and count how it went.
 
-    An address refused before anything is dialled — a suspended server, a
-    private one — says nothing about whether that server answers, and is not
-    counted; a name that no longer resolves is the commonest way a server dies,
-    and is.
+    Refusals before dialling (suspended, private) are not counted; a name that stops resolving is.
     """
     from fedi.services.servers import delivery_answered, delivery_paused
 
@@ -1687,9 +1395,8 @@ def _delivered(url: str, *, body: bytes, headers: dict) -> DeliveryAnswer:
 
 
 def post_activity(actor, url: str, activity: dict):
-    """Send ``activity`` to ``url`` signed as ``actor``.
-
-    Returns the :class:`DeliveryAnswer`, or ``None`` when no answer came.
+    """Send ``activity`` to ``url`` signed as ``actor``; return the :class:`DeliveryAnswer`,
+    or ``None``.
     """
     body = wire_body(activity)
     headers, _ = build_signed_headers(actor, url, body)
@@ -1731,10 +1438,7 @@ def post_activity(actor, url: str, activity: dict):
 def post_as_it_was_signed(url: str, body: bytes, headers: dict):
     """POST bytes that were signed earlier, exactly as they were signed.
 
-    The counterpart to :func:`post_activity` for the one activity that cannot be
-    signed at the moment it is sent: a farewell, whose key went with the account
-    it is about. Neither the body nor the headers may be touched here — the
-    digest in the headers is of these bytes, and the signature is of that digest.
+    For a farewell, whose key went with the account: touching body or headers breaks the digest.
     """
     logger = logging.getLogger("fedi.http")
     parsed = urlparse(url)
@@ -1761,9 +1465,6 @@ def post_as_it_was_signed(url: str, body: bytes, headers: dict):
     return resp
 
 
-# --- Activity publishing helpers -------------------------------------------------
-
-
 def _activity_id() -> str:
     return absolute_url(reverse("activity", args=[uuid.uuid4()]))
 
@@ -1771,20 +1472,13 @@ def _activity_id() -> str:
 def ap_actor(actor) -> str:
     """Return the actor's IRI, for use as an activity's ``actor`` value.
 
-    An activity references its actor **by IRI**, never as an embedded object.
-    Mastodon tolerates an embedded ``{"id": ...}`` (it funnels the field
-    through a ``value_or_id`` helper), but Takahe-based servers — NeoDB among
-    them — pass ``document["actor"]`` straight into ``urlparse()`` and a
-    ``objects.get(actor_uri=...)`` lookup; a dict there raises ``AttributeError``
-    and the whole inbox POST answers ``500``. So keep this a bare string that
-    every peer can read. The avatar and the rest live on the actor document
-    (see the ``actor`` view), which consumers dereference from this IRI.
+    A bare string: Takahē-based servers (NeoDB) ``urlparse()`` it and answer ``500`` on a dict.
     """
     return actor.actor_id
 
 
 def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
-    """Complète ``to``/``cc`` selon la visibilité et la spec."""
+    """Fill in ``to``/``cc`` for ``visibility``."""
     payload.setdefault("@context", AP_CONTEXT)
     payload.setdefault("actor", ap_actor(actor))
     if visibility == "public":
@@ -1802,7 +1496,7 @@ def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
 
 
 def save_activity(actor, type_: str, payload: dict, visibility: str = "public") -> FediActivity:
-    """Persist une activité ActivityStreams avec ap_id dereférençable."""
+    """Store an activity under a fresh, dereferenceable ``ap_id``."""
     ap_id = _activity_id()
     payload = dict(payload)
     payload.setdefault("id", ap_id)
@@ -1815,44 +1509,28 @@ def save_activity(actor, type_: str, payload: dict, visibility: str = "public") 
     return rec
 
 
-# What an activity says when it takes something back rather than announces it.
-# A record written by an import is delivered to nobody, but it is served: it sits
-# in the member's outbox, and a peer that walks one holds a copy of it. These are
-# the only words that can ever tell that peer the thing is gone, so they go out
-# whatever wrote what they name.
+# What takes something back. An import's record is served in the outbox, so a peer that walked it
+# holds a copy: only these can tell it the thing is gone, whatever wrote what they name.
 WITHDRAWALS = frozenset({"Delete", "Remove", "Undo"})
 
 
 def enqueue_fanout(activity: FediActivity) -> int:
     """Write one ``FediDelivery`` per ``ACCEPTED`` follower, and start the sending."""
-    # A note written by an import is a record, not an announcement, and a decade
-    # of viewings delivered at once would flood every follower's feed. The guard
-    # sits here, at the one place they all pass through, rather than at each of
-    # the callers that decide whether to publish. See :mod:`fedi.services.entry_notes`.
-    #
-    # A withdrawal is not an announcement and is never held back by it: held
-    # back, an imported entry taken back would leave its note standing for ever
-    # on every server that had read the outbox.
+    # An import writes records, not announcements: a decade of viewings must not flood followers.
+    # A withdrawal still goes, or a taken-back entry would stand on every server that read it.
     if activity.backfilled and activity.type not in WITHDRAWALS:
         return 0
-    # A post that has been taken down is never sent again. A withdrawal rewrites
-    # the row it withdraws — the Delete wears the ``deleted_at`` of the note it
-    # replaces — so this reads the verb and not the column alone, or nothing
-    # would ever be withdrawn at all. What it stops is a later pass over the
-    # table putting a note back on the wire months after its author took it
-    # back, which is how a note deleted on a Sunday was republished to every
-    # follower on the Wednesday, and stood on the mirror for good.
+    # A taken-down post is never sent again; a Delete wears the ``deleted_at`` of its note, so the
+    # verb is read too.
     if activity.deleted_at and activity.type not in WITHDRAWALS:
         return 0
-    # A post for the accounts it names goes to them and to no follower: the
-    # caller that named them is the one that reaches them. An entry names nobody,
-    # so one kept to its author goes nowhere at all.
+    # A post for named accounts goes to them, not to followers; an entry names nobody, so a private
+    # one goes nowhere.
     if activity.visibility == Visibility.DIRECT:
         return 0
     followers = activity.actor.followers.filter(state=FediFollower.ACCEPTED)
-    # A send that landed is ``sent``, and a worker still running code older
-    # than ``FediReach`` wrote only that: counted before the reset below, or the
-    # follower holding the post would get this edit as a Create and drop it.
+    # A send that landed is ``sent``; a worker running code older than ``FediReach`` wrote only
+    # that: count before the reset.
     landed = {
         server_of(remote_actor_id)
         for remote_actor_id in activity.deliveries.filter(status=FediDelivery.SENT).values_list(
@@ -1878,11 +1556,8 @@ def enqueue_fanout(activity: FediActivity) -> int:
             except Exception as exc:  # pragma: no cover - delivery errors
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))
         else:
-            # An edit fans its activity out again, and the row for the pair is
-            # already there. It is reset rather than joined by a twin: its status
-            # says how the latest send went, and the send about to happen is what
-            # answers that now. Whether it ever landed is kept apart, in
-            # ``FediReach``.
+            # An edit fans out again and the row for the pair exists: reset, not duplicated;
+            # ``FediReach`` keeps whether it ever landed.
             delivery, _ = FediDelivery.objects.update_or_create(
                 activity=activity,
                 follower=f,
@@ -1896,8 +1571,8 @@ def enqueue_fanout(activity: FediActivity) -> int:
             try:
                 from .tasks import deliver_activity
 
-                # Named outright, because an activity that has been rewritten
-                # has a row per fanout and only this one is about this send.
+                # Named outright: a rewritten activity has a row per fanout, and only this one is
+                # about this send.
                 deliver_activity.delay(activity.id, f.id, delivery.id)
             except Exception as exc:  # pragma: no cover - delivery errors
                 log_evt("fanout.enqueue.error", follower_id=f.id, error=str(exc))

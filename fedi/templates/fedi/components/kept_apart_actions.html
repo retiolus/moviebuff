@@ -1,7 +1,4 @@
-{% load i18n %}{% comment %}
-The one button that takes back a block or a mute, at the far end of its row in
-Settings. Reads `section`, `row` and `settings_url` (kept_apart_panel.html).
-{% endcomment %}<form method="post" action="{{ section.action }}">
+{% load i18n %}{% comment %}Takes back a block or a mute. Reads `section`, `row` and `settings_url`.{% endcomment %}<form method="post" action="{{ section.action }}">
   {% csrf_token %}
   <input type="hidden" name="account" value="{{ row.actor_id }}">
   <input type="hidden" name="next" value="{{ settings_url }}?tab=blocks">

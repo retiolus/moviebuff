@@ -1,13 +1,4 @@
-"""Publishing a series entry: the one note call, and the standings and wishes it carries.
-
-The lowest of the publishing modules, so that the services writing a standing or a
-watchlist line can say what they did without reaching above themselves. A viewing
-and a run of episodes are published by :mod:`tv.services.publishing` and
-:mod:`tv.services.run_notes`, through :func:`publish_tv_note` here.
-
-Whoever writes a row says what happened to it; nothing here compares the row with
-what it held before.
-"""
+"""Publishing a series entry: the one note call, and the standings and wishes it carries."""
 
 from __future__ import annotations
 
@@ -29,8 +20,7 @@ from moviebuff.visibility import sayable_in
 
 from ..models import TvProgress, TvWatch, TvWatchlist
 
-# How each shelf standing reads as the opening verb of the sentence a peer with
-# no TV support falls back to showing.
+# How each shelf standing reads as the opening verb of a peer's fallback sentence.
 STATE_VERBS = {
     "watchlist": "Want to watch",
     "watching": "Watching",
@@ -42,16 +32,7 @@ STATE_VERBS = {
 def stands_on(user, subject, level, visibility) -> str:
     """Where the season or series holding an episode stands for this member.
 
-    An episode is atomic — the note existing says it was watched — so its own
-    standing tells a card nothing. What a card puts a badge beside is the series
-    name, at every level, so what the badge needs is how the series is going —
-    as far as everyone the note reaches may read it.
-
-    The season first and the series behind it: somebody five episodes into
-    season three has a standing on that season, and one who marked the whole
-    series without ever touching a season has it a level up. Nothing at all is
-    an honest answer, and leaves the note saying only what it says about its
-    episode.
+    Season first, then series; nothing at all is an honest answer.
     """
     if level != "episode":
         return ""
@@ -70,9 +51,8 @@ def stands_on(user, subject, level, visibility) -> str:
         if kept_for in sayable_in(visibility):
             return SHELF_STATE_TO_WIRE.get(state, "")
         kept_back = True
-    # A standing kept from these readers still stands, and saying nothing reads
-    # as an episode that finished the series — the one thing it may not say. The
-    # episode they may read tells them the series is under way, and no more.
+    # A standing kept from these readers still stands: saying nothing would read as the episode
+    # finishing the series. They are told it is under way, no more.
     return SHELF_STATE_TO_WIRE[TvProgress.WATCHING] if kept_back else ""
 
 
@@ -91,8 +71,7 @@ def publish_tv_note(
 ) -> FediActivity | None:
     """Publish the note that carries ``row``, or rewrite it.
 
-    See :func:`fedi.services.entry_notes.write_entry_note` for ``sent``,
-    ``delivered`` and ``news``.
+    See :func:`fedi.services.entry_notes.write_entry_note` for ``sent``, ``delivered`` and ``news``.
     """
     subject, level = row.subject, row.level
     if subject is None or level is None:
@@ -119,20 +98,15 @@ def publish_tv_note(
 
 
 def item_url(row) -> str:
-    """The catalogue address of what a row is about — what a ``Remove`` points at."""
+    """The catalogue address of what a row is about, which a ``Remove`` points at."""
     subject = row.subject
     return absolute_url(subject.get_absolute_url()) if subject is not None else ""
-
-
-# --- Watchlist: the intention -----------------------------------------------
 
 
 def publish_watchlist_line(entry: TvWatchlist, *, sent: bool) -> None:
     """Say once that a member means to watch this.
 
-    The row carries nothing else anybody else needs told. The one later change
-    that is anybody's business is the member taking it off the list, which is a
-    change of shelf and not of sentence — see :func:`watchlist_line_taken_back`.
+    Only taking it off the list is later news: a change of shelf, not of sentence.
     """
     publish_tv_note(
         entry,
@@ -157,20 +131,10 @@ def watchlist_line_taken_back(entry: TvWatchlist, *, destroyed: bool) -> None:
     )
 
 
-# --- Progress: the fact (watching / watched / dropped) ----------------------
-
-
 def standing_moved(entry: TvProgress, *, was: str | None, sent: bool) -> None:
     """Publish a standing a member set, now that ``entry`` is written; ``was`` is its state before.
 
-    ``None`` for a row just written. A different standing is a different sentence,
-    so it gets a post of its own and the old one stays where it was published.
-    Rewriting would have left every reply and boost collected under "Watching"
-    hanging off a post that now read "Dropped" — and it is the same row only
-    because this table keeps one row per member and subject, which is a storage
-    fact, not something anybody said. The old post stays, the history of how the
-    series went; except a "Watching" less than an hour old that "Dropped" or
-    "Watched" overtakes, which was a false start and is taken down.
+    A different standing is a post of its own: replies under "Watching" must not sit on "Dropped".
     """
     if was is not None and was == entry.state:
         return
@@ -178,14 +142,11 @@ def standing_moved(entry: TvProgress, *, was: str | None, sent: bool) -> None:
         if _a_false_start(entry, was):
             take_down(entry.user, entry)
         forget_note(entry)
-    # A standing the episodes decided is not a second statement: whoever ticked
-    # them has already said it, and this row exists so that shelves need not count
-    # episodes to find it out.
+    # A standing the episodes decided is not a second statement: whoever ticked them already said
+    # it.
     if entry.derived:
         return
-    # A watched standing always rides with a viewing, which is the note that
-    # carries it — with its date, grade and review — the way a film's durable note
-    # is its viewing, not a bare standing.
+    # A watched standing rides with a viewing, which carries it with date, grade and review.
     if entry.state == TvProgress.WATCHED:
         return
     publish_tv_note(
@@ -201,8 +162,7 @@ def standing_moved(entry: TvProgress, *, was: str | None, sent: bool) -> None:
 def standing_taken_back(entry: TvProgress, *, destroyed: bool) -> None:
     """Withdraw a standing's note, or say the subject left the shelf it named.
 
-    A counted standing going away is not a retraction — nobody said it, so there
-    is nothing to unsay.
+    A counted standing going away is not a retraction: nobody said it.
     """
     if entry.derived:
         return
@@ -220,10 +180,7 @@ def standing_taken_back(entry: TvProgress, *, destroyed: bool) -> None:
 def said(watch: TvWatch) -> tuple:
     """What a viewing's note says, to tell whether a write changed any of it.
 
-    The grade and the words; the day it was seen, and how precisely, which the
-    note says in its sentence and its startTime; the spoiler box, which is the
-    warning the note is folded under; and who may read it, since a note keeps its
-    audience for life.
+    Grade, words, day and precision, spoiler box, and audience: a note keeps its audience for life.
     """
     return (
         watch.rating,
@@ -238,8 +195,7 @@ def said(watch: TvWatch) -> tuple:
 def _a_false_start(entry: TvProgress, was: str) -> bool:
     """Whether the "Watching" ``entry`` said moments ago is overtaken by a standing that ends it."""
     note = entry.activity
-    # A count reaching "Watched" is the viewings' business: the one that said more
-    # takes the "Watching" down, when it reaches the same readers as news.
+    # A count reaching "Watched" is the viewings' business: that note takes the "Watching" down.
     return (
         not entry.derived
         and was == TvProgress.WATCHING

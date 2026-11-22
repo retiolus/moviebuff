@@ -14,8 +14,6 @@ TICKED = r'<input[^>]*name="spoiler"[^>]*checked'
 
 
 class ReviewMarkedAsSpoilerTests(TestCase):
-    """An author can say their own review gives the film away."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("alice", password="pwd")
@@ -67,13 +65,10 @@ class ReviewMarkedAsSpoilerTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class SpoilerOnTheWireTests(TestCase):
-    """A film review its author marked as a spoiler travels under a content warning."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("alice", password="pwd")
-        # Not read back: its release date is still the string it was given, as
-        # a film catalogued in the same request holds it.
+        # Not read back: its release date is still the string it was given.
         cls.movie = complete_movie()
 
     def note(self):

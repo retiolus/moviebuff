@@ -51,9 +51,7 @@
               </div>
             {% endif %}{% endfor %}
 
-            {% comment %}The rules are read on the About page, and open in a new tab
-            so that what is typed here stays. Agreeing is asked of everybody, and
-            when they did is kept on the account.{% endcomment %}
+            {% comment %}The rules open in a new tab so that what is typed here stays.{% endcomment %}
             {% url 'about' as about_url %}{% url 'about_terms' as terms_url %}
             <div class="form-check mb-3">
               {{ form.agree }}

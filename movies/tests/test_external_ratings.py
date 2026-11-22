@@ -1,11 +1,6 @@
 """External rating badges: fetching, parsing, matching, formatting and caching.
 
-No test reaches the network. The connectors run against a mocked
-``connectors._http.request_json``, so what is exercised around them is the real
-matching, scaling and cache logic; the fetch underneath them is exercised too,
-against a response object shaped the way :mod:`requests` hands one over when the
-body is streamed, because what that fetch refuses is as much its behaviour as
-what it returns.
+No test reaches the network: the connectors run against a mocked ``connectors._http.request_json``.
 """
 
 import gzip
@@ -144,8 +139,8 @@ class RatingBadgeTests(SimpleTestCase):
         self.assertIsNone(make_badge("nonsense", 5))
 
     def test_a_rotten_tomatoes_zero_is_kept_but_a_points_zero_is_dropped(self):
-        # 0% is a real Rotten Tomatoes verdict; a 0 on a /10 or /100 scale is a
-        # title nobody has rated.
+        # 0% is a real Rotten Tomatoes verdict; a 0 on a /10 or /100 scale is a title nobody has
+        # rated.
         self.assertEqual(make_badge("rt_critic", 0)["display"], "0%")
         self.assertIsNone(make_badge("tmdb", 0))
         self.assertIsNone(make_badge("imdb", 0.0))
@@ -273,10 +268,8 @@ class MovieRatingsViewTests(TestCase):
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
     @patch("movies.services.may_fetch", return_value=False)
     def test_the_reader_the_budget_is_spent_on_is_the_one_who_asked(self, may_fetch):
-        # The strip reaches Rotten Tomatoes, so this budget is what stops id
-        # enumeration fanning a burst of fetches out through this server.
-        # Counted by the address on the socket it was one budget for every
-        # reader behind nginx at once — which is every reader.
+        # The strip reaches Rotten Tomatoes: this budget stops id enumeration fanning fetches out.
+        # Counted by socket address it was one budget for every reader behind nginx.
         self.client.get(
             reverse("movie_ratings", args=[self.movie.id]),
             HTTP_X_FORWARDED_FOR="203.0.113.7",
@@ -303,8 +296,6 @@ A_FEED = "https://api.radarr.video/v1/movie/imdb/tt0133093"
 
 
 class _Raw:
-    """The streaming half of a response, which is what the fetch reads from."""
-
     def __init__(self, chunks):
         self._chunks = chunks
         self.decoded = None
@@ -331,7 +322,6 @@ class _Response:
 
 
 def answering(response):
-    """Patch the shared fetch so every call gets this response, and keep the call."""
 
     def request(method, url, **kwargs):
         request.calls.append((method, url, kwargs))
@@ -350,10 +340,8 @@ class SharedJsonFetchTests(SimpleTestCase):
         self.assertEqual(sent.calls[0][2]["headers"]["Accept-Encoding"], "identity")
 
     def test_the_answer_is_asked_for_uncompressed_whatever_the_caller_asked_for(self):
-        # The encoding is not the caller's to pick: it is what makes the cap
-        # below a bound at all, so it is set last and their own headers ride
-        # along beside it. Theirs is copied rather than written into, since a
-        # connector holds one dictionary and makes every request from it.
+        # The encoding is what makes the cap a bound, so it is set last; the caller's headers are
+        # copied, not written into: a connector holds one dictionary for every request.
         wanted = {"Content-Type": "application/json", "Accept-Encoding": "gzip"}
         patcher, sent = answering(_Response([b"{}"]))
         with patcher:
@@ -365,10 +353,8 @@ class SharedJsonFetchTests(SimpleTestCase):
         self.assertEqual(wanted["Accept-Encoding"], "gzip")
 
     def test_a_compressed_answer_past_the_cap_is_refused_without_being_expanded(self):
-        # Thirty-two mebibytes of one repeated byte, which gzip carries in about
-        # thirty kilobytes. Reading it decoded to find out how large it is spends
-        # a thousandfold of this server's memory on a rating badge, so what is
-        # counted is what arrived: eight times the cap, and refused on the wire.
+        # 32 MiB of one repeated byte gzips to ~30 KB: decoding it to measure would spend a
+        # thousandfold of memory, so what is counted is what arrived (eight times the cap).
         bomb = gzip.compress(b"\0" * 32 * 1024 * 1024)
         response = _Response([bomb])
         patcher, _sent = answering(response)
@@ -378,9 +364,7 @@ class SharedJsonFetchTests(SimpleTestCase):
         self.assertIs(response.raw.decoded, False)
 
     def test_a_body_past_the_cap_stops_arriving_rather_than_being_measured_after(self):
-        # A size asked about afterwards is a size already held. Four pieces are
-        # offered and the third is the one that passes the cap, so the fourth is
-        # never taken in.
+        # A size asked about afterwards is already held: the fourth piece is never taken in.
         response = _Response([b"x" * 512] * 4)
         patcher, _sent = answering(response)
         with patcher:
@@ -415,9 +399,8 @@ class SharedJsonFetchTests(SimpleTestCase):
                 self.assertIsNone(request_json("GET", A_FEED))
 
     def test_a_host_that_compresses_anyway_has_answered_something_unreadable(self):
-        # Nothing here can be made to decompress it, and nothing needs to: an
-        # answer that will not parse is the failure this fetch was written for,
-        # and a badge that does not show is the whole of the cost.
+        # Nothing can be made to decompress it: an answer that will not parse is the failure this
+        # fetch targets.
         patcher, _sent = answering(_Response([gzip.compress(b'{"ok": true}')]))
         with patcher:
             self.assertIsNone(request_json("GET", A_FEED))

@@ -1,8 +1,6 @@
-"""A list is published once it has been still for a minute, by the sweep, and only then.
+"""A list is published by the sweep once it has been still for a minute, and only then.
 
-Time is passed in rather than waited for: ``list_publish`` takes ``now``, and the
-sweep reads the clock of each list, so a list is made quiet by moving its clock
-back.
+``list_publish`` takes ``now``: a list is made quiet by moving its clock back.
 """
 
 from datetime import timedelta

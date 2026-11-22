@@ -79,7 +79,6 @@ class UnfollowTests(TestCase):
     @patch("fedi.tasks.post_activity")
     @patch("fedi.tasks.fetch_actor")
     def test_unfollow_remote_drops_record_before_delivery(self, mock_fetch, mock_post):
-        """An unreachable server must not keep a member subscribed."""
         mock_fetch.side_effect = HttpSignatureError("unreachable")
         remote_id = "https://remote.example/users/charlie"
         self._remote_following(remote_id)

@@ -1,8 +1,4 @@
-"""What ``movies.0026`` finds, and what it leaves alone.
-
-A backfill runs once against a database nobody can inspect afterwards, so it is
-exercised rather than trusted.
-"""
+"""What ``movies.0026`` finds, and what it leaves alone."""
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor

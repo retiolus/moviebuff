@@ -1,11 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% comment %}
-The other half of what one address answers: a query beginning with @ is a
-search for people, not for movies. It used to call itself "Profile Search" in
-the tab and "Profile Results" on the page, for a link the bar called "Search".
-{% endcomment %}
 
 {% block page_title %}{{ query }}{% endblock %}
 
@@ -14,9 +9,7 @@ the tab and "Profile Results" on the page, for a link the bar called "Search".
     {% if results %}
         {% blocktranslate count counter=results|length %}{{ counter }} account{% plural %}{{ counter }} accounts{% endblocktranslate %}
     {% elif unreachable %}
-        {% comment %}Not "nobody found": nobody was asked. Saying an account
-        does not exist because the server holding it is down is this server
-        answering for one that said nothing.{% endcomment %}
+        {% comment %}Not "nobody found": nobody was asked. A down server must not read as a missing account.{% endcomment %}
         {% blocktranslate %}No answer from {{ unreachable }}{% endblocktranslate %}
     {% else %}
         {% blocktranslate %}Nobody found for “{{ query }}”{% endblocktranslate %}

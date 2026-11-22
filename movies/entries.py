@@ -1,9 +1,6 @@
 """What a member does with a film: every gesture on their entries, in one place.
 
-Each gesture is one function, whoever makes it — the site's views today, a media
-server or an import as they move over — so a rule written here holds on every path.
-Where an entry came from is recorded on it, and each gesture tells the publisher
-(:mod:`movies.publishing`) what it did.
+Each gesture is one function, whoever makes it, and tells the publisher what it did.
 """
 
 from __future__ import annotations
@@ -132,13 +129,9 @@ def log_viewing(
 
 
 def remove_viewing(entry, *, forget=False):
-    """Take one viewing out of the member's diary, and remember it was taken back.
+    """Take one viewing out of the diary, and remember it was taken back.
 
-    By the shelf rule (:func:`moviebuff.shelf_rows.retract`): a slip of the last
-    hour is destroyed with its note, an older one stops counting and keeps its note
-    published, unless ``forget`` asks for the note to go anyway. Either way the film,
-    the day and where the viewing came from are kept, for whatever sends it again
-    to find.
+    By :func:`moviebuff.shelf_rows.retract`: a slip of the last hour goes with its note.
     """
     with transaction.atomic():
         WatchedRemoval.objects.create(

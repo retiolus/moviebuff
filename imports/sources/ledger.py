@@ -1,18 +1,6 @@
 """Fold a log of viewings into entries, for a source that logs each one.
 
-A scrobbler's history and a media server's play log keep the same kind of
-record: one row per time somebody watched a film or a single episode, with the
-moment it happened. What each of them calls a title and how it spells a date is
-its own business, and stays in its own module; what a pile of viewings *amounts
-to* is the same question for every one of them, and is answered here once. A
-film keeps every viewing, each under the source's own reference for it, so a film
-seen three times is three viewings here and reading the same history again lands
-on the same three. An episode keeps the day it was first seen, so a series
-watched over three years falls into the right three years rather than onto the
-day its last episode was.
-
-A season is counted rather than called watched: the season's own length is
-TMDB's to say, and the writing decides whether the episodes seen are all of it.
+A film keeps every viewing; an episode keeps the day it was first seen.
 """
 
 from __future__ import annotations
@@ -29,11 +17,8 @@ from . import WATCHED as SHELF_WATCHED
 from . import WATCHLIST as SHELF_WATCHLIST
 from . import Entry
 
-# Past this many viewings on one day, the day is not when they were watched but
-# when somebody caught their account up — a real history holding 1,911 on a
-# single day, a library marked played in one sitting. The heaviest real day
-# seen in a real history is 27 episodes, so this leaves a long binge its date and
-# takes it from a catch-up, whose viewings arrive undated.
+# Past this many viewings on one day it is a catch-up, not a watch date (1,911 seen in one day;
+# the heaviest real binge was 27): they arrive undated.
 CROWDED_DAY = 30
 
 
@@ -116,9 +101,7 @@ class Ledger:
     def entries(self) -> list[Entry]:
         """Return the entries, every season before the series it belongs to.
 
-        A series is written after its seasons on purpose: whether it is finished,
-        which decides where its grade goes and whether it may be called dropped,
-        is only known once their episodes are ticked off.
+        The series comes last: whether it is finished decides where its grade goes.
         """
         seen = {series for (series, _number), found in self.seasons.items() if found.days}
         films = [_film_entry(key, found) for key, found in self.films.items()]
@@ -201,8 +184,7 @@ def _season_entry(key, found) -> Entry | None:
 def _show_entry(key, found, seen) -> Entry | None:
     """Return what the history says about a series as a whole, if anything.
 
-    Its episodes travel on the seasons. What is left for the series itself is a
-    grade, a comment, an intention, giving it up, and the lists it is on.
+    Its episodes travel on the seasons: left are grade, comment, intention, giving up and lists.
     """
     graded = found.rating is not None or bool(found.review)
     if seen:

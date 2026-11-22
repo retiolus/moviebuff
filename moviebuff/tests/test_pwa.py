@@ -39,8 +39,8 @@ class ManifestTests(SimpleTestCase):
         self.assertTrue(payload["background_color"].startswith("#"))
 
     def test_manifest_leaves_the_status_bar_to_the_page(self):
-        # A theme_color here also paints the installed app's navigation bar, one
-        # colour whatever the scheme; the page sets the status bar itself.
+        # A theme_color here also paints the installed app's navigation bar, one colour whatever the
+        # scheme.
         payload = json.loads(self.client.get(reverse("manifest")).content)
         self.assertNotIn("theme_color", payload)
 
@@ -122,7 +122,7 @@ class ServiceWorkerTests(SimpleTestCase):
 
     def test_worker_keeps_pages_across_releases(self):
         config = self._config()
-        # A versioned name was emptied by every deployment.
+        # A versioned name would be emptied by every deployment.
         self.assertNotIn(config["version"], config["pageCache"])
         self.assertIn("'moviebuff-shell-' + CONFIG.version", self.response.content.decode())
         self.assertGreater(config["pageLimit"], 0)
@@ -139,7 +139,6 @@ class OfflinePageTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         self.assertIn("<style nonce=", body)
-        # It must not depend on the shell it replaces.
         self.assertNotIn("bootstrap.min.css", body)
 
     def test_offline_page_lists_what_the_worker_kept(self):
@@ -245,7 +244,6 @@ class InstallableHeadTests(TestCase):
         self.assertIn('name="mobile-web-app-capable"', self.body)
 
     def test_a_member_who_chose_dark_is_given_the_dark_manifest(self):
-        # Before any script runs, so it holds with scripting off.
         user = User.objects.create_user(username="alice", password="pw")
         get_or_create_profile(user)
         UserProfile.objects.filter(user=user).update(appearance=Appearance.DARK)

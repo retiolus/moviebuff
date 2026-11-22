@@ -1,18 +1,5 @@
 {% load i18n %}
-{% comment %}
-Who may read a post. Takes `visibility` — "public", "unlisted", "followers",
-"direct", "only_me" (a direct post naming nobody: an entry kept to its author), or
-anything else, which draws nothing. The glyphs a list's visibility is drawn
-with, and the same degrees.
-
-A glyph, not a word: it qualifies the post rather than saying anything about it,
-and it is the same glyph wherever a post is drawn. The word it stands for is
-left for whoever cannot see it.
-
-One partial because there is one answer to the question: a card's byline and the
-reader's own review on a film's page were saying it in two ways, and the second
-one said it in prose at the end of a line of federation facts.
-{% endcomment %}
+{% comment %}Who may read a post. Takes `visibility`: public, unlisted, followers, direct, only_me (direct naming nobody), else nothing. Same glyphs as a list's visibility.{% endcomment %}
 {% if visibility == 'public' %}
     {% translate "Public" context "who may read a post" as who %}
     <span class="activity-reach" title="{{ who }}"><i class="bi bi-globe2" aria-hidden="true"></i><span class="visually-hidden">{{ who }}</span></span>

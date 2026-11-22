@@ -1,10 +1,6 @@
 """Making, changing and handing out roles, under Mastodon's rule of rank.
 
-Whoever manages roles may touch only the ones ranked strictly below their own,
-give a role only to somebody who stands below them, and grant only the
-capabilities they hold themselves — on a role they make or change, and through
-a role they hand out, take away or delete. Nobody changes their own role, and no
-role reaches a superuser: those stand above every role and are made elsewhere.
+A manager touches only roles strictly below their own and grants only what they hold.
 """
 
 from django.contrib.auth import get_user_model
@@ -56,8 +52,7 @@ def may_make_roles(by) -> bool:
 def within_reach(by, role: Role) -> bool:
     """Say whether ``by`` may hand ``role`` out, take it away or delete it.
 
-    Above it is not enough: a role carrying a capability ``by`` lacks would let
-    them raise somebody past what they hold themselves.
+    Ranking above it is not enough: a capability ``by`` lacks would raise others past them.
     """
     return outranked_by(by, role) and role.capabilities() <= capabilities_of(by)
 
@@ -80,8 +75,7 @@ def _saved(role: Role) -> None:
 def _granted(by, asked: set[str], kept: set[str]) -> list[str]:
     """Return the permissions a role ends up with when ``by`` asks for ``asked``.
 
-    What ``by`` does not hold is theirs neither to give nor to take away, so it
-    stays as the role had it, whatever the form sent.
+    What ``by`` does not hold stays as the role had it, whatever the form sent.
     """
     held = capabilities_of(by)
     return sorted((asked & held) | (kept - held))
@@ -155,12 +149,7 @@ def role_delete(*, by, role: Role) -> int:
 def _may_change_standing_of(by, user) -> StaffMember | None:
     """Refuse unless ``by`` may change ``user``'s role; return the one they hold.
 
-    The account's own row is locked first, so two changes to one person's role
-    run one after the other: the second reads the role the first gave, rather
-    than finding none and writing over it. The lock is the kind that leaves the
-    row's key alone, because the same row is what a log line written by that
-    person points to, and checking such a pointer takes a key lock: a full lock
-    here would deadlock two managers acting on each other at once.
+    No-key row lock: a full lock deadlocks managers acting on each other.
     """
     _may_manage_roles(by)
     if user.pk == by.pk:

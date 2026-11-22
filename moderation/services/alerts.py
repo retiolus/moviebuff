@@ -1,10 +1,6 @@
 """Who on the staff is alerted to what: whoever holds the capability to deal with it.
 
-The notifications app writes the lines and owns the switches; which members
-receive one is a question about roles, settled here, where roles are. What
-happens elsewhere — a ``Flag`` at the inbox, a mention held, a sign-up waiting
-— reaches this module through a signal its own app sends, since none of those
-apps may know this one exists (see :mod:`moderation.receivers`).
+Other apps reach this module through signals (:mod:`moderation.receivers`); none may import it.
 """
 
 from __future__ import annotations
@@ -45,12 +41,9 @@ CAPABILITY_FOR = {
 
 
 def holders_of(capability: str) -> list:
-    """Return the active members holding ``capability``: superusers, and every role carrying it.
+    """Return the active members holding ``capability``: superusers and every role carrying it.
 
-    The same reading :func:`moderation.access.can` makes of one member, made of
-    everybody at once. Roles are few, so whether one carries the capability is
-    read off each in Python, where ``ADMINISTRATOR`` standing for all of them is
-    already worked out.
+    Read in Python off each role, where ``ADMINISTRATOR`` is already expanded.
     """
     roles = [role.pk for role in Role.objects.all() if capability in role.capabilities()]
     return list(
@@ -76,15 +69,13 @@ def alert_switches_for(user) -> frozenset[str]:
 def alert(
     kind: str, *, key: str, url: str, who=None, detail: str = "", unless=None, renew=False
 ) -> int:
-    """Alert whoever on the staff may deal with ``kind``. Returns how many were told.
+    """Alert whoever on the staff may deal with ``kind``; return how many were told.
 
-    ``unless`` leaves out whoever it is true of: the member who caused it, or
-    one who may not deal with this one in particular. ``renew`` alerts afresh
-    about something already dealt with that came back.
+    ``unless`` excludes whoever it is true of; ``renew`` re-alerts about something that came back.
     """
     try:
-        # In a savepoint of its own: whatever raised it is a report, a sign-up
-        # or a delivery that must go through whether or not the staff hears.
+        # A savepoint of its own: the report, sign-up or delivery that raised it must go through
+        # whether or not staff hears.
         with transaction.atomic():
             if renew:
                 alert_renewed(key)
@@ -97,7 +88,7 @@ def alert(
         return 0
 
 
-# --- What each alert is about, by key ------------------------------------------
+# --- What each alert is about, by key ---
 
 
 def report_key(report) -> str:
@@ -113,16 +104,15 @@ def appeal_key(appeal) -> str:
 
 
 def held_key(sender: str, note: str) -> str:
-    """Name a held note by who sent it and its address, short enough for a key.
+    """Name a held note by sender and address, hashed: both are peers' addresses of any length.
 
-    Hashed because both are a peer's addresses, of any length; a note held for
-    three members here is one note, and one alert.
+    A note held for three members is one note, one alert.
     """
     digest = hashlib.sha256(f"{sender}\n{note}".encode()).hexdigest()[:24]
     return f"held:{digest}"
 
 
-# --- The alerts this app raises itself --------------------------------------
+# --- The alerts this app raises itself ---
 
 
 def alert_appeal(appeal) -> int:
@@ -144,7 +134,7 @@ def alert_appeal(appeal) -> int:
     )
 
 
-# --- What went away with nobody dealing with it -------------------------------
+# --- What went away with nobody dealing with it ---
 
 
 def _still_waiting(kind: str, keys: list[str]) -> set[str]:
@@ -169,11 +159,9 @@ def _still_waiting(kind: str, keys: list[str]) -> set[str]:
 
 
 def settle_vanished_alerts() -> int:
-    """Say "resolved" on the alerts whose subject went with nobody dealing with it.
+    """Say "resolved" on the alerts whose subject went with nobody dealing with it; return how many.
 
-    A sign-up left past its time, a held note its author deleted or that grew
-    old, an appeal gone with its account: none of them waits any more, and an
-    alert left waiting would never go. Returns how many alerts were settled.
+    Expired sign-ups, deleted or aged held notes, appeals gone with their account.
     """
     settled = 0
     prefix = alert_address("")

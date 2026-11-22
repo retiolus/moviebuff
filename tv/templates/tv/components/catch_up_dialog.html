@@ -1,8 +1,4 @@
 {% load i18n %}
-{% comment %}
-The dialog the tracking card's Catch up fills through HTMX; without script the
-same link is a page of its own.
-{% endcomment %}
 {% if user.is_authenticated and new_episodes %}
   <div class="modal fade" id="tv-catch-up-dialog" tabindex="-1" aria-labelledby="tv-catch-up-dialog-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">

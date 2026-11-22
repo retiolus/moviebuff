@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}A Jellyfin library brought across as a file. Jellyfin has no export:
-the file is what its API answers, so the one thing to say is where to ask.
-Takes `road`, as `file.html` does.{% endcomment %}
+{% comment %}A Jellyfin library as a file: Jellyfin has no export, the file is its API's answer. Takes `road`.{% endcomment %}
 <h3 class="h6">{% translate "With a file" %}</h3>
 <form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
   {% csrf_token %}

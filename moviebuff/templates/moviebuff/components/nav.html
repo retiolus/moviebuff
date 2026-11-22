@@ -1,22 +1,12 @@
 {% load i18n static %}
-{% comment %}
-The bar is the same bar for everybody. What a guest may not do it does not
-offer, but everything a guest may read — this server's movies, anyone's page,
-the search — it offers, because a link shared out of a federated instance that
-lands on a login form is a link that told nobody anything.
-
-Three things sit here on a phone, and the installed app where there is no
-browser chrome to fall back on shows nothing else: what this is, how to look for
-something, and who you are. The destinations are not among them — they are in
-the tab bar along the bottom, where a thumb reaches them without opening
-anything first.
-{% endcomment %}
+{% comment %}The same bar for everybody: it offers everything a guest may read, since a link to a login form tells nobody anything.
+On a phone only brand, search and account sit here; destinations are in the tab bar.{% endcomment %}
 <nav class="navbar navbar-expand-lg fixed-top app-navbar" aria-label="{% translate 'Primary' %}">
     <div class="container gap-2">
         <a class="navbar-brand d-flex align-items-center gap-2 me-0 py-0" href="{% url 'home' %}" aria-label="MovieBuff">
             <img class="app-navbar-mark-light" src="{% static 'img/mark-on-light.svg' %}" alt="" width="34" height="28">
             <img class="app-navbar-mark-dark" src="{% static 'img/mark-on-dark.svg' %}" alt="" width="34" height="28">
-            {# Below sm the name gives up its room to the search field; the logo still names the app. #}
+            {# Below sm the name gives up its room to the search field. #}
             <span class="d-none d-sm-inline">MovieBuff</span>
         </a>
 
@@ -24,10 +14,8 @@ anything first.
             <label class="visually-hidden" for="navbar-search">{% translate "Search" %}</label>
             <div class="input-group input-group-sm flex-nowrap">
                 <span class="input-group-text bg-body border-end-0" aria-hidden="true"><i class="bi bi-search"></i></span>
-                {# The @ prefix is the only way to reach people search, so the field is where it has to be said. #}
-                {% comment %}Suggestions are asked after a pause in the typing and swapped in
-                below; an answer overtaken by a newer one is dropped. Without script
-                none of this happens and the field is the form it always was.{% endcomment %}
+                {# The @ prefix is the only way to reach people search, so the field says it. #}
+                {% comment %}Suggestions are asked after a pause and an answer overtaken by a newer one is dropped; without script the field is a plain form.{% endcomment %}
                 <input id="navbar-search" class="form-control border-start-0 ps-0" type="search" name="q"
                        value="{{ request.GET.q|default:'' }}"
                        placeholder="{% translate 'a movie, a series, an actor…' %}"
@@ -44,29 +32,21 @@ anything first.
         </form>
 
         {% if user.is_authenticated %}
-        {% comment %}A disclosure rather than a scripted dropdown, so Settings, the
-        administration and signing out are reached with scripting off too;
-        js/post_menu.js only closes it when the reader's attention goes elsewhere.
-        A dot on the face when something waits on the member that no other entry
-        of the bar holds: what their own server sent and nothing here could place.
-        The number and the way to it are in the menu.{% endcomment %}
+        {% comment %}js/post_menu.js only closes it. The dot means something waits that no other entry holds.{% endcomment %}
         <details class="menu-disclosure menu-disclosure-end app-account-menu order-lg-3">
             <summary class="d-block lh-1 rounded-circle position-relative" aria-label="{% if TO_SORT %}{% blocktranslate count total=TO_SORT %}Your account, {{ total }} title to sort{% plural %}Your account, {{ total }} titles to sort{% endblocktranslate %}{% else %}{% translate 'Your account' %}{% endif %}">
                 {% include 'moviebuff/components/avatar.html' with src=user.userprofile.avatar_url size=32 eager=True yours=True %}
                 {% if TO_SORT %}<span class="app-account-dot" aria-hidden="true"></span>{% endif %}
             </summary>
             <ul class="dropdown-menu">
-                {% comment %}Who you are, not where to go: the bar already
-                holds your page. A span, not a heading — a heading here would
-                open the outline of every page in the site with the reader's
-                own name.{% endcomment %}
+                {% comment %}A span, not a heading: a heading would open every page's outline with the reader's name.{% endcomment %}
                 <li><span class="dropdown-header fw-semibold">@{{ user.username }}</span></li>
                 <li><hr class="dropdown-divider"></li>
                 {% if TO_SORT %}<li><a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'unplaced_list' %}"><span class="flex-grow-1">{% translate "Titles to sort" %}</span><span class="badge rounded-pill text-bg-danger">{{ TO_SORT }}</span></a></li>{% endif %}
                 <li><a class="dropdown-item" href="{% url 'settings' %}">{% translate "Settings" %}</a></li>
                 {% if MODERATION %}<li><a class="dropdown-item" href="{% url 'moderation_home' %}">{% translate "Administration" %}</a></li>{% endif %}
                 <li>
-                    {# Signing out changes state, so it cannot be a link a prefetcher may follow. #}
+                    {# Signing out changes state, so it is a form, not a link a prefetcher may follow. #}
                     <form method="post" action="{% url 'logout' %}">
                         {% csrf_token %}
                         <button type="submit" class="dropdown-item">{% translate "Logout" %}</button>
@@ -81,13 +61,7 @@ anything first.
         </div>
         {% endif %}
 
-        {% comment %}
-        Last in the markup, and put back between the brand and the search on a
-        wide screen. Hidden below lg, where the tab bar carries the same entries:
-        `display: none` takes it out of the accessibility tree, so exactly one of
-        the two is ever offered and both may call themselves the primary
-        navigation without a reader being told the same thing twice.
-        {% endcomment %}
+        {% comment %}Last in the markup, shown between brand and search from lg; below it the tab bar has these entries.{% endcomment %}
         <ul class="navbar-nav d-none d-lg-flex order-lg-1">
             {% for item in PRIMARY_NAV %}
             <li class="nav-item">

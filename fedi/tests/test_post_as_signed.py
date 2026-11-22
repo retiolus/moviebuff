@@ -1,17 +1,4 @@
-"""The one request this server sends that it cannot sign as it sends it.
-
-A farewell is signed while the account still has a key and posted after the
-account is gone (:class:`~fedi.models.FediFarewell`), so the bytes and the
-headers are read back out of a row rather than built. Touch either on the way to
-the socket and the digest stops describing the body, the signature stops
-describing the digest, and every peer answers ``401`` to the one activity that
-cannot be sent again.
-
-The delivery door it goes through is the writing one, so the same rules hold as
-for a signed ``post_activity``: a checked address rather than a name, and no
-redirect followed — "put it over there" addressed to a request this server can
-no longer re-sign is a replay handed to whoever asked.
-"""
+"""The one request this server sends that it cannot sign as it sends it."""
 
 import socket
 from unittest.mock import Mock, patch
@@ -50,8 +37,8 @@ class PostAsItWasSignedTests(TestCase):
             self.assertEqual(post_as_it_was_signed(INBOX, BODY, HEADERS).status_code, 202)
 
         self.assertEqual(post.call_args.kwargs["data"], BODY)
-        # Whole, rather than header by header: one added here is one the sender
-        # signed nothing about, and the peer checks the list it was given.
+        # Whole, rather than header by header: a header added here is one the sender signed
+        # nothing about.
         self.assertEqual(post.call_args.kwargs["headers"], HEADERS)
 
     def test_it_goes_to_an_address_that_was_checked(self):
@@ -76,9 +63,8 @@ class PostAsItWasSignedTests(TestCase):
         self.assertEqual(post.call_count, 0, "the farewell went out anyway")
 
     def test_a_transport_failure_comes_back_as_nothing(self):
-        # `deliver_farewell` reads a status off what comes back and decides
-        # whether to try again. An exception thrown through it instead would be
-        # the Celery worker's to catch, and the retry count would never move.
+        # `deliver_farewell` reads a status and decides whether to retry: an exception would reach
+        # the Celery worker instead.
         with _resolving(A_PUBLIC_ADDRESS), patch("fedi.utils.dialling.request") as post:
             post.side_effect = requests.ConnectionError("nobody home")
 

@@ -84,8 +84,6 @@ class ActorTests(TestCase):
         profile = user.userprofile
         profile.fedi_enabled = False
         profile.save()
-        # A reader asking in a browser is sent to the account's own page, which
-        # exists whether or not that account federates.
         resp_html = self.client.get("/users/carol/outbox", HTTP_HOST="example.com")
         self.assertRedirects(resp_html, "/users/carol?tab=activity")
         resp_ap = self.client.get(

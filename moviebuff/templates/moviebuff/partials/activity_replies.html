@@ -1,31 +1,7 @@
 {% load i18n %}
-{% comment %}
-The conversation under a post. Takes `card` — with the answers a page loaded
-hung on it as `thread` — `here`, the page to come back to without script, and
-`full`, which is the difference between the two places this is drawn.
-
-Under a card in a feed it is a preview: the last two answers, and a way through
-to the rest. On the post's own page it is the conversation — every answer this
-server holds, fifty at a time, each with a box of its own to answer it.
-
-Under the card and not inside the post: what somebody said back is not part of
-what was posted, and a reader scrolling a feed has to be able to tell the two
-apart at a glance. The change of ground says it before a word is read.
-
-Drawn even when nobody has answered, and hidden by a class rather than left
-out: it is what a sent answer is put into, and an element that is not there is
-one a scripted send cannot find.
-
-Answered and still empty is not empty: an answer that is a card of its own on
-the same screen is left out of the preview, and the way through to the rest
-is then all that says the count beside the reply control is real.
-{% endcomment %}
-{% comment %}While the conversation is being fetched from the servers that hold
-it, the page asks for itself again every two seconds and puts in the thread it
-gets back — which stops asking once the walk is over, because the thread it gets
-back then carries none of this. Not while the reader is writing an answer or has
-a box open to write one: redrawing would throw away what they typed. Nor while
-a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
+{% comment %}Takes `card` (with `thread`), `here`, `full`: a two-answer preview under a card, the whole thread on the post's page.
+Always drawn, hidden by a class when empty: a sent answer is swapped into it.{% endcomment %}
+{% comment %}While the conversation is fetched the page asks again every two seconds; not while an answer is being written or a spoiler is open: a redraw would lose them.{% endcomment %}
 <div class="activity-thread{% if not card.thread and not card.replies and not full %} is-empty{% endif %}"
      {% if full and card.thread_walking %}aria-busy="true"
      hx-get="{{ request.get_full_path }}" hx-select=".activity-thread" hx-target="this" hx-swap="outerHTML"
@@ -37,9 +13,7 @@ a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
         </h2>
         {% endif %}
         {% if card.origin_url %}
-        {% comment %}Answers to a peer's post are addressed to their server, not
-        to ours, and only the ones that happen to pass this way are here.
-        {% endcomment %}
+        {% comment %}Answers to a peer's post go to their server: only those passing this way are here.{% endcomment %}
         <p class="activity-thread-partial">
             {% translate "Partial conversation" %} · <a href="{{ card.origin_url }}" rel="nofollow noopener noreferrer">{% blocktranslate with host=card.origin_host %}View on {{ host }}{% endblocktranslate %}<span aria-hidden="true"> &#x2197;&#xFE0E;</span></a>
         </p>
@@ -55,16 +29,11 @@ a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
         {% translate "Fetching the rest of the conversation from the servers that hold it…" %}
     </p>
     {% elif full and not card.thread %}
-    {% comment %}Said on the post's own page and nowhere else: a card in a feed
-    that says nothing about answers is already saying there are none.{% endcomment %}
     <p class="activity-thread-partial">{% translate "Nobody has replied yet." %}</p>
     {% endif %}
 
     {% if card.thread %}
-    {% comment %}Answers to a post past the reader's episode talk about the same
-    episode, so they are folded with it, under one line for the lot. Drawn open
-    when `unfolded`: the thread sent back to somebody who has just answered in it.
-    {% endcomment %}
+    {% comment %}Answers to a post past the reader's episode fold with it; open when `unfolded`.{% endcomment %}
     {% if card.spoiler %}
     <details class="activity-spoiler"{% if unfolded %} open{% endif %}>
         {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler %}
@@ -84,8 +53,7 @@ a folded spoiler is open, which a redraw would fold shut again.{% endcomment %}
     {% endif %}
 
     {% if full and card.thread_next %}
-    {% comment %}A link first and a swap second: without script it is the same
-    page asked for again, one page of the thread further down.{% endcomment %}
+    {% comment %}A link first, a swap second: without script it is the next page of the thread.{% endcomment %}
     <a class="activity-thread-more" href="?replies={{ card.thread_next }}"
        hx-get="?replies={{ card.thread_next }}" hx-target="closest .activity-thread"
        hx-swap="outerHTML" hx-select=".activity-thread">

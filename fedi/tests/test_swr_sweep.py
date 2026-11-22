@@ -1,13 +1,4 @@
-"""Marking something due is not reading it again.
-
-A page draws what it stored and, on the way, writes down that the remote things
-it drew are worth asking about — see :mod:`fedi.swr`. Nothing read what was
-written down: the scheduling ran on every visit, the sweep that acts on it was a
-management command nobody ran, and a reply fetched once was a reply kept for
-ever. An author taking their words back is announced with a ``Delete``, and a
-``Delete`` is a delivery: it can be dropped by a peer, refused by a restart, or
-never sent at all — and this server would go on showing what it had.
-"""
+"""Marking something due is not reading it again."""
 
 from unittest.mock import patch
 
@@ -57,8 +48,6 @@ class SweepTests(TestCase):
             swr.schedule_revalidation([(state.ap_id, FediRemoteState.REPLY)])
             swr.schedule_revalidation([(other.ap_id, FediRemoteState.REPLY)])
 
-        # Both are due; the sweep reads whatever is due, so one is enough
-        # however many readers marked something.
         self.assertEqual(queue.call_count, 1)
 
     def test_a_page_with_nothing_stale_asks_for_nothing(self):
@@ -75,8 +64,6 @@ class SweepTests(TestCase):
     def test_an_answer_its_author_took_down_stops_being_shown(self):
         state = self.an_answer()
 
-        # The whole chain, as a visit runs it: the page marks the reply due, the
-        # sweep it sets off reads it, finds it gone and takes it down here too.
         with patch.object(refresher, "_http_get_ap", return_value=(404, None, None)):
             swr.schedule_revalidation([(state.ap_id, FediRemoteState.REPLY)])
 

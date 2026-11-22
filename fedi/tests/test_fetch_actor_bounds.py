@@ -1,7 +1,4 @@
-"""The address of a signer comes out of a header, so fetching it is bounded.
-
-What answers there speaks for its host, so it has to be served as an actor too.
-"""
+"""The address of a signer comes out of a header, so fetching it is bounded."""
 
 import json
 import socket
@@ -32,8 +29,7 @@ class FetchActorBoundsTests(TestCase):
             self.assertEqual(fetch_actor(PEER)["inbox"], f"{PEER}/inbox")
 
     def test_an_address_that_is_not_public_is_never_dialled(self):
-        # Our own network, and the address a cloud host answers its own
-        # credentials on.
+        # Our own network, and the address a cloud host answers its own credentials on.
         for address in ("127.0.0.1", "169.254.169.254"):
             with (
                 self.subTest(address=address),
@@ -53,8 +49,8 @@ class FetchActorBoundsTests(TestCase):
             get.assert_not_called()
 
     def test_a_peer_that_answers_one_door_along_is_still_read(self):
-        # Every server built on Django answers the address without the trailing
-        # slash this way, which is most of the catalogue instances there are.
+        # Every server built on Django answers the address without the trailing slash this way,
+        # most of the catalogue instances included.
         moved = f"{PEER}/"
         with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
             get.side_effect = [

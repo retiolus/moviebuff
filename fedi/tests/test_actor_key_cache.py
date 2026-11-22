@@ -72,8 +72,8 @@ class ActorKeyCacheTests(TestCase):
         )
 
     def test_a_key_rotated_since_we_cached_it_is_fetched_again(self):
-        # What the cache holds no longer verifies anything the peer sends, and
-        # that reads exactly like a forgery until the current key is asked for.
+        # A stale cached key verifies nothing the peer sends and reads as a forgery until the
+        # current key is fetched.
         cache.set(
             _actor_cache_key(self.sender.actor_id),
             self.actor_document(of=self.stranger),

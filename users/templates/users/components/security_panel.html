@@ -1,8 +1,6 @@
 {% load i18n %}
-{% comment %}The Security panel of Settings: the password, two-step sign-in, and deleting the account.
-Reads two_factor_on, backup_codes_left and grace_days (users.views_two_factor.security_panel).
-Every change is a page of its own, because each asks for the password or a code
-first, and a form is the one control that asks with scripting off.{% endcomment %}
+{% comment %}Reads two_factor_on, backup_codes_left and grace_days (users.views_two_factor.security_panel).
+Each change is a page of its own: a form is the one control that asks for a password with scripting off.{% endcomment %}
 <section class="mb-4" aria-labelledby="password-title">
   <h2 class="h5" id="password-title">{% translate "Password" %}</h2>
   <a class="btn btn-outline-secondary" href="{% url 'password_change' %}">{% translate "Change password" %}</a>

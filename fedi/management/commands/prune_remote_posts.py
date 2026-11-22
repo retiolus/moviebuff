@@ -1,4 +1,4 @@
-"""Delete the peers' posts nothing on this server holds on to any more."""
+"""Delete the peers' posts nothing on this server holds on to."""
 
 import json
 from collections import Counter

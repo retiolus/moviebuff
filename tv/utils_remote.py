@@ -1,9 +1,6 @@
-"""Resolve a TV page address to the local subject it names — this host only.
+"""Resolve a TV page address to the local subject it names, this host only.
 
-The TV analogue of the movie half of :mod:`fedi.utils_remote`. Every instance
-numbers its catalogue its own way, so the same path on a peer names a different
-show here; a foreign address therefore yields nothing rather than a plausible
-wrong answer, and identity travels through the ``tv`` extension instead.
+A foreign address yields nothing: every instance numbers its catalogue its own way.
 """
 
 from __future__ import annotations

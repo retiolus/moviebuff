@@ -1,10 +1,4 @@
-"""Writing a member's past without announcing it.
-
-A note made by an import has to be a real note — a peer reading the account
-tomorrow finds the history there — and must reach nobody's feed today. Both
-halves are tested, because getting either one wrong is invisible until it is a
-thousand deliveries or a missing decade.
-"""
+"""Writing a member's past without announcing it."""
 
 from datetime import timedelta
 from unittest.mock import patch
@@ -57,8 +51,6 @@ class DeliveryTests(TestCase):
                 user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False
             )
 
-        # The note exists and is the member's, which is what makes the history
-        # readable on their account.
         self.assertIsNotNone(entry.activity)
         self.assertTrue(entry.ap_object_id)
         self.assertFalse(FediDelivery.objects.exists())
@@ -66,8 +58,8 @@ class DeliveryTests(TestCase):
     def test_it_is_not_delivered_by_a_later_edit_either(self):
         entry = logged(user=self.user, movie=self.movie, watched_date=timezone.now(), sent=False)
 
-        # Outside the block this time: the mark is on the note, not on the
-        # moment, so a correction made months later is still not an announcement.
+        # The mark is on the note, not on the moment: a later correction is still not an
+        # announcement.
         with self.captureOnCommitCallbacks(execute=True):
             corrected(entry, rating=4.0)
 
@@ -80,9 +72,8 @@ class DeliveryTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             destroyed(entry)
 
-        # The only half of an imported note that travels. A peer never had it
-        # delivered, but it reads the outbox and holds it all the same, and
-        # nothing else will ever tell it the viewing is gone.
+        # Only this half of an imported note travels: a peer reads the outbox and holds it, and
+        # nothing else tells it the viewing is gone.
         delivery = FediDelivery.objects.get()
         self.assertEqual(delivery.activity.type, "Delete")
         self.assertEqual(delivery.activity.payload["object"], note_id)
@@ -115,8 +106,6 @@ class TimelineTests(TestCase):
 
         response = self.client.get(reverse("actor", args=[self.user.username]) + "?tab=activity")
 
-        # The whole point of writing the notes: the history is on the account,
-        # for anyone reading it — here and, through the outbox, on any peer.
         self.assertContains(response, "Solaris")
 
     def test_the_outbox_still_publishes_it(self):
@@ -137,11 +126,7 @@ class TimelineTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class ANewFollowerGetsEveryListTests(TestCase):
-    """A list's post is dated by the list, so the newest posts may leave it out.
-
-    A server that never had it drops each of its later edits, so the catch-up
-    carries the account's lists whatever their age.
-    """
+    """A list's post is dated by the list, so the newest posts may leave it out."""
 
     @classmethod
     def setUpTestData(cls):

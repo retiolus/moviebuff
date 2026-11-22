@@ -1,15 +1,4 @@
-"""Count every member's standing on every series again, from their episodes.
-
-Where a member stands used to be typed and stored; it is counted now, and the
-count runs after each write that moves an episode. Viewings written before that
-— an import, a tick from an older release — left no standing behind, and a shelf
-that reads the column alone cannot see them. This walks what is already there and
-writes what the rules say.
-
-Safe to run at any time and safe to run twice: it writes only where the answer
-differs from what is stored, and it never touches a standing a member typed
-unless the episodes underneath now say something a count is allowed to say.
-"""
+"""Count every member's standing on every series again, from their episodes; idempotent."""
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
@@ -40,9 +29,7 @@ class Command(BaseCommand):
                 recompute_progress(user, show)
                 after = self._standings(user, show)
                 if dry_run:
-                    # Counted for real, then rolled back — the only way to say
-                    # what would change is to work it out, and saying nothing at
-                    # all is what the flag used to do.
+                    # Counted for real, then rolled back: the only way to say what would change.
                     transaction.set_rollback(True)
             if after == before:
                 continue
@@ -62,11 +49,8 @@ class Command(BaseCommand):
         """Every member and series with an episode viewing between them."""
         rows = (
             TvWatch.objects.filter(episode__isnull=False)
-            # The ordering has to go before the distinct, not after: Django adds
-            # the ordered columns to the select, and a viewing ordered by its own
-            # date and id is distinct from every other one — so every viewing came
-            # back as its own pair and the same series was recounted once per
-            # episode somebody had seen of it.
+            # Ordering goes before the distinct: Django adds ordered columns to the select, so
+            # every viewing came back as its own pair.
             .order_by()
             .values_list("user_id", "episode__season__show_id")
             .distinct()

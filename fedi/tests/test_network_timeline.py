@@ -1,16 +1,4 @@
-"""The widest of the three feeds: this server, and every one it has heard from.
-
-Where the feed of accounts you follow is a choice and this server's feed is a
-place, this one is everything the server actually holds — its own posts, the
-reader's included, and every post any other server has sent it, whether or not
-anybody here follows whoever wrote it. What it cannot hold is the rest of the
-Fediverse: nothing walks out to fetch a stranger's post while a page is drawn,
-so the limit of the feed is the limit of what has arrived.
-
-And of what the server is about: a post naming a film or a series, or an answer
-somewhere down a conversation that started from one. Everything else a followed
-account says stays in the feed of whoever follows it.
-"""
+"""The widest of the three feeds: this server, and every one it has heard from."""
 
 import uuid
 
@@ -63,8 +51,6 @@ class NetworkTimelineTests(TestCase):
             host="peer.example",
             is_moviebuff=True,
         )
-        # A server nobody here follows. Its posts are on this server all the
-        # same: one of them was passed on by somebody who is followed.
         cls.stranger = FediRemoteActor.objects.create(
             id=STRANGER,
             username="carol",
@@ -103,9 +89,6 @@ class NetworkTimelineTests(TestCase):
         if titled:
             payload["object"]["tag"] = gladiator()
         if in_reply_to:
-            # Written only when there is one: a payload carrying the key with
-            # nothing in it is not a post that answers nothing, and the feed
-            # reads it as an answer whose parent it cannot find.
             payload["object"]["inReplyTo"] = in_reply_to
         FediActivity.objects.create(
             actor=actor,
@@ -160,7 +143,6 @@ class NetworkTimelineTests(TestCase):
         self.assertIn(self.card(note_id), self.feed())
 
     def test_the_reader_s_own_posts_are_in_it_without_asking(self):
-        """No switch on this tab: a feed of every server holds this one whole."""
         note_id = self.write(self.actor, "watched by the reader")
 
         self.assertIn(self.card(note_id), self.feed())
@@ -171,7 +153,6 @@ class NetworkTimelineTests(TestCase):
         self.assertIn(self.card(note_id), self.feed())
 
     def test_a_server_nobody_here_follows_is_in_it_too(self):
-        """The one thing this feed does that the other two cannot."""
         _, note_id = self.arrives_from(self.stranger, "watched by a stranger")
 
         html = self.feed()
@@ -186,7 +167,6 @@ class NetworkTimelineTests(TestCase):
         )
 
     def test_a_post_that_was_passed_on_is_on_the_page_once(self):
-        """A boost is read for the post it carries, and the post is here already."""
         activity, note_id = self.arrives_from(self.stranger, "passed along")
         FediBoost.objects.create(
             ap_id=f"https://peer.example/act/{uuid.uuid4()}",
@@ -202,7 +182,6 @@ class NetworkTimelineTests(TestCase):
         self.assertNotIn("said to followers only", self.feed())
 
     def test_an_imported_history_stays_out(self):
-        """The rule every feed follows: a record is not news."""
         self.write(self.other_actor, "watched years ago", backfilled=True)
 
         self.assertNotIn("watched years ago", self.feed())
@@ -214,8 +193,6 @@ class NetworkTimelineTests(TestCase):
         html = self.feed()
         self.assertIn("my answer to them", html)
         self.assertIn("activity-answering", html)
-
-    # --- kept to films and series ------------------------------------------
 
     def test_a_post_about_nothing_stays_off_it_and_in_the_feed_of_who_follows(self):
         self.arrives_from(self.peer, "italian, english, a bit of romanian", titled=False)
@@ -240,7 +217,6 @@ class NetworkTimelineTests(TestCase):
         self.assertIn("OUI !", self.feed())
 
     def test_an_answer_that_came_before_its_post_is_in_it_once_the_post_is(self):
-        """The usual order: the post is fetched because the answer came in."""
         film = f"https://third.example/notes/{uuid.uuid4()}"
         self.arrives_from(self.peer, "OUI !", titled=False, in_reply_to=film)
         self.assertNotIn("OUI !", self.feed())
@@ -317,7 +293,6 @@ class NetworkTimelineTests(TestCase):
         self.assertNotIn(f'href="{reverse("subscribed_timeline")}"', html)
 
     def test_a_post_for_its_author_s_followers_stays_off_it(self):
-        """Here because somebody follows its author: theirs to read, not everyone's."""
         _, note_id = self.arrives_from(
             self.peer, "for my followers", extra={"to": [f"{PEER}/followers"]}
         )
@@ -325,7 +300,6 @@ class NetworkTimelineTests(TestCase):
         self.assertNotIn(self.card(note_id), self.feed())
 
     def test_a_post_its_author_kept_off_the_timelines_stays_off_it(self):
-        """Unlisted, as Mastodon writes it: public, but named in ``cc`` only."""
         _, note_id = self.arrives_from(
             self.peer,
             "unlisted",

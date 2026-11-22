@@ -11,11 +11,7 @@ from ..selectors import instance_info, waiting_for, what_is_missing
 
 
 def moderation_home(request):
-    """Show what is waiting, or send whoever may not see it to the first tab they may open.
-
-    The address of the area is the one a member of the staff is given, so it
-    takes them somewhere whatever their role lets them do.
-    """
+    """Show what is waiting, or send whoever may not see it to the first tab they may open."""
     if not capabilities_of(request.user):
         raise Http404
     if not can(request.user, Capability.VIEW_DASHBOARD):

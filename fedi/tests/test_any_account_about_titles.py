@@ -1,10 +1,4 @@
-"""An account elsewhere that keeps no shelves still has its words about titles here.
-
-A Mastodon account's page here showed its profile and nothing else, although
-this server held its answers in conversations about a film. It now shows what
-the account said here about a film or a series — its posts naming one, and its
-answers in threads that began from one — and nothing else it said.
-"""
+"""An account elsewhere that keeps no shelves still has its words about titles here."""
 
 import uuid
 

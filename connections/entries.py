@@ -1,7 +1,6 @@
 """The title an event names in this catalogue, found without ever guessing.
 
-On a worker: a title nobody here holds yet is fetched from TMDB, and one whose numbers name
-nothing here comes back unplaced, with a sentence saying so.
+On a worker: an unknown title is fetched from TMDB; numbers naming nothing come back unplaced.
 """
 
 from __future__ import annotations
@@ -27,25 +26,16 @@ from tv.numbering import episode_at
 from tv.selectors import resolve_subject
 from tv.services.catalogue import ensure_show
 
-# What an event turned out to mean here, which is a shorter list than the verbs a
-# media server has: it was watched, it was taken back, or it was graded. Read in
-# :mod:`connections.ingest`, acted on below.
+# What an event means here, of all a media server's verbs: watched, taken back, or graded.
 WATCH = "watch"
 TAKE_BACK = "take back"
 GRADE = "grade"
 
 
-# --- Finding the title in this catalogue -------------------------------------
-
-
 def subject_of(watch):
     """Return what this catalogue calls the thing that was watched, and why it could not.
 
-    Reaching TMDB for a title nobody here holds is legitimate: this runs on a
-    worker, never inside a request. What it must not do is guess. A title matched
-    by its name would file somebody's evening under a film they have never seen,
-    and a row saying plainly that nothing here answers to it is worth more to them
-    than a wrong one nobody notices.
+    Never matches by name: a wrong film unnoticed is worse than an unplaced event.
     """
     if watch.is_movie:
         return _film(watch.ids), str(_("Nothing in this catalogue answers to that movie."))
@@ -54,13 +44,8 @@ def subject_of(watch):
     if watch.item_kind == SERIES_ITEM:
         return _series(watch.ids), str(_("Nothing in this catalogue answers to that series."))
     if watch.item_kind == SEASON_ITEM:
-        # A season travels with its own numbers and without its series', since the
-        # payload only carries a series beside an episode. Its numbers are in a
-        # catalogue's season space rather than its show space, so reading one as
-        # the other would file this under whichever unrelated series happened to
-        # share the figure. Nothing is lost by refusing: marking a season on a
-        # media server marks its episodes too, and those arrive as events of their
-        # own, each of which says which series it belongs to.
+        # A season's numbers are in a season id space, not its show's: read as the other they file
+        # it under an unrelated series. Refused; its episodes arrive naming the series.
         return None, str(_("A season on its own does not say which series it belongs to."))
     return None, str(_("This server has no shelf for that kind of item."))
 
@@ -71,9 +56,8 @@ def _film(ids):
     movie = resolve_movie(FILM_TMDB, tmdb_id) or resolve_movie(FILM_IMDB, ids.get("imdb"))
     if movie is not None:
         return movie
-    # Fetched rather than refused: a member's own library is full of films nobody
-    # on this server has opened a page for yet. Only the TMDB number can do it —
-    # an IMDb id finds what is already here and catalogues nothing.
+    # Fetched: a member's library is full of films nobody here has opened. Only the TMDB number can
+    # catalogue; an IMDb id finds what is here.
     return catalogue_movie(tmdb_id) if tmdb_id else None
 
 
@@ -86,9 +70,7 @@ def _series(ids):
         (SHOW_IMDB, ids.get("imdb")),
     ):
         subject = resolve_subject(provider, value)
-        # Taken only when it is a show. The secondary table holds seasons and
-        # episodes under providers of their own, and a number landing on one of
-        # those is not the series this event was about.
+        # Only a show: the secondary table holds seasons and episodes under their own providers.
         if isinstance(subject, TvShow):
             return subject
     return ensure_show(tmdb_id) if tmdb_id else None
@@ -97,13 +79,7 @@ def _series(ids):
 def _episode(watch):
     """Return the canonical episode an event names, opening its season if need be.
 
-    Reached through the series and the two numbers rather than through the
-    episode's own ids, and that is not a shortcut passed over. A media server
-    numbers an episode in whichever catalogue happened to scan it, in an id space
-    of its own; the same figure read as a series id would land on an unrelated
-    show. The series is the one identity both sides agree on, and the numbers
-    beside it are what this catalogue already resolves an episode by, in whichever
-    of the two numberings they turn out to be — see :mod:`tv.numbering`.
+    Through the series and two numbers: a server's episode ids live in its scanner's id space.
     """
     show = _series(watch.series_ids)
     if show is None or watch.season_number is None or watch.episode_number is None:

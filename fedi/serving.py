@@ -1,10 +1,4 @@
-"""Serving what is ours to another server: who signed a read, and what that lets them have.
-
-A GET another server signs is read for the account that signed it, and that
-account alone: the answers say so to every cache on the way. Reading a
-signature costs a lookup and a check, so signed reads are held to a budget,
-and nothing about what is asked for is learnt before that budget is spent.
-"""
+"""Serving what is ours to another server: who signed a read, and what that lets them have."""
 
 from collections.abc import Iterable
 from functools import wraps
@@ -22,8 +16,7 @@ from fedi.services.domains import is_suspended
 from moviebuff.throttle import WINDOW, client_address, within_budget
 from moviebuff.visibility import may_fetch_ours
 
-# Beyond it, a page's offset would overflow the 64-bit integer a database counts rows
-# in, whatever a page holds below four billion items, and the query would fail.
+# Beyond this a page offset overflows the database's 64-bit row counter and the query fails.
 LAST_PAGE = 2**31
 
 
@@ -41,8 +34,7 @@ def page_number(asked: str) -> int:
 def as2(data, *, signer) -> JsonResponse:
     """Answer in ActivityStreams, saying that who signed the request shapes the answer.
 
-    Read for one account, it is that account's: no cache on the way may hand it
-    to whoever asks next.
+    Read for one account, no cache on the way may hand it to the next asker.
     """
     response = JsonResponse(data, content_type="application/activity+json")
     patch_vary_headers(response, ["Accept", "Signature"])
@@ -62,12 +54,7 @@ def shaped_by_signer(response, *, refused: bool):
 def refused(request: HttpRequest, actor: FediActor) -> bool:
     """Whether the request is signed, verifiably, by an account kept from ``actor``.
 
-    The key it names is looked at first, so a read signed by anybody else costs
-    no check. A claim naming such an account is believed only once its signature
-    holds: refusing on the claim alone would let anyone learn whom a member
-    blocked, or who blocked them, by naming accounts until one was refused. A
-    forged claim is answered as a read nobody signed. Never counted against the
-    signed-read budget either, or a ``429`` would tell the same thing.
+    Believed only once the signature holds, and not budgeted: either would reveal a block.
     """
     claimed = claimed_signer(request)
     if not claimed or not reads_nothing_of(actor, claimed):
@@ -82,8 +69,7 @@ class BudgetSpent(Exception):
 class ReaderRefused(Http404):
     """An open post asked for by an account kept from its author, signing as itself.
 
-    Answered as any missing page is, but never cached: anybody else asking for
-    the same address reads the post.
+    Answered as a missing page, never cached.
     """
 
 
@@ -108,8 +94,7 @@ def signed_reads_budgeted(view):
 def signer_for(request: HttpRequest) -> str | None:
     """Return who signed the request, out of their budget.
 
-    A signature costs a lookup and a check to read, and an unsigned GET costs
-    neither, so it is the reads that take one which are counted.
+    Only signed reads are counted: they cost a lookup and a check, an unsigned GET costs neither.
     """
     if "Signature" in request.headers and not within_budget(
         "fedi:signed-get", client_address(request), settings.FEDI_SIGNED_GET_RATELIMIT
@@ -123,10 +108,7 @@ def reader_for(
 ) -> str | None:
     """Return who something of ``actor``'s is read for, reading the signature only when it decides.
 
-    What is open takes no signer, so nothing is spent. It is refused only to an
-    account kept from its author, signing as itself — see :func:`refused`.
-    Anybody else asking for what is closed is answered as though it did not exist,
-    and everybody asking for anything of a suspended member's.
+    What is open takes no signer; what is closed, or a suspended member's, answers as though absent.
     """
     if is_suspended(actor.actor_id):
         raise Http404
@@ -142,8 +124,7 @@ def reader_given(
 ) -> str | None:
     """Return who something of ``actor``'s is read for, its signature already read and counted.
 
-    For a view that reads the signature before it knows what is asked for, so
-    that what it answers a reader past the budget says nothing about the thing.
+    For a view that reads the signature before it knows what is asked.
     """
     if is_suspended(actor.actor_id):
         raise Http404

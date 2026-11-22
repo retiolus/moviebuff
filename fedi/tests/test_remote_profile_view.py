@@ -31,8 +31,6 @@ class RemoteProfileViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.actor_id = ACTOR_ID
-        # An account this server has already met: the page is rendered from
-        # what was stored the first time, which is the ordinary case.
         cls.remote_actor = FediRemoteActor.objects.create(
             id=cls.actor_id,
             username="bob",
@@ -42,8 +40,6 @@ class RemoteProfileViewTests(TestCase):
             is_moviebuff=True,
             last_synced_at=timezone.now(),
         )
-        # A shelf is a page of titles, so an entry has to be about one this server
-        # holds — which is what ingestion guarantees before an entry is stored.
         cls.seen = Movie.objects.create(
             tmdb_id=11, title="I watched this", tmdb_poster_path="/w.jpg"
         )
@@ -133,8 +129,6 @@ class RemoteProfileViewTests(TestCase):
             reverse("remote_profile", args=["remote.example", "bob"]) + "?tab=watched"
         )
 
-        # The same include, so the same markup: one poster per title, and the
-        # controls that read the shelf above them.
         self.assertContains(resp, f'data-item-key="movie-{self.seen.id}"')
         self.assertContains(resp, 'class="shelf-controls"')
 
@@ -147,8 +141,6 @@ class RemoteProfileViewTests(TestCase):
 
     @patch("fedi.views.discover_actor")
     def test_a_known_account_is_read_without_asking_its_server(self, mock_discover):
-        # The page used to walk to the other server twice before it drew
-        # anything — on every tab, every time. It is all in hand already.
         url = reverse("remote_profile", args=["remote.example", "bob"])
         for query in ("", "?tab=watched", "?tab=watchlist"):
             self.assertEqual(self.client.get(url + query).status_code, 200)
@@ -230,10 +222,7 @@ class RemoteProfileViewTests(TestCase):
         self.client.force_login(User.objects.create_user(username="alice", password="pwd"))
         url = reverse("remote_profile", args=["remote.example", "bob"])
         resp = self.client.get(url)
-        # The button stays live: a Follow is plain ActivityPub, not a MovieBuff
-        # extension. Below it, what the account said here about a film still
-        # shows — these posts each name one — without the shelves a MovieBuff
-        # account has.
+        # The button stays live: a Follow is plain ActivityPub, not a MovieBuff extension.
         self.assertContains(resp, "btn btn-primary")
         self.assertContains(resp, "does not run MovieBuff")
         self.assertContains(resp, "Movie critic")

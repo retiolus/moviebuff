@@ -1,8 +1,6 @@
 """Publishing what a member did with a film, as whoever did it says it happened.
 
-Every write that a reader elsewhere should hear about calls one of these, saying
-what it did; nothing here guesses it from the rows. The note itself is built in
-:mod:`fedi`.
+Nothing here guesses what happened from the rows. The note itself is built in :mod:`fedi`.
 """
 
 from __future__ import annotations
@@ -30,9 +28,7 @@ from .models import Watched, Watchlist
 def said(watched: Watched) -> tuple:
     """What a viewing's note says, to tell whether a write changed any of it.
 
-    The day it was seen, and how precisely; the grade and the words, with the
-    warning they are folded under; and who may read it, since a note keeps its
-    audience for life and a new one is written for another.
+    Includes the audience: a note keeps it for life, another is a new note.
     """
     return (
         watched.rating,
@@ -49,8 +45,7 @@ def publish_viewing(
 ) -> FediActivity | None:
     """Publish a viewing's note, or rewrite it.
 
-    ``sent`` counts only for a first note; ``news`` sends a rewrite whatever the first was;
-    ``quiet`` delivers nothing, a rewrite included, as an import does.
+    ``sent`` counts only for a first note; ``news`` sends a rewrite; ``quiet`` delivers nothing.
     """
     return write_entry_note(
         watched.user,
@@ -76,10 +71,7 @@ def is_a_rewatch(watched: Watched) -> bool:
 def viewing_taken_back(watched: Watched, *, destroyed: bool) -> None:
     """Say a viewing was taken back: its note withdrawn, or the film off the shelf.
 
-    Destroyed, it takes its note with it. Taken back and kept, its note stays where
-    it was published. Once no viewing of the film is left on the shelf, the readers
-    of the notes still standing about it are told, once, that it has left — those
-    of the one that reached furthest; never when no note about it stands.
+    Once no viewing is left on the shelf, readers of the notes still standing are told once it left.
     """
     user = watched.user
     if destroyed:
@@ -127,10 +119,7 @@ def watchlist_line_rewritten(entry: Watchlist) -> None:
 def watchlist_line_taken_back(entry: Watchlist, *, destroyed: bool) -> None:
     """Say a film left the watchlist: its note withdrawn, or the shelf it left.
 
-    Taking a film off the list is a change of shelf and not of sentence, so it
-    travels as a ``Remove`` naming the film and the shelf it left, and the note
-    stays exactly where it was published. A slip caught inside the correction
-    window takes the note down instead. See :mod:`moviebuff.shelf_rows`.
+    A change of shelf, not of sentence: a ``Remove`` (:mod:`moviebuff.shelf_rows`).
     """
     if not destroyed:
         announce_off_shelf(

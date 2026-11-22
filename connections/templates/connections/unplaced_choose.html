@@ -19,9 +19,7 @@
     {% endfor %}
   </nav>
   {% if episodes %}
-  {% comment %}Radios and one button, not a button per episode: Enter pressed on the
-  checkbox submits as a form's first button, which would have logged that episode.
-  {% endcomment %}
+  {% comment %}Radios and one button: Enter in a checkbox submits the form's first button, logging that episode.{% endcomment %}
   <form method="post" action="{% url 'unplaced_confirm' connection.pk %}">
     {% csrf_token %}
     <fieldset class="mb-3">

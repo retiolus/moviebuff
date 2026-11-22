@@ -61,7 +61,6 @@ MODERATOR = "moderator-name-must-not-leave"
 
 
 def note_activity(actor, kind, uuid, **extra):
-    """An activity carrying a note, as the member's entries publish them."""
     note_id = f"https://localhost:8000/notes/{uuid}"
     return FediActivity.objects.create(
         actor=actor,
@@ -84,8 +83,6 @@ def note_activity(actor, kind, uuid, **extra):
 
 
 class ArchiveCase(TestCase):
-    """A member with something in every table the archive reads, and a place to put it."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(
@@ -276,7 +273,6 @@ class ArchiveCase(TestCase):
         self.addCleanup(override.disable)
 
     def build(self, user=None) -> DataExport:
-        """Ask for an archive as the member would, and let the worker make it."""
         export = DataExport.objects.create(user=user or self.user)
         with self.captureOnCommitCallbacks(execute=True):
             self.assertTrue(build_data_export(export.pk))
@@ -459,7 +455,6 @@ class ArchiveContentTests(ArchiveCase):
         self.assertIn("ada", readme)
         self.assertIn("Series are not in Letterboxd's format", readme)
         UserProfile.objects.filter(user=self.user).update(language="fr")
-        # French is filled in later: what is checked is that the language is the member's.
         self.assertIn("ada", zipfile.ZipFile(self.build().path).read("README.txt").decode())
 
 
@@ -476,7 +471,6 @@ class LetterboxdFilesTests(ArchiveCase):
         self.assertEqual([r["Rating"] for r in heat], ["3.5", "4.5"])
         self.assertEqual({r["Letterboxd URI"] for r in rows}, {""})
         self.assertEqual(heat[0]["Year"], "1995")
-        # A viewing taken back does not count, so it is not in a diary.
         self.assertNotIn("Dune", {r["Name"] for r in rows})
 
     def test_a_grade_off_the_half_star_scale_is_rounded_and_zero_is_no_grade(self):
@@ -509,7 +503,6 @@ class LetterboxdFilesTests(ArchiveCase):
         self.assertEqual([r["Name"] for r in rows], ["Dune"])
 
     def read_back(self, archive):
-        """What the importer here reads of the five files, zipped as Letterboxd hands them."""
         from imports.sources import letterboxd
 
         export = io.BytesIO()

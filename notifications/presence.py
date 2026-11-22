@@ -1,15 +1,6 @@
 """Whether a member has MovieBuff in front of them, on any of their devices.
 
-A page in view asks for its counts every fifteen seconds (see
-``partials/poll.html``), and each of those asks is taken as that page being
-looked at. A page going out of view says so at once (``notifications/live.js``),
-so a phone put down a moment ago is rung: waiting for its last ask to grow
-stale held back every push sent in the minute after.
-
-Kept per page, because a phone put down says nothing about a computer still
-showing the site. Kept in the cache rather than on the profile: saving a
-profile tells every follower it changed, and a column written four times a
-minute per reader is a write nobody needs kept.
+Kept per page, in the cache: a profile write would announce a change to every follower.
 """
 
 import re
@@ -17,12 +8,10 @@ import time
 
 from django.core.cache import cache
 
-# Four polls' worth: a page that has not been heard from in a minute has gone,
-# even if nothing said so.
+# Four polls' worth: a page unheard from in a minute has gone, even if nothing said so.
 WINDOW_S = 60
 
-# What a page calls itself, chosen by the page; an ask without one is a page
-# with no script, which never says it has gone.
+# What a page calls itself; an ask without one is a page with no script, which never says it left.
 _PAGE = re.compile(r"[A-Za-z0-9]{1,32}")
 
 
@@ -49,7 +38,7 @@ def seen_in_view(user_id: int, page: str = "") -> None:
 
 
 def left_view(user_id: int, page: str = "") -> None:
-    """Note that this page of this member's is no longer being looked at."""
+    """Note that this page of this member's is not being looked at."""
     pages = _pages(user_id)
     pages.pop(page, None)
     if pages:

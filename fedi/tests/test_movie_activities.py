@@ -12,9 +12,8 @@ from movies.models import Movie
 from movies.tests.factories import corrected, destroyed, logged
 
 
-# The zone is pinned because these assertions name a day. A note says the day the
-# member watched, so the instants below are read where this server thinks it is —
-# and midnight UTC is already the day before seven hours west of here.
+# The zone is pinned: the note names the member's day, and midnight UTC is already the day before
+# here.
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
@@ -88,8 +87,7 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
 
     def test_watched_logged_creates_activity(self):
-        # Half past midnight here is still the day before in UTC: the note
-        # names the member's day, not the instant's UTC date.
+        # Half past midnight here is still the day before in UTC: the note names the member's day.
         logged(
             user=self.user,
             movie=self.movie,
@@ -110,9 +108,7 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_activity_actor_is_bare_iri(self):
-        # An activity references its actor by IRI, not by an embedded object:
-        # Takahe/NeoDB answers 500 on a dict in the ``actor`` field. The avatar
-        # belongs on the actor document, not repeated inside every activity.
+        # Takahe/NeoDB answers 500 on an embedded ``actor`` object: send its IRI.
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/avatar.jpg"
         profile.save()
@@ -181,9 +177,7 @@ class MovieActivityTests(TestCase):
         self.assertEqual(act.payload["object"]["rating"], 5.0)
 
     def test_moving_a_viewing_to_another_day_updates_the_note(self):
-        # The bug this guards: a viewing whose date was corrected raised no
-        # Update, so the note went on naming the day the log was first written —
-        # in its sentence and in its startTime — wherever it had reached.
+        # A corrected viewing date must raise an Update, or the note keeps the old day.
         watched = logged(
             user=self.user,
             movie=self.movie,
@@ -248,10 +242,8 @@ class MovieActivityTests(TestCase):
         )
         corrected(watched, rating=4.0, review="Great!")
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
-        # The grade is drawn as stars; this is what it says out loud.
         self.assertContains(response, "Rated 4.0 out of 5")
         self.assertContains(response, "Great!")
-        # The sentence written for the Fediverse is not shown twice over.
         self.assertNotContains(response, "#Movie")
 
     def test_review_delete_marks_activity_deleted(self):
@@ -272,9 +264,7 @@ class MovieActivityTests(TestCase):
         profile.fedi_enabled = False
         profile.save()
         shelve_movie(self.user, self.movie)
-        # Activity is still recorded locally
         self.assertEqual(FediActivity.objects.count(), 1)
-        # But no deliveries are enqueued
         from fedi.models import FediDelivery
 
         self.assertEqual(FediDelivery.objects.count(), 0)
@@ -331,8 +321,6 @@ class DeleteIsNotAPublicationTests(TestCase):
 
     @patch("fedi.services.notes.enqueue_fanout")
     def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):
-        # The master switch is the one condition that still holds: a member who
-        # has stopped federating is not made to send anything on their way out.
         self.shelve()
         profile = self.user.userprofile
         profile.fedi_enabled = False

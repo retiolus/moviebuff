@@ -1,37 +1,10 @@
 {% load i18n moment ratings viewing_dates %}
-{% comment %}
-One activity, built from what the note carries as fields. The sentence a note
-also carries is written for servers that cannot read those fields, and is only
-shown here when there is nothing else to show.
-
-A reply carries one more line above all of it, saying what it answers: see
-`activity_answering.html`, which prints nothing for a post that answers nothing.
-
-Four bands, in the order a card is read. Who posted it and what they did —
-one line, ending on the moment. What it was about — the poster, the title, the
-year, and the handful of facts that decide whether a reader taps through. Then,
-ruled off, everything that may be done with it: the three answers on the left,
-the menu on the right. And under that, when there is one, the conversation.
-
-The menu is in that third band, and so is the box an answer is written in —
-see `activity_bar.html` for why the box lives in the band rather than under it.
-The menu was pinned beside the badge at the top, which put the least used
-control on the card in the place the eye lands first, and left the strip of
-actions looking like it was missing one.
-
-The post is padded and the card is not: the thread below runs to the card's own
-edges, on a ground of its own, and a padded card would have left it floating in
-a frame with the post rather than sitting under it.
-{% endcomment %}
+{% comment %}One activity built from the note's fields; the note's own sentence is shown only when nothing else is.
+Bands: byline, subject, actions with the menu, conversation. The card is unpadded so the thread runs edge to edge.{% endcomment %}
 <div class="{{ outer_class }} activity-card">
     <div class="activity-post">
     {% if card.shared_by %}
-    {% comment %}Above the byline, not inside it: this says why the post is on
-    the reader's screen, and the byline says who wrote it. Written the other way
-    round, the two names read as one and the post looks like the sharer's.
-
-    Set in the indent the avatar leaves, so the line hangs over the card rather
-    than starting a column of its own.{% endcomment %}
+    {% comment %}Above the byline: this says why the post is shown, the byline says who wrote it.{% endcomment %}
     <p class="activity-shared">
         <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
         {% blocktranslate with name=card.shared_by.name url=card.shared_by.url trimmed %}<a href="{{ url }}">{{ name }}</a> shared this{% endblocktranslate %}
@@ -44,23 +17,14 @@ a frame with the post rather than sitting under it.
         {% if card.kind == 'list' %}
         {% include 'moviebuff/partials/activity_list.html' with card=card %}
         {% else %}
-        {% comment %}A note about no title has nothing for this column to hold,
-        and the placeholder standing in for a missing poster reads as a hole in
-        the card rather than as a film we have no cover for. An attachment is a
-        picture somebody posted and is shown whatever the note is about.
-        {% endcomment %}
+        {% comment %}No title, no column: a placeholder poster reads as a hole. An attachment is shown regardless.{% endcomment %}
         {% if card.kind or card.poster %}
         <div class="activity-poster">
             <div class="ratio ratio-2x3">
-                {% comment %}
-                The poster opens the same page the title does — the series, on
-                a card about a season or an episode — so the obvious thing to
-                click is not a dead image. Which season or episode it was is a
-                link of its own, beside the title.
-                {% endcomment %}
+                {% comment %}The poster opens the same page as the title (the series, for a season or episode).{% endcomment %}
                 {% with to=card.show_href|default:card.href %}<a{% if to %} href="{{ to }}"{% endif %} class="d-block text-decoration-none"{% if to and card.headline %} aria-label="{{ card.headline }}"{% endif %}>{% endwith %}
                     {% if card.poster %}
-                        {# Decorative: the title is right beside it, and naming the movie twice only makes the card longer to listen to. #}
+                        {# Decorative: the title is beside it. #}
                         <img src="{{ card.poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
                     {% else %}
                         <div class="media-placeholder d-flex align-items-center justify-content-center w-100 h-100">
@@ -73,10 +37,6 @@ a frame with the post rather than sitting under it.
         {% endif %}
         <div class="activity-about">
             {% if card.title %}
-            {% comment %}The year is not part of the name and is no longer
-            written as though it were: the title carries the weight and the year
-            steps back beside it, which is how every page that lists movies sets
-            the two.{% endcomment %}
             <p class="activity-title">
                 {% with to=card.show_href|default:card.href %}{% if to %}<a href="{{ to }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}{% endwith %}
                 {% if card.year %}<span class="activity-year">{{ card.year }}</span>{% endif %}
@@ -84,10 +44,7 @@ a frame with the post rather than sitting under it.
             {% endif %}
 
             {% if card.details.season_number or card.details.runtime or card.details.genre or card.rating is not None or card.watched_date %}
-            {% comment %}What the thing is, then the grade, then the day it was
-            seen — a calendar day and not a moment, so unlike the posting time it
-            is not moved into the reader's timezone. It was that day where it
-            happened.{% endcomment %}
+            {% comment %}The seen date is a calendar day: not moved into the reader's timezone.{% endcomment %}
             <p class="activity-facts">
                 {% include 'moviebuff/partials/activity_details.html' with card=card %}
                 {% if card.rating is not None %}{% stars card.rating %}{% endif %}
@@ -97,11 +54,7 @@ a frame with the post rather than sitting under it.
             </p>
             {% endif %}
 
-            {% comment %}Past the episode the reader has reached, or under a
-            warning its author wrote, the words are folded behind a line saying
-            why. A disclosure and not a script: it opens with scripting off, and
-            from the keyboard. See fedi/spoilers.py for who is spared what.
-            {% endcomment %}
+            {% comment %}A disclosure, not a script: it opens with scripting off. See fedi/spoilers.py.{% endcomment %}
             {% if card.review or card.content_html %}
             {% if card.spoiler or card.warning %}
             <details class="activity-spoiler">
@@ -119,18 +72,12 @@ a frame with the post rather than sitting under it.
     </div>
 
     {% if is_permalink %}
-    {% comment %}The whole moment, on the one page that is opened because the
-    moment is what was wanted. At the foot of the post and not among the things
-    it says: it is a fact about the post, sitting where a caption sits.
-    Everywhere else this is an age at the end of the byline, short enough to
-    leave the sentence its room.{% endcomment %}
+    {% comment %}The whole moment, on the post's own page only; elsewhere it is an age in the byline.{% endcomment %}
     <p class="activity-posted">{% moment card.created full=True %}</p>
     {% endif %}
     </div>
 
-    {% comment %}An ancestor is drawn for context and is not the post being read:
-    it carries no controls, and the conversation under it is the one already on
-    the page.{% endcomment %}
+    {% comment %}An ancestor is context: no controls, and its conversation is already on the page.{% endcomment %}
     {% if not quiet %}
     {% include 'moviebuff/partials/activity_bar.html' with card=card here=request.get_full_path delete_url=delete_url is_permalink=is_permalink said=said say_error=say_error %}
     {% include 'moviebuff/partials/activity_replies.html' with card=card here=request.get_full_path full=is_permalink %}

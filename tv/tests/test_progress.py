@@ -79,7 +79,6 @@ class ProgressTests(TestCase):
         profile.save(update_fields=["progress_includes_specials"])
         for episode in self.episodes:
             TvWatch.objects.create(user=self.user, episode=episode, watched_date=NOW)
-        # The special now joins the total, and it is unwatched: four of five.
         self.assertEqual(show_progress(self.user, self.show), (4, 5))
 
 
@@ -101,9 +100,6 @@ class RatingTests(TestCase):
         self.assertAlmostEqual(average, 4.5)
 
     def test_what_a_member_said_of_a_season_outranks_its_episodes(self):
-        # This used to average the two into 4.0, which was nobody's opinion. What
-        # somebody said *of the season* is what they think of the season; its
-        # episodes only stand in when they never said.
         TvWatch.objects.create(user=self.a, season=self.season, watched_date=NOW, rating=3.0)
         TvWatch.objects.create(user=self.a, episode=self.episode, watched_date=NOW, rating=5.0)
         value, graders = member_rating(self.season)

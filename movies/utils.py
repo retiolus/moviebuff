@@ -2,11 +2,7 @@ from urllib.parse import urlparse
 
 
 def tmdb_poster_url(poster_path, size="w185"):
-    """Return a HTTPS TMDB poster URL for a given poster path.
-
-    If ``poster_path`` is empty, return an empty string.
-    ``poster_path`` can be either the raw path from TMDB or a full URL.
-    """
+    """Return a HTTPS TMDB poster URL for ``poster_path`` (a raw path or full URL), or ""."""
     if not poster_path:
         return ""
     if poster_path.startswith("http://") or poster_path.startswith("https://"):

@@ -1,23 +1,4 @@
-"""Nothing the catalogue has not released can be marked watched.
-
-An air date in the future is the catalogue saying plainly that nobody has seen
-this yet, so every way of claiming to have is withdrawn: no tick on a season's
-episode list, no picker box, no button on the subject's own page. The picker
-already refused an unaired episode swept in under a season; what this module
-pins is the direct gesture, which had no guard at all — a season page listing an
-episode dated two months out still drew a one-tap tick beside it.
-
-Withdrawing the buttons is not on its own a rule. A page left open past an air
-date, a cached form or a hand-made POST all reach the view with the buttons long
-gone, so the view refuses too, and these tests go through the URLs rather than
-the templates for exactly that reason.
-
-Two edges are deliberate and are pinned here as well. A missing air date counts
-as out, because refusing on an absence would lock members out of everything TMDB
-happens to date badly. And a member who already logged something before the
-broadcaster pushed its date back keeps every way back to their own entry: the
-rule is about making a claim, not about trapping one already made.
-"""
+"""Nothing the catalogue has not released can be marked watched."""
 
 from datetime import timedelta
 
@@ -64,9 +45,6 @@ class HasAiredTests(TestCase):
         self.assertTrue(has_aired(TvShow(tmdb_id=3, first_air_date=behind)))
 
     def test_a_series_that_premiered_is_out_whatever_it_has_coming(self):
-        # Only the subject's own date is read. A series running since 2010 is out,
-        # and the episode it airs next month is the thing that is not — refusing
-        # the series because of it would put every returning show out of reach.
         show = TvShow.objects.create(
             tmdb_id=4,
             title="Doctor Who",
@@ -213,12 +191,7 @@ class ThePagesOfferNothingTests(TestCase):
 
 
 class ADateMovedBackTests(TestCase):
-    """The broadcaster pushes an episode back after somebody has logged it.
-
-    Rare, and the only case where the rule could destroy something instead of
-    merely refusing: an episode dropped from the picker's reach falls into the
-    cleared pile, and saving the season would take the member's viewing with it.
-    """
+    """The broadcaster pushes an episode back after somebody has logged it."""
 
     @classmethod
     def setUpTestData(cls):

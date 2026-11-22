@@ -1,16 +1,4 @@
-"""An evening of episodes is one post, not one post per episode.
-
-Ticking episodes one at a time used to raise a note each, so a season binged in a
-sitting arrived at everybody else's server as ten posts where a film watched the
-same evening arrived as one. A run — :class:`tv.models.TvWatchSession` — is what
-the note hangs on instead: the first tick raises it, every later tick inside the
-window rewrites that same note, and the window closing is what makes the next tick
-a new post.
-
-The post goes out at once rather than being held back. A journal that arrives
-three hours late is worse than a journal that grows, and rewriting is what
-ActivityPub's Update is for.
-"""
+"""An evening of episodes is one post, not one post per episode."""
 
 import threading
 from datetime import timedelta
@@ -173,13 +161,7 @@ class WatchSessionTests(TestCase):
             )
 
     def test_a_writer_that_saw_no_run_joins_the_one_that_won(self):
-        """The race itself: a tick reads "nothing open" after another has opened it.
-
-        Two events for the same series arrive in the same second and two workers
-        read the runs table before either has written to it. The second writer's
-        read is blind here, which is exactly what its transaction would see, and
-        what it must not do is publish a second post about the same evening.
-        """
+        """A writer blind to the run another just opened must join it, not publish a second post."""
         quick_watch(self.user, self.e1[0])
         reads = []
         honest = runs._open_run
@@ -238,9 +220,6 @@ class WatchSessionTests(TestCase):
         self.assertEqual(self.notes().count(), 2)
 
     def test_a_season_left_part_way_ends_its_run_just_the_same(self):
-        # The season behind was not finished and is not required to be: what was
-        # said about it was "as far as I got", and that is still a sentence the
-        # next season must not rewrite.
         quick_watch(self.user, self.e1[0])
 
         quick_watch(self.user, self.e2[0])
@@ -343,17 +322,7 @@ class WatchSessionTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WhichEpisodesTheEveningCoveredTests(TestCase):
-    """A run says which episodes it covered, not merely how many of them.
-
-    Three evenings on one season published three sentences nobody could tell
-    apart, and drew three cards that were word for word the same: a shelf state
-    was all either had to go on, and "season one is under way" is as true of the
-    third evening as of the first.
-
-    The stretches are said in the note's own sentence and carried beside it as a
-    field, so that the sentence a server without MovieBuff renders and the card a
-    server with it draws are the same statement.
-    """
+    """A run says which episodes it covered, not merely how many of them."""
 
     @classmethod
     def setUpTestData(cls):
@@ -446,12 +415,7 @@ class WhichEpisodesTheEveningCoveredTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class RestatingWhatWasAlreadyPublishedTests(TestCase):
-    """Evenings published before a note said which episodes they covered.
-
-    Those posts are on other servers, where they still read as three identical
-    sentences about one season. Only an ``Update`` reaches them, so the wording
-    is corrected and the correction published.
-    """
+    """Evenings published before a note said which episodes they covered."""
 
     @classmethod
     def setUpTestData(cls):
@@ -513,9 +477,6 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
         self.assertNotIn("Finished", note["content"])
 
     def test_an_evening_of_one_episode_gains_where_the_season_stands(self):
-        # Its sentence does not move — the link names the episode — but the note
-        # now says how the season is going, which is what a card puts its badge
-        # beside.
         run = self.run_of(self.episodes[:1])
 
         self.assertTrue(restate_watch_session(run))
@@ -527,13 +488,7 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TakingAnEpisodeBackReachesThePostTests(TestCase):
-    """A run that said "Finished" has to be able to stop saying it.
-
-    The shelf drops back the moment an episode is taken back, but the note is on
-    everybody else's server and only an Update reaches it. Left alone, the two
-    disagreed for good — the page said a season was under way while every peer
-    holding the post read that it was over.
-    """
+    """A run that said "Finished" has to be able to stop saying it."""
 
     @classmethod
     def setUpTestData(cls):
@@ -692,12 +647,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class GradingAnEpisodeInItsEveningTests(TestCase):
-    """Every path that grades an episode, not only the log form.
-
-    The episode was still watched that evening, so it stays in the evening's post;
-    what the member thought of it is a post of its own, a rating or a review, never
-    a second "Watched".
-    """
+    """Every path that grades an episode, not only the log form."""
 
     @classmethod
     def setUpTestData(cls):
@@ -743,13 +693,7 @@ class GradingAnEpisodeInItsEveningTests(TestCase):
 
 
 class TicksLandingTogetherTests(TransactionTestCase):
-    """Two workers, one series, the same instant — the case one connection cannot stage.
-
-    A media server marking a season played posts an event per episode in the same
-    second, and the workers that read them run side by side. Every other test here
-    runs on a single connection, where finding the run and holding it look alike;
-    this one opens two and lets them race.
-    """
+    """Two workers, one series, the same instant — the case one connection cannot stage."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")

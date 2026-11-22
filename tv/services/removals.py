@@ -27,9 +27,7 @@ from .publishing import watches_taken_back
 def remember_taken_back(watches) -> None:
     """Keep the subject, the day and the source of each of these viewings being taken back.
 
-    Whatever becomes of the rows — marked, or destroyed with their note — a source
-    that sent one of them again must find that the member took it back, rather than
-    put it straight back on their diary.
+    A source that sends one again must find it was taken back, however the rows were removed.
     """
     TvWatchRemoval.objects.bulk_create(
         TvWatchRemoval(
@@ -140,9 +138,7 @@ def untick_episodes(user, episodes, *, forget=False):
 def _bare_ticks_under(user, subject):
     """The plain episode ticks below a show or a season, and none of the deliberate ones.
 
-    A tick that published a note of its own is not part of any sweep, whatever it
-    carries: somebody logged that episode and it said so on every server holding
-    it.
+    A tick that published a note of its own is not part of any sweep.
     """
     watches = TvWatch.objects.filter(
         user=user, rating__isnull=True, review="", activity__isnull=True

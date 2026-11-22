@@ -1,6 +1,5 @@
-"""Writing a film an import names onto the member's account.
-
-Under the rule :mod:`imports.services` states: complete, never replace.
+"""Write a film an import names onto the member's account, complete never replace
+(:mod:`imports.services`).
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from movies.models import Watched, WatchedRemoval, Watchlist
 from movies.publishing import publish_viewing, publish_watchlist_line
 from movies.selectors import has_come_out, logged_entry
 
-# How long a review may be. A source is free to hand over more than the column holds.
+# A source may hand over more than the column holds.
 MOVIE_REVIEW_LIMIT = 500
 
 
@@ -62,12 +61,12 @@ def write_movie(user, item, movie, source_key):
         return Unwritten(Held(held).label)
     entry = logged_entry(movie, user)
     if item.shelf != WATCHED:
-        # A film has no "watching" and no "dropped" here: only a grade is written.
+        # A film has no "watching" or "dropped" here: only a grade is written.
         if held == Held.GRADE_ONLY:
             return _write_plays(user, item, movie, source_key, [(item.source_ref, None)])
         return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT) if entry else ""
     if not item.viewings and entry is not None and entry.watched_date is not None:
-        # Not a diary: the film was seen, and the viewings here already say when.
+        # Not a diary: the viewings here already say when.
         return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT)
     return _write_plays(user, item, movie, source_key, _plays(item), again=bool(held))
 
@@ -192,10 +191,9 @@ def _fill_in(entry, item, source_key, *, limit):
 
 
 def _claim(entry, item, source_key):
-    """Name the import on a viewing logged here, but only if nothing else has.
+    """Name the import on a viewing logged here, only if nothing else has.
 
-    What it buys is the second run: the reference is what makes reading the same
-    export again land on this row rather than beside it.
+    The reference is what makes a second run land on this row rather than beside it.
     """
     if entry.source_ref:
         return []

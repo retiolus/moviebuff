@@ -1,15 +1,6 @@
 """Reports: an account, and the posts it is about, put before this server's moderators.
 
-A member's report always lands here. It may also go to the reported account's
-own server as a ``Flag``, the activity Mastodon, Akkoma, Misskey and Bookwyrm
-read for one, sent by this server's actor rather than the member's, so that the
-member is never named there. Another server's ``Flag`` about one of ours lands
-in the same list, and so does a notice from the public form.
-
-Each report keeps a copy of what it is about as it read when it was made:
-the account's name and words, and every post it names. The posts may be
-withdrawn, edited or pruned since, and the moderators decide on what was
-reported, not on what is left of it.
+A ``Flag`` to the account's server is sent by the server actor: the member is never named.
 """
 
 from __future__ import annotations
@@ -56,14 +47,14 @@ from fedi.utils import AP_CONTEXT, address_in, sanitize_remote_html, storable
 from fedi.utils_remote import is_local_iri, markup_within_reach, peer_link
 from moviebuff.logs import log_evt
 
-# Sent with ``report`` once a report is kept, from a member, the public form or
-# another server: the staff is told of it by an app this one does not know.
+# Sent with ``report`` once a report is kept, from a member, the public form or another server:
+# the staff is told of it by an app this one does not know.
 report_filed = Signal()
 
 # How many pictures and files of one post are kept, by address.
 MEDIA_KEPT = 10
-# Past every retry a delivery makes (fedi.tasks: eight, backing off to half an
-# hour), a report still waiting to hear back may be sent on again.
+# Past every retry a delivery makes (fedi.tasks: eight, backing off to half an hour), a report
+# still waiting to hear back may be sent on again.
 FORWARD_GIVEN_UP_AFTER = timedelta(days=1)
 
 
@@ -80,11 +71,7 @@ def file_report(
 ) -> FediReport:
     """Put ``account`` before the moderators, on behalf of ``reporter`` or of nobody here.
 
-    ``forward`` sends the report on to the account's own server too, which only
-    means something for an account kept there. ``posts`` are spelled the way
-    their server minted them, which is the spelling it looks them up by.
-    ``rules`` are the rules cited, as they read now (``{"id", "text"}``), and
-    only for a report of a broken rule.
+    ``posts`` are spelled as their server minted them.
     """
     report = FediReport(
         origin=origin,
@@ -117,10 +104,7 @@ def file_report(
 def pass_on(report: FediReport) -> bool:
     """Send ``report`` on to the reported account's own server, once. Returns whether it goes.
 
-    Never for an account of this server, and never twice: a report already on
-    its way or delivered is not sent again, one that could not be delivered may
-    be tried again. Whether it arrived is written on the report when the
-    delivery ends.
+    Never for an account of this server; an undelivered report may be retried.
     """
     if not report.account or is_local_iri(report.account):
         return False
@@ -143,9 +127,7 @@ def pass_on(report: FediReport) -> bool:
 def reportable_post(note_id: str, *, reader: FediActor) -> dict | None:
     """Return a post ``reader`` may report, or ``None``.
 
-    One they may read, or one by an account kept from them: blocking somebody
-    and then reporting what made one block them is the usual order, and the
-    block is what stops the post being read.
+    One they may read, or by an account kept from them (the block is what hides it).
     """
     post = known_post(note_id, reader=reader)
     if post is not None:
@@ -161,10 +143,7 @@ def reportable_posts(
 ) -> list[dict]:
     """Return the latest posts of ``account`` that ``reader`` may report, newest first.
 
-    What the report form offers to tick: ``note_id`` as its server minted it,
-    then ``published``, ``summary`` and ``excerpt`` to recognise it by. Posts
-    and answers alike. An account kept from ``reader`` is read as anybody would
-    read it, the block being what stops ``reader`` reading it as themselves.
+    Posts and answers; an account kept from ``reader`` is read as anybody would.
     """
     from fedi.selectors import newest_per_note, readable_posts
     from moviebuff.visibility import readable
@@ -219,9 +198,7 @@ def described_post(post: dict, note_id: str, *, when=None) -> dict:
 def flag_payload(report: FediReport) -> dict:
     """The ``Flag`` a report is sent on as: the account first, then the posts it is about.
 
-    Neither its category nor the rules it cites: those are this server's own
-    words for it, and no Flag a peer reads carries them. The words only when
-    whoever wrote them asked for the report to go there.
+    No category or rules: they are our own words, in no Flag a peer reads.
     """
     return {
         "@context": AP_CONTEXT,
@@ -236,8 +213,7 @@ def flag_payload(report: FediReport) -> dict:
 def take_report(activity: dict, sender: str) -> FediReport | None:
     """Keep the ``Flag`` another server sent about one of ours. Returns it, or ``None``.
 
-    Kept only when it names an account or a post of this server, or an answer
-    to one of ours: what it says about anybody else's is not ours to moderate.
+    Only when it names an account, post or answer of this server.
     """
     ap_id = activity.get("id")
     if not isinstance(ap_id, str) or not ap_id or not sender:
@@ -258,8 +234,8 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
     ]
     ours = [address for address in named if address and is_local_iri(address)]
     accounts = list(FediActor.objects.filter(actor_id__in=ours).values_list("actor_id", flat=True))
-    # A post's own publication, never a boost or a reaction of somebody else's
-    # that names it too: those would put the report on whoever boosted it.
+    # A post's own publication, never a boost or a reaction of somebody else's that names it
+    # too: those would put the report on whoever boosted it.
     posts = list(
         FediActivity.objects.filter(Q(ap_id__in=ours) | Q(object_id__in=ours))
         .filter(type__in=("Create", "Update"))
@@ -273,8 +249,8 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
         log_evt("report.received.unknown", sent_by=sender, flag=ap_id)
         return None
     content = activity.get("content")
-    # Mastodon sends the words as plain text, others as HTML: either way they
-    # are kept as text, and the pages escape them where they show them.
+    # Mastodon sends the words as plain text, others as HTML: either way they are kept as text,
+    # and the pages escape them where they show them.
     words = content if isinstance(content, str) else ""
     comment = html.unescape(bleach.clean(markup_within_reach(words), tags=[], strip=True))
     with transaction.atomic():
@@ -302,9 +278,7 @@ def take_report(activity: dict, sender: str) -> FediReport | None:
 def _answers_to_ours(addresses: list[str]) -> list[tuple[str, str]]:
     """Pair each of ``addresses`` that answers one of ours with its author.
 
-    Mastodon passes a report on to the server whatever it reports was written
-    to, so that the moderators of an account harassed from elsewhere hear of it;
-    what such a report is about is a peer's answer, held here as one.
+    Mastodon forwards a report to the server of what it reports: here a peer's held answer.
     """
     return list(
         FediReply.objects.filter(ap_id__in=addresses)
@@ -455,8 +429,7 @@ def forget_old_copies(*, closed_before) -> int:
 def anonymise_old_reports(*, closed_before) -> int:
     """Strip reports closed before ``closed_before`` of whom and what they were about.
 
-    What stays is what a count of them needs: where they came from, their
-    category, when they were made and closed, and how they ended.
+    Kept for counts: origin, category, dates and outcome.
     """
     return (
         FediReport.objects.filter(resolved_at__lt=closed_before)

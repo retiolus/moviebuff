@@ -84,9 +84,7 @@ def account_list(
 ):
     """Return the accounts of other servers: all those held, or those kept away.
 
-    Kept away, the blocks are the rows, so that an account purged, which has no
-    row of its own any more, is still there. ``sort`` is one of
-    :data:`ACCOUNT_SORTS`, newest seen first by default.
+    Kept away, blocks are the rows, so a purged account is still listed.
     """
     if state in STATE_SEVERITY:
         blocks = FediAccountBlock.objects.filter(severity=STATE_SEVERITY[state]).annotate(
@@ -307,10 +305,7 @@ def held_post(account: Account, note_id: str) -> dict | None:
 
 
 def removed_posts(account: Account) -> list[dict]:
-    """The posts and answers of the account a moderator removed, with what is held of them.
-
-    ``when`` is when it was removed.
-    """
+    """The posts and answers of the account a moderator removed, with what is held of them."""
     removed = list(FediRemovedPost.objects.filter(author_id=account.address))
     held = _held_shown([row.note_id for row in removed])
     return [
@@ -327,10 +322,9 @@ def removed_posts(account: Account) -> list[dict]:
 
 
 def posts_named(note_ids) -> dict[str, dict]:
-    """Where each of ``note_ids`` can be opened, by note id, and the log line removing it now.
+    """Where each of ``note_ids`` can be opened, and the log line removing it.
 
-    ``removal`` is the primary key of the latest line that removed the post, when it
-    still is removed: an older line was undone since, whatever its kind says.
+    ``removal`` is the latest line that removed it, unless an older one was undone since.
     """
     ids = list(note_ids)
     if not ids:
@@ -363,8 +357,7 @@ def posts_named(note_ids) -> dict[str, dict]:
 def held_notes(address: str, note_ids) -> list[str]:
     """Those of ``note_ids`` that are posts or answers of the account held here, in order.
 
-    Spelled as they are held, which a report does not do: it keeps each id as its
-    server minted it, NeoDB's with a trailing slash.
+    Matches the held spelling: reports keep ids as minted (NeoDB's end with ``/``).
     """
     ids = list(dict.fromkeys(normalize_ap_id(note_id) for note_id in note_ids))
     spellings = actor_spellings(address)

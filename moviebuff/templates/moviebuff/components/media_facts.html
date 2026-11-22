@@ -1,19 +1,5 @@
 {% load i18n %}
-{% comment %}
-The facts panel, shared by the film and series pages: what the title is, as a
-flat record. Reads `facts` from context — rows of {key, label, values} built in
-moviebuff.facts out of what is already on the row, so it needs no fetch and
-draws on the first paint.
-
-A value is a name, a date, or a date with an icon saying which kind of release
-it is. Rows arrive already pruned: whatever is here has something to say.
-
-A page can ask for it `folded`: on a phone it sits between the credits and the
-reviews, where a full list would stand between a reader and the reviews. Folded,
-it says on one line what kind of title it is, where it stands and where it comes
-from, and carries the "More at" row a phone has no other room for. `classes` go
-on the card.
-{% endcomment %}
+{% comment %}The facts panel of film and series pages. Reads `facts` (rows of {key, label, values} from moviebuff.facts); `folded` for phones; `classes` go on the card.{% endcomment %}
 {% if facts %}
 <section class="card mt-3 media-facts{% if classes %} {{ classes }}{% endif %}" aria-labelledby="media-facts-{{ folded|yesno:'folded-title,title' }}">
   <div class="card-body">

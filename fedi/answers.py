@@ -1,25 +1,6 @@
 """The post a reply answers, so a card can say what it is answering.
 
-A reply read on its own says nothing. "OUI !" is a card a reader cannot place:
-no title, no grade, no day — the words and a face, in a column of posts about
-films. ActivityPub gives every reply the address of what it answers in
-``inReplyTo``, and this reads that address back into the few things a card
-prints above the byline: who was answered, what the conversation was about, and
-where the post is read.
-
-How much of that there is depends on whether this server holds the post. One it
-holds is named outright — its author as the card names any author, its title as
-the note spells it, and a page here to open. One it has never seen leaves only
-what the reply itself carries: the account it names in a ``Mention``, which is
-also the account it addresses, and the address it answers. That is enough for a
-line saying who was answered and where the conversation is, and not enough for
-a title.
-
-Which is why fetching lives here too. The reference is worth having only when it
-says something, so a reply arriving about a post we do not hold sends somebody
-to go and get that one post — out of band, once, and never while a page is being
-drawn. Read and write in one module because the write exists for the read: the
-post is fetched for no other reason than to let the line above a reply name it.
+Read from ``inReplyTo``; a post never seen is fetched out of band, never while a page is drawn.
 """
 
 from __future__ import annotations
@@ -48,17 +29,13 @@ from .utils import PeerUnavailable, address_in, fetch_actor, fetch_ap_object, no
 from .utils_actor import actor_of
 from .utils_remote import is_local_iri
 
-# The verbs that carry a post. A Delete names the same note under the same key
-# and is not the post it took down.
+# The verbs that carry a post; a Delete names the same note but is not the post.
 CARRIES_A_POST = ("Create", "Update")
 
-# How far up a conversation the post an answer hangs from is looked for. Most
-# threads that start from a film are an answer or two deep; a stranger's thread
-# is walked this far and no further. See :func:`absorb_answered_note`.
+# How far up a thread the post an answer hangs from is looked for (``absorb_answered_note``).
 ANCESTORS_MAX = 5
 
-# How long a post asked for is not asked for again, and how many one site's answers
-# may have asked for in that time.
+# How long a post asked for is not asked for again, and how many one site's answers may ask for.
 CHASED_S = 60 * 60
 CHASED_PER_SITE = 60
 
@@ -74,13 +51,11 @@ def answered_id(obj: dict) -> str:
 def note_title(obj: dict) -> str:
     """Return the title a note names in its ``tag``, film or show alike, or the list it carries.
 
-    The name the note itself spells, not one looked up: a reference is one line
-    above a card, and resolving a subject to write it would cost a query per
-    post on the page for a handful of words the note is already carrying.
+    The note's own spelling, not looked up: a lookup would cost a query per post on the page.
     """
     envelope = list_envelope_in(obj)
     if envelope:
-        # A list's name is its author's words, covered by a warning they put over it.
+        # A list's name is its author's words, covered by any warning they put over it.
         return "" if content_warning(obj) else list_name(envelope)
     if is_tv_note(obj):
         return tv_reference(obj)[1]
@@ -90,22 +65,9 @@ def note_title(obj: dict) -> str:
 def answering(
     objs: Iterable[dict], *, reader: AbstractBaseUser | AnonymousUser | None
 ) -> dict[str, dict]:
-    """Return, per note, the post it answers — for the line a card prints.
+    """Return, per note, the post it answers, for the line a card prints.
 
-    Notes that answer nothing are simply absent, so a caller reads the answer
-    for a note out of the mapping and gets nothing for a post.
-
-    Read for a whole page at once. Every post in a feed could be a reply, and a
-    reference resolved a post at a time would be four queries per card.
-
-    The page is walked twice — once to learn what to look up, once to hand each
-    note its answer — so it is held rather than taken as it comes. A caller
-    passing a generator, as the page of a peer's posts does, had it emptied by
-    the first walk and got an empty mapping back from the second.
-
-    Said to ``reader``, a user or nobody: a post or an answer they may not read
-    is not one this server holds, as far as the line says, and it names no more
-    than the reply itself does — see :func:`posts_held`.
+    Held, not a generator: the page is walked twice. A post ``reader`` may not read is not held.
     """
     objs = list(objs)
     wanted = {
@@ -116,8 +78,8 @@ def answering(
     if not wanted:
         return {}
 
-    # An answer to an answer: the account that was answered is the one who wrote
-    # the answer above, and the post the whole thread hangs from is theirs.
+    # An answer to an answer: the answered account wrote the answer above; the thread hangs from
+    # their post.
     answers = {
         reply.ap_id: reply
         for reply in FediReply.objects.readable_by(actor_of(reader)).filter(
@@ -142,29 +104,24 @@ def answering(
 def _reference(obj: dict, target: str, answer, posts: dict, *, signed_in: bool) -> dict:
     """Return what a card prints above a reply: who was answered, and where."""
     post = posts.get(answer.parent_note_id if answer else target)
-    # A page anybody may open is one a search engine may index, and there a
-    # post its author kept out of search lends the line no title.
+    # A page anybody may open may be indexed: a post kept out of search lends the line no title.
     titled = post and (signed_in or post["visibility"] == PUBLIC_AUDIENCE)
     if answer is not None:
         author = _answer_author(answer)
-        # Straight to the words that were answered rather than to the top of a
-        # thread the reader would then have to search.
+        # Straight to the words answered, not the top of a thread.
         anchor = f"#reply-{answer.id}"
     else:
         author = post["author"] if post else _named_by(obj)
         anchor = ""
     return {
         "author": author,
-        # Only where the post is held: a title is what a note says it is about,
-        # and a note this server has never seen says nothing.
+        # Only where the post is held: a note never seen says nothing of its title.
         "title": note_title(post["note"]) if titled else "",
         "href": f"{post['href']}{anchor}" if post else _elsewhere(target),
-        # What is left when there is neither: the reader still learns that the
-        # conversation is happening, and on which server.
+        # With neither, the reader still learns the conversation exists, and on which server.
         "host": urlparse(target).hostname or "",
-        # The post the conversation hangs from, as its author wrote it: an
-        # answer is about whatever that post is about, which is what tells the
-        # spoiler guard an answer in a feed talks about an episode.
+        # The post the thread hangs from: an answer is about what it is about, which feeds the
+        # spoiler guard.
         "note": post["note"] if post else {},
     }
 
@@ -188,11 +145,7 @@ def _answer_author(answer) -> dict:
 def _named_by(obj: dict) -> dict:
     """Who a reply says it is answering, read off the reply and nothing else.
 
-    A reply names whoever it answers in a ``Mention`` and addresses them in
-    ``to`` — that pair is what makes an answer a notification anywhere on the
-    Fediverse — so a post this server has never seen still has a name attached
-    to it. Nothing is dereferenced and nothing is looked up: this runs while a
-    page is being drawn.
+    A ``Mention`` plus ``to`` makes a notification anywhere; nothing is dereferenced while drawing.
     """
     named = {
         tag["href"]: tag.get("name")
@@ -203,7 +156,6 @@ def _named_by(obj: dict) -> dict:
         handle = named.get(address)
         if address in PUBLIC or not isinstance(handle, str) or not handle:
             continue
-        # ``@name@host``, which is the one spelling every server writes here.
         username = handle.lstrip("@").split("@")[0]
         here = account_named(address)
         return local_author(here) if here else remote_author(address, username)
@@ -229,26 +181,13 @@ def held(note_id: str) -> bool:
 
 
 def chase_answered_note(obj: dict, *, height: int = 1, named_from: str = "") -> bool:
-    """Ask for the post a note answers, when this server does not hold it.
+    """Queue a fetch of the post a note answers if not held; ``height`` is how far above it sits.
 
-    Out of band, always. This is called where a note is stored — inside a task
-    on the inbox path, inside an outbox walk on the other — and neither is a
-    place to dial another server and wait for it.
-
-    Asked whenever the post is still missing rather than only the first time the
-    reply is stored: a reply that arrived before this server could fetch what it
-    answers would otherwise stay contextless for good, and the check above costs
-    nothing once the post is in. Not more than once an hour, though, nor past a site's
-    share: a page of an outbox holds thousands of notes, each of which can answer
-    something, and every one would otherwise be a place in a worker's queue.
-
-    ``height`` is how far above the answer that came in the post asked for sits:
-    1 for the post it answers, 2 for the one that post answers, and so on.
+    At most hourly and within a site's share: an outbox page holds thousands of notes.
     """
     target = answered_id(obj)
     named_from = named_from or address_in(obj.get("id"))
-    # One of ours would already be here, and a post nobody can be sure of is
-    # not worth a request: see :func:`absorb_answered_note`.
+    # One of ours would already be here; a post nobody can be sure of is not worth a request.
     if not target or is_local_iri(target) or held(target) or not _may_chase(named_from, target):
         return False
 
@@ -272,22 +211,7 @@ def _may_chase(named_from: str, target: str) -> bool:
 def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") -> bool:
     """Fetch the post a reply answers and keep it, so the reply can name it.
 
-    Kept the way any other peer's post is, under the account that wrote it, so
-    that it has a page here to open, a title read off it, and a card of its own
-    when a reader goes looking. Nothing about it is special except why it is
-    here.
-
-    And up the conversation from there, a post at a time, for as long as none
-    of them is about a film or a series: an answer belongs in the feed of every
-    server when the conversation it is part of started from one, and that is
-    only learnt at the top (see :mod:`fedi.services.topic`). The walk stops at
-    the first post that is, at the top of the thread, at a post this server
-    already holds, and in any case ``ANCESTORS_MAX`` posts up — past that it is
-    somebody else's server paying for a conversation of unknown depth, and a
-    film that far up is no longer what the answer is about.
-
-    ``named_from`` is the post that set the walk off, all the way up, or a stranger
-    naming one post of a site would spend that site's own share on what is above it.
+    Walks up until a post is about a film or series, at most ``ANCESTORS_MAX`` posts.
     """
     note_id = normalize_ap_id(note_id or "")
     if not note_id or is_local_iri(note_id) or held(note_id):
@@ -296,14 +220,11 @@ def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") ->
     try:
         document = fetch_ap_object(note_id, raise_unavailable=True, named_from=named_from)
     except PeerUnavailable as exc:
-        # Asked again the next time something answers it.
         log_evt("answer.post.put_off", object_id=note_id, reason=str(exc))
         return False
     note = note_in(document)
     if note is None or address_in(note.get("id")) != note_id:
-        # A document that is not the post we asked for. A walk to it stays on
-        # the host it was asked of, so this is that server answering for
-        # something else rather than another one answering in its place.
+        # A document that is not the post asked for: that server answered for something else.
         log_evt("answer.post.unreadable", object_id=note_id)
         return False
 
@@ -311,8 +232,8 @@ def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") ->
     if isinstance(author, dict):
         author = author.get("id")
     if not isinstance(author, str) or urlparse(author).hostname != urlparse(note_id).hostname:
-        # A post is published by the server that serves it. Anything else is a
-        # note claiming to have been written somewhere it was not.
+        # A post is published by the server that serves it; anything else claims to be written
+        # elsewhere.
         log_evt("answer.post.refused", object_id=note_id)
         return False
 
@@ -331,9 +252,7 @@ def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") ->
 def note_in(document) -> dict | None:
     """Return the Note a fetched document is, or the one it carries.
 
-    Shared with :mod:`fedi.services.threads`, which walks the other direction:
-    what a server answers with is the same shape whether we asked for the post
-    above an answer or the answers below a post.
+    Shared with :mod:`fedi.services.threads`: a server answers in the same shape either way.
     """
     if not isinstance(document, dict):
         return None
@@ -348,10 +267,7 @@ def note_in(document) -> dict | None:
 def writer_of(actor_id: str):
     """The row for whoever wrote a post, fetched once if this server lacks one.
 
-    A thread is mostly strangers, so this is reached for accounts nobody here
-    follows. It keeps a profile and nothing else: knowing who wrote the words
-    under a post is not following them. None for a suspended account, whose words
-    are not kept here at all.
+    Keeps a profile only (not a follow); none for a suspended account.
     """
     if is_suspended(actor_id):
         log_evt("answer.post.writer.suspended", remote_actor=actor_id)
@@ -368,8 +284,7 @@ def writer_of(actor_id: str):
         log_evt("answer.post.writer.failed", remote_actor=actor_id, error_message=str(exc))
         return None
     defaults = actor_defaults(actor_id, document)
-    # A page has to print something under an avatar, and an account that names
-    # itself nothing is still reachable by its handle.
+    # A page must print something under an avatar; the handle will do.
     defaults["display_name"] = defaults["display_name"] or defaults["username"]
     writer, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
     return writer

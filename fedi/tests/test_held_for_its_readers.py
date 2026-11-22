@@ -1,12 +1,4 @@
-"""A peer's post held here is read, and passed on, only as far as it was written.
-
-A post reaches this server for somebody — everyone, its author's followers, or
-the accounts it names — and is stored once for all of them. Holding it is not
-permission: a direct post to one member is in no other follower's feed and no
-title's block of accounts you follow, the line above an answer opens only a post
-its reader may read, nothing narrower than public is boosted, and an answer
-reaches no wider than what it answers.
-"""
+"""A peer's post held here is read, and passed on, only as far as it was written."""
 
 import uuid
 from unittest.mock import patch

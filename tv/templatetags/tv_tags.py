@@ -9,16 +9,9 @@ register = template.Library()
 
 @register.simple_tag
 def episode_span(spans):
-    """Say which episodes a sitting covered.
+    """Say which episodes a sitting covered, as untranslated notation like "S03E06–E07".
 
-    A notation and not a sentence, so nothing here is translated: "S03E06–E07"
-    reads the same in every language the site speaks, and it is the spelling an
-    episode already carries everywhere else on a card.
-
-    The stretches and the cut past which they stop being spelled out are the
-    note's own — :func:`fedi.services.tv.episode_labels` settles both — so a card
-    drawn here, a card drawn from a peer's note and the sentence the note
-    publishes all say the one thing.
+    :func:`fedi.services.tv.episode_labels` settles the stretches, so card and note agree.
     """
     if not spans or len(spans) > SPELLED_OUT_SPANS:
         return ""

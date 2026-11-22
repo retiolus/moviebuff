@@ -1,16 +1,6 @@
 """A test that walks the migration history has to walk back to the head.
 
-Three of them did not, and the bill landed on whoever wrote the next
-``TransactionTestCase``: an ``OperationalError`` about a column added months ago,
-in a test with nothing to do with any migration. Asserted here rather than by a
-canary placed after them, because a canary would only work as long as the runner
-kept ordering the suite the way it does today.
-
-So: that the helper walks back, below, and that every test which walks the
-history goes through it, further down. The second half is the one that holds the
-first to anything. ``put_the_schema_back`` is correct and unused if a class
-rewinds by hand or forgets the way out altogether, and the run says nothing
-either way — the bill is always presented to somebody else's test.
+Otherwise the next ``TransactionTestCase`` fails on an unrelated ``OperationalError``.
 """
 
 import ast
@@ -51,8 +41,7 @@ class PuttingTheSchemaBackTests(TransactionTestCase):
 
         put_the_schema_back()
 
-        # The one the next TransactionTestCase fell over: added in movies.0030,
-        # long after the point the history was rewound to.
+        # The column the next TransactionTestCase fell over: added in movies.0030.
         with connection.cursor() as cursor:
             columns = [
                 row.name
@@ -63,8 +52,7 @@ class PuttingTheSchemaBackTests(TransactionTestCase):
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The two names the rule is written in. A class that drives the executor is one
-# that moves the schema; the helper is the only way back that leaves no later
+# A class driving the executor moves the schema; the helper is the only way back that leaves no
 # migration unapplied.
 EXECUTOR = "MigrationExecutor"
 RESTORE = "put_the_schema_back"
@@ -97,12 +85,9 @@ def _mentions(tree, name) -> bool:
 
 
 def _comes_back(node: ast.ClassDef) -> bool:
-    """Whether the class puts the schema back however a test in it ends.
+    """Whether the class puts the schema back however a test ends.
 
-    Called from a test method it would be skipped by the first failure, and the
-    schema left behind is then the cost of an unrelated assertion going red.
-    ``tearDown`` and ``addCleanup`` are the two hooks the runner honours either
-    way, so the call has to be reachable from one of them.
+    It must be reachable from ``tearDown`` or ``addCleanup``: a test method is skipped by a failure.
     """
     restoring = {
         child.name for child in node.body if isinstance(child, FUNCTIONS) and _calls(child, RESTORE)

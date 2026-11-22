@@ -130,8 +130,7 @@ def _post_removed(*, by, account, note_id: str, report, note: str = "") -> bool:
 def post_remove(*, by, actor_id: str, note_id: str, note: str = "") -> bool | None:
     """Put one post or answer of the account out of sight, ``note`` kept in the log.
 
-    ``None`` when this server holds no such post of the account, ``False`` when
-    it was already out of sight.
+    ``None`` when no such post is held, ``False`` when already out of sight.
     """
     _may_handle(by)
     account = account_of(actor_id)

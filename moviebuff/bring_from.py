@@ -1,16 +1,6 @@
-"""One page per service a member brings their films from: linking it, and its history.
+"""One page per service a member brings their films from: linking it, and importing its history.
 
-A member thinks of Jellyfin as one thing, not as an import on one tab and a
-connection on another, so this page draws both halves of a service in one place:
-how to link it so that what they watch arrives on its own, and how to bring
-across what they watched before. A service with only a file to offer is the same
-page with only the second half.
-
-The halves are owned by their apps and described in their registers —
-:data:`connections.known_services.KNOWN` and :func:`imports.sources.sources` — so
-a service added to either is drawn here without this module learning its name.
-The page also stands on its own outside Settings, which is what lets a new
-member be sent to it straight after signing up.
+The halves live in :data:`connections.known_services.KNOWN` and :func:`imports.sources.sources`.
 """
 
 from __future__ import annotations
@@ -30,15 +20,14 @@ TEMPLATE = "moviebuff/bring_from.html"
 
 
 def page(user, key, **live_forms) -> dict | None:
-    """Return what ``key``'s page is drawn from, or ``None`` if nothing answers to it.
+    """Return what ``key``'s page is drawn from, or ``None``.
 
-    A form handed in is one that came back refused, drawn in place of a blank one
-    so that its complaint and what was typed stay where the member typed them.
+    A form handed in came back refused: it is drawn in place of a blank one.
     """
     files = sources_of(key)
     service = known_services.KNOWN.get(key)
     if service is None and user.server_connections.filter(service=key).exists():
-        # A kind taken out of the register since: still the member's to be rid of.
+        # A kind removed from the register is still the member's to be rid of.
         service = known_services.service_named(key)
     if service is None and not files:
         return None
@@ -54,8 +43,7 @@ def page(user, key, **live_forms) -> dict | None:
         "live": live,
         "roads": roads,
         "import_job": unfinished_job(user),
-        # A way in that came back refused is drawn unfolded, or its complaint
-        # would be hidden behind "Other ways".
+        # A refused way in is drawn unfolded, or its complaint is hidden behind "Other ways".
         "refused_road": any(
             form is not None and form.errors
             for form in (live_forms.get("pull_form"), live_forms.get("pair_form"))
@@ -66,23 +54,20 @@ def page(user, key, **live_forms) -> dict | None:
     }
 
 
-# The tabs a service's page can be reached from, and so led back to.
+# The tabs a service's page can be reached from, and led back to.
 ORIGINS = ("import", "connections")
 ORIGIN_KEY = "bring_from_origin"
 
 
 @login_required
 def bring_from(request, key):
-    """Draw one service's page."""
     return render_page(request, key)
 
 
 def render_page(request, key, **refused_forms):
     """Draw ``key``'s page, with any form that came back refused in place of a blank one.
 
-    The back link leads to the tab the member came from. It is said once, by the
-    tile they pressed, and kept for the service in their session: every button
-    on the page comes back here by redirect, and the redirect does not know.
+    The back link is kept in the session: every button redirects here, and a redirect does not know.
     """
     context = page(request.user, key, **refused_forms)
     if context is None:

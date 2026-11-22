@@ -66,8 +66,7 @@ def _entries_counted():
 def member_list(*, state: str = "", words: str = "", role: str = "", sort: str = "joined"):
     """Return the members of this server, newest first unless ``sort`` says otherwise.
 
-    ``role`` is :data:`OWNER` or a role's primary key; ``sort`` is one of
-    :data:`MEMBER_SORTS`, an unknown one reading as the default.
+    ``role`` is :data:`OWNER` or a role's pk; an unknown ``sort`` reads as the default.
     """
     members = get_user_model().objects.select_related("userprofile")
     if state in MEMBER_STATES:
@@ -108,10 +107,9 @@ def restriction_of(user) -> str:
 
 
 def actor_id_of(user) -> str:
-    """Return the member's account address, whether or not an actor row exists for it.
+    """Return the member's account address, whether or not an actor row exists.
 
-    A server with federation off has no actor rows, yet its members are still
-    reported, noted and found by the address they would have.
+    With federation off there are no actor rows, yet members are still reported and noted.
     """
     actor = getattr(user, "fediactor", None)
     if actor is not None:
@@ -177,7 +175,7 @@ def member_history(user):
     )
 
 
-# --- The entries a moderator may take down ------------------------------------------------
+# --- The entries a moderator may take down ---
 
 
 def _subject_title(subject) -> str:
@@ -338,9 +336,8 @@ def _spellings(note_ids) -> set[str]:
 
 
 def entries_named(user, note_ids) -> list[tuple[str, object]]:
-    """Return the member's entries the notes ``note_ids`` stand for, one per entry, in order.
-
-    Notes this server holds no entry of, or of somebody else's, are left out.
+    """Return the member's entries the notes ``note_ids`` stand for, one each, in order; foreign or
+    unknown notes are left out.
     """
     wanted = list(dict.fromkeys(note_ids))
     spellings = _spellings(wanted)
@@ -359,15 +356,13 @@ def entries_named(user, note_ids) -> list[tuple[str, object]]:
     return found
 
 
-# --- What the member reads of their own standing -------------------------------------------
+# --- What the member reads of their own standing ---
 
 
 def standing_notice(user, columns) -> dict | None:
-    """Say what a signed-in member is to be told on every page, or ``None`` for nothing.
+    """Say what a signed-in member is told on every page, or ``None``.
 
-    ``columns`` is what ``users.middleware.profile_columns`` read of their profile:
-    language, restriction, and when it ends. A restriction counts only while it
-    holds; a decision counts until the member has opened the page that lists it.
+    A restriction counts while it holds; a decision until the member opens the page listing it.
     """
     if columns is None:
         return None

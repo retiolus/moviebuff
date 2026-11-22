@@ -21,10 +21,9 @@ VISIBILITY_HELP = {
 
 
 class TypedText(forms.CharField):
-    """Text from a textarea, its line breaks one character each, as the browser counted them.
+    """Textarea text with each line break counted once, as the browser counted it.
 
-    A browser holds a textarea to its maxlength counting a line break once, then
-    submits it as CRLF: counted as sent, a text the browser let through is too long.
+    Browsers count a break once against maxlength but submit it as CRLF.
     """
 
     def to_python(self, value):
@@ -160,9 +159,8 @@ class ShareForm(forms.Form):
             raise forms.ValidationError(
                 _("Only accounts on this server can be added for now."), code="remote"
             )
-        # The name as typed first: two accounts may differ only by case, and a
-        # private list must not go to the wrong one of them. Case is forgiven
-        # only when it names a single account.
+        # The name as typed first: accounts may differ only by case, so forgive case only when it
+        # names one account.
         accounts = get_user_model().objects.filter(is_active=True)
         user = accounts.filter(username=handle).first()
         if user is None:

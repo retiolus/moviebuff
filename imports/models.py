@@ -1,14 +1,6 @@
-"""An import in progress: what a member uploaded, and where each title landed.
+"""An import in progress: the proposal, one row per title, until the member says what is right.
 
-An import is not one write but a conversation. The file is read, every title in
-it is looked for in this catalogue — fetching what is missing — and what came
-back is shown to the member before anything is written to their account. What
-this holds is that middle state: the proposal, one row per title, until they
-have said which parts of it are right.
-
-The uploaded file itself is never kept. It is read once, on the way in, and what
-it said becomes the rows below; a member's viewing history is not something to
-leave lying in a directory.
+The uploaded file is never kept: it is read once.
 """
 
 from __future__ import annotations
@@ -27,9 +19,8 @@ KIND_CHOICES = [(MOVIE, "Movie"), (TV, "Series")]
 class ImportJob(models.Model):
     """One file a member handed over, and how far reading it has got."""
 
-    # Reading the file and looking every title up are the two long steps, and
-    # both happen off the request cycle. ``REVIEW`` is where it waits for the
-    # member, which is the only state that lasts.
+    # Reading and looking up are off the request cycle; ``REVIEW`` is where it waits for the
+    # member.
     SCANNING = "scanning"
     REVIEW = "review"
     APPLYING = "applying"
@@ -48,25 +39,20 @@ class ImportJob(models.Model):
     )
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES)
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=SCANNING)
-    # What the file was called on the member's machine. Shown back to them so an
-    # import they left half-finished is recognisable when they return to it.
+    # Shown back so a half-finished import is recognisable.
     filename = models.CharField(max_length=255, blank=True, default="")
-    # How far the lookup has got, so a page opened while it runs can say so
-    # rather than sit blank.
+    # How far the lookup has got, so a page opened meanwhile can say so.
     scanned = models.PositiveIntegerField(default=0)
     total = models.PositiveIntegerField(default=0)
     stats = models.JSONField(default=dict, blank=True)
-    # The member's own lists the file held, as :class:`~imports.sources.ListDraft`
-    # fields, plus ``list`` once the list has been made here. Their titles are on
-    # the items; a list is only made when those have been written.
+    # The member's own lists as :class:`~imports.sources.ListDraft` fields, plus ``list`` once
+    # made.
     lists = models.JSONField(default=list, blank=True)
-    # The source said it could not write everything out, so part of the member's
-    # history may be missing from the file.
+    # The source could not write everything out: part of the history may be missing.
     partial = models.BooleanField(default=False)
-    # What the file held that has nowhere to go here, counted by kind, which the
-    # source words for the review page: ``{"emotions": 340}``.
+    # What the file held that has nowhere to go here, counted by kind: ``{"emotions": 340}``.
     left_out = models.JSONField(default=dict, blank=True)
-    # Why it stopped, in the member's language, ready to be shown.
+    # Why it stopped, in the member's language.
     last_error = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -85,28 +71,17 @@ class ImportJob(models.Model):
 class ImportItem(models.Model):
     """One title an export named, and what this catalogue made of it.
 
-    Everything the source said is kept in columns rather than in a payload,
-    because the review page reads all of it and a template must not have to open
-    a document to draw a row.
-
-    The match is the three nullable links. A film fills ``movie``; a series fills
-    ``show``, and ``season`` as well when the entry was about one season of it —
-    which is the normal shape of an anime, where each cour is its own title on
-    the source's list. The show is filled either way, so the review page can group
-    a series' seasons under it without opening each row's season to find out.
+    ``show`` is set for a series, and ``season`` too for one cour of an anime.
     """
 
-    # Found beyond doubt: an identifier resolved it, or a title and a year that
-    # match exactly and match nothing else. Ticked when the member arrives.
+    # Found beyond doubt (identifier, or an exact unique title and year): ticked on arrival.
     MATCHED = "matched"
-    # Found, but on something weaker than that. Left unticked, with the reason
-    # shown, so agreeing to it is the member's act and not ours.
+    # Found on something weaker: left unticked with the reason, agreeing is the member's act.
     DOUBTFUL = "doubtful"
-    # Nothing here answers to it. The member can search for it by hand.
+    # Nothing answers to it: the member can search by hand.
     UNMATCHED = "unmatched"
     APPLIED = "applied"
-    # Everything it had to say was already true of this account. Kept visible so
-    # a member reading the result is not left wondering where a title went.
+    # Everything it said was already true here: kept visible so a title does not seem lost.
     UNCHANGED = "unchanged"
     FAILED = "failed"
     STATE_CHOICES = [
@@ -119,12 +94,10 @@ class ImportItem(models.Model):
     ]
 
     job = models.ForeignKey(ImportJob, on_delete=models.CASCADE, related_name="items")
-    # The source's own name for this row, which is what makes importing the same
-    # export twice land on the same rows instead of doubling them.
+    # The source's own name for the row: importing the same export twice lands on the same rows.
     source_ref = models.CharField(max_length=255)
     kind = models.CharField(max_length=5, choices=KIND_CHOICES)
 
-    # --- What the source said -------------------------------------------------
     title = models.CharField(max_length=255)
     year = models.PositiveIntegerField(null=True, blank=True)
     # The catalogue numbers the source knew it by, provider to value.
@@ -136,40 +109,30 @@ class ImportItem(models.Model):
     rewatch = models.BooleanField(default=False)
     episodes_watched = models.PositiveIntegerField(default=0)
     episodes_total = models.PositiveIntegerField(default=0)
-    # Which season of the series the source was counting, when it counts by
-    # season. Kept as the source's own figure rather than resolved on the way in,
-    # because the row is written before anything is looked up and the lookup runs
-    # later, on a worker, from what is stored here.
+    # The source's own season figure, unresolved: rows are written before the lookup, which runs
+    # later on a worker.
     season_number = models.PositiveSmallIntegerField(null=True, blank=True)
-    # Where this entry starts inside the season it matched. A source that numbers
-    # each cour of an anime from one, laid over a season TMDB numbers straight
-    # through, is two rows pointing at one season: without this both of them tick
-    # its first episodes and the second cour is never recorded at all.
+    # Where this entry starts inside the matched season: two cours both numbered from one would
+    # tick the same first episodes.
     episode_offset = models.PositiveIntegerField(default=0)
-    # Which episodes of the season were seen, where the source said so one by one
-    # instead of counting. Empty for a source that only counts, and read that way
-    # downstream: a count is the first so many of the season, which is the right
-    # reading of a list saying how far somebody got and the wrong one of a library
-    # that knows exactly which files were played.
+    # Episodes seen one by one; empty for a source that only counts, read as "the first so many"
+    # downstream.
     episode_numbers = models.JSONField(default=list, blank=True)
-    # Every viewing of a film the source logged one by one, as ``[reference, day]``
-    # pairs, the day in ISO form or ``None``. See :attr:`imports.sources.Entry.viewings`.
+    # Every logged viewing of a film as ``[reference, day]``, the day ISO or ``None``; see
+    # :attr:`imports.sources.Entry.viewings`.
     viewings = models.JSONField(default=list, blank=True)
-    # The day each episode was first seen and the grades given to single episodes,
-    # both keyed by the source's episode number written as text, since that is what
-    # a JSON object's keys are.
+    # Day first seen and grade per episode, keyed by the source's episode number as text (JSON
+    # keys).
     episode_days = models.JSONField(default=dict, blank=True)
     episode_ratings = models.JSONField(default=dict, blank=True)
     spoiler = models.BooleanField(default=False)
-    # One episode the source could not place. See :attr:`imports.sources.Entry.lone_episode`.
+    # One episode the source could not place; see :attr:`imports.sources.Entry.lone_episode`.
     lone_episode = models.BooleanField(default=False)
     # The member's own lists this title is on, as ``[list reference, place, note]``.
     lists = models.JSONField(default=list, blank=True)
 
-    # --- What this catalogue made of it --------------------------------------
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=UNMATCHED)
-    # Whether the member is taking this one. Set by the scan — ticked for a
-    # certain match, cleared for anything else — and theirs to change after.
+    # Whether the member takes this one: set by the scan, theirs to change.
     selected = models.BooleanField(default=False)
     movie = models.ForeignKey(
         "movies.Movie", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
@@ -180,7 +143,7 @@ class ImportItem(models.Model):
     season = models.ForeignKey(
         "tv.TvSeason", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
-    # Why it is doubtful, or why it failed, in one readable line.
+    # Why it is doubtful, or failed, in one line.
     note = models.CharField(max_length=255, blank=True, default="")
     # Why the entry rules hold it back until the member ticks it; blank when they do not.
     held = models.CharField(max_length=10, choices=Held.choices, blank=True, default="")
@@ -190,8 +153,7 @@ class ImportItem(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        # Series first and alphabetical within each kind, which is the order the
-        # review page draws and the order a member scans for a title they doubt.
+        # Series first, then alphabetical: the order the review page draws.
         ordering = ["kind", "title", "pk"]
         constraints = [
             models.UniqueConstraint(fields=["job", "source_ref"], name="uniq_import_item_per_job"),
@@ -219,10 +181,8 @@ class ImportItem(models.Model):
 
     @property
     def subject(self):
-        """Return the catalogue row this item was matched to, or ``None``.
-
-        The season when the entry was about one, the show when it was about the
-        whole series, the film when it was a film.
+        """Return the catalogue row this item was matched to: season, else show, else film, or
+        ``None``.
         """
         return self.season or self.show or self.movie
 
@@ -240,11 +200,7 @@ class ImportItem(models.Model):
 
     @property
     def spans(self) -> list[dict]:
-        """Which stretch of its season a row starting part-way through lands on.
-
-        Three of a media server's seasons can land on one of TMDB's, and the season's
-        name alone would then say the same thing on all three rows.
-        """
+        """Which stretch of its season a row starting part-way through lands on."""
         if not self.season_id or not self.episode_offset:
             return []
         numbers = self.episode_numbers or range(1, self.episodes_watched + 1)
@@ -260,11 +216,7 @@ class ImportItem(models.Model):
 
     @property
     def is_partial(self) -> bool:
-        """Whether the source says the member stopped part-way through.
-
-        What the review page draws to explain a series it is only half importing:
-        eleven episodes of twelve is not the same claim as the whole thing.
-        """
+        """Whether the source says the member stopped part-way through, for the review page."""
         return bool(
             self.episodes_total
             and self.episodes_watched

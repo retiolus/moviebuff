@@ -1,9 +1,5 @@
 {% load i18n %}
-{% comment %}
-One person a search found, on TMDB: a face, a name, what they do and what they
-are known for. Opening them gives them a page here the first time. A row is a
-heading of the list it is in: `heading_level` 3 under the block's own heading.
-{% endcomment %}
+{% comment %}One person TMDB found; opening them creates their page here. `heading_level` is 3 under the block's heading.{% endcomment %}
 {% url 'person_tmdb' card.tmdb_id as card_url %}
 <li class="search-result d-flex align-items-center gap-3 py-3 border-bottom" data-item-key="person-{{ card.tmdb_id }}">
     <a href="{{ card_url }}" class="search-result-portrait flex-shrink-0" tabindex="-1" aria-hidden="true">

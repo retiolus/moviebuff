@@ -1,10 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One appeal: the decision it is against, the member and what they wrote. A moderator
-accepts it, which undoes the decision as far as it can be, or turns it down; the member
-is told the answer either way. Whoever made the decision, or may not act on the member,
-reads it but cannot answer it.{% endcomment %}
+{% comment %}Whoever made the decision, or may not act on the member, reads but cannot answer.{% endcomment %}
 
 {% block page_title %}{% blocktranslate with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

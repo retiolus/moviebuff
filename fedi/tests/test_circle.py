@@ -148,8 +148,6 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
         self.assertEqual(self.states(self.movie), {"@bob": "watched"})
 
     def test_a_rewatch_without_a_grade_keeps_the_grade_that_was_given(self):
-        # The rule the film's own panel already follows: logging a second
-        # viewing and saying nothing about it does not unsay the first.
         bob = self.follow(self._member("bob"))
         older = timezone.now() - datetime.timedelta(days=30)
         logged(user=bob, movie=self.movie, watched_date=older, rating=5.0)
@@ -160,8 +158,6 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
         self.assertEqual(row["rating"], 5.0)
 
     def test_a_peers_last_entry_is_where_the_film_stands(self):
-        # Wished for, then watched: it has left the watchlist. What settles the
-        # order is the moment each entry names, not the order they arrived in.
         carol = self.peer("carol")
         self.entry(
             carol,
@@ -292,9 +288,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
     def test_a_peer_whose_entries_say_nothing_of_the_series_is_watching_it(self):
-        # Every server that is not one of ours, and every note of ours written
-        # before an episode said how its series was going: the episode watched is
-        # all there is, and nothing more is claimed than that they watched it.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -310,9 +303,8 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(row["reached"], "S02E05")
 
     def test_a_peer_who_gave_up_after_watching_episodes_says_so(self):
-        # It used to read as somebody still watching: an episode is atomic, so
-        # its own standing is "complete" whatever the series is doing, and the
-        # series' rode in the note unread. They watched two and stopped.
+        # An episode is atomic: its own standing is "complete" whatever the series is doing; the
+        # series' standing rides beside it.
         carol = self.peer("carol")
         for n, episode in enumerate(self.episodes):
             FediRemoteTvReview.objects.create(
@@ -327,14 +319,11 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         (row,) = circle_on(self.show, self.reader)
 
         self.assertEqual(row["state"], "dropped")
-        # Still the furthest they got — giving up is where they stand, not how
-        # far they went.
         self.assertEqual(row["reached"], "S02E05")
 
     def test_the_entry_published_last_is_where_the_series_stands(self):
-        # A collection is read newest first, so backfilling a peer files their
-        # oldest entry under the highest id. Reading the row stored last had
-        # somebody who gave up and came back to finish still abandoning it.
+        # A collection is read newest first, so backfilling a peer files their oldest entry under
+        # the highest id.
         carol = self.peer("carol")
         now = timezone.now()
         self._stood(carol, self.episodes[1], "complete", now)
@@ -343,8 +332,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
 
     def test_an_entry_naming_no_moment_stands_behind_one_that_does(self):
-        # Notes written before an entry carried the moment it was published: the
-        # dated one is the only one that can be placed, so it is the one read.
         carol = self.peer("carol")
         self._stood(carol, self.episodes[1], "complete", timezone.now())
         self._stood(carol, self.episodes[0], "dropped", None)
@@ -359,8 +346,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
     def test_two_entries_naming_the_same_instant_leave_the_last_stored_standing(self):
-        # Neither was published after the other, so nothing but the order they
-        # were written in is left to settle it.
         carol = self.peer("carol")
         instant = timezone.now()
         self._stood(carol, self.episodes[1], "complete", instant)
@@ -389,8 +374,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
 
     def test_a_series_standing_this_server_does_not_know_is_ignored(self):
-        # Remote data, read as remote data — and what is left is the reading the
-        # watched episodes support on their own.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -406,8 +389,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(row["state"], "watching")
 
     def test_an_episode_page_is_not_told_how_the_series_is_going(self):
-        # The question an episode's page asks is about that episode. The series
-        # has a page of its own, and that is where its standing belongs.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -434,8 +415,8 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(circle_on(self.episodes[1], self.reader), [])
 
     def test_how_far_is_always_counted_on_the_whole_series(self):
-        # Season two's page said "up to S02E05" of somebody already into season
-        # three, which reads as somebody who stopped there.
+        # "Up to S02E05" of somebody already into season three reads as someone who stopped there:
+        # count on the whole series.
         later = TvSeason.objects.create(show=self.show, season_number=3, episode_count=8)
         further = TvEpisode.objects.create(season=later, episode_number=1)
         bob = self.follow(self._member("bob"))
@@ -453,7 +434,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         for page, state in (
             (self.show, "watching"),
             (self.season, "watching"),
-            # The episode's page keeps its own badge; only the reach is the series'.
             (self.episodes[0], "watched"),
         ):
             with self.subTest(page=page):

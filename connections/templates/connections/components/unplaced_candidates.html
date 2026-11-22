@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}What a search of TMDB found under the name a title arrived with, each a
-button that names it. Takes `row`, `group` and `item`, the title the answer is
-filed under.{% endcomment %}
+{% comment %}TMDB hits for the arrival name, one button each. Takes `row`, `group`, `item`.{% endcomment %}
 {% if group.candidates %}
 <ul class="list-unstyled mb-2">
   {% for candidate in group.candidates %}

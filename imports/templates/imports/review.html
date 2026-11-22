@@ -29,9 +29,7 @@
 {% endfor %}
 
 {% if job.state == 'scanning' %}
-{% comment %}Still looking things up. The page refreshes itself rather than
-polling with script, so it works the same either way and costs one request a
-few seconds.{% endcomment %}
+{% comment %}Still looking things up: refreshed by meta tag, no script.{% endcomment %}
 <div class="alert alert-info" role="status" aria-live="polite">
   <p class="mb-2">
     {% blocktranslate with done=progress.done total=progress.total %}Looking your titles up — {{ done }} of {{ total }} so far.{% endblocktranslate %}

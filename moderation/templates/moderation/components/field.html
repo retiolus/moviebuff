@@ -1,5 +1,4 @@
-{% comment %}One field of a staff form: its label, the input, its help and errors,
-with the ids Django names in the input's aria-describedby. Takes `field`.{% endcomment %}
+{% comment %}Takes `field`; ids are the ones Django names in aria-describedby.{% endcomment %}
 <div class="mb-3">
   <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
   {{ field }}

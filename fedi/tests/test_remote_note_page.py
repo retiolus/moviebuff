@@ -67,7 +67,6 @@ class RemoteNotePageTests(TestCase):
         row = self.store(url=f"https://{REMOTE_HOST}/@bob/1")
         response = self.client.get(reverse("remote_note", args=[row.id]))
         self.assertContains(response, f"https://{REMOTE_HOST}/@bob/1")
-        # A copy does not claim to be the version worth indexing.
         self.assertContains(response, 'rel="canonical"')
 
     def test_the_conversation_is_said_to_be_partial_in_one_line_naming_its_server(self):
@@ -116,9 +115,7 @@ class RemoteNotePageTests(TestCase):
         response = self.client.get(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
         self.assertContains(response, "Open on this server")
         self.assertContains(response, "Open the original post")
-        # Said on the post's own page only, not under a card in a list.
         self.assertNotContains(response, "Partial conversation")
-        # Somebody else's post is not ours to take down.
         self.assertNotContains(response, "Delete")
 
 

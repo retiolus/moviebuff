@@ -1,17 +1,4 @@
-"""What an account has seen, and what it means to see, as one grid of posters.
-
-A shelf is what somebody's page shows under Watched and under Watchlist: films
-and series side by side, each one a poster. Both kinds are read into the same
-card here rather than each page inventing its own shape for the same two rows,
-because the grid is the same grid wherever the account lives — the reader's own
-page, another member's, an account on another server.
-
-A card carries what the shelf can be read by as well as what is drawn: the day
-the thing was seen, the day it came out, how long it runs, and two grades that
-are not the same grade — the one the account gave, and the one the catalogue
-holds. Which of them the grid is ordered by is the reader's to choose, and the
-address is where the choice is kept.
-"""
+"""What an account has seen, as one grid of posters read into one card shape."""
 
 from __future__ import annotations
 
@@ -33,80 +20,55 @@ from tv.selectors import (
     watchlist_shows,
 )
 
-# The shelves a page shows, spelled the way the address spells them. "Watching"
-# is a shelf of its own because a series is only *watched* once every announced
-# episode has been seen: folding the two together would put almost every series
-# still coming out among the finished ones. Films never reach it — a film is seen
-# or it is not.
+# "Watching" is its own shelf: a series is only watched once every announced episode has been seen.
 WATCHED = "watched"
 WATCHING = "watching"
 WATCHLIST = "watchlist"
-# A list somebody made, read with the same controls as a shelf. Not a tab of a
-# profile, so nothing about it is kept in a ``tab`` of the address.
+# A list somebody made, read with a shelf's controls; nothing of it is kept in ``tab``.
 LIST = "list"
-# A peer's list, read here off the post that carries it. It says nothing of when
-# a title was put on it, so it cannot be read by that.
+# A peer's list, read off its post: it says nothing of when a title was added.
 REMOTE_LIST = "remote_list"
-# Everything somebody worked on, read off TMDB: nobody here put it together, and
-# TMDB gives no running time in it.
+# Everything somebody worked on, read off TMDB: it gives no running time.
 FILMOGRAPHY = "filmography"
 PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
 
-# How many posters a screenful of shelf is, wherever the shelf is drawn.
+# Posters per screenful of shelf.
 POSTERS_PER_PAGE = 12
-# Rows, not posters: a row is a line tall, and a list read in order is read
-# best without being cut every dozen entries — whichever server the list is on.
+# Rows, not posters, so a list is not cut every dozen entries.
 LIST_ROWS_PER_PAGE = 100
 
-# What a shelf can be read by. The first is the shelf's own order, and is named
-# after the shelf rather than after itself: what "recent" means to a list of
-# things seen is not what it means to a list of things meant to be seen.
+# What a shelf can be read by; the first is the shelf's own order, named after the shelf.
 RECENT = "recent"
 TITLE = "title"
 RELEASED = "released"
 RATING = "rating"
-# The catalogue's own average, which every title has whether or not the account
-# whose shelf this is has said anything about it. That is the whole point of it
-# on a watchlist: nothing there has been graded by the person who put it there,
-# and "what is the best thing I have not seen yet" is the question a watchlist
-# is for.
+# The catalogue's average exists for every title: on a watchlist it is the only grade there is.
 TMDB_RATING = "tmdb"
 LENGTH = "length"
-# Two readings a list has and a shelf does not: the order its editors chose, and
-# when the reader last saw each title — a list is somebody else's choice of
-# things, and "which of these have I seen lately" is a question about the reader.
+# Readings a list has and a shelf does not: its editors' order, and when the reader last saw each
+# title.
 POSITION = "position"
 SEEN = "seen"
-# How many people have graded a title on TMDB: what a filmography opens on,
-# because the films somebody is known for are the ones a reader is looking for
-# there, and they are rarely the newest.
+# TMDB grader count: a filmography opens on what somebody is known for, rarely the newest.
 KNOWN = "known"
 
 ASCENDING = "asc"
 DESCENDING = "desc"
 
-# The two ways a shelf is shown: the titles on it, or the entries it was built
-# from. The first is what a shelf is; the second is what was said along the way,
-# and is why the entries are still reachable from where they landed.
+# The two views: the titles on a shelf, or the entries it was built from.
 POSTERS = "posters"
 ACTIVITY = "activity"
 
-# The two kinds of thing a shelf holds, as a card names its kind — and as the
-# address names the one the reader kept.
+# The kinds a shelf holds, as a card and the address name them.
 MOVIE = "movie"
 SERIES = "tv"
 KINDS = (MOVIE, SERIES)
 
 
 def shelf_view(request, shelf):
-    """Return which shelf is being read and which of its two views is asked for.
-
-    The tab goes with it whichever view is read, because it is what the switch
-    between the two links back to — the activity view needs it to offer the
-    way back to the posters as much as the posters need it to offer the way on.
-    """
+    """Return which shelf is being read and which of its two views is asked for."""
     asked = request.GET.get("view", "")
-    # Only a profile shelf was built from entries; a list has no activity to show.
+    # Only a profile shelf was built from entries.
     activity = asked == ACTIVITY and shelf in PROFILE_SHELVES
     return {
         "shelf": shelf,
@@ -122,7 +84,6 @@ def asked_kind(request):
 
 
 def _by_name(card):
-    """Order by title, the way a shelf of physical things would be."""
     return card["title"].casefold()
 
 
@@ -138,16 +99,13 @@ _READ = {
     KNOWN: itemgetter("votes"),
 }
 
-# Which way round each ordering reads before anybody says: a date, a grade and a
-# length open on the largest, a name on its first letter.
+# Default direction: a date, a grade and a length open on the largest, a name on its first letter.
 _OPENS_ON_LARGEST = frozenset({RECENT, RELEASED, RATING, TMDB_RATING, LENGTH, SEEN, KNOWN})
 
 _LABELS = {
     TITLE: _("Name"),
     RELEASED: _("Release date"),
-    # Not "your rating": the same grid draws somebody else's page and an account
-    # on another server, where the grade on a card is theirs. What tells the two
-    # apart is that the other one names its source.
+    # Not "your rating": the grid also draws other accounts, where the grade on a card is theirs.
     RATING: _("Rating"),
     TMDB_RATING: _("TMDB rating"),
     LENGTH: _("Length"),
@@ -161,24 +119,14 @@ _SHELF_ORDER_LABELS = {
     WATCHLIST: _("Recently added"),
     LIST: _("Recently added"),
 }
-# On a list the grade is the reader's own: the list is not anybody's record of
-# what they saw, so the only grade it could be ordered by is the one in front of
-# it.
+# On a list the only grade to order by is the reader's own.
 _LIST_LABELS = {RATING: _("Your rating")}
 
 
 def _offered(shelf, *, signed_in=False):
     """Return the orderings a shelf can be read in, its own order first.
 
-    Two grades order a shelf and they are not the same grade. The one the
-    account gave orders only what it has seen — nothing on a watchlist has been
-    graded by the person whose list it is, so that ordering is left off there
-    rather than offered and empty. The catalogue's own average is on every
-    title either way, and on a watchlist it is the ordering that answers the
-    question the list exists for.
-
-    A list opens on the order its editors chose. What the reader graded and
-    when they last saw each title are offered to a reader who is somebody.
+    The account's own grade is left off a watchlist: nothing there is graded.
     """
     if shelf == WATCHLIST:
         return (RECENT, TITLE, RELEASED, TMDB_RATING, LENGTH)
@@ -210,10 +158,7 @@ def sort_options(shelf, *, signed_in=False):
 def arrangement(request, shelf):
     """Return how the address asks for a shelf to be read, defaults filled in.
 
-    Everything unreadable falls back rather than failing: an ordering a shelf
-    does not offer, a direction spelled some other way, a word nobody minted.
-    An address is typed, shared and kept in a bookmark, and none of those are
-    worth a page that will not open.
+    Unreadable values fall back: an address outlives the shelf it was written for.
     """
     signed_in = request.user.is_authenticated
     offered = _offered(shelf, signed_in=signed_in)
@@ -251,17 +196,12 @@ def decade_of(released):
 
 
 def _facets(cards):
-    """Return the decades and the genres a shelf actually holds.
-
-    Drawn from the shelf rather than from a list of every decade there has been
-    or every genre TMDB names: a choice that would leave the grid empty is one
-    nobody should be offered.
-    """
+    """Return the decades and genres a shelf actually holds, so no choice leaves the grid empty."""
     return {
         "decades": sorted(
             {card["decade"] for card in cards if card["decade"] is not None}, reverse=True
         ),
-        # In the order the reader reads them, not the order TMDB's words sort in.
+        # The reader's order, not TMDB's sort order.
         "genres": sorted(
             {genre for card in cards for genre in card["genres"]},
             key=lambda genre: genre_name(genre).casefold(),
@@ -290,21 +230,15 @@ def _narrow(cards, how):
 def read_shelf(request, shelf, cards):
     """Return a shelf as the address asks for it, and how it came to ask.
 
-    The one call a page makes: what to draw, and everything the controls above
-    it need to say what was asked for and what else could be. What is counted as
-    held is the whole shelf, never the part left after narrowing — that number
-    belongs to the tab above, which names the shelf and not this reading of it.
+    The held count is the whole shelf, never what is left after narrowing.
     """
     how = arrangement(request, shelf)
     how["holds"] = len(cards)
-    # Films or series is offered only to a shelf that holds both: a choice that
-    # would leave the grid empty, or just as it was, is one nobody should be
-    # offered. The decades and genres are those of the kind kept, for the same
-    # reason.
+    # Films or series is offered only to a shelf holding both; decades and genres are those of the
+    # kind kept.
     how["mixed"] = len({card["kind"] for card in cards}) > 1
-    # Being asked to narrow to something the shelf does not hold is answered
-    # with the shelf. An address is typed, kept in a bookmark and followed long
-    # after the shelf it was written for has changed under it.
+    # Narrowing to something the shelf does not hold is answered with the shelf: addresses outlive
+    # shelves.
     if not how["mixed"]:
         how["kind"] = ""
     how.update(_facets(_of_kind(cards, how["kind"])))
@@ -318,12 +252,7 @@ def read_shelf(request, shelf, cards):
 
 
 def read_shelves(request, shelf, groups):
-    """Read several grids of one page with the one form above them.
-
-    A filmography is a grid per trade — acting, directing — and a reader narrows
-    and orders all of them at once. What the form offers is drawn from every
-    grid together, a title in two of them counted once.
-    """
+    """Read several grids of one page with the one form above them, a title in two counted once."""
     everything = list({card["key"]: card for group in groups for card in group}.values())
     _, how = read_shelf(request, shelf, everything)
     return [arrange(_narrow(group, how), how) for group in groups], how
@@ -332,17 +261,14 @@ def read_shelves(request, shelf, groups):
 def arrange(cards, how):
     """Return the cards read the way ``how`` asks, what cannot be read last.
 
-    A film whose length nobody recorded is not the shortest one, and a show
-    nobody graded is not the worst: neither belongs at either end. They sit
-    after everything the shelf could order, whichever way round it was read.
+    A film with no recorded length is not the shortest, nor an ungraded show the worst.
     """
     read = _READ[how["sort"]]
     known = [card for card in cards if read(card) is not None]
     unknown = [card for card in cards if read(card) is None]
     for group in (known, unknown):
         group.sort(key=_by_name)
-    # Two passes rather than one compound key: reversing a pair would reverse
-    # the tie-break with it, and titles read A to Z either way round.
+    # Two passes: reversing a compound key would reverse the A-to-Z tie-break too.
     known.sort(key=read, reverse=how["descending"])
     return known + unknown
 
@@ -350,9 +276,7 @@ def arrange(cards, how):
 def movie_card(movie, when, *, rating=None):
     """Describe a film as a poster on the shared grid, dated ``when``.
 
-    Public because a peer's shelf is drawn from the same card: what a card holds
-    is decided here, once, whether the row behind it came from this server's
-    tables or from a note somebody else's server published.
+    Public because a peer's shelf is drawn from the same card.
     """
     return {
         "kind": MOVIE,
@@ -398,12 +322,7 @@ def show_length(show, episodes):
 
 
 def what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
-    """Map each title to when ``reader`` last saw it, and to the grade they gave it.
-
-    Keyed ``(kind, id)`` as a card's kind spells it. A list is somebody else's
-    choice of things, here or on another server, and these are what the reader
-    brings to it.
-    """
+    """Map each title to when ``reader`` last saw it and their grade, keyed ``(kind, id)``."""
     seen, graded = {}, {}
     if not reader.is_authenticated:
         return seen, graded
@@ -427,10 +346,7 @@ def _newest_first(cards):
 def watched_cards(user, visible: tuple[str, ...] | None = None):
     """A member's watched films and shows as one grid, most recently watched first.
 
-    Ordered by the day each thing was seen, never by the day it was entered: a
-    film logged today as seen in 2023 belongs among the things of 2023, and a
-    show marked watched in 2023 belongs back at the top the moment a new episode
-    of it is logged.
+    Ordered by the day seen, not entered: a film logged today as seen in 2023 belongs among 2023.
     """
     cards = [
         movie_card(entry.movie, entry.watched_date, rating=entry.grade)
@@ -453,11 +369,7 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
 
 
 def watching_cards(user, visible: tuple[str, ...] | None = None):
-    """A member's series part way through, most recently watched first.
-
-    Shows only: a film has no middle. Ordered by the day each was last seen, the
-    way the watched grid is, so tonight's series is at the top.
-    """
+    """A member's series part way through, most recently watched first; a film has no middle."""
     shows = watching_shows(user, visible)
     show_ids = [show.id for show, _when in shows]
     grades = member_ratings(user, show_ids, visible)
@@ -494,12 +406,9 @@ def watchlist_cards(user, visible: tuple[str, ...] | None = None):
 
 
 def shelves_on(user, cards) -> dict[tuple[str, int], set[str]]:
-    """Say which of a member's shelves each catalogue hit already sits on.
+    """Say which of a member's shelves each catalogue hit sits on, keyed ``(kind, tmdb_id)``.
 
-    Keyed ``(kind, tmdb_id)``, the way a search result names a title before it
-    has ever been opened here, so a hit this server has never held is simply on
-    none. A series reads the same shelves its member's page does — given up is
-    on neither of the first two — and a film has no middle, so no "watching".
+    A hit this server never held is on none; a film has no middle, so no "watching".
     """
     shelves: dict[tuple[str, int], set[str]] = {}
     if not user.is_authenticated:

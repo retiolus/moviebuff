@@ -59,7 +59,6 @@ def asking(client, username="bob", *, email="bob@example.org", query="", headers
 
 
 def the_link() -> str:
-    """The path of the confirmation link in the last mail sent."""
     return re.search(r"https?://[^/\s]+(/register/confirm/[^\s]+)", mail.outbox[-1].body).group(1)
 
 
@@ -160,7 +159,6 @@ class ConfirmingTheAddressTests(TestCase):
             for _ in range(LINKS_PER_HOUR + 2):
                 self.client.post(reverse("sign_up_send_again"))
 
-        # Whichever runs out first: the request's own, or its address's.
         self.assertEqual(len(mail.outbox), min(1 + LINKS_PER_HOUR, LINKS_TO_AN_ADDRESS_PER_HOUR))
 
     @MAILS
@@ -532,8 +530,6 @@ class AbuseTests(TestCase):
 @MAILS
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class GateAtConfirmationTests(TestCase):
-    """A request that needed no moderator is looked at again when its address is confirmed."""
-
     def confirm_one(self, **asked):
         with self.captureOnCommitCallbacks(execute=True):
             ask_to_join(username="bob", email="b@example.org", raw_password=A_PASSPHRASE, **asked)

@@ -239,10 +239,8 @@ class ServerTabTests(TestCase):
         self.assertEqual(len(response.context["lines"]), 7)
 
 
-# Session, member, profile twice, actor; the count of piles, the piles, their
-# faces, the answers and posts behind them; the read marker; whether the
-# server's tab is drawn; then what every page draws (titles to sort, staff
-# standing, the badge, an unread decision, announcements).
+# Session, member, profile twice, actor; piles, their faces, answers and posts; read marker;
+# the server's tab; then what every page draws (titles to sort, staff, badge, decision, notices).
 QUERIES_FOR_THE_PAGE = 17
 
 
@@ -273,8 +271,7 @@ class PollingTests(TestCase):
         body = response.content.decode()
         self.assertIn('id="nav-badge-notifications"', body)
         self.assertIn('id="tab-badge-notifications"', body)
-        # Nothing is swapped where the poll sits, so every piece has to say
-        # which element it is replacing.
+        # Nothing is swapped where the poll sits: every piece names the element it replaces.
         self.assertEqual(body.count('hx-swap-oob="true"'), 3)
 
     def test_a_page_in_view_is_the_member_being_here_and_one_behind_is_not(self):
@@ -362,13 +359,11 @@ class PollingTests(TestCase):
         response = self.client.get(reverse("notification_count"), {"on": "list", "kind": "likes"})
 
         self.assertContains(response, f'href="{reverse("notifications")}?kind=likes"')
-        # Opening it marks every kind read, so a list of one kind never fills
-        # itself in: it waits to be asked.
+        # Opening it marks every kind read, so a list of one kind never fills itself in.
         self.assertNotContains(response, "data-fresh-lines")
 
     def test_the_offer_reopens_the_whole_list_in_place(self):
-        # The page a visitor gets, not a slice: opening it is what marks the new
-        # arrivals read, and a request with htmx's headers is answered a slice.
+        # The page a visitor gets, not a slice: a request with htmx's headers is answered a slice.
         self.a_like()
         self.client.force_login(self.alice)
 

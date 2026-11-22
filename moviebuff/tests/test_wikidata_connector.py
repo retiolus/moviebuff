@@ -1,8 +1,6 @@
 """The Wikidata client: what it asks, how it names itself, and how it says no.
 
-Faked at the one door it dials, :func:`requests.request` under
-:mod:`connectors._http`, so the query, the headers and the reading of the answer
-are the real ones.
+Faked at :func:`requests.request` under :mod:`connectors._http`: the query and headers are real.
 """
 
 import json
@@ -163,7 +161,6 @@ class ReadingTests(SimpleTestCase):
         self.assertEqual([item.qid for item in found[98]], ["Q1", "Q2"])
 
     def test_tmdbs_own_numbers_are_not_kept_as_identifiers(self):
-        # They are the rows' anchors, held on the rows already.
         (item,) = self.ask(row(98, "Q1", "P4947", "98"), row(98, "Q1", "P4983", "4"))[98]
 
         self.assertEqual(item.claims, {})

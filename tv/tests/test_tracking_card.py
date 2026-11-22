@@ -1,11 +1,4 @@
-"""What the tracking card offers, and where on the card it offers it.
-
-The two axes each have one control now — a chip that opens the states a member
-can move to, and a chip that toggles the watchlist — and the bare links that used
-to hang under the buttons are gone. These tests hold that shape: a state change is
-reachable in every standing, taking one back is kept apart from moving to another,
-and nothing that has not aired is offered a standing at all.
-"""
+"""What the tracking card offers, and where on the card it offers it."""
 
 from datetime import timedelta
 
@@ -50,8 +43,6 @@ class TrackingCardTests(TestCase):
         self.assertIn("Not started", body)
 
     def test_the_ways_to_change_a_standing_live_in_the_menu(self):
-        # They used to sit at the foot of the card as bare links, at the weight of
-        # nothing at all beside the buttons above them.
         body = self.card()
         self.assertIn("menu-disclosure", body)
         self.assertIn("Start watching", body)
@@ -88,8 +79,6 @@ class TrackingCardTests(TestCase):
         self.assertNotIn("Clear your tracking", body)
 
     def test_the_two_axes_are_two_chips_and_not_a_paragraph(self):
-        # A series can be under way and still on the list — right for a rewatch —
-        # and the two chips say so where an alert used to explain it in a sentence.
         set_progress(self.user, self.show, "watching")
         set_watchlist(self.user, self.show)
         body = self.card()
@@ -193,12 +182,7 @@ class RetractionTests(TestCase):
 
 
 class CountedStandingTests(TestCase):
-    """A standing nobody typed is not a standing anybody can take back.
-
-    Clearing deletes the row and asks the count again, and the ticked episodes
-    answer the same thing — so offering the control on a counted standing was
-    offering a press that could not move anything, however often it was pressed.
-    """
+    """A standing nobody typed is not a standing anybody can take back."""
 
     @classmethod
     def setUpTestData(cls):
@@ -221,12 +205,7 @@ class CountedStandingTests(TestCase):
         return self.client.get(self.show.get_absolute_url()).content.decode()
 
     def standing_menu(self):
-        """The tracking chip's own menu, sliced out of the page.
-
-        The nav bar carries a divider of its own on every page, so asking the
-        whole document whether it holds one answers yes before the card has said
-        anything.
-        """
+        """The tracking chip's own menu, sliced out of the page."""
         return self.card().split("standing-menu", 1)[1].split("</details>", 1)[0]
 
     def test_a_counted_standing_is_offered_no_way_to_be_cleared(self):

@@ -3,8 +3,7 @@
 
 {% block page_title %}{% blocktranslate with name=role.name %}Delete {{ name }}?{% endblocktranslate %}{% endblock %}
 
-{% comment %}Asks before a role goes, which a stray tap should not do: whoever
-holds it is left without one, and nothing gives it back.{% endcomment %}
+{% comment %}Asks first: the holders are left without a role and nothing gives it back.{% endcomment %}
 
 {% block breadcrumb %}
 {% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}

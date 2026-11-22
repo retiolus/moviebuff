@@ -1,12 +1,4 @@
-"""Which episodes an evening covered — the same statement on every surface.
-
-A shelf state says a season is under way, and says exactly that of the first
-evening spent on it and of the fifth. Three sittings on one season used to reach
-a reader as three cards word for word the same. The stretches of episodes are
-what tells them apart: the note states them in its own sentence for a server
-that renders nothing else, and carries them as a field beside it so a card is
-drawn from the same numbers rather than from the prose.
-"""
+"""Which episodes an evening covered — the same statement on every surface."""
 
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -78,8 +70,8 @@ class EpisodeSpanTests(SimpleTestCase):
         )
 
     def test_an_evening_too_long_to_be_one_says_nothing(self):
-        # Cut short rather than truncated: half a run stated as the whole of one
-        # is worse than a card with no stretches on it.
+        # Cut short rather than truncated: half a run stated as the whole of one is worse than a
+        # card with no stretches.
         every_other = [(1, number) for number in range(1, 2 * MAX_EPISODE_SPANS + 4, 2)]
         self.assertEqual(episode_spans(every_other), [])
 
@@ -89,7 +81,6 @@ class EpisodeSpanTests(SimpleTestCase):
 
 class EpisodeLabelTests(SimpleTestCase):
     def test_a_stretch_of_two_is_a_stretch_like_any_other(self):
-        # One rule and not two: the numbers already say how many there are.
         self.assertEqual(
             episode_labels(episode_spans([(1, 10), (1, 11)])),
             [{"first": "S01E10", "last": "E11", "shape": "run"}],
@@ -106,8 +97,6 @@ class EpisodeLabelTests(SimpleTestCase):
         )
 
     def test_every_stretch_carries_its_season(self):
-        # Bare numbers leave the reader asking which season, and the byline that
-        # carries them names the series and nothing else.
         self.assertEqual(
             episode_labels(episode_spans([(1, 19), (1, 20), (2, 1)])),
             [
@@ -232,6 +221,4 @@ class SentenceTests(TestCase):
         self.assertIn("watched 4 episodes", said)
 
     def test_an_entry_that_covers_no_evening_speaks_as_it_always_did(self):
-        # A standing changed by hand, and every note published before the field
-        # existed.
         self.assertIn("is watching a season", self.said(tv_note()))

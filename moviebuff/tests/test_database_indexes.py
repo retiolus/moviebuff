@@ -38,5 +38,4 @@ class DuplicateIndexTests(TestCase):
                     if f"btree ({subject}_id" in definition
                 ]
                 self.assertEqual(leading, [f"uniq_credit_per_{subject}"])
-        # Nothing else leads with the person: a filmography is read through it.
         self.assertTrue(any("btree (person_id)" in definition for definition in indexes.values()))

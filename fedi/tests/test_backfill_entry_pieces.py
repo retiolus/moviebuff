@@ -1,10 +1,6 @@
 """Entries published before the pieces existed have to be said again to be filed.
 
-A catalogue reads the work out of ``tag`` and the entry out of ``relatedWith``.
-Everything published before the pieces were built carries only the first, so a
-catalogue shows the sentence and records nothing. Repairing the stored payload is
-half of it; the other half is an ``Update``, because a peer that already holds a
-post never re-reads it.
+A catalogue reads the work from ``tag`` and the entry from ``relatedWith``.
 """
 
 from io import StringIO
@@ -27,8 +23,6 @@ class BackfillEntryPiecesTests(TestCase):
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
         cls.actor = cls.user.fediactor
-
-    # --- Fixtures ----------------------------------------------------------
 
     def store(self, note: dict, **fields) -> FediActivity:
         activity_id = f"https://example.com/activities/{uuid4()}"
@@ -69,8 +63,6 @@ class BackfillEntryPiecesTests(TestCase):
         activity.refresh_from_db()
         return activity.payload["object"].get("relatedWith") or []
 
-    # --- What gains pieces --------------------------------------------------
-
     def test_a_film_marked_watched_gains_a_status(self):
         activity = self.store(self.note(movieAction="watched"))
 
@@ -102,7 +94,6 @@ class BackfillEntryPiecesTests(TestCase):
         self.assertEqual(self.pieces(activity)[0]["status"], "wishlist")
 
     def test_a_note_from_before_movieaction_is_read_out_of_its_sentence(self):
-        # The oldest entries declare nothing at all; the sentence is all they have.
         activity = self.store(self.note(content="Added <a>Dune</a> to watchlist"))
 
         self.run_command()
@@ -130,8 +121,6 @@ class BackfillEntryPiecesTests(TestCase):
         for piece in self.pieces(activity):
             self.assertTrue(piece["id"])
             self.assertEqual(piece["published"], "2026-01-04T21:00:00+00:00")
-
-    # --- What is left alone -------------------------------------------------
 
     def test_an_entry_that_already_has_pieces_is_not_touched_again(self):
         activity = self.store(self.note(movieAction="watched"))
@@ -176,8 +165,6 @@ class BackfillEntryPiecesTests(TestCase):
 
         self.assertEqual(self.pieces(activity), [])
 
-    # --- Saying it again ----------------------------------------------------
-
     def test_without_deliver_the_payload_is_repaired_and_nobody_is_told(self):
         activity = self.store(self.note(movieAction="watched"))
         was = activity.ap_id
@@ -203,8 +190,8 @@ class BackfillEntryPiecesTests(TestCase):
         self.assertEqual(activity.payload["id"], activity.ap_id)
 
     def test_the_update_carries_a_fresh_updated_or_it_is_dropped_unread(self):
-        # A catalogue compares the arriving entry's ``updated`` against the one it
-        # holds and keeps the older; the day of the entry stays in ``published``.
+        # A catalogue keeps the older entry unless ``updated`` is newer; the entry's day stays in
+        # ``published``.
         activity = self.store(self.note(movieAction="watched"))
 
         self.run_command("--deliver")
@@ -224,8 +211,6 @@ class BackfillEntryPiecesTests(TestCase):
         self.assertTrue(self.pieces(activity))
         self.assertEqual(activity.type, "Create")
         self.assertIn("1 repaired, 0 republished", output)
-
-    # --- Running it in hand-sized pieces ------------------------------------
 
     def test_a_dry_run_writes_nothing(self):
         activity = self.store(self.note(movieAction="watched"))

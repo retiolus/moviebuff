@@ -1,17 +1,6 @@
-"""Whether a newer MovieBuff has been released, and telling whoever manages the server.
+"""Whether a newer MovieBuff is released, and telling the server's managers.
 
-Asked of the official repository on Codeberg by a task on a clock, at most once
-a day, and again as soon as a worker starts on another version than the one it
-asked about, so that an upgrade is seen at once. Only a server running the
-official code is told: one whose commit is not in the history of ``main`` runs
-a fork, a branch, or code nobody published, and its operator knows better than
-a release note what it is behind. Changes nobody committed do not count
-against a commit of ``main``. ``RELEASE_CHECK_ENABLED`` off sends nothing to
-Codeberg at all.
-
-A release is announced once, by the newest one only — it is the one to upgrade
-to — and as a security fix when any release between the server's and it says so
-in its changelog. Its alerts say "resolved" once the server reaches it.
+Asked of Codeberg at most daily, or when the version changes; official-code servers only.
 """
 
 from __future__ import annotations
@@ -43,8 +32,7 @@ from .alerts import alert, holders_of
 logger = logging.getLogger(__name__)
 
 ASK_EVERY = timedelta(days=1)
-# Where the pages keep the last check (moderation.selectors_releases), forgotten
-# whenever it is written.
+# The pages' cache of the last check (moderation.selectors_releases), cleared on write.
 STATE_CACHE_KEY = "moderation:release_check"
 
 
@@ -70,10 +58,7 @@ def notes_url(version: str) -> str:
 def upgrading_url(version: str) -> str:
     """Where a release's changelog says what to do before upgrading.
 
-    The changelog as it stood at the release, opened at its first Upgrading:
-    the newest release's own, or the nearest one before it that has one.
-    Codeberg prefixes a heading's id with ``user-content-``, and a bare
-    ``#upgrading`` scrolls nowhere.
+    Codeberg prefixes heading ids with ``user-content-``: a bare ``#upgrading`` scrolls nowhere.
     """
     return f"{REPOSITORY}/src/tag/v{version}/CHANGELOG.md#user-content-upgrading"
 
@@ -83,8 +68,7 @@ def release_key(version: str) -> str:
 
 
 def _repository() -> Repository:
-    # The product alone: the request already shows Codeberg where it comes from,
-    # and naming the server or its version would tell it more.
+    # The product alone: naming the server or its version would tell Codeberg more.
     return Repository.at(REPOSITORY, user_agent="MovieBuff")
 
 
@@ -95,9 +79,8 @@ def _is_due(state: ReleaseCheck, running: Version, now) -> bool:
 
 
 def ask(running: Version, client=codeberg_releases) -> Found | None:
-    """Ask the repository about ``running``; ``None`` when it could not tell.
-
-    ``client`` is the connector, replaced in tests.
+    """Ask the repository about ``running``; ``None`` when it could not tell. ``client`` is replaced
+    in tests.
     """
     if not running.commit and not running.release:
         # Nothing to name the code by: there is nothing to ask about.
@@ -137,11 +120,7 @@ def ask(running: Version, client=codeberg_releases) -> Found | None:
 
 
 def check_for_release(*, now=None, client=codeberg_releases) -> str:
-    """Ask about a newer release when due, and tell the server's managers of one.
-
-    Returns what came of it: ``off``, ``not_due``, ``unanswered``, ``superseded``,
-    ``unofficial``, ``up_to_date`` or ``available``.
-    """
+    """Ask about a newer release when due, tell the managers, and return what happened."""
     if not settings.RELEASE_CHECK_ENABLED:
         return "off"
     now = now or timezone.now()
@@ -151,8 +130,8 @@ def check_for_release(*, now=None, client=codeberg_releases) -> str:
         state, _made = ReleaseCheck.objects.select_for_update().get_or_create(pk=1)
         if not _is_due(state, running, now):
             return "not_due"
-        # Written down before asking, so that an answer that brings the task
-        # down is not asked for again in an hour.
+        # Written before asking, so an answer that crashes the task is not asked again within the
+        # hour.
         state.asked_at = now
         state.asked_for = str(running)
         state.answered = False
@@ -199,8 +178,7 @@ def _announce(found: Found, running: Version, now) -> None:
         return
     detail = release_detail(found.latest, security=found.security)
     key = release_key(found.latest)
-    # The health page says it all; whoever may change the settings without seeing
-    # it is led to the settings, which the banner tops.
+    # The health page says it all; whoever may only change settings is led to the settings.
     told = alert(
         Notification.ALERT_RELEASE,
         key=key,
@@ -244,7 +222,7 @@ def _announce(found: Found, running: Version, now) -> None:
 
 
 def settle_reached(running: Version) -> int:
-    """Say "resolved" on the alerts of every release the server now runs or runs past."""
+    """Say "resolved" on the alerts of every release the server runs or runs past."""
     base = as_tuple(base_of(running))
     settled = 0
     for version in AnnouncedRelease.objects.values_list("version", flat=True):

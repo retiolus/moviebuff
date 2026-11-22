@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n moderation_health %}
 
-{% comment %}Whether this server's machinery is running, read from where it can be read.
-One reading that fails says so on its own section and leaves the others; the whole page
-is kept for a minute, so a refresh within it shows the same numbers.{% endcomment %}
+{% comment %}One failing reading shows on its own section; the page is cached a minute.{% endcomment %}
 
 {% block page_title %}{% translate "Health" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

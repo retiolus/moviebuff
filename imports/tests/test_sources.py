@@ -1,8 +1,5 @@
-"""Reading each export into the one shape the rest of an import speaks.
-
-What is pinned down here is the reading a source does that nothing downstream
-could redo: which of several rows about one film is believed, and what a score
-out of ten was worth.
+"""Reading each export into the one shape: which row about a film is believed, and what a score
+was worth.
 """
 
 import gzip
@@ -37,8 +34,6 @@ def anime(mal_id, **fields) -> str:
 
 class RegistryTests(SimpleTestCase):
     def test_every_offered_source_can_be_built(self):
-        # Two lists that happened to agree is how a source ends up offered in the
-        # picker and unreadable by the pipeline.
         self.assertEqual(len(sources()), 3)
         self.assertIsNotNone(source("letterboxd"))
         self.assertIsNotNone(source("mal"))
@@ -148,8 +143,8 @@ class LetterboxdSourceTests(SimpleTestCase):
         first = source("letterboxd").entries(letterboxd_archive(**archive))
         second = source("letterboxd").entries(letterboxd_archive(**again))
 
-        # The address differs between two exports of one account; the reference a
-        # re-import lands on must not.
+        # The address differs between two exports of one account; the re-import reference must
+        # not.
         self.assertEqual(first[0].source_ref, second[0].source_ref)
 
     def test_a_file_that_is_not_an_export_reads_as_nothing(self):
@@ -161,7 +156,6 @@ class MyAnimeListSourceTests(SimpleTestCase):
         entries = source("mal").entries(mal_document(anime(1, my_score=9), anime(2, my_score=0)))
 
         self.assertEqual(entries[0].rating, 4.5)
-        # Zero is no score given, not the lowest one.
         self.assertIsNone(entries[1].rating)
 
     def test_carries_the_number_the_matcher_looks_the_title_up_by(self):

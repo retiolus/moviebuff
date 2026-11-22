@@ -65,7 +65,6 @@ class ProfileFieldsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Enter a valid URL")
         self.user.userprofile.refresh_from_db()
-        # Nothing on the panel is saved when one field on it is refused.
         self.assertEqual(self.user.userprofile.display_name, "")
 
     def test_the_profile_page_shows_the_name_the_bio_and_the_link(self):
@@ -80,7 +79,6 @@ class ProfileFieldsTests(TestCase):
         self.assertContains(response, "Alice B.")
         self.assertContains(response, "Watches too much noir.")
         self.assertContains(response, 'rel="me nofollow noopener"')
-        # The handle is what anybody has to type to reach them, so it stays.
         self.assertContains(response, "@alice")
 
     def test_a_page_without_a_chosen_name_shows_the_handle_once(self):
@@ -90,9 +88,7 @@ class ProfileFieldsTests(TestCase):
         self.assertNotContains(response, "text-body-secondary small mb-1")
 
     def test_a_gravatar_name_that_could_aim_the_fetch_elsewhere_is_refused(self):
-        # The value is pasted into the path of the address the picture comes
-        # from, so a slash or a pair of dots in it points that fetch at another
-        # part of their host.
+        # The value is pasted into the picture's address path: ``..`` would aim the fetch elsewhere.
         response = self.save_account(gravatar_slug="../../evil")
 
         self.assertEqual(response.status_code, 200)

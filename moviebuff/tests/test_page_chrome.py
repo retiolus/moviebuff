@@ -1,10 +1,4 @@
-"""What every page owes its reader, said once and only once.
-
-The site used to name a destination four times going down the screen — in the
-browser tab, in the bar, in the heading, and again in the panel heading under
-it — and in French the four did not even agree. These are the rules that keep
-that from coming back.
-"""
+"""What every page owes its reader, said once and only once."""
 
 import re
 from pathlib import Path
@@ -33,12 +27,7 @@ def words(html: str) -> str:
 
 
 def bar_entry_being_read(html: str) -> set[str]:
-    """Return the lit entries of the bar at the top — not a strip inside a page.
-
-    A tab strip may well repeat the heading above it; that is what a strip is
-    for. The rule is about the bar, which is on every page and has already
-    named the destination before the page starts.
-    """
+    """Return the lit entries of the bar at the top, not of a strip inside a page."""
     bar = NAVBAR.search(html)
     return {words(label) for label in NAV_ACTIVE.findall(bar.group(0) if bar else "")}
 
@@ -66,8 +55,7 @@ class EveryPageTests(TestCase):
         ListEntry.objects.create(list=cls.list, movie=movie, added_by=cls.user)
 
     def pages(self):
-        # "/" is not here: a member is redirected off it, so it is only ever a
-        # page for a guest. It is checked on its own below.
+        # "/" redirects a member, so it is a guest page: checked on its own below.
         return [
             reverse("login"),
             reverse("register"),
@@ -91,7 +79,6 @@ class EveryPageTests(TestCase):
         ]
 
     def test_every_page_has_exactly_one_first_level_heading(self):
-        # Signed in, because a guest is redirected away from half of these.
         self.client.force_login(self.user)
         for path in self.pages():
             with self.subTest(path=path):
@@ -119,8 +106,8 @@ class EveryPageTests(TestCase):
                 )
 
     def test_a_page_whose_tabs_open_in_place_marks_its_strip_and_panel_once(self):
-        # js/touch_navigation.js swaps #tab-panel for the next tab's and the
-        # strip with it; a page holding two of either would swap the wrong one.
+        # js/touch_navigation.js swaps #tab-panel and its strip: two of either would swap the wrong
+        # one.
         self.client.force_login(self.user)
         in_place = [
             reverse("local_timeline"),
@@ -143,9 +130,8 @@ class EveryPageTests(TestCase):
                 self.assertLess(body.index('id="tab-strip"'), body.index('id="tab-panel"'))
 
     def test_every_strip_of_tabs_is_handed_named_arrows_out_of_the_tab_order(self):
-        # js/tab_strip.js frames every `.app-tabs` and clones these beside it.
-        # Hidden until it has measured the strip: without it, the strip only
-        # scrolls, as it always did.
+        # js/tab_strip.js frames every `.app-tabs` and clones these beside it, hidden until it has
+        # measured.
         for language, names in (
             ("en", ["Previous tabs", "Next tabs"]),
             ("fr", ["Onglets précédents", "Onglets suivants"]),
@@ -191,8 +177,7 @@ class EveryPageTests(TestCase):
     def test_the_site_names_itself_once_in_the_chrome(self):
         self.client.force_login(self.user)
         body = self.client.get(reverse("actor", args=["alice"])).content.decode()
-        # Once in the bar, once in the licence line at the foot of the page.
-        # Everything else naming it was a page saying it over again.
+        # Once in the bar, once in the licence line at the foot.
         shown = re.sub(r"<head>.*?</head>", "", body, flags=re.DOTALL)
         shown = re.sub(r'<div class="pwa-offer".*?</div>\s*</div>', "", shown, flags=re.DOTALL)
         self.assertEqual(shown.count(">MovieBuff<"), 1)
@@ -201,10 +186,7 @@ class EveryPageTests(TestCase):
 class TemplateCommentTests(SimpleTestCase):
     """A comment must not end up on the page it explains.
 
-    Django's lexer matches `{# ... #}` without DOTALL, so a comment written
-    across two lines is never recognised as one and is printed word for word.
-    This has now happened twice, which is once more than a rule that lives only
-    in somebody's head deserves.
+    Django's lexer matches `{# ... #}` without DOTALL: across two lines it is printed word for word.
     """
 
     COMMENT_OPENS = re.compile(r"\{#(?![^\n]*#\})")

@@ -1,34 +1,6 @@
-"""What a media server means by a season number and an episode number.
+"""What a media server means by a season and an episode number, crossed by TMDB's "Seasons" group.
 
-Two catalogues number one anime differently. Jellyfin reads ``s03e05`` off a file
-named the way TheTVDB cuts the show, while TMDB often files the whole run as one
-long season: to it, The Apothecary Diaries S03E05 is S01E53, and it answers that
-it has no season 3 at all. Asking for those two numbers therefore finds nothing,
-for every episode past the first season.
-
-TMDB's editors publish the crossing, as an episode group named "Seasons", and that
-is the only thing read here. It is never worked out by adding up seasons: the
-library holding the file may be missing some, and a sum that comes out one short
-files somebody's evening under an episode they have not seen. A series with no
-such group, or with two that disagree, stays unplaced, which a member can read.
-One Piece is the known case of that, numbered per season by Jellyfin and straight
-through by TMDB with nothing published to say where one lands on the other.
-
-Numbers TMDB holds as they stand are taken at their word, even where a group would
-cross them elsewhere: Black Clover's S02E05 is an episode of TMDB's own second
-season and also, in its "Seasons" group, S01E56. A media server does not say whose
-numbering a file follows, so nothing here can tell those apart.
-
-An answer found is kept as a :class:`~tv.models.TvSourceNumbering` row and read
-first from then on, so the event taking a viewing back lands on the episode the one
-logging it did, whatever TMDB has since added or edited.
-
-A whole season, as a library import counts it, is more to go on than one number:
-it says how many episodes that season holds. So Black Clover's season 2 of 51 is
-not TMDB's season 2 of 26, whatever an episode of it taken alone might be. A season
-of 26 or fewer still is, as above. What that settles holds for that member's library
-and no other, so it is not kept as a row, which every member's events would then
-read.
+Never by summing seasons (a library may lack some); numbers TMDB holds are taken as they are.
 """
 
 from __future__ import annotations
@@ -58,8 +30,7 @@ _SPECIALS_PART = "specials"
 class Stretch:
     """Where a media server's season sits on TMDB: ``offset`` episodes into ``season``.
 
-    ``certain`` is false when that is the best reading rather than the only one, which
-    is for a member to look at before anything is ticked.
+    ``certain`` is false when this is the best reading, not the only one.
     """
 
     season: TvSeason
@@ -76,9 +47,7 @@ def episode_at(
 ) -> TvEpisode | None:
     """Return the episode these numbers mean, in TMDB's numbering or a media server's.
 
-    Returns ``None`` when nothing says which episode this is, and raises
-    :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say, because that
-    one is worth asking again and the other is not.
+    ``None`` when nothing says; raises :class:`~tv.services.catalogue.TmdbUnreachable`.
     """
     known = resolve_subject(
         positional=Positional(show, TMDB_SEASONS, season_number, episode_number)
@@ -106,23 +75,13 @@ def stretch_at(
 ) -> Stretch | None:
     """Return where a media server's season lands on TMDB, given what it counted.
 
-    ``episode_numbers`` are the ones to be placed and ``total`` is how many the
-    season holds over there. A season TMDB holds at that size is taken at its word,
-    which costs no call for all the series that number alike. Past that the
-    "Seasons" groups are asked. A season they do not place is still offered as TMDB's
-    own, uncertainly, as long as it holds some of those numbers and no group puts them
-    elsewhere: thirteen files against TMDB's twelve may be one too many, or may be
-    another cut of the series altogether.
-
-    Returns ``None`` when nothing says where it lands, and raises
-    :class:`~tv.services.catalogue.TmdbUnreachable` when TMDB could not say.
+    A season TMDB holds at that size is taken at its word; unplaced ones are offered uncertainly.
     """
     wanted = set(episode_numbers)
     own = ensure_season(show, season_number, connector=connector)
     if own is not None and _fits(_episodes_of(own).keys(), wanted, total):
         return Stretch(own)
-    # Asked rather than read off the rows: they may be short of what aired last night,
-    # and a season TMDB failed to serve must not read as one it lacks.
+    # Asked, not read off the rows: they may lack last night's episode.
     on_tmdb = episode_numbers_on_tmdb(show=show, season_number=season_number, connector=connector)
     if on_tmdb and _fits(on_tmdb, wanted, total):
         return Stretch(_season_holding(show, season_number, on_tmdb, connector))
@@ -144,13 +103,7 @@ def _fits(held, wanted, total) -> bool:
 def _stretch_stated(show, season_number, wanted, total, on_tmdb, places, connector):
     """Return the one run of one TMDB season the groups put these numbers on, if they do.
 
-    Only the numbers to be placed have to line up: a part that goes on into the
-    next TMDB season past them has said nothing wrong about these. Both ends of the
-    statement have to hold, as they do for a single episode.
-
-    It is certain only if the size agrees too. A season bigger than the part is not
-    that part, and where TMDB also has a season of this number holding these episodes,
-    only the exact size tells the crossing from a library with a file or two extra.
+    Certain only if the size agrees too: a bigger season is not that part.
     """
     stated = {number: places.get((season_number, number)) for number in wanted}
     if not stated or not all(_is_a_place(place) for place in stated.values()):
@@ -173,11 +126,7 @@ def _stretch_stated(show, season_number, wanted, total, on_tmdb, places, connect
 
 
 def _season_holding(show, season_number, numbers, connector):
-    """Return a season, read again if its rows are short of these numbers.
-
-    The same blind spot as :func:`episode_on_tmdb`'s: a season counts as current whatever
-    aired last night.
-    """
+    """Return a season, read again if its rows are short of these numbers."""
     season = ensure_season(show, season_number, connector=connector)
     if not _episodes_of(season).keys() >= set(numbers):
         season = refresh_season_episodes(show, season_number, connector=connector)
@@ -202,11 +151,7 @@ def episode_on_tmdb(
 ) -> TvEpisode | None:
     """Return the episode TMDB itself numbers this way, reading it if it is new here.
 
-    A season counts as current while it holds as many rows as it last said it had,
-    and only a visit to the series' page updates that figure. So the episode that
-    aired last night is missing from a season that looks complete, on exactly the
-    series a member is keeping up with. The season is read again only once TMDB has
-    confirmed it holds the episode, since a read rewrites every row of the season.
+    A season looks current until its count updates: read again once TMDB confirms the episode.
     """
     episode = ensure_episode(show, season_number, episode_number, connector=connector)
     if episode is not None:
@@ -232,8 +177,7 @@ def _placed_by_seasons_group(show, season_number, episode_number, connector):
         episode_number=canonical_episode,
         connector=connector,
     )
-    # Both ends of the group's own statement have to hold: a number it gives that
-    # now belongs to a different episode means one of the two has moved on.
+    # Both ends of the group's statement must hold: a number now on another episode means one moved.
     if episode is None or episode.tmdb_episode_id != tmdb_episode_id:
         return None
     remembered, _created = TvSourceNumbering.objects.get_or_create(
@@ -241,8 +185,7 @@ def _placed_by_seasons_group(show, season_number, episode_number, connector):
         ordering_scheme=TMDB_SEASONS,
         defaults={"season_number": season_number, "episode_number": episode_number},
     )
-    # The group now puts under this slot an episode already remembered under
-    # another. Moving the row would strand the viewing logged by that other slot.
+    # The group puts here an episode remembered elsewhere: moving the row strands its viewing.
     if (remembered.season_number, remembered.episode_number) != (season_number, episode_number):
         return None
     return episode
@@ -257,10 +200,7 @@ def _what_the_groups_name(show, slot, connector):
 def _the_groups_places(show, connector) -> dict | None:
     """Return what the "Seasons" groups state, by season and position, or ``None`` if they differ.
 
-    A group whose parts are cut some other way ("Season 3: Part 1") is not numbered
-    the way a media server is, so it has no say. Two that are and differ anywhere
-    have cut the series differently, so neither is believed about any of it, not
-    even past the point where the shorter one stops.
+    A group cut another way ("Season 3: Part 1") has no say; two that differ are both ignored.
     """
     named = {}
     for group in seasons_groups(show=show, connector=connector):
@@ -272,17 +212,14 @@ def _the_groups_places(show, connector) -> dict | None:
 
 
 def _is_a_place(answer) -> bool:
-    # Specials are out of the run a season counts: a group landing a numbered
-    # episode on one is an edition's cut, not the same episode under another name.
+    # Specials are out of the run: a group landing a numbered episode on one is an edition's cut.
     return answer is not None and all(isinstance(n, int) for n in answer) and answer[0] >= 1
 
 
 def _seasons_in(group) -> dict | None:
     """Return a group's episodes by season and position, or ``None`` if it is not seasons.
 
-    Every part has to be season N in position N, from 1 with none left out, and
-    its episodes numbered from the first with no gap. Anything else is a cut that
-    happens to use the word, and reading a position in it would be a guess.
+    Season N in position N from 1, episodes numbered from 1 with no gap: anything else is a guess.
     """
     table = {}
     numbers = []

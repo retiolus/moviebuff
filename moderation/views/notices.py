@@ -1,8 +1,6 @@
-"""The public notice form, for anybody, and the private page where its sender reads what came of it.
+"""The public notice form, and the private page where its sender reads what came of it.
 
-What the Digital Services Act asks of a server that hosts what others post
-(art. 16): a way for anyone, with an account or not, to point at what they
-believe illegal, a receipt, and the decision once it is made.
+DSA art. 16: anyone, account or not, may point at illegal content, get a receipt and the decision.
 """
 
 from django.http import Http404
@@ -19,11 +17,10 @@ from ..models import Notice
 from ..selectors import instance_info, located
 from ..services.reports import notice_file, outcome_for_the_sender
 
-# Notices one address may send in an hour: what somebody reporting a wave of
-# posts by hand sends, and short of what would bury the moderators' queue.
+# Notices one address may send in an hour: above hand-reporting a wave, below burying the queue.
 NOTICES_PER_HOUR = 5
-# Tries at the form one address may make in an hour, refused ones included:
-# each asks whether something is held here, and that is not to be asked at will.
+# Form tries one address may make in an hour, refused included: each asks whether something is held
+# here.
 TRIES_PER_HOUR = 30
 
 

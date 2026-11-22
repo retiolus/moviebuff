@@ -1,30 +1,6 @@
 {% load i18n %}
-{% comment %}
-Everything that can be done to a post but is not a reaction to it. Takes `menu`
-— anything carrying a `permalink` and an `origin_url`, which a card and an
-answer both do — `is_permalink` (the reader is already on the page this would
-offer), `edit_url` where the post is a review with a form behind it, `list_href`
-where it carries the reader's own list, which is taken down there, and, when
-it is theirs to take back, one of `delete_url` (with either
-`delete_field`/`delete_value` naming what goes, or `delete_by_address` where the
-address does) and `delete_href`, plus the `confirm` to ask first. `report_post`
-is the post's address: one the reader may take back, or a card marked `mine`,
-is theirs, and the others are offered to report — signed in from the post's own
-report page, signed out from the public notice form.
-
-One menu for both, because there is one set of things to do: read it here,
-read it where it was written, copy the address, take it back. An answer used to
-have none of that and a bin in its action strip instead. A film's own review
-carries it too, which is where the third way of naming what to delete comes
-from: a post is named by a field, a viewing by the address that deletes it —
-`delete_by_address` — and a viewing old enough to be worth a question is a
-`delete_href` to the page that asks it rather than a press that acts.
-
-A disclosure and not a scripted dropdown: this has to open with scripting off,
-and `<details>` is the one control that does. The shape is `.menu-disclosure` in
-`app.css`, shared with the tracking card's state menu; `-up` is this one's own,
-because the control it hangs from is the last thing on a card.
-{% endcomment %}
+{% comment %}Takes `menu` (with `permalink`, `origin_url`), `is_permalink`, `edit_url`, `list_href`, `delete_url` (with `delete_field`/`delete_value` or `delete_by_address`), `delete_href`, `confirm`, `report_post`.
+`.menu-disclosure` in app.css is shared with the state menu.{% endcomment %}
 {% if report_post and not delete_url and not delete_href and not menu.mine %}{% firstof report_post as reportable %}{% endif %}
 {% if menu.permalink or menu.origin_url or edit_url or list_href or delete_url or delete_href or reportable %}
 <details class="menu-disclosure menu-disclosure-up">
@@ -33,34 +9,25 @@ because the control it hangs from is the last thing on a card.
         <i class="bi bi-three-dots" aria-hidden="true"></i>
     </summary>
     <div class="dropdown-menu">
-        {% comment %}On the page this would offer, this offers the page being
-        read.{% endcomment %}
         {% if menu.permalink and not is_permalink %}
             <a class="dropdown-item" href="{{ menu.permalink }}">
                 <i class="bi bi-house-door" aria-hidden="true"></i> {% translate "Open on this server" %}
             </a>
         {% endif %}
-        {% comment %}Empty for one of ours: this server is where it was
-        published, and the entry above already opens it.{% endcomment %}
+        {% comment %}Empty for a local post: the entry above already opens it.{% endcomment %}
         {% if menu.origin_url %}
             <a class="dropdown-item" href="{{ menu.origin_url }}" rel="nofollow noopener" target="_blank">
                 <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {% translate "Open the original post" %}
             </a>
         {% endif %}
         {% if menu.permalink %}
-            {% comment %}The clipboard is reachable from script and from nowhere
-            else, so unscripted this is not offered rather than offered and
-            dead. The address beside it opens the same page, which is what a
-            reader without it would copy from the bar.{% endcomment %}
+            {% comment %}The clipboard needs script: not offered otherwise; the address beside it opens the same page.{% endcomment %}
             <button type="button" class="dropdown-item activity-copy" data-copy-link="{{ menu.permalink }}"
                     data-copied-label="{% translate 'Link copied' %}">
                 <i class="bi bi-clipboard" aria-hidden="true"></i> <span class="activity-copy-label">{% translate "Copy link" %}</span>
             </button>
         {% endif %}
-        {% comment %}Correcting what one wrote is a thing done to a post and not
-        an answer to it, so it belongs here rather than in the strip beside the
-        three that are. Only a review has one — a post is what a member said,
-        and only a viewing keeps a form to say it again.{% endcomment %}
+        {% comment %}Only a review has a form to edit; a post is what a member said.{% endcomment %}
         {% if edit_url %}
             <a class="dropdown-item" href="{{ edit_url }}">
                 <i class="bi bi-pencil" aria-hidden="true"></i> {% translate "Edit" %}
@@ -81,10 +48,7 @@ because the control it hangs from is the last thing on a card.
                 <i class="bi bi-flag" aria-hidden="true"></i> {% translate "Report…" %}
             </a>
         {% endif %}
-        {% comment %}An ellipsis, because this one does not do it: it opens the
-        page that asks what becomes of the post first, and the site writes a
-        control that leads somewhere before acting that way everywhere.
-        {% endcomment %}
+        {% comment %}An ellipsis: this opens the page asking what becomes of the post first, it does not act.{% endcomment %}
         {% if delete_href %}
             <div class="dropdown-divider"></div>
             <a class="dropdown-item text-danger" href="{{ delete_href }}">

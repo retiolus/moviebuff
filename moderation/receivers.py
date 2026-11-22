@@ -1,9 +1,6 @@
-"""What other apps say has happened that the staff is to be alerted to.
+"""Alerts the staff for what other apps signal (reports, held mentions, sign-ups, worker start).
 
-Each is a signal its own app sends, since none of them may import this one:
-the inbox keeping a report or holding a mention, a sign-up left for a
-moderator, a member let in by nobody — and, from Celery, a worker starting,
-which may run a version nobody has asked about yet.
+Signals, because none of those apps may import this one.
 """
 
 from celery.signals import worker_ready
@@ -20,10 +17,8 @@ from .services.alerts import alert, held_key, report_key, sign_up_key
 
 
 def _named(who: dict, address: str) -> dict:
-    """Keep of a brief what an alert's line shows: never a link, which is the line's own.
-
-    An account nothing was read of is named by its address, so that the line
-    names somebody.
+    """Keep of a brief what an alert's line shows, never a link; an unread account is named by its
+    address.
     """
     named = {key: who.get(key) or "" for key in ("name", "handle", "avatar")}
     if not named["name"] and not named["handle"]:
@@ -34,9 +29,8 @@ def _named(who: dict, address: str) -> dict:
 @receiver(report_filed, dispatch_uid="moderation.alert_report")
 def alert_report(sender, report, **kwargs):
     """A report came in: named by the account it is about, as it showed itself then."""
-    # Whoever filed it knows; and a member of the staff is not the one to
-    # judge a report about themselves, as they are not to answer an appeal
-    # against their own decision.
+    # Whoever filed it knows; staff do not judge a report about themselves, nor an appeal against
+    # their own decision.
     reported = user_behind(report.account)
     left_out = {report.reporter_id, reported.pk if reported else None}
     alert(
@@ -86,10 +80,9 @@ def alert_joined(sender, member, **kwargs):
 
 @worker_ready.connect(dispatch_uid="moderation.release_on_start")
 def check_for_release_on_start(**kwargs):
-    """Queue a look for a newer release as a worker starts: after an upgrade, it is due.
+    """Queue a look for a newer release as a worker starts: an upgrade makes it due.
 
-    Queued rather than run, so that a slow Codeberg never holds up a worker
-    starting; one started on the version already asked about finds it not due.
+    Queued, so a slow Codeberg never holds up a worker.
     """
     from .tasks import check_for_release
 

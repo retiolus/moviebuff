@@ -1,10 +1,4 @@
-"""A post that carries a list, told from an entry wherever posts are read.
-
-A list rides in an ordinary ``Note``, NeoDB's way: a ``Shelf`` without a
-``shelfType`` among its pieces. Its sentence opens on the list's title, so
-everything that reads an entry out of a sentence — or a title out of a link —
-would otherwise read a list as an entry about whatever it happens to mention.
-"""
+"""A post that carries a list, told from an entry wherever posts are read."""
 
 import uuid
 
@@ -29,10 +23,7 @@ WHEN = "2026-10-17T18:02:11.123456+00:00"
 
 
 def a_list_note(author, host, *, name, description="", shelf_type=None, linking=""):
-    """Return a Note carrying a list, shaped as the list's post is sent.
-
-    ``linking`` is an address the sentence links to, as a peer's may.
-    """
+    """Return a Note carrying a list, shaped as the list's post is sent."""
     note_id = f"https://{host}/notes/{uuid.uuid4()}"
     list_url = f"https://{host}/lists/12/"
     envelope = {

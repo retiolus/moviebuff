@@ -84,8 +84,7 @@ class LocalMomentsTests(TestCase):
 
         told = {row.recipient_id: row for row in Notification.objects.all()}
         self.assertEqual(set(told), {self.alice.id, self.bea.id})
-        # Each is told about their own thing: Bea about her answer, Alice about
-        # the post the whole conversation hangs under.
+        # Each is told about their own thing: one about her answer, one about the post.
         self.assertEqual(told[self.bea.id].object_id, answer.ap_id)
         self.assertEqual(told[self.alice.id].object_id, self.note)
 
@@ -236,8 +235,7 @@ class InboundMomentsTests(TestCase):
 
         row = Notification.objects.get()
         self.assertEqual(row.kind, Notification.REPLY)
-        # The words, not the markup they arrived in: each entity read once, as a
-        # reader saw it, for a page to escape once and a push to show as it is.
+        # The words, not the markup: each entity read once, for a page to escape once.
         self.assertEqual(row.subject_text, "Agreed, it's <fine> &amp; good. Really.")
 
     def test_an_edited_answer_does_not_tell_us_twice(self):

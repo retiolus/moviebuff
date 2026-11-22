@@ -110,7 +110,6 @@ class MovieAddressNegotiationTests(TestCase):
         )
 
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        # Locale negotiation adds its own entry; only ours has to be there.
         self.assertIn("Accept", response["Vary"].split(", "))
         self.assertEqual(response.json()["type"], "Movie")
 
@@ -156,8 +155,7 @@ class NoteReferencesTheMovieTests(TestCase):
 
         obj = FediActivity.objects.order_by("-id").first().payload["object"]
 
-        # The film first, and the words the sentence ends on after it: a
-        # catalogue reads the one entry it knows and steps over the rest.
+        # The film comes first: a catalogue reads the one entry it knows and steps over the rest.
         self.assertEqual(
             obj["tag"][0],
             {

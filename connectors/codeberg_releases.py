@@ -1,14 +1,6 @@
-"""The official MovieBuff repository on Codeberg, read for its releases.
+"""The official MovieBuff repository on Codeberg: release tags, ``main`` ancestry, changelogs.
 
-Three questions, all public, none signed in: which ``vX.Y.Z`` tags the
-repository carries, whether a given commit is in the history of its ``main``,
-and what its changelog said at a tag. The changelog is read rather than a release's notes because a
-release on Codeberg exists only once somebody writes one, while the changelog
-is in every tag, and holds the sections of every version before it.
-
-Whatever comes back is somebody else's answer: each call is bounded in time and
-size, follows no redirect, and comes back ``None`` when it cannot be read, which
-the caller takes as "could not tell" rather than as "no".
+Every call is bounded, follows no redirect and gives ``None`` for "could not tell", not "no".
 """
 
 from __future__ import annotations
@@ -22,24 +14,21 @@ from ._http import fetch
 
 CONNECT_TIMEOUT = 5
 READ_TIMEOUT = 10
-# Fifty tags are a few kilobytes; a changelog a few dozen. Past these, it is
-# not what was asked for.
+# Past these sizes the answer is not what was asked for.
 TAGS_MAX_BYTES = 256 * 1024
-# A commit of main compares in under a hundred bytes; one ahead of it lists the
-# commits and files it adds, and past this many it is unknown, not a yes.
+# One ahead of main lists its added commits and files: past this many it is unknown, not a yes.
 COMPARE_MAX_BYTES = 2 * 1024 * 1024
 CHANGELOG_MAX_BYTES = 1024 * 1024
 TAGS_PER_PAGE = 50
-# Where releases are cut, and so what official code descends from.
+# Where releases are cut, so what official code descends from.
 MAIN = "main"
-# What Codeberg serves a Markdown file as: plain text, or Markdown where a server maps it.
+# Codeberg serves Markdown as plain text, or as Markdown where a server maps it.
 TEXT_TYPES = {"text/plain", "text/markdown"}
 
 NUMBER = r"(?:0|[1-9]\d{0,5})"
 RELEASE_TAG = re.compile(rf"^v(?P<version>{NUMBER}\.{NUMBER}\.{NUMBER})$")
 COMMIT = re.compile(r"^[0-9a-f]{4,64}$")
-# "## 0.2.0 — 2026-11-20", or "## [0.2.0]" as Keep a Changelog has it: a version's
-# section, whatever follows its number.
+# "## 0.2.0 — 2026-11-20" or "## [0.2.0]" (Keep a Changelog): a version's section.
 SECTION = re.compile(r"^##[ \t]+\[?v?(\d+\.\d+\.\d+)\b", re.MULTILINE)
 HEADING = re.compile(r"^###[ \t]+(.+?)[ \t]*#*[ \t]*$", re.MULTILINE)
 
@@ -82,11 +71,8 @@ class Repository:
 
 
 def release_tags(repository: Repository) -> dict[str, str] | None:
-    """Return the repository's release tags, as ``{"0.2.1": commit}``, or ``None``.
-
-    The newest tags come first and fifty are read: a release older than the
-    fifty newest is not one a server has yet to hear of. A tag named otherwise
-    than ``vX.Y.Z`` is not a release and is left out.
+    """Return release tags as ``{"0.2.1": commit}``, or ``None``; only the fifty newest ``vX.Y.Z``
+    tags are read.
     """
     answer = _json(
         fetch(
@@ -112,12 +98,9 @@ def release_tags(repository: Repository) -> dict[str, str] | None:
 
 
 def on_main(repository: Repository, commit: str) -> bool | None:
-    """Say whether ``commit``, abbreviated or not, is in the history of ``main``, or ``None``.
+    """Say whether ``commit`` is in the history of ``main``, or ``None``.
 
-    Asked as a comparison from ``main`` to the commit, which counts the commits
-    the latter has that ``main`` lacks: none for one of its own, some for a
-    branch or a fork's pull request, which the repository holds too, and "not
-    found" for a commit it never saw. Anything else says nothing either way.
+    Asked as a compare from ``main``: none ahead is yes, "not found" is no, else unknown.
     """
     if not COMMIT.match(commit):
         return False
@@ -140,11 +123,8 @@ def on_main(repository: Repository, commit: str) -> bool | None:
 
 
 def changelog_at(repository: Repository, version: str) -> str | None:
-    """Return ``CHANGELOG.md`` as it stood at release ``version``, or ``None``.
-
-    Read through the API, which answers with the file or with an error and
-    never with a page meant for a browser; a release without the file is an
-    empty changelog, which says nothing of what it fixes.
+    """Return ``CHANGELOG.md`` as it stood at release ``version``, or ``None``; a tag without the
+    file has an empty one.
     """
     as_tuple(version)
     answer = fetch(
@@ -168,10 +148,8 @@ def changelog_at(repository: Repository, version: str) -> str | None:
 
 
 def _json(answer):
-    """Decode a 200's JSON body, or ``None``: anything else is no answer.
-
-    A deep enough nest of brackets fits under any size cap and takes the
-    decoder past Python's recursion limit, which is no ``ValueError``.
+    """Decode a 200's JSON body, or ``None``; deep nesting raises ``RecursionError``, not
+    ``ValueError``.
     """
     if answer is None or answer.status != 200:
         return None
@@ -182,18 +160,14 @@ def _json(answer):
 
 
 def sections(changelog: str) -> dict[str, set[str]]:
-    """Return each version's section of a changelog by the headings it holds.
-
-    ``{"0.2.1": {"security", "fixed"}}``, headings lower-cased: what Keep a
-    Changelog calls Added, Changed, Fixed, Security, plus this project's
-    Upgrading. A version without headings holds none, and ``## Unreleased`` is
-    no version.
+    """Return each version's lower-cased changelog headings, e.g. ``{"0.2.1": {"security",
+    "fixed"}}``; ``## Unreleased`` is no version.
     """
     found: dict[str, set[str]] = {}
     starts = list(SECTION.finditer(changelog))
     for index, start in enumerate(starts):
         end = starts[index + 1].start() if index + 1 < len(starts) else len(changelog)
-        # A later heading of the same version adds to it rather than replacing it.
+        # A later heading of the same version adds to it.
         headings = found.setdefault(start[1], set())
         for heading in HEADING.finditer(changelog, start.end(), end):
             headings.add(heading[1].strip().lower())

@@ -1,8 +1,4 @@
-"""resolve_subject: an external reference back to the canonical subject.
-
-The renumbering case from the design — TheTVDB's S11E3 for what TMDB airs as
-S10E1 — must land on the one canonical episode, never a duplicate.
-"""
+"""An external reference resolves to the canonical subject, TheTVDB S11E3 included."""
 
 from django.test import TestCase
 

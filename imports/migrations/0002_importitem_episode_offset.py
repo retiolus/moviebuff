@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('imports', '0001_initial'),
+        ("imports", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='importitem',
-            name='episode_offset',
+            model_name="importitem",
+            name="episode_offset",
             field=models.PositiveIntegerField(default=0),
         ),
     ]

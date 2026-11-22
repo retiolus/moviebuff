@@ -8,9 +8,8 @@ from .access import capabilities_of
 from .models import Capability
 from .selectors import waiting_for
 
-# Each group is (key, label, icon, tabs); each tab is (key, label, url name, icon,
-# the capability or capabilities that open it). The order is the reading order:
-# whoever may open several pages lands on the first of them.
+# Group is ``(key, label, icon, tabs)``; tab is ``(key, label, url name, icon, capability or
+# capabilities)``. A group opens on its first tab the user may open.
 GROUPS = [
     (
         "queues",
@@ -177,11 +176,7 @@ def _groups(user, current: str) -> list[dict]:
 def sections_for(user, current: str, waiting: list[dict] | None = None) -> list[dict]:
     """The groups ``user`` may open, each with its tabs; a group with none is left out.
 
-    The group holding ``current`` is the one whose tabs the page shows; a
-    group's own link opens the first tab of it ``user`` may open. A queue's tab
-    carries how many items wait in it, and its group the sum, so what waits is
-    seen from any page of the area. ``waiting`` is ``waiting_for(user)`` where
-    the page has already counted it.
+    Queue tabs carry their count, groups the sum; ``waiting`` is the count when already taken.
     """
     groups = _groups(user, current)
     counted = {
@@ -196,10 +191,7 @@ def sections_for(user, current: str, waiting: list[dict] | None = None) -> list[
 
 
 def first_section_url(user) -> str:
-    """Where somebody on the staff lands, which is the first tab they may open.
-
-    Asked on every page through ``may_enter``, so nothing is counted for it.
-    """
+    """Where somebody on the staff lands: the first tab they may open (nothing is counted)."""
     groups = _groups(user, "")
     return groups[0]["url"] if groups else ""
 

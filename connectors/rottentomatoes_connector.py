@@ -1,10 +1,6 @@
-"""Rotten Tomatoes critic and audience scores, without an account.
+"""Rotten Tomatoes scores through its public Algolia search index, without an account.
 
-Rotten Tomatoes powers its own site search from a public Algolia index; the
-application id and search-only key below are the ones its website ships to every
-visitor, not a credential of ours — there is nothing here to keep secret or to
-rotate. We query that same index, then pick the row whose title and year match
-what we are looking at, the way a person scanning the results would.
+The application id and search-only key are the ones the site ships to every visitor.
 """
 
 from __future__ import annotations
@@ -15,8 +11,7 @@ from urllib.parse import urlencode
 
 from ._http import request_json
 
-# Rotten Tomatoes' own public site-search index. Public by design (it answers the
-# search box on rottentomatoes.com); see the module docstring.
+# The public index behind rottentomatoes.com's search box: keys the site ships to every visitor.
 _APP_ID = "79FRDP12PN"
 _API_KEY = "175588f6e5f8319b27702e4cc4013561"
 _URL = f"https://{_APP_ID.lower()}-dsn.algolia.net/1/indexes/*/queries"
@@ -24,8 +19,7 @@ _INDEX = "content_rt"
 _AGENT = "Algolia for JavaScript (4.14.3); Browser (lite)"
 _SITE = "https://www.rottentomatoes.com"
 
-# Below this a title is a different work that happened to rank; a wrong score is
-# worse than none, so a weak match is dropped rather than shown.
+# Below this the hit is a different work: a wrong score is worse than none.
 _MIN_SCORE = 0.4
 _THE = re.compile(r"\bthe\b ?", re.IGNORECASE)
 _NOISE = re.compile(r"[^a-z0-9]+")
@@ -43,8 +37,7 @@ class RottenTomatoesConnector:
     def _lookup(self, title, year, *, kind):
         if not title:
             return None
-        # RT indexes some films without a leading article; dropping it widens the
-        # net for movies, while shows are searched as titled.
+        # RT indexes some films without a leading article; shows are searched as titled.
         query = _THE.sub("", title) if kind == "movie" else title
         hits = self._search(query, kind)
         best = self._best_match(hits, title, year)
@@ -89,8 +82,7 @@ class RottenTomatoesConnector:
         for hit in hits:
             names = [hit.get("title", ""), *(hit.get("titles") or []), *(hit.get("aka") or [])]
             similarity = max((_similarity(wanted, _normalise(n)) for n in names), default=0.0)
-            # A hit that carries scores is preferred over a bare metadata twin that
-            # ranks as well on name and year, so the strip is not lost to a stub.
+            # Prefer a hit carrying scores over a bare metadata twin ranked equally.
             scored = 1.0 if _has_scores(hit) else 0.5
             score = similarity * _year_factor(year, hit.get("releaseYear")) * scored
             if score > best_score:

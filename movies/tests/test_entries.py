@@ -111,8 +111,7 @@ class WatchlistNoteLeavesAfterTheRowTests(TestCase):
         cls.user.userprofile.save()
 
     def test_the_note_leaves_only_once_the_row_is_committed(self):
-        # Sent from inside the gesture, the note could reach a worker before the
-        # row it is about was committed.
+        # Sent from inside the gesture, the note could reach a worker before its row was committed.
         self.client.force_login(self.user)
         with mock.patch("fedi.services.entry_notes.enqueue_fanout") as fanout:
             with self.captureOnCommitCallbacks() as pending:

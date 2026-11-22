@@ -1,13 +1,5 @@
 {% load i18n %}
-{% comment %}
-The Notifications panel of Settings: which kinds are worth being interrupted
-for, and which browsers have asked to be interrupted.
-
-Everything about the current browser ships hidden and is un-hidden by
-`push.js`. With no script, or on a browser that cannot do this, none of it is
-ever shown — a control that fails when pressed is worse than one that is not
-offered. The switches below are an ordinary form and work either way.
-{% endcomment %}
+{% comment %}Everything about the current browser ships hidden and `push.js` un-hides it: a control that fails when pressed is worse than none.{% endcomment %}
 
 <h2 class="h5">{% translate "On this device" %}</h2>
 
@@ -65,8 +57,7 @@ offered. The switches below are an ordinary form and work either way.
             <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
         </div>
         {% endfor %}
-        {% comment %}The Play button needs a script, so it ships hidden and
-        `live.js` shows it.{% endcomment %}
+        {% comment %}The Play button needs a script: hidden until `live.js` shows it.{% endcomment %}
         <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
             <div class="form-check form-switch mb-0">
                 <input class="form-check-input" type="checkbox" id="id_plays_sound"
@@ -85,9 +76,7 @@ offered. The switches below are an ordinary form and work either way.
         </div>
     </fieldset>
 
-    {% comment %}Only the alerts this member's role may receive. Each one shown
-    says so, so that saving leaves alone the switch of an alert a role does not
-    carry today and may carry tomorrow.{% endcomment %}
+    {% comment %}Only alerts this role may receive; each shown says so, so saving leaves alone a switch the role does not carry today.{% endcomment %}
     {% if ALERTS %}
     <fieldset class="border-top pt-3 mt-4">
         <legend class="h6">{% translate "Staff alerts" %}</legend>

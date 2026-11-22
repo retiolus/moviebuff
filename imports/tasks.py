@@ -1,16 +1,6 @@
 """Run an import's two long steps off the request cycle, a batch at a time.
 
-Looking six hundred titles up means six hundred conversations with TMDB, and
-writing them means as many notes; neither belongs in the second a member waits
-for a page, and the first is remote HTTP, which a request may never do.
-
-Neither runs as one long task. A task that takes ten minutes is a task a deploy,
-a worker restart or a broker hiccup can kill in the middle, and a job left
-half-scanned with nothing coming back for it is the worst thing this can do to
-somebody — the page says it is working and it never will be again. So each run
-takes a batch and queues the next one, and the steps skip what is already
-settled: an interruption costs one batch, and the member can always press the
-button again.
+A long task dies to a deploy: each run queues the next and skips settled items.
 """
 
 from __future__ import annotations
@@ -24,15 +14,12 @@ from imports.models import ImportJob
 from users.models import language_of
 from users.selectors_restrictions import is_held_back
 
-# One retry, well after the first attempt. What makes a scan fail is TMDB or the
-# correspondence table being unreachable, and neither is over in ten seconds.
+# One retry, well after the first: TMDB or the correspondence table being down lasts longer than
+# ten seconds.
 MAX_RETRY = 1
 RETRY_DELAY = 300
 
-# How many titles one run works through. Small enough that losing a run costs
-# seconds, large enough that the queueing is not most of the cost — the anime
-# correspondence table is read once per run, so batches of one would download
-# 7 MB apiece.
+# Small so a lost run costs seconds; the anime correspondence table (7 MB) is read once per run.
 SCAN_BATCH = 25
 APPLY_BATCH = 25
 
@@ -62,15 +49,13 @@ def _run(task, job_id, step, batch, again, language):
 
 def _run_step(task, job, step, batch, again, language):
     if is_held_back(job.user_id):
-        # Writing the import is the member acting, which a frozen or suspended
-        # account may not. Left failed, not retried: lifted, the member starts again.
+        # A frozen or suspended account may not act: left failed, not retried.
         fail(job, _("Your account is held back by the moderators, so nothing more was imported."))
         return
     try:
         left = step(job, limit=batch)
     except Exception as error:
-        # Whatever went wrong is the member's to read, so it is written to the
-        # job before the worker is told, and the job is legible either way.
+        # Written to the job before the worker is told, so the job is legible either way.
         fail(job, error)
         raise task.retry(exc=error, countdown=RETRY_DELAY) from error
     if left:
@@ -97,10 +82,7 @@ def queue_apply(job, language=None) -> bool:
 def _queue(task, job, language) -> bool:
     """Send the task, and leave the job legible if the broker is out.
 
-    Never run inline instead: a scan is six hundred remote calls, and a request
-    may not make one. A job that could not be queued says so and offers to be
-    started again, which is a page a member can act on — unlike a request that
-    hangs until gunicorn gives up on it.
+    Never run inline: a request may not make remote calls.
     """
     try:
         task.delay(job.pk, language)

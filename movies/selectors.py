@@ -1,5 +1,3 @@
-"""Read queries about movies, viewings and reviews."""
-
 from django.db.models import Avg, Count, F, OuterRef, Subquery
 from django.utils import timezone
 
@@ -27,14 +25,7 @@ from .models import (
 def resolve_movie(provider, value, *, believe_peers: bool = True):
     """Return the film an external reference names, or ``None``.
 
-    The movie half of :func:`tv.selectors.resolve_subject`, and the same rule:
-    the canonical anchors are matched on the row itself, every other id is read
-    from :class:`~movies.models.MovieExternalId`. ``believe_peers`` off leaves
-    out an id only another server paired, first claim standing.
-
-    Pure database work — it never reaches the network. A caller that first has to
-    fetch and catalogue an unknown film does that off the request cycle and calls
-    this once the row exists.
+    ``believe_peers`` off leaves out an id only a peer paired. Database only, never the network.
     """
     if not provider or value in (None, ""):
         return None
@@ -46,10 +37,8 @@ def resolve_movie(provider, value, *, believe_peers: bool = True):
             return None
         return Movie.objects.filter(tmdb_id=number).first()
     if provider == PROVIDER_IMDB:
-        # The one anchor without a uniqueness guard behind it: ``imdb_id`` holds
-        # a mix of null and empty string across rows catalogued before it was
-        # read, so constraining it needs its own cleanup. ``.first()`` under the
-        # model's ordering is a deterministic tie-break until then.
+        # ``imdb_id`` holds a mix of null and empty string, so it has no uniqueness guard:
+        # ``.first()`` under the model's ordering breaks the tie.
         return Movie.objects.filter(imdb_id=value).first()
     externals = MovieExternalId.objects.filter(provider=provider, value=value)
     if not believe_peers:
@@ -59,7 +48,6 @@ def resolve_movie(provider, value, *, believe_peers: bool = True):
 
 
 def _latest_entry_per(field, **filters):
-    """Return a subquery picking each group's most recent viewing."""
     return Subquery(
         Watched.objects.filter(**filters, **{field: OuterRef(field)})
         .order_by(*NEWEST_FIRST)
@@ -70,11 +58,7 @@ def _latest_entry_per(field, **filters):
 def member_rating(movie):
     """Return the average rating members gave ``movie`` and how many rated it.
 
-    A member who logged the same movie three times counts once, with the rating
-    they gave it most recently. Only grades anyone may read are counted: a
-    figure everyone sees would otherwise give away, by difference, a grade kept
-    to followers or to oneself. None by a member the moderators keep away, as
-    in the peers' figure (:func:`federated_rating`).
+    Only readable grades: a public figure would reveal a followers-only one by difference.
     """
     latest_rated = _latest_entry_per(
         "user", movie=movie, rating__isnull=False, visibility__in=OPEN_VISIBILITIES
@@ -109,18 +93,13 @@ def movie_reviews(movie, exclude_user=None, *, viewer):
 
 
 def movie_diary(movie, user):
-    """Return everything ``user`` logged about ``movie``, most recent first."""
     return Watched.objects.filter(movie=movie, user=user)
 
 
 def has_come_out(movie) -> bool:
     """Whether anybody can have seen ``movie`` yet: once any date known for it has passed.
 
-    Its main release, a digital or a physical one, or its release in any country:
-    somebody who saw it at a festival abroad or on a streaming service is not
-    turned away because the main date is still ahead. A film the catalogue dates
-    nowhere counts as out, as a series does — refusing on an absence would lock
-    members out of everything TMDB happens to date badly.
+    Any country's date counts; a film dated nowhere counts as out, as a series does.
     """
     today = timezone.localdate()
     days = [
@@ -137,15 +116,12 @@ def has_come_out(movie) -> bool:
 def logged_entry(movie, user):
     """Return the entry the interface treats as this member's log of ``movie``.
 
-    The model records one entry per viewing, but the interface offers a single
-    log per movie, so a member who already has one edits it instead of adding
-    another: the one holding the film's one rating and one review, else the first.
+    One log per movie: the one holding the film's rating and review, else the first.
     """
     return grade_holder(movie_diary(movie, user))
 
 
 def _latest_remote_per_actor(movie):
-    """Return a subquery picking each peer account's most recent graded viewing."""
     return Subquery(
         without_removed(
             FediRemoteReview.objects.filter(
@@ -157,8 +133,7 @@ def _latest_remote_per_actor(movie):
             "ap_id",
             as_minted=True,
         )
-        # A note without a published date sorts last rather than winning by
-        # default, which is what a NULL does in a plain descending order.
+        # A note without a published date sorts last, not first as a NULL does descending.
         .order_by(F("published").desc(nulls_last=True), "-pk")
         .values("pk")[:1]
     )
@@ -167,12 +142,7 @@ def _latest_remote_per_actor(movie):
 def federated_reviews(movie, *, viewer):
     """Return the reviews peers published about ``movie``, most recent first.
 
-    Held to the rule :func:`movie_reviews` holds members to: a review is
-    something written. A note carrying nothing but a grade is a rating, and the
-    page already says it where it says ratings — in the peers' average. Public
-    ones only: a film's page is read by anyone, and a review written for its
-    author's followers reached this server for them. None by an account kept
-    from ``viewer``, nor read off a post a moderator removed.
+    A grade alone is a rating, not a review. Public only: followers-only ones were sent for others.
     """
     return (
         unseen_by(
@@ -192,9 +162,7 @@ def federated_reviews(movie, *, viewer):
 def federated_rating(movie):
     """Return the average grade peers gave ``movie`` and how many gave one.
 
-    Counted like the local one: an account that logged the movie twice counts
-    once, with the grade it gave most recently. It only covers what reached this
-    server — accounts nobody here follows are not in it.
+    Counted like the local one; only what reached this server.
     """
     graded = FediRemoteReview.objects.filter(
         movie=movie,
@@ -202,8 +170,7 @@ def federated_rating(movie):
         audience=PUBLIC_AUDIENCE,
         pk=_latest_remote_per_actor(movie),
     )
-    # A figure everyone reads: what a server kept away graded is left out of it,
-    # as it is out of everything shown to whoever is not following them.
+    # A figure everyone reads: what a server kept away graded is left out.
     graded = unseen_by(graded, None, "remote_actor__id", widely=True)
     stats = graded.aggregate(average=Avg("rating"), count=Count("rating"))
     return stats["average"], stats["count"]
@@ -212,19 +179,7 @@ def federated_rating(movie):
 def movie_history(movie, user):
     """Return everything ``user`` did about ``movie``, newest first.
 
-    The panel above it says where the movie stands — seen, on the list, graded.
-    This says how it got there: one row per thing that happened, the latest on
-    top, each one something the reader can open or take back on its own.
-
-    Two tables answer that question and no queryset spans both, so the rows are
-    flattened to what the page needs rather than handed over as models. A row
-    without ``note_url`` is one whose action was never published, or was
-    published before this server kept the address.
-
-    ``kind`` says which table the row came from and so which controls it offers;
-    ``state`` says what it claims about the film, and the two happen to coincide
-    here. They do not for a series — see :func:`tv.selectors.subject_history` —
-    and the component both pages draw reads the second.
+    ``kind`` names the table a row came from and so its controls; ``state`` is the shelf it claims.
     """
     rows = [
         {
@@ -255,8 +210,7 @@ def movie_history(movie, user):
         }
         for entry in Watchlist.objects.filter(movie=movie, user=user)
     ]
-    # Newest first, as on a series' page. Two things can land on the same day;
-    # the kind settles it, so the order is the same on every page load.
+    # Newest first; two things on one day are settled by kind, so the order is stable.
     rows.sort(key=lambda row: (recency(row["when"]), row["kind"], row["id"]), reverse=True)
     return rows
 
@@ -264,8 +218,7 @@ def movie_history(movie, user):
 def watched_movies(user, visible: tuple[str, ...] | None = None):
     """Return one entry per movie ``user`` has logged, latest viewing first, with its ``grade``.
 
-    ``visible`` keeps the viewings of those visibilities — see
-    :func:`moviebuff.visibility.visible_to` — and every one when ``None``.
+    ``visible``: see :func:`moviebuff.visibility.visible_to`; all viewings if ``None``.
     """
     kept = {} if visible is None else {"visibility__in": visible}
     graded = Watched.objects.filter(
@@ -279,12 +232,6 @@ def watched_movies(user, visible: tuple[str, ...] | None = None):
 
 
 def releases_between(movie_ids, country, start, end):
-    """Every dated release of these films in one country, within a window.
-
-    One query for a whole shelf. The film is joined in because the entry drawn
-    from each row needs its title and its poster, and a query per row is what a
-    calendar of two hundred days would otherwise be.
-    """
     if not movie_ids:
         return []
     return list(
@@ -297,10 +244,7 @@ def releases_between(movie_ids, country, start, end):
 def films_dated_in(movie_ids, country):
     """Which of these films this server holds any date for, in one country.
 
-    Asked apart from the window, and that is the whole point of it: a film whose
-    French opening was last March has a row, just not one inside the month being
-    read, and reading "no row here" as "nothing known here" would draw its
-    worldwide date under a French flag.
+    Asked apart from the window: "no row this month" must not show the worldwide date as local.
     """
     if not movie_ids:
         return set()

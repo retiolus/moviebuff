@@ -1,15 +1,6 @@
-"""The archive of a member's data: everything here that is theirs, in files they can read.
+"""The archive of a member's data as one zip: JSON, their ActivityPub outbox, Letterboxd CSVs.
 
-One zip. Readable JSON for each part of what they keep, their ActivityPub outbox as
-other servers read it, and Letterboxd CSV files to take their films elsewhere.
-
-What is left out is as much of the design as what is put in. Nothing that lets someone
-act as the member or reach their devices (the password's hash, sessions, second-step
-devices and codes, the account's private key, push subscriptions, a media server's
-secrets and addresses), nothing that names where they connected from, nothing the
-moderators wrote for themselves (notes, reports about the member, who decided), and no
-raw message another server sent. This module lives in the project package because it
-reads every app, which no app may do.
+Left out: what acts as them or reaches their devices, where they connected from, moderators' notes.
 """
 
 from __future__ import annotations
@@ -67,7 +58,7 @@ SETTINGS_FIELDS = (
     "plays_sound",
     "notification_sound",
 )
-# What of a media server a member is told of: never its address, its pairing or a secret.
+# A media server is described without its address, pairing or secret.
 CONNECTION_FIELDS = (
     "service",
     "label",
@@ -80,13 +71,12 @@ CONNECTION_FIELDS = (
 )
 IMPORT_FIELDS = ("source", "state", "filename", "total", "stats", "created_at")
 DECISION_FIELDS = ("kind", "reason", "rules", "ends_at", "created_at", "entry", "overturned_at")
-# The member's words, and how the moderators answered; not who answered.
+# The member's words and how the moderators answered; not who answered.
 APPEAL_FIELDS = ("text", "state", "created_at", "answered_at", "answer")
 REPORT_FIELDS = ("category", "created_at", "outcome", "comment")
 
 
 def write_archive(user, fileobj: IO[bytes], *, now: datetime | None = None) -> None:
-    """Write ``user``'s archive as a zip into ``fileobj``."""
     now = now or timezone.now()
     actor = getattr(user, "fediactor", None)
     files = {
@@ -113,7 +103,6 @@ def _json(content) -> str:
 
 
 def readme(user, now: datetime) -> str:
-    """Say what each file holds, in the member's language."""
     profile = UserProfile.objects.filter(user=user).first()
     language = (profile.language if profile else "") or settings.LANGUAGE_CODE
     context = {
@@ -158,7 +147,6 @@ def _show(show) -> dict:
 
 
 def _subject(row) -> dict:
-    """Name the show, season or episode a row of the series tables is about."""
     episode = getattr(row, "episode", None)
     season = episode.season if episode else row.season
     show = season.show if season else row.show
@@ -239,8 +227,7 @@ def series(user) -> dict:
             }
             for row in watchlist.order_by("added_date", "pk")
         ],
-        # What the member set by hand: a standing counted from their viewings is theirs
-        # already, in the viewings.
+        # Only what the member set by hand: a standing counted from viewings is theirs already.
         "standings": [
             {
                 **_subject(row),
@@ -312,11 +299,7 @@ def _addresses(rows, *fields) -> list[dict]:
 
 
 def social(actor) -> dict:
-    """Who the member follows, who follows them, whom they blocked and muted.
-
-    Other accounts are named by their address and nothing more: it is what the network
-    itself shows of them.
-    """
+    """Who the member follows, who follows them, whom they blocked and muted, by address only."""
     if actor is None:
         return {"following": [], "followers": [], "blocking": [], "muting": []}
     return {
@@ -328,7 +311,6 @@ def social(actor) -> dict:
 
 
 def interactions(actor) -> dict:
-    """The likes and boosts the member put on posts, and the answers they wrote."""
     if actor is None:
         return {"reactions": [], "answers": []}
     reactions = FediReaction.objects.filter(actor=actor)
@@ -362,7 +344,6 @@ def connections(user) -> dict:
 
 
 def moderation(user) -> dict:
-    """What the moderators decided about the member, and the reports the member made."""
     decisions = AccountDecision.objects.filter(member=user).select_related("appeal")
     reports = FediReport.objects.filter(reporter=user)
     return {
@@ -385,8 +366,7 @@ def _appeal(decision) -> dict | None:
 def outbox(user, actor) -> dict:
     """The member's own activities, as their outbox serves them to a server that may read all.
 
-    Every audience, since these are the member's own: a note kept to their followers is
-    in it, which no other server may read in the real one.
+    Every audience: a note kept to their followers is in it, which no other server may read.
     """
     url = absolute_url(reverse("outbox", args=[user.get_username()]))
     activities = FediActivity.objects.none()

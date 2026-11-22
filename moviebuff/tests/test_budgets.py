@@ -21,8 +21,6 @@ class BudgetTests(SimpleTestCase):
         self.assertTrue(self.spend(70.0))
 
     def test_a_caller_who_keeps_calling_inside_the_budget_is_never_refused(self):
-        # Every forty seconds: never more than two in any one minute, and never
-        # a whole minute of silence either.
         self.assertTrue(all(self.spend(5 + call * 40.0) for call in range(50)))
 
 
@@ -35,8 +33,8 @@ class RollingBudgetTests(SimpleTestCase):
             return within_rolling_budget("test", "203.0.113.7", budget, window=3600)
 
     def test_the_edge_of_the_hour_lets_no_second_budget_through(self):
-        # Two just before the hour turns, then two just after: a fixed window
-        # would hand a fresh budget at 3600.
+        # Two just before the hour turns, two just after: a fixed window would hand a fresh budget
+        # at 3600.
         self.assertEqual(
             [self.spend(3590.0), self.spend(3595.0), self.spend(3605.0), self.spend(3610.0)],
             [True, True, False, False],

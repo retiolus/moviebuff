@@ -1,16 +1,6 @@
 {% load i18n %}{% comment %}
-What an account's page offers about the account itself: the follow button, and
-Mute, Block and Report in a menu beside it, with where the reader stands with
-that account written out under the header.
-Plain forms and links: each one is a full page load without scripting, and the
-menu is a disclosure for the same reason. Blocking goes through a page of its
-own first, because it ends every follow between the two accounts and unblocking
-gives none of them back.
-
-Reads `follow`, `controls` (see fedi.selectors.account_controls) and
-`moderate_url`, the account's moderation page for a reader on the staff who may
-open it — with `moderate_id` for an account elsewhere, which that page is asked
-for by address. The follow button is offered to a visitor too, and nothing else is.
+The follow button, and Mute, Block and Report in a menu (blocking asks on its own page first).
+Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere); a visitor gets only the follow button.
 {% endcomment %}<div class="account-controls d-flex flex-wrap align-items-center gap-2">
 {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
 {% if controls.can_act %}

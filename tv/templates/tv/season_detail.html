@@ -32,12 +32,9 @@
     </div>
 
     <div class="col-12 col-md-8 col-lg-9">
-      {% comment %}The show is named in the trail above; saying it again here
-      was the workaround for a trail that could not hold it.{% endcomment %}
       <h1 class="tv-title mb-3">{{ season_label }}</h1>
 
-      {% comment %}What a tick in the episode list redraws: the list and the card
-      that counts it.{% endcomment %}
+      {% comment %}What a tick redraws: the list and the card that counts it.{% endcomment %}
       <div id="tv-season-live" class="row g-4 g-lg-5">
         <div class="col-12 col-lg-7 order-2 order-lg-1">
           {% if season.display_overview %}<p class="tv-synopsis mb-0">{{ season.display_overview }}</p>{% endif %}
@@ -67,12 +64,7 @@
 
           {% include 'people/components/credits.html' %}
 
-          {% comment %}The reader's own review, when they wrote one, leads
-          this list rather than standing in a section of its own above it —
-          see `review_row.html`. Their viewings without words are not reviews
-          and are not here: the card beside this says where the subject stands,
-          and the history under it says every gesture that got it there.
-          {% endcomment %}
+          {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
           <section class="mt-5" aria-labelledby="tv-reviews-title">
             <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
             {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}

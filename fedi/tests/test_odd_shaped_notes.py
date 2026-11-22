@@ -64,7 +64,6 @@ class PagesDrawingAnOddNoteTests(TestCase):
         self.member = get_user_model().objects.create_user("alice", password="pwd")
         self.signed_in = Client()
         self.signed_in.force_login(self.member)
-        # With a series to be spared on, the page also places every card it draws.
         self.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
         self.season = TvSeason.objects.create(show=self.show, season_number=1, episode_count=9)
         TvWatchlist.objects.create(user=self.member, show=self.show)

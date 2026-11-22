@@ -22,7 +22,6 @@ class ShortFormTests(SimpleTestCase):
         return short_form(self.now - timedelta(**gap), self.now)
 
     def test_the_last_minute_is_not_counted(self):
-        # "0m" is a number that says nothing a word does not say better.
         self.assertEqual(self.said(seconds=5), "now")
 
     def test_an_age_is_named_in_one_unit(self):
@@ -31,7 +30,6 @@ class ShortFormTests(SimpleTestCase):
         self.assertEqual(self.said(days=3), "3d")
 
     def test_the_unit_is_the_largest_that_fits(self):
-        # Not "90m", which is a division the reader would have to do.
         self.assertEqual(self.said(minutes=90), "1h")
         self.assertEqual(self.said(hours=26), "1d")
 
@@ -40,7 +38,6 @@ class ShortFormTests(SimpleTestCase):
         self.assertNotIn("d", self.said(days=8))
 
     def test_a_date_from_this_year_does_not_carry_it(self):
-        # The one year a reader never has to be told.
         said = short_form(self.now - timedelta(days=30), self.now)
         self.assertNotIn(str(timezone.localtime(self.now).year), said)
 
@@ -68,7 +65,6 @@ class TagTests(SimpleTestCase):
 
     def test_the_instant_is_carried_for_the_browser_to_redraw(self):
         html = drawn(self.at)
-        # Offset and all: it is the one thing on the element both ends agree on.
         self.assertIn(f'datetime="{timezone.localtime(self.at).isoformat()}"', html)
         self.assertIn("data-local-time", html)
 
@@ -76,7 +72,6 @@ class TagTests(SimpleTestCase):
         self.assertIn(">3h<", drawn(self.at))
 
     def test_the_whole_moment_is_a_hover_away(self):
-        # Nothing is lost by shortening it; it only stops being in the way.
         html = drawn(self.at)
         self.assertIn("title=", html)
         self.assertIn(str(timezone.localtime(self.at).year), html)
@@ -91,7 +86,6 @@ class TagTests(SimpleTestCase):
         self.assertIn('class="activity-when"', drawn(self.at, '"activity-when"'))
 
     def test_nothing_at_all_when_there_is_no_moment(self):
-        # Cards are built from what a peer sent, and a peer can send no date.
         self.assertEqual(drawn(None).strip(), "")
 
 

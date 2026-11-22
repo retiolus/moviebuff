@@ -1,8 +1,6 @@
-"""The page policy: what runs is what the server wrote, and nothing else.
+"""The page policy: what runs is what the server wrote.
 
-A nonce only protects a page whose own scripts all carry it, so the rules here
-are as much about the templates as about the header: one inline handler or one
-style attribute added later is a feature the policy silently breaks.
+One inline handler or style attribute added later silently breaks it.
 """
 
 import re
@@ -19,7 +17,7 @@ REPORT_ONLY = "Content-Security-Policy-Report-Only"
 NONCE = re.compile(r"'nonce-([^']+)'")
 OPENING = re.compile(r"<(script|style)\b([^>]*)>", re.IGNORECASE)
 SRC = re.compile(r"\ssrc=")
-# Data blocks: the browser runs none of them, so the policy has nothing to say.
+# Data blocks: the browser runs none of them.
 DATA_TYPES = re.compile(r'\btype="application/(ld\+)?json"')
 
 TAG = r"<[a-zA-Z][^<>]*?"

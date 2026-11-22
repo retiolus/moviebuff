@@ -9,8 +9,7 @@ from django.utils import timezone
 
 from .models import HIDDEN_RESTRICTIONS, Restriction, UserProfile
 
-# Short of a suspension, a limit only narrows who sees what a member posts; these
-# stop the member's own doing, and whatever runs in their name.
+# A limit only narrows who sees what a member posts; these stop the member's own doing.
 HELD_BACK = (Restriction.FROZEN, *HIDDEN_RESTRICTIONS)
 
 
@@ -19,9 +18,7 @@ def restriction_in_force(
 ) -> str:
     """Return the restriction that holds today, ``""`` for none.
 
-    A limit or a freeze whose time has passed no longer holds, though the hourly
-    sweep has not lifted it yet. A suspension, or a member's own leaving, is never
-    let go by the clock: when its time comes the account is erased.
+    A limit or freeze past its time is ignored before the sweep lifts it; suspension never is.
     """
     if restriction in (Restriction.LIMITED, Restriction.FROZEN) and ends_at is not None:
         if ends_at <= (now or timezone.now()):
@@ -42,8 +39,7 @@ def is_held_back(user_id: int) -> bool:
 def held_back_q(prefix: str = "", *, now: datetime | None = None) -> Q:
     """Return the filter on profiles that are held back, for ``prefix`` leading to the profile.
 
-    ``Q`` for an owner reached as ``owner__userprofile__`` is
-    ``held_back_q("owner__userprofile__")``; exclude it to leave such members out.
+    For an owner reached as ``owner__userprofile__``: ``held_back_q("owner__userprofile__")``.
     """
     now = now or timezone.now()
     return Q(**{f"{prefix}restriction__in": HIDDEN_RESTRICTIONS}) | (

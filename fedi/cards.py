@@ -1,16 +1,6 @@
 """What a card shows, as opposed to what a note says to the Fediverse.
 
-A note's ``content`` is written for a reader whose server knows nothing about
-movies: it names the title again, spells the grade out in stars and ends on
-hashtags, because ``content`` is the only thing such a server will render.  The
-same note carries the grade, the text and the day of the viewing as fields of
-their own, and between MovieBuff servers those are what a card is built from.
-The sentence written for the Fediverse is left to the Fediverse, and nothing on
-the card is said twice.
-
-A note with no MovieBuff structure to it — anything reaching us from a server
-that does not run MovieBuff — has only its sentence, and its sentence is what it
-gets.
+Between MovieBuff servers a card comes from the note's own fields, not its ``content`` sentence.
 """
 
 from __future__ import annotations
@@ -69,20 +59,14 @@ from .utils_remote import is_local_iri, localize_movie_links, peer_link, remote_
 if TYPE_CHECKING:
     from .list_cards import ListPreview
 
-# What a note that records nothing we understand is: a note, and only that.
 NOTE = "note"
-# A post carrying a list, which puts nothing on any shelf.
 LIST = "list"
 
-# Notes written before ``ACTION_FIELD`` say it only in the sentence they carry,
-# and a note is rewritten only when its grade or its text changes — so the whole
-# of what is already federated has to be read the old way.  Both patterns are
-# matched against the first line alone: that is where we put them, and a review
-# is free to contain the same words without meaning them.
+# Notes without ``ACTION_FIELD`` say it only in the sentence: matched on the first line alone, as
+# a review may repeat the words.
 _LEGACY_DATE = re.compile(r"\bon (\d{4}-\d{2}-\d{2})\.")
-# A viewing dated to a month or a year still carries a day in ``startTime`` — the
-# first of either — and says how rough it is in its sentence alone: "… in March
-# 2015." or "… in 2015." See :func:`moviebuff.viewing_dates.on_the_wire`.
+# A month- or year-dated viewing still carries a day in ``startTime`` and says how rough it is
+# in its sentence alone: "… in March 2015." See :func:`moviebuff.viewing_dates.on_the_wire`.
 _ROUGH_DATE = re.compile(rf"</a> in (?:({'|'.join(calendar.month_name[1:])}) )?\d{{4}}\.")
 
 
@@ -90,37 +74,25 @@ def _first_line(content) -> str:
     return content.split("<br>", 1)[0] if isinstance(content, str) else ""
 
 
-# Where a shelf standing puts a title on the page of whoever posted it. A show
-# under way sits with what has been watched, the way it does on a member's own
-# shelves; a title that was dropped sits on neither. One table for both kinds:
-# a catalogue peer says where a film stands in the same four words.
+# Where a shelf standing puts a title on a poster's page; one table for both kinds,
+# a catalogue peer says a film's standing in the same four words.
 _SHELF_ACTIONS = {
     WIRE_WISHLIST: WATCHLIST,
-    # A run under way is its own shelf, here as at home: a series is only watched
-    # once every announced episode has been, so filing "progress" with "complete"
-    # would put almost every series still coming out among the finished ones.
+    # A run under way is its own shelf: filing "progress" as "complete" would put most airing series
+    # among the finished.
     WIRE_PROGRESS: WATCHING,
     WIRE_COMPLETE: WATCHED,
 }
 
 
-# A film has no middle: it is seen or it is not. A catalogue peer may still say
-# "progress" about one — NeoDB lets them — and that is filed the way it always
-# was, with what has been watched, rather than raising a shelf a film can never
-# honestly stand on.
+# A film has no middle; NeoDB may still say "progress" about one, which is filed as watched.
 _MOVIE_SHELF_ACTIONS = {**_SHELF_ACTIONS, WIRE_PROGRESS: WATCHED}
 
 
 def tv_standing(obj: dict) -> str:
     """Return where the series a TV entry is about stands, in the wire's words.
 
-    An episode is atomic — watched by the fact of the note existing — so its own
-    ``watchState`` is always "complete" and says nothing about the series it
-    belongs to. Both things that speak of a series rather than of its parts, the
-    shelf an entry files it on and the badge a card puts beside its name, need the
-    series' standing, and that is what a note carries in ``tv.stands``. A note
-    from a server that says no such thing answers with the subject's own, which
-    is all it ever had.
+    An episode's own ``watchState`` is always "complete"; the series' standing is in ``tv.stands``.
     """
     return stands_of(obj) or watch_state_of(obj)
 
@@ -128,28 +100,17 @@ def tv_standing(obj: dict) -> str:
 def note_action(obj: dict) -> str:
     """Return what the note records: a viewing, a watchlist entry, a list, or neither.
 
-    A TV entry says its standing outright, in a field of its own, and is read
-    there rather than out of its sentence: "Want to watch Severance" contains
-    neither of the words the sentence is searched for, so every show a peer
-    meant to watch was filed as neither.
-
-    What lands on a shelf is the series, so it is the series' standing that
-    decides which — see :func:`tv_standing`. An evening spent on episode three
-    of a run still going puts the series among the things under way, exactly as
-    ticking that episode off here does.
-
-    A list is read first: its post opens on the list's title, and "Movies I
-    watched" would otherwise file a list as a viewing.
+    A list is read first: its post opens on the title, and "Movies I watched" would file a viewing.
     """
     if list_envelope_in(obj):
         return LIST
+    # "Want to watch X" holds neither word the sentence is searched for: read the field.
     if is_tv_note(obj):
         return _SHELF_ACTIONS.get(tv_standing(obj), NOTE)
     declared = obj.get(ACTION_FIELD)
     if isinstance(declared, str) and declared.lower() in KNOWN_ACTIONS:
         return declared.lower()
-    # A catalogue peer files a film on a shelf without a word of ours for it,
-    # and its sentence is written in whatever language its author speaks.
+    # A catalogue peer files a film on a shelf without a word of ours, in its author's language.
     filed = _MOVIE_SHELF_ACTIONS.get(mark_in(obj).status)
     if filed:
         return filed
@@ -158,7 +119,6 @@ def note_action(obj: dict) -> str:
         return WATCHLIST
     if "watched" in opening:
         return WATCHED
-    # A note that says nothing we understand is still a note.
     return NOTE
 
 
@@ -185,9 +145,7 @@ def note_watched_precision(obj: dict) -> str:
 def note_moment(obj: dict):
     """Where a note stands in time, as something a shelf can be ordered by.
 
-    The day it says the thing was seen, failing that the day it was posted, and
-    ``None`` when it says neither. A day is not a moment, so it becomes one:
-    a shelf holding entries of both kinds cannot be put in order otherwise.
+    The day seen, else the day posted, else ``None``; a day becomes a moment to sort.
     """
     day = note_watched_date(obj)
     if day is not None:
@@ -198,9 +156,7 @@ def note_moment(obj: dict):
 def _rated_later(obj: dict, rating, watched_date, published) -> bool:
     """Whether a grade was posted on a later day than the viewing it is about.
 
-    Both days read on the clock the note was written on: its ``startTime``
-    carries the author's offset, and an evening in New York is already
-    tomorrow here, a morning in Tokyo still yesterday.
+    Both days read on the note's own clock: ``startTime`` carries the author's offset.
     """
     if rating is None or watched_date is None or published is None:
         return False
@@ -217,14 +173,7 @@ def _rated_later(obj: dict, rating, watched_date, published) -> bool:
 def note_published(obj: dict, received=None):
     """When the note says it was written, not when this server first saw it.
 
-    A peer's post is stored the moment it reaches us, and that can be a long
-    way from when it was written: a server catching up, a follow accepted days
-    later, a delivery that spent the night being retried. The row knows when we
-    got it and nothing else; only the note knows when it was posted.
-
-    Never later than it arrived, though. A note is free to claim any time it
-    likes, and a claim to have been written tomorrow is one this server has
-    already disproved by holding it today.
+    Never later than it arrived: a claim to have been written tomorrow is already disproved.
     """
     written = peer_moment(obj.get("published"))
     if written is None:
@@ -247,8 +196,7 @@ def note_review(obj: dict) -> str:
 def note_movie(obj: dict) -> tuple[str, str]:
     """Return the name and address of the movie a note links to.
 
-    ``movie_tag`` puts both on every note we emit, so a movie we do not hold
-    locally can still be named and pointed at rather than left blank.
+    ``movie_tag`` puts both on every note we emit, so a movie not held locally can still be named.
     """
     for tag in tags_in(obj):
         if tag.get("type") != MOVIE_TYPE:
@@ -265,27 +213,15 @@ def note_movie(obj: dict) -> tuple[str, str]:
 def card_state(action: str) -> str:
     """Return what the card says the movie is to whoever posted it.
 
-    Three states, because a series is one of three things to somebody: seen, under
-    way, or on the list. A film only ever reaches two of them — it has no middle.
-    A grade is not a fourth: it is a value the viewing carries, and the stars
-    beside the badge already say it. A note we cannot classify claims nothing
-    about the title at all.
+    Three states (seen, under way, on the list); a film has no middle.
     """
     return action if action in (WATCHED, WATCHING, WATCHLIST) else ""
 
 
-# What kind of thing a card is about. A film, or one of the three levels a
-# series is watched at — the same words ``level_of`` names them by, so a card
-# and the catalogue call the same thing the same thing.
+# What a card is about: a film or a series level, named as ``level_of`` names them.
 MOVIE = "movie"
 
-# The few facts a card states beside the title: how long a film runs, which
-# episode of which season, how many episodes a season holds. What kind of thing
-# it is stays out of here — the sentence in the byline says that, and a card
-# reading "watched an episode" beside a badge reading "Episode" says it twice.
-#
-# Always the full set of keys, never the ones a given subject happens to have:
-# a caller reading a card should not have to know which shape it came in.
+# The facts a card states beside the title. Not the kind of thing: the byline sentence says that.
 NO_DETAILS = {
     "runtime": None,
     "genre": "",
@@ -294,12 +230,11 @@ NO_DETAILS = {
     "episode_name": "",
     "episode_code": "",
     "episode_count": None,
-    # What a sitting covered, and how much of it. Off the note, never off the
-    # subject: a season is as long as it is whoever watched what of it.
+    # What a sitting covered, off the note never the subject: a season is as long as ever.
     "episode_spans": [],
     "episodes_watched": None,
-    # The last episode a sitting reached, as (season, episode), however many
-    # stretches it ran in — ``episode_spans`` is emptied past a few of them.
+    # The last episode a sitting reached, as (season, episode); ``episode_spans`` is emptied past a
+    # few.
     "furthest_episode": None,
 }
 
@@ -317,11 +252,7 @@ def _movie_details(movie) -> dict:
 def _names_only_the_number(name: str, number) -> bool:
     """Whether an episode's name says nothing but the number already written.
 
-    A catalogue fills an untitled episode in rather than leaving it blank, and
-    what it fills it in with is the number: "Episode 8", "Épisode 8", "E8". Read
-    off the string rather than matched against a list of words, because the
-    catalogue answers in whatever language it was asked in — one number, and
-    at most one word beside it, is a placeholder wherever it came from.
+    TMDB fills an untitled one in as "Episode 8", "Épisode 8", "E8": one number, one word at most.
     """
     if not name or not number:
         return False
@@ -337,8 +268,7 @@ def _tv_details(subject, level, show) -> dict:
         return {
             **NO_DETAILS,
             "season_number": subject.season_number,
-            # Zero is what the row holds until TMDB has said, and a season of no
-            # episodes is not something to write on a card.
+            # Zero is what the row holds until TMDB has spoken.
             "episode_count": subject.episode_count or None,
         }
     if level == "episode":
@@ -347,9 +277,7 @@ def _tv_details(subject, level, show) -> dict:
             **NO_DETAILS,
             "season_number": number,
             "episode_number": subject.episode_number,
-            # Dropped when it says nothing the number beside it has not: TMDB
-            # fills an untitled episode in as "Episode 8", and a chip reading
-            # "S03E08 · Episode 8" says the same number twice.
+            # Dropped when it repeats the number: TMDB fills an untitled episode in as "Episode 8".
             "episode_name": (
                 "" if _names_only_the_number(subject.name, subject.episode_number) else subject.name
             ),
@@ -359,10 +287,8 @@ def _tv_details(subject, level, show) -> dict:
     return {**NO_DETAILS, "genre": genres[0] if genres else ""}
 
 
-# What a post has on it before anybody has counted: none of anything, and
-# nothing of the reader's. A card is drawn from these when the page that built
-# it did not ask — a preview, a test, an older caller — rather than from blanks
-# that would print as "None".
+# What a post has before anybody counted; a card falls back to these rather than blanks printing
+# "None".
 NO_REACTIONS = {
     "likes": 0,
     "shares": 0,
@@ -378,14 +304,10 @@ NO_REACTIONS = {
 def note_addresses(obj: dict, local_url: str = "") -> dict:
     """Return where a post is read here and where it is read at its source.
 
-    A post of ours is at home under its own id: that address is both, and there
-    is nothing to send a reader elsewhere for. A peer's is a copy, and a copy
-    has two addresses — the page this server draws it on, which is where a
-    reply or a like of ours would hang from, and the original, which is where
-    the whole conversation around it actually is.
+    One of ours is both; a peer's copy has our page for it (replies and likes) and the original.
     """
-    # The address the card carries is the one the tables are keyed on; the
-    # spelling the peer minted is kept only as somewhere to send a reader.
+    # The address the card carries is the one the tables are keyed on; the peer's spelling is only
+    # for sending a reader.
     minted = obj.get("id") or ""
     note_id = normalize_ap_id(minted)
     if is_local_iri(note_id):
@@ -423,8 +345,7 @@ def _peer_poster(obj: dict) -> str:
 def _display_label(subject, level, show) -> str:
     """Return the one-line name of a TV subject in the reader's language.
 
-    The page's twin of :func:`fedi.services.tv.tv_subject_label`, which names
-    the subject on the wire and must not change with whoever reads it.
+    The wire twin :func:`fedi.services.tv.tv_subject_label` must not change with the reader.
     """
     if level == "show":
         return show.display_title
@@ -468,7 +389,6 @@ def _unreadable_card(
         "watched_date": None,
         "content_html": _("This post could not be shown here."),
         "warning": "",
-        # No address of its own, so nothing can be done to it from here.
         "note_id": "",
         "permalink": local_url,
         "origin_url": origin,
@@ -515,27 +435,7 @@ def build_card(
 ) -> dict:
     """Return everything a card needs, read from the note's fields.
 
-    ``movie`` is this server's row for the movie, when it has one.  Without it
-    the note still names the movie it is about, and the card says so rather than
-    falling back to printing the note's markup as a title.
-
-    A note that is a TV entry rather than a movie one is drawn the same way, from
-    the show/season/episode it names — the one shape both feeds and both pages
-    read a card in.
-
-    ``shared_by`` is whoever passed the post on, when it reached the reader that
-    way. It says nothing about the post and everything about why it is here, so
-    it is drawn above the card rather than inside it.
-
-    ``answering`` is the post this one answers, as :func:`fedi.answers.answering`
-    reads it — who was answered, what the conversation was about, and where it
-    is read. Above the card for the same reason: a reply is not about the post
-    it answers, it hangs from it.
-
-    ``list_preview`` is what :func:`fedi.list_cards.list_previews` found of the
-    list the note carries. A post carrying a list is drawn as the list when it is
-    one of ours or this server holds the list; a peer's that it does not hold is
-    drawn as the post it is, from its text.
+    ``movie`` is this server's row, if any; ``shared_by`` and ``answering`` draw above the card.
     """
     envelope = list_envelope_in(obj)
     if envelope:
@@ -555,7 +455,6 @@ def build_card(
                 "shared_by": shared_by or {},
                 "answering": answering or {},
             }
-        # A film its description links to is not what the post is about.
         movie = None
 
     if movie is None and is_tv_note(obj):
@@ -582,21 +481,18 @@ def build_card(
     if movie:
         released = release_date_of(movie)
         year = released.year if released else None
-        # Named as this server's catalogue names it, in the reader's language —
-        # not in whatever language the note was written in.
+        # Named as this server's catalogue names it, in the reader's language.
         name = movie.display_title
         titled = f"{name} ({year})" if year else name
-        # A movie held but not yet enriched carries no title of its own; the
-        # peer's name for it keeps the card's link to our page from rendering
-        # blank, which is the only thing that would send the reader off-site.
+        # A held movie not yet enriched has no title; the peer's name keeps the link from rendering
+        # blank.
         headline = titled or tag_name
         title = name or tag_name
         details = _movie_details(movie)
         href = movie_page
     else:
-        # Nothing of the film but the name the peer wrote on the note, which is
-        # the title and the year together as they spelled them. Cutting a year
-        # back out of that would be guessing at somebody else's punctuation.
+        # Only the peer's name, title and year as they wrote them; cutting the year out would guess
+        # their punctuation.
         headline = title = tag_name
         year = None
         details = dict(NO_DETAILS)
@@ -606,9 +502,8 @@ def build_card(
     review = note_review(obj)
     watched_date = note_watched_date(obj)
 
-    # The sentence is shown when the card would otherwise have nothing to say:
-    # a note we cannot classify, and a note whose fields are all empty — an
-    # older peer's, or one from a server that never filled them in.
+    # The sentence shows when the card would say nothing: an unclassifiable note, or one whose
+    # fields are empty.
     speaks_for_itself = bool(headline or rating is not None or review or watched_date)
     content_html = ""
     if action == NOTE or not speaks_for_itself:
@@ -619,17 +514,15 @@ def build_card(
     return {
         "action": action,
         "state": card_state(action),
-        # A note reaching us from a server that knows nothing of films is about
-        # no kind of thing at all, and says so rather than claiming to be a film
-        # because this is the branch that draws one.
+        # A note from a server that knows no films is about no kind of thing.
         "kind": MOVIE if movie or tag_name else "",
         "headline": headline,
         "title": title,
         "year": year,
         "details": details,
         "href": href,
-        # A peer of ours attaches the poster to the post; a catalogue hangs it
-        # on the work its ``tag`` names and attaches nothing.
+        # A peer attaches the poster to the post; a catalogue hangs it on the work its ``tag``
+        # names.
         "poster": movie.poster_url_small if movie else _peer_poster(obj),
         "rating": rating,
         "review": review,
@@ -641,12 +534,8 @@ def build_card(
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,
-        # The last few answers, when the page that built this loaded them. A
-        # count says a conversation happened; these are the conversation.
         "thread": thread or [],
-        # What the note says, not when the row landed here. A feed is still
-        # ordered by arrival — what is new to this server is what a timeline is
-        # for — but a post is dated by whoever wrote it.
+        # Dated by whoever wrote it; a feed is still ordered by arrival.
         "created": note_published(obj, created),
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
@@ -660,9 +549,7 @@ def _tv_card(
 ) -> dict:
     """Return a card for a TV entry, drawn from the show/season/episode it names.
 
-    Resolved to the local subject when this server holds it — so the card links
-    to our page and shows our poster — and otherwise from the ``tag`` the note
-    carries, the same fallback a movie card makes.
+    Resolved to the local subject when held, else from the note's ``tag``, as a movie card does.
     """
     note_id = normalize_ap_id(obj.get("id") or "")
     subject = ensure_subject_from_note(obj)
@@ -670,20 +557,16 @@ def _tv_card(
     if subject is not None:
         level = level_of(subject)
         show = show_of(subject, level)
-        # A subject held but not yet enriched carries no title; fall back to the
-        # peer's name so the card's link to our page is never blank.
+        # A held but unenriched subject has no title; the peer's name keeps the link from rendering
+        # blank.
         headline = _display_label(subject, level, show) or tag_name
-        # The series is what the card names, at every level: a season of
-        # Severance is Severance, and which season it was is stated beside the
-        # title rather than folded into it.
+        # The series is what the card names at every level; the season or episode is stated beside
+        # it.
         title = show.display_title or tag_name
         year = show.first_air_date.year if show.first_air_date else None
         details = _tv_details(subject, level, show)
         href = subject.get_absolute_url()
-        # The series has a page of its own, and the title on the card is its
-        # name — so that is where the name leads. What season or episode this
-        # was is stated beside it, and that is what leads to the season or the
-        # episode.
+        # The title leads to the series page; the season or episode chip leads to that level.
         show_href = show.get_absolute_url()
         poster = show.poster_url_card
         show_id = show.id
@@ -699,40 +582,33 @@ def _tv_card(
             "episode_code": episode_code(said["season_number"], said["episode_number"]),
         }
         href = _peer_address(obj, tag_href, note_id)
-        # A series this server does not hold has no page here for its name to
-        # open; the one address the note gives serves for both.
+        # A series not held has no page here: the one address the note gives serves for both.
         show_href = ""
         show_id = None
-        # As a film's card does it: a catalogue hangs the cover on the work its
-        # ``tag`` names rather than attaching it to the post.
+        # As a film's card: a catalogue hangs the cover on the work its ``tag`` names.
         poster = _peer_poster(obj)
 
-    # Which episodes the sitting covered, read off the note rather than off the
-    # subject. Three evenings on season one are three notes about the same
-    # season, and this is the whole of what tells them apart.
+    # Which episodes the sitting covered, from the note: three evenings on one season are three
+    # notes.
     spans = watched_spans_of(obj)
     if spans:
         details = {
             **details,
-            # Past a few stretches the sentence is a paragraph, and the count
-            # says the evening well enough — the same cut the published note
-            # makes, so a card and the sentence it was built from agree.
+            # Past a few stretches the count says it, as in the published note's sentence.
             "episode_spans": spans if len(spans) <= SPELLED_OUT_SPANS else [],
             "episodes_watched": episodes_in(spans),
             "furthest_episode": max((span["season_number"], span["last"]) for span in spans),
         }
 
-    # What the badge qualifies is the title on the card, and a TV card names the
-    # series at every level — the same reading the shelf this entry is filed on
-    # is picked by, so the two cannot say different things about one note.
+    # The badge qualifies the series, at every level: the same reading picks the shelf, so they
+    # cannot disagree.
     state = WIRE_STATE_DISPLAY.get(tv_standing(obj), "")
     rating = rating_of(obj)
     review = note_review(obj)
     watched_date = note_watched_date(obj)
     published = note_published(obj, created)
 
-    # The sentence is shown only when the card would otherwise say nothing — an
-    # entry from a server that filled none of the fields in.
+    # The sentence shows only when the card would say nothing: a server that filled no field.
     speaks_for_itself = bool(headline or rating is not None or review or watched_date)
     content_html = ""
     if not speaks_for_itself:
@@ -742,23 +618,19 @@ def _tv_card(
         "action": state or NOTE,
         "state": state,
         "kind": level,
-        # A grade posted on a later day than the viewing it is about: the member
-        # rating a season they finished last month, which "finished a season"
-        # would announce as tonight's news.
+        # A grade posted on a later day than the viewing: rating last month's season is not
+        # tonight's news.
         "rated_later": _rated_later(obj, rating, watched_date, published),
-        # A grade or words given to something the author had already finished:
-        # a rating or a review of it, not another finish.
+        # A grade or words on something already finished: a rating or review, not another finish.
         "afterwards": rated_or_reviewed(obj),
         "headline": headline,
         "title": title,
         "year": year,
         "details": details,
         "href": href,
-        # Where the name goes, when that is not where the subject goes.
         "show_href": show_href,
-        # Which of this server's series it is about, for the spoiler guard to
-        # read the reader's place in; none when the series is not held here,
-        # since nobody here can be watching one we do not have.
+        # This server's series, for the spoiler guard; none when not held, as nobody here can be
+        # watching it.
         "show_id": show_id,
         "poster": poster,
         "rating": rating,
@@ -771,12 +643,8 @@ def _tv_card(
         **NO_REACTIONS,
         **(reactions or {}),
         "replies": replies,
-        # The last few answers, when the page that built this loaded them. A
-        # count says a conversation happened; these are the conversation.
         "thread": thread or [],
-        # What the note says, not when the row landed here. A feed is still
-        # ordered by arrival — what is new to this server is what a timeline is
-        # for — but a post is dated by whoever wrote it.
+        # Dated by whoever wrote it; a feed is still ordered by arrival.
         "created": published,
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
@@ -823,8 +691,8 @@ def _list_card(
         "action": LIST,
         "state": "",
         "kind": LIST,
-        # The name is its author's words, and a warning they put over the post
-        # covers it: a page's title and trail would draw it outside the fold.
+        # The name is its author's words, covered by any warning: a page title would draw it outside
+        # the fold.
         "headline": "" if warning else title,
         "title": title,
         "year": None,
@@ -833,8 +701,8 @@ def _list_card(
         "count": count,
         "posters": posters,
         "reading": reading,
-        # What a peer's list holds besides films and whole series, which a
-        # count of titles alone would pass off as an empty or short list.
+        # What a peer's list holds besides films and series, which a count alone would pass off as
+        # short.
         "left_out": preview.left_out,
         "unreadable": preview.unreadable,
         "host": preview.host,
@@ -849,7 +717,7 @@ def _list_card(
         **(reactions or {}),
         "replies": replies,
         "thread": thread or [],
-        # Dated by the list, as the post is: no edit brings it back up.
+        # Dated by the list, as the post is.
         "created": note_published(obj, created),
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},
@@ -861,8 +729,7 @@ def local_author(username: str, *, display_name: str = "", avatar: str = "") -> 
     if not username:
         return {}
     return {
-        # No host: an account of ours is named here the way it is named
-        # everywhere else on the site, and the host would be the site itself.
+        # No host: an account of ours is named as everywhere else on the site.
         "handle": f"@{username}",
         "name": display_name or username,
         "url": reverse("actor", args=[username]),
@@ -880,9 +747,7 @@ def remote_author(
 ) -> dict:
     """Return how a card names a peer's account.
 
-    The host is part of the handle here and not on a local one: two people can
-    hold the same name on two servers, and a feed that mixes both is exactly
-    where telling them apart matters.
+    The host is part of the handle: two people can hold the same name on two servers.
     """
     if not username:
         return {}
@@ -890,7 +755,6 @@ def remote_author(
     return {
         "handle": f"@{username}@{host}" if host else f"@{username}",
         "name": display_name or username,
-        # Their page on this server, so reading a peer never leaves the site.
         "url": remote_profile_url(host, username) if host else "",
         "avatar": peer_link(avatar),
         "is_local": False,

@@ -1,18 +1,6 @@
 """Getting a notification to a device that is not looking at the page.
 
-Out of band, because it is a request to somebody else's server and nothing here
-waits on one of those. Short-tempered on purpose: two tries five minutes apart,
-the budget ``connections`` settled on, and not the eight-over-an-hour the
-federation gives a delivery. A push service that is not answering now will not
-be worth reaching in an hour either — what it would carry has gone stale, and
-the page still holds every word of it.
-
-One task per device rather than one per notification: a phone whose service is
-down must not hold up the desk next to it.
-
-Held half a minute first, and dropped if by then the member is on the site or
-has opened the list: the page has already told them, and a phone ringing about
-what is on the screen in front of them is noise.
+Two tries five minutes apart (a late push is stale); dropped if the member is on the site by then.
 """
 
 from __future__ import annotations
@@ -45,8 +33,7 @@ def _suspended(row: Notification) -> bool:
 def _already_told(row: Notification) -> bool:
     """Say whether the member has seen this on the site, or is there to see it.
 
-    Or whether there is nothing left to tell: an alert another member of the
-    staff dealt with in the meantime.
+    Or whether there is nothing left to tell: an alert another staff member dealt with meanwhile.
     """
     if row.handled_at is not None or row.read_at is not None or in_view(row.recipient_id):
         return True
@@ -58,9 +45,7 @@ def _already_told(row: Notification) -> bool:
 def wake_devices(notification_id: int) -> int:
     """Hand a notification to every device its member is on. Returns how many.
 
-    Called once the row is committed, never before: a delivery that rolled back
-    would otherwise have already rung a phone about something that does not
-    exist.
+    Called once the row is committed: a rolled-back delivery must not have rung a phone.
     """
     if not settings.WEBPUSH_ENABLED:
         return 0
@@ -98,9 +83,7 @@ def deliver_push(self, notification_id, device_id):
         .first()
     )
     device = PushDevice.objects.filter(pk=device_id).first()
-    # Either may have gone between the queueing and the running — a notification
-    # is dropped when the post it is about is deleted, and a device is dropped
-    # the first time its service says so.
+    # Either may have gone since queueing: the post was deleted, or its service dropped the device.
     if row is None or device is None or _suspended(row):
         return False
     if _already_told(row):
@@ -128,9 +111,7 @@ def deliver_push(self, notification_id, device_id):
         return True
 
     if sent.gone:
-        # The browser behind this address no longer exists. Nothing sweeps this
-        # table on a schedule; writing to a device is the only way anybody ever
-        # finds out, so the discovery is acted on here or never.
+        # The browser is gone; nothing sweeps this table: writing is how it is found.
         device.delete()
         log_evt("push.device.gone", device_id=device_id, http_status=sent.status, gone=True)
         return False

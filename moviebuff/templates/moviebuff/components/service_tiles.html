@@ -1,7 +1,6 @@
 {% load i18n static %}
-{% comment %}The grid a member picks a service from. Takes `tiles`, a list of
-`moviebuff.service_tiles.Tile`, and `origin`, the tab the grid is drawn on, which
-the service's page leads back to.{% endcomment %}
+{% comment %}The grid a member picks a service from. Takes `tiles` (`moviebuff.service_tiles.Tile`)
+and `origin`, the tab the service's page leads back to.{% endcomment %}
 <div class="svc-tiles">
   {% for tile in tiles %}
   <a class="svc-tile" href="{% url 'bring_from' tile.key %}?from={{ origin }}">

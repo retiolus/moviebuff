@@ -202,7 +202,6 @@ class BlockingAPeerTests(TestCase):
     def test_a_blocked_account_s_answers_are_refused_and_the_older_ones_read_by_nobody(self):
         note_id = a_post(self.alice)
         carol = a_member("carol")
-        # Followed by somebody here, so the answer is offered to the thread twice.
         FediFollowing.objects.create(
             actor=carol.fediactor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )

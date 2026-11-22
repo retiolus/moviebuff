@@ -1,9 +1,6 @@
-"""The pages an import is driven from, all of them under Settings.
+"""The pages an import is driven from, all under Settings.
 
-Thin, as views here are: they resolve who is asking, hand the work to
-:mod:`imports.services` or to the worker, and render. The one thing they own is
-authorisation, and it is the same sentence every time — an import is a member's
-own history, and nobody else may read it, correct it, or apply it.
+Authorisation is the one thing they own: an import is a member's own history.
 """
 
 from __future__ import annotations
@@ -22,9 +19,7 @@ from imports.models import ImportItem, ImportJob
 from moviebuff.catalogues import MOVIE, TV
 from moviebuff.pagination import page_of, paged_render
 
-# How many titles the correction page shows before the next screenful is asked
-# for. The site's own search reads ten at a time and this is the same list of
-# the same things, drawn the same way.
+# The correction page shows the site's own search page size.
 PER_PAGE = 10
 
 
@@ -105,9 +100,7 @@ def review(request, job_id):
 def confirm(request, job_id):
     """Keep what the member ticked, and write it.
 
-    The ticks are read from what the form carries, never from what is missing
-    from it: an unticked box sends nothing at all, so reading it the other way
-    round would mean a row could be ticked and never unticked again.
+    Read the ticks from what the form carries: an unticked box sends nothing.
     """
     job = _job_of(request, job_id)
     if job.is_running:
@@ -130,13 +123,7 @@ def confirm(request, job_id):
 @login_required
 @require_POST
 def resume(request, job_id):
-    """Set a job going again from wherever it stopped.
-
-    A worker killed mid-batch — a deploy, a restart, a broker that dropped the
-    queue — leaves a job saying it is working with nothing working on it. Both
-    steps skip what is already settled, so starting them again is free and safe,
-    and it is the one thing a member stuck on that page needs to be able to do.
-    """
+    """Set a job going again from wherever it stopped: both steps skip settled items."""
     job = _job_of(request, job_id)
     if job.state == ImportJob.APPLYING:
         tasks.queue_apply(job, get_language())
@@ -147,16 +134,9 @@ def resume(request, job_id):
 
 @login_required
 def find(request, item_id):
-    """Search this catalogue for the title one row should have matched.
+    """Search this catalogue for the title one row should have matched, as the site's search does.
 
-    Where an unticked row is put right. It searches the same way the site's own
-    search does — the member types what they remember, not what the export said
-    — and picking a result catalogues the title and ties the row to it.
-
-    The year the export gave is kept on the question only while the words are
-    still the export's own. It is what the scan searched with, and a page that
-    dropped it would fail to offer the very title the scan had found; the moment
-    the member types something else, the year is theirs to have changed too.
+    The export's year stays on the query only while the words are the export's own.
     """
     item = get_object_or_404(
         ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
@@ -191,8 +171,7 @@ def choose(request, item_id):
     if not tmdb_id.isdigit():
         messages.error(request, _("That is not a title this server can open."))
         return redirect("import_find", item_id=item.pk)
-    # The picker offers both catalogues, so which of the two was picked comes
-    # back with it; anything else is nothing this server offered.
+    # The picker offers both catalogues; anything else is nothing this server offered.
     kind = request.POST.get("kind", "")
     if not services.choose(item, int(tmdb_id), kind if kind in (MOVIE, TV) else ""):
         messages.error(request, _("That title could not be read from TMDB. Try again in a moment."))
@@ -215,7 +194,7 @@ def skip(request, item_id):
 @login_required
 @require_POST
 def discard(request, job_id):
-    """Throw the whole proposal away. Nothing it wrote is undone by this."""
+    """Throw the whole proposal away. Nothing it wrote is undone."""
     job = _job_of(request, job_id)
     found = sources.source(job.source)
     job.delete()

@@ -1,18 +1,6 @@
 {% load i18n %}
-{% comment %}
-When a viewing happened, asked the same way on every form that logs one: one
-box, as much of the date as the member remembers, and a calendar beside it.
-Takes `form`, a :class:`moviebuff.viewing_dates.ViewingDateForm`. The button
-asks the browser to open its calendar from the native date input it covers, on
-the day the box holds, and `declared_behaviour.js` writes the day picked into
-the box, in figures, in `data-date-order`, the order sent back with the box. Without a script the button stays hidden and the box alone
-works.
-
-The box to send a catch-up to the member's followers is there only while nothing
-has been published for the viewing. The script hides it while the box holds a day
-after `data-news-after`, which is news anyway; without one it stays, and the
-server reads it only for a catch-up.
-{% endcomment %}
+{% comment %}When a viewing happened: one box, as much of the date as the member remembers, and a calendar. Takes `form`, a `moviebuff.viewing_dates.ViewingDateForm`.
+declared_behaviour.js writes the picked day into the box in `data-date-order`; without script the button stays hidden.{% endcomment %}
 {% with field=form.watched_date %}
 <div class="mb-3">
   <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>

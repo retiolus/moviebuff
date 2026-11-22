@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}Everything about a connected server that is set once and left: what
-it may write, linking it again, where a title opens, the private address it posts
-to, what it sent lately, and what was linked by hand. Folded, so that the page of
-a linked server says where it stands and little else. Takes `row`.{% endcomment %}
+{% comment %}A connected server's set-once settings, folded. Takes `row`.{% endcomment %}
 {% translate "Something this server could not read" as unnamed_event %}
 <details class="svc-fold border-top mt-4"{% if row.browse_form.errors or row.linked and row.connection.is_binding %} open{% endif %}>
   <summary>{% translate "Settings" context "service" %}</summary>
@@ -10,8 +7,7 @@ a linked server says where it stands and little else. Takes `row`.{% endcomment 
   {% if row.linked %}{% include 'connections/components/live.html' %}{% endif %}
 
   {% if row.linked and row.service.card_template %}
-  {% comment %}A server reinstalled or replaced is linked again the way it was
-  linked first, without disconnecting what this one already sent.{% endcomment %}
+  {% comment %}A replaced server is linked again without disconnecting.{% endcomment %}
   <div class="mb-4">
     <h3 class="h6">{% translate "Link again" %}</h3>
     {% include row.service.card_template %}
@@ -31,9 +27,7 @@ a linked server says where it stands and little else. Takes `row`.{% endcomment 
     <button type="submit" class="btn btn-outline-primary btn-sm">{% translate "Save" %}</button>
   </form>
 
-  {% comment %}Nested: a server linked with a code was handed this address and
-  never needs it read; it is here for one wired by hand, and for taking back an
-  address that got out.{% endcomment %}
+  {% comment %}A code-linked server never needs it read: for a hand-wired one, and to take back a leaked address.{% endcomment %}
   <details class="svc-fold mb-3">
     <summary class="small">{% translate "Secret address" %}</summary>
     <input type="text" class="form-control form-control-sm font-monospace mb-1" readonly

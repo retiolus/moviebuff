@@ -24,8 +24,7 @@ CONFIGURED = {
 def public_address():
     """Make whatever address a test posts look like a host on the open internet.
 
-    Patched where the form reads it, not where it is written: the form imported
-    the name, so replacing it in ``fedi.utils`` would leave the bound one alone.
+    Patched where the form reads it: it imported the name, so patching ``fedi.utils`` would miss.
     """
     return patch("notifications.forms.is_public_https_url", return_value=True)
 
@@ -76,8 +75,7 @@ class RememberingADeviceTests(TestCase):
     def test_an_address_this_server_will_not_write_to_is_refused(self):
         self.client.force_login(self.alice)
 
-        # The endpoint is written by whoever is signed in. Without the guard the
-        # send task would dial it once, out of band, and report the answer back.
+        # Without the guard the send task would dial whatever address the member typed.
         response = self.client.post(self.url, dict(self.keys, endpoint="https://localhost/send/1"))
 
         self.assertEqual(response.status_code, 400)
@@ -133,8 +131,7 @@ class ForgettingADeviceTests(TestCase):
     def test_nobody_removes_somebody_else_device(self):
         self.client.force_login(self.bea)
 
-        # A row id is not an access control, and the address is one anybody
-        # could have copied out of their own browser.
+        # A row id is not an access control, and an address can be copied from one's own browser.
         self.client.post(self.url, {"device": self.device.pk})
         self.client.post(self.url, {"endpoint": ENDPOINT})
 
@@ -176,8 +173,6 @@ class PanelTests(TestCase):
             return drawn[drawn.index(mark) : drawn.index(mark) + len(mark) + 10]
 
         self.assertIn("checked", checked("push_on_reply"))
-        # Off out of the box: a phone that vibrates for a like is a phone whose
-        # owner switches the whole thing off at the operating system.
         self.assertNotIn("checked", checked("push_on_like"))
 
     def test_a_switch_is_read_from_what_the_form_says(self):
@@ -188,8 +183,7 @@ class PanelTests(TestCase):
         self.alice.userprofile.refresh_from_db()
         profile = self.alice.userprofile
         self.assertTrue(profile.push_on_like)
-        # Everything the form did not send is off, which is the only way a
-        # switch can ever be turned back off again.
+        # Everything the form did not send is off: the only way a switch turns back off.
         self.assertFalse(profile.push_on_reply)
 
     def test_the_sound_starts_on_with_the_ding(self):
