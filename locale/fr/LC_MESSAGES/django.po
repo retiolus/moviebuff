@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 14:36+0100\n"
+"POT-Creation-Date: 2026-11-22 11:49+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8333,7 +8333,7 @@ msgstr "Budget"
 msgid "Original language"
 msgstr "Langue originale"
 
-#: moviebuff/facts.py
+#: moviebuff/facts.py users/templates/users/components/year_world.html
 msgid "Production countries"
 msgstr "Pays de production"
 
@@ -8364,6 +8364,18 @@ msgstr "Durée d'un épisode"
 #: moviebuff/facts.py
 msgid "Networks"
 msgstr "Chaînes"
+
+#: moviebuff/facts.py
+msgid "Chinese"
+msgstr "Chinois"
+
+#: moviebuff/facts.py
+msgid "Cantonese"
+msgstr "Cantonais"
+
+#: moviebuff/facts.py
+msgid "Tagalog"
+msgstr "Tagalog"
 
 #. Translators: a sum of money in US dollars, e.g. "$465,516,248".
 #: moviebuff/facts.py
@@ -8445,7 +8457,9 @@ msgstr "Français"
 msgid "Release date"
 msgstr "Date de sortie"
 
-#: moviebuff/shelves.py movies/forms.py tv/forms.py
+#: moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/shelf_controls.html movies/forms.py
+#: tv/forms.py
 msgid "Rating"
 msgstr "Note"
 
@@ -8816,6 +8830,10 @@ msgstr "Vu en"
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Any time"
 msgstr "Toutes les années"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Any rating"
+msgstr "Toutes les notes"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Decade"
@@ -9823,6 +9841,7 @@ msgstr "Créer un compte"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/rating_summary.html
+#: users/templates/users/components/year_grades.html
 msgid "Ratings"
 msgstr "Notes"
 
@@ -11647,11 +11666,66 @@ msgstr[1] "films de la liste À voir enfin vus"
 msgid "the oldest had been waiting since %(since)s"
 msgstr "le plus ancien y attendait depuis %(since)s"
 
+#: users/templates/users/components/year_ends.html
+msgid "The extremes"
+msgstr "Les extrêmes"
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Longest"
+msgstr "Le plus long"
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Shortest"
+msgstr "Le plus court"
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Newest"
+msgstr "Le plus récent"
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Oldest"
+msgstr "Le plus ancien"
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Best known"
+msgstr "Le plus connu"
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Least known"
+msgstr "Le moins connu"
+
+#: users/templates/users/components/year_ends.html
+#, python-format
+msgid "%(hours)s h %(minutes)s"
+msgstr "%(hours)s h %(minutes)s"
+
+#: users/templates/users/components/year_ends.html
+#, python-format
+msgid "%(minutes)s min"
+msgstr "%(minutes)s min"
+
 #: users/templates/users/components/year_faces.html
 #: users/templates/users/components/year_podium.html
 #: users/templates/users/components/year_wall.html
 msgid "See all"
 msgstr "Tout voir"
+
+#: users/templates/users/components/year_grades.html
+msgid "Your ratings"
+msgstr "Vos notes"
+
+#: users/templates/users/components/year_grades.html
+#, python-format
+msgid "Graded %(grade)s out of 5: %(counter)s title"
+msgid_plural "Graded %(grade)s out of 5: %(counter)s titles"
+msgstr[0] "Noté %(grade)s sur 5 : %(counter)s titre"
+msgstr[1] "Notés %(grade)s sur 5 : %(counter)s titres"
 
 #: users/templates/users/components/year_middle.html
 msgid "Against the others"
@@ -11699,11 +11773,6 @@ msgstr "Époques"
 #: users/templates/users/components/year_middle.html
 msgid "Films by decade of release"
 msgstr "Films par décennie de sortie"
-
-#: users/templates/users/components/year_middle.html
-#, python-format
-msgid "from %(old)s (%(old_year)s) to %(new)s (%(new_year)s)"
-msgstr "de %(old)s (%(old_year)s) à %(new)s (%(new_year)s)"
 
 #: users/templates/users/components/year_middle.html
 msgid "Never more than half a star from the others."
@@ -11764,6 +11833,61 @@ msgstr "noté %(mine)s, les autres %(others)s"
 #: users/templates/users/components/year_wall.html
 msgid "Every film of the year"
 msgstr "Tous les films de l’année"
+
+#: users/templates/users/components/year_world.html
+msgid "Around the world"
+msgstr "Le tour du monde"
+
+#: users/templates/users/components/year_world.html
+msgid "Show as"
+msgstr "Afficher en"
+
+#: users/templates/users/components/year_world.html
+msgid "Ranking"
+msgstr "Classement"
+
+#: users/templates/users/components/year_world.html
+msgid "Map"
+msgstr "Carte"
+
+#: users/templates/users/components/year_world.html
+msgid "country"
+msgid_plural "countries"
+msgstr[0] "pays"
+msgstr[1] "pays"
+
+#: users/templates/users/components/year_world.html
+#, python-format
+msgid "%(share)s %% from outside the United States"
+msgstr "%(share)s %% hors des États-Unis"
+
+#: users/templates/users/components/year_world.html
+#, python-format
+msgid "%(share)s %% %(flag)s %(name)s"
+msgstr "%(share)s %% %(flag)s %(name)s"
+
+#: users/templates/users/components/year_world.html
+msgid "And also"
+msgstr "Et aussi"
+
+#: users/templates/users/components/year_world.html
+msgid "Original languages"
+msgstr "Langues originales"
+
+#: users/templates/users/components/year_world.html
+msgid "language"
+msgid_plural "languages"
+msgstr[0] "langue"
+msgstr[1] "langues"
+
+#: users/templates/users/components/year_world.html
+#, python-format
+msgid "and also %(names)s"
+msgstr "et aussi %(names)s"
+
+#: users/templates/users/components/year_world.html
+msgid "Map of the production countries"
+msgstr "Carte des pays de production"
 
 #: users/templates/users/data_export.html users/templates/users/settings.html
 msgid "Export my data"

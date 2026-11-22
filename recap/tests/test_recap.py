@@ -98,7 +98,14 @@ class ReadingTests(TestCase):
         self.assertEqual(response["X-Robots-Tag"], "noindex, noarchive")
         self.assertContains(response, "Seen 0")
         self.assertNotContains(response, "Secret film")
-        self.assertNotContains(response, "?tab=watched")
+
+    def test_a_recap_of_public_entries_leads_to_the_shelf_and_one_of_more_does_not(self):
+        shelf = reverse("actor", args=["omar"]) + "?tab=watched&amp;year=2025"
+        self.assertContains(self.client.get(self.recap.get_absolute_url()), shelf)
+        everything = make_recap(
+            user=self.user, year=YEAR, audience=Recap.Audience.EVERYTHING, today=IN_JANUARY
+        )
+        self.assertNotContains(self.client.get(everything.get_absolute_url()), "?tab=watched")
 
     def test_a_key_nobody_was_given_opens_nothing(self):
         self.assertEqual(self.client.get(reverse("recap", args=["nope-nope"])).status_code, 404)

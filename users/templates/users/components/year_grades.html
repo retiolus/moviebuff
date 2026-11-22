@@ -1,0 +1,21 @@
+{% load i18n l10n %}
+{% comment %}One row per step of grade: the best known titles given it as a fan of
+posters, and a bar that says how many, every bar starting where the others do.{% endcomment %}
+{% if y.grades %}
+<section class="card shadow-sm h-100"><div class="card-body">
+  <h3 class="h6 mb-3">{% if public %}{% translate "Ratings" %}{% else %}{% translate "Your ratings" %}{% endif %}</h3>
+  <ol class="year-grades">
+    {% for row in y.grades %}
+    <li>
+      {% if y.shelf and row.count %}<a class="year-grade{% if row.top %} is-top{% endif %}" href="{{ y.shelf }}&amp;year={{ y.year }}&amp;grade={{ row.step|unlocalize }}">{% else %}<span class="year-grade{% if row.top %} is-top{% endif %}">{% endif %}
+        <span class="year-grade-stars" aria-hidden="true">{{ row.stars }}</span>
+        <span class="visually-hidden">{% blocktranslate with grade=row.step|floatformat:"-1" count counter=row.count %}Graded {{ grade }} out of 5: {{ counter }} title{% plural %}Graded {{ grade }} out of 5: {{ counter }} titles{% endblocktranslate %}</span>
+        <span class="year-grade-fan" aria-hidden="true">{% for each in row.shown %}{% if each.title.poster_url_card %}<img src="{{ each.title.poster_url_card }}" alt="" title="{{ each.title.display_title }}" loading="lazy">{% endif %}{% endfor %}</span>
+        {% localize off %}<svg class="year-grade-bar" width="100%" height="10" aria-hidden="true">{% if row.count %}<rect width="{{ row.width }}%" height="10" rx="5"/>{% endif %}</svg>{% endlocalize %}
+        <span class="year-grade-count" aria-hidden="true">{% if row.count %}{{ row.count }}{% endif %}</span>
+      {% if y.shelf and row.count %}</a>{% else %}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div></section>
+{% endif %}

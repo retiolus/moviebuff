@@ -6,5 +6,5 @@
     {% if year.series.today_x %}<line x1="{{ year.series.today_x }}%" x2="{{ year.series.today_x }}%" y1="0" y2="18" class="tl-today"/>{% endif %}
     {% if drawn.evening is not None %}<circle cx="{{ drawn.evening }}%" cy="9" r="6" class="tl-evening"/>{% endif %}
   </svg>{% endlocalize %}
-  <span class="small text-body-secondary text-end">{% blocktranslate count counter=drawn.row.episodes %}{{ counter }} ep.{% plural %}{{ counter }} ep.{% endblocktranslate %}</span>
+  <span class="tl-count small text-body-secondary text-end">{% blocktranslate count counter=drawn.row.episodes %}{{ counter }} ep.{% plural %}{{ counter }} ep.{% endblocktranslate %}</span>
 </div>

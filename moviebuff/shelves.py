@@ -15,6 +15,7 @@ address is where the choice is kept.
 
 from __future__ import annotations
 
+import math
 from operator import itemgetter
 
 from django.db.models.functions import ExtractYear
@@ -22,7 +23,7 @@ from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.catalogue_language import genre_name
-from moviebuff.viewing_dates import recency
+from moviebuff.viewing_dates import OLDEST_FIRST, recency
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
@@ -53,6 +54,11 @@ REMOTE_LIST = "remote_list"
 # TMDB gives no running time in it.
 FILMOGRAPHY = "filmography"
 PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
+
+# The steps a grade is read in, highest first: half a star apart, as a grade is
+# given. A series graded season by season has the mean of its seasons, which
+# falls between two steps and is read as the nearer one.
+GRADE_STEPS = tuple(step / 2 for step in range(10, 0, -1))
 
 # How many posters a screenful of shelf is, wherever the shelf is drawn.
 POSTERS_PER_PAGE = 12
@@ -237,6 +243,7 @@ def arrangement(request, shelf):
         "decade": _asked_number(request, "decade"),
         "year": _asked_number(request, "year"),
         "genre": request.GET.get("genre", "").strip(),
+        "grade": _asked_grade(request),
     }
 
 
@@ -246,6 +253,20 @@ def _asked_number(request, key):
         return int(request.GET.get(key, ""))
     except ValueError:
         return None
+
+
+def _asked_grade(request):
+    """The step of grade the address asks to be left with, if it names one."""
+    try:
+        grade = float(request.GET.get("grade", ""))
+    except ValueError:
+        return None
+    return grade if grade in GRADE_STEPS else None
+
+
+def grade_step(grade):
+    """The step nearest a grade: 3.6 is a 3½, 3.9 a 4, and 3.75 halfway goes up."""
+    return max(GRADE_STEPS[-1], math.floor(grade * 2 + 0.5) / 2)
 
 
 def decade_of(released):
@@ -279,11 +300,22 @@ def _of_kind(cards, kind):
     return [card for card in cards if card["kind"] == kind] if kind else cards
 
 
+def grade_in(card, year):
+    """The grade a card stands for, the one given in ``year`` when a year is asked.
+
+    A film keeps the grade of each year it was seen in, which is the grade that
+    year's recap counts it by; a series has the one grade its page shows.
+    """
+    if year is not None and card["kind"] == MOVIE and "grades" in card:
+        return card["grades"].get(year)
+    return card["rating"]
+
+
 def _narrow(cards, how):
-    """Keep the cards of the kind asked for, in the decade, genre and year asked for."""
+    """Keep the cards of the kind, decade, genre, year and grade asked for."""
     cards = _of_kind(cards, how["kind"])
-    decade, genre, year = how["decade"], how["genre"], how.get("year")
-    if decade is None and not genre and year is None:
+    decade, genre, year, grade = how["decade"], how["genre"], how.get("year"), how.get("grade")
+    if decade is None and not genre and year is None and grade is None:
         return cards
     return [
         card
@@ -291,7 +323,12 @@ def _narrow(cards, how):
         if (decade is None or card["decade"] == decade)
         and (not genre or genre in card["genres"])
         and (year is None or year in card.get("years", ()))
+        and (grade is None or _graded_at(grade_in(card, year), grade))
     ]
+
+
+def _graded_at(given, step):
+    return given is not None and grade_step(given) == step
 
 
 def read_shelf(request, shelf, cards):
@@ -326,9 +363,17 @@ def read_shelf(request, shelf, cards):
         how["year"] = None
     elif how["year"] is not None and how["year"] not in how["years"]:
         how["years"] = sorted([*how["years"], how["year"]], reverse=True)
-    how["narrowed"] = bool(how["kind"] or how["decade"] or how["genre"] or how["year"])
+    # Every step of grade, held or not, and only on the shelf where the grade on
+    # a card is the account's own record of what it saw.
+    how["grades"] = GRADE_STEPS if how["shelf"] == WATCHED else ()
+    if how["grade"] not in how["grades"]:
+        how["grade"] = None
+    how["narrowed"] = bool(
+        how["kind"] or how["decade"] or how["genre"] or how["year"] or how["grade"] is not None
+    )
     how["asked"] = any(
-        request.GET.get(key) for key in ("sort", "order", "kind", "decade", "genre", "year")
+        request.GET.get(key)
+        for key in ("sort", "order", "kind", "decade", "genre", "year", "grade")
     )
     return arrange(_narrow(cards, how), how), how
 
@@ -465,6 +510,27 @@ def years_seen(user, visible: tuple[str, ...] | None = None) -> dict[str, set[in
     return years
 
 
+def grades_by_year(user, visible: tuple[str, ...] | None = None) -> dict[int, dict[int, float]]:
+    """Map each film to the grade ``user`` gave it in each year, the last one that year.
+
+    The grade :mod:`moviebuff.year_review` counts a film's year by, which the
+    card's own — the latest ever given — need not be.
+    """
+    grades: dict[int, dict[int, float]] = {}
+    rows = (
+        narrowed(
+            Watched.objects.filter(user=user, watched_date__isnull=False, rating__isnull=False),
+            visible,
+        )
+        .annotate(seen_in=ExtractYear("watched_date"))
+        .order_by(*OLDEST_FIRST)
+        .values_list("movie_id", "seen_in", "rating")
+    )
+    for pk, year, grade in rows:
+        grades.setdefault(pk, {})[year] = grade
+    return grades
+
+
 def watched_cards(user, visible: tuple[str, ...] | None = None):
     """A member's watched films and shows as one grid, most recently watched first.
 
@@ -473,8 +539,12 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
     show marked watched in 2023 belongs back at the top the moment a new episode
     of it is logged.
     """
+    graded_in = grades_by_year(user, visible)
     cards = [
-        movie_card(entry.movie, entry.watched_date, rating=entry.rating)
+        {
+            **movie_card(entry.movie, entry.watched_date, rating=entry.rating),
+            "grades": graded_in.get(entry.movie_id, {}),
+        }
         for entry in watched_movies(user, visible)
     ]
     shows = watched_shows(user, visible)
@@ -482,12 +552,15 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
     grades = member_ratings(user, show_ids, visible)
     episodes = episode_totals(show_ids)
     cards += [
-        show_card(
-            show,
-            when,
-            rating=grades.get(show.id),
-            minutes=show_length(show, episodes.get(show.id)),
-        )
+        {
+            **show_card(
+                show,
+                when,
+                rating=grades.get(show.id),
+                minutes=show_length(show, episodes.get(show.id)),
+            ),
+            "grades": {},
+        }
         for show, when in shows
     ]
     seen_in = years_seen(user, visible)

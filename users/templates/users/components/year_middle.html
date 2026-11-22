@@ -31,7 +31,7 @@
       {% localize off %}<svg class="year-ribbon" width="100%" height="32" role="img" aria-label="{% translate 'Genres' %}">{% for part in y.genres %}<rect x="{{ part.x }}%" y="0" width="{{ part.width }}%" height="32" class="rb-{{ part.index }}"><title>{% if part.label %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} · {{ part.percent }} %</title></rect>{% endfor %}</svg>{% endlocalize %}
       <ul class="year-key small">
         {% for part in y.genres %}
-        <li><i class="rb-dot rb-{{ part.index }}" aria-hidden="true"></i>{% if part.key and not public %}<a href="?tab=watched&amp;year={{ y.year }}&amp;genre={{ part.key|urlencode }}">{{ part.label }}</a>{% elif part.key %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} <span class="text-body-secondary">{{ part.percent }} %</span></li>
+        <li><i class="rb-dot rb-{{ part.index }}" aria-hidden="true"></i>{% if part.key and y.shelf %}<a href="{{ y.shelf }}&amp;year={{ y.year }}&amp;genre={{ part.key|urlencode }}">{{ part.label }}</a>{% elif part.key %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} <span class="text-body-secondary">{{ part.percent }} %</span></li>
         {% endfor %}
       </ul>
     </div></section>
@@ -39,10 +39,7 @@
     {% if y.eras %}
     <section class="card shadow-sm year-flex"><div class="card-body">
       <h3 class="h6 mb-3">{% translate "Eras" %}</h3>
-      {% localize off %}<svg class="year-eras" width="100%" height="120" role="img" aria-label="{% translate 'Films by decade of release' %}">{% for era in y.eras %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect>{% if not public %}<a href="?tab=watched&amp;year={{ y.year }}&amp;kind=movie&amp;decade={{ era.label }}">{% endif %}<text x="{{ era.centre }}%" y="116" text-anchor="middle" class="era-label{% if era.top %} is-top{% endif %}">{{ era.label }}</text>{% if not public %}</a>{% endif %}{% endfor %}</svg>{% endlocalize %}
-      {% if y.oldest and y.newest and y.oldest != y.newest %}
-      <p class="small text-body-secondary mb-0 mt-2">{% blocktranslate with old=y.oldest.display_title old_year=y.oldest.release_date.year new=y.newest.display_title new_year=y.newest.release_date.year %}from {{ old }} ({{ old_year }}) to {{ new }} ({{ new_year }}){% endblocktranslate %}</p>
-      {% endif %}
+      {% localize off %}<svg class="year-eras" width="100%" height="120" role="img" aria-label="{% translate 'Films by decade of release' %}">{% for era in y.eras %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect>{% if y.shelf %}<a href="{{ y.shelf }}&amp;year={{ y.year }}&amp;kind=movie&amp;decade={{ era.label }}">{% endif %}<text x="{{ era.centre }}%" y="116" text-anchor="middle" class="era-label{% if era.top %} is-top{% endif %}">{{ era.label }}</text>{% if y.shelf %}</a>{% endif %}{% endfor %}</svg>{% endlocalize %}
     </div></section>
     {% endif %}
   </div>

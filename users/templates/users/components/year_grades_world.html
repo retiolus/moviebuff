@@ -1,0 +1,6 @@
+{% if y.grades or y.countries or y.languages %}
+<div class="row g-3 mb-3">
+  {% if y.grades %}<div class="{% if y.countries or y.languages %}col-lg-6{% else %}col-12{% endif %}">{% include 'users/components/year_grades.html' %}</div>{% endif %}
+  {% if y.countries or y.languages %}<div class="{% if y.grades %}col-lg-6{% else %}col-12{% endif %}">{% include 'users/components/year_world.html' %}</div>{% endif %}
+</div>
+{% endif %}

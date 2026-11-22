@@ -1,4 +1,4 @@
-{% load catalogue i18n %}
+{% load catalogue i18n l10n %}
 {% comment %}
 How a shelf is read, above the shelf it reads: what it is narrowed to, and what
 it is ordered by.
@@ -45,6 +45,19 @@ with an address that says which one it is.{% endcomment %}
             <option value="">{% translate "Any time" %}</option>
             {% for year in shelf.years %}
             <option value="{{ year }}"{% if year == shelf.year %} selected{% endif %}>{{ year }}</option>
+            {% endfor %}
+        </select>
+    </span>
+    {% endif %}
+
+    {% if shelf.grades %}
+    <span class="shelf-controls-pair">
+        <label class="shelf-controls-label" for="shelf-grade">{% translate "Rating" %}</label>
+        <select class="form-select form-select-sm shelf-controls-field" id="shelf-grade"
+                name="grade" data-shelf-control>
+            <option value="">{% translate "Any rating" %}</option>
+            {% for grade in shelf.grades %}
+            <option value="{{ grade|unlocalize }}"{% if grade == shelf.grade %} selected{% endif %}>{{ grade|floatformat:"-1" }} ★</option>
             {% endfor %}
         </select>
     </span>

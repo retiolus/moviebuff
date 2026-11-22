@@ -9,7 +9,9 @@ in moviebuff.year_charts, because the page takes no inline style; a "see all"
 opens the watched shelf narrowed the same way, or unfolds the full list here.
 
 Each block is a template of its own, which a recap shared by link draws too,
-with `public` set: no link back to a shelf, no "your".{% endcomment %}
+with `public` set: no "your". A link to a shelf is drawn when `y.shelf` names
+one, which a shared recap does only when its reader would find the same titles
+there.{% endcomment %}
 {% with y=year %}
 <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
   <div>
@@ -93,7 +95,9 @@ is kept for 1 January, so that the recap still has something to tell.{% endcomme
 {% if not y.until %}
 {% include 'users/components/year_middle.html' %}
 {% include 'users/components/year_podium.html' %}
+{% include 'users/components/year_grades_world.html' %}
 {% include 'users/components/year_people.html' %}
+{% include 'users/components/year_ends.html' %}
 {% endif %}
 {% include 'users/components/year_series.html' %}
 {% include 'users/components/year_wall.html' %}

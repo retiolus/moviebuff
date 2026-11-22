@@ -253,14 +253,12 @@ def genres(read: Year, keep: int = 5) -> list[tuple[str, int]]:
     return [*top, ("", rest)] if rest else top
 
 
-def decades(read: Year) -> tuple[list[tuple[int, int]], object, object]:
-    """The decades the year's films came out in, with the oldest and newest film."""
-    dated = [movie for movie, _ in read.films if movie.release_date]
-    counted = Counter(decade_of(movie.release_date) for movie in dated)
-    if not dated:
-        return [], None, None
-    by_release = sorted(dated, key=lambda movie: movie.release_date)
-    return sorted(counted.items()), by_release[0], by_release[-1]
+def decades(read: Year) -> list[tuple[int, int]]:
+    """The decades the year's films came out in, with how many films each."""
+    counted = Counter(
+        decade_of(movie.release_date) for movie, _ in read.films if movie.release_date
+    )
+    return sorted(counted.items())
 
 
 def graded(user, read: Year, visible: tuple[str, ...] | None = None) -> list[dict]:

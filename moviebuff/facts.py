@@ -74,10 +74,17 @@ def show_facts(show):
 # --- Formatting the values a row holds --------------------------------------
 
 
+# TMDB codes Django names no language by: Mandarin is filed as "zh" and
+# Cantonese under a code of TMDB's own.
+_TMDB_LANGUAGES = {"zh": _("Chinese"), "cn": _("Cantonese"), "tl": _("Tagalog")}
+
+
 def language_name(code):
     """Name a language in the reader's own, falling back to the raw TMDB code."""
     if not code:
         return ""
+    if code in _TMDB_LANGUAGES:
+        return _TMDB_LANGUAGES[code]
     try:
         return get_language_info(code)["name_translated"]
     except KeyError:

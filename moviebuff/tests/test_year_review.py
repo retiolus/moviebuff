@@ -31,6 +31,8 @@ from moviebuff.year_review import (
     undated,
     years_logged,
 )
+from moviebuff.year_titles import extremes, grade_rows
+from moviebuff.year_world import countries, languages
 from movies.models import Movie, Watched, Watchlist
 from notifications.tests.harness import a_member
 from people.models import Credit, Person
@@ -313,3 +315,98 @@ class ChartGeometryTests(SimpleTestCase):
         days = [datetime.date(2026, 8, d) for d in (1, 2, 3, 8, 15)]
         self.assertEqual(longest_run(days), (3, datetime.date(2026, 8, 1)))
         self.assertEqual(favourite_weekday(days), 5)
+
+
+class TitlesOfTheYearTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user(username="dora", password="pwd")
+
+        def film(title, **fields):
+            return Movie.objects.create(title=title, **fields)
+
+        cls.long = film(
+            "Long",
+            runtime="200",
+            release_date=datetime.date(1960, 1, 1),
+            tmdb_vote_count=50,
+            production_countries=[{"code": "JP", "name": "Japan"}],
+            original_language="ja",
+        )
+        cls.short = film(
+            "Short",
+            runtime="80",
+            release_date=datetime.date(2020, 1, 1),
+            tmdb_vote_count=9000,
+            production_countries=[
+                {"code": "FR", "name": "France"},
+                {"code": "JP", "name": "Japan"},
+            ],
+            original_language="fr",
+        )
+        cls.silent = film(
+            "Silent",
+            production_countries=[{"code": "US", "name": "United States of America"}],
+            original_language="xx",
+        )
+        for movie, grade in ((cls.long, 4.5), (cls.short, 3.0), (cls.silent, 4.5)):
+            Watched.objects.create(
+                user=cls.user, movie=movie, watched_date=at(2025, 3), rating=grade
+            )
+        show = TvShow.objects.create(title="Show", original_language="ja")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        episode = TvEpisode.objects.create(season=season, episode_number=1)
+        TvWatch.objects.create(user=cls.user, episode=episode, watched_date=at(2025, 4), rating=3.8)
+        cls.read = read_year(cls.user, 2025)
+
+    def test_each_end_is_named_by_the_two_films_that_say_something_of_it(self):
+        ends = {end["which"]: end["title"] for end in extremes(self.read)}
+        self.assertEqual(ends["longest"], self.long)
+        self.assertEqual(ends["shortest"], self.short)
+        self.assertEqual(ends["oldest"], self.long)
+        self.assertEqual(ends["best_known"], self.short)
+
+    def test_one_film_measured_is_no_end_at_all(self):
+        self.read.films = self.read.films[:1]
+        self.assertEqual(extremes(self.read), [])
+
+    def test_grades_run_step_by_step_a_series_mean_on_the_nearer_one(self):
+        rows = grade_rows(graded(self.user, self.read))
+        self.assertEqual([row["step"] for row in rows], [4.5, 4.0, 3.5, 3.0])
+        counts = {row["step"]: row["count"] for row in rows}
+        self.assertEqual(counts, {4.5: 2, 4.0: 1, 3.5: 0, 3.0: 1})
+        self.assertTrue(rows[0]["top"])
+        self.assertEqual(rows[0]["stars"], "★★★★½")
+
+    def test_a_coproduction_counts_in_each_country_and_the_us_share_needs_the_us(self):
+        drawn = countries(self.read)
+        self.assertEqual([(row["code"], row["count"]) for row in drawn["rows"]][0], ("JP", 2))
+        self.assertEqual(drawn["count"], 3)
+        self.assertEqual(drawn["outside_us"], 67)
+        self.assertIsNone(drawn["first_share"])
+        lit = {each["name"]: each["count"] for each in drawn["map"]["lit"]}
+        self.assertEqual(lit["Japan"], 2)
+
+        self.read.films = [pair for pair in self.read.films if pair[0] != self.silent]
+        without_us = countries(self.read)
+        self.assertIsNone(without_us["outside_us"])
+        self.assertEqual(without_us["first_share"], 100)
+
+    def test_a_title_in_no_language_is_left_out_of_the_languages(self):
+        drawn = languages(self.read)
+        self.assertEqual(drawn["count"], 2)
+        self.assertEqual(drawn["rows"][0]["count"], 2)
+
+    def test_a_country_gone_or_tiny_still_lights_its_dot(self):
+        for code in ("SU", "HK"):
+            Movie.objects.filter(pk=self.long.pk).update(
+                production_countries=[{"code": code, "name": code}]
+            )
+            drawn = countries(read_year(self.user, 2025))
+            with self.subTest(code=code):
+                self.assertIn(code, {each["name"] for each in drawn["map"]["lit"]})
+
+    def test_a_film_nobody_voted_on_is_the_least_known(self):
+        Movie.objects.filter(pk=self.long.pk).update(tmdb_vote_count=0)
+        ends = {end["which"]: end["title"] for end in extremes(read_year(self.user, 2025))}
+        self.assertEqual(ends["least_known"], self.long)

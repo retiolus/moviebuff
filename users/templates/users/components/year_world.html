@@ -1,0 +1,62 @@
+{% load i18n l10n %}
+{% comment %}Countries and languages as ranked bars, or the countries on a map of
+dots. The switch is two radio buttons read by CSS, so it works without script; a
+browser that cannot read it keeps the bars.{% endcomment %}
+{% if y.countries or y.languages %}
+<section class="card shadow-sm h-100 year-world"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+    <h3 class="h6 mb-0">{% translate "Around the world" %}</h3>
+    {% if y.countries %}
+    <div class="year-switch" role="radiogroup" aria-label="{% translate 'Show as' %}">
+      <input type="radio" name="year-world" id="year-world-bars" checked><label for="year-world-bars" title="{% translate 'Ranking' %}"><i class="bi bi-bar-chart-line" aria-hidden="true"></i><span class="visually-hidden">{% translate "Ranking" %}</span></label>
+      <input type="radio" name="year-world" id="year-world-map"><label for="year-world-map" title="{% translate 'Map' %}"><i class="bi bi-globe-europe-africa" aria-hidden="true"></i><span class="visually-hidden">{% translate "Map" %}</span></label>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="year-world-bars">
+    {% with c=y.countries %}{% if c %}
+    <p class="year-world-label">{% translate "Production countries" %}</p>
+    <div class="d-flex flex-wrap align-items-baseline gap-2">
+      <span><span class="year-world-big">{{ c.count }}</span> {% blocktranslate count counter=c.count %}country{% plural %}countries{% endblocktranslate %}</span>
+      {% if c.outside_us is not None %}<span class="year-world-chip">{% blocktranslate with share=c.outside_us %}{{ share }} % from outside the United States{% endblocktranslate %}</span>{% endif %}
+      {% if c.first_share is not None %}<span class="year-world-chip">{% blocktranslate with share=c.first_share flag=c.rows.0.flag name=c.rows.0.name %}{{ share }} % {{ flag }} {{ name }}{% endblocktranslate %}</span>{% endif %}
+    </div>
+    <ol class="year-world-rows">
+      {% for row in c.rows %}
+      <li><span class="year-world-flag" aria-hidden="true">{{ row.flag }}</span><span class="year-world-name">{{ row.name }}</span>{% localize off %}<svg width="100%" height="10" aria-hidden="true"><rect width="100%" height="10" rx="5" class="year-world-track"/><rect width="{{ row.width }}%" height="10" rx="5" class="year-world-fill{% if row.top %} is-top{% endif %}"/></svg>{% endlocalize %}<span class="year-world-count">{{ row.count }}</span></li>
+      {% endfor %}
+    </ol>
+    {% if c.rest %}
+    <ul class="year-world-stamps" aria-label="{% translate 'And also' %}">
+      {% for row in c.rest %}<li title="{{ row.name }} · {{ row.count }}"><span aria-hidden="true">{{ row.flag }}</span><span class="visually-hidden">{{ row.name }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% endif %}{% endwith %}
+
+    {% with l=y.languages %}{% if l %}
+    <p class="year-world-label{% if y.countries %} mt-4{% endif %}">{% translate "Original languages" %}</p>
+    <span><span class="year-world-big">{{ l.count }}</span> {% blocktranslate count counter=l.count %}language{% plural %}languages{% endblocktranslate %}</span>
+    <ol class="year-world-rows is-languages">
+      {% for row in l.rows %}
+      <li><span class="year-world-name">{{ row.name }}</span>{% localize off %}<svg width="100%" height="10" aria-hidden="true"><rect width="100%" height="10" rx="5" class="year-world-track"/><rect width="{{ row.width }}%" height="10" rx="5" class="year-world-fill{% if row.top %} is-top{% endif %}"/></svg>{% endlocalize %}<span class="year-world-count">{{ row.count }}</span></li>
+      {% endfor %}
+    </ol>
+    {% if l.rest %}<p class="small text-body-secondary mt-2 mb-0">{% blocktranslate with names=l.rest|join:", " %}and also {{ names }}{% endblocktranslate %}</p>{% endif %}
+    {% endif %}{% endwith %}
+  </div>
+
+  {% with m=y.countries.map %}{% if m %}
+  <div class="year-world-map">
+    {% localize off %}<svg viewBox="0 0 {{ m.width }} {{ m.height }}" width="100%" role="img" aria-label="{% translate 'Map of the production countries' %}">
+      <path class="year-dots" d="{{ m.land }}"/>
+      {% for lit in m.lit %}<path class="year-dots is-lit shade-{{ lit.shade }}" d="{{ lit.path }}"><title>{{ lit.name }} · {{ lit.count }}</title></path>{% endfor %}
+    </svg>{% endlocalize %}
+    <div class="d-flex flex-wrap align-items-center gap-3 mt-2 small text-body-secondary">
+      <span><span class="year-world-big">{{ y.countries.count }}</span> {% blocktranslate count counter=y.countries.count %}country{% plural %}countries{% endblocktranslate %}</span>
+      <span class="year-world-key" aria-hidden="true"><i class="shade-1"></i>1<i class="shade-2"></i>5<i class="shade-3"></i>25<i class="shade-4"></i>100+</span>
+    </div>
+  </div>
+  {% endif %}{% endwith %}
+</div></section>
+{% endif %}

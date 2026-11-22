@@ -33,6 +33,8 @@ from moviebuff.year_review import (
     wall,
     years_logged,
 )
+from moviebuff.year_titles import extremes, grade_rows
+from moviebuff.year_world import countries, languages
 from movies.models import Watchlist
 from tv.selectors import watchlist_shows
 
@@ -132,7 +134,6 @@ def draw(facts: Facts, until: datetime.date | None = None) -> dict:
     titles = titles_by_day(read)
     run, run_start = longest_run(days)
     weekday = favourite_weekday(days) if len(days) >= WEEKDAY_FROM else None
-    eras, oldest, newest = decades(read)
     directors, actors = most_seen_people(read)
     return {
         "year": year,
@@ -149,9 +150,11 @@ def draw(facts: Facts, until: datetime.date | None = None) -> dict:
         "weekday": WEEKDAYS[weekday] if weekday is not None else "",
         "versus": _versus(against_others(facts.grades, facts.others)),
         "genres": _genres(read),
-        "eras": year_charts.columns(eras),
-        "oldest": oldest,
-        "newest": newest,
+        "eras": year_charts.columns(decades(read)),
+        "extremes": extremes(read),
+        "grades": grade_rows(facts.grades),
+        "countries": countries(read),
+        "languages": languages(read),
         "best": best_rated(facts.grades),
         "best_by_others": [] if facts.grades else best_by_others(seen(read), facts.others),
         "directors": directors,
@@ -180,5 +183,6 @@ def year_page(user, request, today: datetime.date) -> dict:
     # Somebody who already listed what they mean to see is sent there first.
     page["has_watchlist"] = page["starting"] and has_watchlist(user)
     page["years"] = offered_years(years, year)
+    page["shelf"] = "?tab=watched"
     page["undated"] = undated(user)
     return page

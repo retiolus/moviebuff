@@ -106,6 +106,60 @@
 .year-wall .wall-end { outline: 2px solid var(--mb-star); outline-offset: 1px; border-radius: 3px; }
 .year-wall .wall-end b { position: absolute; left: 50%; bottom: -0.5rem; transform: translateX(-50%); background: var(--mb-star); color: var(--mb-inverse-ink); font-size: 0.6rem; padding: 0 0.3rem; border-radius: var(--mb-radius-pill); white-space: nowrap; }
 
+/* The films at either end of the year, by length, age and fame. */
+.year-ends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+.year-end { display: flex; flex-direction: column; min-width: 0; color: var(--mb-ink); text-decoration: none; }
+.year-end img, .year-end .year-noposter { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); box-shadow: var(--mb-shadow-sm); margin-bottom: 0.5rem; }
+.year-end-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mb-ink-faint); }
+.year-end-figure { font-size: 1.15rem; color: var(--mb-ink-strong); }
+.year-end-title { font-size: 0.8rem; color: var(--mb-ink-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Grades: a fan of the best known titles given each, then a bar of how many. */
+.year-grades { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.year-grade { display: grid; grid-template-columns: 5.4rem 6.5rem 1fr 2.2rem; gap: 0.75rem; align-items: center; color: var(--mb-ink-muted); text-decoration: none; }
+.year-grade-stars { color: var(--mb-accent); white-space: nowrap; letter-spacing: 1px; }
+.year-grade-fan { display: flex; min-height: 1px; }
+.year-grade-fan img { flex: none; width: 2.4rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; border: 1.5px solid var(--mb-surface); box-shadow: -3px 0 6px rgb(0 0 0 / 0.25); margin-right: -1.5rem; }
+.year-grade-fan img:last-child { margin-right: 0; }
+.year-grade-bar rect { fill: var(--mb-accent-edge); }
+.year-grade.is-top .year-grade-bar rect { fill: var(--mb-accent); }
+.year-grade-count { font-weight: 800; font-variant-numeric: tabular-nums; }
+.year-grade.is-top .year-grade-count { color: var(--mb-accent); }
+a.year-grade:hover .year-grade-count, a.year-grade:focus-visible .year-grade-count { text-decoration: underline; }
+
+/* Countries and languages, as bars or as a map of dots. */
+.year-switch { display: inline-flex; padding: 2px; border: 1px solid var(--mb-border); border-radius: var(--mb-radius-pill); background: var(--mb-surface-sunken); }
+.year-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.year-switch label { padding: 0.15rem 0.65rem; border-radius: var(--mb-radius-pill); color: var(--mb-ink-muted); cursor: pointer; }
+.year-switch input:checked + label { background: var(--mb-surface); color: var(--mb-accent-strong); box-shadow: var(--mb-shadow-sm); }
+.year-switch input:focus-visible + label { outline: 2px solid var(--mb-accent); outline-offset: 1px; }
+.year-world-map { display: none; }
+.year-world:has(#year-world-map:checked) .year-world-map { display: block; }
+.year-world:has(#year-world-map:checked) .year-world-bars { display: none; }
+.year-world-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mb-ink-faint); margin-bottom: 0.3rem; }
+.year-world-big { font-size: 2rem; font-weight: var(--mb-heading-weight); letter-spacing: var(--mb-heading-tracking); color: var(--mb-ink-strong); line-height: 1; }
+.year-world-chip { display: inline-block; padding: 0.15rem 0.65rem; border: 1px solid var(--mb-accent-edge); border-radius: var(--mb-radius-pill); background: var(--mb-accent-tint); color: var(--mb-accent-strong); font-size: 0.8rem; font-weight: 600; }
+.year-world-rows { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.year-world-rows li { display: grid; grid-template-columns: 1.6rem 8rem 1fr 2.5rem; gap: 0.6rem; align-items: center; }
+.year-world-rows.is-languages li { grid-template-columns: 7rem 1fr 2.5rem; }
+.year-world-flag { font-size: 1.3rem; line-height: 1; }
+.year-world-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.year-world-track { fill: var(--mb-surface-sunken); }
+.year-world-fill { fill: var(--mb-accent-edge); }
+.year-world-fill.is-top { fill: var(--mb-accent); }
+.year-world-count { text-align: right; color: var(--mb-ink-muted); font-variant-numeric: tabular-nums; }
+.year-world-stamps { list-style: none; margin: 0.9rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.year-world-stamps li { font-size: 1.15rem; line-height: 1; padding: 0.25rem 0.3rem; border: 1px dashed var(--mb-border); border-radius: var(--mb-radius-sm); }
+.year-dots { fill: none; stroke: var(--mb-border); stroke-width: 0.8; stroke-linecap: round; }
+.year-dots.is-lit { stroke-width: 1; }
+.shade-1 { stroke: var(--mb-accent-edge); background: var(--mb-accent-edge); }
+.shade-2 { stroke: var(--mb-accent); stroke-opacity: 0.55; background: var(--mb-accent); }
+.year-world-key .shade-2 { opacity: 0.55; }
+.shade-3 { stroke: var(--mb-accent); background: var(--mb-accent); }
+.shade-4 { stroke: var(--mb-accent-strong); background: var(--mb-accent-strong); }
+.year-world-key { display: inline-flex; align-items: center; gap: 0.3rem; }
+.year-world-key i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-left: 0.35rem; }
+
 .year-noposter { display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; padding: 0.2rem; background: var(--mb-surface-sunken); color: var(--mb-ink-muted); font-size: 0.65rem; line-height: 1.2; text-align: center; overflow: hidden; border-radius: 3px; }
 .year-caught { display: flex; }
 .year-caught img { width: 3rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); border: 2px solid var(--mb-surface); box-shadow: var(--mb-shadow-sm); margin-left: -0.8rem; }
@@ -119,12 +173,26 @@
     .year-heatmap-weeks { display: none; }
     .year-heatmap-months { display: block; }
     .vs-row { grid-template-columns: 7.5rem 1fr; }
-    .vs-name img, .tl-name img { display: none; }
-    .tl-row { grid-template-columns: 6.5rem 1fr 3rem; }
+    .vs-name img { display: none; }
+    /* Two lines a series: its whole name and count, then the year at full width. */
+    .tl-row { grid-template-columns: 1fr auto; grid-template-areas: "name count" "track track"; row-gap: 0.3rem; padding: 0.45rem 0; }
+    .tl-name { grid-area: name; }
+    .tl-name span { white-space: normal; }
+    .tl-name img { width: 1.3rem; }
+    .tl-track { grid-area: track; }
+    .tl-count { grid-area: count; }
+    .tl-head { grid-template-areas: "track track"; padding-bottom: 0; }
+    .tl-head > span { display: none; }
+    .tl-months { grid-area: track; }
     .year-podium { grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
     .year-podium .small { display: none; }
     .year-podium b { width: 1.5rem; height: 1.5rem; font-size: 0.75rem; }
     .year-podium li:first-child b { width: 1.8rem; height: 1.8rem; font-size: 0.9rem; }
+    .year-ends { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .year-grade { grid-template-columns: 4.4rem 4.6rem 1fr 2rem; gap: 0.5rem; }
+    .year-grade-stars { font-size: 0.8rem; letter-spacing: 0; }
+    .year-grade-fan img { width: 1.8rem; margin-right: -1.15rem; }
+    .year-world-rows li { grid-template-columns: 1.6rem 6.5rem 1fr 2.2rem; }
 }
 
 /* A recap shared by link: the year's films behind the title. */

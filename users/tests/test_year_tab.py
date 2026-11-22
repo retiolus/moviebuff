@@ -4,11 +4,12 @@ import datetime
 import re
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import Visibility
+from moviebuff.shelves import GRADE_STEPS, grade_step
 from movies.models import Movie, Watched, Watchlist
 
 
@@ -119,8 +120,8 @@ class YearTabTests(TestCase):
         response = self.client.get(reverse("actor", args=["patient"]), {"tab": "year"})
         self.assertContains(response, "Every film of the year")
         self.assertContains(response, "arrives on 1 January")
-        self.assertNotContains(response, "year-podium")
-        self.assertNotContains(response, "year-ribbon")
+        for verdict in ("year-podium", "year-ribbon", "year-grades", "year-world", "year-ends"):
+            self.assertNotContains(response, verdict)
 
     def test_a_past_year_shows_whatever_little_it_holds(self):
         self.client.force_login(self.user)
@@ -153,3 +154,42 @@ class YearTabTests(TestCase):
         )
         titles = {card["title"] for card in response.context["page_obj"].object_list}
         self.assertEqual(titles, {"Rewatched", "First time"})
+
+    def _shelf(self, **asked):
+        response = self.client.get(reverse("actor", args=["alice"]), {"tab": "watched", **asked})
+        return {card["title"] for card in response.context["page_obj"].object_list}, response
+
+    def test_a_past_year_draws_its_grades_its_countries_and_its_extremes(self):
+        self.client.force_login(self.user)
+        response = self._page(year=self.year)
+        self.assertContains(response, "year-grades")
+        self.assertContains(response, f'href="?tab=watched&amp;year={self.year}&amp;grade=4.5"')
+
+    def test_a_grade_is_read_as_given_in_the_year_asked_for(self):
+        changed = Movie.objects.create(title="Changed my mind")
+        Watched.objects.create(
+            user=self.user, movie=changed, watched_date=at(self.year, 2), rating=3.0
+        )
+        Watched.objects.create(
+            user=self.user, movie=changed, watched_date=at(self.year + 1, 2), rating=5.0
+        )
+        self.client.force_login(self.user)
+        self.assertIn("Changed my mind", self._shelf(year=self.year, grade="3.0")[0])
+        self.assertNotIn("Changed my mind", self._shelf(year=self.year, grade="5.0")[0])
+        self.assertIn("Changed my mind", self._shelf(grade="5")[0])
+
+    def test_every_step_of_grade_is_offered_and_no_other(self):
+        self.client.force_login(self.user)
+        titles, response = self._shelf(grade="1.0")
+        self.assertEqual(response.context["shelf"]["grades"], GRADE_STEPS)
+        self.assertEqual(titles, set())
+        titles, response = self._shelf(grade="2.8")
+        self.assertIsNone(response.context["shelf"]["grade"])
+        self.assertIn("First time", titles)
+
+
+class GradeStepTests(SimpleTestCase):
+    def test_a_grade_between_two_steps_is_read_as_the_nearer(self):
+        for given, step in ((3.6, 3.5), (3.9, 4.0), (3.75, 4.0), (3.0, 3.0), (0.2, 0.5)):
+            with self.subTest(given=given):
+                self.assertEqual(grade_step(given), step)

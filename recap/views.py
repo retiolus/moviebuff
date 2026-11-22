@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
@@ -149,15 +150,15 @@ def shared(request, key):
     if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
     card_url = absolute_url(recap.get_card_url()) if recap.card_drawn_at else ""
+    year = draw(revive(recap.facts))
+    # A recap of public entries counts what a visitor reads on the member's shelf,
+    # so its blocks lead there; one that counts more would lead to fewer titles.
+    if recap.audience == Recap.Audience.PUBLIC:
+        year["shelf"] = reverse("actor", args=[recap.user.username]) + "?tab=watched"
     response = render(
         request,
         "recap/shared.html",
-        {
-            "recap": recap,
-            "owner": recap.user,
-            "year": draw(revive(recap.facts)),
-            "card_url": card_url,
-        },
+        {"recap": recap, "owner": recap.user, "year": year, "card_url": card_url},
     )
     response["X-Robots-Tag"] = "noindex, noarchive"
     return response
