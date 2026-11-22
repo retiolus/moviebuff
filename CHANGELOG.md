@@ -70,6 +70,7 @@
 - Web apps can look an account up from the browser, as WebFinger requires.
 - Servers that look for WebFinger through host-meta now find it.
 - Mastodon shows how many likes and boosts a post has, and can find its replies.
+- A NeoDB post that quotes its comment no longer shows it twice.
 
 ### Upgrading
 

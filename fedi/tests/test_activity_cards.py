@@ -138,6 +138,24 @@ class BuildCardTests(TestCase):
         self.assertEqual(card["action"], NOTE)
         self.assertIn("hello from bob", card["content_html"])
 
+    def test_a_sentence_that_quotes_its_comment_shows_it_once(self):
+        said = "Got 45 mins in &amp; had to  stop it"
+        comment = {"type": "Comment", "content": "Got 45 mins in & had to stop it"}
+        for content, review in (
+            (f'stopped watching <a href="https://neodb.example/m/1">The Invite</a><br>{said}', ""),
+            ("stopped watching The Invite", "Got 45 mins in & had to stop it"),
+        ):
+            with self.subTest(content=content):
+                obj = {
+                    "id": "https://neodb.example/p/1",
+                    "content": content,
+                    "relatedWith": [{"type": "Status", "status": "dropped"}, comment],
+                }
+                card = build_card(obj, created=timezone.now())
+                self.assertEqual(card["action"], NOTE)
+                self.assertIn("stopped watching", card["content_html"])
+                self.assertEqual(card["review"], review)
+
     def test_a_classified_note_with_empty_fields_falls_back_to_its_sentence(self):
         # Otherwise the card would be blank: better the sentence than nothing.
         card = build_card({"id": "https://remote/note/3", "content": "I watched this"})

@@ -9,12 +9,14 @@ import calendar
 import re
 from datetime import UTC, datetime, time
 from functools import wraps
+from html import unescape
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.html import strip_tags
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
@@ -72,6 +74,12 @@ _ROUGH_DATE = re.compile(rf"</a> in (?:({'|'.join(calendar.month_name[1:])}) )?\
 
 def _first_line(content) -> str:
     return content.split("<br>", 1)[0] if isinstance(content, str) else ""
+
+
+def _says(sanitized_html: str, text: str) -> bool:
+    """Whether sanitized markup already carries a plain text, spacing aside."""
+    said = " ".join(unescape(strip_tags(sanitized_html)).split())
+    return " ".join(text.split()) in said
 
 
 # Where a shelf standing puts a title on a poster's page; one table for both kinds,
@@ -510,6 +518,9 @@ def build_card(
         content_html = mark_safe(
             localize_movie_links(sanitize_remote_html(obj.get("content") or ""), movie_page)
         )
+        if review and _says(content_html, review):
+            # A catalogue peer's sentence already quotes the comment it attaches.
+            review = ""
 
     return {
         "action": action,
