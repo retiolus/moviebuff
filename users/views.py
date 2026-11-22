@@ -60,11 +60,11 @@ from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, win
 from moviebuff.calendar_freshness import queue_warm
 from moviebuff.countries import (
     COUNTRIES,
-    country_name,
     forget_served_countries,
     reference_country,
 )
 from moviebuff.facts import flag
+from moviebuff.iso_names import country_name
 from moviebuff.pagination import page_of, paged_render
 from moviebuff.shelves import (
     ACTIVITY,

@@ -398,13 +398,16 @@ class TitlesOfTheYearTests(TestCase):
         self.assertEqual(drawn["rows"][0]["count"], 2)
 
     def test_a_country_gone_or_tiny_still_lights_its_dot(self):
-        for code in ("SU", "HK"):
+        for code, name in (
+            ("SU", "USSR, Union of Soviet Socialist Republics"),
+            ("HK", "Hong Kong"),
+        ):
             Movie.objects.filter(pk=self.long.pk).update(
                 production_countries=[{"code": code, "name": code}]
             )
             drawn = countries(read_year(self.user, 2025))
             with self.subTest(code=code):
-                self.assertIn(code, {each["name"] for each in drawn["map"]["lit"]})
+                self.assertIn(name, {each["name"] for each in drawn["map"]["lit"]})
 
     def test_a_film_nobody_voted_on_is_the_least_known(self):
         Movie.objects.filter(pk=self.long.pk).update(tmdb_vote_count=0)

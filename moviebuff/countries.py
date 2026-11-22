@@ -16,36 +16,40 @@ is actually published for. Nothing is added to ``requirements.txt`` for it.
 
 from django.conf import settings
 from django.core.cache import cache
-from django.utils.translation import gettext_lazy as _
+
+from moviebuff.iso_names import lazy_country_name
 
 # ISO 3166-1 alpha-2, which is what TMDB keys its release dates and its watch
 # providers by, so the code stored here is the code sent back to it.
-COUNTRIES = (
-    ("FR", _("France")),
-    ("BE", _("Belgium")),
-    ("CH", _("Switzerland")),
-    ("CA", _("Canada")),
-    ("LU", _("Luxembourg")),
-    ("GB", _("United Kingdom")),
-    ("IE", _("Ireland")),
-    ("US", _("United States")),
-    ("AU", _("Australia")),
-    ("NZ", _("New Zealand")),
-    ("DE", _("Germany")),
-    ("AT", _("Austria")),
-    ("NL", _("Netherlands")),
-    ("ES", _("Spain")),
-    ("PT", _("Portugal")),
-    ("IT", _("Italy")),
-    ("PL", _("Poland")),
-    ("SE", _("Sweden")),
-    ("NO", _("Norway")),
-    ("DK", _("Denmark")),
-    ("FI", _("Finland")),
-    ("BR", _("Brazil")),
-    ("MX", _("Mexico")),
-    ("JP", _("Japan")),
-    ("KR", _("South Korea")),
+COUNTRIES = tuple(
+    (code, lazy_country_name(code))
+    for code in (
+        "FR",
+        "BE",
+        "CH",
+        "CA",
+        "LU",
+        "GB",
+        "IE",
+        "US",
+        "AU",
+        "NZ",
+        "DE",
+        "AT",
+        "NL",
+        "ES",
+        "PT",
+        "IT",
+        "PL",
+        "SE",
+        "NO",
+        "DK",
+        "FI",
+        "BR",
+        "MX",
+        "JP",
+        "KR",
+    )
 )
 
 # Where a member who has never opened the setting is assumed to be reading from.
@@ -60,11 +64,6 @@ LANGUAGE_COUNTRY = {"fr": "FR", "en": "US"}
 # long enough that the query is not run per page.
 _SERVED_CACHE_KEY = "calendar:countries"
 _SERVED_CACHE_SECONDS = 60 * 60
-
-
-def country_name(code):
-    """The reader's word for a country, or the bare code for one nobody named."""
-    return dict(COUNTRIES).get((code or "").upper(), code or "")
 
 
 def reference_country(profile, language=""):

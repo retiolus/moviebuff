@@ -103,7 +103,9 @@ belongs in CI.
 
 Nothing else has to change: the settings screen and the footer switcher both
 read `LANGUAGES`, and `UserProfile.language` takes its choices from the same
-list through a callable, so no migration is written.
+list through a callable, so no migration is written. Countries and languages
+are not in the catalogue: `moviebuff/iso_names.py` reads their names, already
+translated, from ISO's lists as `pycountry` ships them.
 
 ## How a language is chosen
 

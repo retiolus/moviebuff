@@ -22,6 +22,9 @@ from django.utils.formats import number_format
 from django.utils.translation import get_language_info
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.iso_names import country_name
+from moviebuff.iso_names import language_name as iso_language_name
+
 # TMDB's own words for where a title stands, mapped to ours so a French reader
 # is not told "Returning Series". Anything it invents later falls through
 # untranslated rather than disappearing.
@@ -74,21 +77,15 @@ def show_facts(show):
 # --- Formatting the values a row holds --------------------------------------
 
 
-# TMDB codes Django names no language by: Mandarin is filed as "zh" and
-# Cantonese under a code of TMDB's own.
-_TMDB_LANGUAGES = {"zh": _("Chinese"), "cn": _("Cantonese"), "tl": _("Tagalog")}
-
-
 def language_name(code):
     """Name a language in the reader's own, falling back to the raw TMDB code."""
     if not code:
         return ""
-    if code in _TMDB_LANGUAGES:
-        return _TMDB_LANGUAGES[code]
     try:
         return get_language_info(code)["name_translated"]
     except KeyError:
-        return code.upper()
+        # Django names the languages it is translated into; ISO names the rest.
+        return iso_language_name(code) or code.upper()
 
 
 def money(amount):
@@ -181,10 +178,13 @@ def _original_title(subject, title):
 def _countries(countries):
     values = []
     for entry in (countries or [])[:MAX_VALUES]:
-        name = (entry or {}).get("name") or ""
-        if not name:
+        code = (entry or {}).get("code") or ""
+        said = (entry or {}).get("name") or ""
+        if not said:
             continue
-        values.append({"text": name, "flag": flag((entry or {}).get("code"))})
+        # TMDB's name, which is English, only for a code ISO never gave.
+        name = country_name(code, said)
+        values.append({"text": name, "flag": flag(code)})
     return values
 
 

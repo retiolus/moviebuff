@@ -15,8 +15,8 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from moviebuff.countries import country_name
 from moviebuff.facts import flag, language_name
+from moviebuff.iso_names import country_name
 from moviebuff.year_review import Year
 
 COUNTRY_ROWS = 5
@@ -40,13 +40,6 @@ def _world() -> dict:
 def _titles(read: Year) -> list:
     shows = {show.pk: show for show, _ in read.episodes}.values()
     return [*(movie for movie, _ in read.films), *shows]
-
-
-def _country(code: str, said: str) -> str:
-    # The countries a reader can pick are named in their language; any other
-    # keeps the name TMDB gave it rather than a bare code.
-    named = str(country_name(code))
-    return said if named == code and said else named
 
 
 def _ranked(counted: Counter, names: dict) -> list[tuple[str, int]]:
@@ -90,7 +83,7 @@ def countries(read: Year) -> dict | None:
         outside_us += "US" not in codes
         counted.update(codes.keys())
         for code, said in codes.items():
-            names[code] = _country(code, said)
+            names[code] = country_name(code, said)
     if not counted:
         return None
     ranked = _ranked(counted, names)

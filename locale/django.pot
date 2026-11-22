@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 11:49+0100\n"
+"POT-Creation-Date: 2026-11-22 18:12+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7583,106 +7583,6 @@ msgctxt "genre"
 msgid "Western"
 msgstr ""
 
-#: moviebuff/countries.py
-msgid "France"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Belgium"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Switzerland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Canada"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Luxembourg"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "United Kingdom"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Ireland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "United States"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Australia"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "New Zealand"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Germany"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Austria"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Netherlands"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Spain"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Portugal"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Italy"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Poland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Sweden"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Norway"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Denmark"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Finland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Brazil"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Mexico"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Japan"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "South Korea"
-msgstr ""
-
 #: moviebuff/facts.py
 msgid "Rumoured"
 msgstr ""
@@ -7769,18 +7669,6 @@ msgstr ""
 
 #: moviebuff/facts.py
 msgid "Networks"
-msgstr ""
-
-#: moviebuff/facts.py
-msgid "Chinese"
-msgstr ""
-
-#: moviebuff/facts.py
-msgid "Cantonese"
-msgstr ""
-
-#: moviebuff/facts.py
-msgid "Tagalog"
 msgstr ""
 
 #. Translators: a sum of money in US dollars, e.g. "$465,516,248".
