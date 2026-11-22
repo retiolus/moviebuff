@@ -91,6 +91,7 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(note["tag"][0]["type"], "TVShow")
         self.assertIn(self.show.get_absolute_url(), note["tag"][0]["href"])
         self.assertIn("Breaking Bad", note["content"])
+        self.assertEqual(note["attachment"][0]["name"], "Poster: Breaking Bad")
 
     def test_marking_watched_ticks_the_episodes_without_a_note_each(self):
         set_watched(self.user, self.show, episodes_watched=[self.e1, self.e2])
@@ -294,6 +295,7 @@ class TvEntryFederationTests(TestCase):
             [("Status", "progress")],
         )
         self.assertEqual(note["relatedWith"][0]["withRegardTo"], note["tag"][0]["href"])
+        self.assertEqual(note["attachment"][0]["name"], "Poster: Breaking Bad")
 
     def test_the_episode_that_completes_a_season_tells_a_catalogue_it_is_seen(self):
         # Seen whole once every episode is, whichever came last — and the grade

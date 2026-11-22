@@ -90,7 +90,8 @@ def tv_body(
             # episode's title.
             body["summary"] = f"Spoiler: {tv_spoiler_label(subject, level)}"
             body["sensitive"] = True
-    poster = show_of(subject, level).poster_url_card
-    if poster:
-        body["attachment"] = poster_attachment(poster)
+    show = show_of(subject, level)
+    if show.poster_url_card:
+        # The series' poster at every level, so named after the series, never a spoiled episode.
+        body["attachment"] = poster_attachment(show.poster_url_card, f"Poster: {show.title}")
     return body

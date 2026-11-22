@@ -44,13 +44,10 @@ _NOTE_FRAME = (
 )
 
 
-def poster_attachment(url: str, name: str = "") -> list[dict]:
-    """Return the one-element attachment list a poster travels as."""
+def poster_attachment(url: str, name: str) -> list[dict]:
+    """Return the one-element attachment list a poster travels as, ``name`` its alt text."""
     media_type, _ = mimetypes.guess_type(url)
-    attachment = {"type": "Document", "mediaType": media_type or "image/jpeg", "url": url}
-    if name:
-        attachment["name"] = name
-    return [attachment]
+    return [{"type": "Document", "mediaType": media_type or "image/jpeg", "url": url, "name": name}]
 
 
 def may_deliver(user: AbstractBaseUser) -> bool:
