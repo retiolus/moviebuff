@@ -67,6 +67,7 @@
 - Other servers find an account however they write the case of its name.
 - Posts from other servers are accepted up to 1 MB, as on Mastodon.
 - A delivery another server refuses for good is no longer sent again.
+- Web apps can look an account up from the browser, as WebFinger requires.
 
 ### Upgrading
 

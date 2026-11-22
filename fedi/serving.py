@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from functools import wraps
 
 from django.conf import settings
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotFound, JsonResponse
 from django.urls import get_resolver
 from django.utils.cache import patch_cache_control, patch_vary_headers
 
@@ -44,6 +44,26 @@ def shared(response):
         response, public=True, max_age=SHARED_FOR, stale_while_revalidate=SHARED_FOR
     )
     return response
+
+
+def open_to_browsers(view):
+    """Let a page on any site read the answer, a 404 too, as WebFinger owes (RFC 7033 §5)."""
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if request.method == "OPTIONS":
+            response = HttpResponse(status=204)
+        else:
+            try:
+                response = view(request, *args, **kwargs)
+            except Http404:
+                response = HttpResponseNotFound()
+        response["Access-Control-Allow-Origin"] = "*"
+        response["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
+        response["Access-Control-Max-Age"] = "86400"
+        return response
+
+    return wrapper
 
 
 def as2(data, *, signer) -> JsonResponse:

@@ -2,7 +2,6 @@ import json
 import mimetypes
 import re
 from datetime import timedelta
-from functools import wraps
 from math import ceil
 from typing import NamedTuple
 from urllib.parse import urlparse
@@ -144,6 +143,7 @@ from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
 from .serving import (
     as2,
+    open_to_browsers,
     page_number,
     reader_for,
     refused,
@@ -946,23 +946,6 @@ NODEINFO_REPOSITORY = REPOSITORY
 NODEINFO_HOMEPAGE = REPOSITORY
 
 
-def nodeinfo_public(view):
-    """Let browsers read NodeInfo: crawlers like FediDB fetch it client-side."""
-
-    @wraps(view)
-    def wrapper(request, *args, **kwargs):
-        if request.method == "OPTIONS":
-            response = HttpResponse(status=204)
-        else:
-            response = view(request, *args, **kwargs)
-        response["Access-Control-Allow-Origin"] = "*"
-        response["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
-        response["Access-Control-Max-Age"] = "86400"
-        return response
-
-    return wrapper
-
-
 def _nodeinfo_active_users(since):
     """Count local accounts that published anything since ``since``."""
     return (
@@ -1020,7 +1003,7 @@ def _nodeinfo_response(version):
     return response
 
 
-@nodeinfo_public
+@open_to_browsers
 def nodeinfo_wellknown(request):
     """Point discovery at the NodeInfo documents this server serves."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1040,7 +1023,7 @@ def nodeinfo_wellknown(request):
     return shared(JsonResponse(data))
 
 
-@nodeinfo_public
+@open_to_browsers
 def nodeinfo_2_1(request):
     """Expose NodeInfo 2.1 metadata."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1048,7 +1031,7 @@ def nodeinfo_2_1(request):
     return _nodeinfo_response("2.1")
 
 
-@nodeinfo_public
+@open_to_browsers
 def nodeinfo_2_0(request):
     """Expose NodeInfo 2.0 metadata (compat)."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1062,6 +1045,7 @@ def moviebuff_wellknown(request):
     return JsonResponse(data)
 
 
+@open_to_browsers
 def webfinger(request):
     """Return a minimal WebFinger JRD for a local ActivityPub actor."""
     if not settings.ACTIVITYPUB_ENABLED:

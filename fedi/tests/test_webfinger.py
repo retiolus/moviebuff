@@ -145,3 +145,19 @@ class WebfingerTests(TestCase):
 
         self.assertEqual(exact.json()["subject"], "acct:BOB@example.com")
         self.assertEqual(guess.status_code, 404)
+
+    def test_webfinger_is_readable_from_any_page_found_or_not(self):
+        get_user_model().objects.create_user(username="alice", password="pwd")
+
+        for resource, status in (("acct:alice@example.com", 200), ("acct:nobody@example.com", 404)):
+            with self.subTest(resource=resource):
+                response = self.client.get(
+                    "/.well-known/webfinger",
+                    {"resource": resource},
+                    HTTP_ORIGIN="https://elk.zone",
+                )
+                self.assertEqual(response.status_code, status)
+                self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+        preflight = self.client.options("/.well-known/webfinger")
+        self.assertEqual(preflight.status_code, 204)
+        self.assertIn("GET", preflight["Access-Control-Allow-Methods"])
