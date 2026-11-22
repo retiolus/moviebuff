@@ -61,12 +61,14 @@
 - An imported series records which service it came from.
 - Imported Letterboxd reviews no longer show their HTML; links to other sites keep their address.
 - Imports keep reviews whole, up to 10,000 characters.
+- Reviews an earlier import cut short come back whole.
 
 ### Upgrading
 
 - `sudo systemctl try-restart 'moviebuff*.service'`
 - `venv/bin/python manage.py migrate --noinput`
 - `venv/bin/python manage.py collectstatic --noinput`
+- `venv/bin/python manage.py restore_cut_reviews`
 
 ## 0.2.2 — 2026-11-19
 
