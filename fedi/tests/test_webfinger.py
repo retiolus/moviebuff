@@ -1,5 +1,9 @@
+from xml.etree import ElementTree
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+
+XRD = "http://docs.oasis-open.org/ns/xri/xrd-1.0"
 
 
 @override_settings(
@@ -161,3 +165,54 @@ class WebfingerTests(TestCase):
         preflight = self.client.options("/.well-known/webfinger")
         self.assertEqual(preflight.status_code, 204)
         self.assertIn("GET", preflight["Access-Control-Allow-Methods"])
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class HostMetaTests(TestCase):
+    TEMPLATE = "https://example.com/.well-known/webfinger?resource={uri}"
+
+    def test_host_meta_points_at_webfinger_in_xrd(self):
+        response = self.client.get("/.well-known/host-meta", HTTP_ORIGIN="https://elk.zone")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/xrd+xml; charset=utf-8")
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
+        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+        self.assertIn("Accept", response["Vary"].split(", "))
+        link = ElementTree.fromstring(response.content).find(f"{{{XRD}}}Link")
+        self.assertEqual(link.attrib, {"rel": "lrdd", "template": self.TEMPLATE})
+
+    def test_host_meta_stays_xrd_unless_json_is_preferred(self):
+        for accept in ("*/*", "text/html,*/*;q=0.8", "application/xrd+xml, application/json;q=0.1"):
+            with self.subTest(accept=accept):
+                response = self.client.get("/.well-known/host-meta", HTTP_ACCEPT=accept)
+
+                self.assertEqual(response["Content-Type"], "application/xrd+xml; charset=utf-8")
+
+    def test_host_meta_answers_in_json_where_asked(self):
+        for path, accept in (
+            ("/.well-known/host-meta.json", "*/*"),
+            ("/.well-known/host-meta", "application/json"),
+            ("/.well-known/host-meta", "application/jrd+json"),
+        ):
+            with self.subTest(path=path, accept=accept):
+                response = self.client.get(path, HTTP_ACCEPT=accept)
+
+                self.assertEqual(response["Content-Type"], "application/json")
+                self.assertEqual(
+                    response.json(), {"links": [{"rel": "lrdd", "template": self.TEMPLATE}]}
+                )
+
+    def test_host_meta_answers_a_preflight(self):
+        response = self.client.options("/.well-known/host-meta")
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response["Access-Control-Allow-Origin"], "*")
+
+    @override_settings(ACTIVITYPUB_ENABLED=False)
+    def test_host_meta_is_absent_without_federation(self):
+        self.assertEqual(self.client.get("/.well-known/host-meta").status_code, 404)

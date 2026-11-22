@@ -5,6 +5,7 @@ from datetime import timedelta
 from math import ceil
 from typing import NamedTuple
 from urllib.parse import urlparse
+from xml.sax.saxutils import quoteattr
 
 from django.conf import settings
 from django.contrib import messages
@@ -1043,6 +1044,32 @@ def moviebuff_wellknown(request):
     """Optional simple well-known for MovieBuff software identification."""
     data = {"software": "moviebuff"}
     return JsonResponse(data)
+
+
+HOST_META_TYPES = ["application/xrd+xml", "application/json", "application/jrd+json"]
+HOST_META = """<?xml version="1.0" encoding="UTF-8"?>
+<XRD xmlns="http://docs.oasis-open.org/ns/xri/xrd-1.0">
+  <Link rel="lrdd" template={template}/>
+</XRD>
+"""
+
+
+@open_to_browsers
+def host_meta(request, as_json=False):
+    """Point at WebFinger for the servers that look for it there first (RFC 6415), as Mastodon."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    template = f"{absolute_url(reverse('webfinger'))}?resource={{uri}}"
+    if as_json or "json" in (request.get_preferred_type(HOST_META_TYPES) or ""):
+        response = JsonResponse({"links": [{"rel": "lrdd", "template": template}]})
+    else:
+        response = HttpResponse(
+            HOST_META.format(template=quoteattr(template)),
+            content_type="application/xrd+xml; charset=utf-8",
+        )
+    if not as_json:
+        patch_vary_headers(response, ["Accept"])
+    return shared(response)
 
 
 @open_to_browsers
