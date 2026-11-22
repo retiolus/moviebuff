@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-11-22
 
 ### Added
 
@@ -15,34 +15,34 @@
 - Administration lists can be sorted and filtered.
 - The moderators' notifications tab is now Server, shown only when used.
 - Removing a remote post asks first and can be undone.
+- Moderators remove a review alone or a whole post; the entry stays in your library.
 - A title's page puts its grades and details under the poster, and on a phone reads top to bottom.
 - A title has one rating and one review, kept on your first viewing of it.
 - A movie not out yet can no longer be marked watched or rated.
 - A series you dropped stays dropped until you log an episode watched after dropping it.
 - A review is sent to your followers whenever you write or rewrite it, even on an old viewing.
-- A Jellyfin play older than 30 days is published without being sent to your followers.
 - The hour to take something back in one press counts from its post, not from a later edit.
 - A viewing can no longer be dated in the future; one logged for today keeps its time.
 - Saving a log without changing anything says so and posts nothing.
 - Taking an entry back follows one rule for movies and series, wherever it is done.
+- Taking back an entry that never had a post deletes it.
 - Removing a season or a series takes every episode ticked under it and your standing.
 - The page asking what becomes of an old post is shorter.
-- In the installed app, a page on its way shows a bar at the top.
-- Touching a link again while its page loads no longer starts the load over.
-- Pages load faster: browsers keep stylesheets and scripts until they change.
-- Imports and Jellyfin hold back titles not out yet, future dates and viewings you took off.
-- Jellyfin asks before logging a rewatch, or a rating with nothing watched.
-- Jellyfin logs a play at the time it happened, and a season marked played as one post.
-- An import never sends anything to your followers, even when it completes a post.
-- A Jellyfin title you sort goes out to your usual audience, no longer unlisted.
-- Taking back an entry that never had a post deletes it.
 - Settings › Federation no longer has switches per kind of entry: each entry's visibility decides.
-- Moderators remove a review alone or a whole post; the entry stays in your library.
 - When two pages of one movie are merged, your posts about it name the page kept.
-- An import moves a series' standing by the site's rules, and keeps today's time.
 - A review can be 2,000 characters long, for a movie as for a series.
 - Reviews from other servers are kept up to 10,000 characters.
 - A long review or post folds behind Read more in feeds and review lists, never on its own page.
+- Imports and Jellyfin hold back titles not out yet, future dates and viewings you took off.
+- An import moves a series' standing by the site's rules, and keeps today's time.
+- An import never sends anything to your followers, even when it completes a post.
+- A Jellyfin play older than 30 days is published without being sent to your followers.
+- Jellyfin asks before logging a rewatch, or a rating with nothing watched.
+- Jellyfin logs a play at the time it happened, and a season marked played as one post.
+- A Jellyfin title you sort goes out to your usual audience, no longer unlisted.
+- In the installed app, a page on its way shows a bar at the top.
+- Touching a link again while its page loads no longer starts the load over.
+- Pages load faster: browsers keep stylesheets and scripts until they change.
 - A widely shared post no longer slows the server: what is public is cached for a minute.
 
 ### Fixed
@@ -74,13 +74,28 @@
 
 ### Upgrading
 
-- `sudo systemctl try-restart 'moviebuff*.service'`
-- `venv/bin/python manage.py migrate --noinput`
-- `venv/bin/python manage.py collectstatic --noinput`
-- `venv/bin/python manage.py restore_cut_reviews`
-- `sudo install -d /var/cache/nginx`
-- `sudoedit /etc/nginx/sites-available/moviebuff.conf`, adding the cache of `deploy/nginx/moviebuff.conf`
-- `sudo nginx -t && sudo systemctl reload nginx`
+From 0.2.2, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.3.0
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py restore_cut_reviews
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
+
+Then add the ActivityPub cache of `deploy/nginx/moviebuff.conf` to the site, and reload nginx:
+
+```bash
+sudo install -d /var/cache/nginx
+sudoedit /etc/nginx/sites-available/moviebuff.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
 
 ## 0.2.2 — 2026-11-19
 
