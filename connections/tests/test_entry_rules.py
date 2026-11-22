@@ -32,6 +32,15 @@ def tonight(hours=0):
     return (timezone.now() - datetime.timedelta(hours=hours)).isoformat()
 
 
+def nine_tonight():
+    """A "now" hours away from midnight: a play minutes before it is still today's."""
+    return datetime.datetime(2026, 8, 25, 21, 0, tzinfo=timezone.get_current_timezone())
+
+
+def frozen_at(moment):
+    return patch("django.utils.timezone.now", return_value=moment)
+
+
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class FilmTests(IngestTestCase):
     def keep(self, event):
@@ -59,9 +68,11 @@ class FilmTests(IngestTestCase):
         self.assertFalse(self.viewings().exists())
 
     def test_a_film_played_today_keeps_the_time_it_was_played(self):
-        played = timezone.now() - datetime.timedelta(minutes=5)
+        now = nine_tonight()
+        played = now - datetime.timedelta(minutes=5)
 
-        self.arrive(an_event("watched", a_film(seen=played.isoformat())))
+        with frozen_at(now):
+            self.arrive(an_event("watched", a_film(seen=played.isoformat())))
 
         self.assertEqual(self.viewings().get().watched_date, played)
 
@@ -209,11 +220,13 @@ class EpisodeTests(IngestTestCase):
         return TvWatch.objects.filter(user=self.user, episode__isnull=False)
 
     def test_an_episode_played_tonight_keeps_its_time_and_joins_the_evening(self):
-        played = timezone.now() - datetime.timedelta(minutes=30)
-        self.arrive(
-            an_event("watched", an_episode(number=1, seen=played.isoformat()), series=A_SERIES)
-        )
-        self.arrive(an_event("watched", an_episode(number=2, seen=tonight()), series=A_SERIES))
+        now = nine_tonight()
+        played = now - datetime.timedelta(minutes=30)
+        with frozen_at(now):
+            self.arrive(
+                an_event("watched", an_episode(number=1, seen=played.isoformat()), series=A_SERIES)
+            )
+            self.arrive(an_event("watched", an_episode(number=2, seen=tonight()), series=A_SERIES))
 
         first = self.ticks().get(episode=self.episodes[0])
         self.assertEqual(first.watched_date, played)
