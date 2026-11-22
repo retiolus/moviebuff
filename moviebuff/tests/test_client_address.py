@@ -155,6 +155,9 @@ class NobodyReadsTheSocketDirectlyTests(SimpleTestCase):
         for source in root.glob("**/*.py"):
             if source == entitled or "/tests/" in str(source):
                 continue
+            # A hidden directory is not ours, and may hold another copy of the whole tree.
+            if any(part.startswith(".") for part in source.relative_to(root).parts):
+                continue
             if any(environment in source.parents for environment in environments):
                 continue
             tree = ast.parse(source.read_text(), filename=str(source))

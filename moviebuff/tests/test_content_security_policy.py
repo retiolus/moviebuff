@@ -30,13 +30,15 @@ FORBIDDEN = {
         r"""(href|src|action|formaction)\s*=\s*["']\s*javascript:""", re.IGNORECASE
     ),
 }
-OURS_ONLY = ("docs", "jellyfin-plugin", "static", ".venv", "venv", "node_modules")
+OURS_ONLY = ("docs", "jellyfin-plugin", "static", "venv", "node_modules")
 
 
 def our_templates():
     base = Path(settings.BASE_DIR)
     for path in sorted(base.glob("**/templates/**/*.html")):
-        if path.relative_to(base).parts[0] not in OURS_ONLY:
+        relative = path.relative_to(base)
+        # A hidden directory is not ours, and may hold another copy of the whole tree.
+        if relative.parts[0] not in OURS_ONLY and not relative.parts[0].startswith("."):
             yield path
 
 
