@@ -106,3 +106,42 @@ class WebfingerTests(TestCase):
             {"resource": "acct:bob@example.com"},
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_webfinger_answers_any_case_in_the_members_own_spelling(self):
+        get_user_model().objects.create_user(username="TheLazyMovieGoer", password="pwd")
+
+        actor = "https://example.com/users/TheLazyMovieGoer"
+        acct = "acct:TheLazyMovieGoer@example.com"
+        profile = "https://example.com/user/TheLazyMovieGoer/"
+        for resource, subject, alias in (
+            ("acct:thelazymoviegoer@EXAMPLE.com", acct, actor),
+            ("https://Example.com/users/THELAZYMOVIEGOER", actor, acct),
+            ("https://example.com/user/thelazymoviegoer/", actor, acct),
+        ):
+            with self.subTest(resource=resource):
+                response = self.client.get("/.well-known/webfinger", {"resource": resource})
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual(data["subject"], subject)
+                self.assertEqual(data["aliases"], [profile, alias])
+                links = {link["rel"]: link["href"] for link in data["links"]}
+                self.assertEqual(links["self"], actor)
+                self.assertEqual(links["http://webfinger.net/rel/profile-page"], profile)
+
+    def test_webfinger_names_the_server_s_own_actor_whatever_the_case_asked(self):
+        response = self.client.get(
+            "/.well-known/webfinger", {"resource": "acct:EXAMPLE.com@Example.COM"}
+        )
+
+        self.assertEqual(response.json()["subject"], "acct:example.com@example.com")
+
+    def test_webfinger_prefers_the_exact_name_and_refuses_a_guess_between_two(self):
+        User = get_user_model()
+        for name in ("bob", "Bob", "BOB"):
+            User.objects.create_user(username=name, password="pwd")
+
+        exact = self.client.get("/.well-known/webfinger", {"resource": "acct:BOB@example.com"})
+        guess = self.client.get("/.well-known/webfinger", {"resource": "acct:bOb@example.com"})
+
+        self.assertEqual(exact.json()["subject"], "acct:BOB@example.com")
+        self.assertEqual(guess.status_code, 404)

@@ -64,6 +64,7 @@
 - Imports keep reviews whole, up to 10,000 characters.
 - Reviews an earlier import cut short come back whole.
 - Series posters sent to other servers carry a description for screen readers.
+- Other servers find an account however they write the case of its name.
 
 ### Upgrading
 

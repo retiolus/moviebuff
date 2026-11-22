@@ -1071,16 +1071,11 @@ def webfinger(request):
     if not resource:
         raise Http404
 
-    username = None
-    domain = None
-    subject = resource
-
     if resource.startswith("acct:"):
         match = re.match(r"^acct:([^@]+)@([^@]+)$", resource)
         if not match:
             raise Http404
         username, domain = match.groups()
-        subject = f"acct:{username}@{domain}"
     else:
         parsed = urlparse(resource)
         if parsed.scheme != "https":
@@ -1093,36 +1088,37 @@ def webfinger(request):
             if not match:
                 raise Http404
             username = match.group(1)
-        # Subject canonicalized to the actor URL (RFC 7033 §4.4.1).
-        subject = absolute_url(reverse("actor", args=[username]))
 
-    parsed_domain = urlparse(settings.ACTIVITYPUB_DOMAIN.rstrip("/"))
-    host = parsed_domain.hostname
-    if domain != host:
+    host = urlparse(settings.ACTIVITYPUB_DOMAIN.rstrip("/")).hostname
+    # Host names and, as on Mastodon, account names are matched whatever their case.
+    if (domain or "").lower() != host:
         raise Http404
     if username.lower() == FediInstanceActor.username():
         # The server's own actor, whose name no member may take: peers ask here who signed.
         return _instance_jrd(
-            subject if resource.startswith("acct:") else absolute_url(reverse("instance_actor"))
+            f"acct:{username.lower()}@{host}"
+            if resource.startswith("acct:")
+            else absolute_url(reverse("instance_actor"))
         )
 
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404 from None
+    user = _member_named(username)
+    if user is None:
+        raise Http404
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled or not profile.fedi_discoverable:
         raise Http404
 
+    # Answered in the member's own spelling, whatever the peer asked with.
+    username = user.username
     actor_url = absolute_url(reverse("actor", args=[username]))
     profile_url = absolute_url(reverse("user_profile_legacy", args=[username]))
-    aliases = [profile_url]
+    acct = f"acct:{username}@{host}"
     if resource.startswith("acct:"):
-        aliases.append(actor_url)
+        subject, aliases = acct, [profile_url, actor_url]
     else:
-        aliases.append(f"acct:{username}@{host}")
+        # Canonicalised to the actor URL (RFC 7033 §4.4.1).
+        subject, aliases = actor_url, [profile_url, acct]
 
     data = {
         "subject": subject,
@@ -1157,6 +1153,19 @@ def webfinger(request):
         status=200,
     )
     return shared(JsonResponse(data, content_type="application/jrd+json"))
+
+
+def _member_named(username: str):
+    """Return the member ``username`` names, however a peer spelled its case.
+
+    Sign-ups refuse a name differing only by case; between older ones, only the exact one answers.
+    """
+    members = get_user_model().objects
+    exact = members.filter(username=username).first()
+    if exact is not None:
+        return exact
+    named = list(members.filter(username__iexact=username)[:2])
+    return named[0] if len(named) == 1 else None
 
 
 def instance_actor(request: HttpRequest) -> JsonResponse:
