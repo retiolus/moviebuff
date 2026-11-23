@@ -5,10 +5,13 @@ Only the series' own part; the rest is :mod:`fedi.services.entry_notes`'s.
 
 from __future__ import annotations
 
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.functional import Promise
 
-from activities.utils import build_tv_activity_content, hashtags_for
+from activities.utils import build_tv_activity_content, hashtags_for, spoiler_warning
 from fedi.services.entry_notes import poster_attachment
+from fedi.services.languages import labelled
+from fedi.services.movies import start_time_precision
 from fedi.services.notes import hashtag_tags
 from fedi.services.tv import (
     WATCH_STATE_FIELD,
@@ -19,6 +22,7 @@ from fedi.services.tv import (
     tv_tag,
 )
 from fedi.utils import absolute_url
+from moviebuff.languages import sentence_language
 from moviebuff.viewing_dates import Precision, on_the_wire
 
 
@@ -33,7 +37,7 @@ def tv_body(
     row,
     *,
     wire_state: str,
-    verb: str,
+    verb: str | Promise,
     watched_date,
     watched=(),
     watched_precision=None,
@@ -51,20 +55,31 @@ def tv_body(
     # standings have no such columns to read.
     rating = getattr(row, "rating", None)
     review = getattr(row, "review", "")
-    content = build_tv_activity_content(
-        label=tv_subject_label(subject, level),
-        url=absolute_url(subject.get_absolute_url()),
-        verb=verb,
-        rating=rating,
-        review=review,
+    language = getattr(row, "language", "") if review else ""
+    # ``verb`` is lazy, so it is spelled here, in the review's language.
+    with translation.override(sentence_language(language)):
         # The member's day, not UTC's: a Max() read back off the database is a day early after
         # midnight. Not on a grading.
-        when="" if afterwards else on_the_wire(watched_date, watched_precision or Precision.DAY),
-        watched=seen_that_day,
-        graded_in_sentence=afterwards and not review,
-    )
+        when = "" if afterwards else on_the_wire(watched_date, watched_precision or Precision.DAY)
+        content = build_tv_activity_content(
+            label=tv_subject_label(subject, level),
+            url=absolute_url(subject.get_absolute_url()),
+            verb=verb,
+            rating=rating,
+            review=review,
+            when=when,
+            watched=seen_that_day,
+            graded_in_sentence=afterwards and not review,
+        )
+        # Named by number, never by the episode's title.
+        warning = (
+            spoiler_warning(tv_spoiler_label(subject, level))
+            if review and getattr(row, "spoiler", False)
+            else ""
+        )
     body = {
         "content": content,
+        **labelled(content, language),
         # AS2 §3.3 extensions: the identity a peer resolves the subject by, the episodes a
         # sitting covered, and the standing the entry records.
         "tv": tv_identity(subject, level, watched, stands, post),
@@ -81,14 +96,13 @@ def tv_body(
         # AS2 §4.5. Localised for the same reason the day above is: the offset written here is
         # what says which day a peer is being told about.
         body["startTime"] = timezone.localtime(watched_date).isoformat()
+        body.update(start_time_precision(watched_precision))
     if rating is not None:
         body["rating"] = rating
     if review:
         body["review"] = review
-        if getattr(row, "spoiler", False):
-            # The content warning folded under, naming what it spoils by number, never the
-            # episode's title.
-            body["summary"] = f"Spoiler: {tv_spoiler_label(subject, level)}"
+        if warning:
+            body["summary"] = warning
             body["sensitive"] = True
     show = show_of(subject, level)
     if show.poster_url_card:

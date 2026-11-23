@@ -11,6 +11,7 @@ from django.utils.text import normalize_newlines
 
 from imports.sources import SOURCE_CHOICES
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.languages import language_field
 from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.utils import tmdb_poster_url
 
@@ -129,6 +130,7 @@ class ImportItem(models.Model):
     spoiler = models.BooleanField(default=False)
     # One episode the source could not place; see :attr:`imports.sources.Entry.lone_episode`.
     lone_episode = models.BooleanField(default=False)
+    language = language_field()
     # The member's own lists this title is on, as ``[list reference, place, note]``.
     lists = models.JSONField(default=list, blank=True)
 

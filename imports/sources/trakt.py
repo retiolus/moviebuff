@@ -26,6 +26,7 @@ from connectors.trakt_export import (
     read_archive,
 )
 from lists.models import Visibility
+from moviebuff.languages import base_language
 
 from . import Entry, Extras, ListDraft
 from .ledger import Ledger, Title, Work, crowded
@@ -163,6 +164,7 @@ class _Titles(Ledger):
                     continue
                 found.review, found.review_at = text, written
                 found.spoiler = bool(comment.get("spoiler"))
+                found.language = base_language(comment.get("language"))
 
     def intend(self, watchlist):
         for row in watchlist:

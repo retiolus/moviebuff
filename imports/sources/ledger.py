@@ -46,6 +46,7 @@ class Title:
     review: str = ""
     review_at: str = ""
     spoiler: bool = False
+    language: str = ""
     watchlist: bool = False
     hidden: bool = False
     places: list = field(default_factory=list)
@@ -146,6 +147,7 @@ def _film_entry(key, found) -> Entry | None:
         rewatch=len(viewings) > 1,
         viewings=viewings,
         spoiler=found.spoiler,
+        language=found.language,
         lists=tuple(found.places),
     )
 
@@ -178,6 +180,7 @@ def _season_entry(key, found) -> Entry | None:
         episode_days=tuple(sorted(days.items())),
         episode_ratings=tuple(sorted(found.episode_ratings.items())),
         spoiler=found.spoiler,
+        language=found.language,
     )
 
 
@@ -205,6 +208,7 @@ def _show_entry(key, found, seen) -> Entry | None:
         rating=found.rating,
         review=found.review,
         spoiler=found.spoiler,
+        language=found.language,
         lists=tuple(found.places),
     )
 

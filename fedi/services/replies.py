@@ -46,6 +46,7 @@ from ..utils_remote import account_name, display_name_in, is_local_iri, peer_lin
 from .blocks import kept_apart
 from .domains import is_suspended, published_as
 from .farewell import remember_reactor
+from .languages import labelled, language_of
 from .note_collections import note_collections
 
 
@@ -206,6 +207,7 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
             "parent_reply_ap_id": parent_reply.ap_id if parent_reply else "",
             "depth": depth,
             "content_html": sanitize_remote_html(obj.get("content") or ""),
+            "language": language_of(obj),
             "in_reply_to": in_reply_to,
             "conversation": obj.get("conversation") or "",
             "published": _published_at(obj.get("published")),
@@ -304,6 +306,7 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
             "parent_reply_ap_id": above.ap_id if above else "",
             "depth": depth,
             "content_html": sanitize_remote_html(obj.get("content") or ""),
+            "language": language_of(obj),
             "in_reply_to": in_reply_to,
             "conversation": obj.get("conversation") or "",
             "published": _published_at(obj.get("published")),
@@ -343,7 +346,13 @@ class AnswerTooWide(Exception):
 
 
 def post_reply(
-    actor, parent_note_id: str, text: str, *, parent_reply=None, visibility: str = ""
+    actor,
+    parent_note_id: str,
+    text: str,
+    *,
+    parent_reply=None,
+    visibility: str = "",
+    language: str = "",
 ) -> FediReply | None:
     """Answer a post, from one of this server's own accounts.
 
@@ -416,6 +425,7 @@ def post_reply(
         "cc": cc,
         "tag": mentions_for(named),
         "content": _as_html(text),
+        **labelled(_as_html(text), language),
         "published": now,
         # An answer is a note like any other: it can be liked, boosted, and answered in its
         # turn, and it has to say where each of those lives.
@@ -458,6 +468,7 @@ def post_reply(
         author_avatar_url=getattr(profile, "avatar_url", "") or "",
         author_profile_url=reverse("actor", args=[user.username]),
         content_html=note["content"],
+        language=language,
         in_reply_to=in_reply_to,
         published=timezone.now(),
         raw=note,

@@ -13,6 +13,7 @@ from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.catalogues import provider_pattern
 from moviebuff.facts import language_name
+from moviebuff.languages import language_field
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
 from moviebuff.viewings import REVIEW_KEPT, source_field
@@ -246,6 +247,8 @@ class Watched(models.Model):
     # The review gives the film away: travels as a content warning, folded here for every reader but
     # the author.
     spoiler = models.BooleanField(default=False, db_default=False)
+    # The language ``review`` is written in; empty without one, or when nobody said.
+    language = language_field()
     # An imported viewing carries the far side's reference: the same file read twice lands on one
     # row. Logged here carries none, so the uniqueness is partial and a rewatch stays free.
     source = source_field()

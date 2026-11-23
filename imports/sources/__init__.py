@@ -58,6 +58,8 @@ class Entry:
     # One episode named by its own number alone (IMDb); a missing season can also mean a cour.
     # The matcher places it by offset; its episode is numbered 0 so the offset reaches episode 0.
     lone_episode: bool = False
+    # The language the review is in, when the source says.
+    language: str = ""
     # The member's own lists the title is on: the list's reference among :class:`ListDraft`, its
     # place, its note.
     lists: tuple[tuple[str, int, str], ...] = ()

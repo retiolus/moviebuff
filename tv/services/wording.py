@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from django.utils import timezone
+from django.utils.functional import Promise
+from django.utils.text import format_lazy
+from django.utils.translation import npgettext_lazy, pgettext_lazy
 
 from fedi.models import FediActivity
 from fedi.services.tv import (
@@ -100,21 +103,38 @@ def spans_said(row) -> list:
     return identity.get(WATCHED_EPISODES_FIELD, [])
 
 
-def session_verb(level, spans, ticks, complete) -> str:
-    """How a run opens its sentence: what it did, and to which episodes.
+def session_verb(level, spans, ticks, complete, *, again=False) -> Promise:
+    """How a run opens its sentence: what it did, to which episodes, and ``again`` or not.
 
-    Stretches tell evenings on one season apart; same shape as a card's.
+    Lazy, so the note spells it in its own language; stretches tell evenings on one season apart.
     """
-
     if level == "episode":
-        return "Watched"
+        return watched_verb(again=again)
     if complete:
-        return "Finished"
+        return pgettext_lazy("note sentence", "Finished")
     said = _episodes_said(spans)
     if said:
         # No "episodes" before it: the notation says so, and the link names the season.
-        return f"Watched {said} of"
-    return f"Watched {ticks} episode{'s' if ticks != 1 else ''} of"
+        if again:
+            return format_lazy(
+                pgettext_lazy("note sentence", "Rewatched {episodes} of"), episodes=said
+            )
+        return format_lazy(pgettext_lazy("note sentence", "Watched {episodes} of"), episodes=said)
+    if again:
+        many = npgettext_lazy(
+            "note sentence", "Rewatched {count} episode of", "Rewatched {count} episodes of", ticks
+        )
+    else:
+        many = npgettext_lazy(
+            "note sentence", "Watched {count} episode of", "Watched {count} episodes of", ticks
+        )
+    return format_lazy(many, count=ticks)
+
+
+def watched_verb(*, again=False) -> Promise:
+    if again:
+        return pgettext_lazy("note sentence", "Rewatched")
+    return pgettext_lazy("note sentence", "Watched")
 
 
 def _episodes_said(spans) -> str:

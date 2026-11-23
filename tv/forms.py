@@ -15,7 +15,7 @@ class TvWatchForm(LogForm):
 
     class Meta:
         model = TvWatch
-        fields = ["rating", "review", "spoiler", "visibility"]
+        fields = ["rating", "review", "language", "spoiler", "visibility"]
 
 
 class TvMarkWatchedForm(GradeForm):

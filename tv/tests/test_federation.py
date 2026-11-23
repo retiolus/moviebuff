@@ -77,6 +77,29 @@ class TvEntryFederationTests(TestCase):
     def object_of(self, activity):
         return activity.payload["object"]
 
+    def test_a_review_says_its_language_and_the_sentence_follows_it(self):
+        set_watched(self.user, self.show, review="Chef-d'œuvre.", language="fr", spoiler=True)
+
+        note = self.object_of(self.activities().get())
+        self.assertEqual(note["contentMap"], {"fr": note["content"]})
+        self.assertTrue(note["content"].startswith("Vu <a"), note["content"])
+        self.assertEqual(note["summary"], "Spoiler : Breaking Bad")
+
+    def test_naming_the_language_of_words_already_out_publishes_it(self):
+        set_watched(self.user, self.show, review="Chef-d'œuvre.")
+        set_watched(self.user, self.show, review="Chef-d'œuvre.", language="fr")
+
+        activity = self.activities().get()
+        self.assertEqual(activity.type, "Update")
+        self.assertEqual(self.object_of(activity)["contentMap"]["fr"][:3], "Vu ")
+
+    def test_a_viewing_without_words_says_no_language(self):
+        set_watched(self.user, self.show, language="fr")
+
+        note = self.object_of(self.activities().get())
+        self.assertNotIn("contentMap", note)
+        self.assertTrue(note["content"].startswith("Watched <a"), note["content"])
+
     def test_marking_a_show_watched_emits_one_public_note(self):
         set_watched(self.user, self.show)
 
@@ -423,6 +446,33 @@ class TvEntryFederationTests(TestCase):
         self.assertEqual(note["tv"]["post"], "review")
         self.assertEqual(self.pieces(viewing.activity), ["Status", "Comment"])
         self.assertEqual(build_card(note)["afterwards"], "review")
+
+    def test_the_episodes_a_season_covered_are_named_in_the_reviews_language(self):
+        TvEpisode.objects.create(season=self.season, episode_number=3)
+
+        set_watched(
+            self.user,
+            self.season,
+            episodes_watched=[self.e1, self.e2],
+            review="Bien.",
+            language="fr",
+        )
+
+        self.assertIn("Vu S01E01–E02 de", self.object_of(self.activities().get())["content"])
+
+    def test_words_after_the_finish_are_posted_in_their_language(self):
+        self.finish_in_an_evening()
+
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=[self.e1, self.e2],
+            review="Superbe.",
+            language="fr",
+        )
+
+        _viewing, note = self.posted_as("show", self.show)
+        self.assertTrue(note["content"].startswith("Critiqué <a"), note["content"])
 
     def test_a_rating_moved_to_another_day_stays_a_rating(self):
         self.finish_in_an_evening()
@@ -870,6 +920,12 @@ class TvRemoteIngestionTests(TestCase):
         self.assertEqual(review.rating, 4.5)
         self.assertEqual(review.watch_state, "complete")
         self.assertEqual(review.review, "Great")
+
+    def test_a_peer_entry_keeps_the_language_its_words_are_labelled_with(self):
+        upsert_remote_tv_review(self.actor, self._tv_note(contentMap={"pt-BR": "Ótimo"}))
+
+        review = FediRemoteTvReview.objects.get(ap_id="https://peer.example/notes/1")
+        self.assertEqual(review.language, "pt")
 
     def test_an_entry_about_the_series_itself_keeps_no_second_standing(self):
         # ``watch_state`` already says where the series stands; a second copy of

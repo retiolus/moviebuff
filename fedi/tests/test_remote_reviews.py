@@ -70,6 +70,17 @@ class RemoteReviewIngestionTests(TestCase):
         self.assertEqual(str(entry.watched_date), "2010-08-10")
         self.assertEqual(entry.url, NOTE_ID)
 
+    def test_the_language_a_peer_labelled_the_words_with_is_kept(self):
+        for labels, kept in (
+            ({"contentMap": {"fr-CA": "Vu."}}, "fr"),
+            ({"contentMap": {"und": "Vu."}}, ""),
+            ({}, ""),
+            ({"contentMap": {"fr": "Vu."}, "review": "", "rating": 4.0}, ""),
+        ):
+            with self.subTest(labels=labels):
+                record_remote_activity(ACTOR_ID, activity(note(**labels)))
+                self.assertEqual(FediRemoteReview.objects.get().language, kept)
+
     def test_an_edit_replaces_the_entry_instead_of_adding_one(self):
         record_remote_activity(ACTOR_ID, activity(note()))
         record_remote_activity(

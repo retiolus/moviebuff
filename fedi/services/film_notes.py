@@ -5,14 +5,24 @@ Only the film's own part; the rest is :mod:`fedi.services.entry_notes`.
 
 from __future__ import annotations
 
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.html import escape
+from django.utils.translation import pgettext
 
-from activities.utils import build_activity_content, hashtags_for
+from activities.utils import build_activity_content, hashtags_for, spoiler_warning
 from fedi.services.entry_notes import poster_attachment
-from fedi.services.movies import ACTION_FIELD, WATCHED, WATCHLIST, movie_tag, release_date_of
+from fedi.services.languages import labelled
+from fedi.services.movies import (
+    ACTION_FIELD,
+    WATCHED,
+    WATCHLIST,
+    movie_tag,
+    release_date_of,
+    start_time_precision,
+)
 from fedi.services.notes import hashtag_tags
 from fedi.utils import absolute_url
+from moviebuff.languages import sentence_language
 
 
 def _identifiers(movie) -> dict:
@@ -26,14 +36,30 @@ def _identifiers(movie) -> dict:
     return {"movie": ids} if ids else {}
 
 
+def _spoiled(movie) -> str:
+    """Name the film a review spoils as the sentence does, by title and year."""
+    released = release_date_of(movie)
+    return f"{movie.title} ({released.year})" if released else movie.title
+
+
 def viewing_body(watched, *, rewatch: bool = False) -> dict:
     """What a viewing of a film says: the sentence, the film, the day, the grade and words.
 
     A ``rewatch`` says so in its sentence.
     """
     movie = watched.movie
+    # Only the member's words carry a language: without them the sentence stays English.
+    language = watched.language if watched.review else ""
+    with translation.override(sentence_language(language)):
+        if rewatch:
+            verb = pgettext("note sentence", "Rewatched")
+        else:
+            verb = pgettext("note sentence", "Watched")
+        content = build_activity_content(watched, verb=verb)
+        warning = spoiler_warning(_spoiled(movie)) if watched.review and watched.spoiler else ""
     body = {
-        "content": build_activity_content(watched, verb="Rewatched" if rewatch else "Watched"),
+        "content": content,
+        **labelled(content, language),
         **_identifiers(movie),
         # Identifiers only resolve for a peer reading the same catalogues, so the movie is linked.
         # The sentence's tags are declared too, or a server filing by word has nothing for it.
@@ -48,18 +74,13 @@ def viewing_body(watched, *, rewatch: bool = False) -> dict:
         # ActivityStreams 2.0 §4.5. Localised first: a just-logged viewing wears the member's
         # zone, the row read back wears UTC, so half past midnight republished as the day before.
         body["startTime"] = timezone.localtime(watched.watched_date).isoformat()
+        body.update(start_time_precision(watched.watched_precision))
     if watched.rating is not None:
         body["rating"] = watched.rating
     if watched.review:
         body["review"] = watched.review
-        if watched.spoiler:
-            # The content warning Mastodon-like servers fold a post under, naming the film as
-            # the sentence does.
-            released = release_date_of(movie)
-            year = released.year if released else None
-            body["summary"] = (
-                f"Spoiler: {movie.title} ({year})" if year else f"Spoiler: {movie.title}"
-            )
+        if warning:
+            body["summary"] = warning
             body["sensitive"] = True
     if movie.poster_url_card:
         body["attachment"] = poster_attachment(movie.poster_url_card, f"Poster: {movie.title}")

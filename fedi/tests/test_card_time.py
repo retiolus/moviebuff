@@ -89,6 +89,24 @@ class RoughViewingDateTests(TestCase):
         self.assertEqual(self.precision(" in March 2015."), "month")
         self.assertEqual(self.precision(" on 2015-03-12."), "day")
 
+    def test_a_note_that_says_how_rough_its_day_is_is_taken_at_its_word(self):
+        # Its sentence follows the review's language, so the field is all a
+        # reader has to go on: "en mars 2015" is no English a pattern can match.
+        for said in ("month", "year"):
+            with self.subTest(said=said):
+                obj = {
+                    "content": 'Vu <a href="x">Heat (1995)</a> en mars 2015.',
+                    "startTimePrecision": said,
+                }
+                self.assertEqual(note_watched_precision(obj), said)
+
+    def test_a_precision_nobody_spells_falls_back_on_the_sentence(self):
+        obj = {
+            "content": 'Watched <a href="x">Heat (1995)</a> in 2015.',
+            "startTimePrecision": "decade",
+        }
+        self.assertEqual(note_watched_precision(obj), "year")
+
     def test_a_year_in_the_title_is_not_taken_for_the_date(self):
         obj = {"content": 'Watched <a href="x">Blade Runner 2049 in 2049</a> on 2015-03-12.'}
         self.assertEqual(note_watched_precision(obj), "day")

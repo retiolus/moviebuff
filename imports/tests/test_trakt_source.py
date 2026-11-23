@@ -216,7 +216,9 @@ class FilmTests(SimpleTestCase):
             {
                 "comments-movies.json": [
                     comment("First take.", "2024-01-01T00:00:00.000Z"),
-                    comment("Second take.", "2024-02-01T00:00:00.000Z", spoiler=True),
+                    comment(
+                        "Second take.", "2024-02-01T00:00:00.000Z", spoiler=True, language="fr-CA"
+                    ),
                     comment("A reply.", "2024-03-01T00:00:00.000Z", parent_id=9),
                 ]
             }
@@ -224,6 +226,7 @@ class FilmTests(SimpleTestCase):
 
         self.assertEqual(found.review, "Second take.")
         self.assertTrue(found.spoiler)
+        self.assertEqual(found.language, "fr")
         self.assertEqual(found.shelf, "watched")
 
 

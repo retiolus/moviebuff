@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 19:29+0100\n"
+"POT-Creation-Date: 2026-11-23 21:27+0100\n"
 "PO-Revision-Date: 2026-11-20 09:25+0100\n"
 "Last-Translator: Basque translation contributors\n"
 "Language-Team: Euskara\n"
@@ -17,6 +17,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Generated-By: Babel 2.18.0\n"
+
+#: activities/utils.py
+#, fuzzy, python-format
+#| msgid "rated %(rating)s"
+msgid "Rated %(rating)s/5 %(stars)s"
+msgstr "%(rating)s puntu eman dizkiozu"
+
+#: activities/utils.py
+#, fuzzy, python-format
+#| msgid "Log %(subject)s"
+msgctxt "content warning"
+msgid "Spoiler: %(subject)s"
+msgstr "Erregistratu %(subject)s"
 
 #: connections/entries.py
 msgid "Nothing in this catalogue answers to that movie."
@@ -1311,6 +1324,20 @@ msgstr "Kontu ezezaguna"
 msgctxt "who may read a post"
 msgid "Mentioned accounts only"
 msgstr "Aipatutako kontuentzat soilik"
+
+#: fedi/services/film_notes.py tv/services/wording.py
+#, fuzzy
+#| msgid "Watched"
+msgctxt "note sentence"
+msgid "Rewatched"
+msgstr "Ikusita"
+
+#: fedi/services/film_notes.py tv/services/wording.py
+#, fuzzy
+#| msgid "Watched"
+msgctxt "note sentence"
+msgid "Watched"
+msgstr "Ikusita"
 
 #: fedi/spoilers.py
 msgid "Spoiler"
@@ -8946,6 +8973,13 @@ msgstr "Estreinaldi digitala"
 msgid "Physical release"
 msgstr "Euskarri fisikoko estreinaldia"
 
+#: moviebuff/languages.py
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: users/templates/users/settings.html
+msgid "Language"
+msgstr "Hizkuntza"
+
 #: moviebuff/navigation.py
 msgid "Library"
 msgstr "Liburutegia"
@@ -9273,11 +9307,6 @@ msgstr "Filmak edo telesailak"
 msgctxt "movies and series"
 msgid "All"
 msgstr "Guztiak"
-
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-#: users/templates/users/settings.html
-msgid "Language"
-msgstr "Hizkuntza"
 
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #, python-format
@@ -10319,6 +10348,27 @@ msgstr "Urte batean"
 #: moviebuff/viewing_dates.py
 msgid "I don't remember"
 msgstr "Ez naiz gogoratzen"
+
+#: moviebuff/viewing_dates.py
+#, fuzzy, python-format
+#| msgid "seen %(day)s"
+msgctxt "note sentence"
+msgid "in %(year)s"
+msgstr "%(day)s egunean ikusita"
+
+#: moviebuff/viewing_dates.py
+#, fuzzy, python-format
+#| msgid "%(day)s, %(month)s, %(year)s, or empty"
+msgctxt "note sentence"
+msgid "in %(month)s %(year)s"
+msgstr "%(day)s, %(month)s, %(year)s, edo hutsik"
+
+#: moviebuff/viewing_dates.py
+#, fuzzy, python-format
+#| msgid "seen %(day)s"
+msgctxt "note sentence"
+msgid "on %(day)s"
+msgstr "%(day)s egunean ikusita"
 
 #: moviebuff/viewing_dates.py
 msgid "This date could not be read."
@@ -11592,6 +11642,61 @@ msgstr "Ezin izan da pertsona hori aurkitu."
 #: tv/forms.py
 msgid "Give the day you watched them."
 msgstr "Adierazi zein egunetan ikusi zenituen."
+
+#: tv/services/publishing.py
+#, fuzzy
+#| msgid "Review"
+msgctxt "note sentence"
+msgid "Reviewed"
+msgstr "Iritzia"
+
+#: tv/services/publishing.py
+msgctxt "note sentence"
+msgid "Rated"
+msgstr ""
+
+#: tv/services/wording.py
+msgctxt "note sentence"
+msgid "Finished"
+msgstr ""
+
+#: tv/services/wording.py
+#, fuzzy, python-brace-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(episodes)s"
+msgctxt "note sentence"
+msgid "Rewatched {episodes} of"
+msgstr "%(episodes)s atal ikusi ditu"
+
+#: tv/services/wording.py
+#, fuzzy, python-brace-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(episodes)s"
+msgctxt "note sentence"
+msgid "Watched {episodes} of"
+msgstr "%(episodes)s atal ikusi ditu"
+
+#: tv/services/wording.py
+#, fuzzy, python-brace-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(counter)s episode"
+#| msgid_plural "watched %(counter)s episodes"
+msgctxt "note sentence"
+msgid "Rewatched {count} episode of"
+msgid_plural "Rewatched {count} episodes of"
+msgstr[0] "%(counter)s atal ikusi du"
+msgstr[1] "%(counter)s atal ikusi ditu"
+
+#: tv/services/wording.py
+#, fuzzy, python-brace-format
+#| msgctxt "what somebody did"
+#| msgid "watched %(counter)s episode"
+#| msgid_plural "watched %(counter)s episodes"
+msgctxt "note sentence"
+msgid "Watched {count} episode of"
+msgid_plural "Watched {count} episodes of"
+msgstr[0] "%(counter)s atal ikusi du"
+msgstr[1] "%(counter)s atal ikusi ditu"
 
 #: tv/templates/tv/catch_up.html
 #, python-format

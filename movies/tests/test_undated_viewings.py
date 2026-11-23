@@ -39,6 +39,7 @@ class LoggingWithoutADayTests(TestCase):
         note = self.log().activity.payload["object"]
 
         self.assertNotIn("startTime", note)
+        self.assertNotIn("startTimePrecision", note)
         self.assertIn("</a>.", note["content"])
         self.assertIn("Watched", [tag["name"].lstrip("#") for tag in note["tag"][1:]])
 
@@ -47,12 +48,14 @@ class LoggingWithoutADayTests(TestCase):
 
         self.assertTrue(note["startTime"].startswith("2015-01-01"))
         self.assertIn("</a> in 2015.", note["content"])
+        self.assertEqual(note["startTimePrecision"], "year")
 
     def test_a_month_says_which_month(self):
         note = self.log("March 2015").activity.payload["object"]
 
         self.assertTrue(note["startTime"].startswith("2015-03-01"))
         self.assertIn("</a> in March 2015.", note["content"])
+        self.assertEqual(note["startTimePrecision"], "month")
 
     def test_filling_in_the_past_is_published_but_not_delivered(self):
         old_day = (timezone.localdate() - datetime.timedelta(days=60)).isoformat()

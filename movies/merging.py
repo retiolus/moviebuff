@@ -7,7 +7,7 @@ from fedi.models import FediRemoteActivity, FediRemoteListItem, FediRemoteReview
 from fedi.services.notes import withdraw_note_at
 from fedi.utils_remote import local_movie_url
 from moviebuff.viewing_dates import OLDEST_FIRST
-from moviebuff.viewings import BARE, regrade
+from moviebuff.viewings import BARE, grade_of, regrade
 
 from .models import MovieAlias, MovieExternalId, Watched, WatchedRemoval, Watchlist
 from .publishing import publish_viewing, watchlist_line_rewritten
@@ -71,7 +71,7 @@ def _one_grade_each(keep, user_ids):
         if not graded:
             continue
         latest = graded[-1]
-        grade = (latest.rating, latest.review, latest.spoiler)
+        grade = grade_of(latest)
         for viewing in viewings:
             regrade(viewing, grade if viewing is viewings[0] else BARE)
 

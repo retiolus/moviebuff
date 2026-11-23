@@ -4,6 +4,7 @@ from math import floor
 
 import bleach
 from django.utils.html import escape
+from django.utils.translation import gettext, pgettext
 
 from fedi.services.notes import hashtag_href
 from fedi.utils import absolute_url
@@ -40,6 +41,22 @@ def hashtag_html(names) -> str:
     )
 
 
+def stars_of(rating: float) -> str:
+    stars = "⭐️" * int(floor(rating))
+    if rating - floor(rating) >= 0.5:
+        stars += "½"
+    return stars
+
+
+def rated_line(rating: float) -> str:
+    return gettext("Rated %(rating)s/5 %(stars)s") % {"rating": rating, "stars": stars_of(rating)}
+
+
+def spoiler_warning(subject: str) -> str:
+    """Return the content warning a review that spoils ``subject`` is folded under."""
+    return pgettext("content warning", "Spoiler: %(subject)s") % {"subject": subject}
+
+
 def build_activity_content(watched, *, verb: str = "Watched") -> str:
     """Return sanitized HTML content for a Watched activity; ``verb`` is "Rewatched" after a first
     viewing.
@@ -59,11 +76,7 @@ def build_activity_content(watched, *, verb: str = "Watched") -> str:
     parts.append(f'{verb} <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
 
     if watched.rating is not None:
-        rating = watched.rating
-        stars = "⭐️" * int(floor(rating))
-        if rating - floor(rating) >= 0.5:
-            stars += "½"
-        parts.append(f"Rated {rating}/5 {stars}")
+        parts.append(rated_line(watched.rating))
 
     if watched.review:
         review = escape(watched.review).replace("\n", "<br>")
@@ -93,15 +106,12 @@ def build_tv_activity_content(
     label_html = escape(label)
     graded = ""
     if rating is not None:
-        stars = "⭐️" * int(floor(rating))
-        if rating - floor(rating) >= 0.5:
-            stars += "½"
-        graded = f"{rating}/5 {stars}"
+        graded = f"{rating}/5 {stars_of(rating)}"
     said_after = f" {graded}" if graded and graded_in_sentence else f" {when}" if when else ""
     parts = [f'{verb} <a href="{url}">{label_html}</a>{said_after}.']
 
     if graded and not graded_in_sentence:
-        parts.append(f"Rated {graded}")
+        parts.append(rated_line(rating))
 
     if review:
         parts.append(f"<p>{escape(review).replace(chr(10), '<br>')}</p>")

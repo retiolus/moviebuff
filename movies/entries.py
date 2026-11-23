@@ -15,6 +15,7 @@ from moviebuff.viewings import (
     NotOutYet,
     beside_the_grade_holder,
     grade_holder,
+    grade_of,
     one_gesture_at_a_time,
     refuse_before_the_first,
     regrade,
@@ -61,6 +62,7 @@ def log_viewing(
     review,
     spoiler,
     visibility,
+    language="",
     announce=False,
     imported=False,
 ):
@@ -94,18 +96,20 @@ def log_viewing(
                 others,
             )
         holder, holds_the_grade = beside_the_grade_holder(entry, watched_date, others)
-        grade = (rating, review, spoiler)
+        grade = (rating, review, spoiler, language if review else "")
         if (stored is None or dated_now) and grade == BARE:
             current = grade_holder(viewings)
-            grade = (current.rating, current.review, current.spoiler) if current else BARE
+            grade = grade_of(current) if current else BARE
         entry.watched_date, entry.watched_precision = watched_date, watched_precision
         entry.visibility = visibility
-        entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
+        entry.rating, entry.review, entry.spoiler, entry.language = (
+            grade if holds_the_grade else BARE
+        )
         held_grade = BARE if holds_the_grade else grade
         if (
             before is not None
             and said(entry) == before
-            and (holder is None or (holder.rating, holder.review, holder.spoiler) == held_grade)
+            and (holder is None or grade_of(holder) == held_grade)
         ):
             return None
         entry.save()

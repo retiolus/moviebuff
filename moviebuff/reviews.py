@@ -1,7 +1,12 @@
 """Review row and log forms shared by films and series: spoiler flag, star scale, viewing form."""
 
+from typing import Any
+
 from django import forms
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.validators import MaxLengthValidator
+from django.db.models import F
+from django.utils import translation
 from django.utils.formats import number_format
 from django.utils.functional import lazy
 from django.utils.text import normalize_newlines
@@ -9,11 +14,15 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import shown_as
+from fedi.models import FediReply
 from fedi.selectors import NO_STRIP, note_address
+from moviebuff.languages import base_language, language_form_field
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import ViewingDateForm
 from moviebuff.viewings import REVIEW_LENGTH
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
+from movies.models import Watched
+from tv.models import TvWatch
 
 # Half a star at a time, lowest first, so the arrow keys move through the star widget as it looks.
 RATING_CHOICES = [(f"{half / 2:.1f}", f"{half / 2:.1f}") for half in range(1, 11)]
@@ -80,6 +89,39 @@ def spoils(cleaned: dict) -> bool:
     return bool(cleaned.get("spoiler") and cleaned.get("review"))
 
 
+def written_in(cleaned: dict) -> str:
+    """The language a log form's cleaned data says its review is in; none without one."""
+    return cleaned.get("language", "") if cleaned.get("review") else ""
+
+
+def writing_language(user: AbstractBaseUser) -> str:
+    """The language a member's next words are offered in: their last review's or reply's, else the
+    page's.
+    """
+    actor_id = getattr(getattr(user, "fediactor", None), "actor_id", "")
+    said = [
+        Watched.objects.filter(user=user).annotate(at=F("created_at")),
+        TvWatch.objects.filter(user=user).annotate(at=F("created_at")),
+    ]
+    if actor_id:
+        said.append(FediReply.objects.filter(author_actor_id=actor_id).annotate(at=F("published")))
+    # A viewing logged before rows were dated has no moment to be the last at.
+    latest = [
+        row
+        for rows in said
+        if (
+            row := rows.exclude(language="")
+            .filter(at__isnull=False)
+            .order_by("-at")
+            .values("language", "at")
+            .first()
+        )
+    ]
+    if latest:
+        return max(latest, key=lambda row: row["at"])["language"]
+    return base_language(translation.get_language())
+
+
 class GradeForm(ViewingDateForm):
     rating = forms.TypedChoiceField(
         label=_("Rating"),
@@ -89,6 +131,7 @@ class GradeForm(ViewingDateForm):
         empty_value=None,
     )
     review = review_form_field(REVIEW_LENGTH)
+    language = language_form_field()
     spoiler = spoiler_form_field()
     visibility = visibility_form_field()
 
@@ -102,6 +145,11 @@ class GradeForm(ViewingDateForm):
         # Saved unchanged, a review keeps the text it was stored with: a rewrite would post it.
         return saved if normalize_newlines(saved).strip() == written else written
 
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean()
+        cleaned["language"] = written_in(cleaned)
+        return cleaned
+
 
 class LogForm(GradeForm, forms.ModelForm):
     def __init__(self, *args, graded=None, **kwargs):
@@ -111,10 +159,13 @@ class LogForm(GradeForm, forms.ModelForm):
                 **(kwargs.get("initial") or {}),
                 "review": graded.review,
                 "spoiler": graded.spoiler,
+                "language": graded.language,
             }
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
+        if not (graded or self.instance).review:
+            self.initial["language"] = writing_language(getattr(self.instance, "user", None))
         rating = (graded or self.instance).rating
         if rating is not None:
             # A rating off the half-star scale would check no radio, and the next save would clear

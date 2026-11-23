@@ -88,12 +88,14 @@ activity's) are trimmed:
 | Field | Meaning |
 | --- | --- |
 | `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`). An episode's note names its season: a catalogue files no episode, and the `tv` object still says which episode it was. |
-| `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day, and `content` says "in March 2015" or "in 2015". Absent when undated. |
+| `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day. Absent when undated. |
+| `startTimePrecision` | `month` or `year` when `startTime` stands for no more than that; absent for a day. Read first; a note without it is read from an English `content` ("in March 2015", "in 2015"), so a MovieBuff that predates the field reads a translated note's month or year as its first day. |
+| `contentMap` | `{"<language>": <content>}`, one key, the same text as `content`, only when the entry has a review whose author said its language. The key is the bare primary subtag (`fr`, not `fr-FR`). The sentence before the review is then written in that language when this server is translated into it ("Vu … en mars 2015."), in English otherwise; without a review, it is always English. |
 | `movie` | `tmdb_id` (int) and `imdb_id` (string), each sent when known. Films only. |
 | `movieAction` | `watched` or `watchlist`. Films only. Older MovieBuff peers read this field. |
 | `rating` | 0.5 to 5 in half steps. Absent when no grade was given. |
 | `review` | Plain text: at most 2,000 characters written here, up to 10,000 brought by an import; up to 10,000 kept from a peer. `content` carries the HTML. |
-| `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
+| `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), in the review's language like the sentence, and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
 | `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
 
 **A viewing that is not the member's first of the title**, film or TV, opens its `content` on
@@ -266,8 +268,13 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 | `Flag` | yes | yes | See Moderation. |
 | anything else | — | `202`, ignored | |
 
-**Replies** are ordinary `Note`s with `inReplyTo` and `Mention` tags. When a post is opened, its
-`replies` collections are walked out of band. Missing parents are fetched up to five levels up.
+**Replies** are ordinary `Note`s with `inReplyTo` and `Mention` tags, and a `contentMap` when their
+author said their language. When a post is opened, its `replies` collections are walked out of band.
+Missing parents are fetched up to five levels up.
+
+**Language** of a received entry or reply is the first key of its `contentMap`, else `nameMap`, else
+`summaryMap`, cut to the primary subtag (`fr-CA` is `fr`); `und` or no map is no language.
+`@language` in the context is not read, as Mastodon and NeoDB do not read it.
 
 **Collections of a note:** `likes` and `shares` carry `totalItems`, reactions from here and from
 elsewhere, counted when the note is served (as a document, in the outbox, by its activity, in an

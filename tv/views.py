@@ -28,7 +28,7 @@ from moviebuff.pagination import (
     paged_render,
 )
 from moviebuff.rating_scopes import rating_scopes
-from moviebuff.reviews import review_row
+from moviebuff.reviews import review_row, writing_language
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import (
     ask_first,
@@ -646,6 +646,7 @@ def tv_mark_watched(request, level, subject_id):
                 rating=form.cleaned_data["rating"],
                 review=form.cleaned_data["review"],
                 spoiler=form.cleaned_data["spoiler"],
+                language=form.cleaned_data["language"],
                 visibility=form.cleaned_data["visibility"],
             )
             if written is None:
@@ -921,8 +922,12 @@ def _mark_initial(user, subject, entry, *, may_be_finished=True):
 
     ``may_be_finished`` is false when an unseen episode is already counted.
     """
+    if entry is None or not entry.review:
+        language = writing_language(user)
+    else:
+        language = entry.language
     if entry is None:
-        initial = {"visibility": default_for(user)}
+        initial = {"visibility": default_for(user), "language": language}
         if may_be_finished and (finished := finished_on(user, subject)):
             initial["watched_date"], initial["watched_precision"] = finished
         return initial
@@ -931,6 +936,7 @@ def _mark_initial(user, subject, entry, *, may_be_finished=True):
         "watched_precision": entry.watched_precision,
         "review": entry.review,
         "spoiler": entry.spoiler,
+        "language": language,
         "visibility": entry.visibility,
     }
     if entry.rating is not None:

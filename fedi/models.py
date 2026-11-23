@@ -29,6 +29,7 @@ from fedi.audience import (
 )
 from fedi.hashtags import HASHTAGS_MAX, filed_under
 from fedi.utils_remote import _local_host
+from moviebuff.languages import language_field
 from users.models import HIDDEN_RESTRICTIONS, Restriction
 
 
@@ -674,6 +675,7 @@ class FediRemoteReview(models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True)
+    language = language_field()
     # The ``summary`` warning as plain text: the words are folded behind it wherever drawn.
     warning = models.TextField(blank=True, default="", db_default="")
     watched_date = models.DateField(null=True, blank=True)
@@ -939,6 +941,8 @@ class FediReply(models.Model):
     author_profile_url = models.URLField(blank=True)
 
     content_html = models.TextField(blank=True)
+    # Labelled by its author here or by the peer it came from.
+    language = language_field()
     in_reply_to = models.URLField(blank=True)
     # ``conversation`` may be a tag URN or any string: a ``CharField`` avoids the strict URL
     # validation that broke admin edits.
@@ -973,6 +977,8 @@ class FediReply(models.Model):
         indexes = [
             models.Index(fields=["published"]),
             models.Index(fields=["author_server"]),
+            # Read on every page with a reply box, for the language a member's next answer is in.
+            models.Index(fields=["author_actor_id", "-published"]),
         ]
 
     def __str__(self):

@@ -44,12 +44,7 @@
 
   {% include 'moviebuff/components/rating_input.html' with field=form.rating %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>
-    {{ form.review }}
-    <div class="form-text" id="{{ form.review.auto_id }}_helptext">{{ form.review.help_text }}</div>
-    {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-  </div>
+  {% include 'moviebuff/components/review_field.html' %}
 
   <div class="form-check mb-3">
     {{ form.spoiler }}

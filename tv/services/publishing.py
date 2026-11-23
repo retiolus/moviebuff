@@ -6,6 +6,7 @@ Writers pass what the viewing said before; nothing here guesses it from the rows
 from __future__ import annotations
 
 from django.db import transaction
+from django.utils.translation import pgettext_lazy
 
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
@@ -31,6 +32,7 @@ from .wording import (
     session_verb,
     spans_said,
     watch_wire_state,
+    watched_verb,
 )
 
 
@@ -94,14 +96,14 @@ def watch_written(
         # Said beside its evening, sent only if the evening was, and never by a writer that sends
         # nothing.
         sent = sent and evening_sent(watch.session)
-    if post:
-        verb = "Reviewed" if post == REVIEW_POST else "Rated"
+    if post == REVIEW_POST:
+        verb = pgettext_lazy("note sentence", "Reviewed")
+    elif post:
+        verb = pgettext_lazy("note sentence", "Rated")
     elif spans:
-        verb = session_verb(watch.level, spans, episodes_in(spans), False)
+        verb = session_verb(watch.level, spans, episodes_in(spans), False, again=rewatch)
     else:
-        verb = "Watched"
-    if rewatch and verb.startswith("Watched"):
-        verb = "Re" + verb[0].lower() + verb[1:]
+        verb = watched_verb(again=rewatch)
     note = publish_tv_note(
         watch,
         wire_state=watch_wire_state(watch),

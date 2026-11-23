@@ -14,6 +14,7 @@ from moviebuff.viewings import (
     NotOutYet,
     beside_the_grade_holder,
     grade_holder,
+    grade_of,
     one_gesture_at_a_time,
     refuse_before_the_first,
     regrade,
@@ -102,6 +103,7 @@ def _into_the_evening(user, episode, viewing):
     entry.rating = viewing.get("rating")
     entry.review = review
     entry.spoiler = bool(viewing.get("spoiler") and review)
+    entry.language = viewing.get("language", "") if review else ""
     return log_viewing(user, entry, was=(entry.watched_date, entry.watched_precision))
 
 
@@ -115,6 +117,7 @@ def _picked_as_it_stands(user, held, viewing) -> bool:
         bool(viewing.get("spoiler") and review),
         viewing.get("visibility") or held.visibility,
         viewing["watched_precision"],
+        viewing.get("language", "") if review else "",
     )
     if asked != said(held):
         return False
@@ -188,6 +191,7 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
                     "rating": entry.rating,
                     "review": entry.review,
                     "spoiler": entry.spoiler,
+                    "language": entry.language,
                 },
             )
         undated = undated_among(viewings)
@@ -209,16 +213,16 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
             others,
         )
     holder, holds_the_grade = beside_the_grade_holder(entry, entry.watched_date, others)
-    grade = (entry.rating, entry.review, entry.spoiler)
+    grade = grade_of(entry)
     if (stored is None or dated_now) and grade == BARE:
         current = grade_holder(viewings)
-        grade = (current.rating, current.review, current.spoiler) if current else BARE
-    entry.rating, entry.review, entry.spoiler = grade if holds_the_grade else BARE
+        grade = grade_of(current) if current else BARE
+    entry.rating, entry.review, entry.spoiler, entry.language = grade if holds_the_grade else BARE
     held_grade = BARE if holds_the_grade else grade
     if (
         before is not None
         and said(entry) == before
-        and (holder is None or (holder.rating, holder.review, holder.spoiler) == held_grade)
+        and (holder is None or grade_of(holder) == held_grade)
     ):
         return None
     sent = is_news(

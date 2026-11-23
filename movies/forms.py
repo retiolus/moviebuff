@@ -6,4 +6,4 @@ from .models import Watched
 class WatchedForm(LogForm):
     class Meta:
         model = Watched
-        fields = ["rating", "review", "spoiler", "visibility"]
+        fields = ["rating", "review", "language", "spoiler", "visibility"]

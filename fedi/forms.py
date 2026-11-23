@@ -8,6 +8,8 @@ from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
+from moviebuff.languages import language_form_field
+
 from .audience import Visibility
 from .models import (
     NOTE_ID_MAX,
@@ -50,6 +52,7 @@ class ReplyForm(forms.Form):
         ),
         error_messages={"required": _("An empty reply says nothing. Write something.")},
     )
+    language = language_form_field()
 
 
 class ReplyDeleteForm(forms.Form):

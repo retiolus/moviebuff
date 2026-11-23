@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n languages %}
 {% comment %}Takes `note_id`, `parent_reply`, `toggle_id`, `field_id`, `here`, `target`, `error`, `choices` / `chosen`.
 `required` only spares a round trip: the server refuses an empty answer too.{% endcomment %}
 <form class="activity-say" method="post" action="{% url 'reply_post' %}"
@@ -21,15 +21,27 @@
                   rows="2" maxlength="2000" required placeholder="{{ say_label }}">{{ said }}</textarea>
     </div>
     <div class="activity-say-send">
-        {% if choices %}
-        {% translate "Who can see it" context "who may read a post" as who_label %}
-        <label class="visually-hidden" for="{{ field_id }}-who">{{ who_label }}</label>
-        <select class="form-select form-select-sm w-auto me-auto" name="visibility" id="{{ field_id }}-who" title="{{ who_label }}">
-            {% for value, label in choices %}
-            <option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-        </select>
-        {% endif %}
+        <div class="d-flex flex-wrap gap-2 me-auto">
+            {% if choices %}
+            {% translate "Who can see it" context "who may read a post" as who_label %}
+            <label class="visually-hidden" for="{{ field_id }}-who">{{ who_label }}</label>
+            <select class="form-select form-select-sm w-auto" name="visibility" id="{{ field_id }}-who" title="{{ who_label }}">
+                {% for value, label in choices %}
+                <option value="{{ value }}"{% if value == chosen %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            {% translate "Language" as language_label %}
+            {% offered_language as offered %}
+            {% languages as named %}
+            <label class="visually-hidden" for="{{ field_id }}-language">{{ language_label }}</label>
+            <select class="form-select form-select-sm w-auto" name="language" id="{{ field_id }}-language" title="{{ language_label }}">
+                <option value=""{% if not offered %} selected{% endif %}>—</option>
+                {% for code, name in named %}
+                <option value="{{ code }}" lang="{{ code }}"{% if code == offered %} selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
         <label class="btn btn-sm btn-outline-secondary" for="{{ toggle_id }}">{% translate "Cancel" %}</label>
         <button class="btn btn-sm btn-primary" type="submit">
             <i class="bi bi-send" aria-hidden="true"></i> {% translate "Reply" %}

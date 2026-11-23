@@ -124,7 +124,7 @@ def figures_order(reader: AbstractBaseUser | AnonymousUser | None) -> str:
 
 
 def on_the_wire(moment: datetime.date | None, precision: str) -> str:
-    """The date as a note's sentence says it, in English.
+    """The date as a note's sentence says it, in the active language.
 
     ``startTime`` carries a day whatever the precision: the sentence says it is not one.
     """
@@ -132,10 +132,13 @@ def on_the_wire(moment: datetime.date | None, precision: str) -> str:
         return ""
     day = local_day(moment)
     if precision == Precision.YEAR:
-        return f"in {day.year}"
+        return pgettext("note sentence", "in %(year)s") % {"year": day.year}
     if precision == Precision.MONTH:
-        return f"in {calendar.month_name[day.month]} {day.year}"
-    return f"on {day.isoformat()}"
+        return pgettext("note sentence", "in %(month)s %(year)s") % {
+            "month": MONTHS[day.month],
+            "year": day.year,
+        }
+    return pgettext("note sentence", "on %(day)s") % {"day": day.isoformat()}
 
 
 def start_of(day: datetime.date, precision: str) -> datetime.datetime:

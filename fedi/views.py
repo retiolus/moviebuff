@@ -1753,6 +1753,7 @@ def reply_post(request):
             form.cleaned_data["content"],
             parent_reply=_answered_reply(form.cleaned_data.get("parent_reply"), note_id, actor),
             visibility=form.cleaned_data.get("visibility") or "",
+            language=form.cleaned_data.get("language") or "",
         )
     except AnswerTooWide:
         # Said where there is a page: a scripted send loads it, as swapped into a thread the message

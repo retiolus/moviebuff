@@ -20,6 +20,7 @@ from connectors.tmdb_connector import (
 from fedi.audience import audience_of
 from fedi.models import FediRemoteActor, FediRemoteReview
 from fedi.services.credits import credit_names
+from fedi.services.languages import language_of
 from fedi.services.pieces import (
     MOVIE_CATEGORY,
     MOVIE_TYPE,
@@ -54,6 +55,7 @@ from moviebuff.catalogues import (
     source_rank,
 )
 from moviebuff.logs import log_evt
+from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import kept_review
 from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
 from movies.selectors import resolve_movie
@@ -492,6 +494,22 @@ def watched_date_of(obj: dict):
         return None
 
 
+# A dateTime cannot say it stands for a month or a year; a day is said by leaving the field out.
+START_TIME_PRECISION = "startTimePrecision"
+_ROUGH = (Precision.MONTH, Precision.YEAR)
+
+
+def start_time_precision(precision: str | None) -> dict:
+    """Return the field saying ``startTime`` is only a month or a year, or nothing."""
+    return {START_TIME_PRECISION: precision} if precision in _ROUGH else {}
+
+
+def precision_said(obj: dict) -> str:
+    """Return the precision a note declares for its ``startTime``, ``""`` when none."""
+    said = obj.get(START_TIME_PRECISION)
+    return said if said in _ROUGH else ""
+
+
 def upsert_remote_review(
     remote_actor: FediRemoteActor, obj: dict, *, allow_fetch: bool = True
 ) -> FediRemoteReview | None:
@@ -530,6 +548,7 @@ def upsert_remote_review(
             "movie": movie,
             "rating": rating,
             "review": review,
+            "language": language_of(obj) if review else "",
             "warning": content_warning(obj),
             "watched_date": watched_date_of(obj),
             "published": peer_moment(obj.get("published")),

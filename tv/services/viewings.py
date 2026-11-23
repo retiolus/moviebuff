@@ -118,6 +118,7 @@ def set_watched(
     rating=None,
     review="",
     spoiler=False,
+    language="",
     fill_only=False,
     visibility=None,
     source=SOURCE_MANUAL,
@@ -168,6 +169,7 @@ def set_watched(
         rating,
         review,
         spoiler=spoiler,
+        language=language,
         fill_only=fill_only,
         visibility=visibility,
         sweeping=episodes_watched,
@@ -297,6 +299,7 @@ def _upsert_subject_watch(
     review,
     *,
     spoiler=False,
+    language="",
     fill_only=False,
     visibility=None,
     sweeping=(),
@@ -315,12 +318,13 @@ def _upsert_subject_watch(
         entry = TvWatch(user=user, visibility=default_for(user), source=source, **{field: subject})
     if fill_only and entry.pk:
         # Only the gaps: an existing viewing keeps its date, grade and words; a review brings its
-        # spoiler warning.
+        # spoiler warning and language.
         before = said(entry)
         entry.rating = entry.rating if entry.rating is not None else rating
         if not entry.review and review:
             entry.review = review
             entry.spoiler = bool(spoiler)
+            entry.language = language
         entry.save()
         watch_written(
             entry,
@@ -338,6 +342,7 @@ def _upsert_subject_watch(
     entry.rating = rating
     entry.review = review or ""
     entry.spoiler = bool(spoiler and entry.review)
+    entry.language = language if entry.review else ""
     if visibility:
         entry.visibility = visibility
     entry.save()

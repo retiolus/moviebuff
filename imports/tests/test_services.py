@@ -380,30 +380,34 @@ class MovieWriteTests(TestCase):
 
         self.assertEqual(Watched.objects.get(user=self.user).review, "Mine.")
 
-    def test_a_film_logged_by_an_import_keeps_its_spoiler_warning(self):
-        self.item(review="Tyler is him.", spoiler=True)
+    def test_a_film_logged_by_an_import_keeps_its_spoiler_warning_and_language(self):
+        self.item(review="Tyler is him.", spoiler=True, language="en")
 
         services.apply(self.job)
 
-        self.assertTrue(Watched.objects.get(user=self.user, movie=self.movie).spoiler)
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertEqual((entry.spoiler, entry.language), (True, "en"))
 
-    def test_a_spoiler_warning_over_no_words_is_not_kept(self):
-        self.item(rating=4.0, spoiler=True)
+    def test_a_spoiler_warning_or_a_language_over_no_words_is_not_kept(self):
+        self.item(rating=4.0, spoiler=True, language="en")
 
         services.apply(self.job)
 
-        self.assertFalse(Watched.objects.get(user=self.user, movie=self.movie).spoiler)
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertEqual((entry.spoiler, entry.language), (False, ""))
 
     def test_a_review_filling_a_viewing_already_there_keeps_its_spoiler_warning(self):
         Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
         )
-        self.item(review="Tyler is him.", spoiler=True)
+        self.item(review="Tyler is him.", spoiler=True, language="en")
 
         services.apply(self.job)
 
         entry = Watched.objects.get(user=self.user, movie=self.movie)
-        self.assertEqual((entry.review, entry.spoiler), ("Tyler is him.", True))
+        self.assertEqual(
+            (entry.review, entry.spoiler, entry.language), ("Tyler is him.", True, "en")
+        )
 
     def test_the_spoiler_box_the_member_set_on_their_own_review_stands(self):
         for theirs in (True, False):
@@ -1346,13 +1350,15 @@ class EpisodeByEpisodeTests(TestCase):
             {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"},
             review="The twist is X.",
             spoiler=True,
+            language="en",
         )
 
         services.apply(self.job)
 
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(
-            (watch.rating, watch.review, watch.spoiler), (4.0, "The twist is X.", True)
+            (watch.rating, watch.review, watch.spoiler, watch.language),
+            (4.0, "The twist is X.", True, "en"),
         )
 
     def test_a_watching_typed_turns_watched_once_an_import_finishes_the_season(self):

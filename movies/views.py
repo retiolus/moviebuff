@@ -469,6 +469,7 @@ def _log_viewing(request, entry):
                     rating=form.cleaned_data["rating"],
                     review=form.cleaned_data["review"],
                     spoiler=form.cleaned_data["spoiler"],
+                    language=form.cleaned_data["language"],
                     visibility=form.cleaned_data["visibility"],
                     announce=form.cleaned_data.get("announce", False),
                 )

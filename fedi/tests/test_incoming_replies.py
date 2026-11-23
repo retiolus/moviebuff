@@ -76,7 +76,7 @@ class IncomingReplyTests(TestCase):
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(req, "alice")
 
-    def reply_activity(self, ap_id, in_reply_to, content="C VRAI.", type="Create"):
+    def reply_activity(self, ap_id, in_reply_to, content="C VRAI.", type="Create", **more):
         return {
             "id": f"{ap_id}/activity",
             "type": type,
@@ -89,6 +89,7 @@ class IncomingReplyTests(TestCase):
                 "inReplyTo": in_reply_to,
                 "published": "2026-08-11T18:10:26Z",
                 "to": ["https://www.w3.org/ns/activitystreams#Public"],
+                **more,
             },
         }
 
@@ -141,6 +142,25 @@ class IncomingReplyTests(TestCase):
         self.deliver(activity)
         self.deliver(activity)
         self.assertEqual(FediReply.objects.count(), 1)
+
+    def test_a_reply_keeps_the_language_its_author_labelled_it_with(self):
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/1", NOTE_ID, contentMap={"fr": "C VRAI."}
+            )
+        )
+        self.assertEqual(FediReply.objects.get().language, "fr")
+
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/1",
+                NOTE_ID,
+                "true",
+                type="Update",
+                contentMap={"en": "true"},
+            )
+        )
+        self.assertEqual(FediReply.objects.get().language, "en")
 
     def test_an_edit_replaces_the_text(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))

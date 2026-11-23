@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from connectors.tmdb_connector import TmdbUnavailable
 from fedi.audience import audience_of
 from fedi.services.credits import credit_names
+from fedi.services.languages import language_of
 from fedi.services.movies import rating_of, review_of, watched_date_of
 from fedi.services.pieces import (
     TV_CATEGORY,
@@ -683,6 +684,7 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
         "episode": None,
         "rating": rating,
         "review": review,
+        "language": language_of(obj) if review else "",
         "warning": content_warning(obj),
         "watch_state": wire_state,
         # Where the series stands, beside the subject's own standing so an episode's entry

@@ -103,6 +103,7 @@ def _graded(user, item, subject, source) -> str:
             rating=item.rating,
             review=review,
             spoiler=bool(item.spoiler and review),
+            language=item.language if review else "",
             visibility=default_for(user),
             source=source,
             **{subject_field(subject): subject},
@@ -154,6 +155,7 @@ def _write_watched(user, item, subject, source):
         rating=item.rating,
         review=kept_review(item.review or ""),
         spoiler=item.spoiler,
+        language=item.language,
     )
     return joined(logged, *done)
 
@@ -177,6 +179,7 @@ def _write_series_said(user, item, show, source):
                 rating=item.rating,
                 review=kept_review(item.review or ""),
                 spoiler=item.spoiler,
+                language=item.language,
             )
         )
     elif not finished:

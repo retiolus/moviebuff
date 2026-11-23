@@ -97,7 +97,7 @@ def _write_plays(user, item, movie, source_key, plays, *, again=False):
     grade = BARE if already_logged else _grade_of(item)
     written = 0
     for ref, day in fresh:
-        rating, review, spoiler = grade
+        rating, review, spoiler, language = grade
         entry = log_viewing(
             user,
             Watched(user=user, movie=movie, source=source_key, source_ref=ref[:255]),
@@ -105,6 +105,7 @@ def _write_plays(user, item, movie, source_key, plays, *, again=False):
             rating=rating,
             review=review,
             spoiler=spoiler,
+            language=language,
             visibility=default_for(user),
             imported=True,
         )
@@ -127,7 +128,7 @@ def _write_plays(user, item, movie, source_key, plays, *, again=False):
 
 def _grade_of(item) -> tuple:
     review = kept_review(item.review or "")
-    return item.rating, review, bool(item.spoiler and review)
+    return item.rating, review, bool(item.spoiler and review), item.language if review else ""
 
 
 def _not_logged_yet(plays, logged):
@@ -172,12 +173,13 @@ def _fill_in(entry, item, source_key):
         filled.append("rating")
     if not entry.review and item.review:
         entry.review = kept_review(item.review)
-        # The warning is about those words, so it comes with them, and only then.
+        # The warning and the language are about those words: they come with them, and only then.
         entry.spoiler = bool(item.spoiler)
+        entry.language = item.language
         filled.append("review")
     if not filled:
         return ""
-    saved = [*filled, "spoiler"] if "review" in filled else filled
+    saved = [*filled, "spoiler", "language"] if "review" in filled else filled
     entry.save(update_fields=[*saved, *_claim(entry, item, source_key)])
     publish_viewing(entry, sent=False, quiet=True)
     if len(filled) == 2:

@@ -30,6 +30,7 @@ from .services.movies import (
     WATCHED,
     WATCHING,
     WATCHLIST,
+    precision_said,
     rating_of,
     release_date_of,
     review_of,
@@ -143,7 +144,13 @@ def note_watched_date(obj: dict):
 
 
 def note_watched_precision(obj: dict) -> str:
-    """Return how precise the day :func:`note_watched_date` read is."""
+    """Return how precise the day :func:`note_watched_date` read is.
+
+    ``startTimePrecision`` first; an older note's English sentence otherwise.
+    """
+    said = precision_said(obj)
+    if said:
+        return said
     match = _ROUGH_DATE.search(_first_line(obj.get("content")))
     if match is None:
         return Precision.DAY

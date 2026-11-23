@@ -18,6 +18,7 @@ from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
 from moviebuff.catalogues import provider_pattern
+from moviebuff.languages import language_field
 
 # Where a viewing came from is :func:`moviebuff.viewings.source_field`; an id's pairing is a
 # different question.
@@ -600,6 +601,8 @@ class TvWatch(SubjectMixin, models.Model):
     # The review gives the episode away: it travels as a content warning and folds for every reader
     # but the author.
     spoiler = models.BooleanField(default=False)
+    # The language ``review`` is written in; empty without one, or when nobody said.
+    language = language_field()
     source = source_field()
     # The provider's id for this event, so a replay lands on the same row. Empty for a manual log
     # (partial uniqueness).
@@ -839,6 +842,7 @@ class FediRemoteTvReview(SubjectMixin, models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True, default="")
+    language = language_field()
     # The warning its author put over the note (``summary``), as plain text; the words fold behind
     # it.
     warning = models.TextField(blank=True, default="", db_default="")

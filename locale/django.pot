@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 19:29+0100\n"
+"POT-Creation-Date: 2026-11-23 21:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,17 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: activities/utils.py
+#, python-format
+msgid "Rated %(rating)s/5 %(stars)s"
+msgstr ""
+
+#: activities/utils.py
+#, python-format
+msgctxt "content warning"
+msgid "Spoiler: %(subject)s"
+msgstr ""
 
 #: connections/entries.py
 msgid "Nothing in this catalogue answers to that movie."
@@ -1184,6 +1195,16 @@ msgstr ""
 #: fedi/selectors.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Mentioned accounts only"
+msgstr ""
+
+#: fedi/services/film_notes.py tv/services/wording.py
+msgctxt "note sentence"
+msgid "Rewatched"
+msgstr ""
+
+#: fedi/services/film_notes.py tv/services/wording.py
+msgctxt "note sentence"
+msgid "Watched"
 msgstr ""
 
 #: fedi/spoilers.py
@@ -8240,6 +8261,13 @@ msgstr ""
 msgid "Physical release"
 msgstr ""
 
+#: moviebuff/languages.py
+#: moviebuff/templates/moviebuff/components/language_switcher.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: users/templates/users/settings.html
+msgid "Language"
+msgstr ""
+
 #: moviebuff/navigation.py
 msgid "Library"
 msgstr ""
@@ -8548,11 +8576,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/kind_choice.html
 msgctxt "movies and series"
 msgid "All"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/language_switcher.html
-#: users/templates/users/settings.html
-msgid "Language"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
@@ -9522,6 +9545,24 @@ msgstr ""
 
 #: moviebuff/viewing_dates.py
 msgid "I don't remember"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+#, python-format
+msgctxt "note sentence"
+msgid "in %(year)s"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+#, python-format
+msgctxt "note sentence"
+msgid "in %(month)s %(year)s"
+msgstr ""
+
+#: moviebuff/viewing_dates.py
+#, python-format
+msgctxt "note sentence"
+msgid "on %(day)s"
 msgstr ""
 
 #: moviebuff/viewing_dates.py
@@ -10702,6 +10743,49 @@ msgstr ""
 #: tv/forms.py
 msgid "Give the day you watched them."
 msgstr ""
+
+#: tv/services/publishing.py
+msgctxt "note sentence"
+msgid "Reviewed"
+msgstr ""
+
+#: tv/services/publishing.py
+msgctxt "note sentence"
+msgid "Rated"
+msgstr ""
+
+#: tv/services/wording.py
+msgctxt "note sentence"
+msgid "Finished"
+msgstr ""
+
+#: tv/services/wording.py
+#, python-brace-format
+msgctxt "note sentence"
+msgid "Rewatched {episodes} of"
+msgstr ""
+
+#: tv/services/wording.py
+#, python-brace-format
+msgctxt "note sentence"
+msgid "Watched {episodes} of"
+msgstr ""
+
+#: tv/services/wording.py
+#, python-brace-format
+msgctxt "note sentence"
+msgid "Rewatched {count} episode of"
+msgid_plural "Rewatched {count} episodes of"
+msgstr[0] ""
+msgstr[1] ""
+
+#: tv/services/wording.py
+#, python-brace-format
+msgctxt "note sentence"
+msgid "Watched {count} episode of"
+msgid_plural "Watched {count} episodes of"
+msgstr[0] ""
+msgstr[1] ""
 
 #: tv/templates/tv/catch_up.html
 #, python-format

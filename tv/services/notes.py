@@ -178,10 +178,7 @@ def standing_taken_back(entry: TvProgress, *, destroyed: bool) -> None:
 
 
 def said(watch: TvWatch) -> tuple:
-    """What a viewing's note says, to tell whether a write changed any of it.
-
-    Grade, words, day and precision, spoiler box, and audience: a note keeps its audience for life.
-    """
+    """What a viewing's note says, to tell whether a write changed any of it, audience included."""
     return (
         watch.rating,
         watch.review,
@@ -189,6 +186,7 @@ def said(watch: TvWatch) -> tuple:
         watch.spoiler,
         watch.visibility,
         watch.watched_precision,
+        watch.language,
     )
 
 

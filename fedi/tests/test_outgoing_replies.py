@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.audience import AS_PUBLIC
-from fedi.models import FediActivity, FediActor, FediRemoteActivity, FediRemoteActor
+from fedi.models import FediActivity, FediActor, FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.replies import post_reply
 
 REMOTE_HOST = "peer.example"
@@ -62,6 +62,17 @@ class PostReplyTests(TestCase):
         self.assertIn("good film", payload["object"]["content"])
         self.assertEqual(payload["to"], [AS_PUBLIC])
         self.assertIn(REMOTE_ACTOR_ID, payload["cc"])
+
+    def test_an_answer_says_the_language_its_author_wrote_it_in(self):
+        with patch("fedi.tasks.send_to_actor.delay") as sent:
+            reply = post_reply(self.actor, self.note_id, "beau film", language="fr")
+        note = sent.call_args.args[2]["object"]
+        self.assertEqual(note["contentMap"], {"fr": note["content"]})
+        self.assertEqual(reply.language, "fr")
+
+        with patch("fedi.tasks.send_to_actor.delay") as sent:
+            post_reply(self.actor, self.note_id, "good film")
+        self.assertNotIn("contentMap", sent.call_args.args[2]["object"])
 
     def test_what_somebody_types_is_words_and_never_markup(self):
         with patch("fedi.tasks.send_to_actor.delay") as sent:
@@ -135,6 +146,19 @@ class ReplyViewTests(TestCase):
         self.assertTrue(response["Location"].startswith(self.page))
         self.assertIn("#reply-", response["Location"])
         self.assertContains(self.client.get(self.page), "good film")
+
+    def test_the_box_offers_the_language_of_the_readers_last_words(self):
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(self.page), '<option value="en" lang="en" selected>')
+
+        with patch("fedi.tasks.send_to_actor.delay"):
+            self.client.post(
+                reverse("reply_post"),
+                {"note_id": self.note_id, "content": "beau film", "language": "fr"},
+            )
+
+        self.assertEqual(FediReply.objects.get(author_username="alice").language, "fr")
+        self.assertContains(self.client.get(self.page), '<option value="fr" lang="fr" selected>')
 
     def test_an_empty_one_is_refused_and_said_so(self):
         self.client.force_login(self.user)

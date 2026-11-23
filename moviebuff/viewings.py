@@ -154,8 +154,18 @@ def grade_holder(viewings):
     return ordered.exclude(rating__isnull=True, review="").first() or ordered.first()
 
 
-# A rating, a review and its spoiler warning: what a viewing holding no grade carries.
-BARE = (None, "", False)
+# A rating, a review, its spoiler warning and its language: what a viewing holding no grade carries.
+BARE = (None, "", False, "")
+
+
+def grade_of(viewing) -> tuple:
+    # A language over no words is one a form left behind: it labels nothing.
+    return (
+        viewing.rating,
+        viewing.review,
+        viewing.spoiler,
+        viewing.language if viewing.review else "",
+    )
 
 
 def beside_the_grade_holder(entry, watched_date, others):
@@ -174,10 +184,10 @@ def beside_the_grade_holder(entry, watched_date, others):
 
 
 def regrade(viewing, grade) -> bool:
-    """Give ``viewing`` this rating, review and spoiler warning unless it has them; say if so."""
-    if (viewing.rating, viewing.review, viewing.spoiler) == grade:
+    """Give ``viewing`` this grade (:data:`BARE`'s shape) unless it has it; say if so."""
+    if grade_of(viewing) == grade:
         return False
-    viewing.rating, viewing.review, viewing.spoiler = grade
+    viewing.rating, viewing.review, viewing.spoiler, viewing.language = grade
     viewing.save()
     return True
 

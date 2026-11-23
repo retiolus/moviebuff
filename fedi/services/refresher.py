@@ -25,6 +25,7 @@ from fedi.models import (
 )
 from fedi.services.domains import is_suspended
 from fedi.services.host_budget import HOST_BUDGET
+from fedi.services.languages import language_of
 from fedi.services.profiles import refresh_follower_records
 from fedi.services.readers import reading_again
 from fedi.services.remote_lists import LIST_CHECK_EVERY, followed_here, forget_carried_list
@@ -310,6 +311,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
         # back as one for everyone.
         reply.raw = carrying_addressing(prev_raw, data)
         reply.content_html = new_html
+        reply.language = language_of(data) if isinstance(data, dict) else ""
         if updated_remote:
             reply.updated_remote = updated_remote
         reply.edit_count = (reply.edit_count or 0) + 1
@@ -322,6 +324,7 @@ def refresh_reply(iri: str, *, budget_remaining: float | None = None) -> FetchRe
                 "raw_last_update",
                 "raw",
                 "content_html",
+                "language",
                 "updated_remote",
                 "edit_count",
                 "deleted_at",

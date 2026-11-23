@@ -105,6 +105,7 @@ def _items(job, entries):
             episode_ratings={str(number): rating for number, rating in entry.episode_ratings},
             spoiler=entry.spoiler,
             lone_episode=entry.lone_episode,
+            language=entry.language,
             lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
         )
