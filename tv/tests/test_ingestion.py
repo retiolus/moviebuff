@@ -6,8 +6,11 @@ from unittest.mock import Mock
 from django.core.cache import cache
 from django.test import TestCase
 
+from moviebuff.catalogue_language import spoken
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
 from tv.services.catalogue import _upsert_episodes, ensure_episode, ensure_season, ensure_show
+
+OTHER_LANGUAGES = [code for code in spoken() if code != "en"]
 
 SHOW_DETAILS = {
     "id": 1399,
@@ -152,7 +155,7 @@ class EnsureSeasonTests(TestCase):
             call.kwargs.get("language")
             for call in self.connector.get_tv_season_details.call_args_list
         ]
-        self.assertEqual(asked, [None, "fr"])
+        self.assertEqual(asked, [None, *OTHER_LANGUAGES])
         self.assertEqual(refreshed.episodes.count(), 4)
 
 

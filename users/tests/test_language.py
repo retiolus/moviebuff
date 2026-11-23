@@ -94,11 +94,10 @@ class CatalogueTests(TestCase):
         declared = {code for code, _ in settings.LANGUAGES} - {"en"}
         found = {path.parent.parent.name for path in self.catalogues()}
         self.assertEqual(declared, declared & found)
-        for path in self.catalogues():
-            po = polib.pofile(str(path))
-            with self.subTest(catalogue=path.parent.parent.name):
-                self.assertEqual(po.untranslated_entries(), [])
-                self.assertEqual(po.fuzzy_entries(), [])
+        # French is kept whole here; other languages fill in on Codeberg Translate.
+        po = polib.pofile(str(Path(settings.BASE_DIR) / "locale/fr/LC_MESSAGES/django.po"))
+        self.assertEqual(po.untranslated_entries(), [])
+        self.assertEqual(po.fuzzy_entries(), [])
 
     def test_a_chosen_language_reaches_the_page(self):
         """Selecting French is not being served it: a stale compiled catalogue renders English."""

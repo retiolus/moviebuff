@@ -8,6 +8,7 @@ from django.apps import apps
 from django.test import TestCase, override_settings
 from django.utils import translation
 
+from moviebuff.catalogue_language import spoken
 from tv.models import TvSeason, TvShow
 from tv.services.catalogue import ensure_season, refresh_season_episodes
 
@@ -57,10 +58,12 @@ FRENCH_NEXT_WEEK = {
 }
 
 
-def a_connector(*, english=ENGLISH, french=FRENCH, refusing=()):
+def a_connector(*, english=ENGLISH, french=FRENCH, others=None, refusing=()):
     def read(tv_id, number, append=None, language=None):
         if language in refusing:
             raise requests.HTTPError("503 Service Unavailable")
+        if language not in (None, "fr", "es") and others is not None:
+            return others
         return {"fr": french, "es": SPANISH}.get(language, english)
 
     connector = Mock()
@@ -83,7 +86,7 @@ class SeasonInTheReaderLanguageTests(TestCase):
         languages = [
             call.kwargs.get("language") for call in connector.get_tv_season_details.call_args_list
         ]
-        self.assertEqual(languages, [None, "fr"])
+        self.assertEqual(languages, [None, *(code for code in spoken() if code != "en")])
 
     def test_a_french_reader_reads_the_season_and_its_episodes_in_french(self):
         season, _ = self.refresh()
@@ -234,8 +237,8 @@ class SeasonsLeftWithoutTranslationsTests(TestCase):
         silent = {"name": "", "overview": "", "episodes": []}
 
         step.read_again(apps, None)
-        ensure_season(self.show, 1, connector=a_connector(french=silent))
-        again = a_connector(french=silent)
+        ensure_season(self.show, 1, connector=a_connector(french=silent, others=silent))
+        again = a_connector(french=silent, others=silent)
         ensure_season(self.show, 1, connector=again)
 
         self.assertFalse(again.get_tv_season_details.called)
