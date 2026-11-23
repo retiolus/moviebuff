@@ -10,7 +10,8 @@ An **entry** (a viewing, a grade, a review, a watchlist entry, a series' standin
 server (Mastodon, Pixelfed, Misskey, Bookwyrm…) shows it as a post. Catalogue servers read the rest:
 the title in `tag` and the entry in `relatedWith`, in NeoDB's vocabulary (`Status`, `Rating`,
 `Comment`, `Shelf`). MovieBuff adds no activity type. Its own terms live in
-`https://moviebuff.social/ns#` and are declared in every `@context`.
+`https://moviebuff.social/ns#` and are declared in every `@context`, with Mastodon's `sensitive` and
+`Hashtag`.
 
 Specs: ActivityPub, ActivityStreams 2.0, WebFinger (RFC 7033), HTTP Signatures (draft-cavage-12, as
 Mastodon implements it), NodeInfo 2.0 and 2.1.

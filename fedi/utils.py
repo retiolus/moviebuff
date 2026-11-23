@@ -84,8 +84,9 @@ AP_CONTEXT = [
         "tv": "moviebuff:tv",
         "watchState": "moviebuff:watchState",
         "startTimePrecision": "moviebuff:startTimePrecision",
-        # Mastodon's term for a note folded under its summary; not in the ActivityStreams context.
+        # Mastodon's terms, missing from the ActivityStreams context.
         "sensitive": "as:sensitive",
+        "Hashtag": "as:Hashtag",
         # The entry's pieces, in a catalogue's words; declared here so a reader that expands the
         # document keeps them.
         "relatedWith": "moviebuff:relatedWith",

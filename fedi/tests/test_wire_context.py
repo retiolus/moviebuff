@@ -89,6 +89,13 @@ class WireContextTests(TestCase):
 
         self.assertDeclaresWhatItUses(payload["object"], self.vocabulary(payload))
 
+    def test_its_hashtags_are_declared(self):
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+        payload = self.last_activity()
+
+        self.assertIn("Hashtag", {tag["type"] for tag in payload["object"]["tag"]})
+        self.assertEqual(self.vocabulary(payload)["Hashtag"], "as:Hashtag")
+
     def test_the_entry_itself_is_declared(self):
         set_watchlist(self.user, self.show)
         context = self.vocabulary(self.last_activity())
