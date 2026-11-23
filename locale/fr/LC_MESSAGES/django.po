@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 12:43+0100\n"
+"POT-Creation-Date: 2026-11-23 19:29+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2071,6 +2071,14 @@ msgstr "Profile → Export → Anime list"
 #: imports/sources/__init__.py
 msgid "Jellyfin"
 msgstr "Jellyfin"
+
+#: imports/sources/__init__.py
+msgid "Trakt"
+msgstr "Trakt"
+
+#: imports/sources/__init__.py
+msgid "Settings → Data → Export now"
+msgstr "Paramètres → Données → Exporter maintenant"
 
 #: imports/tasks.py
 msgid ""
@@ -8893,14 +8901,6 @@ msgstr "Trop de recherches d'un coup. Attendez une minute et réessayez."
 #: moviebuff/search.py
 msgid "Search is unavailable right now. Please try again."
 msgstr "La recherche est indisponible pour le moment. Veuillez réessayer."
-
-#: moviebuff/settings.py
-msgid "English"
-msgstr "Anglais"
-
-#: moviebuff/settings.py
-msgid "French"
-msgstr "Français"
 
 #: moviebuff/shelf_rows.py
 msgid "Taken off, and the post deleted."

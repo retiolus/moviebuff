@@ -557,14 +557,20 @@ class SettingsPanelTests(TestCase):
 
     def test_the_tab_offers_every_service_and_each_page_says_where_the_file_is(self):
         response = self.client.get(f"{reverse('settings')}?tab=import")
-        page = self.client.get(LETTERBOXD)
 
-        for service in ("letterboxd", "mal", "jellyfin"):
+        for service in ("letterboxd", "trakt", "mal", "jellyfin"):
             self.assertContains(response, reverse("bring_from", args=[service]))
-        self.assertContains(page, "Export your data")
-        self.assertContains(page, "https://letterboxd.com/settings/data/")
-        self.assertContains(page, 'name="export"')
-        self.assertContains(page, 'value="letterboxd"')
+        for key, hint, export_url in (
+            ("letterboxd", "Export your data", "https://letterboxd.com/settings/data/"),
+            ("trakt", "Settings → Data → Export now", "https://app.trakt.tv/settings/data"),
+        ):
+            with self.subTest(key):
+                page = self.client.get(reverse("bring_from", args=[key]))
+                self.assertContains(page, f"img/services/{key}.svg")
+                self.assertContains(page, hint)
+                self.assertContains(page, export_url)
+                self.assertContains(page, 'name="export"')
+                self.assertContains(page, f'value="{key}"')
 
     def test_each_tile_says_what_came_of_the_last_import_and_the_tab_lists_them(self):
         ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.DONE)

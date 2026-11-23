@@ -111,7 +111,9 @@ See [federation.md](federation.md) for what travels between servers.
 
 - **Pick where your films come from** in Settings › Import, or where you watch in Settings › Connections: one tile per service, saying what you already brought from it.
 - **Each service has one page**, whichever tab led to it: a few numbered steps and one button, with any other way in and the technical details folded away. Jellyfin's page holds both its live link and your history.
-- **Import your history** from Letterboxd, MyAnimeList or Jellyfin, or pull it from your Jellyfin server; every import you ran stays listed under the tiles.
+- **Import your history** from Letterboxd, Trakt, MyAnimeList or Jellyfin, or pull it from your Jellyfin server; every import you ran stays listed under the tiles.
+- From Trakt, every viewing of a film comes across, each episode keeps its own day, episode grades and comments come too (a comment marked as a spoiler stays one), and your lists are made here.
+- A day with more than 30 viewings is taken for a catch-up and its viewings arrive undated; a series you hid from your progress arrives as dropped unless you finished it.
 - When your server cannot be used — an address it cannot reach, a key refused, Quick Connect switched off, a Jellyfin too old for a code — the page says which, in your language, with what to do.
 - A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
 - You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added and what was already there.

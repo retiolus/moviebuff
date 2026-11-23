@@ -200,14 +200,34 @@ def _jellyfin() -> Source:
     )
 
 
+def _trakt() -> Source:
+    from .trakt import extras, read
+
+    return Source(
+        key="trakt",
+        label=_("Trakt"),
+        hint=_("Settings → Data → Export now"),
+        export_url="https://app.trakt.tv/settings/data",
+        accepts=".zip",
+        read=read,
+        read_extras=extras,
+    )
+
+
 # Built on demand: the models import this module for the field's choices and must not drag in
 # every reader.
-_BUILDERS = {"letterboxd": _letterboxd, "mal": _myanimelist, "jellyfin": _jellyfin}
+_BUILDERS = {
+    "letterboxd": _letterboxd,
+    "trakt": _trakt,
+    "mal": _myanimelist,
+    "jellyfin": _jellyfin,
+}
 
 # Picker and pipeline read this one list: two lists that disagreed would offer an unreadable
 # source.
 SOURCE_CHOICES = [
     ("letterboxd", _("Letterboxd")),
+    ("trakt", _("Trakt")),
     ("mal", _("MyAnimeList")),
     ("jellyfin", _("Jellyfin")),
 ]

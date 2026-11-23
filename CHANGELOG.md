@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Import your history from a Trakt export, lists included.
+
 ## 0.3.0 — 2026-11-22
 
 ### Added

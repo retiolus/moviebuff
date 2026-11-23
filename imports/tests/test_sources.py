@@ -34,13 +34,14 @@ def anime(mal_id, **fields) -> str:
 
 class RegistryTests(SimpleTestCase):
     def test_every_offered_source_can_be_built(self):
-        self.assertEqual(len(sources()), 3)
+        self.assertEqual(len(sources()), 4)
         self.assertIsNotNone(source("letterboxd"))
+        self.assertIsNotNone(source("trakt"))
         self.assertIsNotNone(source("mal"))
         self.assertIsNotNone(source("jellyfin"))
 
     def test_a_source_nobody_offers_is_not_built(self):
-        self.assertIsNone(source("trakt"))
+        self.assertIsNone(source("simkl"))
 
 
 class LetterboxdSourceTests(SimpleTestCase):

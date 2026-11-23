@@ -41,8 +41,8 @@ Running at [moviebuff.social](https://moviebuff.social).
   the reviews of accounts you follow show on the title's page here.
 - **Notifications** that say which post they are about, pushed to your phone if
   the server allows it.
-- **Bring your history** from Letterboxd, MyAnimeList or Jellyfin, and **connect
-  your Jellyfin server** so what you watch logs itself.
+- **Bring your history** from Letterboxd, Trakt, MyAnimeList or Jellyfin, and
+  **connect your Jellyfin server** so what you watch logs itself.
 - **Installs like an app**, in English or French, light or dark.
 - **A server its moderators can run**: sign-ups and invitations, reports,
   roles, limits and suspensions, here and for other servers.

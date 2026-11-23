@@ -1,5 +1,8 @@
 """Making the member's own lists once an import's titles are written."""
 
+import io
+import json
+import zipfile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -147,3 +150,57 @@ class ListWritingTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(job.state, ImportJob.DONE)
         self.assertEqual(list(List.objects.values_list("title", flat=True)), ["Heists"])
+
+    def test_the_lists_a_trakt_export_holds_wait_on_the_job(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zf:
+            zf.writestr(
+                "lists-lists.json",
+                json.dumps(
+                    [{"name": "Heists", "privacy": "public", "ids": {"trakt": 5, "slug": "heists"}}]
+                ),
+            )
+            zf.writestr(
+                "lists-list-5-heists.json",
+                json.dumps(
+                    [
+                        {
+                            "rank": 1,
+                            "type": "movie",
+                            "movie": {"title": "Heat", "ids": {"trakt": 1, "tmdb": 949}},
+                        }
+                    ]
+                ),
+            )
+        buffer.seek(0)
+
+        job = services.start(self.user, "trakt", buffer, filename="trakt-export-member.zip")
+
+        self.assertEqual(
+            job.lists,
+            [
+                {
+                    "ref": "5",
+                    "title": "Heists",
+                    "description": "",
+                    "visibility": Visibility.PUBLIC,
+                    "skipped": 0,
+                }
+            ],
+        )
+        self.assertEqual(job.items.get().lists, [["5", 1, ""]])
+        self.assertFalse(job.partial)
+
+    def test_an_export_trakt_could_not_finish_is_filed_as_partial(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zf:
+            zf.writestr(
+                "ratings-movies.json",
+                json.dumps([{"rating": 8, "movie": {"title": "Heat", "ids": {"trakt": 1}}}]),
+            )
+            zf.writestr("_errors.json", "[]")
+        buffer.seek(0)
+
+        job = services.start(self.user, "trakt", buffer)
+
+        self.assertTrue(job.partial)
