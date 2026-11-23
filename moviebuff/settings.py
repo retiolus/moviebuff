@@ -202,6 +202,7 @@ LANGUAGE_CODE = env("LANGUAGE_CODE", default="en")
 LANGUAGES = [
     ("en", _("English")),
     ("fr", _("French")),
+    ("eu", _("Euskara")),  
 ]
 
 LOCALE_PATHS = [
