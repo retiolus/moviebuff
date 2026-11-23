@@ -8,6 +8,10 @@
 - A Letterboxd import brings your lists along, in their order and with your notes.
 - Reviews and replies say which language they are written in, here and to other servers.
 
+### Changed
+
+- Watching a title takes it off your watchlist, unless you turn this off in Settings.
+
 ## 0.3.0 — 2026-11-22
 
 ### Added

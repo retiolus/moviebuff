@@ -5,7 +5,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from moviebuff.viewing_dates import NEWEST_FIRST, Precision, start_of
+from moviebuff.viewing_dates import NEWEST_FIRST, Precision, redated, start_of
 from moviebuff.viewings import SOURCE_MANUAL, review_written
 from moviebuff.visibility import default_for
 
@@ -29,6 +29,7 @@ from .runs import (
     settle_watch_session,
 )
 from .sweeps import carry_the_sweep, record_the_sweep, restamp_the_sweep
+from .watchlist import clear_watchlist_after
 
 
 def quick_watch(user, subject):
@@ -46,6 +47,7 @@ def quick_watch(user, subject):
         with transaction.atomic():
             entry = tick_in_a_run(user, subject, watched_date, sent=True)
             settle_watch_session(entry.session, watched_date, sent=True)
+        clear_watchlist_after(entry)
         return entry
     ticked = _tick_episodes(user, released_episodes_under(subject), watched_date)
     # Settled before the viewing is written, as in :func:`set_watched`: its note reads the standing.
@@ -62,6 +64,7 @@ def quick_watch(user, subject):
     # What it ticked is the viewing's: narrowing it later takes those episodes with it.
     record_the_sweep(user, entry, ticked)
     watches_rewritten(carry_completion_up(user, subject))
+    clear_watchlist_after(entry)
     return entry
 
 
@@ -140,7 +143,8 @@ def set_watched(
     chosen = visibility or (held.visibility if held is not None else default_for(user))
     # Before anything is ticked: what this gesture finishes, it did not grade afterwards.
     finished_before = not fill_only and finish_already_said(user, subject, chosen)
-    _tick_episodes(
+    was = (held.watched_date, held.watched_precision) if held is not None else None
+    ticked = _tick_episodes(
         user,
         episodes_watched,
         watched_date,
@@ -181,6 +185,9 @@ def set_watched(
     record_the_sweep(user, watch, episodes_watched)
     restamp_the_sweep(user, watch)
     watches_rewritten(carry_completion_up(user, subject), quiet=quiet)
+    # Never for an import, which only fills in.
+    if not fill_only and (ticked or redated(was, (watch.watched_date, watch.watched_precision))):
+        clear_watchlist_after(watch)
     return watch
 
 

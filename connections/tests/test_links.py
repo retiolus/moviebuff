@@ -28,10 +28,19 @@ from moviebuff.catalogue_search import Found
 from moviebuff.viewings import Held
 from movies.merging import movie_merging
 from movies.models import Movie, Watched
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
+from tv.models import (
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+    TvWatchSession,
+)
 from tv.services.progress import set_progress
 from tv.services.removals import remove_viewing
 from tv.services.viewings import quick_watch
+from tv.services.watchlist import set_watchlist
 from users.models import UserProfile
 
 ONE_PIECE = {"type": "Series", "name": "One Piece", "provider_ids": {"Tmdb": "37854"}}
@@ -102,6 +111,17 @@ class ConfirmEpisodesTests(LinkCase):
         self.assertEqual(TvWatch.objects.get().episode, episode)
         event.refresh_from_db()
         self.assertEqual(event.status, InboxEvent.PROCESSED)
+
+    def test_confirming_takes_the_series_off_the_watchlist(self):
+        event = self.stranded(s22(8), days_ago=20)
+        entry = set_watchlist(self.user, self.show)
+        TvWatchlist.objects.filter(pk=entry.pk).update(
+            added_date=timezone.now() - datetime.timedelta(days=365)
+        )
+
+        self.confirm((event.pk, self.episodes[1096].pk))
+
+        self.assertFalse(TvWatchlist.objects.live().filter(user=self.user).exists())
 
     def test_the_viewing_is_dated_on_the_day_it_was_played(self):
         event = self.stranded(s22(8), days_ago=20)

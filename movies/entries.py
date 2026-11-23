@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.shelf_rows import retract
-from moviebuff.viewing_dates import Precision, is_news
+from moviebuff.viewing_dates import Precision, is_news, redated
 from moviebuff.viewings import (
     BARE,
     NotOutYet,
@@ -24,7 +24,7 @@ from moviebuff.viewings import (
     undated_among,
 )
 from moviebuff.visibility import default_for
-from moviebuff.watchlists import shelve, unshelve
+from moviebuff.watchlists import shelve, take_off_after, unshelve
 
 from .models import Watched, WatchedRemoval, Watchlist
 from .publishing import (
@@ -129,7 +129,17 @@ def log_viewing(
                 news=not imported and review_written(holder.review, held),
                 quiet=imported,
             )
+        was = (stored.watched_date, stored.watched_precision) if stored is not None else None
+        if not imported and redated(was, (watched_date, watched_precision)):
+            _off_the_watchlist(entry)
     return entry
+
+
+def _off_the_watchlist(viewing) -> None:
+    """Take the film off the watchlist entries this viewing answers."""
+    entries = Watchlist.objects.filter(user=viewing.user, movie_id=viewing.movie_id)
+    for entry in take_off_after(entries, viewing, note=viewing.activity):
+        watchlist_line_taken_back(entry, destroyed=False)
 
 
 def remove_viewing(entry, *, forget=False):

@@ -678,11 +678,12 @@ def settings_view(request):
             if profile.progress_includes_specials != specials:
                 profile.progress_includes_specials = specials
                 updated_fields.append("progress_includes_specials")
-            if "hides_spoilers_shown" in request.POST:
-                hides = "hides_spoilers" in request.POST
-                if profile.hides_spoilers != hides:
-                    profile.hides_spoilers = hides
-                    updated_fields.append("hides_spoilers")
+            for field in ("watching_clears_watchlist", "hides_spoilers"):
+                if f"{field}_shown" in request.POST:
+                    on = field in request.POST
+                    if getattr(profile, field) != on:
+                        setattr(profile, field, on)
+                        updated_fields.append(field)
             # A select always submits: absent means no field in the form, "" a cleared choice.
             if "language" in request.POST:
                 language = request.POST["language"]

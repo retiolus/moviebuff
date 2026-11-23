@@ -16,10 +16,11 @@ from connections.models import InboxEvent, MediaServerConnection
 from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
 from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_MANUAL, Held
-from movies.entries import remove_viewing
-from movies.models import Movie, Watched, WatchedRemoval
+from movies.entries import remove_viewing, shelve_movie
+from movies.models import Movie, Watched, WatchedRemoval, Watchlist
 from notifications.models import Notification
-from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.services.watchlist import set_watchlist
 
 THEIR_ACCOUNT = "b3e1f0a24c5d4e6f8091a2b3c4d5e6f7"
 SOMEBODY_ELSE = "0f9e8d7c6b5a4938271605f4e3d2c1b0"
@@ -42,6 +43,7 @@ A_SERIES_FILE = "5555666677778888aaaabbbbccccdddd"
 AN_EVENING = "2026-08-20T20:30:00.0000000Z"
 THE_NIGHT_AFTER = "2026-08-21T20:30:00.0000000Z"
 THAT_DAY = "2026-08-20"
+BEFORE_THAT_EVENING = datetime.timedelta(days=365)
 
 A_SERIES = {"type": "Series", "name": "Game of Thrones", "provider_ids": {"Tmdb": "1399"}}
 
@@ -228,6 +230,16 @@ class ScrobbleTests(IngestTestCase):
         self.assertEqual(self.viewings().count(), 1)
         self.assertEqual((again.status, again.held), (InboxEvent.UNRESOLVED, Held.REWATCH))
 
+    def test_a_scrobble_takes_the_film_off_the_watchlist(self):
+        entry = shelve_movie(self.user, self.movie)
+        Watchlist.objects.filter(pk=entry.pk).update(
+            added_date=timezone.now() - BEFORE_THAT_EVENING
+        )
+
+        self.arrive(an_event("watched", a_film()))
+
+        self.assertFalse(Watchlist.objects.live().filter(user=self.user).exists())
+
     def test_viewings_switched_off_write_nothing_and_say_so(self):
         self.connection.record_plays = False
         self.connection.save(update_fields=["record_plays"])
@@ -303,6 +315,25 @@ class EpisodeTests(IngestTestCase):
         tick = TvWatch.objects.get(user=self.user, episode=self.first)
         self.assertEqual(tick.source, SOURCE_JELLYFIN)
         self.assertEqual(tick.source_ref, f"{an_episode_ref(1)}:{THAT_DAY}")
+
+    def test_an_episode_scrobble_takes_the_series_off_the_watchlist(self):
+        entry = set_watchlist(self.user, self.show)
+        TvWatchlist.objects.filter(pk=entry.pk).update(
+            added_date=timezone.now() - BEFORE_THAT_EVENING
+        )
+
+        self.arrive(an_event("watched", an_episode(), series=A_SERIES))
+
+        self.assertFalse(TvWatchlist.objects.live().filter(user=self.user).exists())
+
+    def test_tonight_s_episode_takes_the_series_off_the_watchlist(self):
+        set_watchlist(self.user, self.show)
+
+        self.arrive(
+            an_event("watched", an_episode(seen=timezone.now().isoformat()), series=A_SERIES)
+        )
+
+        self.assertFalse(TvWatchlist.objects.live().filter(user=self.user).exists())
 
     def test_two_episodes_in_one_sitting_join_the_same_run(self):
         # Through quick_watch: a run raises one note, so a binge is one post, not twelve.

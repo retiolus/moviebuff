@@ -51,6 +51,7 @@ SETTINGS_FIELDS = (
     "fedi_enabled",
     "fedi_discoverable",
     "progress_includes_specials",
+    "watching_clears_watchlist",
     "hides_spoilers",
     "feed_shows_own_posts",
     *PUSH_SWITCH_FIELDS,

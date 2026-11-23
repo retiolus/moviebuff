@@ -27,6 +27,7 @@ from tv.services.progress import recompute_progress, take_back_giving_up
 from tv.services.publishing import watches_rewritten
 from tv.services.runs import settle_watch_session
 from tv.services.viewings import has_aired
+from tv.services.watchlist import clear_watchlist_after
 
 from .entries import GRADE, WATCH, subject_of, together
 from .gestures import (
@@ -186,15 +187,17 @@ def confirm_episodes(
         if whole_season and chosen:
             season_refused = not _remember_season(connection, chosen)
         withdrawn = _count_withdrawn(connection.user, chosen)
-        logged, runs = _log_past_episodes(connection.user, chosen, source_of(connection))
+        viewings, runs = _log_past_episodes(connection.user, chosen, source_of(connection))
         # Before any run speaks: a graded episode leaves its run to speak for itself,
         # and a run that had already said it would then be saying it twice.
         for item, episode in chosen:
             _settle_ratings(connection.user, item, episode, source_of(connection))
         for run_pk in runs:
             _let_it_speak(run_pk)
+        for viewing in viewings:
+            clear_watchlist_after(viewing)
     return Landed(
-        logged=logged, linked=len(chosen), withdrawn=withdrawn, season_refused=season_refused
+        logged=len(viewings), linked=len(chosen), withdrawn=withdrawn, season_refused=season_refused
     )
 
 
@@ -263,8 +266,8 @@ def _remember_season(connection, chosen) -> bool:
     return True
 
 
-def _log_past_episodes(user, chosen, source) -> tuple[int, list]:
-    """Write the viewings, in one closed run per TMDB season, and return the runs."""
+def _log_past_episodes(user, chosen, source) -> tuple[list, list]:
+    """Write the viewings, in one closed run per TMDB season; return them and the runs."""
     seasons: dict = {}
     for item, episode in chosen:
         first_event, first_watch = item.viewings[0]
@@ -287,14 +290,14 @@ def _log_past_episodes(user, chosen, source) -> tuple[int, list]:
             seasons.setdefault(episode.season_id, []).append(
                 (item, episode, first_event, first_watch)
             )
-    logged = 0
+    viewings = []
     runs = []
     for ticks in seasons.values():
         run, written = _log_one_run(user, ticks, source)
-        logged += written
+        viewings += written
         if run is not None:
             runs.append(run.pk)
-    return logged, runs
+    return viewings, runs
 
 
 def _let_it_speak(run_pk) -> None:
@@ -304,7 +307,7 @@ def _let_it_speak(run_pk) -> None:
         settle_watch_session(run, run.last_tick_at)
 
 
-def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
+def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, list]:
     latest = max(moment_of(watch, event.created_at) for _item, _episode, event, watch in ticks)
     visibility = default_for(user)
     run = TvWatchSession.objects.create(
@@ -315,12 +318,13 @@ def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
         closed_at=latest,
         visibility=visibility,
     )
-    logged = 0
+    logged = []
     for item, episode, event, watch in ticks:
-        if _tick(user, run, episode, event, watch, visibility, source):
+        viewing = _tick(user, run, episode, event, watch, visibility, source)
+        if viewing is not None:
             recompute_progress(user, episode)
             _settle_item(item, InboxEvent.PROCESSED, _("Logged as watched."))
-            logged += 1
+            logged.append(viewing)
         else:
             _settle_item(item, InboxEvent.IGNORED, _("This was already logged on your account."))
     if logged:
@@ -333,10 +337,10 @@ def _log_one_run(user, ticks, source) -> tuple[TvWatchSession | None, int]:
         )
         return run, logged
     run.delete()
-    return None, 0
+    return None, []
 
 
-def _tick(user, run, episode, event, watch, visibility, source) -> bool:
+def _tick(user, run, episode, event, watch, visibility, source) -> TvWatch | None:
     """Write one viewing under the name a live event would give it.
 
     The same name, so a replay lands on this row; the episode joins it only if the name is taken.
@@ -345,7 +349,7 @@ def _tick(user, run, episode, event, watch, visibility, source) -> bool:
     for name in (named, f"{named}:{episode.pk}"[:255]):
         try:
             with transaction.atomic():
-                TvWatch.objects.create(
+                viewing = TvWatch.objects.create(
                     user=user,
                     episode=episode,
                     watched_date=moment_of(watch, event.created_at),
@@ -357,8 +361,8 @@ def _tick(user, run, episode, event, watch, visibility, source) -> bool:
         except IntegrityError:
             continue
         take_back_giving_up(user, episode, dated=moment_of(watch, event.created_at))
-        return True
-    return False
+        return viewing
+    return None
 
 
 def _hold_item(item: Item, why) -> None:

@@ -8,7 +8,7 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from moviebuff.viewing_dates import Precision, is_news
+from moviebuff.viewing_dates import Precision, is_news, redated
 from moviebuff.viewings import (
     BARE,
     NotOutYet,
@@ -40,6 +40,7 @@ from .viewings import (
     step_out_of_its_evening,
     tick_in_a_run,
 )
+from .watchlist import clear_watchlist_after
 
 
 def tick(user, subject):
@@ -97,6 +98,7 @@ def _into_the_evening(user, episode, viewing):
             user, episode, viewing["watched_date"], visibility=viewing.get("visibility") or None
         )
         settle_watch_session(entry.session, viewing["watched_date"], sent=True)
+    clear_watchlist_after(entry)
     review = viewing.get("review") or ""
     if viewing.get("rating") is None and not review:
         return entry
@@ -134,6 +136,7 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
     Episodes join a run like a season-page tick; runs are settled once their last episode is in.
     """
     current = None
+    ticked = []
     sent = is_news(watched_date, Precision.DAY, announce=announce)
     with transaction.atomic():
         for episode in sorted(episodes, key=lambda e: (e.season.season_number, e.episode_number)):
@@ -142,6 +145,7 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
             entry = tick_in_a_run(
                 user, episode, watched_date, visibility=visibility, joining=current
             )
+            ticked.append(entry)
             if current is not None and entry.session_id != current.pk:
                 # Opening the new run closed this one in the database: settling the held copy would
                 # reopen it.
@@ -150,6 +154,8 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
             current = entry.session
         if current is not None:
             settle_watch_session(current, watched_date, sent=sent)
+    for entry in ticked:
+        clear_watchlist_after(entry)
 
 
 def log_viewing(user, entry, *, was, announce=False, imported=False):
@@ -260,6 +266,9 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
         # A date corrected on an episode moves the season it finished; one on the season is the
         # member's own.
         watches_rewritten(carry_completion_up(user, subject), quiet=imported)
+    stood = (stored.watched_date, stored.watched_precision) if stored is not None else None
+    if not imported and redated(stood, (entry.watched_date, entry.watched_precision)):
+        clear_watchlist_after(entry)
     return entry
 
 

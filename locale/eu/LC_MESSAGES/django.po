@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 21:27+0100\n"
+"POT-Creation-Date: 2026-11-23 22:49+0100\n"
 "PO-Revision-Date: 2026-11-20 09:25+0100\n"
 "Last-Translator: Basque translation contributors\n"
 "Language-Team: Euskara\n"
@@ -12872,6 +12872,12 @@ msgid ""
 msgstr ""
 "Lehenespenez desgaituta: telesaila osotzat joko da atal bereziak izan ezik "
 "gainerako guztiak ikusitakoan."
+
+#: users/templates/users/settings.html
+#, fuzzy
+#| msgid "Take it off your watchlist"
+msgid "Take a title off my watchlist when I watch it"
+msgstr "Kendu ikustekoen zerrendatik"
 
 #: users/templates/users/settings.html
 msgid "Hide spoilers about series"

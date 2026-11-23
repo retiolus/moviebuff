@@ -32,6 +32,7 @@ from tv.services.progress import clear_progress, recompute_progress
 from tv.services.removals import clear_ticks_from, take_back
 from tv.services.runs import settle_watch_session
 from tv.services.viewings import has_aired, set_watched, tick_in_a_run
+from tv.services.watchlist import clear_watchlist_after
 
 from .entries import GRADE, TAKE_BACK
 from .models import InboxEvent
@@ -189,6 +190,7 @@ def _into_the_evening(user, episode, moment, source, name) -> None:
     sent = is_news(moment, Precision.DAY)
     entry = tick_in_a_run(user, episode, moment, source=source, source_ref=name, sent=sent)
     settle_watch_session(entry.session, moment, sent=sent)
+    clear_watchlist_after(entry)
 
 
 def log_burst(user, plays, *, source, kept=()) -> dict:

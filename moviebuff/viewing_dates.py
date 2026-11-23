@@ -151,15 +151,29 @@ def start_of(day: datetime.date, precision: str) -> datetime.datetime:
 
 def last_moment_of(moment: datetime.datetime, precision: str) -> datetime.datetime:
     """The latest instant a date at ``precision`` may stand for, and never later than now."""
+    if precision not in (Precision.YEAR, Precision.MONTH):
+        return moment
+    return min(end_of(moment, precision), timezone.now())
+
+
+def end_of(moment: datetime.datetime | None, precision: str) -> datetime.datetime | None:
+    """The last instant of the day, month or year a viewing is dated to, ``None`` if undated."""
+    if moment is None:
+        return None
     day = local_day(moment)
     if precision == Precision.YEAR:
         day = day.replace(month=12, day=31)
     elif precision == Precision.MONTH:
         day = day.replace(day=calendar.monthrange(day.year, day.month)[1])
-    else:
-        return moment
-    end = timezone.make_aware(datetime.datetime.combine(day, datetime.time.max))
-    return min(end, timezone.now())
+    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.max))
+
+
+def redated(was: tuple | None, now: tuple) -> bool:
+    """Whether a viewing is new or now names another day, month or year than ``was``.
+
+    By period, not instant: a day-only form re-saves a timed viewing at midnight.
+    """
+    return was is None or end_of(*was) != end_of(*now)
 
 
 UNREADABLE = _("This date could not be read.")

@@ -264,6 +264,7 @@ class UserProfile(models.Model):
     approves_followers = models.BooleanField(default=False, db_default=False)
     default_visibility = visibility_field()
     progress_includes_specials = models.BooleanField(default=False)
+    watching_clears_watchlist = models.BooleanField(default=True, db_default=True)
     # Posts about an episode past the member's own are folded shut.
     hides_spoilers = models.BooleanField(default=True)
     feed_shows_own_posts = models.BooleanField(default=False)

@@ -79,7 +79,12 @@
       <label class="form-check-label" for="id_progress_includes_specials">{% translate "Count specials in a show's progress" %}</label>
       <div class="form-text">{% translate "Off by default: a show reads as complete once everything but its specials is watched." %}</div>
     </div>
-    {% comment %}The hidden field says the form carries this switch: an unchecked box sends nothing.{% endcomment %}
+    {% comment %}A hidden field says the form carries its switch: an unchecked box sends nothing.{% endcomment %}
+    <input type="hidden" name="watching_clears_watchlist_shown" value="1">
+    <div class="form-check form-switch mt-2">
+      <input class="form-check-input" type="checkbox" id="id_watching_clears_watchlist" name="watching_clears_watchlist" {% if profile.watching_clears_watchlist %}checked{% endif %}>
+      <label class="form-check-label" for="id_watching_clears_watchlist">{% translate "Take a title off my watchlist when I watch it" %}</label>
+    </div>
     <input type="hidden" name="hides_spoilers_shown" value="1">
     <div class="form-check form-switch mt-2">
       <input class="form-check-input" type="checkbox" id="id_hides_spoilers" name="hides_spoilers" {% if profile.hides_spoilers %}checked{% endif %}>

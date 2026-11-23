@@ -83,21 +83,24 @@ class ProfileToggleTests(TestCase):
     def test_spoilers_are_hidden_until_a_member_says_otherwise(self):
         self.assertTrue(self.user.userprofile.hides_spoilers)
 
-    def test_turning_the_spoiler_switch_off_and_on(self):
+    def test_turning_a_switch_that_starts_on_off_and_on(self):
         self.client.force_login(self.user)
         url = reverse("settings")
-        shown = {"tab": "account", "gravatar_slug": "", "hides_spoilers_shown": "1"}
         profile = self.user.userprofile
+        for switch in ("hides_spoilers", "watching_clears_watchlist"):
+            with self.subTest(switch):
+                self.assertTrue(getattr(profile, switch))
+                shown = {"tab": "account", "gravatar_slug": "", f"{switch}_shown": "1"}
 
-        self.client.post(url, shown)
-        profile.refresh_from_db()
-        self.assertFalse(profile.hides_spoilers)
+                self.client.post(url, shown)
+                profile.refresh_from_db()
+                self.assertFalse(getattr(profile, switch))
 
-        self.client.post(url, {**shown, "hides_spoilers": "on"})
-        profile.refresh_from_db()
-        self.assertTrue(profile.hides_spoilers)
+                self.client.post(url, {**shown, switch: "on"})
+                profile.refresh_from_db()
+                self.assertTrue(getattr(profile, switch))
 
-    def test_a_form_without_the_spoiler_switch_leaves_it_on(self):
+    def test_a_form_without_the_switches_that_start_on_leaves_them_on(self):
         self.client.force_login(self.user)
 
         self.client.post(reverse("settings"), {"tab": "account", "gravatar_slug": ""})
@@ -105,6 +108,7 @@ class ProfileToggleTests(TestCase):
         profile = self.user.userprofile
         profile.refresh_from_db()
         self.assertTrue(profile.hides_spoilers)
+        self.assertTrue(profile.watching_clears_watchlist)
 
 
 @override_settings(

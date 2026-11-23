@@ -181,8 +181,10 @@ class ShelvedAtAnyLevelTests(TestCase):
         self.assertEqual(_keys(watchlist_cards(self.user)), [f"tv-{self.show.id}"])
 
     def test_a_series_on_the_list_and_under_way_stands_on_both_shelves(self):
-        # Intention and fact are two tables: starting a series does not take it off the list; only
-        # the member does.
+        # Otherwise starting the series would take it off the list.
+        profile = self.user.userprofile
+        profile.watching_clears_watchlist = False
+        profile.save(update_fields=["watching_clears_watchlist"])
         TvWatchlist.objects.create(user=self.user, show=self.show)
         episode = TvEpisode.objects.create(season=self.first, episode_number=1)
         quick_watch(self.user, episode)
