@@ -8,7 +8,6 @@ from urllib.parse import urlparse, urlunparse
 import environ
 from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
-from django.utils.translation import gettext_lazy as _
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -200,9 +199,9 @@ LANGUAGE_CODE = env("LANGUAGE_CODE", default="en")
 
 # A new language: add it here and run `manage.py makemessages -l <code>` (docs/translations.md).
 LANGUAGES = [
-    ("en", _("English")),
-    ("fr", _("French")),
-    ("eu", _("Euskara")),  
+    ("en", "English"),
+    ("fr", "Français"),
+    ("eu", "Euskara"),
 ]
 
 LOCALE_PATHS = [
