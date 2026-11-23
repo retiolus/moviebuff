@@ -9,6 +9,7 @@ import zipfile
 from django.test import SimpleTestCase
 
 from imports.sources import DROPPED, MOVIE, TV, WATCHED, WATCHLIST, source, sources
+from lists.models import Visibility
 
 
 def letterboxd_archive(**files) -> io.BytesIO:
@@ -177,6 +178,62 @@ class LetterboxdSourceTests(SimpleTestCase):
 
     def test_a_file_that_is_not_an_export_reads_as_nothing(self):
         self.assertIsNone(source("letterboxd").entries(io.BytesIO(b"Name,Year\nHeat,1995")))
+
+
+# ``lists/<name>.csv``: a title line, the list's row, a blank line, the films; the description
+# spans lines inside its quotes, a blank one included.
+HEISTS = (
+    "Letterboxd list export v7\n"
+    "Date,Name,Tags,URL,Description\n"
+    '2024-08-01,Heists ,"crime, ranked",https://boxd.it/AbCd,"The <i>best</i> ones.\n'
+    "\n"
+    '[This list is in progress &amp; ranked.]"\n'
+    "\n"
+    "Position,Name,Year,URL,Description\n"
+    "1,Thief,1981,https://boxd.it/1aB,\n"
+    "2,Heat,1995,https://boxd.it/2cD,<i>The</i> diner scene.\n"
+)
+
+
+class LetterboxdListTests(SimpleTestCase):
+    def archive(self, **files):
+        files.setdefault("watched.csv", "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,x\n")
+        return letterboxd_archive(**files)
+
+    def test_a_list_places_its_films_in_its_order_with_their_notes(self):
+        entries = source("letterboxd").entries(self.archive(**{"lists/heists.csv": HEISTS}))
+
+        by_title = {entry.title: entry for entry in entries}
+        self.assertEqual(by_title["Heat"].lists, (("https://boxd.it/AbCd", 2, "The diner scene."),))
+        self.assertEqual(by_title["Thief"].lists, (("https://boxd.it/AbCd", 1, ""),))
+
+    def test_a_film_only_on_a_list_says_nothing_of_having_seen_it(self):
+        entries = source("letterboxd").entries(self.archive(**{"lists/heists.csv": HEISTS}))
+
+        thief = next(entry for entry in entries if entry.title == "Thief")
+        self.assertEqual((thief.shelf, thief.rating, thief.year), ("", None, 1981))
+        self.assertEqual(next(e for e in entries if e.title == "Heat").shelf, WATCHED)
+
+    def test_the_list_comes_as_text_kept_to_its_owner(self):
+        drafts = source("letterboxd").extras(self.archive(**{"lists/heists.csv": HEISTS})).lists
+
+        self.assertEqual(len(drafts), 1)
+        self.assertEqual(drafts[0].ref, "https://boxd.it/AbCd")
+        self.assertEqual(drafts[0].title, "Heists")
+        self.assertEqual(
+            drafts[0].description, "The best ones.\n\n[This list is in progress & ranked.]"
+        )
+        # The export does not say who could read it on Letterboxd.
+        self.assertEqual(drafts[0].visibility, Visibility.PRIVATE)
+
+    def test_a_deleted_or_empty_list_is_not_offered(self):
+        empty = HEISTS.split("Position")[0] + "Position,Name,Year,URL,Description\n"
+
+        export = self.archive(**{"deleted/lists/heists.csv": HEISTS, "lists/empty.csv": empty})
+
+        self.assertEqual(source("letterboxd").extras(export).lists, [])
+        export.seek(0)
+        self.assertTrue(all(not entry.lists for entry in source("letterboxd").entries(export)))
 
 
 class MyAnimeListSourceTests(SimpleTestCase):

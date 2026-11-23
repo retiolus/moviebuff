@@ -160,7 +160,7 @@ class Source:
 
 
 def _letterboxd() -> Source:
-    from .letterboxd import read
+    from .letterboxd import extras, read
 
     return Source(
         key="letterboxd",
@@ -169,6 +169,7 @@ def _letterboxd() -> Source:
         export_url="https://letterboxd.com/settings/data/",
         accepts=".zip",
         read=read,
+        read_extras=extras,
     )
 
 

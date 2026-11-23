@@ -22,7 +22,7 @@ WATCHED = "watched"
 WATCHLIST = "watchlist"
 
 # The ``deleted/`` and ``orphaned/`` copies are absent: importing them would restore what the
-# member removed.
+# member removed. Lists are one file each under ``LISTS_DIR``, never ``deleted/lists/``.
 FILES = {
     DIARY: "diary.csv",
     REVIEWS: "reviews.csv",
@@ -30,6 +30,7 @@ FILES = {
     WATCHED: "watched.csv",
     WATCHLIST: "watchlist.csv",
 }
+LISTS_DIR = "lists/"
 
 # Cap what comes out of the zip, not what went in: decompression bombs hide in the ratio.
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
@@ -59,17 +60,41 @@ class LetterboxdRow:
     tags: tuple[str, ...] = field(default_factory=tuple)
 
 
-class LetterboxdExport:
-    """The rows of one archive, grouped by the file each came from."""
+@dataclass(frozen=True)
+class LetterboxdListItem:
+    """One film on one of the member's lists, at its place there, with their note on it."""
 
-    def __init__(self, rows: dict[str, list[LetterboxdRow]]):
+    position: int
+    name: str
+    year: int | None
+    uri: str
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class LetterboxdList:
+    """One of the member's own lists; ``uri`` is its ``boxd.it`` link, stable across exports."""
+
+    name: str
+    uri: str
+    description: str = ""
+    items: tuple[LetterboxdListItem, ...] = ()
+
+
+class LetterboxdExport:
+    """The rows of one archive, grouped by the file each came from, and its lists."""
+
+    def __init__(
+        self, rows: dict[str, list[LetterboxdRow]], lists: list[LetterboxdList] | None = None
+    ):
         self.rows = rows
+        self.lists = lists or []
 
     def of(self, origin: str) -> list[LetterboxdRow]:
         return self.rows.get(origin, [])
 
     def __bool__(self) -> bool:
-        return any(self.rows.values())
+        return any(self.rows.values()) or bool(self.lists)
 
 
 def read_archive(fileobj) -> LetterboxdExport | None:
@@ -79,10 +104,16 @@ def read_archive(fileobj) -> LetterboxdExport | None:
             if _uncompressed_size(archive) > MAX_UNCOMPRESSED_BYTES:
                 return None
             found = {origin: _read_member(archive, name, origin) for origin, name in FILES.items()}
+            lists = [
+                read
+                for name in archive.namelist()
+                if name.startswith(LISTS_DIR) and name.endswith(".csv")
+                if (read := _read_list(archive.read(name))) is not None
+            ]
     except (zipfile.BadZipFile, OSError, ValueError):
         return None
     rows = {origin: got for origin, got in found.items() if got is not None}
-    return LetterboxdExport(rows) if rows else None
+    return LetterboxdExport(rows, lists) if rows or lists else None
 
 
 def _uncompressed_size(archive) -> int:
@@ -101,6 +132,42 @@ def _read_member(archive, name, origin) -> list[LetterboxdRow] | None:
     return [_row(entry, origin) for entry in csv.DictReader(text) if _names_a_film(entry)]
 
 
+def _read_list(raw: bytes) -> LetterboxdList | None:
+    """Return one list file's list, or ``None`` if it is not laid out as one.
+
+    Read as a single CSV: a description may hold blank lines inside its quotes.
+    """
+    text = io.StringIO(raw.decode("utf-8-sig", errors="replace"), newline="")
+    records = [record for record in csv.reader(text) if any(cell.strip() for cell in record)]
+    if len(records) < 3:
+        return None
+    about = dict(zip(records[1], records[2], strict=False))
+    if "Name" not in about:
+        return None
+    films = records[3:]
+    header = films[0] if films else []
+    items = tuple(
+        _list_item(dict(zip(header, record, strict=False)), place)
+        for place, record in enumerate(films[1:], start=1)
+    )
+    return LetterboxdList(
+        name=(about.get("Name") or "").strip(),
+        uri=(about.get("URL") or "").strip(),
+        description=(about.get("Description") or "").strip(),
+        items=tuple(item for item in items if item.name),
+    )
+
+
+def _list_item(entry, place) -> LetterboxdListItem:
+    return LetterboxdListItem(
+        position=_integer(entry.get("Position")) or place,
+        name=(entry.get("Name") or "").strip(),
+        year=_integer(entry.get("Year")),
+        uri=(entry.get("URL") or "").strip(),
+        note=(entry.get("Description") or "").strip(),
+    )
+
+
 def _names_a_film(entry) -> bool:
     return bool((entry.get("Name") or "").strip())
 
@@ -109,7 +176,7 @@ def _row(entry, origin) -> LetterboxdRow:
     return LetterboxdRow(
         origin=origin,
         name=(entry.get("Name") or "").strip(),
-        year=_year(entry.get("Year")),
+        year=_integer(entry.get("Year")),
         uri=(entry.get("Letterboxd URI") or "").strip(),
         watched_date=(entry.get("Watched Date") or "").strip(),
         rating=(entry.get("Rating") or "").strip(),
@@ -167,7 +234,7 @@ def _shown(href: str) -> bool:
     return not any(host == own or host.endswith(f".{own}") for own in LETTERBOXD_HOSTS)
 
 
-def _year(value) -> int | None:
+def _integer(value) -> int | None:
     try:
         return int((value or "").strip())
     except (TypeError, ValueError):
