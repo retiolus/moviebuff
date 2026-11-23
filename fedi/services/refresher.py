@@ -44,6 +44,7 @@ from fedi.utils import (
 )
 from fedi.views import _sanitize_html
 from moviebuff.logs import log_evt
+from moviebuff.version import user_agent
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def _http_get_ap(
     """
     headers = {
         "Accept": AcceptHeader,
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     if etag:
         headers["If-None-Match"] = etag

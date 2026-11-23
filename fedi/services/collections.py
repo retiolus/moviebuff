@@ -10,12 +10,12 @@ from collections.abc import Callable
 from urllib.parse import urlparse
 
 import requests
-from django.conf import settings
 
 from fedi.audience import as_fetched
 from fedi.models import FediActor
 from fedi.utils import AP_ACCEPT, checked_addresses, read_capped, signed_get
 from moviebuff.logs import log_evt
+from moviebuff.version import user_agent
 
 AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
 
@@ -75,7 +75,7 @@ def fetch_page(
 
     headers = {
         "Accept": AP_ACCEPT,
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     try:
         response = signed_get(

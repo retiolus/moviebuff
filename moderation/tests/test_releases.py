@@ -67,6 +67,7 @@ class FakeCodeberg:
 
     def release_tags(self, repository):
         self.asked.append("tags")
+        self.repository = repository
         return None if self.tags is None else dict(self.tags)
 
     def on_main(self, repository, commit):
@@ -184,6 +185,13 @@ class ReleaseCheckTests(TestCase):
                 )
             ),
             ["0.2.0+security", "0.3.0+security"],
+        )
+
+    def test_codeberg_is_told_which_server_asks(self):
+        _outcome, client = self.check()
+
+        self.assertRegex(
+            client.repository.user_agent, r"^MovieBuff/\S+ \(\+https://example\.com/\)$"
         )
 
     def test_codeberg_is_asked_at_most_once_a_day(self):

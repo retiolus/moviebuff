@@ -5,7 +5,7 @@ import tracemalloc
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase
 
 from fedi.tests.fakes import A_PUBLIC_ADDRESS, streamed_answer
 from fedi.utils import FETCH_MAX_BYTES, nodeinfo_of_host, webfinger_document
@@ -13,7 +13,6 @@ from fedi.utils import FETCH_MAX_BYTES, nodeinfo_of_host, webfinger_document
 SQUEEZED = gzip.compress(b'{"links": [], "content": "' + b"x" * (32 * FETCH_MAX_BYTES) + b'"}')
 
 
-@override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
 class DiscoveryReadBoundsTests(TestCase):
     def setUp(self):
         cache.clear()

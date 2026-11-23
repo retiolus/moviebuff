@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from django.conf import settings
+
 logger = logging.getLogger(__name__)
 
 REPOSITORY = "https://codeberg.org/retiolus/moviebuff"
@@ -74,6 +76,11 @@ def parse(described: str | None) -> Version:
 @cache
 def running_version() -> Version:
     return parse(_described())
+
+
+def user_agent(contact: str = "") -> str:
+    """Name this server in a request, the way Mastodon names itself."""
+    return f"MovieBuff/{running_version()} ({contact or f'+{settings.ACTIVITYPUB_DOMAIN}/'})"
 
 
 def _described() -> str | None:

@@ -31,7 +31,7 @@ from moviebuff.catalogues import (
     catalogue_url,
     ids_in,
 )
-from moviebuff.version import running_version
+from moviebuff.version import user_agent as server_user_agent
 from movies.models import PROVIDER_IMDB, PROVIDER_WIKIDATA, Movie, MovieExternalId
 from movies.services import remember_external_id as remember_movie_id
 from tv.models import TvExternalId, TvShow
@@ -74,9 +74,8 @@ class Report:
 
 
 def user_agent() -> str:
-    """Name this server the way Wikimedia asks every client to be named."""
-    contact = settings.WIKIDATA_CONTACT or settings.ACTIVITYPUB_DOMAIN
-    return f"MovieBuff/{running_version()} ({contact}) python-requests/{requests.__version__}"
+    """Name this server the way Wikimedia asks every client to be named, library included."""
+    return f"{server_user_agent(settings.WIKIDATA_CONTACT)} python-requests/{requests.__version__}"
 
 
 def due(model, now=None):

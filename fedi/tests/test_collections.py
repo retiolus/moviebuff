@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import requests
 import urllib3
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase
 
 from fedi.services.collections import (
     MAX_BODY_BYTES,
@@ -51,7 +51,6 @@ class DrippingResponse(FakeResponse):
         return self.raw.read()
 
 
-@override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
 class CollectionWalkTests(SimpleTestCase):
     def setUp(self):
         # The address check is stood in for, not the resolver, so no test here reaches for a name.

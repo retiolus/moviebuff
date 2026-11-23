@@ -327,6 +327,7 @@ incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` c
 - GETs are signed over `(request-target) host date`, query included, by the member the fetch is for,
   otherwise by `/actor`. After a `401`, the GET is retried signed over the path alone.
 - WebFinger, NodeInfo and public list pages are fetched unsigned.
+- Every request says `User-Agent: MovieBuff/<version> (+https://<server>/)`.
 
 **Signed GETs to MovieBuff (authorized fetch)**
 

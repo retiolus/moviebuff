@@ -3,11 +3,11 @@
 import subprocess
 from unittest.mock import patch
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from moviebuff import version
-from moviebuff.version import REPOSITORY, Version, parse, running_version
+from moviebuff.version import REPOSITORY, Version, parse, running_version, user_agent
 
 
 class ParseTests(SimpleTestCase):
@@ -62,6 +62,17 @@ class RunningVersionTests(SimpleTestCase):
         (root / ".git").exists.return_value = False
         archived.read_text.return_value = "v0.2.0\n"
         self.assertEqual(running_version(), Version(release="0.2.0"))
+
+
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
+class UserAgentTests(SimpleTestCase):
+    def test_a_request_names_the_code_and_the_server_it_comes_from(self):
+        with patch.object(version, "running_version", return_value=parse("v0.4.0")):
+            self.assertEqual(user_agent(), "MovieBuff/0.4.0 (+https://example.com/)")
+
+    def test_a_contact_given_takes_the_servers_place(self):
+        with patch.object(version, "running_version", return_value=parse("v0.4.0")):
+            self.assertEqual(user_agent("ops@example.com"), "MovieBuff/0.4.0 (ops@example.com)")
 
 
 class FooterTests(TestCase):

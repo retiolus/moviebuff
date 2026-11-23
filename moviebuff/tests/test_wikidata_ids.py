@@ -480,7 +480,7 @@ class NamingTests(TestCase):
 
     @override_settings(WIKIDATA_CONTACT="", ACTIVITYPUB_DOMAIN="https://example.com")
     def test_the_servers_address_otherwise(self):
-        self.assertIn("(https://example.com)", wikidata_ids.user_agent())
+        self.assertIn("(+https://example.com/)", wikidata_ids.user_agent())
 
 
 class SoonAfterAReadTests(TestCase):

@@ -20,7 +20,7 @@ from connectors.codeberg_releases import Repository, as_tuple
 from fedi.utils import absolute_url
 from moviebuff.logs import log_evt
 from moviebuff.mail import send_later
-from moviebuff.version import REPOSITORY, UNRELEASED, Version, running_version
+from moviebuff.version import REPOSITORY, UNRELEASED, Version, running_version, user_agent
 from notifications.alerts import release_detail, wants
 from notifications.models import Notification
 from notifications.services import alert_handled
@@ -68,8 +68,7 @@ def release_key(version: str) -> str:
 
 
 def _repository() -> Repository:
-    # The product alone: naming the server or its version would tell Codeberg more.
-    return Repository.at(REPOSITORY, user_agent="MovieBuff")
+    return Repository.at(REPOSITORY, user_agent=user_agent())
 
 
 def _is_due(state: ReleaseCheck, running: Version, now) -> bool:

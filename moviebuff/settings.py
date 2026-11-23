@@ -352,7 +352,6 @@ if parsed_domain.scheme != "https" or not parsed_domain.netloc:
 ACTIVITYPUB_DOMAIN = urlunparse(("https", parsed_domain.netloc, "", "", "", ""))
 # What an authenticator app files a member's codes under.
 OTP_TOTP_ISSUER = parsed_domain.hostname
-ACTIVITYPUB_USER_AGENT = env("ACTIVITYPUB_USER_AGENT", default="MovieBuff")
 # Contact in the Wikidata User-Agent (Wikimedia requires one): e-mail or page; defaults to the
 # server.
 WIKIDATA_CONTACT = env("WIKIDATA_CONTACT", default="")

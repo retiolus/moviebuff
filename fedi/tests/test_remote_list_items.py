@@ -61,7 +61,6 @@ READING = "fedi.services.remote_list_reading"
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
-    ACTIVITYPUB_USER_AGENT="MovieBuff",
 )
 class APeersListsTitlesAreReadTests(TestCase):
     @classmethod

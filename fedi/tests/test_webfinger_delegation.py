@@ -45,7 +45,7 @@ def _resolving(by_host):
     return patch("fedi.utils.socket.getaddrinfo", side_effect=resolve)
 
 
-@override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class WebfingerDelegationTests(TestCase):
     def test_a_question_handed_to_another_domain_is_asked_there(self):
         with (

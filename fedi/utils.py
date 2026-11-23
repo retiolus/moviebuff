@@ -36,6 +36,7 @@ from django.utils.http import parse_header_parameters
 
 from moviebuff import dialling
 from moviebuff.logs import log_evt
+from moviebuff.version import user_agent
 from movies.models import Movie
 
 from .audience import AS_PUBLIC, Visibility, as_fetched
@@ -431,7 +432,7 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
 
     headers = {
         "Accept": "application/json",
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     document = {}
     try:
@@ -751,7 +752,7 @@ def fetch_ap_object(
     started = time.monotonic()
     headers = {
         "Accept": AP_ACCEPT,
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     try:
         response, url = _follow_to_the_document(
@@ -823,7 +824,7 @@ def webfinger_document(host: str, resource: str, *, timeout: float = 10.0) -> tu
         raise requests.exceptions.InvalidURL(f"Refusing to ask {host} about {resource}")
     headers = {
         "Accept": "application/jrd+json",
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     response, _ = _follow_to_the_document(
         url,
@@ -870,7 +871,7 @@ def fetch_actor(actor_id: str) -> dict:
         raise HttpSignatureError(f"Refusing to fetch actor {actor_id}")
     headers = {
         "Accept": AP_ACCEPT,
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     log_evt(
         "actor.fetch.start",
@@ -1251,7 +1252,7 @@ def build_signed_headers(
                 f'keyId="{key_id_actor}#main-key",algorithm="rsa-sha256",'
                 f'headers="(request-target) host date",signature="{signature}"'
             ),
-            "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+            "User-Agent": user_agent(),
         }
         return headers, signed_string
     digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
@@ -1273,7 +1274,7 @@ def build_signed_headers(
         ),
         "Content-Type": AP_MEDIA_TYPE,
         "Accept": AP_ACCEPT,
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     return headers, signed_string
 

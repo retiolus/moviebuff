@@ -11,6 +11,7 @@
 ### Changed
 
 - Watching a title takes it off your watchlist, unless you turn this off in Settings.
+- Requests to other servers name the MovieBuff version and the server they come from.
 
 ## 0.3.0 — 2026-11-22
 

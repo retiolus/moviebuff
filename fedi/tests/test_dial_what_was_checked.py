@@ -98,7 +98,7 @@ class ANameIsAskedOnceTests(TestCase):
         self.assertEqual(lookup.call_count, 1, "the name was asked more than once")
 
 
-@override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class TwoFetchesThatNeverAskedTests(TestCase):
     def test_a_collection_page_is_dialled_at_the_address_it_was_judged_at(self):
         with (
@@ -115,6 +115,18 @@ class TwoFetchesThatNeverAskedTests(TestCase):
             self.assertIsNone(collections.fetch_page(PAGE, reference_uri=PEER))
 
         self.assertEqual(get.call_count, 0, "the page was dialled anyway")
+
+    def test_the_peer_is_told_which_server_asks(self):
+        with (
+            _resolving(A_PUBLIC_ADDRESS),
+            patch.object(dialling, "get", return_value=_a_page()) as get,
+        ):
+            fetch_ap_object(NOTE)
+
+        self.assertRegex(
+            get.call_args.kwargs["headers"]["User-Agent"],
+            r"^MovieBuff/\S+ \(\+https://example\.com/\)$",
+        )
 
     def test_a_refreshed_address_is_judged_again_before_it_is_read(self):
         with _resolving(A_PUBLIC_ADDRESS), patch("fedi.services.refresher.signed_get") as get:
@@ -159,7 +171,7 @@ def _naming(href):
     return document
 
 
-@override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class TheThreeDoorsThatWereLeftTests(TestCase):
     """Discovery, self-description and delivery, judged like everything else."""
 
