@@ -1,11 +1,12 @@
 """Finding the title an imported entry names, and knowing when we are guessing."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import requests
 from django.test import SimpleTestCase, TestCase
 
 from connectors.anime_lists_connector import AnimeMapping
+from connectors.tmdb_connector import TMDbConnector
 from imports.matching import Matcher, normalise
 from imports.sources import Entry
 from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_PEER, TV
@@ -559,6 +560,19 @@ class TitleSearchTests(TestCase):
         self.assertFalse(match.certain)
         self.assertEqual(match.movie.tmdb_id, 1)
         self.assertTrue(match.note)
+
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_a_title_tmdb_flags_adult_is_never_a_candidate(self, tmdb):
+        tmdb.Search.return_value.results = [
+            {"id": 1, "title": "White Lily", "release_date": "2016-01-01", "adult": True},
+            {"id": 2, "title": "White Lily", "release_date": "2016-02-27", "adult": False},
+        ]
+        tmdb.Movies.return_value.info.return_value = {"id": 2, "title": "White Lily"}
+
+        match = Matcher(connector=TMDbConnector(api_key="k")).match(movie_entry("White Lily", 2016))
+
+        self.assertTrue(match.certain)
+        self.assertEqual(match.movie.tmdb_id, 2)
 
     def test_nothing_matching_exactly_offers_the_closest_unticked(self):
         connector = a_connector(

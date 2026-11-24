@@ -21,6 +21,10 @@
 - An account's address answers in any case, as its WebFinger name already did.
 - An account's address pasted into the search opens its profile.
 
+### Fixed
+
+- Search and imports find some titles TMDB used to leave out.
+
 ## 0.3.0 — 2026-11-22
 
 ### Added

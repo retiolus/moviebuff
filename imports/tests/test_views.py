@@ -439,6 +439,19 @@ class FindTests(TestCase):
         self.assertContains(response, "Heat")
         self.assertContains(response, "1995")
 
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_titles_tmdb_flags_adult_are_never_offered(self, tmdb):
+        tmdb.Search.return_value.results = [
+            {"id": 1, "title": "Heat Pornographic", "release_date": "1995-01-01", "adult": True},
+            {"id": 949, "title": "Heat", "release_date": "1995-12-15", "adult": False},
+        ]
+
+        response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertContains(response, 'name="tmdb_id" value="949"')
+        self.assertNotContains(response, "Heat Pornographic")
+        self.assertIs(tmdb.Search.return_value.movie.call_args.kwargs["include_adult"], True)
+
     def test_the_year_the_export_gave_narrows_the_first_search(self):
         # What the scan searched with: dropping it would hide the very title the scan found.
         self.item.year = 1995

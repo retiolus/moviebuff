@@ -13,7 +13,34 @@ class TmdbTvConnectorTests(SimpleTestCase):
         tmdb.Search.return_value.results = [{"id": 1399}]
         connector = TMDbConnector(api_key="k")
         self.assertEqual(connector.search_tv("thrones"), [{"id": 1399}])
-        tmdb.Search.return_value.tv.assert_called_once_with(query="thrones")
+        tmdb.Search.return_value.tv.assert_called_once_with(query="thrones", include_adult=True)
+
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_every_search_drops_what_tmdb_flags_adult(self, tmdb):
+        # TMDB hides some titles that are not adult unless asked to include adult ones.
+        found = [{"id": 1, "adult": False}, {"id": 2, "adult": True}, {"id": 3}]
+        tmdb.Search.return_value.results = found
+        tmdb.Search.return_value.movie.return_value = {"results": found, "total_pages": 1}
+        connector = TMDbConnector(api_key="k")
+        for read, call in (
+            (lambda: connector.search_movie("antiporno", year=2017), "movie"),
+            (lambda: connector.search_tv("white lily"), "tv"),
+            (lambda: connector.search_page("movie", "white lily")["results"], "movie"),
+        ):
+            with self.subTest(call=call):
+                tmdb.Search.return_value.reset_mock()
+                self.assertEqual([hit["id"] for hit in read()], [1, 3])
+                asked = getattr(tmdb.Search.return_value, call).call_args.kwargs
+                self.assertIs(asked["include_adult"], True)
+
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_a_search_for_people_does_not_ask_for_adult_ones(self, tmdb):
+        tmdb.Search.return_value.person.return_value = {"results": [{"id": 1, "adult": True}]}
+
+        answer = TMDbConnector(api_key="k").search_page("person", "riley")
+
+        self.assertEqual(answer["results"], [])
+        self.assertNotIn("include_adult", tmdb.Search.return_value.person.call_args.kwargs)
 
     @patch("connectors.tmdb_connector.tmdb")
     def test_show_details_forward_the_append_sections(self, tmdb):

@@ -41,6 +41,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Keep results to films, series or people.
 - Type `@name` to find accounts here or on other servers, by handle or name — the exact handle first, and a full `@name@server` asked of its server when it is new here; `#word` opens a hashtag.
 - Paste a link to a post, an account or a title, and it opens here.
+- A title TMDB marks as adult is never among the results TMDB is asked for, in the search or an import; one already here, or named by its number, still opens.
 - Without an account, the search finds what this server already holds: its titles, the people credited on them and the accounts it knows.
 
 ## A title's page

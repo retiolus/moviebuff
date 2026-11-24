@@ -125,6 +125,27 @@ class SearchResultsTests(TestCase):
 
         self.assertContains(response, reverse("handle_movie_redirect", args=[550]))
 
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_titles_tmdb_flags_adult_are_never_listed(self, tmdb):
+        flagged = {**MULTI_RESULTS[1], "id": 9, "name": "Breaking Flesh", "adult": True}
+        search = tmdb.Search.return_value
+        for endpoint, found in (
+            ("movie", []),
+            ("person", []),
+            ("tv", [{**MULTI_RESULTS[1], "adult": False}, flagged]),
+        ):
+            getattr(search, endpoint).side_effect = lambda found=found, **asked: {
+                "results": list(found),
+                "total_pages": 1,
+                "total_results": len(found),
+            }
+
+        response = self.client.get(self.url, {"q": "breaking"})
+
+        self.assertContains(response, "Breaking Bad")
+        self.assertNotContains(response, "Breaking Flesh")
+        self.assertIs(search.tv.call_args.kwargs["include_adult"], True)
+
     def test_a_result_shows_the_original_title_when_it_differs(self):
         response, _, _ = self.search()
 
