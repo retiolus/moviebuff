@@ -12,12 +12,14 @@ from fedi.keys import forget_keys, remember_published_key
 from fedi.models import (
     FediFollower,
     FediFollowing,
+    FediInboxActivity,
     FediLike,
     FediRemoteActor,
     FediReply,
     FediShare,
 )
 from fedi.utils import (
+    actor_spellings,
     ap_actor,
     enqueue_fanout,
     forget_cached_actor,
@@ -180,18 +182,27 @@ def forget_the_person_behind(actor_id: str, *, their_notes=()) -> dict:
 
     Replies are tombstoned and emptied, not dropped: the same Delete arrives twice.
     """
+    from fedi.services.spam import held_address
+
+    spellings = actor_spellings(actor_id)
     swept = {
-        "followers": FediFollower.objects.filter(remote_actor_id=actor_id).delete()[0],
-        "following": FediFollowing.objects.filter(remote_actor_id=actor_id).delete()[0],
-        "likes": FediLike.objects.filter(actor_id=actor_id).delete()[0],
-        "shares": FediShare.objects.filter(actor_id=actor_id).delete()[0],
+        "followers": FediFollower.objects.filter(remote_actor_id__in=spellings).delete()[0],
+        "following": FediFollowing.objects.filter(remote_actor_id__in=spellings).delete()[0],
+        "likes": FediLike.objects.filter(actor_id__in=spellings).delete()[0],
+        "shares": FediShare.objects.filter(actor_id__in=spellings).delete()[0],
+        "held": FediInboxActivity.objects.filter(
+            held_sender=held_address(actor_id),
+            status__in=[FediInboxActivity.HELD, FediInboxActivity.RECEIVED],
+        )
+        .exclude(held_sender="")
+        .delete()[0],
     }
     notes = [note for note in their_notes if note]
     if notes:
         swept["likes_on_them"] = FediLike.objects.filter(parent_note_id__in=notes).delete()[0]
         swept["shares_on_them"] = FediShare.objects.filter(parent_note_id__in=notes).delete()[0]
     swept["replies"] = FediReply.objects.filter(
-        author_actor_id=actor_id, deleted_at__isnull=True
+        author_actor_id__in=spellings, deleted_at__isnull=True
     ).update(
         deleted_at=timezone.now(),
         author_display_name="",
@@ -217,7 +228,7 @@ def forget_remote_actor(actor_id: str) -> bool:
     """
     if not actor_id:
         return False
-    removed, _ = FediRemoteActor.objects.filter(id=actor_id).delete()
+    removed, _ = FediRemoteActor.objects.filter(id__in=actor_spellings(actor_id)).delete()
     swept = forget_the_person_behind(actor_id)
     log_evt(
         "profile.deleted",

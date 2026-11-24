@@ -702,11 +702,12 @@ def upsert_remote_tv_review(remote_actor, obj: dict, *, allow_fetch: bool = True
 
 def forget_remote_tv_review(remote_actor_id: str, object_id: str) -> int:
     """Drop the TV entry a peer deleted (ActivityPub §6.4), if the sender wrote it."""
+    from fedi.models import note_spellings
     from tv.models import FediRemoteTvReview
 
     if not object_id:
         return 0
     removed, _ = FediRemoteTvReview.objects.filter(
-        remote_actor_id__in=actor_spellings(remote_actor_id), ap_id=object_id
+        remote_actor_id__in=actor_spellings(remote_actor_id), ap_id__in=note_spellings(object_id)
     ).delete()
     return removed

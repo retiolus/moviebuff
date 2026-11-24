@@ -10,8 +10,24 @@ from django.conf import settings
 from django.db.models import Q
 
 from fedi.audience import PUBLIC
-from fedi.models import FediActivity, FediFollowing, FediReply
-from fedi.utils import normalize_ap_id
+from fedi.models import (
+    NOTE_ID_MAX,
+    FediActivity,
+    FediActor,
+    FediFollower,
+    FediFollowing,
+    FediInboxActivity,
+    FediRemoteActivity,
+    FediRemoteKey,
+    FediRemoteList,
+    FediRemoteReview,
+    FediReply,
+    note_spellings,
+    server_of,
+)
+from fedi.utils import actor_spellings, address_in, normalize_ap_id, same_actor
+from notifications.models import Notification
+from tv.models import FediRemoteTvReview
 
 # ``bto`` and ``bcc`` are stripped before delivery, but a peer that leaves them in is naming a
 # recipient all the same.
@@ -120,7 +136,72 @@ def recipients(activity: dict) -> set[str]:
         # A report of a peer's answer to one of ours, which Mastodon passes on to the server
         # the answer was written to (see fedi.services.reports).
         accounts |= _answered_here(_subjects(activity))
+    if not accounts and activity.get("type") == "Delete":
+        # Mastodon addresses a Delete to the public alone: whoever holds a copy takes it down.
+        holder = _holder_of(sender, _id_of(activity.get("object")))
+        accounts |= {holder} if holder else set()
     return accounts
+
+
+def _holder_of(sender: str | None, deleted: str | None) -> str | None:
+    """Return one account here holding what ``sender`` deletes; taking it down runs once."""
+    if not sender or not deleted:
+        return None
+    if same_actor(deleted, sender):
+        # Only an account whose key is held can be verified once its server stops serving it.
+        if not FediRemoteKey.objects.filter(owner__in=actor_spellings(sender)).exists():
+            return None
+        followed = FediFollower.objects.filter(remote_actor_id__in=actor_spellings(sender))
+        return _first(followed.values_list("actor__user__username", flat=True)) or _anyone(sender)
+    # As Mastodon: an account deletes only what its own server published.
+    spellings = note_spellings(deleted)
+    if not spellings or not server_of(sender) or server_of(deleted) != server_of(sender):
+        return None
+    address = address_in(deleted)[:NOTE_ID_MAX]
+    for named in (_thread_owner(address, sender), _held_for(sender, deleted), _told(spellings)):
+        if named:
+            return named
+    kept = (
+        FediRemoteActivity.objects.filter(object_id=address),
+        FediRemoteReview.objects.filter(ap_id__in=spellings),
+        FediRemoteTvReview.objects.filter(ap_id__in=spellings),
+        FediRemoteList.objects.filter(note_id=address),
+    )
+    return _anyone(sender) if any(rows.exists() for rows in kept) else None
+
+
+def _first(names) -> str | None:
+    return next(iter(names[:1]), None)
+
+
+def _anyone(sender: str) -> str | None:
+    """Return a member following ``sender``, else the first account here."""
+    following = FediFollowing.objects.filter(remote_actor_id__in=actor_spellings(sender))
+    return _first(following.values_list("actor__user__username", flat=True)) or _first(
+        FediActor.objects.order_by("pk").values_list("user__username", flat=True)
+    )
+
+
+def _thread_owner(address: str, sender: str) -> str | None:
+    if not FediReply.objects.filter(ap_id=address).exists():
+        return None
+    return next(iter(_answered_here([address])), None) or _anyone(sender)
+
+
+def _held_for(sender: str, deleted: str) -> str | None:
+    from fedi.services.spam import held_address
+
+    held = FediInboxActivity.objects.filter(
+        held_sender=held_address(sender),
+        held_note_id=held_address(deleted),
+        status__in=[FediInboxActivity.HELD, FediInboxActivity.RECEIVED],
+    )
+    return _first(held.values_list("actor__user__username", flat=True))
+
+
+def _told(spellings: list[str]) -> str | None:
+    told = Notification.objects.filter(object_id__in=spellings)
+    return _first(told.values_list("recipient__username", flat=True))
 
 
 def _answered_here(addresses: list[str]) -> set[str]:

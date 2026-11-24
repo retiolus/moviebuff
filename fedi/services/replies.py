@@ -584,7 +584,7 @@ def forget_reply(target_id: str, *, author_actor_id: str) -> bool:
     ).first()
     # Only the author takes their own words back. Anyone else asking is asking to delete
     # somebody else's.
-    if reply is None or reply.author_actor_id != author_actor_id:
+    if reply is None or not same_actor(reply.author_actor_id, author_actor_id):
         return False
     reply.deleted_at = timezone.now()
     reply.save(update_fields=["deleted_at", "updated_at"])

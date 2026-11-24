@@ -17,6 +17,7 @@
 
 - Deleting a post now takes it down on BookWyrm servers too.
 - A delivery from a server that is briefly unreachable is no longer lost.
+- Posts and accounts deleted elsewhere now go from here whenever this server keeps a copy.
 
 ## 0.3.0 — 2026-11-22
 

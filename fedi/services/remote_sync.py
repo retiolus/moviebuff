@@ -17,7 +17,7 @@ from django.db import DataError, InterfaceError, OperationalError, transaction
 from django.utils import timezone
 
 from fedi.audience import PUBLIC, addressed, carrying_addressing, delivered_to
-from fedi.models import FediRemoteActivity, FediRemoteActor, FediReply
+from fedi.models import NOTE_ID_MAX, FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.collections import collection_pages
 from fedi.services.domains import is_suspended
 from fedi.services.host_budget import HOST_BUDGET, site_at
@@ -723,10 +723,11 @@ def holds_note(remote_actor_id: str, note_id) -> bool:
 
 def forget_remote_object(remote_actor_id: str, object_id: str) -> int:
     """Drop the stored activity for a Note its author deleted (ActivityPub §6.4)."""
-    if not object_id:
+    address = address_in(object_id)[:NOTE_ID_MAX]
+    if not address:
         return 0
     removed, _ = FediRemoteActivity.objects.filter(
-        remote_actor_id__in=actor_spellings(remote_actor_id), payload__object__id=object_id
+        remote_actor_id__in=actor_spellings(remote_actor_id), object_id=address
     ).delete()
     forget_remote_review(remote_actor_id, object_id)
     forget_remote_tv_review(remote_actor_id, object_id)

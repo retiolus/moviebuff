@@ -18,7 +18,7 @@ from connectors.tmdb_connector import (
     why_tmdb_failed,
 )
 from fedi.audience import audience_of
-from fedi.models import FediRemoteActor, FediRemoteReview
+from fedi.models import FediRemoteActor, FediRemoteReview, note_spellings
 from fedi.services.credits import credit_names
 from fedi.services.languages import language_of
 from fedi.services.pieces import (
@@ -567,6 +567,6 @@ def forget_remote_review(remote_actor_id: str, object_id: str) -> int:
     if not object_id:
         return 0
     removed, _ = FediRemoteReview.objects.filter(
-        remote_actor_id__in=actor_spellings(remote_actor_id), ap_id=object_id
+        remote_actor_id__in=actor_spellings(remote_actor_id), ap_id__in=note_spellings(object_id)
     ).delete()
     return removed

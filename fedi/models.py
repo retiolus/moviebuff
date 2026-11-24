@@ -194,6 +194,16 @@ class FediFollowing(models.Model):
 NOTE_ID_MAX = 500
 
 
+def note_spellings(address) -> list[str]:
+    """Return the ways a note's address may be stored: as written, normalized, with its slash."""
+    from fedi.utils import address_in
+
+    bare = address_in(address)
+    if not bare:
+        return []
+    return list(dict.fromkeys(value[:NOTE_ID_MAX] for value in (address, bare, f"{bare}/")))
+
+
 def note_id_of(payload) -> str:
     """Return the IRI of the note an activity is about.
 

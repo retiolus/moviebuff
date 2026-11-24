@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from fedi.cards import local_author, note_movie, remote_author
-from fedi.models import FediActor, FediReply
+from fedi.models import FediActor, FediReply, note_spellings
 from fedi.services.blocks import kept_from
 from fedi.services.domains import is_suspended, unheard_by
 from fedi.services.pieces import list_envelope_in
@@ -22,7 +22,7 @@ from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.spam import quoted_text
 from fedi.services.tv import tv_reference
-from fedi.utils import same_actor
+from fedi.utils import actor_spellings, same_actor
 from fedi.utils_remote import account_name
 from moviebuff.logs import log_evt
 
@@ -480,7 +480,7 @@ def forget_event(ap_id: str, *, by: str = "") -> int:
         return 0
     rows = Notification.objects.filter(ap_id=ap_id)
     if by:
-        rows = rows.filter(actor_id=by)
+        rows = rows.filter(actor_id__in=actor_spellings(by))
     removed, _ = rows.delete()
     return removed
 
@@ -492,7 +492,7 @@ def forget_actor(actor_id: str) -> int:
     """
     if not actor_id:
         return 0
-    removed, _ = Notification.objects.filter(actor_id=actor_id).delete()
+    removed, _ = Notification.objects.filter(actor_id__in=actor_spellings(actor_id)).delete()
     return removed
 
 
@@ -507,8 +507,8 @@ def forget_post(object_id: str, *, by: str = "") -> int:
     """Drop everything said about a deleted post; follows stay. ``by`` narrows it."""
     if not object_id:
         return 0
-    rows = Notification.objects.filter(object_id=object_id)
+    rows = Notification.objects.filter(object_id__in=note_spellings(object_id))
     if by:
-        rows = rows.filter(actor_id=by)
+        rows = rows.filter(actor_id__in=actor_spellings(by))
     removed, _ = rows.delete()
     return removed

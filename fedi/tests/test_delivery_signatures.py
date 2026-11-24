@@ -23,7 +23,7 @@ from fedi.services.spam import drop_held
 from fedi.tasks import MAX_RETRY, process_inbox_activity
 from fedi.tests.fakes import APeer
 from fedi.utils import HttpSignatureError
-from fedi.views import inbox
+from fedi.views import inbox, shared_inbox
 
 BOB = APeer("https://peer.example/users/bob")
 PATH = "/users/alice/inbox"
@@ -215,6 +215,47 @@ class DeliverySignatureTests(TestCase):
 
         self.assertEqual(record.status, FediInboxActivity.PROCESSED)
         self.assertFalse(FediRemoteKey.objects.exists())
+
+    def test_a_public_goodbye_to_the_shared_inbox_ends_their_follow_of_a_member(self):
+        remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
+        FediFollower.objects.create(
+            actor=self.alice.fediactor,
+            remote_actor_id=f"{BOB.actor_id}/",
+            state=FediFollower.ACCEPTED,
+        )
+        held = FediInboxActivity.objects.create(
+            actor=self.alice.fediactor,
+            body="{}",
+            status=FediInboxActivity.HELD,
+            held_reasons=["links"],
+            held_sender=BOB.actor_id,
+            held_note_id=NOTE,
+        )
+        farewell = json.dumps(
+            {
+                "id": f"{BOB.actor_id}#delete",
+                "type": "Delete",
+                "actor": BOB.actor_id,
+                "to": ["https://www.w3.org/ns/activitystreams#Public"],
+                "object": BOB.actor_id,
+            }
+        ).encode()
+        headers = BOB.delivers("/inbox", farewell)
+        request = RequestFactory().post(
+            "/inbox", farewell, content_type=headers.pop("Content-Type"), headers=headers
+        )
+
+        with (
+            patch("fedi.utils.fetch_actor", side_effect=HttpSignatureError("gone", status=410)),
+            patch("fedi.views.process_inbox_activity.delay", side_effect=process_inbox_activity),
+        ):
+            shared_inbox(request)
+
+        self.assertEqual(
+            FediInboxActivity.objects.exclude(pk=held.pk).get().status, FediInboxActivity.PROCESSED
+        )
+        self.assertFalse(FediFollower.objects.exists())
+        self.assertFalse(FediInboxActivity.objects.filter(pk=held.pk).exists())
 
     def test_a_server_that_does_not_answer_now_is_checked_against_the_key_held(self):
         remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
