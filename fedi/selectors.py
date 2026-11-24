@@ -11,10 +11,11 @@ from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, Exists, F, Max, Q, QuerySet, Window
-from django.db.models.functions import RowNumber
+from django.db.models.functions import RowNumber, Upper
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -1120,3 +1121,30 @@ def readable_posts(
         addressees__contains=f" {actor.actor_id} "
     )
     return qs.filter(readable).exclude(out_of_sight(actor, "remote_actor__id", muted_too=False))
+
+
+def members_named(names: Iterable[str]) -> dict[str, AbstractBaseUser]:
+    """Map each name to the member it names, whatever its case: the exact one, else the one only.
+
+    Sign-ups refuse a name differing only by case; between older ones, nobody answers.
+    """
+    names = {name for name in names if isinstance(name, str) and name}
+    members = get_user_model().objects
+    named = {member.username: member for member in members.filter(username__in=names)}
+    unmatched = names - named.keys()
+    # Python and the database fold ASCII alike; anything else is folded by the database alone.
+    plain = {name for name in unmatched if name.isascii()}
+    found: dict[str, list] = {}
+    if plain:
+        uppers = {name.upper() for name in plain}
+        for member in members.annotate(upper=Upper("username")).filter(upper__in=uppers):
+            found.setdefault(member.upper, []).append(member)
+    for name in unmatched:
+        candidates = (
+            found.get(name.upper(), [])
+            if name in plain
+            else list(members.filter(username__iexact=name)[:2])
+        )
+        if len(candidates) == 1:
+            named[name] = candidates[0]
+    return named

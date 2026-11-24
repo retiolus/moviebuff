@@ -27,7 +27,7 @@ Every path answers HTML or JSON depending on `Accept`. JSON is served as
 | `/.well-known/host-meta`, `/.well-known/host-meta.json` | The WebFinger address as an `lrdd` template (RFC 6415): XRD (`application/xrd+xml`), or JSON at `.json` and when `Accept` prefers it. CORS open. |
 | `/.well-known/nodeinfo` | Links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. `software.name` is `moviebuff`, `protocols` is `["activitypub", "neodb"]`. CORS open. |
 | `/.well-known/moviebuff` | `{"software": "moviebuff"}` |
-| `/users/<name>` | `Person` with `publicKey` (`#main-key`), `endpoints.sharedInbox`, `manuallyApprovesFollowers`, `discoverable`, `indexable`, and an `icon`: the member's picture, or for a member who chose none the MovieBuff mark, a 400×400 PNG at `/static/img/avatar-default.png` whose address does not change |
+| `/users/<name>` | `Person` with `publicKey` (`#main-key`), `endpoints.sharedInbox`, `manuallyApprovesFollowers`, `discoverable`, `indexable`, and an `icon`: the member's picture, or for a member who chose none the MovieBuff mark, a 400×400 PNG at `/static/img/avatar-default.png` whose address does not change. Asked in another case, it and the pages under it answer `301` to the member's spelling; the inbox takes a delivery in any case, where it was sent. |
 | `/users/<name>/inbox`, `/inbox` | Personal and shared inbox (POST only) |
 | `/users/<name>/outbox` | `OrderedCollection`, newest first, pages of 10 (`?page=N`). Lists public and unlisted posts, plus followers-only ones when the GET is signed by an accepted follower. |
 | `/users/<name>/followers`, `/following` | `OrderedCollection` |

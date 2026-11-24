@@ -18,6 +18,8 @@
 - Deleting a post now takes it down on BookWyrm servers too.
 - A delivery from a server that is briefly unreachable is no longer lost.
 - Posts and accounts deleted elsewhere now go from here whenever this server keeps a copy.
+- An account's address answers in any case, as its WebFinger name already did.
+- An account's address pasted into the search opens its profile.
 
 ## 0.3.0 — 2026-11-22
 

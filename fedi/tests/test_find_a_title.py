@@ -1,12 +1,16 @@
-"""Which addresses name a film or a series this server can open."""
+"""Which addresses name an account, a film or a series this server can open."""
 
 from unittest.mock import patch
 
 import requests
 from django.test import TestCase, override_settings
 
+from fedi.models import FediRemoteActor
 from fedi.services.links import FETCH_RATELIMIT, may_ask, page_for_address
+from fedi.utils import HttpSignatureError
+from fedi.utils_remote import remote_profile_url
 from movies.models import Movie, MovieAlias
+from notifications.tests.harness import a_member
 from tv.models import TvShow
 
 HERE = "https://example.com"
@@ -176,3 +180,71 @@ class FindATitleByItsLinkTests(TestCase):
             page, fetch = self.ask(query)
             self.assertIsNone(page, query)
             fetch.assert_not_called()
+
+
+PEER = "https://peer.test"
+
+
+def an_account(name: str, **overrides) -> dict:
+    """The document a peer serves for one of its accounts."""
+    return {
+        "id": f"{PEER}/users/{name}",
+        "type": "Person",
+        "preferredUsername": name,
+        "url": f"{PEER}/@{name}",
+        "inbox": f"{PEER}/users/{name}/inbox",
+        **overrides,
+    }
+
+
+@override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=True)
+class FindAnAccountByItsLinkTests(TestCase):
+    def ask(self, address, *, document=None, actor=None):
+        with (
+            patch("fedi.services.links.fetch_ap_object", return_value=document) as fetch,
+            patch("fedi.services.links.fetch_actor", return_value=actor or document) as read,
+        ):
+            return page_for_address(address, reader=None), fetch, read
+
+    def test_a_member_s_address_opens_their_page(self):
+        a_member("alice")
+
+        page, fetch, _ = self.ask(f"{HERE}/users/alice")
+
+        self.assertEqual(page, "/users/alice")
+        fetch.assert_not_called()
+
+    def test_a_peer_s_account_kept_here_opens_by_either_of_its_addresses(self):
+        FediRemoteActor.objects.create(
+            id=f"{PEER}/users/bob", username="bob", host="peer.test", profile_url=f"{PEER}/@bob"
+        )
+        for address in (f"{PEER}/users/bob", f"{PEER}/@bob", f"{PEER}/@bob/"):
+            with self.subTest(address):
+                page, fetch, _ = self.ask(address)
+
+                self.assertEqual(page, remote_profile_url("peer.test", "bob"))
+                fetch.assert_not_called()
+
+    def test_a_profile_page_never_seen_is_read_from_its_account(self):
+        page, _, read = self.ask(f"{PEER}/@carol", document=an_account("carol"))
+
+        self.assertEqual(page, remote_profile_url("peer.test", "carol"))
+        read.assert_called_once_with(f"{PEER}/users/carol")
+        self.assertTrue(FediRemoteActor.objects.filter(id=f"{PEER}/users/carol").exists())
+
+    def test_an_account_another_server_speaks_for_is_refused(self):
+        document = an_account("carol", id="https://elsewhere.test/users/carol")
+
+        page, _, read = self.ask(f"{PEER}/@carol", document=document)
+
+        self.assertIsNone(page)
+        read.assert_not_called()
+
+    def test_an_account_that_cannot_be_read_opens_nothing(self):
+        with (
+            patch("fedi.services.links.fetch_ap_object", return_value=an_account("carol")),
+            patch("fedi.services.links.fetch_actor", side_effect=HttpSignatureError("gone")),
+        ):
+            page = page_for_address(f"{PEER}/@carol", reader=None)
+
+        self.assertIsNone(page)

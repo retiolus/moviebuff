@@ -1,9 +1,11 @@
 import json
 import mimetypes
 import re
+from collections.abc import Callable
 from datetime import timedelta
+from functools import wraps
 from math import ceil
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import urlparse
 from xml.sax.saxutils import quoteattr
 
@@ -13,12 +15,19 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponsePermanentRedirect,
+    JsonResponse,
+    StreamingHttpResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
-from django.utils.cache import patch_vary_headers
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.encoding import iri_to_uri
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
@@ -51,6 +60,7 @@ from fedi.selectors import (
     follow_panel,
     follow_rows,
     may_read_post,
+    members_named,
     newest_per_note,
     post_pages,
     posts_held,
@@ -93,7 +103,7 @@ from moviebuff.visibility import (
     readable,
 )
 from movies.models import Movie
-from users.models import RegistrationMode, get_or_create_profile
+from users.models import HIDDEN_RESTRICTIONS, RegistrationMode, get_or_create_profile
 from users.selectors_sign_ups import registration_mode
 
 from .actors.document import actor_document, instance_actor_document
@@ -1165,16 +1175,39 @@ def webfinger(request):
 
 
 def _member_named(username: str):
-    """Return the member ``username`` names, however a peer spelled its case.
+    """Return the member ``username`` names, however a peer spelled its case."""
+    return members_named([username]).get(username)
 
-    Sign-ups refuse a name differing only by case; between older ones, only the exact one answers.
-    """
-    members = get_user_model().objects
-    exact = members.filter(username=username).first()
-    if exact is not None:
-        return exact
-    named = list(members.filter(username__iexact=username)[:2])
-    return named[0] if len(named) == 1 else None
+
+# How long a browser keeps a 301 to a member's spelling.
+REDIRECT_KEPT_FOR = 24 * 60 * 60
+
+
+def in_members_spelling(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
+    """Send a read of a member's address spelled in another case to theirs, query kept (301)."""
+
+    @wraps(view)
+    def read(request: HttpRequest, username: str, *args: Any, **kwargs: Any) -> HttpResponse:
+        try:
+            return view(request, username, *args, **kwargs)
+        except Http404:
+            member = _member_named(username) if request.method in ("GET", "HEAD") else None
+            # A member hidden from others is not confirmed by another spelling either.
+            if (
+                member is None
+                or member.username == username
+                or get_or_create_profile(member).restriction in HIDDEN_RESTRICTIONS
+            ):
+                raise
+        match = resolve(request.path_info)
+        url = reverse(match.view_name, kwargs={**match.kwargs, "username": member.username})
+        query = request.META.get("QUERY_STRING", "")
+        response = HttpResponsePermanentRedirect(f"{url}?{query}" if query else url)
+        # A name freed by an erasure can be taken again in another case.
+        patch_cache_control(response, max_age=REDIRECT_KEPT_FOR)
+        return response
+
+    return read
 
 
 def instance_actor(request: HttpRequest) -> JsonResponse:
@@ -1212,6 +1245,7 @@ def _instance_jrd(subject: str) -> JsonResponse:
     return shared(JsonResponse(data, content_type="application/jrd+json"))
 
 
+@in_members_spelling
 def actor(request, username):
     """Return an ActivityPub Person or HTML profile for a local user."""
     User = get_user_model()
@@ -1250,6 +1284,7 @@ def actor(request, username):
     return response
 
 
+@in_members_spelling
 @signed_reads_budgeted
 def outbox(request, username):
     """Return a paginated outbox for a local user."""
@@ -1447,6 +1482,7 @@ def remove_follower(request: HttpRequest, username: str) -> HttpResponse:
     return redirect(safe_next(request) or reverse("followers", args=[username]))
 
 
+@in_members_spelling
 def shelf(request, username, shelf):
     """Serve one member's shelf as the collection of what is on it.
 
@@ -1479,6 +1515,7 @@ def shelf(request, username, shelf):
     return shaped_by_signer(response, refused=kept_out)
 
 
+@in_members_spelling
 def followers(request, username):
     """Return a paginated followers collection for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1539,6 +1576,7 @@ def followers(request, username):
     return shaped_by_signer(response, refused=kept_out)
 
 
+@in_members_spelling
 def following(request, username):
     """Return a paginated following collection for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -2264,16 +2302,11 @@ def _inbox_refusal(request):
     return None
 
 
-def _record_delivery(request, username) -> bool:
+def _record_delivery(request, user) -> bool:
     """Store a delivery for one local account and queue its processing.
 
-    Returns False when no such account can receive it.
+    Returns False when the account cannot receive it.
     """
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        return False
     get_or_create_profile(user)
     actor = getattr(user, "fediactor", None)
     if not actor:
@@ -2302,7 +2335,9 @@ def shared_inbox(request):
 
     activity = json.loads(request.body)
     accounts = recipients(activity)
-    delivered = sum(_record_delivery(request, username) for username in accounts)
+    # An address spelled in another case names the same member: one delivery each.
+    members = {member.pk: member for member in members_named(accounts).values()}
+    delivered = sum(_record_delivery(request, member) for member in members.values())
     log_evt(
         "inbox.shared.routed",
         ap_type=activity.get("type", ""),
@@ -2318,7 +2353,9 @@ def inbox(request, username):
     refusal = _inbox_refusal(request)
     if refusal is not None:
         return refusal
-    if not _record_delivery(request, username):
+    # Taken in place, never redirected: the signature covers the path as it was sent.
+    member = _member_named(username)
+    if member is None or not _record_delivery(request, member):
         raise Http404
     return HttpResponse(status=202)
 

@@ -396,6 +396,26 @@ class SearchByLinkTests(TestCase):
         )
         connector.assert_not_called()
 
+    def test_a_link_to_an_account_opens_its_page(self):
+        account = {
+            "id": "https://peer.example/users/carol",
+            "type": "Person",
+            "preferredUsername": "carol",
+            "inbox": "https://peer.example/users/carol/inbox",
+        }
+
+        with (
+            patch("fedi.services.links.fetch_ap_object", return_value=account),
+            patch("fedi.services.links.fetch_actor", return_value=account),
+        ):
+            response, _ = self.ask("https://peer.example/@carol")
+
+        self.assertRedirects(
+            response,
+            reverse("remote_profile", args=["peer.example", "carol"]),
+            fetch_redirect_response=False,
+        )
+
     def test_a_link_naming_nothing_here_says_so_without_asking_tmdb(self):
         with patch("fedi.services.links.fetch_ap_object", return_value=None):
             response, connector = self.ask(f"https://peer.example/notes/{uuid.uuid4()}")

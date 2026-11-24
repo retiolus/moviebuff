@@ -1,21 +1,28 @@
-"""What an address pasted into the search field opens here: a post, a film or a series.
+"""What an address pasted into the search field opens here: a post, an account, a film or a series.
 
 Fetched only when unrecognised, bounded by :data:`FETCH_RATELIMIT`.
 """
 
 from __future__ import annotations
 
+from urllib.parse import urlparse
+
+from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
-from django.urls import reverse
+from django.db.models import Q
+from django.urls import Resolver404, resolve, reverse
 
 from connectors.tmdb_connector import TmdbUnavailable
+from fedi.models import FediRemoteActor
 from fedi.selectors import post_page_for
+from fedi.services.domains import is_suspended
 from fedi.services.movies import film_on_a_peers_word, movie_from_catalogue_object
 from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE, type_of
+from fedi.services.remote_sync import remember_actor
 from fedi.services.tv import TYPE_LEVELS, subject_from_catalogue_object
-from fedi.utils import fetch_ap_object
-from fedi.utils_remote import address_spellings, local_movie, local_movie_id
+from fedi.utils import HttpSignatureError, fetch_actor, fetch_ap_object, is_actor_type
+from fedi.utils_remote import address_spellings, local_movie, local_movie_id, remote_profile_url
 from moviebuff.catalogues import CATALOGUES, MOVIE, TV, ids_in
 from moviebuff.throttle import within_budget
 from movies.models import Movie, MovieAlias
@@ -54,12 +61,48 @@ def page_for_address(
     spellings = address_spellings(text)
     if not spellings:
         return None
+    account = _account_known_here(spellings)
+    if account:
+        return account
     title = _known_here(spellings) or _by_catalogue_number(spellings, may_catalogue)
     if title is None and not may_catalogue:
         return _door_by_tmdb_number(spellings)
     if title is None and allow_fetch and may_ask(client_ip):
-        title = _asked_for(spellings)
+        return _asked_for(spellings)
     return title.get_absolute_url() if title is not None else None
+
+
+def _account_known_here(spellings: list[str]) -> str | None:
+    """Return the page of an account kept here, ours or a peer's, that those addresses name."""
+    here = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+    for url in spellings:
+        parsed = urlparse(url)
+        if parsed.hostname != here:
+            continue
+        try:
+            match = resolve(parsed.path)
+        except Resolver404:
+            continue
+        if match.url_name == "actor":
+            return parsed.path
+    for actor in FediRemoteActor.objects.filter(Q(id__in=spellings) | Q(profile_url__in=spellings)):
+        if not is_suspended(actor.id) and (page := remote_profile_url(actor.host, actor.username)):
+            return page
+    return None
+
+
+def _account_page(data: dict, fetched_from: str) -> str | None:
+    """Return the page here of the account ``data`` says it is, read again from its own address."""
+    actor_id = data.get("id")
+    if not isinstance(actor_id, str):
+        return None
+    if urlparse(actor_id).hostname != urlparse(fetched_from).hostname:
+        return None
+    try:
+        actor = remember_actor(actor_id, fetch_actor(actor_id))
+    except HttpSignatureError:
+        return None
+    return remote_profile_url(actor.host, actor.username) if actor is not None else None
 
 
 def _door_by_tmdb_number(spellings: list[str]) -> str | None:
@@ -117,8 +160,8 @@ def _by_catalogue_number(spellings: list[str], may_catalogue: bool):
     return None
 
 
-def _asked_for(spellings: list[str]):
-    """Return the title standing at that address, according to its own server.
+def _asked_for(spellings: list[str]) -> str | None:
+    """Return the page of the account or title standing at that address, by its own server.
 
     Catalogues hold books too: what stands there must say it is a film or a series.
     """
@@ -126,15 +169,21 @@ def _asked_for(spellings: list[str]):
         data = fetch_ap_object(url)
         if not isinstance(data, dict):
             continue
+        # A profile page answers with its account, whose address is spelled otherwise.
+        if is_actor_type(data.get("type")):
+            return _account_page(data, url)
         # A document is only allowed to speak for the address it was fetched from, whichever of
         # that address's spellings it writes it in.
         if data.get("id") not in spellings:
             continue
         kind = type_of(data)
         if kind == MOVIE_TYPE:
-            return _film_described_by(data, fetched_from=url)
-        if kind in TYPE_LEVELS:
-            return _series_described_by(data)
+            title = _film_described_by(data, fetched_from=url)
+        elif kind in TYPE_LEVELS:
+            title = _series_described_by(data)
+        else:
+            continue
+        return title.get_absolute_url() if title is not None else None
     return None
 
 
