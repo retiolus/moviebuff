@@ -28,6 +28,7 @@ from django.utils import timezone
 
 from fedi.models import FediDelivery, FediFarewell, FediInboxActivity, FediRemoteState, FediServer
 from fedi.services.farewell import stranded
+from fedi.tasks import MAX_BACKOFF_S
 from moviebuff.task_runs import last_run
 from moviebuff.version import running_version
 
@@ -201,11 +202,15 @@ def paused_servers() -> dict:
 
 def inbox() -> dict:
     """Return what the inbox has not got to, and the mentions kept for the moderators."""
-    late_before = timezone.now() - INBOX_BACKLOG_AFTER
+    now = timezone.now()
+    late_before = now - INBOX_BACKLOG_AFTER
+    # One tried again later (``fedi.tasks``) is late only once its next try is overdue.
+    overdue = now - INBOX_BACKLOG_AFTER - timedelta(seconds=MAX_BACKOFF_S)
     return {
         "backlog": _capped(
-            FediInboxActivity.objects.filter(
-                status=FediInboxActivity.RECEIVED, created_at__lt=late_before
+            FediInboxActivity.objects.filter(status=FediInboxActivity.RECEIVED).filter(
+                Q(retry_count=0, created_at__lt=late_before)
+                | Q(retry_count__gt=0, updated_at__lt=overdue)
             )
         ),
         "held": _capped(FediInboxActivity.objects.filter(status=FediInboxActivity.HELD)),

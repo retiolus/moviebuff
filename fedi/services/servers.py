@@ -23,6 +23,8 @@ FAILING_DAYS_KEPT = 14
 # How often a server's last sighting is written: to the hour is close enough to say whether it
 # is alive, and a busy server sends many activities an hour.
 SEEN_EVERY = timedelta(hours=1)
+# How recently a server must have signed something here for its deliveries to be waited for.
+HEARD_LATELY = timedelta(days=30)
 # How long the list of servers deliveries skip is trusted; a change forgets it.
 PAUSED_FOR = 60
 
@@ -73,6 +75,21 @@ def heard_from(address: str) -> None:
     FediServer.objects.filter(host=host).update(last_seen_at=now)
     cache.set(SEEN_KEY.format(host=host), True, int(SEEN_EVERY.total_seconds()))
     _answered(host)
+
+
+def heard_from_before(address: str) -> bool:
+    """Whether the server at ``address``, on its https port, delivered here lately what checked out.
+
+    Lately: a name that has not signed anything here for long is worth no kept body.
+    """
+    host = server_of(address)
+    return (
+        bool(host)
+        and _default_port(address)
+        and FediServer.objects.filter(
+            host=host, last_seen_at__gte=timezone.now() - HEARD_LATELY
+        ).exists()
+    )
 
 
 def fetched_from(url: str) -> None:

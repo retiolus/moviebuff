@@ -312,7 +312,11 @@ incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` c
   past the rate limit, `403` from a suspended server or account, `400` for invalid JSON; otherwise
   `202`.
 - The signature is verified after the `202` and before any side effect; a delivery that fails
-  verification is dropped, its body with it.
+  verification is dropped, its body with it. When the signer's actor cannot be read for now (no
+  answer, a `5xx` other than `501`, `401`, `408`, `429`), the key last read from them is used. With
+  no key held, when their server does not answer or answers `429` or `502` and above, the delivery
+  is tried again for about an hour if that server delivered here before, and the server is not
+  asked again for a few minutes.
 - The signature must cover `(request-target)`, `digest` and `date`. `Digest` must be `SHA-256=…` and
   `Date` within 300 s of arrival. Only RSA keys up to 4096 bits are accepted. The body's `actor`
   must be the signer.

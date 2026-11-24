@@ -59,10 +59,11 @@ from .services.remote_sync import (
 )
 from .services.replies import forget_reply, ingest_reply
 from .services.reports import take_report
-from .services.servers import delivery_paused, heard_from, refused_for_good
+from .services.servers import delivery_paused, heard_from, heard_from_before, refused_for_good
 from .services.spam import (
     drop_held,
     forget_old_held,
+    held_address,
     held_for,
     hold,
     released,
@@ -78,6 +79,7 @@ from .utils import (
     holds,
     inbox_for,
     is_actor_type,
+    parse_signature_header,
     post_activity,
     post_as_it_was_signed,
     same_actor,
@@ -116,6 +118,9 @@ def _choose_target(f: FediFollower) -> str:
 
 
 ANSWERS_AND_WITHDRAWALS = frozenset({"Accept", "Reject", *WITHDRAWALS})
+
+# What an Undo names by its own id (ActivityPub §6.10).
+TAKEN_BACK_BY_UNDO = frozenset({"Follow", "Like", "Announce", "Block"})
 
 
 def _publishes(actor) -> bool:
@@ -361,7 +366,13 @@ def process_inbox_activity(self, inbox_activity_id):
             (signed_actor.get("publicKey") or {}).get("publicKeyPem") or "",
         )
         heard_from(key_id)
+        if rec.held_sender and not rec.held_reasons:
+            rec.held_sender = rec.held_note_id = ""
+            FediInboxActivity.objects.filter(pk=rec.pk).update(held_sender="", held_note_id="")
     except HttpSignatureError as exc:
+        if _may_wait(rec, headers, exc):
+            _wait_for_the_key(rec, exc)
+            raise self.retry(countdown=_calc_backoff(rec.retry_count)) from exc
         rec.status = FediInboxActivity.FAILED
         rec.last_error = str(exc)
         # Nobody vouches for it: kept, a forged megabyte per member named would stay for good.
@@ -498,6 +509,8 @@ def process_inbox_activity(self, inbox_activity_id):
             return True
 
         if activity_type == "Undo":
+            # What it takes back, still waiting for its sender's key, must not land after it.
+            drop_held(remote_actor_id or "", obj_id or "")
             # ActivityPub §7.12: an Undo of a Follow ends the subscription; the object may be the
             # Follow or its id.
             undone = obj if isinstance(obj, dict) else {}
@@ -566,8 +579,18 @@ def process_inbox_activity(self, inbox_activity_id):
             if remote_actor_id:
                 try:
                     remote_actor = fetch_actor(remote_actor_id)
-                except HttpSignatureError:
-                    remote_actor = {}
+                except HttpSignatureError as exc:
+                    remote_actor = signed_actor if signed_actor.get("inbox") else {}
+                    # Accepted without an inbox, the follow would never be answered.
+                    if not remote_actor and exc.temporary:
+                        if _may_wait(rec, headers, exc):
+                            _wait_for_the_key(rec, exc)
+                            raise self.retry(countdown=_calc_backoff(rec.retry_count)) from exc
+                        rec.status = FediInboxActivity.FAILED
+                        rec.last_error = str(exc)
+                        rec.save(update_fields=["status", "last_error"])
+                        log_evt("inbox.follow.unanswerable", inbox_activity_id=rec.id)
+                        return False
                 inbox_url = remote_actor.get("inbox") or ""
                 shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
                 target_inbox_url = inbox_url or shared_inbox
@@ -727,7 +750,8 @@ def process_inbox_activity(self, inbox_activity_id):
             taken = take_post(actor, activity, signed_actor)
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            # Not a save: a Delete may have dropped a row that waited for its key.
+            FediInboxActivity.objects.filter(pk=rec.pk).update(status=rec.status, last_error="")
             log_evt("inbox.object.processed", inbox_activity_id=rec.id, **taken)
             return True
 
@@ -742,15 +766,20 @@ def process_inbox_activity(self, inbox_activity_id):
         )
         return True
 
+    except Retry:
+        raise
     except Exception as exc:  # pragma: no cover - unexpected errors
         rec.retry_count += 1
         rec.last_error = str(exc)
+        kept = FediInboxActivity.objects.filter(pk=rec.pk)
         if rec.retry_count >= MAX_RETRY:
             rec.status = FediInboxActivity.FAILED
-            rec.save(update_fields=["status", "retry_count", "last_error"])
+            kept.update(status=rec.status, retry_count=rec.retry_count, last_error=rec.last_error)
             log_evt("inbox.exception", inbox_activity_id=rec.id, error=str(exc))
             return False
-        rec.save(update_fields=["retry_count", "last_error"])
+        kept.update(
+            retry_count=rec.retry_count, last_error=rec.last_error, updated_at=timezone.now()
+        )
         next_backoff_s = _calc_backoff(rec.retry_count)
         log_evt(
             "inbox.exception",
@@ -759,6 +788,43 @@ def process_inbox_activity(self, inbox_activity_id):
             next_backoff_s=next_backoff_s,
         )
         raise self.retry(exc=exc, countdown=next_backoff_s) from exc
+
+
+def _may_wait(rec: FediInboxActivity, headers, error: HttpSignatureError) -> bool:
+    """Whether a delivery whose key could not be read is kept and tried again, for about an hour."""
+    key_id = parse_signature_header(headers.get("Signature") or "").get("keyId") or ""
+    return error.whole_server and rec.retry_count + 1 < MAX_RETRY and heard_from_before(key_id)
+
+
+def _wait_for_the_key(rec: FediInboxActivity, error: HttpSignatureError) -> None:
+    """Count one more try of ``rec``, named so a ``Delete`` or ``Undo`` taken first drops it."""
+    rec.retry_count += 1
+    rec.last_error = str(error)
+    try:
+        activity = json.loads(rec.body)
+    except ValueError:
+        activity = None
+    obj = activity.get("object") if isinstance(activity, dict) else None
+    if isinstance(obj, dict) and activity.get("type") in ("Create", "Update"):
+        rec.held_sender = held_address(activity.get("actor"))
+        rec.held_note_id = held_address(obj.get("id"))
+    elif isinstance(activity, dict) and activity.get("type") in TAKEN_BACK_BY_UNDO:
+        rec.held_sender = held_address(activity.get("actor"))
+        rec.held_note_id = held_address(activity.get("id"))
+    # Not a save: a Delete may have dropped the row meanwhile.
+    FediInboxActivity.objects.filter(pk=rec.pk).update(
+        retry_count=rec.retry_count,
+        last_error=rec.last_error,
+        held_sender=rec.held_sender,
+        held_note_id=rec.held_note_id,
+        updated_at=timezone.now(),
+    )
+    log_evt(
+        "inbox.verify.waiting",
+        inbox_activity_id=rec.id,
+        error=str(error),
+        retry=rec.retry_count,
+    )
 
 
 def _take_released(rec: FediInboxActivity) -> None:

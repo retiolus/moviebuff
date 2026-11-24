@@ -5,20 +5,30 @@ from datetime import timedelta
 from email.utils import format_datetime
 from unittest.mock import patch
 
+from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.keys import remember_key
-from fedi.models import FediInboxActivity, FediRemoteKey
-from fedi.tasks import process_inbox_activity
+from fedi.models import (
+    FediFollower,
+    FediInboxActivity,
+    FediRemoteActor,
+    FediRemoteKey,
+    FediServer,
+)
+from fedi.services.spam import drop_held
+from fedi.tasks import MAX_RETRY, process_inbox_activity
 from fedi.tests.fakes import APeer
 from fedi.utils import HttpSignatureError
 from fedi.views import inbox
 
 BOB = APeer("https://peer.example/users/bob")
 PATH = "/users/alice/inbox"
+NOTE = f"{BOB.actor_id}/statuses/1"
+DOWN = HttpSignatureError("down", status=503, temporary=True)
 
 
 @override_settings(
@@ -39,9 +49,9 @@ class DeliverySignatureTests(TestCase):
             }
         ).encode()
 
-    def deliver(self, headers, *, documents=None, received_at=None, body=None):
+    def deliver(self, headers, *, documents=None, received_at=None, body=None, record=None):
         """Store a delivery as the inbox does, then read it as the worker does."""
-        record = FediInboxActivity.objects.create(
+        record = record or FediInboxActivity.objects.create(
             actor=self.alice.fediactor,
             body=(body or self.body).decode(),
             headers=headers,
@@ -57,10 +67,32 @@ class DeliverySignatureTests(TestCase):
                 raise served[address]
             return served[address]
 
-        with patch("fedi.utils.fetch_actor", side_effect=fetch):
-            process_inbox_activity(record.id)
+        with (
+            patch("fedi.utils.fetch_actor", side_effect=fetch),
+            patch.object(process_inbox_activity, "retry", side_effect=Retry()) as retry,
+        ):
+            try:
+                process_inbox_activity(record.id)
+            except Retry:
+                pass
+        self.retried = retry.call_args.kwargs if retry.called else None
         record.refresh_from_db()
         return record
+
+    def heard_from_before(self):
+        FediServer.objects.create(host="peer.example", last_seen_at=timezone.now())
+
+    def a_note(self, kind):
+        return json.dumps(
+            {
+                "id": f"{NOTE}/{kind.lower()}",
+                "type": kind,
+                "actor": BOB.actor_id,
+                "object": {"id": NOTE, "type": "Note", "content": "Hi"}
+                if kind != "Delete"
+                else {"id": NOTE, "type": "Tombstone"},
+            }
+        ).encode()
 
     def verified(self):
         """Whether the signature held: a key is learned from a delivery that verified."""
@@ -184,15 +216,245 @@ class DeliverySignatureTests(TestCase):
         self.assertEqual(record.status, FediInboxActivity.PROCESSED)
         self.assertFalse(FediRemoteKey.objects.exists())
 
-    def test_but_a_server_that_only_failed_to_answer_has_not_said_it_is_gone(self):
+    def test_a_server_that_does_not_answer_now_is_checked_against_the_key_held(self):
         remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
+        FediRemoteActor.objects.create(id=BOB.actor_id, username="bob", display_name="Bob")
+
+        with patch("fedi.tasks.record_reaction", return_value=False) as reacted:
+            record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: DOWN})
+
+        self.assertEqual(record.status, FediInboxActivity.PROCESSED)
+        self.assertEqual(reacted.call_args.kwargs["reactor"]["name"], "Bob")
+
+    def test_a_key_held_that_no_longer_signs_is_asked_about_again_later(self):
+        self.heard_from_before()
+        remember_key(BOB.key_id, BOB.actor_id, self.alice.fediactor.public_key_pem)
+
+        record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: DOWN})
+
+        self.assertEqual(record.status, FediInboxActivity.RECEIVED)
+        self.assertIsNotNone(self.retried)
+
+    def test_without_a_key_held_a_known_server_is_asked_again_later_body_kept(self):
+        self.heard_from_before()
+
+        record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: DOWN})
+
+        self.assertEqual(record.status, FediInboxActivity.RECEIVED)
+        self.assertEqual((record.retry_count, record.body), (1, self.body.decode()))
+        self.assertGreater(self.retried["countdown"], 0)
+
+    def test_and_read_once_it_answers(self):
+        self.heard_from_before()
+        body = self.a_note("Create")
+        record = self.deliver(BOB.delivers(PATH, body), body=body, documents={BOB.actor_id: DOWN})
+
+        record = self.deliver(BOB.delivers(PATH, body), record=record)
+
+        self.assertEqual(record.status, FediInboxActivity.PROCESSED)
+        self.assertEqual((record.held_sender, record.held_note_id), ("", ""))
+
+    def test_one_address_failing_is_checked_against_the_key_held_but_not_waited_for(self):
+        self.heard_from_before()
+        for status in (401, 408, 500):
+            said = HttpSignatureError("one path", status=status, temporary=True)
+            with self.subTest(status=status):
+                FediRemoteKey.objects.all().delete()
+                record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: said})
+                self.assertEqual((record.status, self.retried), (FediInboxActivity.FAILED, None))
+
+                remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
+                record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: said})
+                self.assertEqual(record.status, FediInboxActivity.PROCESSED)
+
+    def test_a_server_not_heard_from_lately_is_not_waited_for(self):
+        FediServer.objects.create(
+            host="peer.example", last_seen_at=timezone.now() - timedelta(days=60)
+        )
+
+        record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: DOWN})
+
+        self.assertEqual(record.status, FediInboxActivity.FAILED)
+        self.assertIsNone(self.retried)
+
+    def test_a_server_never_heard_from_is_not_waited_for(self):
+        record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: DOWN})
+
+        self.assertEqual((record.status, record.body), (FediInboxActivity.FAILED, ""))
+        self.assertIsNone(self.retried)
+
+    def test_nor_for_more_than_its_tries(self):
+        self.heard_from_before()
+        record = FediInboxActivity.objects.create(
+            actor=self.alice.fediactor,
+            body=self.body.decode(),
+            headers=BOB.delivers(PATH, self.body),
+            path=PATH,
+            retry_count=MAX_RETRY - 1,
+        )
+
+        record = self.deliver(record.headers, record=record, documents={BOB.actor_id: DOWN})
+
+        self.assertEqual((record.status, record.body), (FediInboxActivity.FAILED, ""))
+
+    def a_follow(self):
+        return json.dumps(
+            {
+                "id": f"{BOB.actor_id}#follows/1",
+                "type": "Follow",
+                "actor": BOB.actor_id,
+                "object": self.alice.fediactor.actor_id,
+            }
+        ).encode()
+
+    def test_a_follow_whose_follower_cannot_be_read_now_waits_rather_than_go_unanswered(self):
+        self.heard_from_before()
+        remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
+        body = self.a_follow()
+
+        with patch("fedi.tasks.fetch_actor", side_effect=DOWN):
+            record = self.deliver(
+                BOB.delivers(PATH, body), body=body, documents={BOB.actor_id: DOWN}
+            )
+            again = self.deliver(
+                BOB.delivers(PATH, body), record=record, documents={BOB.actor_id: DOWN}
+            )
+
+        self.assertEqual((again.status, again.retry_count), (FediInboxActivity.RECEIVED, 2))
+        self.assertFalse(FediFollower.objects.exists())
+
+    def test_a_follow_taken_back_while_it_waits_never_makes_a_follower(self):
+        self.heard_from_before()
+        remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
+        body = self.a_follow()
+        with patch("fedi.tasks.fetch_actor", side_effect=DOWN):
+            waiting = self.deliver(
+                BOB.delivers(PATH, body), body=body, documents={BOB.actor_id: DOWN}
+            )
+        undo = json.dumps(
+            {
+                "id": f"{BOB.actor_id}#follows/1/undo",
+                "type": "Undo",
+                "actor": BOB.actor_id,
+                "object": json.loads(body),
+            }
+        ).encode()
+
+        self.deliver(BOB.delivers(PATH, undo), body=undo)
+
+        self.assertFalse(FediInboxActivity.objects.filter(pk=waiting.pk).exists())
+        self.assertFalse(FediFollower.objects.exists())
+
+    def test_but_not_for_more_than_its_tries(self):
+        self.heard_from_before()
+        remember_key(BOB.key_id, BOB.actor_id, BOB.public_key_pem)
+        body = self.a_follow()
+        record = FediInboxActivity.objects.create(
+            actor=self.alice.fediactor,
+            body=body.decode(),
+            headers=BOB.delivers(PATH, body),
+            path=PATH,
+            retry_count=MAX_RETRY - 1,
+        )
+
+        with patch("fedi.tasks.fetch_actor", side_effect=DOWN):
+            record = self.deliver(record.headers, record=record, documents={BOB.actor_id: DOWN})
+
+        self.assertIsNone(self.retried)
+        self.assertEqual(record.status, FediInboxActivity.FAILED)
+        self.assertFalse(FediFollower.objects.exists())
+
+    def test_a_follower_read_for_its_signature_is_answered_though_its_server_then_fails(self):
+        body = self.a_follow()
+
+        with (
+            patch("fedi.tasks.fetch_actor", side_effect=DOWN),
+            patch("fedi.tasks.answer_follow") as answered,
+        ):
+            record = self.deliver(BOB.delivers(PATH, body), body=body)
+
+        self.assertEqual(record.status, FediInboxActivity.PROCESSED)
+        self.assertEqual(FediFollower.objects.get().inbox, f"{BOB.actor_id}/inbox")
+        answered.assert_called_once()
+
+    def test_a_key_on_another_port_of_a_known_server_is_not_waited_for(self):
+        self.heard_from_before()
+        key_id = "https://peer.example:8443/users/bob#main-key"
 
         record = self.deliver(
-            BOB.delivers(PATH, self.body),
-            documents={BOB.actor_id: HttpSignatureError("down", status=503)},
+            BOB.delivers(PATH, self.body, key_id=key_id),
+            documents={"https://peer.example:8443/users/bob": DOWN},
         )
 
         self.assertEqual(record.status, FediInboxActivity.FAILED)
+
+    def test_a_body_its_digest_does_not_match_is_not_waited_for(self):
+        self.heard_from_before()
+        headers = BOB.delivers(PATH, self.body)
+
+        record = self.deliver(headers, body=b"{}", documents={BOB.actor_id: DOWN})
+
+        self.assertEqual(
+            (record.status, record.last_error), (FediInboxActivity.FAILED, "Bad digest")
+        )
+
+    def test_a_delete_naming_no_note_drops_no_delivery_waiting(self):
+        waiting = FediInboxActivity.objects.create(
+            actor=self.alice.fediactor,
+            body="{}",
+            retry_count=1,
+            held_sender=BOB.actor_id,
+            held_note_id="",
+        )
+
+        drop_held(BOB.actor_id, "")
+
+        self.assertTrue(FediInboxActivity.objects.filter(pk=waiting.pk).exists())
+
+    def test_an_answer_that_says_no_is_not_waited_for(self):
+        self.heard_from_before()
+        for said in (
+            HttpSignatureError("gone", status=410),
+            HttpSignatureError("Refusing to fetch actor"),
+            HttpSignatureError("Not an actor", status=200),
+        ):
+            with self.subTest(said=str(said)):
+                record = self.deliver(BOB.delivers(PATH, self.body), documents={BOB.actor_id: said})
+
+                self.assertEqual(record.status, FediInboxActivity.FAILED)
+
+    def test_a_note_deleted_while_its_delivery_waits_is_never_taken(self):
+        self.heard_from_before()
+        body = self.a_note("Create")
+        waiting = self.deliver(BOB.delivers(PATH, body), body=body, documents={BOB.actor_id: DOWN})
+        deleted = self.a_note("Delete")
+
+        self.deliver(BOB.delivers(PATH, deleted), body=deleted)
+
+        self.assertFalse(FediInboxActivity.objects.filter(pk=waiting.pk).exists())
+
+    def test_a_delivery_a_delete_drops_while_it_is_taken_in_ends_quietly(self):
+        body = self.a_note("Create")
+        record = FediInboxActivity.objects.create(
+            actor=self.alice.fediactor,
+            body=body.decode(),
+            headers=BOB.delivers(PATH, body),
+            method="POST",
+            path=PATH,
+        )
+
+        def dropped(*args, **kwargs):
+            FediInboxActivity.objects.filter(pk=record.pk).delete()
+            return {}
+
+        with (
+            patch("fedi.utils.fetch_actor", return_value=BOB.document()),
+            patch("fedi.tasks.take_post", side_effect=dropped),
+            patch.object(process_inbox_activity, "retry", side_effect=Retry()) as retry,
+        ):
+            self.assertTrue(process_inbox_activity(record.id))
+
+        retry.assert_not_called()
 
     def test_a_document_of_the_wrong_shape_fails_the_delivery_and_nothing_else(self):
         key = BOB.document()["publicKey"]

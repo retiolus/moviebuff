@@ -48,6 +48,7 @@ from .models import (
     FediFollower,
     FediInstanceActor,
     FediReach,
+    FediRemoteActor,
     FediRemoteKey,
     domain_block_of,
     server_of,
@@ -476,12 +477,18 @@ def is_catalogue_actor(actor_id: str, data: dict) -> bool:
 class HttpSignatureError(Exception):
     """Raised when an HTTP signature cannot be verified.
 
-    ``status`` is what the peer answered, if it did: "no such name" differs from silence.
+    ``status`` is what the peer answered, if it did; ``temporary`` when asking later may succeed.
     """
 
-    def __init__(self, *args, status: int | None = None):
+    def __init__(self, *args, status: int | None = None, temporary: bool = False):
         super().__init__(*args)
         self.status = status
+        self.temporary = temporary
+
+    @property
+    def whole_server(self) -> bool:
+        """Whether the failure is the server's as a whole: no answer, ``429`` or ``502`` and up."""
+        return self.temporary and (self.status is None or _says_leave_the_server_alone(self.status))
 
 
 def signed_get(
@@ -545,6 +552,10 @@ def read_capped(response, limit: int, *, seconds: float) -> bytes:
             if not chunk:
                 break
             body += chunk
+    except urllib3.exceptions.ReadTimeoutError as exc:
+        raise requests.Timeout(str(exc)) from exc
+    except urllib3.exceptions.ProtocolError as exc:
+        raise requests.ConnectionError(str(exc)) from exc
     except urllib3.exceptions.HTTPError as exc:
         raise requests.RequestException(str(exc)) from exc
     return bytes(body)
@@ -865,7 +876,12 @@ def fetch_actor(actor_id: str) -> dict:
 
     Must be served as ActivityStreams and be an actor: an uploaded JSON file would sign as the host.
     """
-    addresses = checked_addresses(actor_id)
+    if HOST_BUDGET.is_held(authority_of(actor_id)):
+        raise HttpSignatureError(f"{actor_id} is not asked for now", temporary=True)
+    try:
+        addresses = checked_addresses(actor_id, raise_unavailable=True)
+    except PeerUnavailable as exc:
+        raise HttpSignatureError(f"No answer for actor {actor_id}", temporary=True) from exc
     if not addresses:
         log_evt("actor.fetch.refused", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Refusing to fetch actor {actor_id}")
@@ -919,7 +935,13 @@ def fetch_actor(actor_id: str) -> dict:
             error_message=error_msg,
         )
         msg = f"Error fetching actor {actor_id}: {exc}"
-        raise HttpSignatureError(msg, status=status) from exc
+        failure = HttpSignatureError(msg, status=status, temporary=_may_answer_later(exc, status))
+        # The address is a stranger's header: only what speaks for the whole server holds it.
+        if failure.whole_server:
+            HOST_BUDGET.hold(
+                authority_of(actor_id), asked=_seconds_asked_for(exc.response) if status else 0
+            )
+        raise failure from exc
     if len(body) > FETCH_MAX_BYTES:
         log_evt("actor.fetch.too_large", remote_actor=actor_id, target_url=actor_id)
         raise HttpSignatureError(f"Actor document too large: {actor_id}", status=status)
@@ -950,6 +972,19 @@ REMOTE_ALLOWED_ATTRS = {
     "a": ["href", "rel", "class"],
     "span": ["class", "translate"],
 }
+
+
+def _may_answer_later(exc: Exception, status: int | None) -> bool:
+    """Whether a failed fetch is the server's state for now, as Mastodon retries a delivery."""
+    if status is None:
+        # A body cut in mid-transfer is the line dropping, not an answer.
+        cut = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)
+        return isinstance(exc, cut) or (
+            isinstance(exc, OSError) and not isinstance(exc, requests.RequestException)
+        )
+    from fedi.services.servers import refused_for_good
+
+    return status >= 400 and not refused_for_good(status)
 
 
 def sanitize_remote_html(html) -> str:
@@ -1130,15 +1165,31 @@ def verify_http_signature(
     except (binascii.Error, ValueError) as exc:
         raise HttpSignatureError("Invalid signature encoding") from exc
     candidates = _signed_string_candidates(request, headers_list)
+    # Checked before the key is asked for: a delivery failing them is not worth waiting for.
+    digest_header = request.headers.get("Digest")
+    if not digest_header:
+        raise HttpSignatureError("Missing Digest header")
+    body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
+    if digest_header != f"SHA-256={body_digest}":
+        raise HttpSignatureError("Bad digest")
+    check_signature_date(request.headers.get("Date"), now=received_at)
 
     try:
         actor_data, from_cache = _signing_actor(key_id)
+        unanswered = None
     except HttpSignatureError as exc:
-        actor_data = _held_for_the_gone(key_id) if exc.status in (404, 410) else None
+        # As Mastodon: a server that cannot say its key now is checked against the key held.
+        held = exc.temporary or exc.status in (404, 410)
+        actor_data = _held_key(key_id) if held else None
         if actor_data is None:
             raise
-        from_cache = False
+        from_cache, unanswered = False, exc if exc.temporary else None
     if not _key_signed(actor_data, signature, candidates):
+        # The key may have changed since it was held: asked again later, as Mastodon does.
+        if unanswered is not None:
+            raise HttpSignatureError(
+                "Bad signature with the key held", status=unanswered.status, temporary=True
+            )
         # A key rotated since cached fails like a forgery: give the current one a chance first.
         if not from_cache:
             raise HttpSignatureError("Bad signature")
@@ -1146,15 +1197,6 @@ def verify_http_signature(
         if not _key_signed(actor_data, signature, candidates):
             raise HttpSignatureError("Bad signature")
         log_evt("signature.key.rotated", remote_actor=actor_data.get("id"), key_id=key_id)
-
-    digest_header = request.headers.get("Digest")
-    if not digest_header:
-        raise HttpSignatureError("Missing Digest header")
-    body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
-    if digest_header != f"SHA-256={body_digest}":
-        raise HttpSignatureError("Bad digest")
-
-    check_signature_date(request.headers.get("Date"), now=received_at)
     return actor_data, key_id
 
 
@@ -1193,18 +1235,28 @@ def _signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
     return actor_data, from_cache and actor_cached
 
 
-def _held_for_the_gone(key_id: str) -> dict | None:
-    """Return the key held for an actor whose server stopped serving it, as its document had it.
+def _held_key(key_id: str) -> dict | None:
+    """Return the key held under ``key_id`` as its owner's document had it, with the profile kept.
 
-    An erased account's goodbye is signed by a key just unpublished.
+    For a server not answering, or an erased account's goodbye signed by a key just unpublished.
     """
     held = FediRemoteKey.objects.filter(key_id=key_id).first()
     if held is None:
         return None
-    return {
+    document = {
         "id": held.owner,
         "publicKey": {"id": key_id, "owner": held.owner, "publicKeyPem": held.public_key_pem},
     }
+    known = FediRemoteActor.objects.filter(id__in=actor_spellings(held.owner)).first()
+    if known is not None:
+        profile = {
+            "preferredUsername": known.username,
+            "name": known.display_name,
+            "url": known.profile_url,
+            "icon": {"type": "Image", "url": known.avatar_url} if known.avatar_url else None,
+        }
+        document.update({field: value for field, value in profile.items() if value})
+    return document
 
 
 # How far a signed request's Date may stand from our clock, either way.

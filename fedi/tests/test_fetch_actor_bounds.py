@@ -1,13 +1,23 @@
 """The address of a signer comes out of a header, so fetching it is bounded."""
 
+import io
 import json
 import socket
 from unittest.mock import Mock, patch
 
+import requests
+import urllib3
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from fedi.tests.fakes import ServedBody, a_redirect_to, actor_response, resolving_publicly
-from fedi.utils import FETCH_MAX_BYTES, MAX_REDIRECTS, HttpSignatureError, fetch_actor
+from fedi.utils import (
+    FETCH_MAX_BYTES,
+    MAX_REDIRECTS,
+    HttpSignatureError,
+    cached_actor,
+    fetch_actor,
+)
 
 PEER = "https://peer.example/users/bob"
 
@@ -187,3 +197,106 @@ class FetchActorBoundsTests(TestCase):
             get.return_value = actor_response(actor)
 
             self.assertEqual(fetch_actor(PEER)["id"], PEER)
+
+
+def answering(status):
+    """Return a server's answer with ``status`` and no document."""
+    response = requests.Response()
+    response.status_code, response.url, response.raw = status, PEER, io.BytesIO()
+    return response
+
+
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
+class FetchActorFailureTests(TestCase):
+    """Whether a failed read of a signer may succeed later decides whether a delivery waits."""
+
+    def setUp(self):
+        cache.clear()
+
+    def failure(self, *, answer=None, raised=None):
+        with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
+            get.return_value, get.side_effect = answer, raised
+            with self.assertRaises(HttpSignatureError) as failed:
+                fetch_actor(PEER)
+        return failed.exception
+
+    def test_a_server_failing_or_asking_to_wait_may_answer_later(self):
+        for status in (401, 408, 429, 500, 502, 503, 520):
+            with self.subTest(status=status):
+                cache.clear()
+                self.assertTrue(self.failure(answer=answering(status)).temporary)
+
+    def test_a_server_saying_no_has_answered(self):
+        for status in (400, 403, 404, 410, 501):
+            with self.subTest(status=status):
+                self.assertFalse(self.failure(answer=answering(status)).temporary)
+
+    def test_no_answer_at_all_may_come_later(self):
+        for raised in (
+            requests.ConnectTimeout("slow"),
+            requests.ReadTimeout("slow"),
+            requests.exceptions.SSLError("certificate"),
+            requests.ConnectionError("refused"),
+            requests.exceptions.ChunkedEncodingError("cut"),
+        ):
+            with self.subTest(raised=type(raised).__name__):
+                cache.clear()
+                self.assertTrue(self.failure(raised=raised).temporary)
+
+    def test_a_resolver_that_cannot_say_now_may_say_later(self):
+        for errno, temporary in ((socket.EAI_AGAIN, True), (socket.EAI_NONAME, False)):
+            cache.clear()
+            with (
+                self.subTest(errno=errno),
+                patch("fedi.utils.socket.getaddrinfo", side_effect=socket.gaierror(errno, "dns")),
+                self.assertRaises(HttpSignatureError) as failed,
+            ):
+                fetch_actor(PEER)
+
+            self.assertEqual(failed.exception.temporary, temporary)
+
+    def test_what_comes_back_is_judged_as_it_is(self):
+        for answer in (
+            a_redirect_to("https://elsewhere.example/users/bob"),
+            actor_response({"id": PEER, "type": "Note"}),
+        ):
+            with self.subTest(answer=answer.status_code):
+                self.assertFalse(self.failure(answer=answer).temporary)
+
+    def test_a_server_that_did_not_answer_is_left_alone_a_while(self):
+        for failed_with in (
+            {"raised": requests.ConnectTimeout("slow")},
+            {"answer": answering(503)},
+            {"answer": answering(429)},
+        ):
+            with self.subTest(failed_with=failed_with):
+                cache.clear()
+                self.failure(**failed_with)
+
+                with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
+                    with self.assertRaises(HttpSignatureError) as failed:
+                        cached_actor(PEER)
+
+                self.assertTrue(failed.exception.temporary)
+                get.assert_not_called()
+
+    def test_one_address_failing_does_not_put_its_server_aside(self):
+        # A keyId is a stranger's header: any path of a server can be named to answer 401 or 500.
+        for status in (401, 408, 500):
+            with self.subTest(status=status):
+                cache.clear()
+                self.failure(answer=answering(status))
+
+                with resolving_publicly(), patch("fedi.utils.dialling.get") as get:
+                    get.return_value = actor_response({"id": PEER, "type": "Person"})
+                    cached_actor(PEER)
+
+                get.assert_called_once()
+
+    def test_an_answer_cut_off_midway_may_come_whole_later(self):
+        body = Mock()
+        body.read1.side_effect = urllib3.exceptions.ProtocolError("reset")
+        cut = actor_response({"id": PEER, "type": "Person"})
+        cut.raw = body
+
+        self.assertTrue(self.failure(answer=cut).temporary)

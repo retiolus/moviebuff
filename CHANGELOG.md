@@ -16,6 +16,7 @@
 ### Fixed
 
 - Deleting a post now takes it down on BookWyrm servers too.
+- A delivery from a server that is briefly unreachable is no longer lost.
 
 ## 0.3.0 — 2026-11-22
 

@@ -375,13 +375,22 @@ def hold(rec: FediInboxActivity, reasons: list[str], signed_actor: dict, note_id
 
 
 def drop_held(sender: str, note_id: str) -> int:
-    """Forget what is kept back of a note its author deleted. Returns how many rows went.
+    """Forget what is kept back of a note its author deleted, or of what they took back.
 
     A let-through note not yet taken in goes too, or it would return after the ``Delete``.
     """
     removed, _ = rows_of_the_note(
         sender, note_id, [FediInboxActivity.HELD, FediInboxActivity.RECEIVED]
     ).delete()
+    # A delivery waiting for its sender's key (``fedi.tasks``) names its note without being held.
+    sender, note_id = held_address(sender), held_address(note_id)
+    if sender and note_id:
+        removed += FediInboxActivity.objects.filter(
+            held_sender=sender,
+            held_note_id=note_id,
+            status=FediInboxActivity.RECEIVED,
+            held_reasons=[],
+        ).delete()[0]
     if removed:
         log_evt("inbox.held.withdrawn", remote_actor_id=sender, object_id=note_id, rows=removed)
     return removed
