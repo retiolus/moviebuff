@@ -60,12 +60,12 @@
             </span>
             {% if item.season %}
               <span>
-                <a href="{{ item.season.get_absolute_url }}">{{ item.show.title }} — {% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}</a>
+                <a href="{{ item.season.get_absolute_url }}" target="_blank" rel="noopener noreferrer">{{ item.show.title }} — {% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}{% include 'imports/components/new_tab.html' %}</a>
                 {% episode_span item.spans as stretch %}{% if stretch %}· {{ stretch }}{% endif %}
               </span>
             {% elif item.subject %}
               <span>
-                <a href="{{ item.subject.get_absolute_url }}">{{ item.subject.title }}</a>
+                <a href="{{ item.subject.get_absolute_url }}" target="_blank" rel="noopener noreferrer">{{ item.subject.title }}{% include 'imports/components/new_tab.html' %}</a>
                 {% if item.subject.release_date %}<span class="text-body-secondary">({{ item.subject.release_date|date:"Y" }})</span>{% elif item.subject.first_air_date %}<span class="text-body-secondary">({{ item.subject.first_air_date|date:"Y" }})</span>{% endif %}
               </span>
             {% else %}

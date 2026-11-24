@@ -38,6 +38,8 @@
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
       </form>
 
+      {% include 'imports/components/find_actions.html' with edge="top" %}
+
       {% if page_obj.paginator.count %}
       <ul class="list-unstyled" data-infinite-list>
         {% include 'imports/components/find_result_rows.html' %}
@@ -46,13 +48,9 @@
       <p class="text-body-secondary">{% translate "Nothing came back for that. Try another spelling, or the title in its own language." %}</p>
       {% endif %}
 
-      <div class="d-flex flex-wrap gap-2 mt-4 border-top pt-3">
-        <a class="btn btn-outline-secondary" href="{% url 'import_review' job.pk %}">{% translate "Back to the list" %}</a>
-        <form method="post" action="{% url 'import_skip' item.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-link">{% translate "Leave this one out" %}</button>
-        </form>
-      </div>
+      {% if page_obj.paginator.count or query %}
+      {% include 'imports/components/find_actions.html' with edge="bottom" %}
+      {% endif %}
     </div>
   </div>
 </div>

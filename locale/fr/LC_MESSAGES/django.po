@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 22:15+0100\n"
+"POT-Creation-Date: 2026-11-24 22:53+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2111,6 +2111,15 @@ msgstr ""
 msgid "This server could not start the job. Try again in a moment."
 msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
 
+#: imports/templates/imports/components/find_actions.html
+#: lists/templates/lists/share.html
+msgid "Back to the list"
+msgstr "Retour à la liste"
+
+#: imports/templates/imports/components/find_actions.html
+msgid "Leave this one out"
+msgstr "Laisser celui-ci de côté"
+
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/kind_choice.html
@@ -2219,6 +2228,10 @@ msgstr ""
 #: imports/templates/imports/components/item_row.html
 msgid "Find it"
 msgstr "Le retrouver"
+
+#: imports/templates/imports/components/new_tab.html
+msgid ", in a new tab"
+msgstr ", dans un nouvel onglet"
 
 #: imports/templates/imports/components/resume.html
 msgid "Nothing is moving — start it again"
@@ -2350,14 +2363,6 @@ msgid ""
 msgstr ""
 "Rien n'est revenu. Essayez une autre orthographe, ou le titre dans sa langue "
 "d'origine."
-
-#: imports/templates/imports/find.html lists/templates/lists/share.html
-msgid "Back to the list"
-msgstr "Retour à la liste"
-
-#: imports/templates/imports/find.html
-msgid "Leave this one out"
-msgstr "Laisser celui-ci de côté"
 
 #: imports/templates/imports/review.html
 #, python-format

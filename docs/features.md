@@ -123,6 +123,8 @@ See [federation.md](federation.md) for what travels between servers.
 - A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
+- On the page searching for a row's title, Back to the list and Leave this one out sit above the results and below them.
+- The title found here for a row opens its page in a new tab, so your ticks are kept; so does each title offered when you search for one, a title not yet on this server being added as it opens.
 - A title from Letterboxd or MyAnimeList links to its page there, on the review and on the page that searches for it, in a new tab. A Letterboxd film only in your diary or reviews links to that entry of yours.
 - **An import fills gaps**: grades, reviews and dates you already have are never overwritten. A viewing logged the same day is not doubled; an undated one takes the import's day; an earlier one becomes your first viewing and carries the title's grade.
 - A review arrives whole up to 10,000 characters; a longer one keeps its first 10,000, and its row says so before anything is written.

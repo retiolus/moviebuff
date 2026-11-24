@@ -8,6 +8,7 @@
 - A Letterboxd import brings your lists along, in their order and with your notes.
 - Reviews and replies say which language they are written in, here and to other servers.
 - Each title of an import links to its page on Letterboxd or MyAnimeList.
+- Titles matched or offered in an import open their page here in a new tab.
 
 ### Changed
 
@@ -21,6 +22,7 @@
 - Posts and accounts deleted elsewhere now go from here whenever this server keeps a copy.
 - An account's address answers in any case, as its WebFinger name already did.
 - An account's address pasted into the search opens its profile.
+- An import's Find it page also has Back to the list and Leave this one out above the results.
 
 ### Fixed
 

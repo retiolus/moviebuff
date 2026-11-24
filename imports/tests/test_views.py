@@ -315,6 +315,11 @@ class ReviewTests(TestCase):
         self.assertContains(response, "A Very Different Film")
         self.assertContains(response, "Mother of Chernobyl")
         self.assertContains(response, "Found on MovieBuff")
+        # Opened beside the list, so the ticks not yet sent are not lost.
+        self.assertContains(
+            response,
+            f'href="{wrong.movie.get_absolute_url()}" target="_blank" rel="noopener noreferrer"',
+        )
         self.assertContains(response, "/w92/m.jpg")
         self.assertEqual(wrong.selected, False)
 
@@ -453,6 +458,29 @@ class FindTests(TestCase):
         self.assertContains(response, "Heat")
         self.assertContains(response, "1995")
 
+    def test_each_title_offered_opens_its_page_here_in_a_new_tab(self):
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = [
+                {"id": 949, "title": "Heat", "release_date": "1995-12-15"},
+                {"title": "Heat Without A Number"},
+                {"id": "949; drop", "title": "Heat With A Strange Number"},
+            ]
+            connector_cls.return_value.search_tv.return_value = [
+                {"id": 87108, "name": "Heat Wave", "first_air_date": "2019-05-06"}
+            ]
+            response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        for page in (
+            reverse("handle_movie_redirect", args=[949]),
+            reverse("tv_tmdb_redirect", args=[87108]),
+        ):
+            self.assertContains(
+                response, f'href="{page}" target="_blank" rel="noopener noreferrer"'
+            )
+        self.assertContains(response, ", in a new tab</span>", count=2)
+        self.assertNotContains(response, "Heat Without A Number")
+        self.assertNotContains(response, "Heat With A Strange Number")
+
     def test_the_title_searched_for_opens_on_its_service_in_a_new_tab(self):
         self.item.link = "https://boxd.it/2a1i"
         self.item.save(update_fields=["link"])
@@ -509,6 +537,27 @@ class FindTests(TestCase):
         self.assertContains(response, "Chernobyl")
         self.assertContains(response, 'name="kind" value="tv"')
 
+    def test_the_way_back_and_out_sit_above_the_results_and_below_them(self):
+        for label, found in (("results", [{"id": 949, "title": "Heat"}]), ("nothing", [])):
+            with self.subTest(label), patch("imports.services.TMDbConnector") as connector_cls:
+                connector_cls.return_value.search_movie.return_value = found
+                connector_cls.return_value.search_tv.return_value = []
+                response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+                page = response.content.decode()
+                self.assertEqual(page.count(reverse("import_skip", args=[self.item.pk])), 2)
+                self.assertContains(response, "Back to the list", count=2)
+                if found:
+                    first_result = page.index('name="tmdb_id"')
+                    self.assertLess(page.index("Leave this one out"), first_result)
+
+    def test_with_no_words_to_search_the_way_back_and_out_is_shown_once(self):
+        ImportItem.objects.filter(pk=self.item.pk).update(title="")
+
+        response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertContains(response, reverse("import_skip", args=[self.item.pk]), count=1)
+
     def test_a_scroll_asking_for_more_gets_the_rows_and_not_the_page(self):
         with patch("imports.services.TMDbConnector") as connector_cls:
             connector_cls.return_value.search_movie.return_value = [
@@ -522,6 +571,7 @@ class FindTests(TestCase):
 
         self.assertNotContains(response, "<html")
         self.assertContains(response, "Heat 11")
+        self.assertNotContains(response, reverse("import_skip", args=[self.item.pk]))
 
     def test_tmdb_being_out_is_an_empty_list_not_a_crash(self):
         with patch("imports.services.TMDbConnector") as connector_cls:

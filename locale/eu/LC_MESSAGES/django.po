@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 22:15+0100\n"
+"POT-Creation-Date: 2026-11-24 22:53+0100\n"
 "PO-Revision-Date: 2026-11-20 09:25+0100\n"
 "Last-Translator: Basque translation contributors\n"
 "Language-Team: Euskara\n"
@@ -2141,6 +2141,15 @@ msgstr ""
 msgid "This server could not start the job. Try again in a moment."
 msgstr "Zerbitzari honek ezin izan du ataza hasi. Saiatu berriro geroxeago."
 
+#: imports/templates/imports/components/find_actions.html
+#: lists/templates/lists/share.html
+msgid "Back to the list"
+msgstr "Itzuli zerrendara"
+
+#: imports/templates/imports/components/find_actions.html
+msgid "Leave this one out"
+msgstr "Utzi hau kanpoan"
+
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/kind_choice.html
@@ -2250,6 +2259,12 @@ msgstr ""
 #: imports/templates/imports/components/item_row.html
 msgid "Find it"
 msgstr "Bilatu"
+
+#: imports/templates/imports/components/new_tab.html
+#, fuzzy
+#| msgid "Open on your %(name)s, in a new tab"
+msgid ", in a new tab"
+msgstr "Ireki zure %(name)s zerbitzuan, fitxa berri batean"
 
 #: imports/templates/imports/components/resume.html
 msgid "Nothing is moving — start it again"
@@ -2390,14 +2405,6 @@ msgid ""
 msgstr ""
 "Ez da horren emaitzarik aurkitu. Saiatu beste idazkera batekin edo "
 "jatorrizko hizkuntzako izenburuarekin."
-
-#: imports/templates/imports/find.html lists/templates/lists/share.html
-msgid "Back to the list"
-msgstr "Itzuli zerrendara"
-
-#: imports/templates/imports/find.html
-msgid "Leave this one out"
-msgstr "Utzi hau kanpoan"
 
 #: imports/templates/imports/review.html
 #, python-format

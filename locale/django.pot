@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 22:15+0100\n"
+"POT-Creation-Date: 2026-11-24 22:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1938,6 +1938,15 @@ msgstr ""
 msgid "This server could not start the job. Try again in a moment."
 msgstr ""
 
+#: imports/templates/imports/components/find_actions.html
+#: lists/templates/lists/share.html
+msgid "Back to the list"
+msgstr ""
+
+#: imports/templates/imports/components/find_actions.html
+msgid "Leave this one out"
+msgstr ""
+
 #: imports/templates/imports/components/find_result_rows.html
 #: imports/templates/imports/components/half.html
 #: moviebuff/templates/moviebuff/components/kind_choice.html
@@ -2044,6 +2053,10 @@ msgstr ""
 
 #: imports/templates/imports/components/item_row.html
 msgid "Find it"
+msgstr ""
+
+#: imports/templates/imports/components/new_tab.html
+msgid ", in a new tab"
 msgstr ""
 
 #: imports/templates/imports/components/resume.html
@@ -2168,14 +2181,6 @@ msgstr ""
 msgid ""
 "Nothing came back for that. Try another spelling, or the title in its own "
 "language."
-msgstr ""
-
-#: imports/templates/imports/find.html lists/templates/lists/share.html
-msgid "Back to the list"
-msgstr ""
-
-#: imports/templates/imports/find.html
-msgid "Leave this one out"
 msgstr ""
 
 #: imports/templates/imports/review.html

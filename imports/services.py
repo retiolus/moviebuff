@@ -252,7 +252,11 @@ def candidates(item, query: str, *, year=None) -> list[dict]:
     found = []
     for kind in kinds:
         found.extend(_offer(connector, query, year, kind))
-    return [_candidate(result, result["media_type"] == MOVIE) for result in found]
+    return [
+        _candidate(result, result["media_type"] == MOVIE)
+        for result in found
+        if isinstance(result.get("id"), int) and result["id"] > 0
+    ]
 
 
 def _offer(connector, query, year, kind) -> list:

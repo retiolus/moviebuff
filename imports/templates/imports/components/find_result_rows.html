@@ -9,7 +9,7 @@
   {% endif %}
   <div class="flex-grow-1">
     <p class="fw-semibold mb-1">
-      {{ result.title }}{% if result.year %} <span class="text-body-secondary fw-normal">({{ result.year }})</span>{% endif %}
+      <a href="{% if result.kind == 'tv' %}{% url 'tv_tmdb_redirect' result.tmdb_id %}{% else %}{% url 'handle_movie_redirect' result.tmdb_id %}{% endif %}" target="_blank" rel="noopener noreferrer">{{ result.title }}{% include 'imports/components/new_tab.html' %}</a>{% if result.year %} <span class="text-body-secondary fw-normal">({{ result.year }})</span>{% endif %}
       {% if result.kind == 'tv' %}
       <span class="quiet-badge align-middle ms-1"><i class="bi bi-tv me-1" aria-hidden="true"></i>{% translate "Series" %}</span>
       {% else %}
