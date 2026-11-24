@@ -538,7 +538,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
         published.refresh_from_db()
         self.assertEqual(published.type, "Delete")
-        self.assertEqual(published.payload["object"], note_id)
+        self.assertEqual(published.payload["object"], {"id": note_id, "type": "Tombstone"})
         fanout.assert_called_once_with(published)
 
     def test_a_run_goes_with_its_last_tick_and_not_before(self):

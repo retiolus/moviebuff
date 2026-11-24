@@ -1,5 +1,4 @@
 from urllib.parse import urlparse
-from uuid import uuid4
 
 from django.conf import settings
 from django.contrib import messages
@@ -23,8 +22,8 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from fedi.actors.services import accept_every_request
-from fedi.audience import Visibility, addressed_as, standing_for
-from fedi.cards import LIST, build_card, local_author
+from fedi.audience import Visibility
+from fedi.cards import build_card, local_author
 from fedi.list_cards import list_previews
 from fedi.models import (
     FediActivity,
@@ -43,11 +42,11 @@ from fedi.selectors import (
     replies_under,
 )
 from fedi.services.domains import is_suspended
-from fedi.services.notes import tell_who_reacted
+from fedi.services.notes import take_down_post
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, normalize_ap_id
+from fedi.utils import normalize_ap_id
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
@@ -487,49 +486,16 @@ def delete_activity(request, username):
         messages.success(request, _("Activity deleted and federated."))
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
-    qs = actor.activities.filter(payload__object__id=note_id, type__in=["Create", "Update"])
-    # A list's post stands while the list does: deleting the list is what takes it down.
-    if qs.filter(action=LIST).exists():
+    published = get_or_create_profile(request.user).fedi_enabled
+    outcome = take_down_post(actor, note_id, publish=published)
+    if outcome == "list":
         messages.error(request, _("This post is a list's: delete the list to take it down."))
-        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
-    # The Delete goes to whoever the post was for and whoever reacted to it.
-    standing = qs.order_by("-created_at").values_list("visibility", flat=True).first()
-    visibility = standing_for(standing or "")
-    qs.update(deleted_at=timezone.now())
-
-    # See ``fedi.services.notes.withdraw_note``: nothing may point at a post not served.
-    from notifications import services as notify
-
-    notify.forget_post(note_id)
-
-    profile = get_or_create_profile(request.user)
-    if not profile.fedi_enabled:
-        messages.success(request, _("Activity deleted."))
-        return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
-
-    delete_payload = {
-        "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
-        "type": "Delete",
-        "actor": ap_actor(actor),
-        "object": note_id,
-        **addressed_as(visibility, actor.followers_url),
-    }
-
-    delete_act = FediActivity.objects.create(
-        actor=actor,
-        ap_id=delete_payload["id"],
-        type="Delete",
-        payload=delete_payload,
-        visibility=visibility,
-    )
-
-    enqueue_fanout(delete_act)
-    # Only for a post of theirs: reactions on somebody else's are not this member's to announce.
-    if standing is not None:
-        tell_who_reacted(delete_act, note_id)
-
-    messages.success(request, _("Activity deleted and federated."))
+    elif outcome == "none":
+        messages.info(request, _("This post is no longer here."))
+    else:
+        messages.success(
+            request, _("Activity deleted and federated.") if published else _("Activity deleted.")
+        )
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 

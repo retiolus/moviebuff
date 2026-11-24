@@ -18,7 +18,7 @@ from fedi.models import (
     FediShare,
 )
 from fedi.services.domains import SUSPEND, block_domain
-from fedi.services.notes import withdraw_note
+from fedi.services.notes import withdraw_note, withdraw_note_at
 from fedi.tasks import send_to_actor
 from notifications.tests.harness import a_member, a_post
 
@@ -96,7 +96,7 @@ class AWithdrawalReachesWhoReactedTests(TestCase):
         for call in told.call_args_list:
             self.assertEqual(call.args[0], self.actor.id)
             self.assertEqual(call.args[2]["type"], "Delete")
-            self.assertEqual(call.args[2]["object"], self.note_id)
+            self.assertEqual(call.args[2]["object"], {"id": self.note_id, "type": "Tombstone"})
             self.assertEqual(call.args[2], self.act.payload)
 
     def test_a_follower_is_told_once(self):
@@ -177,6 +177,74 @@ class AWithdrawalReachesWhoReactedTests(TestCase):
         notice = FediActivity.objects.get(type="Delete")
         self.assertEqual([call.args[1] for call in told.call_args_list], [BOB])
         self.assertEqual(told.call_args.args[2], notice.payload)
+        self.assertEqual(notice.payload["object"], {"id": self.note_id, "type": "Tombstone"})
+
+    def test_federation_off_the_menu_takes_the_post_down_and_tells_nobody(self):
+        self.follower(CAROL)
+        profile = self.alice.userprofile
+        profile.fedi_enabled = False
+        profile.save()
+        self.client.force_login(self.alice)
+
+        with (
+            patch("fedi.tasks.deliver_activity.delay") as fanned,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.client.post(reverse("delete_activity", args=["alice"]), {"note_id": self.note_id})
+
+        self.act.refresh_from_db()
+        self.assertIsNotNone(self.act.deleted_at)
+        self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
+        fanned.assert_not_called()
+
+    def test_a_post_deleted_from_the_menu_is_no_longer_served(self):
+        self.client.force_login(self.alice)
+        with (
+            patch("fedi.tasks.deliver_activity.delay"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.client.post(reverse("delete_activity", args=["alice"]), {"note_id": self.note_id})
+
+        response = self.client.get(self.note_id, headers={"accept": "application/activity+json"})
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_a_post_deleted_twice_from_the_menu_is_withdrawn_once(self):
+        self.follower(CAROL)
+        self.client.force_login(self.alice)
+
+        with (
+            patch("fedi.tasks.deliver_activity.delay") as fanned,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            first, again = (
+                self.client.post(
+                    reverse("delete_activity", args=["alice"]),
+                    {"note_id": self.note_id},
+                    follow=True,
+                )
+                for _ in range(2)
+            )
+
+        self.assertEqual(FediActivity.objects.filter(type="Delete").count(), 1)
+        self.assertEqual(fanned.call_count, 1)
+        self.assertContains(first, "Activity deleted and federated.")
+        self.assertContains(again, "This post is no longer here.")
+
+    def test_a_post_withdrawn_once_is_not_withdrawn_again(self):
+        self.follower(CAROL)
+        self.like(BOB)
+        self.withdraw()
+
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as told,
+            patch("fedi.tasks.deliver_activity.delay") as fanned,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            withdraw_note_at(self.alice, self.note_id)
+
+        told.assert_not_called()
+        fanned.assert_not_called()
 
     def test_somebody_else_s_post_named_from_the_menu_tells_its_reactors_nothing(self):
         self.like(BOB)

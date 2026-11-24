@@ -256,8 +256,8 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 | Verb | Sent | Accepted | Notes |
 | --- | --- | --- | --- |
 | `Create` / `Update` (Note) | yes | yes | Stored when a member follows the author, when it answers a post held here, or when it mentions a member (mentions are screened for spam). |
-| `Delete` (Note) | yes | yes | Accepted from the note's author, followed or not. Embedded object or bare id. |
-| `Delete` (actor) | yes | yes | Sent on account erasure, see Moderation. Accepted: the account and its entries are forgotten. |
+| `Delete` (Note) | yes | yes | Sent with a `Tombstone` object, as Mastodon does. Accepted from the note's author, followed or not. Embedded object or bare id. |
+| `Delete` (actor) | yes | yes | Sent on account erasure, see Moderation, with the actor id as `object`. Accepted: the account and its entries are forgotten. |
 | `Update` (actor) | yes | yes | Sends the whole actor document. |
 | `Follow` | yes | yes | Answered with `Accept`. Stays pending without an answer when `manuallyApprovesFollowers` is set. Answered with `Reject` when the target is not ours, is blocked or is suspended. |
 | `Accept` / `Reject` | yes | yes | Sent with the whole `Follow` embedded. A `Reject` also ends an existing follow. Once a follow is accepted, MovieBuff reads the followed outbox once (see below). |

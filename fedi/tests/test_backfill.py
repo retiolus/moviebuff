@@ -76,7 +76,7 @@ class DeliveryTests(TestCase):
         # nothing else tells it the viewing is gone.
         delivery = FediDelivery.objects.get()
         self.assertEqual(delivery.activity.type, "Delete")
-        self.assertEqual(delivery.activity.payload["object"], note_id)
+        self.assertEqual(delivery.activity.payload["object"]["id"], note_id)
 
 
 class TimelineTests(TestCase):

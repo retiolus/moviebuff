@@ -50,4 +50,4 @@ class RepublishingAfterATakedownTests(TestCase):
         served = {item["type"]: item["object"] for item in items}
         self.assertEqual(len(items), 2)
         self.assertEqual(served["Create"]["id"], again.ap_object_id)
-        self.assertEqual(served["Delete"], first.ap_object_id)
+        self.assertEqual(served["Delete"], {"id": first.ap_object_id, "type": "Tombstone"})

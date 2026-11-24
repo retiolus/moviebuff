@@ -5,12 +5,16 @@ Mastodon drops a body without a context, so it is part of the note (``AP_CONTEXT
 
 from __future__ import annotations
 
+from uuid import uuid4
+
 from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models, transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import Visibility, addressed_as, narrower, standing_for
+from fedi.cards import LIST
 from fedi.models import FediActivity, FediActor, FediFollower, FediLike, FediReply, FediShare
 from fedi.services.domains import is_suspended, published_as
 from fedi.services.note_collections import served
@@ -117,6 +121,11 @@ def note_visibility(user: AbstractBaseUser, row: models.Model) -> str:
     return published_as(getattr(user, "fediactor", None), row.visibility)
 
 
+def tombstone(note_id: str) -> dict:
+    """Return what a post's ``Delete`` names: BookWyrm reads a bare id as an account."""
+    return {"id": note_id, "type": "Tombstone"}
+
+
 def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:
     """Rewrite the row a note was published in into its ``Delete``, and send it.
 
@@ -135,7 +144,7 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
         "id": f"{note_id}#delete",
         "type": "Delete",
         "actor": ap_actor(actor) if actor else "",
-        "object": note_id,
+        "object": tombstone(note_id),
         **addressed_as(act.visibility, actor.followers_url if actor else ""),
     }
     act.deleted_at = timezone.now()
@@ -156,13 +165,48 @@ def note_at(user: AbstractBaseUser, note_id: str) -> FediActivity | None:
     if not note_id:
         return None
     return FediActivity.objects.filter(
-        actor=getattr(user, "fediactor", None), payload__object__id=note_id
+        actor=getattr(user, "fediactor", None),
+        type__in=("Create", "Update"),
+        payload__object__id=note_id,
     ).first()
 
 
 def withdraw_note_at(user: AbstractBaseUser, note_id: str) -> None:
     """Withdraw the note ``user`` published at ``note_id``; see :func:`note_at`."""
     withdraw_note(user, note_at(user, note_id), note_id)
+
+
+def take_down_post(actor: FediActor, note_id: str, *, publish: bool) -> str:
+    """Take down ``actor``'s post at ``note_id`` and, when ``publish``, send its ``Delete``."""
+    posts = actor.activities.filter(
+        payload__object__id=note_id, type__in=("Create", "Update"), deleted_at__isnull=True
+    )
+    standing = posts.order_by("-created_at").values_list("visibility", flat=True).first()
+    if standing is None:
+        return "none"
+    if posts.filter(action=LIST).exists():
+        return "list"
+    visibility = standing_for(standing)
+    posts.update(deleted_at=timezone.now())
+    from notifications import services as notify
+
+    notify.forget_post(note_id)
+    if not publish:
+        return "taken"
+    payload = {
+        "@context": AP_CONTEXT,
+        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "type": "Delete",
+        "actor": ap_actor(actor),
+        "object": tombstone(note_id),
+        **addressed_as(visibility, actor.followers_url),
+    }
+    withdrawal = FediActivity.objects.create(
+        actor=actor, ap_id=payload["id"], type="Delete", payload=payload, visibility=visibility
+    )
+    enqueue_fanout(withdrawal)
+    tell_who_reacted(withdrawal, note_id)
+    return "taken"
 
 
 def tell_who_reacted(act: FediActivity, note_id: str) -> None:

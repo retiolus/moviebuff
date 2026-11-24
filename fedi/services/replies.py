@@ -48,6 +48,7 @@ from .domains import is_suspended, published_as
 from .farewell import remember_reactor
 from .languages import labelled, language_of
 from .note_collections import note_collections
+from .notes import tombstone
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -546,7 +547,7 @@ def withdraw_reply(actor, reply) -> bool:
         "id": absolute_url(reverse("activity", args=[uuid4()])),
         "type": "Delete",
         "actor": ap_actor(actor),
-        "object": {"id": reply.ap_id, "type": "Tombstone"},
+        "object": tombstone(reply.ap_id),
         # Said to whoever the answer was for, or the servers shown the words are not the
         # servers told they are gone — and no others.
         **addressed_as(visibility, actor.followers_url, told),

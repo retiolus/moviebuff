@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 22:49+0100\n"
+"POT-Creation-Date: 2026-11-24 18:53+0100\n"
 "PO-Revision-Date: 2026-11-20 09:25+0100\n"
 "Last-Translator: Basque translation contributors\n"
 "Language-Team: Euskara\n"
@@ -13266,6 +13266,12 @@ msgstr "Jarduera ezabatu eta federatu da."
 msgid "This post is a list's: delete the list to take it down."
 msgstr ""
 "Argitalpen hau zerrenda batena da: ezabatu zerrenda argitalpena kentzeko."
+
+#: users/views.py
+#, fuzzy
+#| msgid "The account is no longer restricted."
+msgid "This post is no longer here."
+msgstr "Kontuak jada ez du murrizketarik."
 
 #: users/views.py
 msgid "Activity deleted."

@@ -159,7 +159,7 @@ class TvEntryFederationTests(TestCase):
 
         activity = self.activities().get()
         self.assertEqual(activity.type, "Delete")
-        self.assertEqual(activity.payload["object"], note_id)
+        self.assertEqual(activity.payload["object"], {"id": note_id, "type": "Tombstone"})
         # Withdrawn, and addressed to whoever the note was for.
         self.assertIsNotNone(activity.deleted_at)
         self.assertEqual(activity.visibility, "public")

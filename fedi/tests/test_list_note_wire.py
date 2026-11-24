@@ -513,7 +513,7 @@ class AListNoteOnTheWireTests(TestCase):
 
         first.refresh_from_db()
         self.assertEqual(first.type, "Delete")
-        self.assertEqual(first.payload["object"], f"https://example.com/notes/{NOTE_UUID}")
+        self.assertEqual(first.payload["object"]["id"], f"https://example.com/notes/{NOTE_UUID}")
         self.assertNotEqual(act.pk, first.pk)
         self.assertEqual((act.type, act.visibility, moved), ("Create", "followers", NEW_NOTE_UUID))
         self.assertEqual(act.payload["object"]["id"], f"https://example.com/notes/{NEW_NOTE_UUID}")

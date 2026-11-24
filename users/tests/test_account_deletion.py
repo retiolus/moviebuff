@@ -186,7 +186,7 @@ class TakingOneRowBackTests(TestCase):
         with self.committed():
             unshelve_movie(self.user, self.movie, forget=True)
 
-        self.assertEqual(FediActivity.objects.get(payload__object=note_id).type, "Delete")
+        self.assertEqual(FediActivity.objects.get(payload__object__id=note_id).type, "Delete")
 
     def test_taking_a_series_off_the_list_with_its_post_withdraws_its_note(self):
         with self.committed():

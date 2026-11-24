@@ -86,6 +86,14 @@ class ForgettingTests(TestCase):
 
         self.assertFalse(Notification.objects.exists())
 
+    def test_a_member_cannot_take_down_somebody_elses_lines_from_the_menu(self):
+        put_reaction(self.bea.fediactor, "Like", self.note)
+        self.client.force_login(self.bea)
+
+        self.client.post(reverse("delete_activity", args=["bea"]), {"note_id": self.note})
+
+        self.assertTrue(Notification.objects.filter(recipient=self.alice).exists())
+
     def test_a_peer_cannot_delete_what_somebody_else_raised(self):
         theirs = {
             "id": "https://peer.example/notes/5",

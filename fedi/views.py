@@ -2046,11 +2046,7 @@ def note_object(request, note_uuid):
         raise Http404
 
     note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    act = (
-        FediActivity.objects.filter(deleted_at__isnull=True, payload__object__id=note_id)
-        .order_by("-created_at")
-        .first()
-    )
+    act = local_note_activity(note_id)
     if not act:
         raise Http404
     # A post for fewer than everyone answers its readers only: the signed-in one on a page, the
