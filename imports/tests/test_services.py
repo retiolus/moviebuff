@@ -14,6 +14,7 @@ from fedi.models import FediActivity
 from imports import services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
+from imports.sources import MOVIE, Entry, Source
 from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
@@ -86,8 +87,38 @@ class StartTests(TestCase):
         self.assertEqual(item.rating, 4.0)
         self.assertEqual(item.shelf, "watched")
         self.assertEqual(item.watched_date, datetime.date(2019, 12, 1))
+        self.assertEqual(item.link, "https://boxd.it/a")
         self.assertEqual(item.state, ImportItem.UNMATCHED)
         self.assertFalse(item.selected)
+
+    def test_a_link_is_kept_only_as_a_page_of_the_sources_site_the_row_holds_whole(self):
+        links = [
+            "https://example.org/a",
+            "http://example.org/a",
+            "javascript:alert(1)",
+            "https://example.org/" + "a" * 240,
+            "https://elsewhere.net/a",
+            "https://someone@example.org/a",
+            "https://example.org.elsewhere.net/a",
+        ]
+        entries = [
+            Entry(source_ref=str(place), kind=MOVIE, title="Heat", link=link)
+            for place, link in enumerate(links)
+        ]
+        reader = Source(
+            key="letterboxd",
+            label="L",
+            hint="",
+            accepts="",
+            read=lambda _: entries,
+            link_hosts=("example.org",),
+        )
+
+        with patch("imports.services.source", return_value=reader):
+            job = services.start(self.user, "letterboxd", io.BytesIO(b""))
+
+        kept = job.items.order_by("source_ref").values_list("link", flat=True)
+        self.assertEqual(list(kept), ["https://example.org/a", "", "", "", "", "", ""])
 
     def test_the_wrong_file_is_said_rather_than_crashed_on(self):
         with self.assertRaises(services.UnreadableExport):
@@ -127,6 +158,16 @@ class ScanTests(TestCase):
         self.assertEqual(item.state, ImportItem.MATCHED)
         self.assertTrue(item.selected)
         self.assertEqual(item.movie, movie)
+
+    def test_the_matcher_reads_the_row_as_the_file_gave_it(self):
+        matcher = Mock()
+        matcher.match.return_value = Match(note="x")
+
+        services.scan(self.job, matcher=matcher)
+
+        read = {call.args[0].title: call.args[0] for call in matcher.match.call_args_list}
+        self.assertEqual(read["Parasite"].link, "https://boxd.it/a")
+        self.assertEqual(read["Parasite"].year, 2019)
 
     def test_a_doubtful_match_arrives_unticked_with_its_reason(self):
         movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")

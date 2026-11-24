@@ -16,10 +16,13 @@
           {% include 'moviebuff/components/source_icon.html' with source=service_key %}
           <span class="import-side-name">{% if service_name %}{{ service_name }}{% else %}{% translate "Your export" %}{% endif %}</span>
         </span>
-        <label class="fw-semibold" {% if not readonly and item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
-          {{ item.title }}
-          {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
-        </label>
+        <span>
+          <label class="fw-semibold" {% if not readonly and item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
+            {{ item.title }}
+            {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
+          </label>
+          {% include 'imports/components/source_link.html' %}
+        </span>
       </div>
       <div class="small text-body-secondary">
         {% if item.shelf == 'watched' %}{% translate "Watched" %}

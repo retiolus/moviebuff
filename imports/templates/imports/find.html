@@ -17,7 +17,10 @@
 <div class="import-page">
   <div class="row">
     <div class="col-12 col-lg-8">
-      <h1 class="h4 mb-1">{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}</h1>
+      <div class="d-flex align-items-baseline gap-1 mb-1">
+        <h1 class="h4 mb-0">{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}</h1>
+        {% include 'imports/components/source_link.html' %}
+      </div>
       <p class="text-body-secondary">
         {% if item.is_movie %}
           {% translate "Your export named this movie, and this server was not sure which one it is." %}

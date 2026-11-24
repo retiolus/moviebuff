@@ -7,6 +7,7 @@
 - Import your history from a Trakt export, lists included.
 - A Letterboxd import brings your lists along, in their order and with your notes.
 - Reviews and replies say which language they are written in, here and to other servers.
+- Each title of an import links to its page on Letterboxd or MyAnimeList.
 
 ### Changed
 

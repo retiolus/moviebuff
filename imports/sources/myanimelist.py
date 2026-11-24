@@ -30,6 +30,7 @@ def _entry(row) -> Entry:
         # The list gives no year, and the number below is a better way in.
         year=None,
         ids={"mal": str(row.mal_id)},
+        link=f"https://myanimelist.net/anime/{row.mal_id}" if row.mal_id > 0 else "",
         shelf=row.shelf,
         rating=_rating(row.score),
         # A comment on a list entry is what this project calls a review.

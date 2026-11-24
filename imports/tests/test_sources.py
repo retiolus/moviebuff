@@ -165,6 +165,44 @@ class LetterboxdSourceTests(SimpleTestCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0].shelf, WATCHED)
 
+    def test_the_film_s_page_is_linked_before_the_member_s_log_of_it(self):
+        diary = (
+            "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+            "2023-11-02,Heat,1995,https://boxd.it/log,,,,2011-02-02\n"
+        )
+        watched = "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,https://boxd.it/film\n"
+        for label, files, link in (
+            ("both", {"diary.csv": diary, "watched.csv": watched}, "https://boxd.it/film"),
+            ("diary alone", {"diary.csv": diary}, "https://boxd.it/log"),
+        ):
+            with self.subTest(label):
+                entries = source("letterboxd").entries(letterboxd_archive(**files))
+
+                self.assertEqual(entries[0].link, link)
+
+    def test_only_an_https_page_on_letterboxd_is_linked(self):
+        for uri, kept in (
+            ("https://letterboxd.com/film/heat-1995/", True),
+            ("https://boxd.it/2a1i", True),
+            ("http://boxd.it/2a1i", False),
+            ("https://example.com/film/heat-1995/", False),
+            ("https://letterboxd.com.example.com/", False),
+            ("https://letterboxd.com@example.com/", False),
+            ("https://letterboxd.com:8443/film/heat-1995/", False),
+            ("https://boxd.it/2a 1i", False),
+            ("https://example.com\\.boxd.it/login", False),
+            ("https://boxd.it:/2a1i", False),
+            ("https://@boxd.it/2a1i", False),
+            ("javascript:alert(1)//boxd.it", False),
+        ):
+            with self.subTest(uri):
+                watched = f"Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,{uri}\n"
+                entries = source("letterboxd").entries(
+                    letterboxd_archive(**{"watched.csv": watched})
+                )
+
+                self.assertEqual(entries[0].link, uri if kept else "")
+
     def test_the_same_export_twice_names_its_rows_the_same_way(self):
         archive = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,a\n"}
         again = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2024-02-02,Heat,1995,b\n"}
@@ -212,6 +250,7 @@ class LetterboxdListTests(SimpleTestCase):
 
         thief = next(entry for entry in entries if entry.title == "Thief")
         self.assertEqual((thief.shelf, thief.rating, thief.year), ("", None, 1981))
+        self.assertEqual(thief.link, "https://boxd.it/1aB")
         self.assertEqual(next(e for e in entries if e.title == "Heat").shelf, WATCHED)
 
     def test_the_list_comes_as_text_kept_to_its_owner(self):
@@ -248,6 +287,7 @@ class MyAnimeListSourceTests(SimpleTestCase):
 
         self.assertEqual(entries[0].ids, {"mal": "41457"})
         self.assertEqual(entries[0].source_ref, "41457")
+        self.assertEqual(entries[0].link, "https://myanimelist.net/anime/41457")
 
     def test_tells_a_film_from_a_series_and_counts_only_a_series_episodes(self):
         entries = source("mal").entries(

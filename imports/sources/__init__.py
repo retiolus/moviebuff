@@ -32,6 +32,8 @@ class Entry:
     title: str
     year: int | None = None
     ids: dict = field(default_factory=dict)
+    # The title's page on the source's site, for the member to check what the export meant.
+    link: str = ""
     shelf: str = ""
     rating: float | None = None
     review: str = ""
@@ -137,6 +139,8 @@ class Source:
     # The parts a multi-file source asks for, each in its own field; its reader gets a mapping of
     # part key to files.
     parts: tuple[Part, ...] = ()
+    # The sites an entry's link may lead to; a link elsewhere, from an uploaded file, is dropped.
+    link_hosts: tuple[str, ...] = ()
 
     @property
     def service_key(self) -> str:
@@ -162,6 +166,8 @@ class Source:
 
 
 def _letterboxd() -> Source:
+    from connectors.letterboxd_export import LETTERBOXD_HOSTS
+
     from .letterboxd import extras, read
 
     return Source(
@@ -172,6 +178,7 @@ def _letterboxd() -> Source:
         accepts=".zip",
         read=read,
         read_extras=extras,
+        link_hosts=LETTERBOXD_HOSTS,
     )
 
 
@@ -185,6 +192,7 @@ def _myanimelist() -> Source:
         export_url="https://myanimelist.net/panel.php?go=export",
         accepts=".xml,.gz",
         read=read,
+        link_hosts=("myanimelist.net",),
     )
 
 

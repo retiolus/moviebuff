@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 18:53+0100\n"
+"POT-Creation-Date: 2026-11-24 22:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2101,6 +2101,16 @@ msgstr ""
 #: imports/templates/imports/components/settings_panel.html
 msgctxt "import"
 msgid "Stopped"
+msgstr ""
+
+#: imports/templates/imports/components/source_link.html
+#, python-format
+msgid "Open on %(name)s, in a new tab"
+msgstr ""
+
+#: imports/templates/imports/components/source_link.html
+#, python-format
+msgid "Open on %(name)s"
 msgstr ""
 
 #: imports/templates/imports/components/waiting.html

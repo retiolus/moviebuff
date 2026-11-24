@@ -15,6 +15,7 @@ from django.db import transaction
 from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 
+from connectors.pages import page_on
 from connectors.tmdb_connector import TMDbConnector
 from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
@@ -79,6 +80,8 @@ def _rewind(upload):
 
 def _items(job, entries):
     """Turn the entries into rows, keeping the first of any the source repeats."""
+    reader = source(job.source)
+    hosts = reader.link_hosts if reader is not None else ()
     seen = set()
     for entry in entries:
         if entry.source_ref in seen:
@@ -91,6 +94,7 @@ def _items(job, entries):
             title=entry.title[:255],
             year=entry.year,
             ids=entry.ids,
+            link=_link(entry.link, hosts),
             shelf=entry.shelf,
             rating=entry.rating,
             review=entry.review,
@@ -109,6 +113,12 @@ def _items(job, entries):
             lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
         )
+
+
+def _link(url: str, hosts) -> str:
+    """Keep a source's link only when it is a page on the source's own site the row holds whole."""
+    page = page_on(url, hosts)
+    return page if len(page) <= ImportItem._meta.get_field("link").max_length else ""
 
 
 def scan(job, *, matcher=None, limit=None) -> int:
@@ -218,6 +228,7 @@ def _entry_of(item):
         title=item.title,
         year=item.year,
         ids=item.ids or {},
+        link=item.link,
         shelf=item.shelf,
         rating=item.rating,
         review=item.review,

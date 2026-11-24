@@ -1,0 +1,9 @@
+{% load i18n %}
+{% comment %}The title's page on the service the export came from; a new tab keeps the ticks. Takes `item` and `service_name`.{% endcomment %}
+{% if item.link and service_name %}
+<a class="import-source-link" href="{{ item.link }}" target="_blank" rel="noopener noreferrer"
+   aria-label="{% blocktranslate with name=service_name %}Open on {{ name }}, in a new tab{% endblocktranslate %}"
+   title="{% blocktranslate with name=service_name %}Open on {{ name }}{% endblocktranslate %}">
+  <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+</a>
+{% endif %}

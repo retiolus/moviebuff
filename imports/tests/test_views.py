@@ -318,6 +318,20 @@ class ReviewTests(TestCase):
         self.assertContains(response, "/w92/m.jpg")
         self.assertEqual(wrong.selected, False)
 
+    def test_a_row_opens_the_title_on_its_service_in_a_new_tab_beside_its_tick(self):
+        ImportItem.objects.filter(pk=self.sure.pk).update(link="https://boxd.it/2a1i")
+
+        response = self.client.get(reverse("import_review", args=[self.job.pk]))
+
+        page = response.content.decode()
+        link = page.index('href="https://boxd.it/2a1i"')
+        self.assertIn('target="_blank" rel="noopener noreferrer"', page[link : link + 80])
+        self.assertContains(response, 'aria-label="Open on Letterboxd, in a new tab"')
+        # Outside the tick's label: a click on the link must not also tick or untick the row.
+        label = page.index(f'for="keep-{self.sure.pk}"')
+        self.assertLess(page.index("</label>", label), link)
+        self.assertEqual(page.count("import-source-link"), 1)
+
     def test_a_sure_row_arrives_ticked_and_a_doubtful_one_does_not(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 
@@ -438,6 +452,17 @@ class FindTests(TestCase):
 
         self.assertContains(response, "Heat")
         self.assertContains(response, "1995")
+
+    def test_the_title_searched_for_opens_on_its_service_in_a_new_tab(self):
+        self.item.link = "https://boxd.it/2a1i"
+        self.item.save(update_fields=["link"])
+
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = []
+            response = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.assertContains(response, 'href="https://boxd.it/2a1i" target="_blank"')
+        self.assertContains(response, 'aria-label="Open on Letterboxd, in a new tab"')
 
     @patch("connectors.tmdb_connector.tmdb")
     def test_titles_tmdb_flags_adult_are_never_offered(self, tmdb):

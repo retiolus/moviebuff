@@ -1,6 +1,6 @@
 """Turn a Letterboxd archive into entries, folding the files in order of what each is worth.
 
-The export has no readable identifier (``boxd.it`` names the member's log): title and year only.
+Title and year tell films apart: the diary and reviews link to the member's log, not the film.
 The member's own lists are folded onto the same films: a film only on a list is still an entry.
 """
 
@@ -16,6 +16,7 @@ from connectors.letterboxd_export import (
     REVIEWS,
     WATCHED,
     WATCHLIST,
+    letterboxd_page,
     read_archive,
 )
 from lists.models import Visibility
@@ -28,6 +29,9 @@ from . import Entry, Extras, ListDraft, parse_date
 # Read best first and keep the first answer: a review says more than a grade, a diary line is
 # dated by the member and a ratings line by the day typed.
 ORDER = (REVIEWS, DIARY, RATINGS, WATCHED, WATCHLIST)
+
+# The files whose link is the member's log of a viewing rather than the film's page.
+LOGS = (REVIEWS, DIARY)
 
 # Letterboxd already grades out of five, in halves.
 MAX_RATING = 5.0
@@ -44,9 +48,9 @@ def read(fileobj) -> list[Entry] | None:
             _fold(merged, row, origin)
     for listed in export.lists:
         for item in listed.items:
-            _found(merged, item)["places"].append(
-                (_list_ref(listed), item.position, _plain(item.note))
-            )
+            found = _found(merged, item)
+            found["places"].append((_list_ref(listed), item.position, _plain(item.note)))
+            found["page"] = found["page"] or letterboxd_page(item.uri)
     return [_entry(found) for found in merged.values()]
 
 
@@ -81,9 +85,7 @@ def _plain(text) -> str:
 
 
 def _key(row) -> str:
-    """What counts as the same film across the files: title and year, since each file gives its
-    own row's address.
-    """
+    """What counts as the same film across the files: title and year, which every file gives."""
     return f"{row.name.casefold()}␟{row.year or ''}"
 
 
@@ -94,7 +96,8 @@ def _found(merged, row) -> dict:
         {
             "name": row.name,
             "year": row.year,
-            "uri": row.uri,
+            "page": "",
+            "log": "",
             "shelf": "",
             "rating": None,
             "review": "",
@@ -122,16 +125,18 @@ def _fold(merged, row, origin):
     if found["watched_date"] is None:
         found["watched_date"] = parse_date(row.watched_date)
     found["rewatch"] = found["rewatch"] or row.rewatch
+    link = "log" if origin in LOGS else "page"
+    found[link] = found[link] or letterboxd_page(row.uri)
 
 
 def _entry(found) -> Entry:
     return Entry(
-        # The film's own address is not in the export: the title and year it was folded on name
-        # the row, stable across re-imports.
+        # The title and year it was folded on name the row, stable across re-imports.
         source_ref=_reference(found),
         kind=MOVIE,
         title=found["name"],
         year=found["year"],
+        link=found["page"] or found["log"],
         shelf=found["shelf"],
         rating=found["rating"],
         review=found["review"],

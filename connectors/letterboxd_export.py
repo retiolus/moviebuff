@@ -13,6 +13,8 @@ import zipfile
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from connectors.pages import on_hosts, page_on
+
 # Read order is worth order: a viewing dated by the member outranks one dated at entry, and a
 # review outranks a bare grade; the caller keeps the first answer.
 DIARY = "diary"
@@ -44,14 +46,12 @@ LETTERBOXD_HOSTS = ("letterboxd.com", "boxd.it")
 
 @dataclass(frozen=True)
 class LetterboxdRow:
-    """One line of one file, in the terms every file spells alike.
-
-    ``uri`` is a ``boxd.it`` link to the member's own log: provenance, never an identifier.
-    """
+    """One line of one file, in the terms every file spells alike."""
 
     origin: str
     name: str
     year: int | None
+    # A ``boxd.it`` link: the film's page, or in the diary and reviews the member's log.
     uri: str
     watched_date: str = ""
     rating: str = ""
@@ -133,11 +133,9 @@ def _read_member(archive, name, origin) -> list[LetterboxdRow] | None:
 
 
 def _read_list(raw: bytes) -> LetterboxdList | None:
-    """Return one list file's list, or ``None`` if it is not laid out as one.
-
-    Read as a single CSV: a description may hold blank lines inside its quotes.
-    """
+    """Return one list file's list, or ``None`` if it is not laid out as one."""
     text = io.StringIO(raw.decode("utf-8-sig", errors="replace"), newline="")
+    # One CSV for the whole file: a description may hold blank lines inside its quotes.
     records = [record for record in csv.reader(text) if any(cell.strip() for cell in record)]
     if len(records) < 3:
         return None
@@ -231,7 +229,12 @@ def _shown(href: str) -> bool:
     host = (parts.hostname or "").removeprefix("www.")
     if parts.scheme not in ("http", "https") or not host:
         return False
-    return not any(host == own or host.endswith(f".{own}") for own in LETTERBOXD_HOSTS)
+    return not on_hosts(host, LETTERBOXD_HOSTS)
+
+
+def letterboxd_page(url: str) -> str:
+    """Return ``url`` if it is an ``https`` page on Letterboxd, else ``""``."""
+    return page_on(url, LETTERBOXD_HOSTS)
 
 
 def _integer(value) -> int | None:

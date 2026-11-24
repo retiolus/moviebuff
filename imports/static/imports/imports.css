@@ -80,3 +80,11 @@
     border: 0;
   }
 }
+
+.import-source-link {
+  display: inline-block;
+  padding: 0.375rem;
+  margin: -0.375rem 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.875em;
+}

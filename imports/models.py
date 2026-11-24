@@ -104,6 +104,8 @@ class ImportItem(models.Model):
     year = models.PositiveIntegerField(null=True, blank=True)
     # The catalogue numbers the source knew it by, provider to value.
     ids = models.JSONField(default=dict, blank=True)
+    # See :attr:`imports.sources.Entry.link`; ``https`` only.
+    link = models.URLField(max_length=255, blank=True, default="")
     shelf = models.CharField(max_length=10, blank=True, default="")
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True, default="")
