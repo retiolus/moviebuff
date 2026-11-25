@@ -170,10 +170,12 @@ from .tasks import (
 )
 from .utils import (
     absolute_url,
+    activity_address,
     address_in,
     costing_only_the_note,
     is_activitypub_media_type,
     normalize_ap_id,
+    note_address,
     parse_signature_header,
     read_each_note,
     sanitize_remote_html,
@@ -1647,7 +1649,7 @@ def activity(request, activity_id):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    ap_id = absolute_url(reverse("activity", args=[str(activity_id)]))
+    ap_id = activity_address(activity_id)
     try:
         activity = FediActivity.objects.get(ap_id=ap_id)
     except FediActivity.DoesNotExist:
@@ -2083,7 +2085,7 @@ def note_object(request, note_uuid):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     act = local_note_activity(note_id)
     if not act:
         raise Http404
@@ -2176,7 +2178,7 @@ def note_likes(request, note_uuid):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     signer = _note_reader(request, note_id)
 
     likes = likes_of(note_id)
@@ -2200,7 +2202,7 @@ def note_shares(request, note_uuid):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     signer = _note_reader(request, note_id)
 
     shares = public_shares_of(note_id)
@@ -2227,7 +2229,7 @@ def note_replies(request, note_uuid):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     signer = _note_reader(request, note_id)
 
     # Open answers only, as the collection is the same for every reader.
@@ -2249,7 +2251,7 @@ def note(request, activity_id):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    activity_url = absolute_url(reverse("activity", args=[str(activity_id)]))
+    activity_url = activity_address(activity_id)
     try:
         activity = FediActivity.objects.get(ap_id=activity_url)
     except FediActivity.DoesNotExist:

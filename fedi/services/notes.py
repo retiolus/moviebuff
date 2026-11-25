@@ -5,11 +5,10 @@ Mastodon drops a body without a context, so it is part of the note (``AP_CONTEXT
 
 from __future__ import annotations
 
-from uuid import uuid4
+from collections.abc import Iterable
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models, transaction
-from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import Visibility, addressed_as, narrower, standing_for
@@ -24,6 +23,7 @@ from fedi.utils import (
     ap_actor,
     fan_out_after_commit,
     may_deliver,
+    new_activity_id,
     normalize_ap_id,
 )
 from fedi.utils_remote import is_local_iri
@@ -126,6 +126,25 @@ def tombstone(note_id: str) -> dict:
     return {"id": note_id, "type": "Tombstone"}
 
 
+def post_delete(
+    actor: FediActor | None,
+    note_id: str,
+    *,
+    activity_id: str,
+    visibility: str,
+    named: Iterable[str] = (),
+) -> dict:
+    """Return the ``Delete`` of the post at ``note_id``, addressed as it stood and to ``named``."""
+    return {
+        "@context": AP_CONTEXT,
+        "id": activity_id,
+        "type": "Delete",
+        "actor": ap_actor(actor) if actor else "",
+        "object": tombstone(note_id),
+        **addressed_as(visibility, actor.followers_url if actor else "", named),
+    }
+
+
 def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:
     """Rewrite the row a note was published in into its ``Delete``, and send it.
 
@@ -138,14 +157,9 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
     act.visibility = standing_for(act.visibility)
     act.type = "Delete"
     # The row keeps the Create's id, which then answers that it is gone.
-    act.payload = {
-        "@context": AP_CONTEXT,
-        "id": f"{note_id}#delete",
-        "type": "Delete",
-        "actor": ap_actor(actor) if actor else "",
-        "object": tombstone(note_id),
-        **addressed_as(act.visibility, actor.followers_url if actor else ""),
-    }
+    act.payload = post_delete(
+        actor, note_id, activity_id=f"{note_id}#delete", visibility=act.visibility
+    )
     act.deleted_at = timezone.now()
     act.save(update_fields=["type", "payload", "deleted_at", "visibility", "updated_at"])
     # Whatever the note collected goes with it, or a line would offer a 404.
@@ -193,14 +207,7 @@ def take_down_post(actor: FediActor, note_id: str, *, publish: bool) -> str:
     notify.forget_post(note_id)
     if not publish:
         return "taken"
-    payload = {
-        "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
-        "type": "Delete",
-        "actor": ap_actor(actor),
-        "object": tombstone(note_id),
-        **addressed_as(visibility, actor.followers_url),
-    }
+    payload = post_delete(actor, note_id, activity_id=new_activity_id(), visibility=visibility)
     withdrawal = FediActivity.objects.create(
         actor=actor, ap_id=payload["id"], type="Delete", payload=payload, visibility=visibility
     )

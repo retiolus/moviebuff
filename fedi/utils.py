@@ -1521,8 +1521,19 @@ def post_as_it_was_signed(url: str, body: bytes, headers: dict):
     return resp
 
 
-def _activity_id() -> str:
-    return absolute_url(reverse("activity", args=[uuid.uuid4()]))
+def activity_address(activity_uuid: uuid.UUID | str) -> str:
+    """Return the address an activity kept in its own row is served at."""
+    return absolute_url(reverse("activity", args=[activity_uuid]))
+
+
+def new_activity_id() -> str:
+    """Mint the address of a new activity kept in its own row."""
+    return activity_address(uuid.uuid4())
+
+
+def note_address(note_uuid: uuid.UUID) -> str:
+    """Return the address one of our notes is served at."""
+    return absolute_url(reverse("note_object", args=[note_uuid]))
 
 
 def fragment_id(actor, kind: str) -> str:
@@ -1571,7 +1582,7 @@ def ensure_addressing(actor, payload: dict, visibility: str = "public") -> dict:
 
 def save_activity(actor, type_: str, payload: dict, visibility: str = "public") -> FediActivity:
     """Store an activity under a fresh, dereferenceable ``ap_id``."""
-    ap_id = _activity_id()
+    ap_id = new_activity_id()
     payload = dict(payload)
     payload.setdefault("id", ap_id)
     payload.setdefault("type", type_)

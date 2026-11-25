@@ -10,7 +10,6 @@ from uuid import uuid4
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
-from django.urls import reverse
 from django.utils import timezone
 
 from fedi.audience import addressed_as, widest
@@ -26,7 +25,14 @@ from fedi.services.notes import (
 )
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, fan_out_after_commit, update_id
+from fedi.utils import (
+    AP_CONTEXT,
+    ap_actor,
+    fan_out_after_commit,
+    new_activity_id,
+    note_address,
+    update_id,
+)
 from moviebuff.viewing_dates import recorded_moment
 
 # What a note keeps when only its body is rewritten.
@@ -54,7 +60,7 @@ def _note_id(row: models.Model) -> str:
     """Give ``row`` a stable note identity, if it has none, and return its address."""
     if not row.fedi_review_uuid:
         row.fedi_review_uuid = uuid4()
-    note_id = absolute_url(reverse("note_object", args=[row.fedi_review_uuid]))
+    note_id = note_address(row.fedi_review_uuid)
     row.ap_object_id = note_id
     type(row)._base_manager.filter(pk=row.pk).update(
         fedi_review_uuid=row.fedi_review_uuid, ap_object_id=note_id
@@ -105,9 +111,7 @@ def write_entry_note(
 
     is_update = row.activity is not None
     activity_type = "Update" if is_update else "Create"
-    activity_id = (
-        update_id(note_id) if is_update else absolute_url(reverse("activity", args=[uuid4()]))
-    )
+    activity_id = update_id(note_id) if is_update else new_activity_id()
     payload = {
         "@context": AP_CONTEXT,
         "id": activity_id,
@@ -178,8 +182,8 @@ def write_fresh_note(
         return None
     now = timezone.now().isoformat()
     note_uuid = uuid4()
-    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    activity_id = new_activity_id()
+    note_id = note_address(note_uuid)
     visibility = published_as(actor, visibility)
     addressing = addressed_as(visibility, actor.followers_url)
     note = {

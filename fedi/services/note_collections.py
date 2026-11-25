@@ -13,7 +13,7 @@ from django.urls import Resolver404, resolve, reverse
 
 from fedi.audience import PUBLIC_AUDIENCE, audience_of
 from fedi.models import FediLike, FediReaction, FediReply, FediShare
-from fedi.utils import absolute_url
+from fedi.utils import absolute_url, note_address
 from fedi.utils_remote import is_local_iri
 
 
@@ -22,7 +22,7 @@ def note_collections(note_uuid, addressing: dict, *, new: bool = False) -> dict:
 
     A new note has nothing to count yet.
     """
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     likes, shares = (0, 0) if new else reaction_counts([note_id])[note_id]
     return _collections(note_uuid, likes, shares, open_to_all=_open_to_all(addressing))
 

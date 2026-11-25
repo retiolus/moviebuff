@@ -34,11 +34,12 @@ from ..models import (
 )
 from ..utils import (
     AP_CONTEXT,
-    absolute_url,
     address_in,
     ap_actor,
     fan_out_after_commit,
+    new_activity_id,
     normalize_ap_id,
+    note_address,
     peer_moment,
     same_actor,
     sanitize_remote_html,
@@ -50,7 +51,7 @@ from .domains import is_suspended, published_as
 from .farewell import remember_reactor
 from .languages import labelled, language_of
 from .note_collections import note_collections
-from .notes import tombstone
+from .notes import post_delete
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -384,7 +385,7 @@ def post_reply(
 
     now = timezone.now().isoformat()
     note_uuid = uuid4()
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     # As the peer spelled it: their server looks the post up by that string; our row is keyed
     # normalized.
     in_reply_to = (
@@ -435,7 +436,7 @@ def post_reply(
         # turn, and it has to say where each of those lives.
         **note_collections(note_uuid, {"to": to, "cc": cc}, new=True),
     }
-    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    activity_id = new_activity_id()
     payload = {
         "@context": AP_CONTEXT,
         "id": activity_id,
@@ -552,16 +553,11 @@ def withdraw_reply(actor, reply) -> bool:
     # Told to whoever we told, read off the answer: the person answered and the thread's owner
     # may differ. Our followers are a collection, not an inbox; the fanout below reaches them.
     told = [name for name in addressed_by(reply.raw) if name != actor.followers_url]
-    payload = {
-        "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
-        "type": "Delete",
-        "actor": ap_actor(actor),
-        "object": tombstone(reply.ap_id),
-        # Said to whoever the answer was for, or the servers shown the words are not the
-        # servers told they are gone — and no others.
-        **addressed_as(visibility, actor.followers_url, told),
-    }
+    # Said to whoever the answer was for, or the servers shown the words are not the servers told
+    # they are gone — and no others.
+    payload = post_delete(
+        actor, reply.ap_id, activity_id=new_activity_id(), visibility=visibility, named=told
+    )
     withdrawal = FediActivity.objects.create(
         actor=actor,
         ap_id=payload["id"],

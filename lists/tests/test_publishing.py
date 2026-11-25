@@ -21,7 +21,7 @@ from django.utils import timezone
 from fedi import tasks as fedi_tasks
 from fedi.models import FediActivity, FediDelivery, FediFollower, FediFollowing
 from fedi.services import list_notes
-from fedi.utils import ap_time
+from fedi.utils import ap_time, note_address
 from lists.models import List, ListMember, Role
 from lists.selectors import lists_due
 from lists.services import (
@@ -120,7 +120,7 @@ class PublishingTests(ListsOnTheWire):
         row = self.row(self.lst)
         act = self.posts().get()
         self.assertEqual(row.activity_id, act.pk)
-        self.assertEqual(act.payload["object"]["id"], list_notes.note_url(row.fedi_note_uuid))
+        self.assertEqual(act.payload["object"]["id"], note_address(row.fedi_note_uuid))
         self.assertEqual(row.note_updated_at, row.updated_at)
 
     def test_nothing_is_published_while_the_list_is_still_changing(self):

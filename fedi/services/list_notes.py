@@ -13,7 +13,6 @@ from uuid import UUID, uuid4
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
-from django.urls import reverse
 from django.utils.html import escape
 
 from fedi.audience import Visibility, addressed_as
@@ -24,11 +23,12 @@ from fedi.services.notes import stands_in_place, withdraw_note
 from fedi.services.pieces import SHELF_ITEM_TYPE, SHELF_TYPE
 from fedi.utils import (
     AP_CONTEXT,
-    absolute_url,
+    activity_address,
     ap_actor,
     ap_time,
     fan_out_after_commit,
     may_deliver,
+    note_address,
     update_id,
     wire_body,
 )
@@ -64,10 +64,6 @@ class ListHeader:
     visibility: str  # one of fedi.audience.Visibility's values
     created_at: datetime
     updated_at: datetime  # when what the list says last changed
-
-
-def note_url(note_uuid: UUID) -> str:
-    return absolute_url(reverse("note_object", args=[note_uuid]))
 
 
 def _paragraphs(text: str) -> str:
@@ -192,7 +188,7 @@ def _payload(
     described: bool,
     written: dict | None,
 ) -> dict:
-    note_id = note_url(note_uuid)
+    note_id = note_address(note_uuid)
     addressing = addressed_as(visibility, followers_url)
     content = list_content(header, described=described)
     text_edited = _text_edited(header, content, written) if verb == UPDATE else None
@@ -337,9 +333,7 @@ def write_list_note(
     )
     verb = CREATE if activity is None else UPDATE
     activity_id = (
-        absolute_url(reverse("activity", args=[uuid4()]))
-        if activity is None
-        else update_id(note_url(note_uuid))
+        activity_address(uuid4()) if activity is None else update_id(note_address(note_uuid))
     )
     payload = list_activity(
         header,
@@ -383,4 +377,4 @@ def withdraw_list_note(
     """Withdraw the post a list is published in, from whoever it was for and who reacted."""
     if note_uuid is None:
         return
-    withdraw_note(owner, activity, note_url(note_uuid))
+    withdraw_note(owner, activity, note_address(note_uuid))

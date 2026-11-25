@@ -4,7 +4,6 @@ Only ``Remove`` is emitted, never ``Add``: the entry's ``Create`` is the additio
 """
 
 from urllib.parse import urlparse
-from uuid import uuid4
 
 from django.urls import Resolver404, resolve, reverse
 
@@ -18,6 +17,7 @@ from fedi.utils import (
     ap_actor,
     fan_out_after_commit,
     may_deliver,
+    new_activity_id,
     normalize_ap_id,
 )
 
@@ -34,7 +34,7 @@ def remove_payload(actor, *, item_url: str, wire_state: str, visibility: str) ->
     """
     return {
         "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "id": new_activity_id(),
         "type": "Remove",
         "actor": ap_actor(actor),
         "object": item_url,
