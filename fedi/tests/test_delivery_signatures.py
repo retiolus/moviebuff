@@ -497,6 +497,39 @@ class DeliverySignatureTests(TestCase):
 
         retry.assert_not_called()
 
+    def test_a_follow_dropped_while_it_is_taken_in_ends_quietly(self):
+        body = json.dumps(
+            {
+                "id": f"{BOB.actor_id}/follows/1",
+                "type": "Follow",
+                "actor": BOB.actor_id,
+                "object": self.alice.fediactor.actor_id,
+            }
+        ).encode()
+        record = FediInboxActivity.objects.create(
+            actor=self.alice.fediactor,
+            body=body.decode(),
+            headers=BOB.delivers(PATH, body),
+            method="POST",
+            path=PATH,
+        )
+
+        def dropped(*args, **kwargs):
+            FediInboxActivity.objects.filter(pk=record.pk).delete()
+            return BOB.document()
+
+        with (
+            patch("fedi.utils.fetch_actor", return_value=BOB.document()),
+            patch("fedi.tasks.fetch_actor", side_effect=dropped),
+            patch("fedi.tasks.answer_follow"),
+            patch("fedi.tasks.start_reading"),
+            patch.object(process_inbox_activity, "retry", side_effect=Retry()) as retry,
+        ):
+            self.assertTrue(process_inbox_activity(record.id))
+
+        retry.assert_not_called()
+        self.assertTrue(FediFollower.objects.filter(remote_actor_id=BOB.actor_id).exists())
+
     def test_a_document_of_the_wrong_shape_fails_the_delivery_and_nothing_else(self):
         key = BOB.document()["publicKey"]
         for shape, said in (

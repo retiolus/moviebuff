@@ -68,7 +68,7 @@ class DeliveryReachedTests(TestCase):
             "updated": EDITED,
             "object": {**act.payload["object"], "updated": EDITED},
         }
-        act.save(update_fields=["type", "payload"])
+        act.save(update_fields=["type", "payload", "updated_at"])
 
     def _fan_out(self, act):
         with patch.object(tasks.deliver_activity, "delay") as delay:

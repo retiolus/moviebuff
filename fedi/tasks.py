@@ -10,7 +10,7 @@ from celery import shared_task
 from celery.exceptions import Retry
 from django.conf import settings
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 
@@ -370,20 +370,17 @@ def process_inbox_activity(self, inbox_activity_id):
         if _may_wait(rec, headers, exc):
             _wait_for_the_key(rec, exc)
             raise self.retry(countdown=_calc_backoff(rec.retry_count)) from exc
-        rec.status = FediInboxActivity.FAILED
-        rec.last_error = str(exc)
         # Nobody vouches for it: kept, a forged megabyte per member named would stay for good.
         rec.body = ""
-        rec.save(update_fields=["status", "last_error", "body"])
+        FediInboxActivity.objects.filter(pk=rec.pk).update(body="")
+        _settle(rec, FediInboxActivity.FAILED, str(exc))
         log_evt("inbox.verify.failed", inbox_activity_id=rec.id, error=str(exc))
         return False
 
     try:
         activity = json.loads(rec.body)
     except Exception as exc:
-        rec.status = FediInboxActivity.FAILED
-        rec.last_error = f"invalid json: {exc}"
-        rec.save(update_fields=["status", "last_error"])
+        _settle(rec, FediInboxActivity.FAILED, f"invalid json: {exc}")
         log_evt("inbox.activity.parse.error", inbox_activity_id=rec.id, error=str(exc))
         return False
 
@@ -405,9 +402,9 @@ def process_inbox_activity(self, inbox_activity_id):
     # *body* names, or any instance could sign with its own key and speak in another's name.
     signer_id = signed_actor.get("id") or key_id.split("#", 1)[0]
     if not same_actor(remote_actor_id, signer_id):
-        rec.status = FediInboxActivity.FAILED
-        rec.last_error = f"actor {remote_actor_id} is not the signer {signer_id}"
-        rec.save(update_fields=["status", "last_error"])
+        _settle(
+            rec, FediInboxActivity.FAILED, f"actor {remote_actor_id} is not the signer {signer_id}"
+        )
         log_evt(
             "inbox.actor.mismatch",
             inbox_activity_id=rec.id,
@@ -420,9 +417,7 @@ def process_inbox_activity(self, inbox_activity_id):
     # An account suspended on its own, its server not: its deliveries pass unless the key is named
     # after it.
     if is_suspended(signer_id):
-        rec.status = FediInboxActivity.PROCESSED
-        rec.last_error = ""
-        rec.save(update_fields=["status", "last_error"])
+        _settle(rec, FediInboxActivity.PROCESSED)
         log_evt("inbox.account.suspended", inbox_activity_id=rec.id, type=activity_type)
         return True
 
@@ -430,9 +425,7 @@ def process_inbox_activity(self, inbox_activity_id):
     # here, save what takes something back, settles a follow they have, or is for the moderators.
     suspended_here = is_suspended(actor_url)
     if suspended_here and not heard_while_suspended(activity):
-        rec.status = FediInboxActivity.PROCESSED
-        rec.last_error = ""
-        rec.save(update_fields=["status", "last_error"])
+        _settle(rec, FediInboxActivity.PROCESSED)
         log_evt("inbox.recipient.suspended", inbox_activity_id=rec.id, type=activity_type)
         return True
 
@@ -441,9 +434,7 @@ def process_inbox_activity(self, inbox_activity_id):
             settled = _follow_answered(actor, remote_actor_id, obj).update(
                 state=FediFollowing.ACCEPTED, last_error=""
             )
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.accept.processed",
                 inbox_activity_id=rec.id,
@@ -459,9 +450,7 @@ def process_inbox_activity(self, inbox_activity_id):
             # ActivityPub §7.1: the target refused; drop the request so the member is not left on a
             # pending badge.
             removed, _ = _follow_answered(actor, remote_actor_id, obj).delete()
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.reject.processed",
                 inbox_activity_id=rec.id,
@@ -474,9 +463,7 @@ def process_inbox_activity(self, inbox_activity_id):
             # Another server's moderators passing on a report about one of ours: kept for ours,
             # never answered.
             report = take_report(activity, remote_actor_id or "")
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.flag.processed",
                 inbox_activity_id=rec.id,
@@ -489,9 +476,7 @@ def process_inbox_activity(self, inbox_activity_id):
             # ActivityPub §7.5: the peer carries nothing between the two again. Never answered: a
             # statement, not a request.
             record_block(actor, remote_actor_id or "")
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.block.recorded",
                 inbox_activity_id=rec.id,
@@ -540,9 +525,7 @@ def process_inbox_activity(self, inbox_activity_id):
                     inbox_activity_id=rec.id,
                     remote_actor_id=remote_actor_id,
                 )
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             return True
 
         if activity_type in ("Like", "Announce"):
@@ -560,9 +543,7 @@ def process_inbox_activity(self, inbox_activity_id):
                     notify.remote_brief(signed_actor),
                     ap_id=activity.get("id") or "",
                 )
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.reaction.processed",
                 inbox_activity_id=rec.id,
@@ -575,126 +556,22 @@ def process_inbox_activity(self, inbox_activity_id):
             return True
 
         if activity_type == "Follow":
-            inbox_url = shared_inbox = target_inbox_url = ""
-            remote_actor = {}
-            if remote_actor_id:
-                try:
-                    remote_actor = fetch_actor(remote_actor_id)
-                except HttpSignatureError as exc:
-                    remote_actor = signed_actor if signed_actor.get("inbox") else {}
-                    # Accepted without an inbox, the follow would never be answered.
-                    if not remote_actor and exc.temporary:
-                        if _may_wait(rec, headers, exc):
-                            _wait_for_the_key(rec, exc)
-                            raise self.retry(countdown=_calc_backoff(rec.retry_count)) from exc
-                        rec.status = FediInboxActivity.FAILED
-                        rec.last_error = str(exc)
-                        rec.save(update_fields=["status", "last_error"])
-                        log_evt("inbox.follow.unanswerable", inbox_activity_id=rec.id)
-                        return False
-                inbox_url = remote_actor.get("inbox") or ""
-                shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
-                target_inbox_url = inbox_url or shared_inbox
-            if (
-                suspended_here
-                and actor.followers.filter(
-                    remote_actor_id=remote_actor_id or "", state=FediFollower.ACCEPTED
-                ).exists()
-            ):
-                # Its server checking a follow it has: kept through the suspension, left unanswered,
-                # not refused.
-                rec.status = FediInboxActivity.PROCESSED
-                rec.save(update_fields=["status"])
-                log_evt("inbox.follow.kept", inbox_activity_id=rec.id)
-                return True
-            # A follow from an account our member blocked, or any new one while suspended, is
-            # refused as any unanswerable one is.
-            if (
-                not obj_id
-                or not same_host_path(obj_id, actor_url)
-                or kept_apart(actor, remote_actor_id or "")
-                or suspended_here
-            ):
-                # ActivityPub §7.5: MUST send Reject when a follow cannot be accepted.
-                if remote_actor_id and target_inbox_url:
-                    follower, _ = FediFollower.objects.get_or_create(
-                        actor=actor,
-                        remote_actor_id=remote_actor_id,
-                        defaults={
-                            "inbox": target_inbox_url,
-                            "shared_inbox": shared_inbox,
-                            "state": FediFollower.BLOCKED,
-                        },
-                    )
-                    if inbox_url:
-                        follower.inbox = inbox_url
-                    if shared_inbox:
-                        follower.shared_inbox = shared_inbox
-                    follower.follow_ap_id = activity.get("id") or ""
-                    follower.state = FediFollower.BLOCKED
-                    follower.save()
-                    answer_follow(actor, follower, "Reject")
-                rec.status = FediInboxActivity.PROCESSED
-                rec.save(update_fields=["status"])
-                log_evt(
-                    "inbox.follow.rejected",
-                    inbox_activity_id=rec.id,
-                    remote_actor_id=remote_actor_id,
-                )
-                return True
-            follower = None
-            if remote_actor_id:
-                follower, _ = FediFollower.objects.get_or_create(
-                    actor=actor,
-                    remote_actor_id=remote_actor_id,
-                    defaults={
-                        "inbox": target_inbox_url,
-                        "shared_inbox": shared_inbox,
-                    },
-                )
-                if inbox_url:
-                    follower.inbox = inbox_url
-                elif target_inbox_url:
-                    follower.inbox = target_inbox_url
-                if shared_inbox:
-                    follower.shared_inbox = shared_inbox
-                follower.follow_ap_id = activity.get("id") or ""
-                follower.last_http_status = None
-                follower.last_error = ""
-                brief = notify.remote_brief(remote_actor or signed_actor)
-                if remote_actor or signed_actor:
-                    remember_actor(remote_actor_id, remote_actor or signed_actor)
-                asked = asks_first(actor, follower)
-                follower.state = FediFollower.PENDING if asked else FediFollower.ACCEPTED
-                follower.save()
-                if asked:
-                    notify.follow_requested(actor.user, brief)
-                else:
-                    if target_inbox_url:
-                        answer_follow(actor, follower, "Accept")
-                        start_reading(follower)
-                    notify.followed(actor.user, brief)
-
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
-            log_evt(
-                "inbox.follow.pending"
-                if follower is not None and follower.state == FediFollower.PENDING
-                else "inbox.follow.accepted",
-                inbox_activity_id=rec.id,
+            return _take_follow(
+                self,
+                rec,
+                headers,
+                activity,
+                signed_actor,
                 remote_actor_id=remote_actor_id,
-                follower_id=getattr(follower, "id", None),
+                obj_id=obj_id,
+                suspended_here=suspended_here,
             )
-            return True
 
         # A peer whose profile moved sends the whole actor document back (ActivityPub §6.3); it is
         # not a post.
         if activity_type == "Update" and names_the_actor(obj, remote_actor_id):
             moved = absorb_actor_update(remote_actor_id, obj)
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.profile.updated",
                 inbox_activity_id=rec.id,
@@ -706,9 +583,7 @@ def process_inbox_activity(self, inbox_activity_id):
         # An account deleted is announced as a Delete naming the person, not anything they wrote.
         if activity_type == "Delete" and same_actor(obj_id, remote_actor_id):
             forget_remote_actor(remote_actor_id or "")
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.profile.deleted",
                 inbox_activity_id=rec.id,
@@ -720,9 +595,7 @@ def process_inbox_activity(self, inbox_activity_id):
         # branch.
         if activity_type == "Remove":
             cleared = absorb_removal(remote_actor_id or "", activity)
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            rec.save(update_fields=["status", "last_error"])
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt(
                 "inbox.shelf.removed",
                 inbox_activity_id=rec.id,
@@ -749,17 +622,12 @@ def process_inbox_activity(self, inbox_activity_id):
                     )
                     return True
             taken = take_post(actor, activity, signed_actor)
-            rec.status = FediInboxActivity.PROCESSED
-            rec.last_error = ""
-            # Not a save: a Delete may have dropped a row that waited for its key.
-            FediInboxActivity.objects.filter(pk=rec.pk).update(status=rec.status, last_error="")
+            _settle(rec, FediInboxActivity.PROCESSED)
             log_evt("inbox.object.processed", inbox_activity_id=rec.id, **taken)
             return True
 
         # Unknown types are acknowledged without processing.
-        rec.status = FediInboxActivity.PROCESSED
-        rec.last_error = ""
-        rec.save(update_fields=["status", "last_error"])
+        _settle(rec, FediInboxActivity.PROCESSED)
         log_evt(
             "inbox.activity.unknown",
             inbox_activity_id=rec.id,
@@ -789,6 +657,141 @@ def process_inbox_activity(self, inbox_activity_id):
             next_backoff_s=next_backoff_s,
         )
         raise self.retry(exc=exc, countdown=next_backoff_s) from exc
+
+
+def _settle(rec: FediInboxActivity, status: str, error: str = "") -> None:
+    """Write how a delivery was taken in.
+
+    Not a save: ``drop_held`` may have dropped the row meanwhile, and ``save`` would raise.
+    """
+    rec.status, rec.last_error = status, error
+    FediInboxActivity.objects.filter(pk=rec.pk).update(status=status, last_error=error)
+
+
+def _take_follow(
+    task,
+    rec: FediInboxActivity,
+    headers: CaseInsensitiveMapping,
+    activity: dict,
+    signed_actor: dict,
+    *,
+    remote_actor_id: str | None,
+    obj_id: str | None,
+    suspended_here: bool,
+) -> bool:
+    """Answer a ``Follow`` of one of our members: accept, wait for their approval, or refuse."""
+    actor = rec.actor
+    actor_url = actor.actor_id
+    inbox_url = shared_inbox = target_inbox_url = ""
+    remote_actor = {}
+    if remote_actor_id:
+        try:
+            remote_actor = fetch_actor(remote_actor_id)
+        except HttpSignatureError as exc:
+            remote_actor = signed_actor if signed_actor.get("inbox") else {}
+            # Accepted without an inbox, the follow would never be answered.
+            if not remote_actor and exc.temporary:
+                if _may_wait(rec, headers, exc):
+                    _wait_for_the_key(rec, exc)
+                    raise task.retry(countdown=_calc_backoff(rec.retry_count)) from exc
+                _settle(rec, FediInboxActivity.FAILED, str(exc))
+                log_evt("inbox.follow.unanswerable", inbox_activity_id=rec.id)
+                return False
+        inbox_url = remote_actor.get("inbox") or ""
+        shared_inbox = remote_actor.get("endpoints", {}).get("sharedInbox", "")
+        target_inbox_url = inbox_url or shared_inbox
+    if (
+        suspended_here
+        and actor.followers.filter(
+            remote_actor_id=remote_actor_id or "", state=FediFollower.ACCEPTED
+        ).exists()
+    ):
+        # Its server checking a follow it has: kept through the suspension, left unanswered,
+        # not refused.
+        _settle(rec, FediInboxActivity.PROCESSED)
+        log_evt("inbox.follow.kept", inbox_activity_id=rec.id)
+        return True
+    # A follow from an account our member blocked, or any new one while suspended, is
+    # refused as any unanswerable one is.
+    if (
+        not obj_id
+        or not same_host_path(obj_id, actor_url)
+        or kept_apart(actor, remote_actor_id or "")
+        or suspended_here
+    ):
+        # ActivityPub §7.5: MUST send Reject when a follow cannot be accepted.
+        if remote_actor_id and target_inbox_url:
+            follower, _ = FediFollower.objects.get_or_create(
+                actor=actor,
+                remote_actor_id=remote_actor_id,
+                defaults={
+                    "inbox": target_inbox_url,
+                    "shared_inbox": shared_inbox,
+                    "state": FediFollower.BLOCKED,
+                },
+            )
+            if inbox_url:
+                follower.inbox = inbox_url
+            if shared_inbox:
+                follower.shared_inbox = shared_inbox
+            follower.follow_ap_id = activity.get("id") or ""
+            follower.state = FediFollower.BLOCKED
+            follower.save()
+            answer_follow(actor, follower, "Reject")
+        _settle(rec, FediInboxActivity.PROCESSED)
+        log_evt(
+            "inbox.follow.rejected",
+            inbox_activity_id=rec.id,
+            remote_actor_id=remote_actor_id,
+        )
+        return True
+    follower = None
+    if remote_actor_id:
+        follower, created = FediFollower.objects.get_or_create(
+            actor=actor,
+            remote_actor_id=remote_actor_id,
+            defaults={
+                "inbox": target_inbox_url,
+                "shared_inbox": shared_inbox,
+            },
+        )
+        # Its server asking again for a follow it has: answered, as Mastodon does, and nothing more.
+        again = not created and follower.state == FediFollower.ACCEPTED
+        if inbox_url:
+            follower.inbox = inbox_url
+        elif target_inbox_url:
+            follower.inbox = target_inbox_url
+        if shared_inbox:
+            follower.shared_inbox = shared_inbox
+        follower.follow_ap_id = activity.get("id") or ""
+        follower.last_http_status = None
+        follower.last_error = ""
+        brief = notify.remote_brief(remote_actor or signed_actor)
+        if remote_actor or signed_actor:
+            remember_actor(remote_actor_id, remote_actor or signed_actor)
+        asked = asks_first(actor, follower)
+        follower.state = FediFollower.PENDING if asked else FediFollower.ACCEPTED
+        follower.save()
+        if asked:
+            notify.follow_requested(actor.user, brief)
+        else:
+            if target_inbox_url:
+                answer_follow(actor, follower, "Accept")
+                if not again:
+                    start_reading(follower)
+            if not again:
+                notify.followed(actor.user, brief)
+
+    _settle(rec, FediInboxActivity.PROCESSED)
+    log_evt(
+        "inbox.follow.pending"
+        if follower is not None and follower.state == FediFollower.PENDING
+        else "inbox.follow.accepted",
+        inbox_activity_id=rec.id,
+        remote_actor_id=remote_actor_id,
+        follower_id=getattr(follower, "id", None),
+    )
+    return True
 
 
 def _follow_answered(actor: FediActor, remote_actor_id, answered) -> QuerySet[FediFollowing]:
@@ -1530,9 +1533,19 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
         .order_by("-updated_at", "-id")[:LISTS_IN_CATCH_UP]
     )
     activities = [*reversed(newest), *lists]
+    local = urlparse(fol.remote_actor_id).hostname == urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
+    if not local:
+        # A server keeps one copy for all its accounts: what it holds as it stands is not resent.
+        held = set(
+            FediReach.objects.filter(
+                activity__in=activities,
+                server=server_of(fol.remote_actor_id),
+                created_at__gte=F("activity__updated_at"),
+            ).values_list("activity_id", flat=True)
+        )
+        activities = [act for act in activities if act.id not in held]
     delivered = 0
     log_evt("backfill.start", follower_id=fol.id, activities=len(activities))
-    local = urlparse(fol.remote_actor_id).hostname == urlparse(settings.ACTIVITYPUB_DOMAIN).hostname
     for position, act in enumerate(activities):
         if local:
             deliver_activity_locally(act.id, fol.id)

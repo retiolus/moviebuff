@@ -23,6 +23,8 @@
 - An account's address answers in any case, as its WebFinger name already did.
 - An account's address pasted into the search opens its profile.
 - An import's Find it page also has Back to the list and Leave this one out above the results.
+- A server gets a member's recent posts once, however many of its accounts follow them.
+- A follow asked again by its server is answered without resending posts or notifying.
 
 ### Fixed
 

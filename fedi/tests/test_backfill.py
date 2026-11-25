@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi import tasks
-from fedi.models import FediActivity, FediDelivery, FediFollower
+from fedi.models import FediActivity, FediDelivery, FediFollower, FediReach
 from fedi.services.list_notes import ListHeader, write_list_note
 from fedi.views import TIMELINE_PAGE_SIZE
 from moviebuff.viewing_dates import Precision, recorded_on
@@ -313,6 +313,18 @@ class ANewFollowerGetsEveryListTests(TestCase):
         with patch.object(tasks.deliver_activity, "apply_async") as queued:
             tasks.backfill_posts(self.follower.id)
         return [c.kwargs["args"][0] for c in queued.mock_calls]
+
+    def test_what_the_follower_s_server_already_holds_is_not_sent_again(self):
+        held, edited, new = (self.a_list(n, made=self.long_ago) for n in (1, 2, 3))
+        FediReach.objects.create(activity=held, server="peer.test")
+        FediReach.objects.create(activity=edited, server="peer.test")
+        FediReach.objects.create(activity=new, server="elsewhere.test")
+        # Edited since that server last had it: its copy is out of date.
+        FediActivity.objects.filter(pk=edited.pk).update(
+            updated_at=timezone.now() + timedelta(minutes=1)
+        )
+
+        self.assertCountEqual(self.catch_up(), [edited.id, new.id])
 
     def test_the_sends_are_spaced_in_the_broker_without_holding_the_worker(self):
         for number in range(3):
