@@ -2,6 +2,7 @@
 #   --add-location=file  line numbers would conflict on every translator commit
 #   --keep-pot           locale/django.pot is committed for external platforms
 #   --no-obsolete        deleted strings leave with their source
+#   --no-wrap            lines break at newlines only, as Codeberg Translate writes them
 # Requires GNU gettext: apt install gettext
 
 PYTHON ?= .venv/bin/python
@@ -11,7 +12,7 @@ PYTHON ?= .venv/bin/python
 ENV_FILE ?= env/.env.dev
 LOAD_ENV = set -a; . ./$(ENV_FILE); DJANGO_ENV=test; set +a;
 
-MAKEMESSAGES_FLAGS = --add-location=file --keep-pot --no-obsolete \
+MAKEMESSAGES_FLAGS = --add-location=file --keep-pot --no-obsolete --no-wrap \
 	--ignore=docs --ignore=.venv --ignore=static/vendor --ignore=env \
 	--ignore=jellyfin-plugin
 

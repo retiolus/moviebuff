@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 22:13+0100\n"
+"POT-Creation-Date: 2026-11-25 23:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -58,15 +58,11 @@ msgid "The address you watch at"
 msgstr ""
 
 #: connections/forms.py
-msgid ""
-"Your server fills this in when you type your code there. Change it if you "
-"watch at another address, or empty it for no link at all."
+msgid "Your server fills this in when you type your code there. Change it if you watch at another address, or empty it for no link at all."
 msgstr ""
 
 #: connections/forms.py
-msgid ""
-"That is not something a browser can open. It has to start with http:// or "
-"https://."
+msgid "That is not something a browser can open. It has to start with http:// or https://."
 msgstr ""
 
 #: connections/forms.py
@@ -127,8 +123,7 @@ msgid "Logged with its rating."
 msgstr ""
 
 #: connections/ingest.py
-msgid ""
-"This was not a media server webhook: nothing in it said what had happened."
+msgid "This was not a media server webhook: nothing in it said what had happened."
 msgstr ""
 
 #: connections/ingest.py
@@ -136,8 +131,7 @@ msgid "Your account is held back by the moderators, so this was not written."
 msgstr ""
 
 #: connections/ingest.py
-msgid ""
-"You linked this season, and that numbering has nothing out at that number."
+msgid "You linked this season, and that numbering has nothing out at that number."
 msgstr ""
 
 #: connections/ingest.py
@@ -158,9 +152,7 @@ msgstr ""
 
 #: connections/ingest.py
 #, python-format
-msgid ""
-"This came from %(name)s, which is not the account this connection is paired "
-"with."
+msgid "This came from %(name)s, which is not the account this connection is paired with."
 msgstr ""
 
 #: connections/ingest.py
@@ -281,16 +273,12 @@ msgstr ""
 
 #: connections/refusals.py
 #, python-format
-msgid ""
-"%(host)s is on a private network. Give an address reachable from the "
-"internet."
+msgid "%(host)s is on a private network. Give an address reachable from the internet."
 msgstr ""
 
 #: connections/refusals.py
 #, python-format
-msgid ""
-"Nothing answered at %(host)s. Check that your server is on and reachable "
-"from the internet."
+msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
 msgstr ""
 
 #: connections/refusals.py
@@ -302,9 +290,7 @@ msgid "Your server redirects that address. Give the address it leads to."
 msgstr ""
 
 #: connections/refusals.py
-msgid ""
-"No media server answers at that address. Check it, including any path after "
-"the name."
+msgid "No media server answers at that address. Check it, including any path after the name."
 msgstr ""
 
 #: connections/refusals.py
@@ -313,21 +299,15 @@ msgid "Your server answered with error %(status)s. Try again later."
 msgstr ""
 
 #: connections/refusals.py
-msgid ""
-"Your server sent too much at once. Bring your library across with a file "
-"instead."
+msgid "Your server sent too much at once. Bring your library across with a file instead."
 msgstr ""
 
 #: connections/refusals.py
-msgid ""
-"Your server took too long to answer. Try again later, or bring your library "
-"across with a file."
+msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
 msgstr ""
 
 #: connections/refusals.py
-msgid ""
-"That address sent an answer that cannot be read. Check that it is your "
-"server's."
+msgid "That address sent an answer that cannot be read. Check that it is your server's."
 msgstr ""
 
 #: connections/refusals.py
@@ -335,9 +315,7 @@ msgid "That address does not answer like Jellyfin. Check it."
 msgstr ""
 
 #: connections/refusals.py
-msgid ""
-"Quick Connect is off on your Jellyfin. Its administrator turns it on under "
-"Dashboard, then General."
+msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
 msgstr ""
 
 #: connections/refusals.py
@@ -349,9 +327,7 @@ msgid "Your server did not accept that code. Ask for a new one."
 msgstr ""
 
 #: connections/refusals.py
-msgid ""
-"Your server did not say whose key that is. Fill in the account whose library "
-"to read."
+msgid "Your server did not say whose key that is. Fill in the account whose library to read."
 msgstr ""
 
 #: connections/refusals.py
@@ -379,13 +355,11 @@ msgid "This server could not read it just now, so it is kept to be read again."
 msgstr ""
 
 #: connections/tasks.py
-msgid ""
-"Your account is held back by the moderators, so your library was not read."
+msgid "Your account is held back by the moderators, so your library was not read."
 msgstr ""
 
 #: connections/tasks.py
-msgid ""
-"This server could not start that just now, so nothing was kept. Try again."
+msgid "This server could not start that just now, so nothing was kept. Try again."
 msgstr ""
 
 #: connections/tasks.py
@@ -439,9 +413,7 @@ msgid "Anyone holding it can write to your account."
 msgstr ""
 
 #: connections/templates/connections/components/advanced.html
-msgid ""
-"Change the address? Your server stops being heard until you have given it "
-"the new one."
+msgid "Change the address? Your server stops being heard until you have given it the new one."
 msgstr ""
 
 #: connections/templates/connections/components/advanced.html
@@ -469,10 +441,7 @@ msgid "Not installed yet?"
 msgstr ""
 
 #: connections/templates/connections/components/cards/jellyfin.html
-msgid ""
-"Whoever runs your Jellyfin adds it once for everyone: Dashboard → Plugins → "
-"Repositories, this address, then install <strong>MovieBuff</strong> and "
-"restart."
+msgid "Whoever runs your Jellyfin adds it once for everyone: Dashboard → Plugins → Repositories, this address, then install <strong>MovieBuff</strong> and restart."
 msgstr ""
 
 #: connections/templates/connections/components/cards/jellyfin.html
@@ -480,10 +449,7 @@ msgid "The plugin repository to add in Jellyfin"
 msgstr ""
 
 #: connections/templates/connections/components/cards/jellyfin.html
-msgid ""
-"This server has no Jellyfin plugin to offer yet, so there is no repository "
-"to add. Ask whoever runs MovieBuff here to publish it; until then, what you "
-"watch on Jellyfin is not sent here as you watch it."
+msgid "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it."
 msgstr ""
 
 #: connections/templates/connections/components/cards/jellyfin.html
@@ -516,9 +482,7 @@ msgstr ""
 
 #: connections/templates/connections/components/history/jellyfin_code.html
 #, python-format
-msgid ""
-"Asked for on %(when)s. If nothing has arrived in a quarter of an hour, this "
-"page will offer to ask again."
+msgid "Asked for on %(when)s. If nothing has arrived in a quarter of an hour, this page will offer to ask again."
 msgstr ""
 
 #: connections/templates/connections/components/history/jellyfin_code.html
@@ -634,17 +598,14 @@ msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
 #, python-format
-msgid ""
-"%(total)s more episode of this season is waiting, and will come up next."
-msgid_plural ""
-"%(total)s more episodes of this season are waiting, and will come up next."
+msgid "%(total)s more episode of this season is waiting, and will come up next."
+msgid_plural "%(total)s more episodes of this season are waiting, and will come up next."
 msgstr[0] ""
 msgstr[1] ""
 
 #: connections/templates/connections/components/unplaced.html
 #: connections/templates/connections/unplaced_choose.html
-msgid ""
-"Apply to the whole season: its next episodes will be added without asking."
+msgid "Apply to the whole season: its next episodes will be added without asking."
 msgstr ""
 
 #: connections/templates/connections/components/unplaced.html
@@ -657,8 +618,7 @@ msgstr[1] ""
 #: connections/templates/connections/components/unplaced.html
 #, python-format
 msgid "%(total)s more is waiting, and will come up as you answer these."
-msgid_plural ""
-"%(total)s more are waiting, and will come up as you answer these."
+msgid_plural "%(total)s more are waiting, and will come up as you answer these."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -709,15 +669,11 @@ msgid "Connections"
 msgstr ""
 
 #: connections/templates/connections/to_sort.html
-msgid ""
-"Your server saw you watch these. For each one, say what should be logged "
-"here: nothing is added to your account until you answer."
+msgid "Your server saw you watch these. For each one, say what should be logged here: nothing is added to your account until you answer."
 msgstr ""
 
 #: connections/templates/connections/to_sort.html
-msgid ""
-"“Don't add it” takes a title off this list and writes nothing to your "
-"account. If your server reports it again, it comes back here."
+msgid "“Don't add it” takes a title off this list and writes nothing to your account. If your server reports it again, it comes back here."
 msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
@@ -758,9 +714,7 @@ msgid "Confirm"
 msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
-msgid ""
-"Nothing to choose from in this season: none of it has come out, or it is "
-"being read now. Look again in a moment."
+msgid "Nothing to choose from in this season: none of it has come out, or it is being read now. Look again in a moment."
 msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
@@ -777,9 +731,7 @@ msgid "The search could not reach TMDB. Please try again in a moment."
 msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
-msgid ""
-"You have searched a lot this minute, so this list stops short. Wait a moment "
-"and search again."
+msgid "You have searched a lot this minute, so this list stops short. Wait a moment and search again."
 msgstr ""
 
 #: connections/templates/connections/unplaced_choose.html
@@ -795,9 +747,7 @@ msgid "That was no longer waiting. Nothing was changed."
 msgstr ""
 
 #: connections/unplaced_views.py
-msgid ""
-"Linked. You had taken that viewing off your account: it waits below for your "
-"answer."
+msgid "Linked. You had taken that viewing off your account: it waits below for your answer."
 msgstr ""
 
 #: connections/unplaced_views.py
@@ -812,9 +762,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: connections/unplaced_views.py
-msgid ""
-"These do not follow one numbering, so the rest of the season will keep "
-"asking you."
+msgid "These do not follow one numbering, so the rest of the season will keep asking you."
 msgstr ""
 
 #: connections/unplaced_views.py
@@ -838,9 +786,7 @@ msgid "Set aside. Nothing was added to your account."
 msgstr ""
 
 #: connections/unplaced_views.py
-msgid ""
-"Forgotten. Viewings it already added stay until you remove them from the "
-"title's page."
+msgid "Forgotten. Viewings it already added stay until you remove them from the title's page."
 msgstr ""
 
 #: connections/unplaced_views.py
@@ -864,37 +810,27 @@ msgid "Forgotten. Your pages no longer offer to open anything on your server."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"The address changed. Give the new one to your media server, or it stops "
-"being heard."
+msgid "The address changed. Give the new one to your media server, or it stops being heard."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"Your media server is disconnected. Nothing it already wrote here was removed."
+msgid "Your media server is disconnected. Nothing it already wrote here was removed."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"That has been asked for several times already. Give it a minute and try "
-"again."
+msgid "That has been asked for several times already. Give it a minute and try again."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"Your library is already being fetched. If nothing has arrived in a quarter "
-"of an hour, this page will offer to ask again."
+msgid "Your library is already being fetched. If nothing has arrived in a quarter of an hour, this page will offer to ask again."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"This server could not start that just now. Nothing was kept — try again "
-"shortly."
+msgid "This server could not start that just now. Nothing was kept — try again shortly."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"Your library is being fetched. You look at it here before anything is added."
+msgid "Your library is being fetched. You look at it here before anything is added."
 msgstr ""
 
 #: connections/views.py
@@ -902,8 +838,7 @@ msgid "A code could not be made just now, so try again in a moment."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"Type this code into your media server, under Settings and then MovieBuff."
+msgid "Type this code into your media server, under Settings and then MovieBuff."
 msgstr ""
 
 #: connections/views.py
@@ -919,9 +854,7 @@ msgid "That code has run out. Ask for another one."
 msgstr ""
 
 #: connections/views.py
-msgid ""
-"Your server has not been told yet. Type the code into it under Settings, "
-"then Quick Connect, and press this again."
+msgid "Your server has not been told yet. Type the code into it under Settings, then Quick Connect, and press this again."
 msgstr ""
 
 #: connections/views.py
@@ -945,8 +878,7 @@ msgid "Refresh now"
 msgstr ""
 
 #: fedi/admin.py
-msgid ""
-"Nothing was asked for: the task queue did not answer. Try again in a moment."
+msgid "Nothing was asked for: the task queue did not answer. Try again in a moment."
 msgstr ""
 
 #: fedi/admin.py
@@ -1045,10 +977,7 @@ msgid "Its name, or any address on it. Its subdomains are blocked with it."
 msgstr ""
 
 #: fedi/forms.py
-msgid ""
-"Suspend: nothing comes in from it or goes out to it, and every follow across "
-"is cut. Limit: kept off the feeds of whoever does not follow its accounts, "
-"and a follow from it waits for an answer. Neither: only what is ticked below."
+msgid "Suspend: nothing comes in from it or goes out to it, and every follow across is cut. Limit: kept off the feeds of whoever does not follow its accounts, and a follow from it waits for an answer. Neither: only what is ticked below."
 msgstr ""
 
 #: fedi/forms.py
@@ -1221,9 +1150,7 @@ msgid "You stop following each other, and it can't follow you again."
 msgstr ""
 
 #: fedi/templates/fedi/block_confirm.html
-msgid ""
-"What it posts, shares and answers no longer shows anywhere you look, and it "
-"no longer notifies you."
+msgid "What it posts, shares and answers no longer shows anywhere you look, and it no longer notifies you."
 msgstr ""
 
 #: fedi/templates/fedi/block_confirm.html
@@ -1231,15 +1158,11 @@ msgid "It can't answer, like or share what you post here."
 msgstr ""
 
 #: fedi/templates/fedi/block_confirm.html
-msgid ""
-"Its server is told, so that it stops showing it what you post. It may let it "
-"know it was blocked."
+msgid "Its server is told, so that it stops showing it what you post. It may let it know it was blocked."
 msgstr ""
 
 #: fedi/templates/fedi/block_confirm.html
-msgid ""
-"You can unblock it later, but the follows don't come back: each of you would "
-"have to follow again."
+msgid "You can unblock it later, but the follows don't come back: each of you would have to follow again."
 msgstr ""
 
 #: fedi/templates/fedi/block_confirm.html
@@ -1288,21 +1211,15 @@ msgid "Moderate this account"
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html
-msgid ""
-"You blocked this account. Neither of you sees the other here, and it can't "
-"follow you."
+msgid "You blocked this account. Neither of you sees the other here, and it can't follow you."
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html
-msgid ""
-"This account blocked you. Neither of you sees the other here, and you can't "
-"follow it."
+msgid "This account blocked you. Neither of you sees the other here, and you can't follow it."
 msgstr ""
 
 #: fedi/templates/fedi/components/account_controls.html
-msgid ""
-"Muted: what it posts, shares and answers stays out of your feeds, and it no "
-"longer notifies you. It doesn't know."
+msgid "Muted: what it posts, shares and answers stays out of your feeds, and it no longer notifies you. It doesn't know."
 msgstr ""
 
 #: fedi/templates/fedi/components/answer_request.html
@@ -1370,15 +1287,11 @@ msgid "Remove"
 msgstr ""
 
 #: fedi/templates/fedi/components/limited_banner.html
-msgid ""
-"This server's moderators limit this account: what it posts is kept off the "
-"feeds of whoever does not follow it."
+msgid "This server's moderators limit this account: what it posts is kept off the feeds of whoever does not follow it."
 msgstr ""
 
 #: fedi/templates/fedi/components/limited_banner.html
-msgid ""
-"This server's moderators limit the server this comes from: what it posts is "
-"kept off the feeds of whoever does not follow its accounts."
+msgid "This server's moderators limit the server this comes from: what it posts is kept off the feeds of whoever does not follow its accounts."
 msgstr ""
 
 #: fedi/templates/fedi/components/remote_list_row.html
@@ -1414,9 +1327,7 @@ msgid "This hashtag is not listed on this server."
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
-msgid ""
-"Posts about movies and series filed under this word, from this server and "
-"the ones it has heard from."
+msgid "Posts about movies and series filed under this word, from this server and the ones it has heard from."
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
@@ -1551,12 +1462,8 @@ msgstr ""
 #: fedi/templates/fedi/remote_list.html
 #: moviebuff/templates/moviebuff/components/list_left_elsewhere.html
 #, python-format
-msgid ""
-"%(counter)s other item on this list is not a movie or a whole series and "
-"stays on %(host)s."
-msgid_plural ""
-"%(counter)s other items on this list are not movies or whole series and stay "
-"on %(host)s."
+msgid "%(counter)s other item on this list is not a movie or a whole series and stays on %(host)s."
+msgid_plural "%(counter)s other items on this list are not movies or whole series and stay on %(host)s."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1574,11 +1481,8 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_list.html
 #, python-format
-msgid ""
-"This list holds %(counter)s item on its server; the first %(kept)s were read."
-msgid_plural ""
-"This list holds %(counter)s items on its server; the first %(kept)s were "
-"read."
+msgid "This list holds %(counter)s item on its server; the first %(kept)s were read."
+msgid_plural "This list holds %(counter)s items on its server; the first %(kept)s were read."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1592,11 +1496,7 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 #, python-format
-msgid ""
-"%(host)s does not run MovieBuff, so this page only shows what this account "
-"said here about movies and series: its posts naming one, and its answers in "
-"conversations about one. The rest stays on its server. You can still follow "
-"it, and it will receive what you post."
+msgid "%(host)s does not run MovieBuff, so this page only shows what this account said here about movies and series: its posts naming one, and its answers in conversations about one. The rest stays on its server. You can still follow it, and it will receive what you post."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1605,21 +1505,15 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 #, python-format
-msgid ""
-"%(host)s keeps a catalogue of its own, so what this account watched shows "
-"here. Only movies and series do: anything else it logs stays on its server."
+msgid "%(host)s keeps a catalogue of its own, so what this account watched shows here. Only movies and series do: anything else it logs stays on its server."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
-msgid ""
-"It hands out only this account's most recent posts, so the counts below are "
-"what has reached this server, and they fill in as the account logs more."
+msgid "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
-msgid ""
-"Still reading this account's older posts from its server. Reload in a moment "
-"to see the rest."
+msgid "Still reading this account's older posts from its server. Reload in a moment to see the rest."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1654,8 +1548,7 @@ msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
 #: users/templates/users/user_profile.html
-msgid ""
-"Nothing of this account is shown to you while a block stands between you."
+msgid "Nothing of this account is shown to you while a block stands between you."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1668,9 +1561,7 @@ msgid "Nothing from this account yet."
 msgstr ""
 
 #: fedi/templates/fedi/remote_profile.html
-msgid ""
-"Nothing from this account about a movie or a series has reached this server "
-"yet."
+msgid "Nothing from this account about a movie or a series has reached this server yet."
 msgstr ""
 
 #: fedi/views.py
@@ -1784,9 +1675,7 @@ msgid "That file is larger than %(limit)s, which no export should be."
 msgstr ""
 
 #: imports/matching.py
-msgid ""
-"Only another server pairs this title with the number your list gives. Check "
-"it is the right title."
+msgid "Only another server pairs this title with the number your list gives. Check it is the right title."
 msgstr ""
 
 #: imports/matching.py
@@ -1794,9 +1683,7 @@ msgid "The season this entry covers could not be read from TMDB."
 msgstr ""
 
 #: imports/matching.py
-msgid ""
-"This season does not hold the same number of episodes on TMDB and in your "
-"library. Check it is the right one."
+msgid "This season does not hold the same number of episodes on TMDB and in your library. Check it is the right one."
 msgstr ""
 
 #: imports/matching.py
@@ -1808,9 +1695,7 @@ msgid "TMDB could not be reached while looking this up."
 msgstr ""
 
 #: imports/matching.py
-msgid ""
-"Your list calls this a movie and the correspondence table places it under a "
-"series, or the other way round. Check it is the right title."
+msgid "Your list calls this a movie and the correspondence table places it under a series, or the other way round. Check it is the right title."
 msgstr ""
 
 #: imports/matching.py
@@ -1840,8 +1725,7 @@ msgstr ""
 
 #: imports/matching.py
 #, python-format
-msgid ""
-"Nothing came back for %(year)s; this is the same title from another year."
+msgid "Nothing came back for %(year)s; this is the same title from another year."
 msgstr ""
 
 #: imports/own_lists.py
@@ -1902,9 +1786,7 @@ msgid "Already on your account."
 msgstr ""
 
 #: imports/sources/__init__.py
-msgid ""
-"This archive is locked with a password. Unzip it, compress the folder again "
-"without one and choose that file."
+msgid "This archive is locked with a password. Unzip it, compress the folder again without one and choose that file."
 msgstr ""
 
 #: imports/sources/__init__.py
@@ -1940,8 +1822,7 @@ msgid "Settings → Data → Export now"
 msgstr ""
 
 #: imports/tasks.py
-msgid ""
-"Your account is held back by the moderators, so nothing more was imported."
+msgid "Your account is held back by the moderators, so nothing more was imported."
 msgstr ""
 
 #: imports/tasks.py
@@ -2168,19 +2049,15 @@ msgid "Review your import"
 msgstr ""
 
 #: imports/templates/imports/find.html
-msgid ""
-"Your export named this movie, and this server was not sure which one it is."
+msgid "Your export named this movie, and this server was not sure which one it is."
 msgstr ""
 
 #: imports/templates/imports/find.html
-msgid ""
-"Your export named this series, and this server was not sure which one it is."
+msgid "Your export named this series, and this server was not sure which one it is."
 msgstr ""
 
 #: imports/templates/imports/find.html
-msgid ""
-"Movies and series are both offered: an export that files everything as a "
-"movie is not the last word on it."
+msgid "Movies and series are both offered: an export that files everything as a movie is not the last word on it."
 msgstr ""
 
 #: imports/templates/imports/find.html
@@ -2188,9 +2065,7 @@ msgid "Type the title you remember"
 msgstr ""
 
 #: imports/templates/imports/find.html
-msgid ""
-"Nothing came back for that. Try another spelling, or the title in its own "
-"language."
+msgid "Nothing came back for that. Try another spelling, or the title in its own language."
 msgstr ""
 
 #: imports/templates/imports/review.html
@@ -2205,8 +2080,7 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid ""
-"%(source)s did not finish this export: part of your history may be missing."
+msgid "%(source)s did not finish this export: part of your history may be missing."
 msgstr ""
 
 #: imports/templates/imports/review.html
@@ -2225,9 +2099,7 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid ""
-"It had got through %(done)s of %(total)s. Starting it again carries on from "
-"there."
+msgid "It had got through %(done)s of %(total)s. Starting it again carries on from there."
 msgstr ""
 
 #: imports/templates/imports/review.html
@@ -2301,12 +2173,8 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid ""
-"This server was not sure about %(counter)s title. It is left unticked — look "
-"at it, tick it if it is right, or find the right one."
-msgid_plural ""
-"This server was not sure about %(counter)s titles. They are left unticked — "
-"look at them, tick the ones that are right, or find the right ones."
+msgid "This server was not sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
+msgid_plural "This server was not sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2316,12 +2184,8 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid ""
-"%(counter)s title was found beyond doubt and is ticked. Untick anything you "
-"would rather leave out."
-msgid_plural ""
-"%(counter)s titles were found beyond doubt and are ticked. Untick anything "
-"you would rather leave out."
+msgid "%(counter)s title was found beyond doubt and is ticked. Untick anything you would rather leave out."
+msgid_plural "%(counter)s titles were found beyond doubt and are ticked. Untick anything you would rather leave out."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2422,10 +2286,7 @@ msgid "Anyone, on your profile and wherever lists are shown."
 msgstr ""
 
 #: lists/forms.py
-msgid ""
-"Anyone with the link or on your profile, and your followers in their feed. "
-"Kept off This server and Every server, and out of search engines. NeoDB "
-"shows it as public."
+msgid "Anyone with the link or on your profile, and your followers in their feed. Kept off This server and Every server, and out of search engines. NeoDB shows it as public."
 msgstr ""
 
 #: lists/forms.py
@@ -2453,9 +2314,7 @@ msgid "What it is for"
 msgstr ""
 
 #: lists/forms.py
-msgid ""
-"Changing it takes the list's post down, with its replies and reactions, and "
-"publishes it again."
+msgid "Changing it takes the list's post down, with its replies and reactions, and publishes it again."
 msgstr ""
 
 #: lists/forms.py
@@ -2745,16 +2604,11 @@ msgid "Share %(name)s"
 msgstr ""
 
 #: lists/templates/lists/share.html
-msgid ""
-"Anyone can already see it. Sharing lets someone edit it, or keeps them on it "
-"if you make it private later."
+msgid "Anyone can already see it. Sharing lets someone edit it, or keeps them on it if you make it private later."
 msgstr ""
 
 #: lists/templates/lists/share.html
-msgid ""
-"People you share it with can see it whatever its visibility. Those who can "
-"edit change its titles, order, notes and name; only you decide who sees it "
-"and who is on it."
+msgid "People you share it with can see it whatever its visibility. Those who can edit change its titles, order, notes and name; only you decide who sees it and who is on it."
 msgstr ""
 
 #: lists/templates/lists/share.html
@@ -2853,9 +2707,7 @@ msgstr ""
 
 #: moderation/forms.py
 #, python-format
-msgid ""
-"From %(low)d to %(high)d. A higher rank outranks a lower one, and you can "
-"only manage the roles ranked below your own."
+msgid "From %(low)d to %(high)d. A higher rank outranks a lower one, and you can only manage the roles ranked below your own."
 msgstr ""
 
 #: moderation/forms.py
@@ -2893,8 +2745,7 @@ msgid "Contact address"
 msgstr ""
 
 #: moderation/forms.py
-msgid ""
-"Where members and anyone else can write, reports of illegal content included."
+msgid "Where members and anyone else can write, reports of illegal content included."
 msgstr ""
 
 #: moderation/forms.py
@@ -2918,9 +2769,7 @@ msgid "Publisher"
 msgstr ""
 
 #: moderation/forms.py
-msgid ""
-"Name, address and phone of whoever publishes this server. A private person "
-"may leave it empty and name the host only."
+msgid "Name, address and phone of whoever publishes this server. A private person may leave it empty and name the host only."
 msgstr ""
 
 #: moderation/forms.py moderation/templates/moderation/public/legal.html
@@ -2988,8 +2837,7 @@ msgid "Limit: kept off the feeds of strangers, its follows become requests"
 msgstr ""
 
 #: moderation/forms_accounts.py
-msgid ""
-"Suspend: nothing comes in from it or goes out to it, its follows are cut"
+msgid "Suspend: nothing comes in from it or goes out to it, its follows are cut"
 msgstr ""
 
 #: moderation/forms_appeals.py
@@ -3014,8 +2862,7 @@ msgid "What you tell them"
 msgstr ""
 
 #: moderation/forms_appeals.py
-msgid ""
-"They read it on their account page, and in an e-mail if the server can send."
+msgid "They read it on their account page, and in an e-mail if the server can send."
 msgstr ""
 
 #: moderation/forms_appeals.py
@@ -3023,9 +2870,7 @@ msgid "Say why the decision stands."
 msgstr ""
 
 #: moderation/forms_decisions.py
-msgid ""
-"Optional. They read it on their account page, and in an e-mail if the server "
-"can send."
+msgid "Optional. They read it on their account page, and in an e-mail if the server can send."
 msgstr ""
 
 #: moderation/forms_decisions.py moderation/forms_reports.py
@@ -3098,9 +2943,7 @@ msgid "Why are you reporting it?"
 msgstr ""
 
 #: moderation/forms_reports.py
-msgid ""
-"Explain what is wrong with it, and for illegal content which law you believe "
-"it breaks and why."
+msgid "Explain what is wrong with it, and for illegal content which law you believe it breaks and why."
 msgstr ""
 
 #: moderation/forms_reports.py
@@ -3124,15 +2967,12 @@ msgid "Where the moderators tell you they received it, and what they decided."
 msgstr ""
 
 #: moderation/forms_reports.py
-msgid ""
-"I believe in good faith that what this notice says is accurate and complete."
+msgid "I believe in good faith that what this notice says is accurate and complete."
 msgstr ""
 
 #: moderation/forms_reports.py
 #, python-format
-msgid ""
-"The address of each post or account, one per line, as your browser shows it. "
-"Up to %(count)d, all by the same account."
+msgid "The address of each post or account, one per line, as your browser shows it. Up to %(count)d, all by the same account."
 msgstr ""
 
 #: moderation/forms_reports.py
@@ -3282,9 +3122,7 @@ msgid "Hold mentions that look like spam"
 msgstr ""
 
 #: moderation/forms_spam.py
-msgid ""
-"Only a stranger's post that mentions members here is looked at: nothing is "
-"stored or shown to the members until a moderator releases it."
+msgid "Only a stranger's post that mentions members here is looked at: nothing is stored or shown to the members until a moderator releases it."
 msgstr ""
 
 #: moderation/forms_spam.py
@@ -3300,8 +3138,7 @@ msgid "Hours an account counts as new"
 msgstr ""
 
 #: moderation/forms_spam.py
-msgid ""
-"A post with a link, from an account this server saw less long ago, is held."
+msgid "A post with a link, from an account this server saw less long ago, is held."
 msgstr ""
 
 #: moderation/forms_spam.py
@@ -3309,9 +3146,7 @@ msgid "Listed words"
 msgstr ""
 
 #: moderation/forms_spam.py
-msgid ""
-"One word or phrase a line, matched without regard to case. A post that "
-"contains one is held."
+msgid "One word or phrase a line, matched without regard to case. A post that contains one is held."
 msgstr ""
 
 #: moderation/forms_spam.py
@@ -3852,15 +3687,11 @@ msgid "The end date set by the moderators came."
 msgstr ""
 
 #: moderation/services/reports.py
-msgid ""
-"The moderators found that what you reported breaks the law or this server's "
-"rules, and acted on it."
+msgid "The moderators found that what you reported breaks the law or this server's rules, and acted on it."
 msgstr ""
 
 #: moderation/services/reports.py
-msgid ""
-"The moderators looked at what you reported and found that it breaks neither "
-"the law nor this server's rules, so they took no action."
+msgid "The moderators looked at what you reported and found that it breaks neither the law nor this server's rules, so they took no action."
 msgstr ""
 
 #: moderation/services/reports.py
@@ -3928,9 +3759,7 @@ msgid "Last updated on %(when)s."
 msgstr ""
 
 #: moderation/templates/moderation/about_form.html
-msgid ""
-"MovieBuff's draft is in the boxes below, not saved. Fill in what is between "
-"brackets, read it through, then save."
+msgid "MovieBuff's draft is in the boxes below, not saved. Fill in what is between brackets, read it through, then save."
 msgstr ""
 
 #: moderation/templates/moderation/about_form.html
@@ -4127,9 +3956,7 @@ msgid "Remove a post"
 msgstr ""
 
 #: moderation/templates/moderation/account_post_remove.html
-msgid ""
-"Nobody here sees it any more, until it is restored. Nothing is sent to its "
-"server."
+msgid "Nobody here sees it any more, until it is restored. Nothing is sent to its server."
 msgstr ""
 
 #: moderation/templates/moderation/account_purge.html
@@ -4139,17 +3966,11 @@ msgstr ""
 
 #: moderation/templates/moderation/account_purge.html
 #, python-format
-msgid ""
-"This forgets the account this server holds, with its %(posts)s posts held, "
-"its reviews and lists, and the posts a moderator removed. Its %(answers)s "
-"answers are emptied rather than deleted, so that our members' answers under "
-"them stay."
+msgid "This forgets the account this server holds, with its %(posts)s posts held, its reviews and lists, and the posts a moderator removed. Its %(answers)s answers are emptied rather than deleted, so that our members' answers under them stay."
 msgstr ""
 
 #: moderation/templates/moderation/account_purge.html
-msgid ""
-"Kept: its block, the reports about it and the copies they hold, and what our "
-"members decided about it — blocks, mutes, likes and boosts."
+msgid "Kept: its block, the reports about it and the copies they hold, and what our members decided about it — blocks, mutes, likes and boosts."
 msgstr ""
 
 #: moderation/templates/moderation/account_purge.html
@@ -4164,9 +3985,7 @@ msgid "Let %(handle)s back"
 msgstr ""
 
 #: moderation/templates/moderation/account_unblock.html
-msgid ""
-"This server deals with the account again from now on. The follows a "
-"suspension cut stay cut, and what a purge forgot stays forgotten."
+msgid "This server deals with the account again from now on. The follows a suspension cut stay cut, and what a purge forgot stays forgotten."
 msgstr ""
 
 #: moderation/templates/moderation/account_unblock.html
@@ -4281,21 +4100,15 @@ msgid "Accepting marks the warning as overturned."
 msgstr ""
 
 #: moderation/templates/moderation/appeal.html
-msgid ""
-"Accepting marks the removal as overturned. What was removed is not put back: "
-"the member may post it again."
+msgid "Accepting marks the removal as overturned. What was removed is not put back: the member may post it again."
 msgstr ""
 
 #: moderation/templates/moderation/appeal.html
-msgid ""
-"Accepting marks the decision as overturned and, if the restriction it set is "
-"still on the account, lifts it."
+msgid "Accepting marks the decision as overturned and, if the restriction it set is still on the account, lifts it."
 msgstr ""
 
 #: moderation/templates/moderation/appeal.html
-msgid ""
-"The member is told your answer on their account page, and by e-mail when "
-"this server sends any."
+msgid "The member is told your answer on their account page, and by e-mail when this server sends any."
 msgstr ""
 
 #: moderation/templates/moderation/appeal.html
@@ -4303,9 +4116,7 @@ msgid "This server sends no e-mail: the member reads the answer by signing in."
 msgstr ""
 
 #: moderation/templates/moderation/appeal.html
-msgid ""
-"You cannot answer this appeal: it is against your own decision, or about "
-"somebody you may not act on."
+msgid "You cannot answer this appeal: it is against your own decision, or about somebody you may not act on."
 msgstr ""
 
 #: moderation/templates/moderation/appeals.html
@@ -4367,8 +4178,7 @@ msgstr ""
 
 #: moderation/templates/moderation/components/decision.html
 #, python-format
-msgid ""
-"The account is erased on %(when)s, unless the suspension is lifted before."
+msgid "The account is erased on %(when)s, unless the suspension is lifted before."
 msgstr ""
 
 #: moderation/templates/moderation/components/decision.html
@@ -4448,9 +4258,7 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> gave <strong>%(target)s</strong> the role "
-"<strong>%(role)s</strong>."
+msgid "<strong>%(by)s</strong> gave <strong>%(target)s</strong> the role <strong>%(role)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4460,9 +4268,7 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> took the role <strong>%(role)s</strong> from "
-"<strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> took the role <strong>%(role)s</strong> from <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4472,16 +4278,12 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"Two-step sign-in was turned off for <strong>%(target)s</strong>, from the "
-"server's command line."
+msgid "Two-step sign-in was turned off for <strong>%(target)s</strong>, from the server's command line."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> turned off two-step sign-in for <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> turned off two-step sign-in for <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4511,28 +4313,22 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> published the announcement <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> published the announcement <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> changed the announcement <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> changed the announcement <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> ended the announcement <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> ended the announcement <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> closed a report on <strong>%(target)s</strong>: "
-"%(outcome)s."
+msgid "<strong>%(by)s</strong> closed a report on <strong>%(target)s</strong>: %(outcome)s."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4542,15 +4338,12 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> reopened a report on <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> reopened a report on <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> changed what a report on <strong>%(target)s</strong> "
-"is about."
+msgid "<strong>%(by)s</strong> changed what a report on <strong>%(target)s</strong> is about."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4560,8 +4353,7 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> changed the block on <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> changed the block on <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4571,39 +4363,32 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> purged what <strong>%(target)s</strong> left here."
+msgid "<strong>%(by)s</strong> purged what <strong>%(target)s</strong> left here."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> stopped deliveries to <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> stopped deliveries to <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> restarted deliveries to <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> restarted deliveries to <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> accepted the sign-up of <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> accepted the sign-up of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> turned down the sign-up of <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> turned down the sign-up of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> deleted the sign-up of <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> deleted the sign-up of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4613,16 +4398,12 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> refused sign-ups from the e-mail provider "
-"<strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> refused sign-ups from the e-mail provider <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> took sign-ups from the e-mail provider "
-"<strong>%(target)s</strong> again."
+msgid "<strong>%(by)s</strong> took sign-ups from the e-mail provider <strong>%(target)s</strong> again."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4632,9 +4413,7 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> withdrew an invitation made by <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> withdrew an invitation made by <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4649,9 +4428,7 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"The end date set by the moderators came: <strong>%(target)s</strong> is let "
-"back."
+msgid "The end date set by the moderators came: <strong>%(target)s</strong> is let back."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4671,33 +4448,27 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"The account of <strong>%(target)s</strong> was erased at their own request."
+msgid "The account of <strong>%(target)s</strong> was erased at their own request."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"The end date set by the moderators came: the account of <strong>%(target)s</"
-"strong> was erased."
+msgid "The end date set by the moderators came: the account of <strong>%(target)s</strong> was erased."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> erased the account of <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> erased the account of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> removed an entry of <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> removed an entry of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> removed a review of <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> removed a review of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4712,29 +4483,22 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> accepted the appeal of <strong>%(target)s</strong>."
+msgid "<strong>%(by)s</strong> accepted the appeal of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> turned down the appeal of <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> turned down the appeal of <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> released a held mention from <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> released a held mention from <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> rejected a held mention from <strong>%(target)s</"
-"strong>."
+msgid "<strong>%(by)s</strong> rejected a held mention from <strong>%(target)s</strong>."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4749,15 +4513,12 @@ msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> showed the hashtag <strong>%(target)s</strong> again."
+msgid "<strong>%(by)s</strong> showed the hashtag <strong>%(target)s</strong> again."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
-msgid ""
-"<strong>%(by)s</strong> sent a report on <strong>%(target)s</strong> on to "
-"its server."
+msgid "<strong>%(by)s</strong> sent a report on <strong>%(target)s</strong> on to its server."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -4993,34 +4754,23 @@ msgid "Decision"
 msgstr ""
 
 #: moderation/templates/moderation/figures.html
-msgid ""
-"Entries are counted from the day they were written down: older ones carry no "
-"such date and are left out."
+msgid "Entries are counted from the day they were written down: older ones carry no such date and are left out."
 msgstr ""
 
 #: moderation/templates/moderation/figures.html
-msgid ""
-"Entries counts what members logged here: imports and media-server syncs are "
-"left out, and marking a season or a series as watched counts once, not once "
-"per episode."
+msgid "Entries counts what members logged here: imports and media-server syncs are left out, and marking a season or a series as watched counts once, not once per episode."
 msgstr ""
 
 #: moderation/templates/moderation/figures.html
-msgid ""
-"Members who signed in counts each member once, at their latest sign-in, so "
-"the earlier period only holds those who have not been back since."
+msgid "Members who signed in counts each member once, at their latest sign-in, so the earlier period only holds those who have not been back since."
 msgstr ""
 
 #: moderation/templates/moderation/figures.html
-msgid ""
-"Sign-up requests counts those still on file: a request is deleted once it is "
-"accepted or expires."
+msgid "Sign-up requests counts those still on file: a request is deleted once it is accepted or expires."
 msgstr ""
 
 #: moderation/templates/moderation/figures.html
-msgid ""
-"Posts received counts the posts of other servers' accounts, by the day they "
-"were published."
+msgid "Posts received counts the posts of other servers' accounts, by the day they were published."
 msgstr ""
 
 #: moderation/templates/moderation/figures.html
@@ -5028,10 +4778,7 @@ msgid "These figures are kept for ten minutes."
 msgstr ""
 
 #: moderation/templates/moderation/hashtags.html
-msgid ""
-"A hidden hashtag's page shows no post and says the hashtag is not listed; "
-"searching for it leads to that page. The posts that carry it stay where else "
-"they are read."
+msgid "A hidden hashtag's page shows no post and says the hashtag is not listed; searching for it leads to that page. The posts that carry it stay where else they are read."
 msgstr ""
 
 #: moderation/templates/moderation/hashtags.html
@@ -5039,9 +4786,7 @@ msgid "Careful"
 msgstr ""
 
 #: moderation/templates/moderation/hashtags.html
-msgid ""
-"Every post of this server carries #movie, #tv, #watched or #rated: hiding "
-"one of them empties its page."
+msgid "Every post of this server carries #movie, #tv, #watched or #rated: hiding one of them empties its page."
 msgstr ""
 
 #: moderation/templates/moderation/hashtags.html
@@ -5065,9 +4810,7 @@ msgid "Used lately"
 msgstr ""
 
 #: moderation/templates/moderation/hashtags.html
-msgid ""
-"The hashtags most often declared by the latest posts, from here and from "
-"other servers. Counted again every ten minutes."
+msgid "The hashtags most often declared by the latest posts, from here and from other servers. Counted again every ten minutes."
 msgstr ""
 
 #: moderation/templates/moderation/hashtags.html
@@ -5157,9 +4900,7 @@ msgid "On time"
 msgstr ""
 
 #: moderation/templates/moderation/health.html
-msgid ""
-"A run is remembered in the cache: a cleared cache forgets them until each "
-"task runs again."
+msgid "A run is remembered in the cache: a cleared cache forgets them until each task runs again."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
@@ -5274,8 +5015,7 @@ msgid "Web Push has its keys."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
-msgid ""
-"WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY are not both set: Web Push is off."
+msgid "WEBPUSH_PUBLIC_KEY and WEBPUSH_PRIVATE_KEY are not both set: Web Push is off."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
@@ -5283,9 +5023,7 @@ msgid "TRUSTED_PROXIES is set."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
-msgid ""
-"TRUSTED_PROXIES is empty: every rate limit counts the proxy's address, not "
-"the visitor's."
+msgid "TRUSTED_PROXIES is empty: every rate limit counts the proxy's address, not the visitor's."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
@@ -5297,8 +5035,7 @@ msgid "Reads from other servers are signed."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
-msgid ""
-"FEDI_SIGNED_FETCH_ENABLED is off: reads from other servers are not signed."
+msgid "FEDI_SIGNED_FETCH_ENABLED is off: reads from other servers are not signed."
 msgstr ""
 
 #: moderation/templates/moderation/health.html
@@ -5386,12 +5123,8 @@ msgstr ""
 
 #: moderation/templates/moderation/held.html
 #, python-format
-msgid ""
-"Mentions that look like spam wait here, unseen by the members, and are "
-"dropped after %(counter)s day if nobody decides."
-msgid_plural ""
-"Mentions that look like spam wait here, unseen by the members, and are "
-"dropped after %(counter)s days if nobody decides."
+msgid "Mentions that look like spam wait here, unseen by the members, and are dropped after %(counter)s day if nobody decides."
+msgid_plural "Mentions that look like spam wait here, unseen by the members, and are dropped after %(counter)s days if nobody decides."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5400,9 +5133,7 @@ msgid "Change the filter"
 msgstr ""
 
 #: moderation/templates/moderation/held.html
-msgid ""
-"Releasing a note lets it through to every member it was sent to, with every "
-"version of it, edits included. The newest version is the one shown."
+msgid "Releasing a note lets it through to every member it was sent to, with every version of it, edits included. The newest version is the one shown."
 msgstr ""
 
 #: moderation/templates/moderation/held.html
@@ -5482,9 +5213,7 @@ msgid "No privacy policy is published."
 msgstr ""
 
 #: moderation/templates/moderation/home.html
-msgid ""
-"The server sends no e-mail: whoever sends a notice reads the answer at their "
-"private link only. EMAIL_HOST in the server's environment turns it on."
+msgid "The server sends no e-mail: whoever sends a notice reads the answer at their private link only. EMAIL_HOST in the server's environment turns it on."
 msgstr ""
 
 #: moderation/templates/moderation/invites.html
@@ -5526,9 +5255,7 @@ msgid "Leaving"
 msgstr ""
 
 #: moderation/templates/moderation/local_account.html
-msgid ""
-"The member asked for their account to be erased. It is hidden as a suspended "
-"one until then, and only they can call it off."
+msgid "The member asked for their account to be erased. It is hidden as a suspended one until then, and only they can call it off."
 msgstr ""
 
 #: moderation/templates/moderation/local_account.html
@@ -5568,15 +5295,11 @@ msgid "Turn two-step sign-in off"
 msgstr ""
 
 #: moderation/templates/moderation/local_account.html
-msgid ""
-"For a member who lost their phone and their backup codes, once you are sure "
-"who is asking."
+msgid "For a member who lost their phone and their backup codes, once you are sure who is asking."
 msgstr ""
 
 #: moderation/templates/moderation/local_account.html
-msgid ""
-"You cannot decide about this account: it is yours, a superuser's, or held by "
-"somebody of your rank or above."
+msgid "You cannot decide about this account: it is yours, a superuser's, or held by somebody of your rank or above."
 msgstr ""
 
 #: moderation/templates/moderation/local_account.html
@@ -5692,15 +5415,11 @@ msgid "Remove an entry of @%(name)s"
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
-msgid ""
-"Nothing is restricted: the member is told, and the warning stays on their "
-"record."
+msgid "Nothing is restricted: the member is told, and the warning stays on their record."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
-msgid ""
-"What they post stays off the feeds of people who do not follow them, here "
-"and on other servers."
+msgid "What they post stays off the feeds of people who do not follow them, here and on other servers."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
@@ -5709,9 +5428,7 @@ msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
 #, python-format
-msgid ""
-"They can only read why and sign out, and nobody can reach them. The account "
-"is erased in %(days)s days unless you lift the suspension before."
+msgid "They can only read why and sign out, and nobody can reach them. The account is erased in %(days)s days unless you lift the suspension before."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
@@ -5719,27 +5436,19 @@ msgid "The account is no longer restricted."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
-msgid ""
-"The review is erased here, and its post is updated on other servers without "
-"it. The rest of the entry stays."
+msgid "The review is erased here, and its post is updated on other servers without it. The rest of the entry stays."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
-msgid ""
-"The entry is taken down as if they had deleted it for good: the post that "
-"told of it is withdrawn here and on other servers."
+msgid "The entry is taken down as if they had deleted it for good: the post that told of it is withdrawn here and on other servers."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
-msgid ""
-"Its post is withdrawn here and on other servers, and its review erased. The "
-"entry stays in their library."
+msgid "Its post is withdrawn here and on other servers, and its review erased. The entry stays in their library."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
-msgid ""
-"They are told what you write below, on their account page and by e-mail when "
-"this server sends any."
+msgid "They are told what you write below, on their account page and by e-mail when this server sends any."
 msgstr ""
 
 #: moderation/templates/moderation/local_decide.html
@@ -5753,15 +5462,11 @@ msgstr ""
 
 #: moderation/templates/moderation/local_erase.html
 #, python-format
-msgid ""
-"This erases the account now, with its %(entries)s entries, %(lists)s lists "
-"and %(answers)s answers, and withdraws what it published on other servers."
+msgid "This erases the account now, with its %(entries)s entries, %(lists)s lists and %(answers)s answers, and withdraws what it published on other servers."
 msgstr ""
 
 #: moderation/templates/moderation/local_erase.html
-msgid ""
-"Kept for three years, with their lines in the moderation log: the decisions "
-"taken about it. After that only what was decided and when remains."
+msgid "Kept for three years, with their lines in the moderation log: the decisions taken about it. After that only what was decided and when remains."
 msgstr ""
 
 #: moderation/templates/moderation/log.html
@@ -5813,22 +5518,16 @@ msgstr ""
 
 #: moderation/templates/moderation/mail/appeal_answered.txt
 #, python-format
-msgid ""
-"The moderators accepted your appeal against the decision of %(when)s "
-"(%(kind)s). It no longer counts against you."
+msgid "The moderators accepted your appeal against the decision of %(when)s (%(kind)s). It no longer counts against you."
 msgstr ""
 
 #: moderation/templates/moderation/mail/appeal_answered.txt
-msgid ""
-"The restriction now on your account comes from a later decision, which this "
-"appeal was not about: it stays."
+msgid "The restriction now on your account comes from a later decision, which this appeal was not about: it stays."
 msgstr ""
 
 #: moderation/templates/moderation/mail/appeal_answered.txt
 #, python-format
-msgid ""
-"The moderators turned down your appeal against the decision of %(when)s "
-"(%(kind)s). The decision stands."
+msgid "The moderators turned down your appeal against the decision of %(when)s (%(kind)s). The decision stands."
 msgstr ""
 
 #: moderation/templates/moderation/mail/appeal_answered.txt
@@ -5858,29 +5557,20 @@ msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
 #, python-format
-msgid ""
-"The moderators of %(server)s are warning you. Nothing is restricted on your "
-"account."
+msgid "The moderators of %(server)s are warning you. Nothing is restricted on your account."
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
-msgid ""
-"Your account is limited: what you post stays off the feeds of people who do "
-"not follow you, here and on other servers."
+msgid "Your account is limited: what you post stays off the feeds of people who do not follow you, here and on other servers."
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
-msgid ""
-"Your account is frozen: you can read, but you cannot post, reply or send "
-"anything."
+msgid "Your account is frozen: you can read, but you cannot post, reply or send anything."
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
 #, python-format
-msgid ""
-"Your account is suspended: you can only read why, and nobody can reach you. "
-"It will be erased on %(when)s unless the moderators lift the suspension "
-"before."
+msgid "Your account is suspended: you can only read why, and nobody can reach you. It will be erased on %(when)s unless the moderators lift the suspension before."
 msgstr ""
 
 #: moderation/templates/moderation/mail/decision.txt
@@ -5939,9 +5629,7 @@ msgstr ""
 
 #: moderation/templates/moderation/mail/new_release.txt
 #, python-format
-msgid ""
-"MovieBuff %(version)s is out, with security fixes. %(server)s runs "
-"%(running)s."
+msgid "MovieBuff %(version)s is out, with security fixes. %(server)s runs %(running)s."
 msgstr ""
 
 #: moderation/templates/moderation/mail/new_release.txt
@@ -5959,9 +5647,7 @@ msgstr ""
 
 #: moderation/templates/moderation/mail/new_release.txt
 #, python-format
-msgid ""
-"You are told because you manage %(server)s. Which versions you hear of is "
-"set in Settings › Notifications:"
+msgid "You are told because you manage %(server)s. Which versions you hear of is set in Settings › Notifications:"
 msgstr ""
 
 #: moderation/templates/moderation/mail/new_release_subject.txt
@@ -5989,9 +5675,7 @@ msgid "- you can ask for it to be looked at again by writing to %(address)s;"
 msgstr ""
 
 #: moderation/templates/moderation/mail/notice_decided.txt
-msgid ""
-"- you can also bring the matter before a court, or report illegal content to "
-"the authorities of your country."
+msgid "- you can also bring the matter before a court, or report illegal content to the authorities of your country."
 msgstr ""
 
 #: moderation/templates/moderation/mail/notice_decided_subject.txt
@@ -6065,12 +5749,8 @@ msgstr[1] ""
 
 #: moderation/templates/moderation/partials/held_rows.html
 #, python-format
-msgid ""
-"%(counter)s version: the newest is shown, and releasing lets every one of "
-"them through."
-msgid_plural ""
-"%(counter)s versions: the newest is shown, and releasing lets every one of "
-"them through."
+msgid "%(counter)s version: the newest is shown, and releasing lets every one of them through."
+msgid_plural "%(counter)s versions: the newest is shown, and releasing lets every one of them through."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -6263,25 +5943,16 @@ msgid "How moderation works here"
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
-msgid ""
-"Anybody signed in can report an account or a post from its menu, saying what "
-"is wrong. Reports reach this server's moderators, who decide what to do by "
-"hand: no decision here is made by a machine."
+msgid "Anybody signed in can report an account or a post from its menu, saying what is wrong. Reports reach this server's moderators, who decide what to do by hand: no decision here is made by a machine."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
 #, python-format
-msgid ""
-"Anybody, with an account here or not, can also <a href=\"%(url)s\">report "
-"content</a> they believe illegal or against the rules. They are given a "
-"private page where they read what was decided, and are told by e-mail too "
-"when this server sends e-mail."
+msgid "Anybody, with an account here or not, can also <a href=\"%(url)s\">report content</a> they believe illegal or against the rules. They are given a private page where they read what was decided, and are told by e-mail too when this server sends e-mail."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
-msgid ""
-"A report about an account on another server can also be passed on to that "
-"server's moderators, without saying who reported it."
+msgid "A report about an account on another server can also be passed on to that server's moderators, without saying who reported it."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
@@ -6289,9 +5960,7 @@ msgid "To contest a decision, write to the contact address above."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
-msgid ""
-"This server has not yet published an address where somebody can contest a "
-"decision."
+msgid "This server has not yet published an address where somebody can contest a decision."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
@@ -6299,10 +5968,7 @@ msgid "Moderated servers"
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
-msgid ""
-"Suspended: nothing is exchanged with them. Limited: kept off the feeds of "
-"whoever does not follow their accounts, and a follow from them waits for an "
-"answer."
+msgid "Suspended: nothing is exchanged with them. Limited: kept off the feeds of whoever does not follow their accounts, and a follow from them waits for an answer."
 msgstr ""
 
 #: moderation/templates/moderation/public/about.html
@@ -6314,21 +5980,15 @@ msgid "This server has not published its legal notice yet."
 msgstr ""
 
 #: moderation/templates/moderation/public/legal.html
-msgid ""
-"This server runs MovieBuff, free software under the GNU Affero General "
-"Public License version 3 or later."
+msgid "This server runs MovieBuff, free software under the GNU Affero General Public License version 3 or later."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice.html
-msgid ""
-"Point this server's moderators at a post or an account shown here that you "
-"believe illegal or against the rules. You need no account to do it."
+msgid "Point this server's moderators at a post or an account shown here that you believe illegal or against the rules. You need no account to do it."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice.html
-msgid ""
-"Signed in, you can also report a post or an account from its own menu, which "
-"offers its recent posts to choose from."
+msgid "Signed in, you can also report a post or an account from its own menu, which offers its recent posts to choose from."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice.html
@@ -6341,10 +6001,7 @@ msgstr ""
 
 #: moderation/templates/moderation/public/notice.html
 #, python-format
-msgid ""
-"What you send is read by this server's moderators, and kept as its <a "
-"href=\"%(url)s\">privacy policy</a> says. The account you report is never "
-"told who you are."
+msgid "What you send is read by this server's moderators, and kept as its <a href=\"%(url)s\">privacy policy</a> says. The account you report is never told who you are."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice.html
@@ -6370,9 +6027,7 @@ msgid "Received on %(when)s."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
-msgid ""
-"Keep this page's address: it is the only way back to it, and it is yours "
-"alone."
+msgid "Keep this page's address: it is the only way back to it, and it is yours alone."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
@@ -6385,9 +6040,7 @@ msgid "Where it stands"
 msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
-msgid ""
-"The moderators have received it and have not decided yet. This page will say "
-"what they decide."
+msgid "The moderators have received it and have not decided yet. This page will say what they decide."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
@@ -6401,15 +6054,11 @@ msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
 #, python-format
-msgid ""
-"You can ask for it to be looked at again by writing to <a href=\"mailto:"
-"%(address)s\">%(address)s</a> with this page's number."
+msgid "You can ask for it to be looked at again by writing to <a href=\"mailto:%(address)s\">%(address)s</a> with this page's number."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice_status.html
-msgid ""
-"You can also bring the matter before a court, or report illegal content to "
-"the authorities of your country."
+msgid "You can also bring the matter before a court, or report illegal content to the authorities of your country."
 msgstr ""
 
 #: moderation/templates/moderation/public/privacy.html
@@ -6505,9 +6154,7 @@ msgid "The report names the account, no post of it."
 msgstr ""
 
 #: moderation/templates/moderation/report.html
-msgid ""
-"Named with no copy kept: reported before copies were kept, or kept past the "
-"time copies are."
+msgid "Named with no copy kept: reported before copies were kept, or kept past the time copies are."
 msgstr ""
 
 #: moderation/templates/moderation/report.html
@@ -6542,9 +6189,7 @@ msgid "What to do about the member"
 msgstr ""
 
 #: moderation/templates/moderation/report.html
-msgid ""
-"The member is told what you write here, and the rules you tick, on their "
-"account page and by e-mail when this server sends any."
+msgid "The member is told what you write here, and the rules you tick, on their account page and by e-mail when this server sends any."
 msgstr ""
 
 #: moderation/templates/moderation/report.html
@@ -6559,9 +6204,7 @@ msgid "What to do with it"
 msgstr ""
 
 #: moderation/templates/moderation/report.html
-msgid ""
-"An action was taken on this account. You can close the report as “Action "
-"taken” below."
+msgid "An action was taken on this account. You can close the report as “Action taken” below."
 msgstr ""
 
 #: moderation/templates/moderation/report.html
@@ -6602,15 +6245,11 @@ msgid "Send it on to %(server)s"
 msgstr ""
 
 #: moderation/templates/moderation/report.html
-msgid ""
-"Their moderators receive the account, the posts and the words, sent by this "
-"server: who reported it is not named."
+msgid "Their moderators receive the account, the posts and the words, sent by this server: who reported it is not named."
 msgstr ""
 
 #: moderation/templates/moderation/report.html
-msgid ""
-"Their moderators receive the account and the posts, sent by this server. The "
-"words stay here: whoever wrote them did not ask for them to go."
+msgid "Their moderators receive the account and the posts, sent by this server. The words stay here: whoever wrote them did not ask for them to go."
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
@@ -6619,15 +6258,11 @@ msgid "Report %(handle)s"
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
-msgid ""
-"The moderators of this server will read what you send. The account is not "
-"told who reported it."
+msgid "The moderators of this server will read what you send. The account is not told who reported it."
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
-msgid ""
-"Tick the posts that show what is wrong. The moderators keep a copy of each "
-"as it reads now."
+msgid "Tick the posts that show what is wrong. The moderators keep a copy of each as it reads now."
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
@@ -6635,9 +6270,7 @@ msgid "A post with no words"
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
-msgid ""
-"You can read none of this account's posts here: the report is about the "
-"account."
+msgid "You can read none of this account's posts here: the report is about the account."
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
@@ -6646,9 +6279,7 @@ msgid "Send it to %(host)s too"
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
-msgid ""
-"Its moderators are the ones who can act on the account itself. They are sent "
-"the report and what you wrote, but not who you are."
+msgid "Its moderators are the ones who can act on the account itself. They are sent the report and what you wrote, but not who you are."
 msgstr ""
 
 #: moderation/templates/moderation/report_form.html
@@ -6730,8 +6361,7 @@ msgid "Nobody holds it."
 msgstr ""
 
 #: moderation/templates/moderation/role_delete.html
-msgid ""
-"This can't be undone: the role would have to be made again, and given again."
+msgid "This can't be undone: the role would have to be made again, and given again."
 msgstr ""
 
 #: moderation/templates/moderation/role_delete.html
@@ -6799,9 +6429,7 @@ msgid "Give the role"
 msgstr ""
 
 #: moderation/templates/moderation/role_form.html
-msgid ""
-"This role grants permissions you don't hold: you can't give it, take it away "
-"or delete it."
+msgid "This role grants permissions you don't hold: you can't give it, take it away or delete it."
 msgstr ""
 
 #: moderation/templates/moderation/roles.html
@@ -6863,9 +6491,7 @@ msgid "Retire"
 msgstr ""
 
 #: moderation/templates/moderation/rule_retire.html
-msgid ""
-"It leaves the About page and the sign-up form. It is kept, retired, so that "
-"the moderation log still says what it was."
+msgid "It leaves the About page and the sign-up form. It is kept, retired, so that the moderation log still says what it was."
 msgstr ""
 
 #: moderation/templates/moderation/rule_retire.html
@@ -6953,17 +6579,13 @@ msgstr ""
 
 #: moderation/templates/moderation/server.html
 #, python-format
-msgid ""
-"Stopped on %(when)s, after failing on seven different days. They start again "
-"on their own once it sends something here."
+msgid "Stopped on %(when)s, after failing on seven different days. They start again on their own once it sends something here."
 msgstr ""
 
 #: moderation/templates/moderation/server.html
 #, python-format
-msgid ""
-"Deliveries failed on %(counter)s day since the last one that got through."
-msgid_plural ""
-"Deliveries failed on %(counter)s days since the last one that got through."
+msgid "Deliveries failed on %(counter)s day since the last one that got through."
+msgid_plural "Deliveries failed on %(counter)s days since the last one that got through."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7008,21 +6630,13 @@ msgstr ""
 
 #: moderation/templates/moderation/server_purge.html
 #, python-format
-msgid ""
-"This forgets the %(counter)s account this server holds of it, with its "
-"posts, reviews and lists. Its answers are emptied rather than deleted, so "
-"that our members' answers under them stay."
-msgid_plural ""
-"This forgets the %(counter)s accounts this server holds of it, with their "
-"posts, reviews and lists. Their answers are emptied rather than deleted, so "
-"that our members' answers under them stay."
+msgid "This forgets the %(counter)s account this server holds of it, with its posts, reviews and lists. Its answers are emptied rather than deleted, so that our members' answers under them stay."
+msgid_plural "This forgets the %(counter)s accounts this server holds of it, with their posts, reviews and lists. Their answers are emptied rather than deleted, so that our members' answers under them stay."
 msgstr[0] ""
 msgstr[1] ""
 
 #: moderation/templates/moderation/server_purge.html
-msgid ""
-"Kept: the reports about its accounts and the copies they hold, and what our "
-"members decided about them — blocks, mutes, likes and boosts."
+msgid "Kept: the reports about its accounts and the copies they hold, and what our members decided about them — blocks, mutes, likes and boosts."
 msgstr ""
 
 #: moderation/templates/moderation/server_unblock.html
@@ -7031,9 +6645,7 @@ msgid "Unblock %(domain)s"
 msgstr ""
 
 #: moderation/templates/moderation/server_unblock.html
-msgid ""
-"This server deals with it again from now on. The follows a suspension cut "
-"stay cut, and what a purge forgot stays forgotten."
+msgid "This server deals with it again from now on. The follows a suspension cut stay cut, and what a purge forgot stays forgotten."
 msgstr ""
 
 #: moderation/templates/moderation/servers.html
@@ -7061,10 +6673,7 @@ msgid "Mention filter"
 msgstr ""
 
 #: moderation/templates/moderation/settings.html
-msgid ""
-"A post from another server that mentions members here is held for the "
-"moderators, under Held, when it looks like spam. Posts from accounts a "
-"member follows are never held."
+msgid "A post from another server that mentions members here is held for the moderators, under Held, when it looks like spam. Posts from accounts a member follows are never held."
 msgstr ""
 
 #: moderation/templates/moderation/sign_ups.html
@@ -7081,11 +6690,8 @@ msgstr ""
 
 #: moderation/templates/moderation/sign_ups.html
 #, python-format
-msgid ""
-"%(counter)s more request waits for its applicant to confirm their address."
-msgid_plural ""
-"%(counter)s more requests wait for their applicants to confirm their "
-"addresses."
+msgid "%(counter)s more request waits for its applicant to confirm their address."
+msgid_plural "%(counter)s more requests wait for their applicants to confirm their addresses."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7094,9 +6700,7 @@ msgid "See them"
 msgstr ""
 
 #: moderation/templates/moderation/sign_ups.html
-msgid ""
-"Each becomes an account, or a request to answer here, once its applicant "
-"follows the link; if not, it is dropped a day after the last link."
+msgid "Each becomes an account, or a request to answer here, once its applicant follows the link; if not, it is dropped a day after the last link."
 msgstr ""
 
 #: moderation/templates/moderation/sign_ups.html
@@ -7136,16 +6740,12 @@ msgid "Your account standing"
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
-msgid ""
-"You can read this page, take a copy of your data and sign out, nothing else. "
-"Nobody can reach your account."
+msgid "You can read this page, take a copy of your data and sign out, nothing else. Nobody can reach your account."
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
 #, python-format
-msgid ""
-"Your account will be erased on %(when)s, unless the moderators lift the "
-"suspension before."
+msgid "Your account will be erased on %(when)s, unless the moderators lift the suspension before."
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
@@ -7166,9 +6766,7 @@ msgid "You can read, but you cannot post, reply, react or follow."
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
-msgid ""
-"What you post stays off the feeds of people who do not follow you, here and "
-"on other servers."
+msgid "What you post stays off the feeds of people who do not follow you, here and on other servers."
 msgstr ""
 
 #: moderation/templates/moderation/standing.html
@@ -7210,8 +6808,7 @@ msgstr ""
 
 #: moderation/views/accounts.py
 #, python-format
-msgid ""
-"What %(handle)s left here is being forgotten. It may take a few minutes."
+msgid "What %(handle)s left here is being forgotten. It may take a few minutes."
 msgstr ""
 
 #: moderation/views/accounts.py
@@ -7256,9 +6853,7 @@ msgid "The appeal is turned down, and the member is told."
 msgstr ""
 
 #: moderation/views/appeals.py
-msgid ""
-"The appeal is accepted, and the member is told. The restriction on the "
-"account comes from a later decision, and stays."
+msgid "The appeal is accepted, and the member is told. The restriction on the account comes from a later decision, and stays."
 msgstr ""
 
 #: moderation/views/appeals.py
@@ -7575,9 +7170,7 @@ msgid "Nothing changed: the account was not restricted."
 msgstr ""
 
 #: moderation/views/members.py
-msgid ""
-"This member asked for their account to be erased: it is hidden until then, "
-"and only they can call it off. Erase it now if it must go sooner."
+msgid "This member asked for their account to be erased: it is hidden until then, and only they can call it off. Erase it now if it must go sooner."
 msgstr ""
 
 #: moderation/views/members.py
@@ -7612,9 +7205,7 @@ msgstr ""
 
 #: moderation/views/notices.py
 #, python-format
-msgid ""
-"Nothing on this server is at “%(address)s”. Give the address of a post or an "
-"account shown here."
+msgid "Nothing on this server is at “%(address)s”. Give the address of a post or an account shown here."
 msgstr ""
 
 #: moderation/views/notices.py
@@ -7680,8 +7271,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: moderation/views/reports.py
-msgid ""
-"None of the posts it names is held here, or they were already out of sight."
+msgid "None of the posts it names is held here, or they were already out of sight."
 msgstr ""
 
 #: moderation/views/reports.py
@@ -7781,8 +7371,7 @@ msgstr ""
 
 #: moderation/views/servers.py
 #, python-format
-msgid ""
-"%(domain)s is no longer blocked. The follows its suspension cut stay cut."
+msgid "%(domain)s is no longer blocked. The follows its suspension cut stay cut."
 msgstr ""
 
 #: moderation/views/servers.py
@@ -7791,8 +7380,7 @@ msgstr ""
 
 #: moderation/views/servers.py
 #, python-format
-msgid ""
-"What %(domain)s left here is being forgotten. It may take a few minutes."
+msgid "What %(domain)s left here is being forgotten. It may take a few minutes."
 msgstr ""
 
 #: moderation/views/servers.py
@@ -8327,9 +7915,7 @@ msgid "The timeline of movies logged on this server"
 msgstr ""
 
 #: moviebuff/pwa/views.py
-msgid ""
-"Log the movies you watch, rate them, review them, and follow movie lovers "
-"anywhere on the Fediverse."
+msgid "Log the movies you watch, rate them, review them, and follow movie lovers anywhere on the Fediverse."
 msgstr ""
 
 #: moviebuff/reviews.py
@@ -8337,9 +7923,7 @@ msgid "This review contains spoilers"
 msgstr ""
 
 #: moviebuff/reviews.py
-msgid ""
-"Readers here and on other servers see a warning first, and open it if they "
-"want to."
+msgid "Readers here and on other servers see a warning first, and open it if they want to."
 msgstr ""
 
 #: moviebuff/reviews.py
@@ -8418,9 +8002,7 @@ msgid "Not allowed"
 msgstr ""
 
 #: moviebuff/templates/403.html
-msgid ""
-"Your account may not open or change this. If you think it should, ask "
-"whoever can give it the right to."
+msgid "Your account may not open or change this. If you think it should, ask whoever can give it the right to."
 msgstr ""
 
 #: moviebuff/templates/403.html moviebuff/templates/404.html
@@ -8438,9 +8020,7 @@ msgid "Page not found"
 msgstr ""
 
 #: moviebuff/templates/404.html
-msgid ""
-"Nothing lives at this address — it may have been removed, or the link may be "
-"wrong."
+msgid "Nothing lives at this address — it may have been removed, or the link may be wrong."
 msgstr ""
 
 #: moviebuff/templates/404.html users/templates/users/home.html
@@ -8475,8 +8055,7 @@ msgstr ""
 #: moviebuff/templates/moviebuff/bring_from.html
 #, python-format
 msgid "%(total)s title your server sent is waiting for you to say what it is."
-msgid_plural ""
-"%(total)s titles your server sent are waiting for you to say what they are."
+msgid_plural "%(total)s titles your server sent are waiting for you to say what they are."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -8575,14 +8154,11 @@ msgid "up to %(episode)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/footer.html
-msgid ""
-"MovieBuff is free and open-source software. It is licensed under the GNU "
-"Affero General Public License version 3 or later."
+msgid "MovieBuff is free and open-source software. It is licensed under the GNU Affero General Public License version 3 or later."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/footer.html
-msgid ""
-"This product uses the TMDB API but is not endorsed or certified by TMDB."
+msgid "This product uses the TMDB API but is not endorsed or certified by TMDB."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/footer.html
@@ -8635,9 +8211,7 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/log_in_for_more.html
 #, python-format
-msgid ""
-"<a href=\"%(login)s\">Log in</a> or <a href=\"%(register_url)s\">create an "
-"account</a> to see everything."
+msgid "<a href=\"%(login)s\">Log in</a> or <a href=\"%(register_url)s\">create an account</a> to see everything."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/log_in_for_more.html
@@ -8672,9 +8246,7 @@ msgid "a movie, a series, an actor…"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
-msgid ""
-"Type a movie or series title, the name of someone who acted in or made one, "
-"or a handle beginning with @ to find an account."
+msgid "Type a movie or series title, the name of someone who acted in or made one, or a handle beginning with @ to find an account."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
@@ -8917,15 +8489,11 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 #, python-format
-msgid ""
-"Your data from %(server)s, for the account %(username)s, made on %(made_on)s."
+msgid "Your data from %(server)s, for the account %(username)s, made on %(made_on)s."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"This archive holds what is yours here, in files you can open with any text "
-"editor or spreadsheet. Dates are written as YYYY-MM-DD, with the time and "
-"the offset from UTC when the time is known."
+msgid "This archive holds what is yours here, in files you can open with any text editor or spreadsheet. Dates are written as YYYY-MM-DD, with the time and the offset from UTC when the time is known."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
@@ -8933,75 +8501,47 @@ msgid "What each file holds"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"account.json: your username, e-mail address, the day you joined, your "
-"profile, and your settings, including which notifications may reach a device."
+msgid "account.json: your username, e-mail address, the day you joined, your profile, and your settings, including which notifications may reach a device."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"films.json: every movie viewing with its grade, review and visibility, the "
-"ones you took back included (they have a removed_at date), and your movie "
-"watchlist."
+msgid "films.json: every movie viewing with its grade, review and visibility, the ones you took back included (they have a removed_at date), and your movie watchlist."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"series.json: the same for series, seasons and episodes, the standings you "
-"set by hand, and your watching sessions. The standings counted from your "
-"viewings are not repeated: your viewings already say them."
+msgid "series.json: the same for series, seasons and episodes, the standings you set by hand, and your watching sessions. The standings counted from your viewings are not repeated: your viewings already say them."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"lists.json: the lists you made, with their entries, notes and who they are "
-"shared with, and the lists shared with you."
+msgid "lists.json: the lists you made, with their entries, notes and who they are shared with, and the lists shared with you."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"social.json: the accounts you follow, those who follow you, those you "
-"blocked and those you muted, each by its address."
+msgid "social.json: the accounts you follow, those who follow you, those you blocked and those you muted, each by its address."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"interactions.json: the likes and boosts you put on posts, and the replies "
-"you wrote."
+msgid "interactions.json: the likes and boosts you put on posts, and the replies you wrote."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"connections.json: the media servers you connected, without any address or "
-"secret, and the imports you made."
+msgid "connections.json: the media servers you connected, without any address or secret, and the imports you made."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"moderation.json: the decisions the moderators took about your account, with "
-"your appeal and its answer if you made one, and the reports you made."
+msgid "moderation.json: the decisions the moderators took about your account, with your appeal and its answer if you made one, and the reports you made."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"outbox.json: what you posted to the Fediverse, as other servers read it "
-"(ActivityPub), including what you kept to your followers or to yourself."
+msgid "outbox.json: what you posted to the Fediverse, as other servers read it (ActivityPub), including what you kept to your followers or to yourself."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"letterboxd/: your movies as the files Letterboxd imports (diary.csv, "
-"watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to "
-"Letterboxd. Series are not in Letterboxd's format: they are only in "
-"series.json."
+msgid "letterboxd/: your movies as the files Letterboxd imports (diary.csv, watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to Letterboxd. Series are not in Letterboxd's format: they are only in series.json."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"In these files, a title or review that starts with =, + or @ has an "
-"apostrophe in front, so that a spreadsheet shows it rather than computing "
-"it. Take the apostrophe off before importing such a movie, or it will not be "
-"recognised."
+msgid "In these files, a title or review that starts with =, + or @ has an apostrophe in front, so that a spreadsheet shows it rather than computing it. Take the apostrophe off before importing such a movie, or it will not be recognised."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
@@ -9009,22 +8549,13 @@ msgid "What is not in it"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-msgid ""
-"Your password, your sessions, your second-step devices and codes, your "
-"account's private key, your notification subscriptions, the secrets and "
-"addresses of your media servers, the addresses you connected from, and what "
-"the moderators wrote for themselves. None of it is yours to take elsewhere, "
-"and some of it would let someone act as you."
+msgid "Your password, your sessions, your second-step devices and codes, your account's private key, your notification subscriptions, the secrets and addresses of your media servers, the addresses you connected from, and what the moderators wrote for themselves. None of it is yours to take elsewhere, and some of it would let someone act as you."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 #, python-format
-msgid ""
-"This archive can be fetched for %(days)s day from the moment it was ready, "
-"then it is deleted. Ask for another from Settings, once a day at most."
-msgid_plural ""
-"This archive can be fetched for %(days)s days from the moment it was ready, "
-"then it is deleted. Ask for another from Settings, once a day at most."
+msgid "This archive can be fetched for %(days)s day from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
+msgid_plural "This archive can be fetched for %(days)s days from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -9372,9 +8903,7 @@ msgid "You are offline"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/offline.html
-msgid ""
-"MovieBuff needs a connection to reach this page. Pages you have already "
-"opened stay available."
+msgid "MovieBuff needs a connection to reach this page. Pages you have already opened stay available."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/offline.html
@@ -9391,9 +8920,7 @@ msgid "Install %(app_name)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html
-msgid ""
-"Keep it on your home screen: full screen, one tap away, and it still opens "
-"without a connection."
+msgid "Keep it on your home screen: full screen, one tap away, and it still opens without a connection."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/pwa/prompts.html
@@ -9443,17 +8970,11 @@ msgid "Leave it as it is"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid ""
-"Type a movie or series title, or the name of someone who acted in or made "
-"one. To look for accounts instead, begin with @ — <code>@alice</code> on "
-"this server, <code>@alice@example.social</code> anywhere else. Paste a link "
-"to open the post, the movie or the series it names."
+msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid ""
-"Begin with # to read what is filed under a word — <code>#movie</code>, "
-"<code>#watched</code>."
+msgid "Begin with # to read what is filed under a word — <code>#movie</code>, <code>#watched</code>."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -9502,17 +9023,11 @@ msgid "Look for everyone in movies instead"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid ""
-"A link opens a post this server has received — one written here, or one from "
-"an account somebody here follows — and it opens a movie or a series that a "
-"catalogue's address names. This one is neither: follow the account whose "
-"posts you want, or look the title up by its name."
+msgid "A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a movie or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid ""
-"Check the spelling, or try the original title. To look for accounts, begin "
-"with @."
+msgid "Check the spelling, or try the original title. To look for accounts, begin with @."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/watch_again.html
@@ -9639,9 +9154,7 @@ msgid "Logged here"
 msgstr ""
 
 #: moviebuff/viewings.py
-msgid ""
-"Posted again for its new readers: replies and reactions to the old post are "
-"gone."
+msgid "Posted again for its new readers: replies and reactions to the old post are gone."
 msgstr ""
 
 #: moviebuff/viewings.py
@@ -9670,9 +9183,7 @@ msgid "Rated there, never logged here."
 msgstr ""
 
 #: moviebuff/visibility.py
-msgid ""
-"Only me keeps it on your own pages and sends it to no other server. Changing "
-"it later takes the post down and publishes it again."
+msgid "Only me keeps it on your own pages and sends it to no other server. Changing it later takes the post down and publishes it again."
 msgstr ""
 
 #: movies/templates/movies/add_to_watched.html
@@ -10150,9 +9661,7 @@ msgid "Nothing of this kind yet."
 msgstr ""
 
 #: notifications/templates/notifications/page.html
-msgid ""
-"Nothing has happened yet. Once people follow you, or answer, like or boost "
-"what you post, it turns up here."
+msgid "Nothing has happened yet. Once people follow you, or answer, like or boost what you post, it turns up here."
 msgstr ""
 
 #: notifications/templates/notifications/partials/fresh.html
@@ -10249,17 +9758,11 @@ msgid "On this device"
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
-msgid ""
-"This server has no key for sending notifications to a device, so nothing can "
-"be delivered while MovieBuff is closed. Everything still turns up on the "
-"notifications page."
+msgid "This server has no key for sending notifications to a device, so nothing can be delivered while MovieBuff is closed. Everything still turns up on the notifications page."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
-msgid ""
-"Notifications reach this browser even with MovieBuff closed. What they say "
-"never leaves your device readable: it is encrypted to this browser before it "
-"is sent."
+msgid "Notifications reach this browser even with MovieBuff closed. What they say never leaves your device readable: it is encrypted to this browser before it is sent."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
@@ -10267,15 +9770,11 @@ msgid "This browser cannot show notifications while MovieBuff is closed."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
-msgid ""
-"On iPhone and iPad, notifications only work from the Home Screen: tap Share, "
-"then Add to Home Screen, and switch them on from there."
+msgid "On iPhone and iPad, notifications only work from the Home Screen: tap Share, then Add to Home Screen, and switch them on from there."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
-msgid ""
-"This browser is refusing notifications for MovieBuff. Undo that in its own "
-"site settings — the page cannot ask again once it has been told no."
+msgid "This browser is refusing notifications for MovieBuff. Undo that in its own site settings — the page cannot ask again once it has been told no."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
@@ -10299,9 +9798,7 @@ msgid "What is worth interrupting you for"
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
-msgid ""
-"Only these reach a device with MovieBuff closed, or ring in a tab left in "
-"the background. Everything turns up on the notifications page either way."
+msgid "Only these reach a device with MovieBuff closed, or ring in a tab left in the background. Everything turns up on the notifications page either way."
 msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html people/crafts.py
@@ -10383,9 +9880,7 @@ msgid "A report you sent was closed: the moderators acted on it."
 msgstr ""
 
 #: notifications/told.py
-msgid ""
-"A report you sent was closed: the moderators found it breaks neither the law "
-"nor this server's rules."
+msgid "A report you sent was closed: the moderators found it breaks neither the law nor this server's rules."
 msgstr ""
 
 #: notifications/told.py
@@ -10410,8 +9905,7 @@ msgid "%(server)s sent titles nothing here could place. Say what they are."
 msgstr ""
 
 #: notifications/told.py
-msgid ""
-"Your media server sent titles nothing here could place. Say what they are."
+msgid "Your media server sent titles nothing here could place. Say what they are."
 msgstr ""
 
 #: notifications/told.py
@@ -11012,9 +10506,7 @@ msgid "That change could not be applied."
 msgstr ""
 
 #: tv/views.py
-msgid ""
-"Your tracking is cleared. The episodes you ticked still count, and say where "
-"you stand."
+msgid "Your tracking is cleared. The episodes you ticked still count, and say where you stand."
 msgstr ""
 
 #: tv/views.py
@@ -11080,26 +10572,19 @@ msgid "Shown instead of your handle. Leave it empty to go by your handle."
 msgstr ""
 
 #: users/forms.py
-msgid ""
-"A few words about you, shown on your profile here and on every server that "
-"reads it."
+msgid "A few words about you, shown on your profile here and on every server that reads it."
 msgstr ""
 
 #: users/forms.py
-msgid ""
-"One link, shown on your profile. A site that links back to you can be "
-"verified from it."
+msgid "One link, shown on your profile. A site that links back to you can be verified from it."
 msgstr ""
 
 #: users/forms.py
-msgid ""
-"The name in your Gravatar address, which is where your picture is fetched "
-"from."
+msgid "The name in your Gravatar address, which is where your picture is fetched from."
 msgstr ""
 
 #: users/forms.py
-msgid ""
-"A Gravatar name is made of letters, digits, dots, dashes and underscores."
+msgid "A Gravatar name is made of letters, digits, dots, dashes and underscores."
 msgstr ""
 
 #: users/forms.py
@@ -11312,48 +10797,31 @@ msgid "Back to Settings"
 msgstr ""
 
 #: users/templates/users/account_leave.html
-msgid ""
-"At once, your account is hidden as a suspended one is: nobody, here or on "
-"other servers, sees your profile, your entries, your lists or your answers "
-"any more, and nothing more of yours is sent out."
+msgid "At once, your account is hidden as a suspended one is: nobody, here or on other servers, sees your profile, your entries, your lists or your answers any more, and nothing more of yours is sent out."
 msgstr ""
 
 #: users/templates/users/account_leave.html
 #, python-format
-msgid ""
-"After %(days)s day, it is erased for good: your viewings, grades, reviews, "
-"watchlists, lists, answers, imports, connections, the accounts you follow "
-"and those who follow you."
-msgid_plural ""
-"After %(days)s days, it is erased for good: your viewings, grades, reviews, "
-"watchlists, lists, answers, imports, connections, the accounts you follow "
-"and those who follow you."
+msgid "After %(days)s day, it is erased for good: your viewings, grades, reviews, watchlists, lists, answers, imports, connections, the accounts you follow and those who follow you."
+msgid_plural "After %(days)s days, it is erased for good: your viewings, grades, reviews, watchlists, lists, answers, imports, connections, the accounts you follow and those who follow you."
 msgstr[0] ""
 msgstr[1] ""
 
 #: users/templates/users/account_leave.html
-msgid ""
-"Other servers are then sent a request to delete the account and what it "
-"posted. Most do, but this server cannot make them."
+msgid "Other servers are then sent a request to delete the account and what it posted. Most do, but this server cannot make them."
 msgstr ""
 
 #: users/templates/users/account_leave.html
-msgid ""
-"Until then you can change your mind: sign in, and call it off from the page "
-"you are shown. Your account comes back as it was."
+msgid "Until then you can change your mind: sign in, and call it off from the page you are shown. Your account comes back as it was."
 msgstr ""
 
 #: users/templates/users/account_leave.html
 #, python-format
-msgid ""
-"Before you go, you can <a href=\"%(export_url)s\">take a copy of what you "
-"keep here</a>."
+msgid "Before you go, you can <a href=\"%(export_url)s\">take a copy of what you keep here</a>."
 msgstr ""
 
 #: users/templates/users/account_leave.html
-msgid ""
-"To be sure it is you, give your password, and a code from your app or a "
-"backup code if you sign in with two steps."
+msgid "To be sure it is you, give your password, and a code from your app or a backup code if you sign in with two steps."
 msgstr ""
 
 #: users/templates/users/account_leave.html
@@ -11366,9 +10834,7 @@ msgid "Your account is being deleted"
 msgstr ""
 
 #: users/templates/users/account_leaving.html
-msgid ""
-"You asked for your account to be deleted. It is hidden from everyone, here "
-"and on other servers."
+msgid "You asked for your account to be deleted. It is hidden from everyone, here and on other servers."
 msgstr ""
 
 #: users/templates/users/account_leaving.html
@@ -11378,9 +10844,7 @@ msgstr ""
 
 #: users/templates/users/account_leaving.html
 #, python-format
-msgid ""
-"Until then, you can still <a href=\"%(export_url)s\">take a copy of what you "
-"keep here</a>."
+msgid "Until then, you can still <a href=\"%(export_url)s\">take a copy of what you keep here</a>."
 msgstr ""
 
 #: users/templates/users/account_leaving.html
@@ -11388,9 +10852,7 @@ msgid "Changed your mind?"
 msgstr ""
 
 #: users/templates/users/account_leaving.html
-msgid ""
-"Call it off and your account comes back as it was; other servers are told it "
-"is back."
+msgid "Call it off and your account comes back as it was; other servers are told it is back."
 msgstr ""
 
 #: users/templates/users/account_leaving.html
@@ -11428,9 +10890,7 @@ msgid "On"
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
-msgid ""
-"Signing in asks for your password, then for a code from your authenticator "
-"app or one of your backup codes."
+msgid "Signing in asks for your password, then for a code from your authenticator app or one of your backup codes."
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
@@ -11455,9 +10915,7 @@ msgid "Off"
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
-msgid ""
-"Your password alone signs you in. With two-step sign-in, somebody who learns "
-"it still can't get in without your phone."
+msgid "Your password alone signs you in. With two-step sign-in, somebody who learns it still can't get in without your phone."
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
@@ -11467,12 +10925,8 @@ msgstr ""
 
 #: users/templates/users/components/security_panel.html
 #, python-format
-msgid ""
-"Your account is hidden at once, and erased after %(days)s day; until then "
-"you can call it off."
-msgid_plural ""
-"Your account is hidden at once, and erased after %(days)s days; until then "
-"you can call it off."
+msgid "Your account is hidden at once, and erased after %(days)s day; until then you can call it off."
+msgid_plural "Your account is hidden at once, and erased after %(days)s days; until then you can call it off."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11485,17 +10939,11 @@ msgid "Export my data"
 msgstr ""
 
 #: users/templates/users/data_export.html
-msgid ""
-"Get a copy of what is yours here, in one zip file: your account, your movies "
-"and series, your lists, who you follow and who follows you, what you posted "
-"to the Fediverse, and your movies as files Letterboxd can import. A README "
-"inside says what each file holds."
+msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted to the Fediverse, and your movies as files Letterboxd can import. A README inside says what each file holds."
 msgstr ""
 
 #: users/templates/users/data_export.html
-msgid ""
-"Left out: your password, sessions, two-step codes, private keys, "
-"notification subscriptions and the secrets of your media servers."
+msgid "Left out: your password, sessions, two-step codes, private keys, notification subscriptions and the secrets of your media servers."
 msgstr ""
 
 #: users/templates/users/data_export.html
@@ -11508,8 +10956,7 @@ msgstr ""
 
 #: users/templates/users/data_export.html
 #, python-format
-msgid ""
-"Made for you, %(size)s. You can fetch it until %(until)s, then it is deleted."
+msgid "Made for you, %(size)s. You can fetch it until %(until)s, then it is deleted."
 msgstr ""
 
 #: users/templates/users/data_export.html
@@ -11521,9 +10968,7 @@ msgid "Being prepared"
 msgstr ""
 
 #: users/templates/users/data_export.html
-msgid ""
-"It is being made. Come back to this page in a few minutes: you will also be "
-"told in your notifications when it is ready."
+msgid "It is being made. Come back to this page in a few minutes: you will also be told in your notifications when it is ready."
 msgstr ""
 
 #: users/templates/users/data_export.html
@@ -11532,10 +10977,8 @@ msgstr ""
 
 #: users/templates/users/data_export.html
 #, python-format
-msgid ""
-"The last archive was deleted: one is kept %(days)s day. Ask for another."
-msgid_plural ""
-"The last archive was deleted: one is kept %(days)s days. Ask for another."
+msgid "The last archive was deleted: one is kept %(days)s day. Ask for another."
+msgid_plural "The last archive was deleted: one is kept %(days)s days. Ask for another."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11554,12 +10997,8 @@ msgstr ""
 
 #: users/templates/users/data_export.html
 #, python-format
-msgid ""
-"It is made in the background, kept %(days)s day for you alone to fetch, then "
-"deleted."
-msgid_plural ""
-"It is made in the background, kept %(days)s days for you alone to fetch, "
-"then deleted."
+msgid "It is made in the background, kept %(days)s day for you alone to fetch, then deleted."
+msgid_plural "It is made in the background, kept %(days)s days for you alone to fetch, then deleted."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11568,9 +11007,7 @@ msgid "Welcome to MovieBuff"
 msgstr ""
 
 #: users/templates/users/home.html
-msgid ""
-"Track what you watch, discover new favorites, and share reviews — all in a "
-"clean, fast interface."
+msgid "Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface."
 msgstr ""
 
 #: users/templates/users/home.html
@@ -11590,9 +11027,7 @@ msgid "Discover"
 msgstr ""
 
 #: users/templates/users/home.html
-msgid ""
-"Find movies by title and explore details like ratings, runtime, posters, and "
-"more."
+msgid "Find movies by title and explore details like ratings, runtime, posters, and more."
 msgstr ""
 
 #: users/templates/users/home.html
@@ -11600,9 +11035,7 @@ msgid "Track"
 msgstr ""
 
 #: users/templates/users/home.html
-msgid ""
-"Add movies to your watchlist or mark them as watched to keep your history "
-"tidy."
+msgid "Add movies to your watchlist or mark them as watched to keep your history tidy."
 msgstr ""
 
 #: users/templates/users/home.html
@@ -11614,10 +11047,7 @@ msgid "Disclaimer"
 msgstr ""
 
 #: users/templates/users/home.html
-msgid ""
-"This server is for demonstration and development only. It runs the latest "
-"development commits and data may be reset or deleted at any time. Do not "
-"store critical or sensitive information."
+msgid "This server is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
 msgstr ""
 
 #: users/templates/users/home.html
@@ -11649,9 +11079,7 @@ msgid "Create one"
 msgstr ""
 
 #: users/templates/users/login_verify.html
-msgid ""
-"Enter the six-digit code your authenticator app shows for this account, or "
-"one of your backup codes."
+msgid "Enter the six-digit code your authenticator app shows for this account, or one of your backup codes."
 msgstr ""
 
 #: users/templates/users/login_verify.html
@@ -11659,9 +11087,7 @@ msgid "Sign in"
 msgstr ""
 
 #: users/templates/users/login_verify.html
-msgid ""
-"Lost your phone and your backup codes? Ask whoever runs this server to turn "
-"two-step sign-in off for your account."
+msgid "Lost your phone and your backup codes? Ask whoever runs this server to turn two-step sign-in off for your account."
 msgstr ""
 
 #: users/templates/users/mail/accepted.txt
@@ -11680,8 +11106,7 @@ msgstr ""
 
 #: users/templates/users/mail/confirm.txt
 #, python-format
-msgid ""
-"Somebody, probably you, asked for an account on %(server)s with this address."
+msgid "Somebody, probably you, asked for an account on %(server)s with this address."
 msgstr ""
 
 #: users/templates/users/mail/confirm.txt
@@ -11696,9 +11121,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: users/templates/users/mail/confirm.txt
-msgid ""
-"If you did not ask for it, do nothing: the request is dropped once the link "
-"runs out."
+msgid "If you did not ask for it, do nothing: the request is dropped once the link runs out."
 msgstr ""
 
 #: users/templates/users/mail/confirm_subject.txt
@@ -11708,9 +11131,7 @@ msgstr ""
 
 #: users/templates/users/mail/refused.txt
 #, python-format
-msgid ""
-"A moderator of %(server)s turned down your request for the account "
-"%(username)s."
+msgid "A moderator of %(server)s turned down your request for the account %(username)s."
 msgstr ""
 
 #: users/templates/users/mail/refused.txt
@@ -11719,12 +11140,8 @@ msgstr ""
 
 #: users/templates/users/mail/refused.txt
 #, python-format
-msgid ""
-"The name is held for %(days)s day; then it is free again, and you may ask "
-"once more."
-msgid_plural ""
-"The name is held for %(days)s days; then it is free again, and you may ask "
-"once more."
+msgid "The name is held for %(days)s day; then it is free again, and you may ask once more."
+msgid_plural "The name is held for %(days)s days; then it is free again, and you may ask once more."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -11745,15 +11162,11 @@ msgstr ""
 
 #: users/templates/users/profile_search_results.html
 #, python-format
-msgid ""
-"That server did not answer, so nothing can be said about “%(query)s” yet. "
-"The account may well be there — try again in a few minutes."
+msgid "That server did not answer, so nothing can be said about “%(query)s” yet. The account may well be there — try again in a few minutes."
 msgstr ""
 
 #: users/templates/users/profile_search_results.html
-msgid ""
-"An account on another server is found by its full handle — "
-"<code>@alice@example.social</code>. One here needs only <code>@alice</code>."
+msgid "An account on another server is found by its full handle — <code>@alice@example.social</code>. One here needs only <code>@alice</code>."
 msgstr ""
 
 #: users/templates/users/register.html
@@ -11761,21 +11174,16 @@ msgid "Create your account"
 msgstr ""
 
 #: users/templates/users/register.html
-msgid ""
-"This invitation can no longer be used: it ran out, expired or was withdrawn."
+msgid "This invitation can no longer be used: it ran out, expired or was withdrawn."
 msgstr ""
 
 #: users/templates/users/register.html
-msgid ""
-"This server isn't taking new accounts. You can still follow its members from "
-"an account on any other server of the Fediverse."
+msgid "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse."
 msgstr ""
 
 #: users/templates/users/register.html
 #, python-format
-msgid ""
-"You were invited by %(name)s: your account is made without waiting for a "
-"moderator."
+msgid "You were invited by %(name)s: your account is made without waiting for a moderator."
 msgstr ""
 
 #: users/templates/users/register.html
@@ -11784,10 +11192,7 @@ msgstr ""
 
 #: users/templates/users/register.html
 #, python-format
-msgid ""
-"I agree to the <a href=\"%(rules)s\" target=\"_blank\" "
-"rel=\"noopener\">rules</a> and the <a href=\"%(terms)s\" target=\"_blank\" "
-"rel=\"noopener\">terms of service</a>"
+msgid "I agree to the <a href=\"%(rules)s\" target=\"_blank\" rel=\"noopener\">rules</a> and the <a href=\"%(terms)s\" target=\"_blank\" rel=\"noopener\">terms of service</a>"
 msgstr ""
 
 #: users/templates/users/register.html
@@ -11833,9 +11238,7 @@ msgid "Appearance"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"Light or dark, on every browser you sign in from. Following your device "
-"needs scripting; without it the site stays light."
+msgid "Light or dark, on every browser you sign in from. Following your device needs scripting; without it the site stays light."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11847,9 +11250,7 @@ msgid "Follow the language I read in"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"A movie opens on a different day in each country. This is the one your "
-"calendar counts from."
+msgid "A movie opens on a different day in each country. This is the one your calendar counts from."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11861,9 +11262,7 @@ msgid "Count specials in a show's progress"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"Off by default: a show reads as complete once everything but its specials is "
-"watched."
+msgid "Off by default: a show reads as complete once everything but its specials is watched."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11875,9 +11274,7 @@ msgid "Hide spoilers about series"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"What people say about an episode you have not reached yet stays folded until "
-"you open it, on the series you are watching or mean to watch."
+msgid "What people say about an episode you have not reached yet stays folded until you open it, on the series you are watching or mean to watch."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11885,9 +11282,7 @@ msgid "Your data"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"Get a copy of what is yours here: your movies, series and lists, who you "
-"follow, what you posted, and your movies for Letterboxd."
+msgid "Get a copy of what is yours here: your movies, series and lists, who you follow, what you posted, and your movies for Letterboxd."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11903,24 +11298,16 @@ msgid "Approve new followers"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"Anyone who wants to follow you asks first, and you accept or refuse. Your "
-"current followers stay. Turning this off accepts every request still "
-"waiting, but for those from a server this one's moderators limit."
+msgid "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting, but for those from a server this one's moderators limit."
 msgstr ""
 
 #: users/templates/users/settings.html
 #, python-format
-msgid ""
-"This decides who may follow you, not who may read what you post: that is "
-"chosen for each thing you watch, rate, review or add to your watchlist, and "
-"by default in <a href=\"%(privacy_url)s\">Privacy</a>."
+msgid "This decides who may follow you, not who may read what you post: that is chosen for each thing you watch, rate, review or add to your watchlist, and by default in <a href=\"%(privacy_url)s\">Privacy</a>."
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"What leaves this server cannot be taken back from the servers that received "
-"it."
+msgid "What leaves this server cannot be taken back from the servers that received it."
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -11928,20 +11315,12 @@ msgid "Nothing you do here leaves this server while the switch above is off."
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid ""
-"Who can see what I watch, rate, review and add to my watchlist, unless I say "
-"otherwise"
+msgid "Who can see what I watch, rate, review and add to my watchlist, unless I say otherwise"
 msgstr ""
 
 #: users/templates/users/settings.html
 #, python-format
-msgid ""
-"Used for what you mark watched or add to your watchlist in one tap, what you "
-"import and what your media server reports. This decides who may read what "
-"you post, not who may follow you: to choose your followers, the accounts "
-"Followers only is for, turn on <a href=\"%(federation_url)s\">Approve new "
-"followers</a> in Federation. What you already watched, rated, reviewed or "
-"added keeps its own."
+msgid "Used for what you mark watched or add to your watchlist in one tap, what you import and what your media server reports. This decides who may read what you post, not who may follow you: to choose your followers, the accounts Followers only is for, turn on <a href=\"%(federation_url)s\">Approve new followers</a> in Federation. What you already watched, rated, reviewed or added keeps its own."
 msgstr ""
 
 #: users/templates/users/sign_up_confirm.html
@@ -11958,33 +11337,23 @@ msgid "Confirm my address"
 msgstr ""
 
 #: users/templates/users/sign_up_confirm.html
-msgid ""
-"This link does not work: it ran out, a newer one replaced it, or it was used "
-"already. Sign in to have a new one sent, or sign up again."
+msgid "This link does not work: it ran out, a newer one replaced it, or it was used already. Sign in to have a new one sent, or sign up again."
 msgstr ""
 
 #: users/templates/users/sign_up_sent.html
 #, python-format
-msgid ""
-"We sent a link to <strong>%(address)s</strong>. Follow it to confirm the "
-"address is yours."
+msgid "We sent a link to <strong>%(address)s</strong>. Follow it to confirm the address is yours."
 msgstr ""
 
 #: users/templates/users/sign_up_sent.html
 #, python-format
-msgid ""
-"The link works for %(hours)s hour. Nothing came? Look in your spam folder, "
-"or have it sent again."
-msgid_plural ""
-"The link works for %(hours)s hours. Nothing came? Look in your spam folder, "
-"or have it sent again."
+msgid "The link works for %(hours)s hour. Nothing came? Look in your spam folder, or have it sent again."
+msgid_plural "The link works for %(hours)s hours. Nothing came? Look in your spam folder, or have it sent again."
 msgstr[0] ""
 msgstr[1] ""
 
 #: users/templates/users/sign_up_sent.html
-msgid ""
-"No link is waiting to be confirmed from this browser. If you followed it "
-"already, sign in."
+msgid "No link is waiting to be confirmed from this browser. If you followed it already, sign in."
 msgstr ""
 
 #: users/templates/users/two_factor_codes.html
@@ -11997,15 +11366,11 @@ msgid "Backup codes"
 msgstr ""
 
 #: users/templates/users/two_factor_codes.html
-msgid ""
-"Each one signs you in once in place of a code from your app, if you lose "
-"your phone. Keep them somewhere safe — a password manager, or on paper."
+msgid "Each one signs you in once in place of a code from your app, if you lose your phone. Keep them somewhere safe — a password manager, or on paper."
 msgstr ""
 
 #: users/templates/users/two_factor_codes.html
-msgid ""
-"They are shown only now. Leaving this page without them means making new "
-"ones."
+msgid "They are shown only now. Leaving this page without them means making new ones."
 msgstr ""
 
 #: users/templates/users/two_factor_codes.html
@@ -12017,9 +11382,7 @@ msgid "Turn on"
 msgstr ""
 
 #: users/templates/users/two_factor_enrol.html
-msgid ""
-"Open an authenticator app on your phone — Aegis, FreeOTP, Google "
-"Authenticator, 1Password… — and add an account with this QR code."
+msgid "Open an authenticator app on your phone — Aegis, FreeOTP, Google Authenticator, 1Password… — and add an account with this QR code."
 msgstr ""
 
 #: users/templates/users/two_factor_enrol.html
@@ -12040,8 +11403,7 @@ msgstr ""
 
 #: users/templates/users/two_factor_enrol.html
 #, python-format
-msgid ""
-"Type your password and the six-digit code the app now shows under %(issuer)s."
+msgid "Type your password and the six-digit code the app now shows under %(issuer)s."
 msgstr ""
 
 #: users/templates/users/two_factor_off.html
@@ -12049,16 +11411,11 @@ msgid "Turn off two-step sign-in"
 msgstr ""
 
 #: users/templates/users/two_factor_off.html
-msgid ""
-"Your password alone will sign you in again, and your backup codes stop "
-"working. You can turn it back on at any time, with a new secret."
+msgid "Your password alone will sign you in again, and your backup codes stop working. You can turn it back on at any time, with a new secret."
 msgstr ""
 
 #: users/templates/users/two_factor_renew.html
-msgid ""
-"Your current backup codes stop working, used or not, and ten new ones are "
-"shown once. To be sure it is you, give your password and a code from your "
-"app, or one of your backup codes."
+msgid "Your current backup codes stop working, used or not, and ten new ones are shown once. To be sure it is you, give your password and a code from your app, or one of your backup codes."
 msgstr ""
 
 #: users/templates/users/user_profile.html
@@ -12118,9 +11475,7 @@ msgid "Nothing this month."
 msgstr ""
 
 #: users/templates/users/user_profile.html
-msgid ""
-"Put a movie on your watchlist or start a series, and this is where you will "
-"see when the next one arrives."
+msgid "Put a movie on your watchlist or start a series, and this is where you will see when the next one arrives."
 msgstr ""
 
 #: users/templates/users/user_profile.html
@@ -12163,9 +11518,7 @@ msgid "@%(name)s has nothing on their watchlist."
 msgstr ""
 
 #: users/two_factor.py
-msgid ""
-"Too many wrong codes from the app in the last day. Use one of your backup "
-"codes, or try again tomorrow."
+msgid "Too many wrong codes from the app in the last day. Use one of your backup codes, or try again tomorrow."
 msgstr ""
 
 #: users/two_factor.py
@@ -12173,16 +11526,13 @@ msgid "That code is not right, or was already used."
 msgstr ""
 
 #: users/two_factor.py
-msgid ""
-"Too soon after a wrong code. Wait a few seconds, then type the code again."
+msgid "Too soon after a wrong code. Wait a few seconds, then type the code again."
 msgstr ""
 
 #: users/two_factor.py
 #, python-format
-msgid ""
-"Too many wrong codes. Wait %(minutes)d minute, then type the code again."
-msgid_plural ""
-"Too many wrong codes. Wait %(minutes)d minutes, then type the code again."
+msgid "Too many wrong codes. Wait %(minutes)d minute, then type the code again."
+msgid_plural "Too many wrong codes. Wait %(minutes)d minutes, then type the code again."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12219,8 +11569,7 @@ msgstr[1] ""
 
 #: users/views_export.py
 #, python-format
-msgid ""
-"You asked for an archive already today. You can ask again after %(when)s."
+msgid "You asked for an archive already today. You can ask again after %(when)s."
 msgstr ""
 
 #: users/views_export.py
@@ -12244,9 +11593,7 @@ msgid "Your account is suspended by the moderators."
 msgstr ""
 
 #: users/views_leaving.py
-msgid ""
-"It cannot be deleted from here while that holds. Write to the moderators if "
-"you want it erased."
+msgid "It cannot be deleted from here while that holds. Write to the moderators if you want it erased."
 msgstr ""
 
 #: users/views_leaving.py
@@ -12274,9 +11621,7 @@ msgid "Your account is ready. Sign in to start."
 msgstr ""
 
 #: users/views_sign_up.py
-msgid ""
-"Too many links went to this address lately: none was sent now. Have it sent "
-"again later."
+msgid "Too many links went to this address lately: none was sent now. Have it sent again later."
 msgstr ""
 
 #: users/views_sign_up.py
@@ -12308,9 +11653,7 @@ msgid "Your address is confirmed and your account is ready. Sign in to start."
 msgstr ""
 
 #: users/views_sign_up.py
-msgid ""
-"Your address is confirmed. You can sign in as soon as a moderator accepts "
-"your account."
+msgid "Your address is confirmed. You can sign in as soon as a moderator accepts your account."
 msgstr ""
 
 #: users/views_two_factor.py
@@ -12345,8 +11688,7 @@ msgid "Two-step sign-in is on. You were signed out everywhere else."
 msgstr ""
 
 #: users/views_two_factor.py
-msgid ""
-"That code is not right. Check the time on your phone, then try the next one."
+msgid "That code is not right. Check the time on your phone, then try the next one."
 msgstr ""
 
 #: users/views_two_factor.py
