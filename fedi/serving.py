@@ -1,9 +1,11 @@
 """Serving what is ours to another server: who signed a read, and what that lets them have."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import wraps
+from math import ceil
 
 from django.conf import settings
+from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotFound, JsonResponse
 from django.urls import get_resolver
 from django.utils.cache import patch_cache_control, patch_vary_headers
@@ -19,6 +21,9 @@ from moviebuff.visibility import may_fetch_ours
 # Beyond this a page offset overflows the database's 64-bit row counter and the query fails.
 LAST_PAGE = 2**31
 
+# Items on one page of an outbox or a follow collection.
+PAGE_SIZE = 10
+
 # Seconds a shared cache may keep an answer that is the same for every reader: long enough
 # to serve the servers a boost sends all at once from one copy.
 SHARED_FOR = 60
@@ -33,6 +38,42 @@ def page_number(asked: str) -> int:
     if not 1 <= page <= LAST_PAGE:
         raise Http404
     return page
+
+
+def paged_collection(
+    url: str, rows: QuerySet, asked: str | None, items: Callable[[list[Model]], list]
+) -> dict:
+    """Return the ``OrderedCollection`` of ``rows`` at ``url``, newest first, or its page ``asked``.
+
+    Rows written in the same instant are told apart by key, or a page boundary repeats or skips one.
+    """
+    rows = rows.order_by("-created_at", "-pk")
+    total = rows.count()
+    last_page = max(1, ceil(total / PAGE_SIZE))
+    context = ["https://www.w3.org/ns/activitystreams"]
+    if not asked:
+        return {
+            "@context": context,
+            "id": url,
+            "type": "OrderedCollection",
+            "totalItems": total,
+            "first": f"{url}?page=1",
+            "last": f"{url}?page={last_page}",
+        }
+    page = page_number(asked)
+    start = (page - 1) * PAGE_SIZE
+    data = {
+        "@context": context,
+        "id": f"{url}?page={page}",
+        "type": "OrderedCollectionPage",
+        "partOf": url,
+        "orderedItems": items(list(rows[start : start + PAGE_SIZE])),
+    }
+    if page < last_page:
+        data["next"] = f"{url}?page={page + 1}"
+    if page > 1:
+        data["prev"] = f"{url}?page={page - 1}"
+    return data
 
 
 def shared(response):

@@ -9,19 +9,13 @@
 - Reviews and replies say which language they are written in, here and to other servers.
 - Each title of an import links to its page on Letterboxd or MyAnimeList.
 - Titles matched or offered in an import open their page here in a new tab.
+- The interface is available in Basque.
+- Each interface language is named in itself in the language menus.
 
 ### Changed
 
 - Watching a title takes it off your watchlist, unless you turn this off in Settings.
 - Requests to other servers name the MovieBuff version and the server they come from.
-
-### Fixed
-
-- Deleting a post now takes it down on BookWyrm servers too.
-- A delivery from a server that is briefly unreachable is no longer lost.
-- Posts and accounts deleted elsewhere now go from here whenever this server keeps a copy.
-- An account's address answers in any case, as its WebFinger name already did.
-- An account's address pasted into the search opens its profile.
 - An import's Find it page also has Back to the list and Leave this one out above the results.
 - A server gets a member's recent posts once, however many of its accounts follow them.
 - A follow asked again by its server is answered without resending posts or notifying.
@@ -32,17 +26,19 @@
 - A delivery from a briefly unreachable server is kept and read once it answers.
 - Posts and accounts deleted elsewhere go from here too.
 - An account's address answers in any case, as its WebFinger name already did.
+- An account's address pasted into the search opens its profile.
 - Search and imports find titles TMDB hides by default.
 - The Activity tab orders filled-in past and imports by when they happened.
-- Imports no longer fail on a file holding values of the wrong kind or out of range.
-- Imports no longer fail on a damaged or password-protected file.
-- A Letterboxd or Trakt export too large or locked is refused saying so, not as the wrong file.
+- An import skips values of the wrong kind or out of range in the file.
+- An import refuses a damaged or password-protected file with a message.
+- A Letterboxd or Trakt export too large or locked is refused saying why.
 - Your follow of an account survives its server answering one of your replies or likes.
 - An account that unfollows you leaves your followers whichever way its server says so.
-- A delivery that is not a JSON object is refused at the door, not failed after it.
-- Answers, boosts and deletions leave only once saved, so a failed action sends nothing.
+- A delivery that is not a JSON object is refused on arrival.
+- An answer, boost or deletion that fails to save reaches no other server.
 - With federation off for the whole server, deleting a post tells no other server.
 - A send to a server that cannot answer for now is retried, and stopped when it never will.
+- Other servers paging through an outbox or follower list see each item exactly once.
 
 ### Upgrading
 

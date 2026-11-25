@@ -4,7 +4,6 @@ import re
 from collections.abc import Callable
 from datetime import timedelta
 from functools import wraps
-from math import ceil
 from typing import Any, NamedTuple
 from urllib.parse import urlparse
 from xml.sax.saxutils import quoteattr
@@ -12,6 +11,7 @@ from xml.sax.saxutils import quoteattr
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
@@ -154,6 +154,7 @@ from .serving import (
     as2,
     open_to_browsers,
     page_number,
+    paged_collection,
     reader_for,
     refused,
     shaped_by_signer,
@@ -189,7 +190,6 @@ from .utils_remote import (
     peer_link,
 )
 
-PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
 
 # Said where a boost of a post not written for everyone is refused: a boost publishes it to
@@ -1181,6 +1181,17 @@ def _member_named(username: str):
     return members_named([username]).get(username)
 
 
+def _federated_member(username: str) -> AbstractBaseUser:
+    """Return the member whose collections ``username`` addresses, spelled exactly; else 404.
+
+    A suspended member has none to serve.
+    """
+    user = get_object_or_404(get_user_model(), username=username)
+    if is_suspended_member(user):
+        raise Http404
+    return user
+
+
 # How long a browser keeps a 301 to a member's spelling.
 REDIRECT_KEPT_FOR = 24 * 60 * 60
 
@@ -1293,11 +1304,8 @@ def outbox(request, username):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    User = get_user_model()
-    user = get_object_or_404(User, username=username)
+    user = _federated_member(username)
     profile = get_or_create_profile(user)
-    if is_suspended_member(user):
-        raise Http404
     if not wants_activitypub(request):
         # An outbox is for other servers; a reader wants the account's page. The redirect must still
         # say it is one of two answers this address gives, or a cache hands it to the next peer.
@@ -1318,41 +1326,13 @@ def outbox(request, username):
         shown = FOR_A_FOLLOWER
     else:
         shown = OPEN_VISIBILITIES
-    activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown).order_by(
-        "-created_at"
+    activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown)
+    data = paged_collection(
+        absolute_url(reverse("outbox", args=[username])),
+        activities,
+        request.GET.get("page"),
+        lambda page: served([as_first_sight(a.payload, a.ap_id) for a in page]),
     )
-    outbox_url = absolute_url(reverse("outbox", args=[username]))
-    total = activities.count()
-    page = request.GET.get("page")
-
-    if page:
-        page = page_number(page)
-        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-        start = (page - 1) * PAGE_SIZE
-        end = start + PAGE_SIZE
-        items = served([as_first_sight(a.payload, a.ap_id) for a in activities[start:end]])
-        data = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"{outbox_url}?page={page}",
-            "type": "OrderedCollectionPage",
-            "partOf": outbox_url,
-            "orderedItems": items,
-        }
-        if page < last_page:
-            data["next"] = f"{outbox_url}?page={page + 1}"
-        if page > 1:
-            data["prev"] = f"{outbox_url}?page={page - 1}"
-        return as2(data, signer=signer or kept_out)
-
-    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": outbox_url,
-        "type": "OrderedCollection",
-        "totalItems": total,
-        "first": f"{outbox_url}?page=1",
-        "last": f"{outbox_url}?page={last_page}",
-    }
     return as2(data, signer=signer or kept_out)
 
 
@@ -1495,9 +1475,7 @@ def shelf(request, username, shelf):
     shelf_state = WIRE_TO_SHELF_STATE.get(shelf)
     if shelf_state is None:
         raise Http404("No such shelf")
-    user = get_object_or_404(get_user_model(), username=username)
-    if is_suspended_member(user):
-        raise Http404
+    user = _federated_member(username)
     profile = getattr(user, "userprofile", None)
     # A member who publishes nothing has no public standing: served empty, as for a reader kept from
     # them.
@@ -1526,54 +1504,21 @@ def followers(request, username):
     if not _wants_collection_json(request):
         return _follow_collection_page(request, username, kind=FOLLOWERS)
 
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404 from None
-
-    profile = get_or_create_profile(user)
-    if not profile.fedi_enabled or is_suspended_member(user):
+    user = _federated_member(username)
+    if not get_or_create_profile(user).fedi_enabled:
         raise Http404
 
     actor = user.fediactor
-    followers_url = absolute_url(reverse("followers", args=[username]))
-    followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at")
+    followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED)
     kept_out = refused(request, actor)
     if kept_out:
         followers_qs = followers_qs.none()
-    total = followers_qs.count()
-    page = request.GET.get("page")
-
-    if page:
-        page = page_number(page)
-        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-        start = (page - 1) * PAGE_SIZE
-        end = start + PAGE_SIZE
-        items = [f.remote_actor_id for f in followers_qs[start:end]]
-        data = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"{followers_url}?page={page}",
-            "type": "OrderedCollectionPage",
-            "partOf": followers_url,
-            "orderedItems": items,
-        }
-        if page < last_page:
-            data["next"] = f"{followers_url}?page={page + 1}"
-        if page > 1:
-            data["prev"] = f"{followers_url}?page={page - 1}"
-        response = JsonResponse(data, content_type="application/activity+json")
-        return shaped_by_signer(response, refused=kept_out)
-
-    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": followers_url,
-        "type": "OrderedCollection",
-        "totalItems": total,
-        "first": f"{followers_url}?page=1",
-        "last": f"{followers_url}?page={last_page}",
-    }
+    data = paged_collection(
+        absolute_url(reverse("followers", args=[username])),
+        followers_qs,
+        request.GET.get("page"),
+        lambda page: [f.remote_actor_id for f in page],
+    )
     response = JsonResponse(data, content_type="application/activity+json")
     return shaped_by_signer(response, refused=kept_out)
 
@@ -1587,54 +1532,21 @@ def following(request, username):
     if not _wants_collection_json(request):
         return _follow_collection_page(request, username, kind=FOLLOWING)
 
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404 from None
-
-    profile = get_or_create_profile(user)
-    if not profile.fedi_enabled or is_suspended_member(user):
+    user = _federated_member(username)
+    if not get_or_create_profile(user).fedi_enabled:
         raise Http404
 
     actor = user.fediactor
-    following_url = absolute_url(reverse("following", args=[username]))
-    following_qs = actor.following.filter(state=FediFollowing.ACCEPTED).order_by("-created_at")
+    following_qs = actor.following.filter(state=FediFollowing.ACCEPTED)
     kept_out = refused(request, actor)
     if kept_out:
         following_qs = following_qs.none()
-    total = following_qs.count()
-    page = request.GET.get("page")
-
-    if page:
-        page = page_number(page)
-        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-        start = (page - 1) * PAGE_SIZE
-        end = start + PAGE_SIZE
-        items = [f.remote_actor_id for f in following_qs[start:end]]
-        data = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"{following_url}?page={page}",
-            "type": "OrderedCollectionPage",
-            "partOf": following_url,
-            "orderedItems": items,
-        }
-        if page < last_page:
-            data["next"] = f"{following_url}?page={page + 1}"
-        if page > 1:
-            data["prev"] = f"{following_url}?page={page - 1}"
-        response = JsonResponse(data, content_type="application/activity+json")
-        return shaped_by_signer(response, refused=kept_out)
-
-    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": following_url,
-        "type": "OrderedCollection",
-        "totalItems": total,
-        "first": f"{following_url}?page=1",
-        "last": f"{following_url}?page={last_page}",
-    }
+    data = paged_collection(
+        absolute_url(reverse("following", args=[username])),
+        following_qs,
+        request.GET.get("page"),
+        lambda page: [f.remote_actor_id for f in page],
+    )
     response = JsonResponse(data, content_type="application/activity+json")
     return shaped_by_signer(response, refused=kept_out)
 
