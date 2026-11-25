@@ -2295,9 +2295,12 @@ def _inbox_refusal(request):
     if is_suspended(key_id.split("#", 1)[0]):
         # Nothing from a suspended server or account is read; a 4xx tells a sender not to retry.
         return HttpResponse(status=403)
+    # Read as it is kept and taken in later: UTF-8 text holding one JSON object.
     try:
-        json.loads(request.body)
-    except Exception:
+        activity = json.loads(request.body.decode())
+    except (ValueError, RecursionError):
+        return HttpResponse(status=400)
+    if not isinstance(activity, dict):
         return HttpResponse(status=400)
     return None
 

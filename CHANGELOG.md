@@ -37,6 +37,7 @@
 - A Letterboxd or Trakt export too large or locked is refused saying so, not as the wrong file.
 - Your follow of an account survives its server answering one of your replies or likes.
 - An account that unfollows you leaves your followers whichever way its server says so.
+- A delivery that is not a JSON object is refused at the door, not failed after it.
 
 ### Upgrading
 

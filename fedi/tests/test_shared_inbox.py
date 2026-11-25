@@ -19,7 +19,7 @@ from fedi.models import (
     FediRemoteReview,
     FediReply,
 )
-from fedi.views import shared_inbox
+from fedi.views import inbox, shared_inbox
 from movies.models import Movie
 from notifications.models import Notification
 from notifications.tests.harness import a_member, a_post
@@ -265,6 +265,40 @@ class SharedInboxRoutingTests(TestCase):
         request = self.post({"type": "Follow", "actor": self.remote_actor}, CONTENT_LENGTH="abc")
 
         self.assertEqual(shared_inbox(request).status_code, 400)
+
+    def test_a_body_that_is_no_json_object_is_refused_before_it_is_kept(self):
+        create = {
+            "type": "Create",
+            "id": "https://remote.example/notes/1/activity",
+            "actor": self.remote_actor,
+            "to": [self.actor_id],
+            "object": {"type": "Note", "id": "https://remote.example/notes/1"},
+        }
+        bodies = {
+            "a list": b"[]",
+            "a number": b"1",
+            "a string": b'"x"',
+            "UTF-16": json.dumps(create).encode("utf-16"),
+        }
+        inboxes = {
+            "shared": shared_inbox,
+            "personal": lambda request: inbox(request, "alice"),
+        }
+        for body_name, body in bodies.items():
+            for inbox_name, deliver in inboxes.items():
+                with self.subTest(body=body_name, inbox=inbox_name):
+                    request = self.factory.post(
+                        "/inbox",
+                        body,
+                        content_type=AP_CT,
+                        HTTP_SIGNATURE=f'keyId="{self.remote_actor}#main-key",signature="c2ln"',
+                    )
+                    with patch("fedi.views.process_inbox_activity.delay") as queued:
+                        response = deliver(request)
+
+                    self.assertEqual(response.status_code, 400)
+                    queued.assert_not_called()
+                    self.assertFalse(FediInboxActivity.objects.exists())
 
     @override_settings(FEDI_INBOX_RATELIMIT=2)
     def test_one_delivery_costs_one_turn_of_the_rate_limit(self):

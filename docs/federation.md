@@ -309,8 +309,8 @@ incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` c
 
 - At the door: `401` without a `Signature` `keyId` (an RFC 9421-only sender falls back to
   draft-cavage), `415` for another media type, `413` when `Content-Length` says over 1 MiB, `429`
-  past the rate limit, `403` from a suspended server or account, `400` for invalid JSON; otherwise
-  `202`.
+  past the rate limit, `403` from a suspended server or account, `400` for a body that is not one
+  JSON object in UTF-8; otherwise `202`.
 - The signature is verified after the `202` and before any side effect; a delivery that fails
   verification is dropped, its body with it. When the signer's actor cannot be read for now (no
   answer, a `5xx` other than `501`, `401`, `408`, `429`), the key last read from them is used. With
