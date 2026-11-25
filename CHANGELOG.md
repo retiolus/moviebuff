@@ -11,6 +11,7 @@
 - Titles matched or offered in an import open their page here in a new tab.
 - The interface is available in Basque.
 - Each interface language is named in itself in the language menus.
+- A server running its own changes can link every page to its own source code.
 
 ### Changed
 

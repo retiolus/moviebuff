@@ -3,7 +3,7 @@ from django.utils.functional import SimpleLazyObject
 from fedi.selectors import moviebuff_hosts
 
 from .navigation import items_for
-from .version import REPOSITORY, running_version
+from .version import running_version, source_url
 
 
 def navigation(request):
@@ -28,4 +28,4 @@ def csp_nonce(request):
 
 
 def version(request):
-    return {"MOVIEBUFF_VERSION": running_version(), "MOVIEBUFF_SOURCE": REPOSITORY}
+    return {"MOVIEBUFF_VERSION": running_version(), "MOVIEBUFF_SOURCE": source_url()}

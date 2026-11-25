@@ -355,6 +355,8 @@ OTP_TOTP_ISSUER = parsed_domain.hostname
 # Contact in the Wikidata User-Agent (Wikimedia requires one): e-mail or page; defaults to the
 # server.
 WIKIDATA_CONTACT = env("WIKIDATA_CONTACT", default="")
+# Where this server's own code can be read, as the AGPL asks of a modified server.
+SOURCE_URL = env("SOURCE_URL", default="")
 # False sends no request to Codeberg, which would otherwise see this server's address.
 RELEASE_CHECK_ENABLED = env.bool("RELEASE_CHECK_ENABLED", default=True)
 # Instance facts for NodeInfo; the software identity is in fedi/views.py.

@@ -86,3 +86,13 @@ class FooterTests(TestCase):
             html=True,
         )
         self.assertContains(page, f'href="{REPOSITORY}"')
+
+    @override_settings(SOURCE_URL="https://git.example.com/me/moviebuff")
+    def test_a_server_naming_its_own_code_links_to_it(self):
+        shown = Version(release="0.2.0", commits=5, commit="4802b251")
+        with patch("moviebuff.context_processors.running_version", return_value=shown):
+            page = self.client.get(reverse("about"))
+
+        self.assertContains(page, 'href="https://git.example.com/me/moviebuff"')
+        self.assertContains(page, 'href="https://git.example.com/me/moviebuff/commit/4802b251"')
+        self.assertNotContains(page, f'href="{REPOSITORY}')

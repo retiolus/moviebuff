@@ -95,7 +95,7 @@ from moviebuff.shelves import (
     shelf_view,
 )
 from moviebuff.throttle import client_address, log_in_first, may_reach_out, within_budget
-from moviebuff.version import REPOSITORY, running_version
+from moviebuff.version import REPOSITORY, running_version, source_url
 from moviebuff.visibility import (
     FOR_A_FOLLOWER,
     follows_from_afar,
@@ -953,7 +953,6 @@ NODEINFO_SCHEMA = "http://nodeinfo.diaspora.software/ns/schema/"
 # Identity of the software, not the instance: schema ``^[a-z0-9-]+$``; peers match on it to spot a
 # sibling.
 NODEINFO_SOFTWARE_NAME = "moviebuff"
-NODEINFO_REPOSITORY = REPOSITORY
 NODEINFO_HOMEPAGE = REPOSITORY
 
 
@@ -977,7 +976,7 @@ def _nodeinfo_document(version):
     }
     if version == "2.1":
         # 2.0 pins additionalProperties to false; these two came with 2.1.
-        software["repository"] = NODEINFO_REPOSITORY
+        software["repository"] = source_url()
         software["homepage"] = NODEINFO_HOMEPAGE
     return {
         "version": version,

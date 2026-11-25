@@ -74,6 +74,7 @@ nginx -t && systemctl reload nginx
 | `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY` | push notifications; `manage.py webpush_keys` makes a pair |
 | `WEBPUSH_CONTACT` | a `mailto:` address, or an `https://` one with no path, that push services may write to; the server's address otherwise, and instead of one they refuse (`manage.py check` warns) |
 | `CELERY_PEER_READS_QUEUE` | a separate worker for reads from other servers (see Processes) |
+| `SOURCE_URL` | where the code this server runs can be read, linked from every page and NodeInfo; a server running a modified MovieBuff must name its own (GNU AGPL); the official repository otherwise |
 | `WIKIDATA_CONTACT` | an e-mail address or a page, named to Wikimedia in every request to Wikidata; the server's address otherwise |
 | `RELEASE_CHECK_ENABLED` | `False` stops the daily question to Codeberg about a newer release (see below) |
 | `CACHE_DIR`, `EXPORT_DIR`, `JELLYFIN_PLUGIN_DIR` | to keep the cache, data exports and the Jellyfin plugin outside the code directory |

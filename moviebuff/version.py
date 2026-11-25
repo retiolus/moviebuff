@@ -55,9 +55,9 @@ class Version:
     @property
     def url(self) -> str | None:
         if self.is_release:
-            return f"{REPOSITORY}/releases/tag/v{self.release}"
+            return f"{source_url()}/releases/tag/v{self.release}"
         if self.commit and not self.modified:
-            return f"{REPOSITORY}/commit/{self.commit}"
+            return f"{source_url()}/commit/{self.commit}"
         return None
 
 
@@ -76,6 +76,11 @@ def parse(described: str | None) -> Version:
 @cache
 def running_version() -> Version:
     return parse(_described())
+
+
+def source_url() -> str:
+    """Where the code this server runs can be read: its own when it names one, else the official."""
+    return settings.SOURCE_URL or REPOSITORY
 
 
 def user_agent(contact: str = "") -> str:

@@ -100,6 +100,12 @@ class NodeInfoTests(TestCase):
         self.assertTrue(data["software"]["repository"].startswith("https://"))
         self.assertTrue(data["software"]["homepage"].startswith("https://"))
 
+    @override_settings(SOURCE_URL="https://git.example.com/me/moviebuff")
+    def test_2_1_names_the_code_this_server_says_it_runs(self):
+        data = json.loads(nodeinfo_2_1(RequestFactory().get("/nodeinfo/2.1")).content)
+
+        self.assertEqual(data["software"]["repository"], "https://git.example.com/me/moviebuff")
+
     def test_readable_cross_origin(self):
         rf = RequestFactory()
         for path, view in (
