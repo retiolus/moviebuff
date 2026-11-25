@@ -59,7 +59,7 @@ class NeoDBReadsAListPostTests(TestCase):
 
     def publish(self, header=None, works=(FILM,), owner=None, **previous):
         with (
-            patch("fedi.services.list_notes.enqueue_fanout"),
+            patch("fedi.utils.enqueue_fanout"),
             self.captureOnCommitCallbacks(execute=True),
         ):
             act, note_uuid = write_list_note(

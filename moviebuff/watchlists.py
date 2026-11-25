@@ -10,7 +10,7 @@ from django.db.models import Model, Q, QuerySet
 from django.utils import timezone
 
 from fedi.audience import up_to
-from fedi.services.entry_notes import may_deliver
+from fedi.utils import may_deliver
 from moviebuff.shelf_rows import retract
 from moviebuff.viewing_dates import end_of
 from moviebuff.viewings import SOURCE_MANUAL

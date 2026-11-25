@@ -66,6 +66,14 @@ class ReplyAddressingTests(TestCase):
             state=FediFollower.ACCEPTED,
         )
 
+    def answer(self, text, **options):
+        with self.captureOnCommitCallbacks(execute=True):
+            return post_reply(self.actor, self.note_id, text, **options)
+
+    def take_back(self, reply):
+        with self.captureOnCommitCallbacks(execute=True):
+            return withdraw_reply(self.actor, reply)
+
     def targets(self):
         """Return the actor ids anything was queued for delivery to."""
         return {call.args[1] for call in self.sent.call_args_list}
@@ -84,14 +92,14 @@ class ReplyAddressingTests(TestCase):
         )
 
     def test_answering_a_post_addresses_whoever_wrote_it(self):
-        reply = post_reply(self.actor, self.note_id, "Good call.")
+        reply = self.answer("Good call.")
 
         self.assertIn(CAROL, reply.raw["cc"])
         self.assertEqual(self.targets(), {CAROL})
 
     def test_an_answer_is_addressed_the_way_a_public_post_is(self):
         # Public goes in ``to``: Mastodon reads the answered person in ``to`` as unlisted.
-        reply = post_reply(self.actor, self.note_id, "Good call.")
+        reply = self.answer("Good call.")
 
         self.assertEqual(reply.raw["to"], [AS_PUBLIC])
         self.assertIn(self.actor.followers_url, reply.raw["cc"])
@@ -100,7 +108,7 @@ class ReplyAddressingTests(TestCase):
     def test_an_answer_is_delivered_to_the_followers_it_names(self):
         follower = self.follower(DAVE)
 
-        post_reply(self.actor, self.note_id, "Good call.")
+        self.answer("Good call.")
 
         published = FediActivity.objects.filter(type="Create").exclude(id=self.thread.id).get()
         self.assertTrue(FediDelivery.objects.filter(activity=published, follower=follower).exists())
@@ -110,7 +118,7 @@ class ReplyAddressingTests(TestCase):
         # send there repeats the same words.
         self.follower(CAROL)
 
-        post_reply(self.actor, self.note_id, "Good call.")
+        self.answer("Good call.")
 
         self.assertEqual(self.targets(), set())
 
@@ -118,15 +126,15 @@ class ReplyAddressingTests(TestCase):
         # It is named in ``cc`` and it is a collection, not an inbox.
         self.follower(DAVE)
 
-        reply = post_reply(self.actor, self.note_id, "Good call.")
-        withdraw_reply(self.actor, reply)
+        reply = self.answer("Good call.")
+        self.take_back(reply)
 
         self.assertNotIn(self.actor.followers_url, self.targets())
 
     def test_answering_an_answer_reaches_the_person_who_wrote_it(self):
         answered = self.dave_answered_first()
 
-        reply = post_reply(self.actor, self.note_id, "True.", parent_reply=answered)
+        reply = self.answer("True.", parent_reply=answered)
 
         self.assertIn(DAVE, reply.raw["cc"])
         self.assertIn(CAROL, reply.raw["cc"])
@@ -136,9 +144,7 @@ class ReplyAddressingTests(TestCase):
     def test_one_kept_to_a_few_names_the_thread_s_owner_only_if_the_answered_words_did(self):
         answered = self.dave_answered_first()
 
-        reply = post_reply(
-            self.actor, self.note_id, "Psst.", parent_reply=answered, visibility="direct"
-        )
+        reply = self.answer("Psst.", parent_reply=answered, visibility="direct")
 
         self.assertEqual(reply.raw["to"], [DAVE])
         self.assertEqual(self.targets(), {DAVE})
@@ -148,20 +154,16 @@ class ReplyAddressingTests(TestCase):
         answered.raw = {**answered.raw, "to": [CAROL]}
         answered.save(update_fields=["raw"])
 
-        reply = post_reply(
-            self.actor, self.note_id, "Psst.", parent_reply=answered, visibility="direct"
-        )
+        reply = self.answer("Psst.", parent_reply=answered, visibility="direct")
 
         self.assertEqual(reply.raw["to"], [DAVE, CAROL])
 
     def test_going_on_from_one_s_own_answer_talks_to_whoever_it_named(self):
         answered = self.dave_answered_first()
-        mine = post_reply(
-            self.actor, self.note_id, "Psst.", parent_reply=answered, visibility="direct"
-        )
+        mine = self.answer("Psst.", parent_reply=answered, visibility="direct")
         self.sent.reset_mock()
 
-        more = post_reply(self.actor, self.note_id, "And another thing.", parent_reply=mine)
+        more = self.answer("And another thing.", parent_reply=mine)
 
         self.assertEqual(more.raw["to"], [DAVE])
         self.assertEqual(self.targets(), {DAVE})
@@ -169,7 +171,7 @@ class ReplyAddressingTests(TestCase):
     def test_an_answer_carries_the_mention_that_makes_it_a_notification(self):
         answered = self.dave_answered_first()
 
-        reply = post_reply(self.actor, self.note_id, "True.", parent_reply=answered)
+        reply = self.answer("True.", parent_reply=answered)
 
         tags = {tag["href"]: tag for tag in reply.raw["tag"]}
         self.assertEqual(set(tags), {DAVE, CAROL})
@@ -188,7 +190,7 @@ class ReplyAddressingTests(TestCase):
     def test_the_activity_and_the_note_name_the_same_people(self):
         answered = self.dave_answered_first()
 
-        post_reply(self.actor, self.note_id, "True.", parent_reply=answered)
+        self.answer("True.", parent_reply=answered)
 
         published = FediActivity.objects.filter(type="Create").exclude(id=self.thread.id).get()
         self.assertEqual(published.payload["to"], published.payload["object"]["to"])
@@ -201,23 +203,23 @@ class ReplyAddressingTests(TestCase):
         profile.display_name = "Alice B."
         profile.save(update_fields=["display_name"])
 
-        reply = post_reply(self.actor, self.note_id, "Good call.")
+        reply = self.answer("Good call.")
 
         self.assertEqual(reply.author_display_name, "Alice B.")
 
     def test_taking_an_answer_back_tells_everyone_it_was_sent_to(self):
         answered = self.dave_answered_first()
-        reply = post_reply(self.actor, self.note_id, "True.", parent_reply=answered)
+        reply = self.answer("True.", parent_reply=answered)
         self.sent.reset_mock()
 
-        self.assertTrue(withdraw_reply(self.actor, reply))
+        self.assertTrue(self.take_back(reply))
 
         self.assertEqual(self.targets(), {DAVE, CAROL})
 
     def test_taking_an_answer_back_is_said_as_publicly_as_the_answer_was(self):
-        reply = post_reply(self.actor, self.note_id, "Good call.")
+        reply = self.answer("Good call.")
 
-        self.assertTrue(withdraw_reply(self.actor, reply))
+        self.assertTrue(self.take_back(reply))
 
         notice = FediActivity.objects.filter(type="Delete").get()
         self.assertEqual(notice.payload["to"], [AS_PUBLIC])
@@ -226,9 +228,9 @@ class ReplyAddressingTests(TestCase):
 
     def test_the_followers_shown_an_answer_are_told_it_is_gone(self):
         follower = self.follower(DAVE)
-        reply = post_reply(self.actor, self.note_id, "Good call.")
+        reply = self.answer("Good call.")
 
-        self.assertTrue(withdraw_reply(self.actor, reply))
+        self.assertTrue(self.take_back(reply))
 
         notice = FediActivity.objects.filter(type="Delete").get()
         self.assertTrue(FediDelivery.objects.filter(activity=notice, follower=follower).exists())

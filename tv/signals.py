@@ -5,8 +5,8 @@ Not a signal: migrations ``tv.0017`` and ``tv.0018`` import :func:`restate_watch
 
 from __future__ import annotations
 
-from fedi.services.entry_notes import may_deliver
 from fedi.services.tv import WATCH_STATE_FIELD, WIRE_COMPLETE, WIRE_PROGRESS, episode_spans
+from fedi.utils import may_deliver
 from moviebuff.viewing_dates import Precision
 
 from .selectors import session_episodes

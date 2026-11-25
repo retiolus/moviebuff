@@ -7,14 +7,13 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
     announce_off_shelf,
-    may_deliver,
     take_down,
     write_entry_note,
 )
 from fedi.services.notes import forget_note
 from fedi.services.tv import SHELF_STATE_TO_WIRE
 from fedi.services.tv_notes import tv_body
-from fedi.utils import absolute_url
+from fedi.utils import absolute_url, may_deliver
 from moviebuff.shelf_rows import CORRECTION_WINDOW
 from moviebuff.visibility import sayable_in
 

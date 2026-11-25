@@ -49,7 +49,10 @@ class PostReplyTests(TestCase):
         )
 
     def test_an_answer_is_kept_here_and_sent_to_the_server_that_holds_the_post(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             reply = post_reply(self.actor, self.note_id, "good film")
         self.assertIsNotNone(reply)
         self.assertEqual(reply.parent_note_id, self.note_id)
@@ -64,18 +67,27 @@ class PostReplyTests(TestCase):
         self.assertIn(REMOTE_ACTOR_ID, payload["cc"])
 
     def test_an_answer_says_the_language_its_author_wrote_it_in(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             reply = post_reply(self.actor, self.note_id, "beau film", language="fr")
         note = sent.call_args.args[2]["object"]
         self.assertEqual(note["contentMap"], {"fr": note["content"]})
         self.assertEqual(reply.language, "fr")
 
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             post_reply(self.actor, self.note_id, "good film")
         self.assertNotIn("contentMap", sent.call_args.args[2]["object"])
 
     def test_what_somebody_types_is_words_and_never_markup(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             post_reply(self.actor, self.note_id, "<script>alert(1)</script>")
         _actor_id, _target, payload = sent.call_args.args
         self.assertNotIn("<script>", payload["object"]["content"])
@@ -88,7 +100,7 @@ class PostReplyTests(TestCase):
         self.assertIsNone(post_reply(self.actor, "https://elsewhere.example/notes/1", "hello"))
 
     def test_an_answer_reaches_the_feeds_naming_the_post_it_answers(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             post_reply(self.actor, self.note_id, "good film")
         self.assertTrue(FediActivity.objects.filter(actor=self.actor).exists())
         body = self.client.get(reverse("local_timeline")).content.decode()
@@ -137,7 +149,7 @@ class ReplyViewTests(TestCase):
 
     def test_sending_one_puts_the_reader_back_on_the_words_they_wrote(self):
         self.client.force_login(self.user)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 reverse("reply_post"),
                 {"note_id": self.note_id, "content": "good film"},
@@ -151,7 +163,7 @@ class ReplyViewTests(TestCase):
         self.client.force_login(self.user)
         self.assertContains(self.client.get(self.page), '<option value="en" lang="en" selected>')
 
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             self.client.post(
                 reverse("reply_post"),
                 {"note_id": self.note_id, "content": "beau film", "language": "fr"},

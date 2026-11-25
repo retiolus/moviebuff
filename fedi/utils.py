@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_public_key,
 )
 from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
@@ -1585,6 +1586,17 @@ def save_activity(actor, type_: str, payload: dict, visibility: str = "public") 
 # What takes something back. An import's record is served in the outbox, so a peer that walked it
 # holds a copy: only these can tell it the thing is gone, whatever wrote what they name.
 WITHDRAWALS = frozenset({"Delete", "Remove", "Undo"})
+
+
+def may_deliver(user: AbstractBaseUser) -> bool:
+    """Whether what ``user`` does may leave this server at all."""
+    profile = getattr(user, "userprofile", None)
+    return bool(settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled)
+
+
+def fan_out_after_commit(activity: FediActivity) -> None:
+    """Fan ``activity`` out once the transaction writing it commits; a rollback sends nothing."""
+    transaction.on_commit(lambda: enqueue_fanout(activity))
 
 
 def enqueue_fanout(activity: FediActivity) -> int:

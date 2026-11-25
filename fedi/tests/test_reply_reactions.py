@@ -65,7 +65,10 @@ class ReplyReactionTests(TestCase):
 
     def test_liking_an_answer_tells_whoever_wrote_it(self):
         answer = peer_answer(self.NOTE)
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             reaction = put_reaction(self.actor, FediReaction.LIKE, answer.ap_id)
         self.assertIsNotNone(reaction)
         _actor_id, target, payload = sent.call_args.args
@@ -75,7 +78,7 @@ class ReplyReactionTests(TestCase):
 
     def test_an_answer_carries_what_has_been_put_on_it(self):
         answer = peer_answer(self.NOTE)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             put_reaction(self.actor, FediReaction.LIKE, answer.ap_id)
         strip_replies([answer], self.actor)
         self.assertEqual(answer.reactions["likes"], 1)

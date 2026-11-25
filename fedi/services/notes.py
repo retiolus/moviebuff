@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models, transaction
 from django.urls import reverse
@@ -23,7 +22,8 @@ from fedi.utils import (
     absolute_url,
     actor_spellings,
     ap_actor,
-    enqueue_fanout,
+    fan_out_after_commit,
+    may_deliver,
     normalize_ap_id,
 )
 from fedi.utils_remote import is_local_iri
@@ -133,9 +133,8 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
     """
     if not note_id or not act:
         return
-    profile = getattr(user, "userprofile", None)
     actor = getattr(user, "fediactor", None)
-    publish = bool(settings.ACTIVITYPUB_ENABLED and profile and actor and profile.fedi_enabled)
+    publish = actor is not None and may_deliver(user)
     act.visibility = standing_for(act.visibility)
     act.type = "Delete"
     # The row keeps the Create's id, which then answers that it is gone.
@@ -154,7 +153,7 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
 
     notify.forget_post(note_id)
     if publish:
-        transaction.on_commit(lambda: enqueue_fanout(act))
+        fan_out_after_commit(act)
         tell_who_reacted(act, note_id)
 
 
@@ -176,6 +175,7 @@ def withdraw_note_at(user: AbstractBaseUser, note_id: str) -> None:
     withdraw_note(user, note_at(user, note_id), note_id)
 
 
+@transaction.atomic
 def take_down_post(actor: FediActor, note_id: str, *, publish: bool) -> str:
     """Take down ``actor``'s post at ``note_id`` and, when ``publish``, send its ``Delete``."""
     posts = actor.activities.filter(
@@ -204,7 +204,7 @@ def take_down_post(actor: FediActor, note_id: str, *, publish: bool) -> str:
     withdrawal = FediActivity.objects.create(
         actor=actor, ap_id=payload["id"], type="Delete", payload=payload, visibility=visibility
     )
-    enqueue_fanout(withdrawal)
+    fan_out_after_commit(withdrawal)
     tell_who_reacted(withdrawal, note_id)
     return "taken"
 

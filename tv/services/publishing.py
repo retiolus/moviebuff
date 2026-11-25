@@ -11,12 +11,12 @@ from django.utils.translation import pgettext_lazy
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
     announce_off_shelf,
-    may_deliver,
     take_down,
     widest_standing,
 )
 from fedi.services.notes import forget_note, withdraw_note
 from fedi.services.tv import RATING_POST, REVIEW_POST, episodes_in
+from fedi.utils import may_deliver
 from moviebuff.viewing_dates import OLDEST_FIRST, Precision, is_news
 
 from ..models import TvWatch, subject_field

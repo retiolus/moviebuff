@@ -8,6 +8,7 @@ from __future__ import annotations
 from urllib.parse import urlparse
 from uuid import uuid4
 
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import escape
@@ -36,6 +37,7 @@ from ..utils import (
     absolute_url,
     address_in,
     ap_actor,
+    fan_out_after_commit,
     normalize_ap_id,
     peer_moment,
     same_actor,
@@ -346,6 +348,7 @@ class AnswerTooWide(Exception):
     """An answer asked to reach more people than the post it answers."""
 
 
+@transaction.atomic
 def post_reply(
     actor,
     parent_note_id: str,
@@ -486,16 +489,14 @@ def post_reply(
 
     notify.replied(reply, notify.local_brief(actor.user))
 
-    from ..utils import enqueue_fanout
-
     # Our followers hear of it as of a film, unless the answer is for the named accounts alone.
-    enqueue_fanout(published)
+    fan_out_after_commit(published)
     _tell_the_named(actor, named, payload, followers_reached=visibility != Visibility.DIRECT)
     return reply
 
 
 def _tell_the_named(actor, named, payload, *, followers_reached: bool) -> None:
-    """Deliver ``payload`` to each account it names that the fanout did not reach.
+    """Deliver ``payload``, once committed, to each account it names that the fanout did not reach.
 
     An account of ours needs none: the post is already in the table its pages draw from.
     """
@@ -510,11 +511,20 @@ def _tell_the_named(actor, named, payload, *, followers_reached: bool) -> None:
         if followers_reached
         else set()
     )
-    for target in dict.fromkeys(named):
-        if target and target not in delivered and not is_local_iri(target):
+    targets = [
+        target
+        for target in dict.fromkeys(named)
+        if target and target not in delivered and not is_local_iri(target)
+    ]
+
+    def tell():
+        for target in targets:
             _queue(send_to_actor, actor.id, target, payload)
 
+    transaction.on_commit(tell)
 
+
+@transaction.atomic
 def withdraw_reply(actor, reply) -> bool:
     """Take back an answer one of our own accounts wrote (ActivityPub §6.4).
 
@@ -565,9 +575,7 @@ def withdraw_reply(actor, reply) -> bool:
         parent_note_id=reply.parent_note_id,
     )
     forget_notifications_of(reply.ap_id)
-    from ..utils import enqueue_fanout
-
-    enqueue_fanout(withdrawal)
+    fan_out_after_commit(withdrawal)
     _tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
     return True
 

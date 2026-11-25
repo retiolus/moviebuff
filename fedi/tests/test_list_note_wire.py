@@ -119,7 +119,7 @@ class AListNoteOnTheWireTests(TestCase):
         ids = list(ids) or [NOTE_UUID, ACTIVITY_UUID]
         with (
             patch("fedi.services.list_notes.uuid4", side_effect=ids),
-            patch("fedi.services.list_notes.enqueue_fanout"),
+            patch("fedi.utils.enqueue_fanout"),
             self.captureOnCommitCallbacks(execute=True),
         ):
             return write_list_note(
@@ -502,7 +502,7 @@ class AListNoteOnTheWireTests(TestCase):
     def test_a_post_for_another_audience_is_withdrawn_and_written_anew_at_a_new_address(self):
         first, note_uuid = self.write(works=[FILM])
 
-        with patch("fedi.services.notes.enqueue_fanout"):
+        with patch("fedi.utils.enqueue_fanout"):
             act, moved = self.write(
                 a_header(visibility="followers"),
                 [FILM],
@@ -545,7 +545,7 @@ class AListNoteOnTheWireTests(TestCase):
                 profile.fedi_enabled = enabled
                 profile.save(update_fields=["fedi_enabled"])
                 with (
-                    patch("fedi.services.list_notes.enqueue_fanout") as fanned,
+                    patch("fedi.utils.enqueue_fanout") as fanned,
                     self.captureOnCommitCallbacks(execute=True),
                 ):
                     act, _ = write_list_note(

@@ -12,10 +12,10 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.services.entry_notes import may_deliver, take_down_for_good
+from fedi.services.entry_notes import take_down_for_good
 from fedi.services.notes import tell_who_reacted
 from fedi.services.replies import withdraw_reply
-from fedi.utils import absolute_url
+from fedi.utils import absolute_url, may_deliver
 from lists.services import list_delete
 from moviebuff.mail import send_later
 from movies.models import Watched, Watchlist

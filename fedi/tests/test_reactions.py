@@ -57,7 +57,10 @@ class ReactionTests(TestCase):
         )
 
     def test_a_like_is_recorded_and_sent_to_whoever_wrote_the_post(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             like = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         self.assertIsNotNone(like)
         self.assertEqual(like.kind, FediReaction.LIKE)
@@ -68,17 +71,20 @@ class ReactionTests(TestCase):
         self.assertEqual(payload["to"], [REMOTE_ACTOR_ID])
 
     def test_liking_twice_is_liking_once(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             first = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
             again = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         self.assertEqual(first.pk, again.pk)
         self.assertEqual(FediReaction.objects.count(), 1)
 
     def test_taking_a_like_back_names_the_activity_that_made_it(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             like = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         made_by = like.ap_id
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             self.assertTrue(take_reaction(self.actor, FediReaction.LIKE, self.note_id))
         self.assertFalse(FediReaction.objects.exists())
         _actor_id, _target, payload = sent.call_args.args
@@ -90,7 +96,11 @@ class ReactionTests(TestCase):
 
     def test_taking_a_boost_back_twice_over_writes_two_withdrawals_that_answer(self):
         for _ in range(2):
-            with patch("fedi.tasks.send_to_actor.delay"), patch("fedi.utils.enqueue_fanout"):
+            with (
+                patch("fedi.tasks.send_to_actor.delay"),
+                patch("fedi.utils.enqueue_fanout"),
+                self.captureOnCommitCallbacks(execute=True),
+            ):
                 put_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id)
                 self.assertTrue(take_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id))
 
@@ -108,6 +118,7 @@ class ReactionTests(TestCase):
         with (
             patch("fedi.tasks.send_to_actor.delay"),
             patch("fedi.utils.enqueue_fanout") as fanned,
+            self.captureOnCommitCallbacks(execute=True),
         ):
             boost = put_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id)
         self.assertIsNotNone(boost.activity)
@@ -215,7 +226,7 @@ class ReactionViewTests(TestCase):
 
     def test_a_like_toggles_and_answers_with_the_new_count(self):
         self.client.force_login(self.user)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 reverse("like_post"),
                 {"note_id": self.note_id},
@@ -225,7 +236,7 @@ class ReactionViewTests(TestCase):
         self.assertContains(response, "activity-actions")
         self.assertEqual(FediReaction.objects.count(), 1)
 
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             self.client.post(
                 reverse("like_post"),
                 {"note_id": self.note_id},
@@ -235,7 +246,7 @@ class ReactionViewTests(TestCase):
 
     def test_without_script_the_reader_is_put_back_where_they_were(self):
         self.client.force_login(self.user)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             response = self.like(next="/local")
         self.assertRedirects(response, "/local", fetch_redirect_response=False)
 

@@ -772,7 +772,7 @@ class TvFanoutGateTests(TestCase):
 
     def test_a_viewing_is_fanned_out(self):
         with (
-            patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
+            patch("fedi.utils.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
             set_watched(self.user, self.show)

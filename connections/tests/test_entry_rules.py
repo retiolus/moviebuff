@@ -205,7 +205,7 @@ class EpisodeTests(IngestTestCase):
             )
             for number in numbers
         ]
-        with patch("fedi.services.entry_notes.enqueue_fanout") as fanout:
+        with patch("fedi.utils.enqueue_fanout") as fanout:
             with self.captureOnCommitCallbacks(execute=True):
                 ingest.process(events[0])
                 for event in events[1:]:

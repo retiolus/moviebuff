@@ -11,7 +11,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.urls import reverse
@@ -28,7 +27,8 @@ from fedi.utils import (
     absolute_url,
     ap_actor,
     ap_time,
-    enqueue_fanout,
+    fan_out_after_commit,
+    may_deliver,
     update_id,
     wire_body,
 )
@@ -322,7 +322,6 @@ def write_list_note(
     Edited in place for the same readers, else withdrawn and rewritten at a new address.
     """
     actor = owner.fediactor
-    profile = owner.userprofile
     if activity is not None and not stands_in_place(activity, actor, header.visibility):
         if activity.deleted_at is None:
             withdraw_list_note(owner=owner, activity=activity, note_uuid=note_uuid)
@@ -373,8 +372,8 @@ def write_list_note(
         if announce:
             act.backfilled = False
         act.save(update_fields=["type", "payload", "backfilled", "updated_at"])
-    if settings.ACTIVITYPUB_ENABLED and profile.fedi_enabled:
-        transaction.on_commit(lambda: enqueue_fanout(act))
+    if may_deliver(owner):
+        fan_out_after_commit(act)
     return act, note_uuid
 
 

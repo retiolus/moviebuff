@@ -9,10 +9,11 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 
-from fedi.models import FediActivity, FediLike, FediReply
+from fedi.models import FediActivity, FediFollower, FediLike, FediReply
 from lists.services import QUIET, list_create, list_publish
 from moderation.models import AccountDecision, DecisionKind, ModerationAction
 from moderation.selectors_members import ENTRY_LABELS
+from moderation.services.local_accounts import entry_remove
 from movies.models import Movie, Watched, Watchlist
 from movies.tests.factories import logged, shelved
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist, TvWatchSession
@@ -254,6 +255,37 @@ class EntryTests(LocalAccountsTestCase):
         reply.refresh_from_db()
         self.assertIsNotNone(reply.deleted_at)
 
+    def test_an_answer_removal_rolled_back_sends_nothing(self):
+        peer = "https://peer.example/users/bob"
+        FediFollower.objects.create(
+            actor=self.alice.fediactor,
+            remote_actor_id="https://other.example/users/carol",
+            inbox="https://other.example/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+        reply = FediReply.objects.create(
+            parent_note_id="https://peer.example/notes/1",
+            ap_id=f"https://example.com/notes/{self.alice.pk}-answer",
+            author_actor_id=self.alice.fediactor.actor_id,
+            content_html="<p>Rude</p>",
+            published=timezone.now(),
+            raw={"to": [peer], "cc": []},
+        )
+
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as told,
+            patch("fedi.tasks.deliver_activity.delay") as fanned,
+            patch("moderation.services.local_accounts.decide", side_effect=RuntimeError),
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertRaises(RuntimeError),
+        ):
+            entry_remove(by=self.mod, user=self.alice, kind="answer", entry=reply)
+
+        told.assert_not_called()
+        fanned.assert_not_called()
+        reply.refresh_from_db()
+        self.assertIsNone(reply.deleted_at)
+
     def test_what_is_not_the_members_or_not_there_is_answered_404(self):
         bob = a_member("bob")
         theirs = logged(user=bob, movie=self.film, watched_date=OLD)
@@ -293,7 +325,7 @@ class EntryTests(LocalAccountsTestCase):
         review_url = self.remove_url(f"film:{entry.pk}") + "&what=review"
         self.assertContains(self.client.get(self.page()), review_url.replace("&", "&amp;"))
 
-        with patch("fedi.services.entry_notes.enqueue_fanout") as fanout:
+        with patch("fedi.utils.enqueue_fanout") as fanout:
             done = self.remove(f"film:{entry.pk}", what="review", reason="Not here.")
 
         self.assertRedirects(done, self.page() + "#entries", fetch_redirect_response=False)

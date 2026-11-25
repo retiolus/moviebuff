@@ -96,15 +96,13 @@ class ErasingAnAccountTests(TestCase):
     def test_the_shelves_withdraw_nothing_on_the_way_out(self):
         """No post is unsaid: the account leaves in one ``Delete`` (``fedi.services.farewell``)."""
         with (
-            patch("fedi.services.entry_notes.enqueue_fanout") as entries,
-            patch("fedi.services.notes.enqueue_fanout") as withdrawals,
+            patch("fedi.utils.enqueue_fanout") as fanned,
             nothing_leaves(),
         ):
             with self.captureOnCommitCallbacks(execute=True):
                 self.user.delete()
 
-        entries.assert_not_called()
-        withdrawals.assert_not_called()
+        fanned.assert_not_called()
         self.assertEqual(FediFarewell.objects.count(), 1)
 
 

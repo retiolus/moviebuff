@@ -8,9 +8,8 @@ from __future__ import annotations
 import mimetypes
 from uuid import uuid4
 
-from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.db import models, transaction
+from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 
@@ -27,7 +26,7 @@ from fedi.services.notes import (
 )
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, update_id
+from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, fan_out_after_commit, update_id
 from moviebuff.viewing_dates import recorded_moment
 
 # What a note keeps when only its body is rewritten.
@@ -49,11 +48,6 @@ def poster_attachment(url: str, name: str) -> list[dict]:
     """Return the one-element attachment list a poster travels as, ``name`` its alt text."""
     media_type, _ = mimetypes.guess_type(url)
     return [{"type": "Document", "mediaType": media_type or "image/jpeg", "url": url, "name": name}]
-
-
-def may_deliver(user: AbstractBaseUser) -> bool:
-    profile = getattr(user, "userprofile", None)
-    return bool(settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled)
 
 
 def _note_id(row: models.Model) -> str:
@@ -162,7 +156,7 @@ def write_entry_note(
         type(row)._base_manager.filter(pk=row.pk).update(activity=act)
 
     if delivered:
-        transaction.on_commit(lambda: enqueue_fanout(act))
+        fan_out_after_commit(act)
     return act
 
 
@@ -218,7 +212,7 @@ def write_fresh_note(
         recorded_at=recorded_moment(),
     )
     if delivered:
-        transaction.on_commit(lambda: enqueue_fanout(act))
+        fan_out_after_commit(act)
     return act
 
 

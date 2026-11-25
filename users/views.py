@@ -47,7 +47,7 @@ from fedi.services.notes import take_down_post
 from fedi.services.replies import withdraw_reply
 from fedi.services.webfinger import ServerUnreachable, discover_actor
 from fedi.spoilers import guard
-from fedi.utils import normalize_ap_id
+from fedi.utils import may_deliver, normalize_ap_id
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import (
     local_movie_id,
@@ -484,7 +484,7 @@ def delete_activity(request, username):
         messages.success(request, _("Activity deleted and federated."))
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
-    published = get_or_create_profile(request.user).fedi_enabled
+    published = may_deliver(request.user)
     outcome = take_down_post(actor, note_id, publish=published)
     if outcome == "list":
         messages.error(request, _("This post is a list's: delete the list to take it down."))

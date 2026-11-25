@@ -61,7 +61,10 @@ class SlashSpelledNoteTests(TestCase):
         self.assertIsNotNone(known_post(self.note_id, reader=None))
 
     def test_a_like_is_filed_normalized_and_sent_as_minted(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             like = put_reaction(self.actor, FediReaction.LIKE, self.minted)
         self.assertIsNotNone(like)
         self.assertEqual(like.object_id, self.note_id)
@@ -69,7 +72,10 @@ class SlashSpelledNoteTests(TestCase):
         self.assertEqual(target, REMOTE_ACTOR_ID)
         self.assertEqual(payload["object"], self.minted)
 
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             self.assertTrue(take_reaction(self.actor, FediReaction.LIKE, self.minted))
         _actor_id, _target, undo = sent.call_args.args
         self.assertEqual(undo["type"], "Undo")
@@ -78,7 +84,8 @@ class SlashSpelledNoteTests(TestCase):
     def test_a_boost_names_the_post_as_minted(self):
         with (
             patch("fedi.tasks.send_to_actor.delay") as sent,
-            patch("fedi.services.reactions._fanout"),
+            patch("fedi.utils.enqueue_fanout"),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             boost = put_reaction(self.actor, FediReaction.ANNOUNCE, self.minted)
         self.assertEqual(boost.object_id, self.note_id)
@@ -87,7 +94,7 @@ class SlashSpelledNoteTests(TestCase):
         self.assertEqual(payload["object"], self.minted)
 
     def test_the_card_reads_the_like_back_under_its_own_address(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             put_reaction(self.actor, FediReaction.LIKE, self.minted)
         card = build_card(
             self.note,
@@ -106,7 +113,7 @@ class SlashSpelledNoteTests(TestCase):
 
     def test_the_like_button_on_the_page_works(self):
         self.client.force_login(self.user)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 reverse("like_post"),
                 {"note_id": self.minted},
@@ -121,7 +128,11 @@ class SlashSpelledNoteTests(TestCase):
         self.assertContains(page, 'aria-pressed="true"')
 
     def test_an_answer_is_filed_normalized_and_names_the_post_as_minted(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent, patch("fedi.utils.enqueue_fanout"):
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            patch("fedi.utils.enqueue_fanout"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             reply = post_reply(self.actor, self.minted, "agreed")
         self.assertIsNotNone(reply)
         self.assertEqual(reply.parent_note_id, self.note_id)
@@ -144,7 +155,11 @@ class SlashSpelledNoteTests(TestCase):
             published="2026-09-01T00:00:00Z",
             raw={"id": minted_answer, "type": "Note", "attributedTo": REMOTE_ACTOR_ID},
         )
-        with patch("fedi.tasks.send_to_actor.delay") as sent, patch("fedi.utils.enqueue_fanout"):
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            patch("fedi.utils.enqueue_fanout"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             reply = post_reply(self.actor, self.minted, "why?", parent_reply=answer)
         self.assertEqual(reply.parent_reply_id, answer.id)
         _actor_id, _target, payload = sent.call_args.args
@@ -152,7 +167,7 @@ class SlashSpelledNoteTests(TestCase):
 
     def test_a_review_row_holding_the_minted_id_still_gets_its_strip(self):
         # A film page keys its rows on the id the peer minted, slash and all.
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             put_reaction(self.actor, FediReaction.LIKE, self.minted)
         strip = strips_for([self.minted], self.actor)[self.minted]
         self.assertEqual(strip["note_id"], self.note_id)

@@ -423,7 +423,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
             state=FediFollower.ACCEPTED,
         )
 
-        post_reply(self.dave.fediactor, self.post.object_id, "Psst", visibility="direct")
+        with self.captureOnCommitCallbacks(execute=True):
+            post_reply(self.dave.fediactor, self.post.object_id, "Psst", visibility="direct")
 
         published = FediActivity.objects.get(type="Create")
         self.assertEqual(published.payload["to"], [BOB])
@@ -455,7 +456,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
         reply.refresh_from_db()
         self.sent.reset_mock()
 
-        self.assertTrue(withdraw_reply(self.dave.fediactor, reply))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(withdraw_reply(self.dave.fediactor, reply))
 
         notice = FediActivity.objects.get(type="Delete")
         self.assertIn(BOB, notice.payload["cc"])
@@ -487,7 +489,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
         self.sent.reset_mock()
         self.client.force_login(self.dave)
 
-        self.client.post(reverse("delete_activity", args=["dave"]), {"note_id": reply.ap_id})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("delete_activity", args=["dave"]), {"note_id": reply.ap_id})
 
         reply.refresh_from_db()
         self.assertIsNotNone(reply.deleted_at)

@@ -22,7 +22,14 @@ from ..audience import (
 )
 from ..models import FediActivity, FediActor, FediReaction, FediRemoteActivity, FediReply
 from ..selectors import may_read_post
-from ..utils import ap_actor, fragment_id, normalize_ap_id, save_activity, undo_id
+from ..utils import (
+    ap_actor,
+    fan_out_after_commit,
+    fragment_id,
+    normalize_ap_id,
+    save_activity,
+    undo_id,
+)
 from ..utils_remote import is_local_iri
 from .blocks import kept_apart
 from .replies import local_note_activity
@@ -250,7 +257,7 @@ def put_reaction(actor, kind: str, note_id: str) -> FediReaction | None:
 
         notify.reacted(kind, note_id, notify.local_brief(actor.user), ap_id=reaction_ap_id)
     if activity is not None:
-        _fanout(activity)
+        fan_out_after_commit(activity)
         # Whoever wrote the post is not necessarily one of our followers, and a boost nobody
         # tells them about is one they never hear of.
         _tell(actor, author, activity.payload)
@@ -283,16 +290,10 @@ def take_reaction(actor, kind: str, note_id: str) -> bool:
         boosted.save(update_fields=["deleted_at", "updated_at"])
         # Kept in a row of its own, so under the row's address: two taps must not share one id.
         undo = save_activity(actor, "Undo", {k: v for k, v in payload.items() if k != "id"})
-        _fanout(undo)
+        fan_out_after_commit(undo)
         payload = undo.payload
     _tell(actor, author, payload)
     return True
-
-
-def _fanout(activity: FediActivity) -> None:
-    from ..utils import enqueue_fanout
-
-    enqueue_fanout(activity)
 
 
 def _tell(actor, author: str, payload: dict) -> None:
@@ -304,4 +305,4 @@ def _tell(actor, author: str, payload: dict) -> None:
         return
     from ..tasks import _queue, send_to_actor
 
-    _queue(send_to_actor, actor.id, author, payload)
+    transaction.on_commit(lambda: _queue(send_to_actor, actor.id, author, payload))

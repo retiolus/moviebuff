@@ -8,7 +8,6 @@ from __future__ import annotations
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
     announce_off_shelf,
-    may_deliver,
     rewrite_unsent,
     take_down,
     widest_standing,
@@ -19,7 +18,7 @@ from fedi.services.film_notes import viewing_body, watchlist_body
 from fedi.services.movies import ACTION_TO_WIRE, WATCHED, WATCHLIST
 from fedi.services.notes import note_at, withdraw_note_at
 from fedi.services.tv import WIRE_COMPLETE, WIRE_WISHLIST
-from fedi.utils import absolute_url
+from fedi.utils import absolute_url, may_deliver
 from moviebuff.viewing_dates import OLDEST_FIRST
 
 from .models import Watched, Watchlist

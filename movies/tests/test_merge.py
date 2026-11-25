@@ -211,13 +211,11 @@ class MergedPostsTests(TestCase):
 
     def merged(self):
         with (
-            patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
-            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
+            patch("fedi.utils.enqueue_fanout") as fanout,
             self.captureOnCommitCallbacks(execute=True),
         ):
             merge_movies(keep=self.keep, drop=self.drop)
         fanout.assert_not_called()
-        withdrawn.assert_not_called()
 
     def test_a_viewings_post_names_the_film_kept_at_its_own_address_unsent(self):
         entry = logged(user=self.ana, movie=self.drop, watched_date=day(1), rating=4.0)

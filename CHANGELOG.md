@@ -38,6 +38,8 @@
 - Your follow of an account survives its server answering one of your replies or likes.
 - An account that unfollows you leaves your followers whichever way its server says so.
 - A delivery that is not a JSON object is refused at the door, not failed after it.
+- Answers, boosts and deletions leave only once saved, so a failed action sends nothing.
+- With federation off for the whole server, deleting a post tells no other server.
 
 ### Upgrading
 

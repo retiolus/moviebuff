@@ -6,15 +6,20 @@ Only ``Remove`` is emitted, never ``Add``: the entry's ``Create`` is the additio
 from urllib.parse import urlparse
 from uuid import uuid4
 
-from django.conf import settings
-from django.db import transaction
 from django.urls import Resolver404, resolve, reverse
 
 from fedi.audience import OPEN_VISIBILITIES, Visibility, addressed_as
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.tv import WIRE_STATES
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, normalize_ap_id
+from fedi.utils import (
+    AP_CONTEXT,
+    absolute_url,
+    ap_actor,
+    fan_out_after_commit,
+    may_deliver,
+    normalize_ap_id,
+)
 
 
 def shelf_url(username: str, wire_state: str) -> str:
@@ -55,9 +60,8 @@ def publish_removal(user, *, item_url: str, wire_state: str, visibility: str):
         payload=payload,
         visibility=visibility,
     )
-    profile = getattr(user, "userprofile", None)
-    if settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled:
-        transaction.on_commit(lambda: enqueue_fanout(activity))
+    if may_deliver(user):
+        fan_out_after_commit(activity)
     return activity
 
 

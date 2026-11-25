@@ -80,6 +80,7 @@ from .utils import (
     holds,
     inbox_for,
     is_actor_type,
+    may_deliver,
     parse_signature_header,
     post_activity,
     post_as_it_was_signed,
@@ -122,11 +123,6 @@ ANSWERS_AND_WITHDRAWALS = frozenset({"Accept", "Reject", *WITHDRAWALS})
 
 # What an Undo names by its own id (ActivityPub §6.10).
 TAKEN_BACK_BY_UNDO = frozenset({"Follow", "Like", "Announce", "Block"})
-
-
-def _publishes(actor) -> bool:
-    """Whether what ``actor``'s member does may leave this server at all."""
-    return bool(settings.ACTIVITYPUB_ENABLED and get_or_create_profile(actor.user).fedi_enabled)
 
 
 # What still reaches a suspended member: a follow request (turned away), what takes something back
@@ -946,7 +942,7 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
             return False
         # The settings page promises nothing leaves while the switch is off, a queued send or catch-
         # up included.
-        if act.type not in ANSWERS_AND_WITHDRAWALS and not _publishes(act.actor):
+        if act.type not in ANSWERS_AND_WITHDRAWALS and not may_deliver(act.actor.user):
             d.status = FediDelivery.FAILED
             d.last_error = "Federation is off for its author"
             d.save(update_fields=["status", "last_error"])
@@ -1485,7 +1481,7 @@ def backfill_posts(follower_id, limit: int = 20, max_age_days: int = 90) -> int:
 
     if (
         fol.state != FediFollower.ACCEPTED
-        or not _publishes(fol.actor)
+        or not may_deliver(fol.actor.user)
         or is_suspended(fol.actor.actor_id)
     ):
         return 0

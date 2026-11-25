@@ -321,7 +321,7 @@ class DeleteIsNotAPublicationTests(TestCase):
         self.assertTrue(entry.ap_object_id, "the add is expected to have written a note")
         return entry
 
-    @patch("fedi.services.notes.enqueue_fanout")
+    @patch("fedi.utils.enqueue_fanout")
     def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):
         self.shelve()
         profile = self.user.userprofile

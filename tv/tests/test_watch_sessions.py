@@ -532,7 +532,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         run = TvWatchSession.objects.get(user=self.user)
         published, note_id = run.activity, run.ap_object_id
 
-        with mock.patch("fedi.services.notes.enqueue_fanout") as fanout:
+        with mock.patch("fedi.utils.enqueue_fanout") as fanout:
             self.take_back(self.episodes[0])
 
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())

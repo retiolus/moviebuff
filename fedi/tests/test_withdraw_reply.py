@@ -55,7 +55,7 @@ class WithdrawReplyTests(TestCase):
         self.client.force_login(self.user)
 
     def mine(self, said="So did I"):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             return post_reply(self.actor, self.note_id, said)
 
     def theirs(self):
@@ -73,7 +73,7 @@ class WithdrawReplyTests(TestCase):
 
     def test_an_answer_of_ours_can_be_taken_back(self):
         reply = self.mine()
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             self.assertTrue(withdraw_reply(self.actor, reply))
         reply.refresh_from_db()
         self.assertIsNotNone(reply.deleted_at)
@@ -81,14 +81,17 @@ class WithdrawReplyTests(TestCase):
     def test_the_post_that_published_it_stops_serving_the_words(self):
         # A peer walking our outbox would otherwise still be handed them.
         reply = self.mine()
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             withdraw_reply(self.actor, reply)
         published = FediActivity.objects.get(type="Create", payload__object__id=reply.ap_id)
         self.assertIsNotNone(published.deleted_at)
 
     def test_the_server_it_was_sent_to_is_told(self):
         reply = self.mine()
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             withdraw_reply(self.actor, reply)
         _actor_id, target, payload = sent.call_args.args
         self.assertEqual(target, PEER_ACTOR_ID)
@@ -105,14 +108,17 @@ class WithdrawReplyTests(TestCase):
 
     def test_taking_the_same_one_back_twice_is_not_an_error(self):
         reply = self.mine()
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             withdraw_reply(self.actor, reply)
             self.assertTrue(withdraw_reply(self.actor, reply))
         self.assertEqual(sent.call_count, 1)
 
     def test_a_withdrawn_answer_leaves_the_thread(self):
         reply = self.mine()
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             self.client.post("/posts/reply/delete", {"reply": reply.id, "next": "/local"})
         response = self.client.get(f"/notes/{self.note_uuid}")
         self.assertNotContains(response, "So did I")
@@ -147,6 +153,6 @@ class WithdrawReplyTests(TestCase):
         # It names its target as a Tombstone under the key the Create names the note under, so the
         # lookup must say which it wants.
         reply = self.mine()
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             withdraw_reply(self.actor, reply)
         self.assertIsNone(local_note_activity(reply.ap_id))

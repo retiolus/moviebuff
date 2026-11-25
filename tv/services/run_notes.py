@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from fedi.services.entry_notes import may_deliver
 from fedi.services.notes import forget_note, withdraw_note
 from fedi.services.tv import WIRE_COMPLETE, WIRE_PROGRESS, episode_spans
 from fedi.services.tv_notes import filed_under
+from fedi.utils import may_deliver
 from moviebuff.viewing_dates import Precision, is_news
 from moviebuff.visibility import sayable_in
 

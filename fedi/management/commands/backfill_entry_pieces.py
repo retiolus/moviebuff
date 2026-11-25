@@ -12,7 +12,7 @@ from fedi.models import FediActivity
 from fedi.services.movies import ACTION_TO_WIRE
 from fedi.services.pieces import WIRE_STATES, attach_pieces
 from fedi.services.tv import WATCH_STATE_FIELD
-from fedi.utils import enqueue_fanout, update_id
+from fedi.utils import fan_out_after_commit, update_id
 
 BATCH = 500
 
@@ -109,5 +109,5 @@ def _repair(row, note, *, deliver: bool) -> int:
     with transaction.atomic():
         row.save(update_fields=fields)
         if announce:
-            transaction.on_commit(lambda: enqueue_fanout(row))
+            fan_out_after_commit(row)
     return int(announce)

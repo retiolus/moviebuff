@@ -197,6 +197,25 @@ class AWithdrawalReachesWhoReactedTests(TestCase):
         self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
         fanned.assert_not_called()
 
+    @override_settings(ACTIVITYPUB_ENABLED=False)
+    def test_federation_off_on_the_server_the_menu_takes_the_post_down_and_tells_nobody(self):
+        self.follower(CAROL)
+        self.like(BOB)
+        self.client.force_login(self.alice)
+
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as told,
+            patch("fedi.tasks.deliver_activity.delay") as fanned,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.client.post(reverse("delete_activity", args=["alice"]), {"note_id": self.note_id})
+
+        self.act.refresh_from_db()
+        self.assertIsNotNone(self.act.deleted_at)
+        self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
+        told.assert_not_called()
+        fanned.assert_not_called()
+
     def test_a_post_deleted_from_the_menu_is_no_longer_served(self):
         self.client.force_login(self.alice)
         with (

@@ -24,12 +24,10 @@ SERIES = "Eerie. " * 400
 def restored(*options) -> str:
     out = io.StringIO()
     with (
-        patch("fedi.services.entry_notes.enqueue_fanout") as fanout,
-        patch("fedi.services.notes.enqueue_fanout") as withdrawal,
+        patch("fedi.utils.enqueue_fanout") as fanout,
     ):
         call_command("restore_cut_reviews", *options, stdout=out)
     fanout.assert_not_called()
-    withdrawal.assert_not_called()
     return out.getvalue()
 
 
