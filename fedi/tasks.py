@@ -10,6 +10,7 @@ from celery import shared_task
 from celery.exceptions import Retry
 from django.conf import settings
 from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 
@@ -441,11 +442,9 @@ def process_inbox_activity(self, inbox_activity_id):
 
     try:
         if activity_type == "Accept":
-            settled = 0
-            if remote_actor_id:
-                settled = FediFollowing.objects.filter(
-                    actor=actor, remote_actor_id=remote_actor_id
-                ).update(state=FediFollowing.ACCEPTED, last_error="")
+            settled = _follow_answered(actor, remote_actor_id, obj).update(
+                state=FediFollowing.ACCEPTED, last_error=""
+            )
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -463,11 +462,7 @@ def process_inbox_activity(self, inbox_activity_id):
         if activity_type == "Reject":
             # ActivityPub §7.1: the target refused; drop the request so the member is not left on a
             # pending badge.
-            removed = 0
-            if remote_actor_id:
-                removed, _ = FediFollowing.objects.filter(
-                    actor=actor, remote_actor_id=remote_actor_id
-                ).delete()
+            removed, _ = _follow_answered(actor, remote_actor_id, obj).delete()
             rec.status = FediInboxActivity.PROCESSED
             rec.last_error = ""
             rec.save(update_fields=["status", "last_error"])
@@ -514,8 +509,18 @@ def process_inbox_activity(self, inbox_activity_id):
             # ActivityPub §7.12: an Undo of a Follow ends the subscription; the object may be the
             # Follow or its id.
             undone = obj if isinstance(obj, dict) else {}
-            if undone.get("type") == "Follow" and remote_actor_id:
-                FediFollower.objects.filter(actor=actor, remote_actor_id=remote_actor_id).delete()
+            follows = FediFollower.objects.filter(
+                actor=actor, remote_actor_id=remote_actor_id or ""
+            )
+            if remote_actor_id and (
+                undone.get("type") == "Follow"
+                or (
+                    not undone.get("type")
+                    and bool(obj_id)
+                    and follows.filter(follow_ap_id=obj_id).exists()
+                )
+            ):
+                follows.delete()
                 notify.forget_request(actor.user, remote_actor_id)
                 log_evt(
                     "inbox.undo.follow",
@@ -788,6 +793,28 @@ def process_inbox_activity(self, inbox_activity_id):
             next_backoff_s=next_backoff_s,
         )
         raise self.retry(exc=exc, countdown=next_backoff_s) from exc
+
+
+def _follow_answered(actor: FediActor, remote_actor_id, answered) -> QuerySet[FediFollowing]:
+    """Return our follow of ``remote_actor_id`` that an Accept or Reject's object names.
+
+    An embedded Follow or that Follow's id, as Mastodon reads it: never a Like or a reply.
+    """
+    follows = FediFollowing.objects.filter(actor=actor, remote_actor_id=remote_actor_id or "")
+    if not remote_actor_id:
+        return follows.none()
+    if isinstance(answered, dict) and answered.get("type") == "Follow":
+        if answered.get("actor") not in (None, actor.actor_id):
+            return follows.none()
+        named = follows.filter(follow_ap_id=answered.get("id") or "-")
+        # A server answering under the id of an earlier follow still means this one.
+        return named if named.exists() else follows
+    named = (
+        answered.get("id") if isinstance(answered, dict) and not answered.get("type") else answered
+    )
+    if not isinstance(named, str) or not named:
+        return follows.none()
+    return follows.filter(follow_ap_id=named)
 
 
 def _may_wait(rec: FediInboxActivity, headers, error: HttpSignatureError) -> bool:

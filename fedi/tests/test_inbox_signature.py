@@ -63,6 +63,7 @@ class InboxSignatureTests(TestCase):
             actor=self.actor,
             remote_actor_id=self.sender.actor_id,
             state=FediFollowing.PENDING,
+            follow_ap_id=f"{self.actor.actor_id}/follows/1",
         )
 
         response = self._deliver(self._accept())
@@ -79,6 +80,7 @@ class InboxSignatureTests(TestCase):
             actor=self.actor,
             remote_actor_id=self.sender.actor_id,
             state=FediFollowing.PENDING,
+            follow_ap_id=f"{self.actor.actor_id}/follows/1",
         )
         forged = dict(self._accept(), id=f"{self.sender.actor_id}/accepts/2")
 

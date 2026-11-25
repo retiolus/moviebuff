@@ -35,6 +35,8 @@
 - Imports no longer fail on a file holding values of the wrong kind or out of range.
 - Imports no longer fail on a damaged or password-protected file.
 - A Letterboxd or Trakt export too large or locked is refused saying so, not as the wrong file.
+- Your follow of an account survives its server answering one of your replies or likes.
+- An account that unfollows you leaves your followers whichever way its server says so.
 
 ### Upgrading
 
