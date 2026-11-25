@@ -7,11 +7,14 @@ import datetime
 import io
 import json
 import zipfile
+from unittest.mock import patch
 
 from django.test import SimpleTestCase, override_settings
 
+from connectors import trakt_export
+from connectors.archives import Encrypted, TooLarge
 from connectors.trakt_export import read_archive
-from imports.sources import trakt
+from imports.sources import Refused, trakt
 from imports.sources.ledger import CROWDED_DAY
 from lists.models import Visibility
 
@@ -24,6 +27,14 @@ def archive(files, folder=""):
             zf.writestr(f"{folder}{name}", body)
     buffer.seek(0)
     return buffer
+
+
+def locked(files):
+    """Return a zip whose first file says it is encrypted, as a password-protected one does."""
+    raw = bytearray(archive(files).getvalue())
+    for signature, offset in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        raw[raw.index(signature) + offset] |= 0x01
+    return io.BytesIO(bytes(raw))
 
 
 def film(number, title="Heat", year=1995, tmdb=949):
@@ -104,6 +115,16 @@ class ArchiveTests(SimpleTestCase):
     def test_a_zip_holding_none_of_the_files_is_not_an_export(self):
         self.assertIsNone(read_archive(archive({"diary.csv": "Name,Year\n"})))
         self.assertIsNone(read_archive(io.BytesIO(b"not a zip")))
+
+    def test_a_locked_archive_says_so(self):
+        with self.assertRaises(Encrypted):
+            read_archive(locked({"ratings-movies.json": []}))
+
+    def test_an_archive_unpacking_past_the_cap_is_refused(self):
+        files = {"ratings-movies.json": [{"rating": 8, "movie": film(1)}]}
+
+        with patch.object(trakt_export, "MAX_UNCOMPRESSED_BYTES", 10), self.assertRaises(TooLarge):
+            read_archive(archive(files))
 
     def test_a_page_that_is_not_an_array_is_skipped(self):
         export = read_archive(
@@ -442,6 +463,19 @@ class NotAnExportTests(SimpleTestCase):
     def test_a_file_that_is_not_a_trakt_export_reads_as_none(self):
         self.assertIsNone(trakt.read(io.BytesIO(b"plain text")))
         self.assertEqual(trakt.extras(io.BytesIO(b"plain text")).lists, [])
+
+    def test_a_locked_or_oversized_export_is_refused_saying_which(self):
+        files = {"ratings-movies.json": [{"rating": 8, "movie": film(1)}]}
+        for case, said, upload, cap in (
+            ("locked", "password", locked(files), trakt_export.MAX_UNCOMPRESSED_BYTES),
+            ("oversized", "too large", archive(files), 10),
+        ):
+            with (
+                self.subTest(case),
+                patch.object(trakt_export, "MAX_UNCOMPRESSED_BYTES", cap),
+                self.assertRaisesMessage(Refused, said),
+            ):
+                trakt.read(upload)
 
     def test_an_export_trakt_could_not_finish_is_said_to_be_partial(self):
         extras = trakt.extras(archive({"ratings-movies.json": [], "_errors.json": []}))

@@ -82,7 +82,7 @@ def _title_entry(item, kind) -> Entry | None:
     item_id = normalise_id(item.get("Id"))
     if not item_id:
         return None
-    data = item.get("UserData") or {}
+    data = _object(item.get("UserData"))
     rating = _rating(data.get("Rating"))
     shelf = _shelf(bool(data.get("Played")), bool(data.get("IsFavorite")))
     if not shelf and rating is None:
@@ -90,7 +90,7 @@ def _title_entry(item, kind) -> Entry | None:
     return Entry(
         source_ref=item_id,
         kind=kind,
-        title=(item.get("Name") or "").strip(),
+        title=_text(item.get("Name")),
         year=_number(item.get("ProductionYear")),
         ids=_ids(item.get("ProviderIds")),
         shelf=shelf,
@@ -130,7 +130,7 @@ def _fold(folded, item):
     season_number = _number(item.get("ParentIndexNumber"))
     if season_number is None:
         return
-    data = item.get("UserData") or {}
+    data = _object(item.get("UserData"))
     key = (_series_key(item), season_number)
     found = folded.setdefault(
         key,
@@ -143,7 +143,7 @@ def _fold(folded, item):
         },
     )
     found["total"] += 1
-    found["title"] = found["title"] or (item.get("SeriesName") or "").strip()
+    found["title"] = found["title"] or _text(item.get("SeriesName"))
     if data.get("Played"):
         found["watched"] += 1
         number = _number(item.get("IndexNumber"))
@@ -157,7 +157,7 @@ def _series_key(item) -> str:
     """What counts as the same series across a dump: the server's id, else the name (never two
     nameless series merged).
     """
-    return normalise_id(item.get("SeriesId")) or (item.get("SeriesName") or "").strip().casefold()
+    return normalise_id(item.get("SeriesId")) or _text(item.get("SeriesName")).casefold()
 
 
 def _season_entry(series_key, season_number, found, series, season) -> Entry | None:
@@ -178,7 +178,7 @@ def _season_entry(series_key, season_number, found, series, season) -> Entry | N
         # dumps of one library.
         source_ref=f"{series_key}:s{season_number}",
         kind=TV,
-        title=(series.get("Name") or "").strip() or found["title"],
+        title=_text(series.get("Name")) or found["title"],
         year=_number(series.get("ProductionYear")),
         ids=_ids(series.get("ProviderIds")),
         shelf=shelf,
@@ -204,13 +204,17 @@ def _played_on(value) -> datetime.date | None:
 
     Stamps are UTC: a film ended at 00:30 in Paris is stamped the evening before.
     """
-    stated = value.strip() if isinstance(value, str) else ""
+    stated = _text(value)
     try:
         return datetime.date.fromisoformat(stated)
     except ValueError:
         pass
-    played_at = moment(stated)
-    return timezone.localdate(played_at) if played_at is not None else None
+    try:
+        played_at = moment(stated)
+        return timezone.localdate(played_at) if played_at is not None else None
+    # A moment at the edge of the calendar has no local day.
+    except OverflowError:
+        return None
 
 
 def _ids(provider_ids) -> dict:
@@ -243,8 +247,16 @@ def _number(value) -> int | None:
     """Read a whole number the dump may simply not carry."""
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _text(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _object(value) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
 def _later(current, other) -> datetime.date | None:

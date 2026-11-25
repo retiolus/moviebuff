@@ -5,10 +5,12 @@ was worth.
 import gzip
 import io
 import zipfile
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from imports.sources import DROPPED, MOVIE, TV, WATCHED, WATCHLIST, source, sources
+from connectors import letterboxd_export, myanimelist_export
+from imports.sources import DROPPED, MOVIE, TV, WATCHED, WATCHLIST, Refused, source, sources
 from lists.models import Visibility
 
 
@@ -19,6 +21,17 @@ def letterboxd_archive(**files) -> io.BytesIO:
             zf.writestr(name, body)
     buffer.seek(0)
     return buffer
+
+
+def tampered(archive: io.BytesIO, *, flags: int = 0, method: int | None = None) -> io.BytesIO:
+    """Return the zip with its first file said to be encrypted, or compressed by ``method``."""
+    raw = bytearray(archive.getvalue())
+    for signature, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        start = raw.index(signature) + at
+        raw[start] |= flags
+        if method is not None:
+            raw[start + 2 : start + 4] = method.to_bytes(2, "little")
+    return io.BytesIO(bytes(raw))
 
 
 def mal_document(*animes) -> io.BytesIO:
@@ -43,6 +56,9 @@ class RegistryTests(SimpleTestCase):
 
     def test_a_source_nobody_offers_is_not_built(self):
         self.assertIsNone(source("simkl"))
+
+
+WATCHED_HEAT = {"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-01,Heat,1995,a\n"}
 
 
 class LetterboxdSourceTests(SimpleTestCase):
@@ -238,6 +254,29 @@ class LetterboxdSourceTests(SimpleTestCase):
     def test_a_file_that_is_not_an_export_reads_as_nothing(self):
         self.assertIsNone(source("letterboxd").entries(io.BytesIO(b"Name,Year\nHeat,1995")))
 
+    def test_an_archive_compressed_in_a_way_nothing_reads_reads_as_nothing(self):
+        archive = tampered(letterboxd_archive(**WATCHED_HEAT), method=99)
+
+        self.assertIsNone(source("letterboxd").entries(archive))
+
+    def test_a_locked_or_oversized_archive_is_refused_saying_which(self):
+        for case, said, archive, cap in (
+            ("locked", "password", tampered(letterboxd_archive(**WATCHED_HEAT), flags=0x01), None),
+            ("oversized", "too large", letterboxd_archive(**WATCHED_HEAT), 10),
+        ):
+            with (
+                self.subTest(case),
+                patch.object(
+                    letterboxd_export,
+                    "MAX_UNCOMPRESSED_BYTES",
+                    cap or letterboxd_export.MAX_UNCOMPRESSED_BYTES,
+                ),
+            ):
+                for read in (source("letterboxd").entries, source("letterboxd").extras):
+                    archive.seek(0)
+                    with self.assertRaisesMessage(Refused, said):
+                        read(archive)
+
 
 # ``lists/<name>.csv``: a title line, the list's row, a blank line, the films; the description
 # spans lines inside its quotes, a blank one included.
@@ -340,3 +379,18 @@ class MyAnimeListSourceTests(SimpleTestCase):
 
     def test_a_file_that_is_not_an_export_reads_as_nothing(self):
         self.assertIsNone(source("mal").entries(io.BytesIO(b"<html></html>")))
+
+    def test_a_damaged_gzip_reads_as_nothing(self):
+        whole = mal_document(anime(1)).getvalue()
+        for case, body in (
+            ("cut short", whole[:-12]),
+            ("not deflate", whole[:10] + b"\xff" * 40),
+        ):
+            with self.subTest(case):
+                self.assertIsNone(source("mal").entries(io.BytesIO(body)))
+
+    def test_a_gzip_unpacking_past_the_cap_is_refused(self):
+        body = mal_document(anime(1, my_comments="a" * 4000))
+
+        with patch.object(myanimelist_export, "MAX_BYTES", 2000):
+            self.assertIsNone(source("mal").entries(body))

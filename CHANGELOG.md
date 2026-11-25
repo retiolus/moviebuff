@@ -32,6 +32,9 @@
 - An account's address answers in any case, as its WebFinger name already did.
 - Search and imports find titles TMDB hides by default.
 - The Activity tab orders filled-in past and imports by when they happened.
+- Imports no longer fail on a file holding values of the wrong kind or out of range.
+- Imports no longer fail on a damaged or password-protected file.
+- A Letterboxd or Trakt export too large or locked is refused saying so, not as the wrong file.
 
 ### Upgrading
 

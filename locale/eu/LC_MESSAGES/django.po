@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 22:53+0100\n"
+"POT-Creation-Date: 2026-11-25 20:07+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/"
@@ -2100,6 +2100,18 @@ msgstr "Zure zerrendetarako gorde da."
 #: imports/services.py
 msgid "Already on your account."
 msgstr "Dagoeneko zure kontuan dago."
+
+#: imports/sources/__init__.py
+msgid ""
+"This archive is locked with a password. Unzip it, compress the folder again "
+"without one and choose that file."
+msgstr ""
+
+#: imports/sources/__init__.py
+#, fuzzy
+#| msgid "The cache is not kept in files here."
+msgid "This archive is too large to be read here."
+msgstr "Hemen cachea ez da fitxategietan gordetzen."
 
 #: imports/sources/__init__.py
 msgid "Letterboxd"

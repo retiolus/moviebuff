@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 22:53+0100\n"
+"POT-Creation-Date: 2026-11-25 20:07+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2072,6 +2072,18 @@ msgstr "Gardé pour vos listes."
 #: imports/services.py
 msgid "Already on your account."
 msgstr "Déjà sur votre compte."
+
+#: imports/sources/__init__.py
+msgid ""
+"This archive is locked with a password. Unzip it, compress the folder again "
+"without one and choose that file."
+msgstr ""
+"Cette archive est protégée par un mot de passe. Décompressez-la, "
+"recompressez le dossier sans mot de passe et choisissez ce fichier."
+
+#: imports/sources/__init__.py
+msgid "This archive is too large to be read here."
+msgstr "Cette archive est trop volumineuse pour être lue ici."
 
 #: imports/sources/__init__.py
 msgid "Letterboxd"

@@ -27,7 +27,7 @@ from connectors.trakt_export import (
 from lists.models import Visibility
 from moviebuff.languages import base_language
 
-from . import Entry, Extras, ListDraft
+from . import Entry, Extras, ListDraft, refusing_archives
 from .ledger import Ledger, Title, Work, crowded, earlier
 
 # Trakt grades out of ten in whole numbers: the conversion to halves of five is exact.
@@ -52,7 +52,8 @@ LISTABLE = {"movie": "movies", "show": "shows"}
 
 def read(fileobj) -> list[Entry] | None:
     """Return one entry per title the export speaks about, or ``None`` if not one."""
-    export = read_archive(fileobj)
+    with refusing_archives():
+        export = read_archive(fileobj)
     if export is None:
         return None
     titles = _Titles()
@@ -68,7 +69,8 @@ def read(fileobj) -> list[Entry] | None:
 
 def extras(fileobj) -> Extras:
     """Return the member's own lists, without what they hold, and whether Trakt finished."""
-    export = read_archive(fileobj, names=(LISTS,))
+    with refusing_archives():
+        export = read_archive(fileobj, names=(LISTS,))
     if export is None:
         return Extras()
     drafts = []

@@ -108,6 +108,13 @@ class WhatArrivesTests(SimpleTestCase):
         self.assertIsInstance(watch.played_at, datetime.datetime)
         self.assertEqual(watch.played_at.year, 2026)
 
+    def test_a_moment_past_the_edge_of_the_calendar_is_no_moment(self):
+        for stamp in ("0001-01-01T00:30:00+01:00", "9999-12-31T23:30:00-01:00", "soon"):
+            with self.subTest(stamp):
+                watch = read(an_event(state={"played": True, "played_at": stamp}))
+
+                self.assertIsNone(watch.played_at)
+
     def test_the_state_says_nothing_rather_than_no_when_it_was_not_sent(self):
         # A field left out and a field set to false differ: flattening turns silence into an
         # unwatching.

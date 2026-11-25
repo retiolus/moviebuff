@@ -6,6 +6,8 @@ Films and series share one numbering, so an entry says what it is (``series_type
 from __future__ import annotations
 
 import gzip
+import io
+import zlib
 from dataclasses import dataclass
 from xml.etree import ElementTree
 
@@ -80,13 +82,14 @@ def read_export(fileobj) -> list[MyAnimeListEntry] | None:
 
 
 def _decompressed(body):
-    """Return the document, whether or not it arrived gzipped."""
+    """Return the document, whether or not it arrived gzipped, or ``None`` past the cap."""
     if not body.startswith(b"\x1f\x8b"):
         return body
     try:
-        return gzip.decompress(body)
-    except (OSError, EOFError):
+        document = gzip.GzipFile(fileobj=io.BytesIO(body)).read(MAX_BYTES + 1)
+    except (OSError, EOFError, zlib.error):
         return None
+    return document if len(document) <= MAX_BYTES else None
 
 
 def _entry(node) -> MyAnimeListEntry | None:

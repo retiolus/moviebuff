@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 22:53+0100\n"
+"POT-Creation-Date: 2026-11-25 20:07+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1899,6 +1899,16 @@ msgstr ""
 
 #: imports/services.py
 msgid "Already on your account."
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid ""
+"This archive is locked with a password. Unzip it, compress the folder again "
+"without one and choose that file."
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid "This archive is too large to be read here."
 msgstr ""
 
 #: imports/sources/__init__.py

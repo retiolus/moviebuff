@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime
 from collections import defaultdict
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import requests
 from django.conf import settings
@@ -20,7 +20,7 @@ from connectors.tmdb_connector import TMDbConnector
 from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
 from imports.own_lists import write_lists
-from imports.sources import Entry, source
+from imports.sources import Entry, Refused, source
 from imports.writing.films import held_movie, write_movie
 from imports.writing.series import held_series, write_series
 from imports.writing.shared import Unwritten, joined
@@ -31,6 +31,11 @@ from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
 from tv.services.catalogue import ensure_show
+
+# The largest number an integer column holds, and a small one (a season's).
+MAX_INTEGER = 2**31 - 1
+MAX_SMALL_INTEGER = 2**15 - 1
+MAX_GRADE = 5
 
 
 class UnreadableExport(Exception):
@@ -45,7 +50,10 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     reader = source(source_key)
     if reader is None:
         raise UnreadableExport(_("That is not a source this server can read."))
-    entries = reader.entries(fileobj)
+    try:
+        entries = reader.entries(fileobj)
+    except Refused as refused:
+        raise UnreadableExport(str(refused)) from refused
     if entries is None:
         raise UnreadableExport(
             _("That file is not a %(source)s export.") % {"source": reader.label}
@@ -85,6 +93,7 @@ def _items(job, entries):
     hosts = reader.link_hosts if reader is not None else ()
     seen = set()
     for entry in entries:
+        entry = _fitted(entry)
         if entry.source_ref in seen:
             continue
         seen.add(entry.source_ref)
@@ -115,6 +124,36 @@ def _items(job, entries):
             lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
         )
+
+
+def _fitted(entry: Entry) -> Entry:
+    """Return the entry without the numbers its row cannot hold: an uploaded file says anything."""
+    return replace(
+        entry,
+        year=_within(entry.year, MAX_INTEGER),
+        season_number=_within(entry.season_number, MAX_SMALL_INTEGER),
+        episodes_watched=_within(entry.episodes_watched, MAX_INTEGER) or 0,
+        episodes_total=_within(entry.episodes_total, MAX_INTEGER) or 0,
+        episode_numbers=tuple(number for number in entry.episode_numbers if _episode(number)),
+        episode_days=tuple(pair for pair in entry.episode_days if _episode(pair[0])),
+        rating=entry.rating if _grade(entry.rating) else None,
+        episode_ratings=tuple(
+            pair for pair in entry.episode_ratings if _episode(pair[0]) and _grade(pair[1])
+        ),
+    )
+
+
+def _within(number: int | None, highest: int) -> int | None:
+    """Return ``number`` if it lies from zero to ``highest``, else ``None``."""
+    return number if number is not None and 0 <= number <= highest else None
+
+
+def _episode(number: int) -> bool:
+    return _within(number, MAX_INTEGER) is not None
+
+
+def _grade(rating: float | None) -> bool:
+    return rating is not None and 0 < rating <= MAX_GRADE
 
 
 def _link(url: str, hosts) -> str:

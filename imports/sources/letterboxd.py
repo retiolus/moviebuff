@@ -25,7 +25,7 @@ from moviebuff.catalogues import MOVIE
 
 from . import WATCHED as SHELF_WATCHED
 from . import WATCHLIST as SHELF_WATCHLIST
-from . import Entry, Extras, ListDraft, parse_date
+from . import Entry, Extras, ListDraft, parse_date, refusing_archives
 
 # Read best first and keep the first answer: a review says more than a grade, a diary line is
 # dated by the member and a ratings line by the day typed.
@@ -43,7 +43,8 @@ MAX_RATING = 5.0
 
 def read(fileobj) -> list[Entry] | None:
     """Return one entry per film the archive names, or ``None`` if it is not one."""
-    export = read_archive(fileobj)
+    with refusing_archives():
+        export = read_archive(fileobj)
     if export is None:
         return None
     merged: dict[str, dict] = {}
@@ -61,7 +62,8 @@ def read(fileobj) -> list[Entry] | None:
 
 def extras(fileobj) -> Extras:
     """Return the member's own lists, without the films on them."""
-    export = read_archive(fileobj)
+    with refusing_archives():
+        export = read_archive(fileobj)
     if export is None:
         return Extras()
     return Extras(

@@ -6,10 +6,13 @@ A new source is one module and one line in :data:`SOURCES`.
 from __future__ import annotations
 
 import datetime
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 from django.utils.translation import gettext_lazy as _
 
+from connectors.archives import Encrypted, TooLarge
 from moviebuff.catalogues import MOVIE, TV
 
 # The standings an entry carries, in ``TvShelf``'s words (films read them too); empty leaves the
@@ -98,6 +101,28 @@ class Extras:
     partial: bool = False
     # What the file held that has nowhere to go here, counted by kind, so the member is told.
     left_out: dict[str, int] = field(default_factory=dict)
+
+
+class Refused(Exception):
+    """The file is the source's but cannot be read as it stands; the message says what to do."""
+
+
+ENCRYPTED = _(
+    "This archive is locked with a password. Unzip it, compress the folder again without one and "
+    "choose that file."
+)
+TOO_LARGE = _("This archive is too large to be read here.")
+
+
+@contextmanager
+def refusing_archives() -> Iterator[None]:
+    """Turn an archive a connector will not unpack into a :class:`Refused` saying why."""
+    try:
+        yield
+    except Encrypted as err:
+        raise Refused(str(ENCRYPTED)) from err
+    except TooLarge as err:
+        raise Refused(str(TOO_LARGE)) from err
 
 
 @dataclass(frozen=True)
@@ -284,8 +309,10 @@ __all__ = [
     "Extras",
     "ListDraft",
     "Part",
+    "Refused",
     "Source",
     "parse_date",
+    "refusing_archives",
     "source",
     "sources",
 ]

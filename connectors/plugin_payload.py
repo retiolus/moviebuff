@@ -220,8 +220,9 @@ def moment(value) -> datetime.datetime | None:
         return None
     try:
         stamp = datetime.datetime.fromisoformat(value.strip())
-    except ValueError:
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=datetime.UTC)
+        return stamp.astimezone(datetime.UTC)
+    # A moment at the edge of the calendar has no UTC counterpart.
+    except (ValueError, OverflowError):
         return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=datetime.UTC)
-    return stamp.astimezone(datetime.UTC)

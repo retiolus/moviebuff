@@ -3,6 +3,7 @@
 import datetime
 import gzip
 import io
+import json
 import zipfile
 from unittest.mock import Mock, patch
 
@@ -14,7 +15,7 @@ from fedi.models import FediActivity
 from imports import services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
-from imports.sources import MOVIE, Entry, Source
+from imports.sources import MOVIE, TV, Entry, Refused, Source
 from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
@@ -124,9 +125,88 @@ class StartTests(TestCase):
         with self.assertRaises(services.UnreadableExport):
             services.start(self.user, "letterboxd", io.BytesIO(b"Name,Year\nHeat,1995"))
 
+    def test_a_file_its_reader_refuses_is_said_in_the_readers_words(self):
+        reader = Source(key="letterboxd", label="L", hint="", accepts="", read=Mock())
+        reader.read.side_effect = Refused("Choose the other file.")
+
+        with (
+            patch("imports.services.source", return_value=reader),
+            self.assertRaisesMessage(services.UnreadableExport, "Choose the other file."),
+        ):
+            services.start(self.user, "letterboxd", io.BytesIO(b""))
+
     def test_a_source_this_server_does_not_read_is_refused(self):
         with self.assertRaises(services.UnreadableExport):
             services.start(self.user, "simkl", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+
+    def test_numbers_no_column_holds_are_left_out_rather_than_crashed_on(self):
+        jellyfin = {
+            "Items": [
+                {
+                    "Id": "a1",
+                    "Name": "Heat",
+                    "Type": "Movie",
+                    "ProductionYear": -4,
+                    "UserData": {"Played": True},
+                },
+                {
+                    "Id": "e1",
+                    "Type": "Episode",
+                    "SeriesId": "s1",
+                    "SeriesName": "Severance",
+                    "ParentIndexNumber": 99999999999,
+                    "IndexNumber": 1,
+                    "UserData": {"Played": True},
+                },
+            ]
+        }
+        for key, upload, title in (
+            (
+                "letterboxd",
+                letterboxd_zip(
+                    **{"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-02,Heat,-1995,\n"}
+                ),
+                "Heat",
+            ),
+            (
+                "mal",
+                mal_gz(anime(1, my_watched_episodes=-3, series_episodes=-12, my_score=-4)),
+                "Anime 1",
+            ),
+            ("jellyfin", io.BytesIO(json.dumps(jellyfin).encode()), "Heat"),
+        ):
+            with self.subTest(key):
+                item = services.start(self.user, key, upload).items.get(title=title)
+
+                self.assertIsNone(item.year)
+                self.assertIsNone(item.rating)
+                self.assertEqual((item.episodes_watched, item.episodes_total), (0, 0))
+
+        self.assertIsNone(ImportItem.objects.get(title="Severance").season_number)
+
+    def test_episodes_numbered_past_what_a_column_holds_are_left_out(self):
+        entry = Entry(
+            source_ref="s",
+            kind=TV,
+            title="Severance",
+            year=2**31,
+            episodes_watched=2**40,
+            episode_numbers=(1, -2, 2**31),
+            episode_days=((1, None), (2**31, None)),
+            rating=7.5,
+            episode_ratings=((-1, 4.0), (1, 3.0), (2, -1.0), (3, 9.0)),
+        )
+        reader = Source(key="jellyfin", label="J", hint="", accepts="", read=lambda _: [entry])
+
+        with patch("imports.services.source", return_value=reader):
+            item = services.start(self.user, "jellyfin", io.BytesIO(b"")).items.get()
+
+        self.assertIsNone(item.year)
+        self.assertIsNone(item.rating)
+        self.assertEqual(item.episodes_watched, 0)
+        self.assertEqual(item.episode_numbers, [1])
+        self.assertEqual(item.episode_days, {"1": None})
+        self.assertEqual(item.episode_ratings, {"1": 3.0})
 
     def test_an_export_holding_nothing_is_said_rather_than_filed_empty(self):
         with self.assertRaises(services.UnreadableExport):

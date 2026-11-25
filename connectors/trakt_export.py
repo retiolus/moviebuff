@@ -9,6 +9,8 @@ import json
 import zipfile
 from dataclasses import dataclass, field
 
+from connectors.archives import check
+
 HISTORY = "watched-history"
 RATINGS_MOVIES = "ratings-movies"
 RATINGS_SHOWS = "ratings-shows"
@@ -55,19 +57,21 @@ class TraktExport:
 
 
 def read_archive(fileobj, names=FILES) -> TraktExport | None:
-    """Return what a Trakt zip holds, or ``None`` if it holds none of the files read here."""
+    """Return what a Trakt zip holds, or ``None`` if it holds none of the files read here.
+
+    Raises :class:`~connectors.archives.Encrypted` and :class:`~connectors.archives.TooLarge`.
+    """
     try:
         with zipfile.ZipFile(fileobj) as archive:
             members = _members(archive)
             if not any(_pages(members, name) for name in FILES):
                 return None
             pages = {name: _pages(members, name) for name in names}
-            if sum(info.file_size for info in _wanted(members, pages)) > MAX_UNCOMPRESSED_BYTES:
-                return None
+            check(_wanted(members, pages), MAX_UNCOMPRESSED_BYTES)
             records = {name: _read(archive, found) for name, found in pages.items() if found}
             list_items = _list_items(archive, members, records.get(LISTS, []))
             partial = ERRORS in members
-    # RuntimeError: encrypted member, unsupported compression, JSON nested too deep.
+    # RuntimeError: unsupported compression, JSON nested too deep.
     except (zipfile.BadZipFile, OSError, ValueError, RuntimeError):
         return None
     return TraktExport(records=records, list_items=list_items, partial=partial)

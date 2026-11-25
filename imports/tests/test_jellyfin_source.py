@@ -441,6 +441,34 @@ class ShapeTests(SimpleTestCase):
 
         self.assertEqual(len(source("jellyfin").entries(bare)), 1)
 
+    @override_settings(TIME_ZONE="Europe/Paris")
+    def test_values_of_the_wrong_kind_are_skipped_rather_than_crashed_on(self):
+        film = movie_row("9a8b7c6d5e4f30211223344556677889", "The Matrix", Played=True)
+        episode = episode_row("a" * 32, "0" * 32, "Pilot", Played=True)
+        cases = {
+            "name that is a number": [{**film, "Name": 5}],
+            "series name that is a number": [{**episode, "SeriesId": None, "SeriesName": 5}],
+            "series id that is a number": [{**episode, "SeriesId": 7}],
+            "user data that is a list": [{**film, "UserData": [1]}, {**episode, "UserData": [1]}],
+            "user data that is text": [{**film, "UserData": "x"}],
+            "year past any number": [{**film, "ProductionYear": float("inf")}],
+            "season past any number": [{**episode, "ParentIndexNumber": float("inf")}],
+            "play past the calendar": [
+                {**film, "UserData": user_data(Played=True, LastPlayedDate="9999-12-31T23:30:00Z")}
+            ],
+            "play before it": [
+                {
+                    **film,
+                    "UserData": user_data(Played=True, LastPlayedDate="0001-01-01T00:30:00+01:00"),
+                }
+            ],
+        }
+        for case, rows in cases.items():
+            with self.subTest(case):
+                found = entries(*rows)
+
+                self.assertTrue(all(isinstance(entry.title, str) for entry in found))
+
     def test_a_file_that_is_not_a_library_reads_as_nothing(self):
         files = [
             b"Date,Name,Year\n2023-11-01,Parasite,2019\n",

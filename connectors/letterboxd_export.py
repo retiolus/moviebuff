@@ -13,6 +13,7 @@ import zipfile
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from connectors.archives import check
 from connectors.pages import on_hosts, page_on
 
 # Read order is worth order: a viewing dated by the member outranks one dated at entry, and a
@@ -34,7 +35,7 @@ FILES = {
 }
 LISTS_DIR = "lists/"
 
-# Cap what comes out of the zip, not what went in: decompression bombs hide in the ratio.
+# Cap what comes out of the zip.
 MAX_UNCOMPRESSED_BYTES = 64 * 1024 * 1024
 
 # Letterboxd writes "Yes" and leaves the cell empty otherwise.
@@ -100,11 +101,13 @@ class LetterboxdExport:
 
 
 def read_archive(fileobj) -> LetterboxdExport | None:
-    """Return the rows of a Letterboxd zip, or ``None`` if it is not one (wrong download)."""
+    """Return the rows of a Letterboxd zip, or ``None`` if it is not one (wrong download).
+
+    Raises :class:`~connectors.archives.Encrypted` and :class:`~connectors.archives.TooLarge`.
+    """
     try:
         with zipfile.ZipFile(fileobj) as archive:
-            if _uncompressed_size(archive) > MAX_UNCOMPRESSED_BYTES:
-                return None
+            check(archive.infolist(), MAX_UNCOMPRESSED_BYTES)
             found = {origin: _read_member(archive, name, origin) for origin, name in FILES.items()}
             lists = [
                 read
@@ -112,14 +115,11 @@ def read_archive(fileobj) -> LetterboxdExport | None:
                 if name.startswith(LISTS_DIR) and name.endswith(".csv")
                 if (read := _read_list(archive.read(name))) is not None
             ]
-    except (zipfile.BadZipFile, OSError, ValueError):
+    # RuntimeError: a member compressed in a way zipfile cannot read.
+    except (zipfile.BadZipFile, OSError, ValueError, RuntimeError):
         return None
     rows = {origin: got for origin, got in found.items() if got is not None}
     return LetterboxdExport(rows, lists) if rows or lists else None
-
-
-def _uncompressed_size(archive) -> int:
-    return sum(info.file_size for info in archive.infolist())
 
 
 def _read_member(archive, name, origin) -> list[LetterboxdRow] | None:
