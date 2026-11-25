@@ -90,4 +90,5 @@ make test    # the test suite, in parallel (make test TESTS=fedi for one app)
 
 ## License
 
-GNU General Public License v3 — see [LICENSE](LICENSE).
+GNU Affero General Public License v3.0 or later — see [LICENSE](LICENSE). The Jellyfin plugin in
+`jellyfin-plugin/` stays under the GNU General Public License v3, as Jellyfin is.

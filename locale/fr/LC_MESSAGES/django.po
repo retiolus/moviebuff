@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 20:07+0100\n"
+"POT-Creation-Date: 2026-11-25 22:13+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -6784,11 +6784,11 @@ msgstr "Ce serveur n’a pas encore publié ses mentions légales."
 
 #: moderation/templates/moderation/public/legal.html
 msgid ""
-"This server runs MovieBuff, free software under the GNU General Public "
-"License version 3."
+"This server runs MovieBuff, free software under the GNU Affero General "
+"Public License version 3 or later."
 msgstr ""
-"Ce serveur fait tourner MovieBuff, logiciel libre sous licence GNU General "
-"Public License version 3."
+"Ce serveur fait tourner MovieBuff, logiciel libre sous licence GNU Affero "
+"General Public License version 3 ou ultérieure."
 
 #: moderation/templates/moderation/public/notice.html
 msgid ""
@@ -9175,10 +9175,10 @@ msgstr "jusqu'à %(episode)s"
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid ""
 "MovieBuff is free and open-source software. It is licensed under the GNU "
-"General Public License Version 3."
+"Affero General Public License version 3 or later."
 msgstr ""
 "MovieBuff est un logiciel libre et open source, distribué sous licence GNU "
-"General Public License version 3."
+"Affero General Public License version 3 ou ultérieure."
 
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid ""

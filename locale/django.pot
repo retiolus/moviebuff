@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 20:07+0100\n"
+"POT-Creation-Date: 2026-11-25 22:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6315,8 +6315,8 @@ msgstr ""
 
 #: moderation/templates/moderation/public/legal.html
 msgid ""
-"This server runs MovieBuff, free software under the GNU General Public "
-"License version 3."
+"This server runs MovieBuff, free software under the GNU Affero General "
+"Public License version 3 or later."
 msgstr ""
 
 #: moderation/templates/moderation/public/notice.html
@@ -8577,7 +8577,7 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/footer.html
 msgid ""
 "MovieBuff is free and open-source software. It is licensed under the GNU "
-"General Public License Version 3."
+"Affero General Public License version 3 or later."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/footer.html
