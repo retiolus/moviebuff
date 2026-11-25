@@ -1,6 +1,7 @@
 """The first episode seen takes a series and its season off the watchlist."""
 
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -13,7 +14,7 @@ from moviebuff.viewing_dates import Precision, start_of
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatchlist
 from tv.services.entries import catch_up
 from tv.services.viewings import quick_watch, set_watched, tick_episodes
-from tv.services.watchlist import set_watchlist
+from tv.services.watchlist import clear_watchlist_after, set_watchlist
 
 
 def at(day: str) -> datetime.datetime:
@@ -133,6 +134,19 @@ class WatchlistOnWatchTests(TestCase):
         quick_watch(self.user, self.episodes[1, 1])
 
         self.assertEqual(self.on_the_list(), {self.show})
+
+    def test_a_catch_up_answers_the_list_once_per_season(self):
+        self.listed(self.show, self.first, self.second)
+        today = timezone.now()
+        ticked = [self.episodes[1, 1], self.episodes[1, 2], self.episodes[2, 1]]
+
+        with mock.patch(
+            "tv.services.entries.clear_watchlist_after", wraps=clear_watchlist_after
+        ) as answered:
+            catch_up(self.user, ticked, watched_date=today)
+
+        self.assertEqual(answered.call_count, 2)
+        self.assertEqual(self.on_the_list(), set())
 
     def test_an_import_copies_both_shelves_as_they_stand(self):
         self.listed(self.show, self.first)

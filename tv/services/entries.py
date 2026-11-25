@@ -154,7 +154,8 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
             current = entry.session
         if current is not None:
             settle_watch_session(current, watched_date, sent=sent)
-    for entry in ticked:
+    first_of_season = {entry.episode.season_id: entry for entry in reversed(ticked)}
+    for entry in reversed(first_of_season.values()):
         clear_watchlist_after(entry)
 
 
