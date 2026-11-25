@@ -40,6 +40,7 @@
 - A delivery that is not a JSON object is refused at the door, not failed after it.
 - Answers, boosts and deletions leave only once saved, so a failed action sends nothing.
 - With federation off for the whole server, deleting a post tells no other server.
+- A send to a server that cannot answer for now is retried, and stopped when it never will.
 
 ### Upgrading
 

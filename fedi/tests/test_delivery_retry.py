@@ -26,6 +26,8 @@ INBOX = "https://remote.example/inbox"
 # Mastodon's line: a 4xx is final unless it asks to come back; of the 5xx, only 501.
 FINAL = (400, 403, 404, 410, 422, 501)
 WORTH_ANOTHER_TRY = (None, 401, 408, 429, 500, 502, 503)
+# A status and whether asking again may change it, as ``fetch_actor`` says.
+REFUSALS = ((410, False), (403, False), (503, True), (429, True))
 
 
 class DeliveryBackoffTests(SimpleTestCase):
@@ -100,21 +102,20 @@ class RefusedForGoodTests(TestCase):
         undo = (self.actor.id, REMOTE, "https://example.com/users/alice#follows/1")
         # Refused when its account is read, or when the activity is posted.
         refusals = {
-            "fetch": lambda status: patch(
-                "fedi.tasks.fetch_actor", side_effect=HttpSignatureError(status=status)
+            "fetch": lambda status, temporary: patch(
+                "fedi.tasks.fetch_actor",
+                side_effect=HttpSignatureError(status=status, temporary=temporary),
             ),
-            "post": answered,
+            "post": lambda status, _temporary: answered(status),
         }
         for task, args in (
             (send_to_actor, (self.actor.id, REMOTE, payload)),
             (send_undo_follow, undo),
         ):
-            for (step, refusal), (status, retried) in product(
-                refusals.items(), ((410, False), (403, False), (503, True), (429, True))
-            ):
+            for (step, refusal), (status, retried) in product(refusals.items(), REFUSALS):
                 with (
-                    self.subTest(task=task.name, step=step, status=status),
-                    refusal(status),
+                    self.subTest(task=task.name, step=step, status=status, temporary=retried),
+                    refusal(status, retried),
                     patch.object(task, "retry", side_effect=Retry()) as retry,
                 ):
                     try:
@@ -123,3 +124,46 @@ class RefusedForGoodTests(TestCase):
                         pass
 
                     self.assertEqual(retry.called, retried)
+
+    def test_a_send_whose_account_cannot_be_read_for_good_is_not_tried_again(self):
+        # Refused to fetch, an address that is no actor, a document too large: none says "later".
+        payload = {"type": "Like", "id": "https://example.com/likes/1"}
+        undo = (self.actor.id, REMOTE, "https://example.com/users/alice#follows/1")
+        for task, args in (
+            (send_to_actor, (self.actor.id, REMOTE, payload)),
+            (send_undo_follow, undo),
+        ):
+            for status in (None, 200):
+                with (
+                    self.subTest(task=task.name, status=status),
+                    patch("fedi.tasks.fetch_actor", side_effect=HttpSignatureError(status=status)),
+                    patch.object(task, "retry", side_effect=Retry()) as retry,
+                ):
+                    self.assertIs(task(*args), False)
+
+                    retry.assert_not_called()
+
+    def test_a_follower_whose_account_cannot_be_read_waits_only_while_that_may_pass(self):
+        inboxless = FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id="https://other.example/users/carol",
+            inbox="",
+            state=FediFollower.ACCEPTED,
+        )
+        for temporary, status in ((True, FediDelivery.QUEUED), (False, FediDelivery.FAILED)):
+            with (
+                self.subTest(temporary=temporary),
+                patch(
+                    "fedi.tasks.fetch_actor",
+                    side_effect=HttpSignatureError("not asked for now", temporary=temporary),
+                ),
+                patch.object(deliver_activity, "retry", side_effect=Retry()) as retry,
+            ):
+                FediDelivery.objects.all().delete()
+                try:
+                    deliver_activity(self.activity.id, inboxless.id)
+                except Retry:
+                    pass
+
+                self.assertEqual(retry.called, temporary)
+                self.assertEqual(FediDelivery.objects.get().status, status)

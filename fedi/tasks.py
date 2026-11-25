@@ -975,7 +975,20 @@ def deliver_activity(self, activity_id, follower_id, delivery_id=None, first_sig
                     fol.shared_inbox = shared
                 fol.save(update_fields=["inbox", "shared_inbox"])
                 target = _choose_target(fol)
-            except HttpSignatureError:
+            except HttpSignatureError as exc:
+                if not _gives_up(exc, d.retry_count + 1):
+                    d.retry_count += 1
+                    d.status = FediDelivery.QUEUED
+                    d.last_error = str(exc)[:500]
+                    d.next_backoff_s = _calc_backoff(d.retry_count)
+                    d.save(update_fields=["status", "retry_count", "last_error", "next_backoff_s"])
+                    log_evt(
+                        "delivery.retry.no_actor",
+                        follower_id=fol.id,
+                        retry=d.retry_count,
+                        next_backoff_s=d.next_backoff_s,
+                    )
+                    raise self.retry(countdown=d.next_backoff_s) from exc
                 target = ""
 
         if not target:
@@ -1123,11 +1136,12 @@ def send_follow(self, following_id):
             # The server answered that nobody is there (RFC 9110 §15.5.5): asking again will not
             # change it.
             return _fail_follow(following, FediFollowing.NO_SUCH_ACCOUNT)
-        if exc.status is None:
-            return _retry_follow(self, following, FediFollowing.SERVER_SILENT)
-        if refused_for_good(exc.status):
-            return _fail_follow(following, FediFollowing.SERVER_REFUSED, status=exc.status)
-        return _retry_follow(self, following, FediFollowing.SERVER_REFUSED)
+        trouble = (
+            FediFollowing.SERVER_SILENT if exc.status is None else FediFollowing.SERVER_REFUSED
+        )
+        if _gives_up(exc, self.request.retries):
+            return _fail_follow(following, trouble, status=exc.status)
+        return _retry_follow(self, following, trouble)
 
     remember_actor(target, document)
     target_inbox = inbox_for(document)
@@ -1157,6 +1171,14 @@ def send_follow(self, following_id):
     if refused_for_good(status):
         return _fail_follow(following, FediFollowing.SERVER_REFUSED, status=status)
     return _retry_follow(self, following, FediFollowing.SERVER_REFUSED, status=status)
+
+
+def _gives_up(error: HttpSignatureError, attempts: int) -> bool:
+    """Whether a send stops after its target's actor could not be read, ``attempts`` made so far.
+
+    Tried again only while asking later may succeed: a held host, no answer, a ``5xx``.
+    """
+    return not error.temporary or attempts >= MAX_RETRY
 
 
 def _retry_follow(task, following, trouble, *, status=None):
@@ -1202,7 +1224,7 @@ def send_undo_follow(self, actor_id, target_actor_id, follow_ap_id):
     try:
         target_inbox = inbox_for(fetch_actor(target_actor_id))
     except HttpSignatureError as exc:
-        if refused_for_good(exc.status) or self.request.retries >= MAX_RETRY:
+        if _gives_up(exc, self.request.retries):
             log_evt("unfollow.send.failed", remote_actor=target_actor_id, error=str(exc))
             return False
         raise self.retry(exc=exc, countdown=_calc_backoff(self.request.retries + 1)) from exc
@@ -1260,7 +1282,7 @@ def send_to_actor(self, actor_id, target_actor_id, payload):
     try:
         document = fetch_actor(target_actor_id)
     except HttpSignatureError as exc:
-        if refused_for_good(exc.status) or self.request.retries >= MAX_RETRY:
+        if _gives_up(exc, self.request.retries):
             log_evt(
                 "direct.send.failed",
                 ap_type=kind,

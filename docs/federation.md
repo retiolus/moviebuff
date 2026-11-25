@@ -299,7 +299,8 @@ most every 6 hours. It reads only servers whose NodeInfo says `moviebuff` or lis
 
 **Delivery:** a worker sends activities with exponential backoff and bounded retries. As on
 Mastodon, a `4xx` other than `401`, `408` and `429`, or a `501`, ends a delivery at once, and so
-does such an answer to reading the recipient's actor; anything else is retried. Deliveries to a
+does such an answer to reading the recipient's actor, or an actor that is refused, not an actor or
+too large; anything else, a host held back included, is retried. Deliveries to a
 server pause once it has failed on 7 distinct days, and resume after a success or a verified
 incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` count as failures.
 
