@@ -10,7 +10,17 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 
 from connectors import letterboxd_export, myanimelist_export
-from imports.sources import DROPPED, MOVIE, TV, WATCHED, WATCHLIST, Refused, source, sources
+from imports.sources import (
+    DROPPED,
+    MOVIE,
+    SOURCE_CHOICES,
+    TV,
+    WATCHED,
+    WATCHLIST,
+    Refused,
+    source,
+    sources,
+)
 from lists.models import Visibility
 
 
@@ -48,11 +58,7 @@ def anime(mal_id, **fields) -> str:
 
 class RegistryTests(SimpleTestCase):
     def test_every_offered_source_can_be_built(self):
-        self.assertEqual(len(sources()), 4)
-        self.assertIsNotNone(source("letterboxd"))
-        self.assertIsNotNone(source("trakt"))
-        self.assertIsNotNone(source("mal"))
-        self.assertIsNotNone(source("jellyfin"))
+        self.assertEqual([found.key for found in sources()], [key for key, _ in SOURCE_CHOICES])
 
     def test_a_source_nobody_offers_is_not_built(self):
         self.assertIsNone(source("simkl"))

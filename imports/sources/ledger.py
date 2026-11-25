@@ -15,7 +15,7 @@ from moviebuff.catalogues import MOVIE, TV
 from . import DROPPED as SHELF_DROPPED
 from . import WATCHED as SHELF_WATCHED
 from . import WATCHLIST as SHELF_WATCHLIST
-from . import Entry
+from . import Entry, values
 
 # Past this many viewings on one day it is a catch-up, not a watch date (1,911 seen in one day;
 # the heaviest real binge was 27): they arrive undated.
@@ -59,6 +59,29 @@ class Title:
     reviewed_on: datetime.date | None = None
     listed_on: datetime.date | None = None
     hidden_on: datetime.date | None = None
+
+    def grade(self, rating: float | None, on: datetime.date | None) -> None:
+        """Keep the grade the source gives, and the day it was given."""
+        self.rating = rating
+        if rating is not None:
+            self.rated_on = on
+
+    def comment(self, text: str, written: str, *, spoiler: bool, language: str) -> None:
+        """Keep the latest comment as the review; ``written`` is a moment that sorts as text."""
+        if written < self.review_at:
+            return
+        self.review, self.review_at = text, written
+        self.reviewed_on = values.day(written)
+        self.spoiler = spoiler
+        self.language = language
+
+    def intend(self, on: datetime.date | None) -> None:
+        self.watchlist = True
+        self.listed_on = on
+
+    def give_up(self, on: datetime.date | None) -> None:
+        self.hidden = True
+        self.hidden_on = on
 
 
 class Ledger:

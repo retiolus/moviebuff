@@ -111,6 +111,45 @@ class SeriesTests(SimpleTestCase):
         self.assertEqual(wanted.entries()[0].shelf, WATCHLIST)
 
 
+class TitleTests(SimpleTestCase):
+    def test_a_grade_or_a_standing_is_kept_with_the_day_it_was_given(self):
+        found = Ledger().show(SEVERANCE)
+
+        found.grade(4.5, DAY)
+        found.intend(DAY - datetime.timedelta(days=2))
+        found.give_up(DAY + datetime.timedelta(days=3))
+
+        self.assertEqual((found.rating, found.rated_on), (4.5, DAY))
+        self.assertTrue(found.watchlist)
+        self.assertEqual(found.listed_on, DAY - datetime.timedelta(days=2))
+        self.assertTrue(found.hidden)
+        self.assertEqual(found.hidden_on, DAY + datetime.timedelta(days=3))
+
+    def test_no_grade_dates_nothing(self):
+        found = Ledger().film(HEAT)
+
+        found.grade(None, DAY)
+
+        self.assertIsNone(found.rated_on)
+
+    def test_the_latest_comment_is_kept_whatever_order_they_come_in(self):
+        for order in ((0, 1), (1, 0)):
+            found = Ledger().film(HEAT)
+            comments = [
+                ("First.", "2022-02-18T20:00:00.000Z", False, "en"),
+                ("Second.", "2022-03-01T20:00:00.000Z", True, "fr"),
+            ]
+            for place in order:
+                text, written, spoiler, language = comments[place]
+                found.comment(text, written, spoiler=spoiler, language=language)
+
+            with self.subTest(order=order):
+                self.assertEqual(found.review, "Second.")
+                self.assertEqual(found.reviewed_on, datetime.date(2022, 3, 1))
+                self.assertTrue(found.spoiler)
+                self.assertEqual(found.language, "fr")
+
+
 class CrowdedDayTests(SimpleTestCase):
     def test_only_a_day_past_the_most_anybody_watches_is_crowded(self):
         busy = DAY + datetime.timedelta(days=1)

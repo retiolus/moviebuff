@@ -12,7 +12,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from imports.models import ImportItem, ImportJob
-from imports.sources import MOVIE, Entry, Extras, Part, Source
+from imports.sources import MOVIE, Entry, Extras, Part, Source, sources
 from movies.models import Movie
 from tv.models import TvShow
 
@@ -646,7 +646,7 @@ class SettingsPanelTests(TestCase):
     def test_the_tab_offers_every_service_and_each_page_says_where_the_file_is(self):
         response = self.client.get(f"{reverse('settings')}?tab=import")
 
-        for service in ("letterboxd", "trakt", "mal", "jellyfin"):
+        for service in {found.service_key for found in sources()}:
             self.assertContains(response, reverse("bring_from", args=[service]))
         for key, hint, export_url in (
             ("letterboxd", "Export your data", "https://letterboxd.com/settings/data/"),

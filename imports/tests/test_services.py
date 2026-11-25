@@ -182,7 +182,7 @@ class StartTests(TestCase):
                 self.assertIsNone(item.rating)
                 self.assertEqual((item.episodes_watched, item.episodes_total), (0, 0))
 
-        self.assertIsNone(ImportItem.objects.get(title="Severance").season_number)
+        self.assertFalse(ImportItem.objects.exclude(season_number=None).exists())
 
     def test_episodes_numbered_past_what_a_column_holds_are_left_out(self):
         entry = Entry(

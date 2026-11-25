@@ -8,14 +8,12 @@ from __future__ import annotations
 import datetime
 import json
 
-from django.utils import timezone
-
-from connectors.plugin_payload import moment, normalise_id
+from connectors.plugin_payload import normalise_id
 from moviebuff.catalogues import MOVIE, TV
 
 from . import WATCHED as SHELF_WATCHED
 from . import WATCHLIST as SHELF_WATCHLIST
-from . import Entry
+from . import Entry, values
 
 # The whole document is parsed at once: cap what is read; a few thousand titles run to a few MB.
 MAX_BYTES = 64 * 1024 * 1024
@@ -23,6 +21,10 @@ MAX_BYTES = 64 * 1024 * 1024
 # Jellyfin grades out of ten and this project out of five: every grade halves exactly.
 RATING_SCALE = 2.0
 MAX_RATING = 10.0
+
+# Bounds a number in the dump is believed within; some series number their seasons by the year.
+MAX_SEASON = 9999
+MAX_EPISODE = 100_000
 
 # A season row is never an entry but is read for one figure: how many episodes it holds, to count
 # played ones against.
@@ -68,7 +70,7 @@ def _items(fileobj) -> list[dict] | None:
         payload = payload.get("Items")
     if not isinstance(payload, list):
         return None
-    items = [item for item in payload if isinstance(item, dict)]
+    items = values.rows(payload)
     if payload and not any("Type" in item for item in items):
         return None
     return items
@@ -82,7 +84,7 @@ def _title_entry(item, kind) -> Entry | None:
     item_id = normalise_id(item.get("Id"))
     if not item_id:
         return None
-    data = _object(item.get("UserData"))
+    data = values.part(item, "UserData")
     rating = _rating(data.get("Rating"))
     shelf = _shelf(bool(data.get("Played")), bool(data.get("IsFavorite")))
     if not shelf and rating is None:
@@ -90,12 +92,12 @@ def _title_entry(item, kind) -> Entry | None:
     return Entry(
         source_ref=item_id,
         kind=kind,
-        title=_text(item.get("Name")),
-        year=_number(item.get("ProductionYear")),
+        title=values.text(item.get("Name")),
+        year=values.year(item.get("ProductionYear")),
         ids=_ids(item.get("ProviderIds")),
         shelf=shelf,
         rating=rating,
-        watched_date=_played_on(data.get("LastPlayedDate")),
+        watched_date=values.utc_day(data.get("LastPlayedDate")),
     )
 
 
@@ -111,7 +113,7 @@ def _seasons(items) -> list[Entry]:
         if kind == EPISODE_TYPE:
             _fold(folded, item)
         elif kind == SEASON_TYPE:
-            number = _number(item.get("IndexNumber"))
+            number = values.number(item.get("IndexNumber"), MAX_SEASON)
             if number is not None:
                 seasons[(_series_key(item), number)] = item
     entries = []
@@ -127,10 +129,10 @@ def _fold(folded, item):
 
     Left out without a season number: read as a series it would declare it all watched.
     """
-    season_number = _number(item.get("ParentIndexNumber"))
+    season_number = values.number(item.get("ParentIndexNumber"), MAX_SEASON)
     if season_number is None:
         return
-    data = _object(item.get("UserData"))
+    data = values.part(item, "UserData")
     key = (_series_key(item), season_number)
     found = folded.setdefault(
         key,
@@ -143,13 +145,13 @@ def _fold(folded, item):
         },
     )
     found["total"] += 1
-    found["title"] = found["title"] or _text(item.get("SeriesName"))
+    found["title"] = found["title"] or values.text(item.get("SeriesName"))
     if data.get("Played"):
         found["watched"] += 1
-        number = _number(item.get("IndexNumber"))
+        number = values.number(item.get("IndexNumber"), MAX_EPISODE)
         if number is not None:
             found["numbers"].append(number)
-        played_on = _played_on(data.get("LastPlayedDate"))
+        played_on = values.utc_day(data.get("LastPlayedDate"))
         found["watched_date"] = _later(found["watched_date"], played_on)
 
 
@@ -157,7 +159,7 @@ def _series_key(item) -> str:
     """What counts as the same series across a dump: the server's id, else the name (never two
     nameless series merged).
     """
-    return normalise_id(item.get("SeriesId")) or _text(item.get("SeriesName")).casefold()
+    return normalise_id(item.get("SeriesId")) or values.text(item.get("SeriesName")).casefold()
 
 
 def _season_entry(series_key, season_number, found, series, season) -> Entry | None:
@@ -170,7 +172,9 @@ def _season_entry(series_key, season_number, found, series, season) -> Entry | N
     if not watched:
         # Nothing played, and only a show can be meant to watch: nothing to say.
         return None
-    total = max(_number((season or {}).get("ChildCount")) or found["total"], watched)
+    total = max(
+        values.number((season or {}).get("ChildCount"), MAX_EPISODE) or found["total"], watched
+    )
     shelf = _shelf(watched >= total, False)
     numbers = sorted(found["numbers"])
     return Entry(
@@ -178,8 +182,8 @@ def _season_entry(series_key, season_number, found, series, season) -> Entry | N
         # dumps of one library.
         source_ref=f"{series_key}:s{season_number}",
         kind=TV,
-        title=_text(series.get("Name")) or found["title"],
-        year=_number(series.get("ProductionYear")),
+        title=values.text(series.get("Name")) or found["title"],
+        year=values.year(series.get("ProductionYear")),
         ids=_ids(series.get("ProviderIds")),
         shelf=shelf,
         watched_date=found["watched_date"],
@@ -197,24 +201,6 @@ def _shelf(played, favourite) -> str:
     if favourite:
         return SHELF_WATCHLIST
     return ""
-
-
-def _played_on(value) -> datetime.date | None:
-    """Read a play stamp as the day the member would say they watched it.
-
-    Stamps are UTC: a film ended at 00:30 in Paris is stamped the evening before.
-    """
-    stated = _text(value)
-    try:
-        return datetime.date.fromisoformat(stated)
-    except ValueError:
-        pass
-    try:
-        played_at = moment(stated)
-        return timezone.localdate(played_at) if played_at is not None else None
-    # A moment at the edge of the calendar has no local day.
-    except OverflowError:
-        return None
 
 
 def _ids(provider_ids) -> dict:
@@ -241,22 +227,6 @@ def _rating(value) -> float | None:
     if not 0 < rating <= MAX_RATING:
         return None
     return rating / RATING_SCALE
-
-
-def _number(value) -> int | None:
-    """Read a whole number the dump may simply not carry."""
-    try:
-        return int(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
-
-
-def _text(value) -> str:
-    return value.strip() if isinstance(value, str) else ""
-
-
-def _object(value) -> dict:
-    return value if isinstance(value, dict) else {}
 
 
 def _later(current, other) -> datetime.date | None:
