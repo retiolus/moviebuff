@@ -94,10 +94,25 @@ def written_in(cleaned: dict) -> str:
     return cleaned.get("language", "") if cleaned.get("review") else ""
 
 
-def writing_language(user: AbstractBaseUser) -> str:
-    """The language a member's next words are offered in: their last review's or reply's, else the
-    page's.
+def writing_language(user: AbstractBaseUser | None) -> str:
+    """The language of a member's last review or reply, else the page's; none for a visitor.
+
+    Read once per user object.
     """
+    if user is None or not user.is_authenticated:
+        return ""
+    if (kept := getattr(user, "_writing_language", None)) is not None:
+        return kept
+    user._writing_language = _last_language(user)
+    return user._writing_language
+
+
+def language_to_offer(user: AbstractBaseUser | None, entry: Any) -> str:
+    """The language a form starts on: ``entry``'s once it has a review, else the one offered."""
+    return entry.language if entry is not None and entry.review else writing_language(user)
+
+
+def _last_language(user: AbstractBaseUser) -> str:
     actor_id = getattr(getattr(user, "fediactor", None), "actor_id", "")
     said = [
         Watched.objects.filter(user=user).annotate(at=F("created_at")),
@@ -164,8 +179,9 @@ class LogForm(GradeForm, forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not self.instance.pk:
             self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
-        if not (graded or self.instance).review:
-            self.initial["language"] = writing_language(getattr(self.instance, "user", None))
+        self.initial["language"] = language_to_offer(
+            getattr(self.instance, "user", None), graded or self.instance
+        )
         rating = (graded or self.instance).rating
         if rating is not None:
             # A rating off the half-star scale would check no radio, and the next save would clear

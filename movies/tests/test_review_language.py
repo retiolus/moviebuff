@@ -1,6 +1,7 @@
 """The language a film review is written in: chosen here, said on the wire."""
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -131,6 +132,15 @@ class ReviewLanguageTests(TestCase):
         )
 
         self.assertEqual(writing_language(self.user), "it")
+
+    def test_the_language_is_looked_up_once_per_user_object(self):
+        with self.assertNumQueries(3):
+            writing_language(self.user)
+            writing_language(self.user)
+
+    def test_a_visitor_is_offered_no_language(self):
+        self.assertEqual(writing_language(None), "")
+        self.assertEqual(writing_language(AnonymousUser()), "")
 
     def test_a_first_review_is_offered_in_the_language_the_page_is_read_in(self):
         page = self.client.get(reverse("add_to_watched", args=[self.movie.id]))

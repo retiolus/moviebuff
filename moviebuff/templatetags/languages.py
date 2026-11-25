@@ -10,14 +10,8 @@ register = template.Library()
 
 @register.simple_tag(takes_context=True)
 def offered_language(context) -> str:
-    """The language the reader's next words are offered in, worked out once a request."""
-    request = context.get("request")
-    user = getattr(request, "user", None)
-    if user is None or not user.is_authenticated:
-        return ""
-    if not hasattr(request, "offered_language"):
-        request.offered_language = writing_language(user)
-    return request.offered_language
+    """The language the reader's next words are offered in, worked out once per request."""
+    return writing_language(getattr(context.get("request"), "user", None))
 
 
 @register.simple_tag

@@ -28,7 +28,7 @@ from moviebuff.pagination import (
     paged_render,
 )
 from moviebuff.rating_scopes import rating_scopes
-from moviebuff.reviews import review_row, writing_language
+from moviebuff.reviews import language_to_offer, review_row
 from moviebuff.search import out_of_budget
 from moviebuff.shelf_rows import (
     ask_first,
@@ -922,10 +922,7 @@ def _mark_initial(user, subject, entry, *, may_be_finished=True):
 
     ``may_be_finished`` is false when an unseen episode is already counted.
     """
-    if entry is None or not entry.review:
-        language = writing_language(user)
-    else:
-        language = entry.language
+    language = language_to_offer(user, entry)
     if entry is None:
         initial = {"visibility": default_for(user), "language": language}
         if may_be_finished and (finished := finished_on(user, subject)):
