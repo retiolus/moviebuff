@@ -1,8 +1,6 @@
 """Turn a Trakt export into entries.
 
-Trakt logs viewings, not titles: a film keeps every viewing under Trakt's own number, an episode
-the day it was first seen. Grades, comments, the watchlist and hidden series are folded onto the
-same titles by Trakt's number.
+Trakt logs viewings, not titles: everything else is folded onto the titles by Trakt's own number.
 """
 
 from __future__ import annotations
@@ -23,13 +21,14 @@ from connectors.trakt_export import (
     RATINGS_SEASONS,
     RATINGS_SHOWS,
     WATCHLIST,
+    TraktExport,
     read_archive,
 )
 from lists.models import Visibility
 from moviebuff.languages import base_language
 
 from . import Entry, Extras, ListDraft
-from .ledger import Ledger, Title, Work, crowded
+from .ledger import Ledger, Title, Work, crowded, earlier
 
 # Trakt grades out of ten in whole numbers: the conversion to halves of five is exact.
 RATING_SCALE = 2.0
@@ -104,24 +103,30 @@ class _Titles(Ledger):
 
     # --- What each file says ------------------------------------------------
 
-    def watch(self, history):
+    def watch(self, history: list[dict]) -> None:
         busy = crowded(_day(row.get("watched_at"), ()) for row in history)
         for row in history:
-            day = _day(row.get("watched_at"), busy)
+            logged = _day(row.get("watched_at"), ())
+            day = None if logged in busy else logged
+            found = None
             if row.get("type") == "movie":
                 play = _number(row.get("id"), 2**62)
                 if play is not None:
                     self.watch_film(_film(_part(row, "movie")), str(play), day)
+                    found = self.film_of(_part(row, "movie"))
             elif row.get("type") == "episode":
                 episode = _part(row, "episode")
-                self.watch_episode(
-                    _series(_part(row, "show")),
-                    _number(episode.get("season"), MAX_SEASON),
-                    _number(episode.get("number"), MAX_EPISODE),
-                    day,
-                )
+                season = _number(episode.get("season"), MAX_SEASON)
+                number = _number(episode.get("number"), MAX_EPISODE)
+                self.watch_episode(_series(_part(row, "show")), season, number, day)
+                found = self.season_of(_part(row, "show"), season)
+                if found is not None and number is not None and day is None and logged:
+                    found.logged[number] = earlier(found.logged, number, logged)
+                continue
+            if found is not None and day is None and logged is not None:
+                found.logged_on = min(filter(None, (found.logged_on, logged)))
 
-    def grade(self, export):
+    def grade(self, export: TraktExport) -> None:
         for row in export.of(RATINGS_MOVIES):
             self._grade(self.film_of(_part(row, "movie")), row)
         for row in export.of(RATINGS_SHOWS):
@@ -137,13 +142,20 @@ class _Titles(Ledger):
                 _number(episode.get("number"), MAX_EPISODE),
                 _rating(row.get("rating")),
             )
+            found = self.season_of(_part(row, "show"), episode.get("season"))
+            graded = _rating(row.get("rating")) and _number(episode.get("number"), MAX_EPISODE)
+            rated_on = _day(row.get("rated_at"), ()) if graded else None
+            if found is not None and rated_on and found.rating is None:
+                found.rated_on = min(filter(None, (found.rated_on, rated_on)))
 
     @staticmethod
     def _grade(found, row):
         if found is not None:
             found.rating = _rating(row.get("rating"))
+            if found.rating is not None:
+                found.rated_on = _day(row.get("rated_at"), ())
 
-    def comment(self, export):
+    def comment(self, export: TraktExport) -> None:
         """Keep each title's latest comment as its review; replies are not about the title."""
         for name, find in (
             (COMMENTS_MOVIES, lambda row: self.film_of(_part(row, "movie"))),
@@ -163,10 +175,11 @@ class _Titles(Ledger):
                 if found is None or written < found.review_at:
                     continue
                 found.review, found.review_at = text, written
+                found.reviewed_on = _day(written, ())
                 found.spoiler = bool(comment.get("spoiler"))
                 found.language = base_language(comment.get("language"))
 
-    def intend(self, watchlist):
+    def intend(self, watchlist: list[dict]) -> None:
         for row in watchlist:
             kind = row.get("type")
             if kind == "movie":
@@ -180,16 +193,18 @@ class _Titles(Ledger):
                 continue
             if found is not None:
                 found.watchlist = True
+                found.listed_on = _day(row.get("listed_at"), ())
 
-    def give_up(self, hidden):
+    def give_up(self, hidden: list[dict]) -> None:
         """Note the series hidden from progress, which Trakt calls dropping."""
         for row in hidden:
             if row.get("type") == "show":
                 found = self.show_of(_part(row, "show"))
                 if found is not None:
                     found.hidden = True
+                    found.hidden_on = _day(row.get("hidden_at"), ())
 
-    def place(self, ref, items):
+    def place(self, ref: str, items: list[dict]) -> None:
         for item in items:
             kind = _text(item.get("type"))
             if kind not in LISTABLE:
@@ -206,16 +221,14 @@ class _Titles(Ledger):
 
 
 def _day(value, busy) -> datetime.date | None:
-    """Return the day a viewing was logged on, or ``None``.
-
-    Midnight UTC is "on the release date": it keeps its UTC day, which a western zone would shift.
-    """
+    """Return the day a Trakt time falls on, or ``None`` for one of the ``busy`` days."""
     if not isinstance(value, str):
         return None
     try:
         moment = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
         if moment.tzinfo is None:
             return None
+        # Midnight UTC is "on the release date": a western zone would shift it a day.
         if moment.astimezone(datetime.UTC).time() == datetime.time():
             day = moment.astimezone(datetime.UTC).date()
         else:

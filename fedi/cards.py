@@ -144,10 +144,7 @@ def note_watched_date(obj: dict):
 
 
 def note_watched_precision(obj: dict) -> str:
-    """Return how precise the day :func:`note_watched_date` read is.
-
-    ``startTimePrecision`` first; an older note's English sentence otherwise.
-    """
+    """How precise the day :func:`note_watched_date` read is: ``startTimePrecision`` or the text."""
     said = precision_said(obj)
     if said:
         return said
@@ -155,6 +152,25 @@ def note_watched_precision(obj: dict) -> str:
     if match is None:
         return Precision.DAY
     return Precision.MONTH if match.group(1) else Precision.YEAR
+
+
+def _start_moment(obj: dict):
+    """The note's ``startTime`` as an aware moment, or ``None`` when it names no clock."""
+    raw = obj.get("startTime")
+    try:
+        moment = parse_datetime(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+    return moment if moment is not None and timezone.is_aware(moment) else None
+
+
+def note_seen_at(obj: dict) -> datetime | None:
+    """When the note says its title was seen, as a moment to sort by, or ``None``."""
+    moment = _start_moment(obj)
+    if moment is not None:
+        return moment
+    day = note_watched_date(obj)
+    return datetime.combine(day, time.min, tzinfo=UTC) if day is not None else None
 
 
 def note_moment(obj: dict):
@@ -175,12 +191,8 @@ def _rated_later(obj: dict, rating, watched_date, published) -> bool:
     """
     if rating is None or watched_date is None or published is None:
         return False
-    raw = obj.get("startTime")
-    try:
-        moment = parse_datetime(raw) if isinstance(raw, str) else None
-    except ValueError:
-        moment = None
-    if moment is not None and timezone.is_aware(moment):
+    moment = _start_moment(obj)
+    if moment is not None:
         return published.astimezone(moment.tzinfo).date() > moment.date()
     return timezone.localdate(published) > watched_date
 

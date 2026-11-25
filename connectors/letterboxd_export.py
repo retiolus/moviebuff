@@ -53,6 +53,8 @@ class LetterboxdRow:
     year: int | None
     # A ``boxd.it`` link: the film's page, or in the diary and reviews the member's log.
     uri: str
+    # The day the row was written: seen, rated or added, by file.
+    date: str = ""
     watched_date: str = ""
     rating: str = ""
     review: str = ""
@@ -176,6 +178,7 @@ def _row(entry, origin) -> LetterboxdRow:
         name=(entry.get("Name") or "").strip(),
         year=_integer(entry.get("Year")),
         uri=(entry.get("Letterboxd URI") or "").strip(),
+        date=(entry.get("Date") or "").strip(),
         watched_date=(entry.get("Watched Date") or "").strip(),
         rating=(entry.get("Rating") or "").strip(),
         review=plain_text(entry.get("Review") or ""),

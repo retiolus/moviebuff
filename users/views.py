@@ -6,6 +6,7 @@ from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Count
+from django.db.models.functions import Coalesce
 from django.http import (
     Http404,
     HttpResponseBadRequest,
@@ -268,6 +269,11 @@ def _lists_count(user, viewer) -> int:
     return count
 
 
+def _note_movie_id(obj: dict) -> int | None:
+    """The local movie a profile note is about: the one its text links to, else its own address."""
+    return local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
+
+
 def _activity_page(request, actor, *, visible, shelf: str = ""):
     """Return one page of what an account posted, as the cards that draw it.
 
@@ -276,22 +282,19 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     qs = newest_per_note(_profile_activities(actor, visible=visible))
     if shelf:
         qs = qs.filter(action=shelf)
+    # A record of the past stands where it happened; the pk keeps pages from overlapping.
+    qs = qs.annotate(at=Coalesce("stands_at", "created_at")).order_by("-at", "-pk")
     page_obj, next_page_url = page_of(
-        request,
-        qs.order_by("-created_at").values("payload", "created_at", "visibility"),
-        TIMELINE_PAGE_SIZE,
+        request, qs.values("payload", "created_at", "visibility"), TIMELINE_PAGE_SIZE
     )
 
-    movie_ids = []
-    note_ids = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        mid = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
-        if mid:
-            movie_ids.append(mid)
-        note_id = obj.get("id")
-        if note_id:
-            note_ids.append(note_id)
+    notes = [
+        (act, obj, _note_movie_id(obj))
+        for act in page_obj.object_list
+        for obj in [act["payload"].get("object", {})]
+    ]
+    movie_ids = {mid for _, _, mid in notes if mid}
+    note_ids = [obj["id"] for _, obj, _ in notes if obj.get("id")]
     movies = Movie.objects.in_bulk(movie_ids)
     reply_counts = {
         r["parent_note_id"]: r["c"]
@@ -311,14 +314,9 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
     viewer = acting_actor(request)
     threads = replies_under(note_ids, viewer, reader=actor_of(request.user))
     reactions = reactions_for(note_ids, viewer)
-    lists = list_previews(
-        (("", act["payload"].get("object", {})) for act in page_obj.object_list),
-        reaches_out=False,
-    )
+    lists = list_previews((("", obj) for _, obj, _ in notes), reaches_out=False)
     activities = []
-    for act in page_obj.object_list:
-        obj = act["payload"].get("object", {})
-        mid = local_movie_id_in(obj.get("content")) or local_movie_id(obj.get("url"))
+    for act, obj, mid in notes:
         activities.append(
             build_card(
                 obj,

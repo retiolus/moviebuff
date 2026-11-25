@@ -26,7 +26,26 @@
 
 ### Fixed
 
-- Search and imports find some titles TMDB used to leave out.
+- Deleting a post takes it down on BookWyrm servers too.
+- A delivery from a briefly unreachable server is kept and read once it answers.
+- Posts and accounts deleted elsewhere go from here too.
+- An account's address answers in any case, as its WebFinger name already did.
+- Search and imports find titles TMDB hides by default.
+- The Activity tab orders filled-in past and imports by when they happened.
+
+### Upgrading
+
+From 0.3.0, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.4.0
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.3.0 — 2026-11-22
 

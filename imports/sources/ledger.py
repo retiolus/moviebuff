@@ -50,6 +50,15 @@ class Title:
     watchlist: bool = False
     hidden: bool = False
     places: list = field(default_factory=list)
+    # The days it was marked seen on a catch-up day, graded, reviewed, listed and given up: what
+    # dates an entry naming no day seen.
+    logged_on: datetime.date | None = None
+    # Per episode, the catch-up day it was marked seen on; counts only while no viewing dates it.
+    logged: dict = field(default_factory=dict)
+    rated_on: datetime.date | None = None
+    reviewed_on: datetime.date | None = None
+    listed_on: datetime.date | None = None
+    hidden_on: datetime.date | None = None
 
 
 class Ledger:
@@ -144,6 +153,7 @@ def _film_entry(key, found) -> Entry | None:
         rating=found.rating,
         review=found.review,
         watched_date=min(days) if days else None,
+        recorded_on=_recorded_on(found, shelf),
         rewatch=len(viewings) > 1,
         viewings=viewings,
         spoiler=found.spoiler,
@@ -174,6 +184,7 @@ def _season_entry(key, found) -> Entry | None:
         rating=found.rating,
         review=found.review,
         watched_date=max(dated) if dated else None,
+        recorded_on=_recorded_on(found, shelf, _logged_undated(found)),
         episodes_watched=len(days),
         season_number=number,
         episode_numbers=tuple(sorted(days)),
@@ -205,12 +216,29 @@ def _show_entry(key, found, seen) -> Entry | None:
         year=found.work.year,
         ids=found.work.ids,
         shelf=shelf,
+        recorded_on=_recorded_on(found, shelf),
         rating=found.rating,
         review=found.review,
         spoiler=found.spoiler,
         language=found.language,
         lists=tuple(found.places),
     )
+
+
+def _recorded_on(found, shelf, logged_on=None) -> datetime.date | None:
+    """The day the source dates the entry by: given up, listed, else marked seen or graded."""
+    seen_on = (logged_on or found.logged_on) or found.rated_on or found.reviewed_on
+    if shelf == SHELF_DROPPED:
+        return found.hidden_on or seen_on
+    if shelf == SHELF_WATCHLIST:
+        return found.listed_on
+    return seen_on
+
+
+def _logged_undated(found) -> datetime.date | None:
+    """The earliest catch-up day of the season's episodes no viewing dates."""
+    days = [day for number, day in found.logged.items() if found.days.get(number) is None]
+    return min(days) if days else None
 
 
 def _by_day(viewing):

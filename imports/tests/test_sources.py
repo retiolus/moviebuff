@@ -92,6 +92,27 @@ class LetterboxdSourceTests(SimpleTestCase):
         )
 
         self.assertIsNone(entries[0].watched_date)
+        # Kept apart, for ordering the record among the member's others.
+        self.assertEqual(entries[0].recorded_on.isoformat(), "2023-11-01")
+
+    def test_a_film_is_recorded_on_the_day_it_was_marked_seen_rated_or_added(self):
+        watched = "Date,Name,Year,Letterboxd URI\n2021-01-01,Heat,1995,x\n"
+        rated = "Date,Name,Year,Letterboxd URI,Rating\n2022-02-02,Heat,1995,x,4\n"
+        wanted = "Date,Name,Year,Letterboxd URI\n2023-03-03,Heat,1995,x\n"
+        diary = (
+            "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
+            "2024-04-04,Heat,1995,x,4,,,2011-02-02\n"
+        )
+        for label, files, day in (
+            ("seen", {"diary.csv": diary, "ratings.csv": rated, "watched.csv": watched}, 2021),
+            ("rated", {"diary.csv": diary, "ratings.csv": rated}, 2022),
+            ("on the watchlist", {"watchlist.csv": wanted}, 2023),
+            ("logged", {"diary.csv": diary}, 2024),
+        ):
+            with self.subTest(label):
+                entries = source("letterboxd").entries(letterboxd_archive(**files))
+
+                self.assertEqual(entries[0].recorded_on.year, day)
 
     def test_a_review_outranks_a_bare_grade_of_the_same_film(self):
         entries = source("letterboxd").entries(

@@ -25,6 +25,7 @@ from imports.writing.films import held_movie, write_movie
 from imports.writing.series import held_series, write_series
 from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.viewing_dates import recorded_on
 from moviebuff.viewings import Held
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
@@ -95,6 +96,7 @@ def _items(job, entries):
             year=entry.year,
             ids=entry.ids,
             link=_link(entry.link, hosts),
+            recorded_on=entry.recorded_on,
             shelf=entry.shelf,
             rating=entry.rating,
             review=entry.review,
@@ -229,6 +231,7 @@ def _entry_of(item):
         year=item.year,
         ids=item.ids or {},
         link=item.link,
+        recorded_on=item.recorded_on,
         shelf=item.shelf,
         rating=item.rating,
         review=item.review,
@@ -357,7 +360,7 @@ def _unwritten(job):
 
 def _apply_one(user, item, source_key):
     try:
-        with transaction.atomic():
+        with transaction.atomic(), recorded_on(item.recorded_on):
             wrote = _write(user, item, source_key)
     except Exception as error:  # noqa: BLE001 - one bad row must not stop a list
         item.state = ImportItem.FAILED

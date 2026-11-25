@@ -254,6 +254,11 @@ class FediActivity(models.Model):
     # A record of something long ago, not an announcement: served, never delivered or in a timeline
     # (:mod:`fedi.services.entry_notes`). Not a visibility: that would hide it from the outbox.
     backfilled = models.BooleanField(default=False)
+    # The day an import's source said the record was made (``viewing_dates.recorded_on``).
+    recorded_at = models.DateTimeField(null=True, blank=True)
+    # Where a backfilled note stands on its author's Activity tab: the day seen, else
+    # ``recorded_at``. ``None`` stands at ``created_at``.
+    stands_at = models.DateTimeField(null=True, blank=True)
     # What the note answers and whether it is about a title, as ``FediRemoteActivity`` carries.
     answers = models.CharField(
         max_length=NOTE_ID_MAX, blank=True, default="", db_default="", db_index=True
@@ -277,11 +282,13 @@ class FediActivity(models.Model):
         return f"{self.type} {self.ap_id}"
 
     def save(self, *args, **kwargs):
-        from fedi.cards import note_action
+        from fedi.cards import note_action, note_seen_at
 
         self.object_id = note_id_of(self.payload)
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
         self.action = note_action(obj) if isinstance(obj, dict) else ""
+        seen = note_seen_at(obj) if isinstance(obj, dict) else None
+        self.stands_at = (seen or self.recorded_at) if self.backfilled else None
         adding = self._state.adding
         settle_topic(self, obj)
         self.hashtags = filed_under(obj)
@@ -292,6 +299,7 @@ class FediActivity(models.Model):
                 *fields,
                 "object_id",
                 "action",
+                "stands_at",
                 "answers",
                 "about_a_title",
                 "hashtags",

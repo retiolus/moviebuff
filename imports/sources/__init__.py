@@ -34,6 +34,8 @@ class Entry:
     ids: dict = field(default_factory=dict)
     # The title's page on the source's site, for the member to check what the export meant.
     link: str = ""
+    # The day the source says the member recorded the title, for a record naming no day seen.
+    recorded_on: datetime.date | None = None
     shelf: str = ""
     rating: float | None = None
     review: str = ""

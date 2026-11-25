@@ -10,6 +10,8 @@ import datetime
 import re
 import unicodedata
 from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import TYPE_CHECKING
 
 from django import forms
@@ -147,6 +149,26 @@ def start_of(day: datetime.date, precision: str) -> datetime.datetime:
     elif precision == Precision.MONTH:
         day = day.replace(day=1)
     return timezone.make_aware(datetime.datetime.combine(day, datetime.time()))
+
+
+# The day the source of what is being written said it was recorded (:func:`recorded_on`).
+_RECORDED_ON: ContextVar[datetime.date | None] = ContextVar("recorded_on", default=None)
+
+
+@contextmanager
+def recorded_on(day: datetime.date | None) -> Iterator[None]:
+    """Let what is written inside say its source recorded it on ``day``, for its notes' order."""
+    token = _RECORDED_ON.set(day)
+    try:
+        yield
+    finally:
+        _RECORDED_ON.reset(token)
+
+
+def recorded_moment() -> datetime.datetime | None:
+    """The day :func:`recorded_on` gave, as a moment never later than now, or ``None``."""
+    day = _RECORDED_ON.get()
+    return min(start_of(day, Precision.DAY), timezone.now()) if day is not None else None
 
 
 def last_moment_of(moment: datetime.datetime, precision: str) -> datetime.datetime:

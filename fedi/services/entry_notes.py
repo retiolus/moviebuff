@@ -28,6 +28,7 @@ from fedi.services.notes import (
 from fedi.services.pieces import attach_pieces
 from fedi.services.standings import publish_removal
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, update_id
+from moviebuff.viewing_dates import recorded_moment
 
 # What a note keeps when only its body is rewritten.
 _NOTE_FRAME = (
@@ -89,6 +90,8 @@ def write_entry_note(
     elif sent is None:
         raise ValueError("A first note needs to be told whether it is news.")
     sent = sent or news
+    # A note published anew keeps the day its source gave the one it replaces.
+    recorded = recorded_moment() or getattr(row.activity, "recorded_at", None)
 
     start_over_if_moved(user, row)
     visibility = note_visibility(user, row)
@@ -138,6 +141,9 @@ def write_entry_note(
         if sent and act.backfilled:
             act.backfilled = False
             fields.append("backfilled")
+        if recorded is not None and act.recorded_at is None:
+            act.recorded_at = recorded
+            fields.append("recorded_at")
         # Only a note still standing, for the same readers, is edited in place:
         # :func:`fedi.services.notes.start_over_if_moved` sent every other to a new one.
         act.save(update_fields=fields)
@@ -150,6 +156,7 @@ def write_entry_note(
             visibility=visibility,
             narrowed_by_limit=visibility != row.visibility,
             backfilled=not sent,
+            recorded_at=recorded,
         )
         row.activity = act
         type(row)._base_manager.filter(pk=row.pk).update(activity=act)
@@ -208,6 +215,7 @@ def write_fresh_note(
         payload=payload,
         visibility=visibility,
         backfilled=not sent,
+        recorded_at=recorded_moment(),
     )
     if delivered:
         transaction.on_commit(lambda: enqueue_fanout(act))

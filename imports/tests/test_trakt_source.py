@@ -174,34 +174,48 @@ class FilmTests(SimpleTestCase):
             for play in range(CROWDED_DAY)
         ]
 
-        found = entries({"watched-history.json": caught_up + binge})
+        graded = {"rating": 8, "rated_at": "2024-10-14T19:56:58.000Z", "type": "movie"}
+        found = entries(
+            {
+                "watched-history.json": caught_up + binge,
+                "ratings-movies.json": [{**graded, "movie": film(1)}],
+            }
+        )
 
         self.assertEqual(found["movie:1"].viewings, (("1", None),))
+        # Too crowded to date a viewing, it is still the day the film was marked seen.
+        self.assertEqual(found["movie:1"].recorded_on, datetime.date(2015, 3, 5))
         self.assertEqual(found["movie:100"].viewings, (("100", datetime.date(2015, 3, 6)),))
 
     def test_a_grade_is_halved_onto_this_scale_and_a_graded_film_counts_as_seen(self):
-        found = entries(
-            {"ratings-movies.json": [{"rating": 7, "type": "movie", "movie": film(1)}]}
-        )["movie:1"]
+        rated = {"rating": 7, "rated_at": "2024-10-14T19:56:58.000Z", "type": "movie"}
+        found = entries({"ratings-movies.json": [{**rated, "movie": film(1)}]})["movie:1"]
 
         self.assertEqual(found.rating, 3.5)
         self.assertEqual(found.shelf, "watched")
         self.assertEqual(found.viewings, ())
+        self.assertEqual(found.recorded_on, datetime.date(2024, 10, 14))
 
     def test_a_film_only_on_the_watchlist_is_one_to_watch_and_a_seen_one_is_not(self):
         found = entries(
             {
                 "watched-history.json": [watched_film(1, "2024-01-01T20:00:00.000Z")],
                 "lists-watchlist.json": [
-                    {"type": "movie", "movie": film(1)},
-                    {"type": "movie", "movie": film(2, tmdb=2)},
+                    {"listed_at": "2010-01-01T10:00:00.000Z", "type": "movie", "movie": film(1)},
+                    {
+                        "listed_at": "2015-06-06T21:10:21.000Z",
+                        "type": "movie",
+                        "movie": film(2, tmdb=2),
+                    },
                     {"type": "episode", "episode": {"season": 1, "number": 1}, "show": show(7)},
                 ],
             }
         )
 
         self.assertEqual(found["movie:1"].shelf, "watched")
+        self.assertIsNone(found["movie:1"].recorded_on)
         self.assertEqual(found["movie:2"].shelf, "watchlist")
+        self.assertEqual(found["movie:2"].recorded_on, datetime.date(2015, 6, 6))
         self.assertNotIn("show:7", found)
 
     def test_the_latest_comment_starting_a_thread_is_the_review(self):
@@ -215,16 +229,17 @@ class FilmTests(SimpleTestCase):
         found = entries(
             {
                 "comments-movies.json": [
-                    comment("First take.", "2024-01-01T00:00:00.000Z"),
                     comment(
                         "Second take.", "2024-02-01T00:00:00.000Z", spoiler=True, language="fr-CA"
                     ),
+                    comment("First take.", "2024-01-01T00:00:00.000Z"),
                     comment("A reply.", "2024-03-01T00:00:00.000Z", parent_id=9),
                 ]
             }
         )["movie:1"]
 
         self.assertEqual(found.review, "Second take.")
+        self.assertEqual(found.recorded_on, datetime.date(2024, 2, 1))
         self.assertTrue(found.spoiler)
         self.assertEqual(found.language, "fr")
         self.assertEqual(found.shelf, "watched")
@@ -295,17 +310,67 @@ class SeriesTests(SimpleTestCase):
             {
                 "watched-history.json": [watched_episode(1, "2022-02-18T20:00:00.000Z", 1, 1)],
                 "hidden-progress-watched.json": [
-                    {"type": "show", "show": show(7)},
+                    {"hidden_at": "2025-03-27T13:23:17.000Z", "type": "show", "show": show(7)},
                     {"type": "show", "show": show(8, tmdb=8)},
                 ],
-                "ratings-shows.json": [{"rating": 6, "type": "show", "show": show(7)}],
+                "ratings-shows.json": [
+                    {
+                        "rating": 6,
+                        "rated_at": "2024-01-01T10:00:00.000Z",
+                        "type": "show",
+                        "show": show(7),
+                    }
+                ],
             }
         )
 
         self.assertEqual(found["show:7"].shelf, "dropped")
         self.assertEqual(found["show:7"].rating, 3.0)
+        self.assertEqual(found["show:7"].recorded_on, datetime.date(2025, 3, 27))
         # Hidden without a single episode seen says nothing worth keeping.
         self.assertNotIn("show:8", found)
+
+    def test_a_season_caught_up_on_is_dated_by_that_day_only_for_episodes_left_undated(self):
+        filler = [
+            watched_film(play, "2015-03-05T22:03:00.000Z", film(play, tmdb=play))
+            for play in range(1, CROWDED_DAY + 2)
+        ]
+        caught_up = [watched_episode(500, "2015-03-05T22:03:00.000Z", 1, 1)]
+        again = [watched_episode(501, "2020-05-05T20:00:00.000Z", 1, 1)]
+        other = [watched_episode(502, "2015-03-05T22:03:00.000Z", 1, 2)]
+
+        rewatched = entries({"watched-history.json": filler + caught_up + again})
+        left = entries({"watched-history.json": filler + caught_up + again + other})
+
+        self.assertIsNone(rewatched["season:7:1"].recorded_on)
+        self.assertEqual(left["season:7:1"].recorded_on, datetime.date(2015, 3, 5))
+
+    def test_a_season_is_dated_by_its_episodes_grades_or_by_its_place_on_the_watchlist(self):
+        found = entries(
+            {
+                "ratings-episodes.json": [
+                    {
+                        "rating": 8,
+                        "rated_at": "2021-03-23T01:43:29.000Z",
+                        "type": "episode",
+                        "episode": {"season": 1, "number": 2},
+                        "show": show(7),
+                    }
+                ],
+                "lists-watchlist.json": [
+                    {
+                        "listed_at": "2016-03-21T10:00:00.000Z",
+                        "type": "season",
+                        "season": {"number": 2},
+                        "show": show(7),
+                    }
+                ],
+            }
+        )
+
+        self.assertEqual(found["season:7:1"].recorded_on, datetime.date(2021, 3, 23))
+        self.assertEqual(found["season:7:2"].shelf, "watchlist")
+        self.assertEqual(found["season:7:2"].recorded_on, datetime.date(2016, 3, 21))
 
     def test_a_graded_series_nobody_logged_an_episode_of_counts_as_seen(self):
         found = entries({"ratings-shows.json": [{"rating": 10, "type": "show", "show": show(7)}]})

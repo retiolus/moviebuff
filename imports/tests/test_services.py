@@ -513,6 +513,37 @@ class MovieWriteTests(TestCase):
         entry = Watched.objects.get(user=self.user, movie=self.movie)
         self.assertEqual(timezone.localtime(entry.watched_date).date(), timezone.localdate())
 
+    def test_each_record_stands_where_its_source_dates_it(self):
+        heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        ran = Movie.objects.create(tmdb_id=11645, title="Ran", overview="")
+        self.item(watched_date=datetime.date(2019, 12, 1), recorded_on=datetime.date(2023, 1, 1))
+        self.item(source_ref="heat::1995", movie=heat, recorded_on=datetime.date(2021, 5, 5))
+        self.item(
+            source_ref="ran::1985",
+            movie=ran,
+            shelf="watchlist",
+            recorded_on=datetime.date(2022, 2, 2),
+        )
+
+        services.apply(self.job)
+
+        stands = {
+            title: timezone.localdate(act.stands_at)
+            for title, act in (
+                ("Parasite", Watched.objects.get(movie=self.movie).activity),
+                ("Heat", Watched.objects.get(movie=heat).activity),
+                ("Ran", FediActivity.objects.get(action="watchlist")),
+            )
+        }
+        self.assertEqual(
+            stands,
+            {
+                "Parasite": datetime.date(2019, 12, 1),
+                "Heat": datetime.date(2021, 5, 5),
+                "Ran": datetime.date(2022, 2, 2),
+            },
+        )
+
     def test_a_film_only_on_the_watchlist_goes_on_the_watchlist(self):
         self.item(shelf="watchlist")
 

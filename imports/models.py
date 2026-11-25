@@ -106,6 +106,7 @@ class ImportItem(models.Model):
     ids = models.JSONField(default=dict, blank=True)
     # See :attr:`imports.sources.Entry.link`; ``https`` only.
     link = models.URLField(max_length=255, blank=True, default="")
+    recorded_on = models.DateField(null=True, blank=True)
     shelf = models.CharField(max_length=10, blank=True, default="")
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True, default="")
