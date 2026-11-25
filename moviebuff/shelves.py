@@ -273,6 +273,11 @@ def arrange(cards, how):
     return known + unknown
 
 
+def card_key(kind: str, pk: int) -> str:
+    """Name a title the way its card does: unique across films and series."""
+    return f"{kind}-{pk}"
+
+
 def movie_card(movie, when, *, rating=None):
     """Describe a film as a poster on the shared grid, dated ``when``.
 
@@ -280,7 +285,7 @@ def movie_card(movie, when, *, rating=None):
     """
     return {
         "kind": MOVIE,
-        "key": f"movie-{movie.id}",
+        "key": card_key(MOVIE, movie.id),
         "href": reverse("movie_details", args=[movie.id]),
         "poster_url": movie.poster_url_card,
         "title": movie.display_title,
@@ -299,7 +304,7 @@ def show_card(show, when, *, rating=None, minutes=None):
     """Describe a series as a poster on the shared grid, dated ``when``."""
     return {
         "kind": SERIES,
-        "key": f"tv-{show.id}",
+        "key": card_key(SERIES, show.id),
         "href": show.get_absolute_url(),
         "poster_url": show.poster_url_card,
         "title": show.display_title,
