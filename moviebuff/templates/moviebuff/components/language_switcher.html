@@ -2,14 +2,13 @@
 {% load i18n %}
 {% get_current_language as CURRENT_LANGUAGE %}
 {% get_available_languages as AVAILABLE_LANGUAGES %}
-{% get_language_info_list for AVAILABLE_LANGUAGES as languages %}
 <form action="{% url 'set_language' %}" method="post" class="d-flex align-items-center gap-2">
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <label class="visually-hidden" for="id_language_switcher">{% translate "Language" %}</label>
     <select class="form-select form-select-sm w-auto" id="id_language_switcher" name="language" data-language-switcher>
-        {% for language in languages %}
-        <option value="{{ language.code }}"{% if language.code == CURRENT_LANGUAGE %} selected{% endif %}>{{ language.name_local|capfirst }}</option>
+        {% for code, name in AVAILABLE_LANGUAGES %}
+        <option value="{{ code }}"{% if code == CURRENT_LANGUAGE %} selected{% endif %}>{{ name }}</option>
         {% endfor %}
     </select>
     {% comment %}Hidden once script submits the form itself (data-language-switcher); without it, the only way through.{% endcomment %}
