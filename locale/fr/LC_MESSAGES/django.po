@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 23:01+0100\n"
+"POT-Creation-Date: 2026-11-26 18:34+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -905,7 +905,7 @@ msgstr "Public"
 #: fedi/audience.py moviebuff/templates/moviebuff/partials/reach.html
 msgctxt "who may read a post"
 msgid "Unlisted"
-msgstr "Non répertoriée"
+msgstr "Public discret"
 
 #: fedi/audience.py
 msgctxt "who may read a post"
@@ -2292,7 +2292,7 @@ msgstr "Les comptes qui vous suivent."
 
 #: lists/forms.py
 msgid "Only you and the people you share it with."
-msgstr "Vous seulement, et les personnes avec qui vous la partagez."
+msgstr "Vous seulement, et les personnes que vous y invitez."
 
 #: lists/forms.py
 msgid "Who can see it"
@@ -2371,7 +2371,7 @@ msgstr "Impossible de donner à @%(name)s une place sur vos listes."
 
 #: lists/forms.py
 msgid "Note"
-msgstr "Note"
+msgstr "Commentaire"
 
 #: lists/models.py
 #: moviebuff/templates/moviebuff/components/list_visibility.html
@@ -2381,7 +2381,7 @@ msgstr "Publique"
 #: lists/models.py
 #: moviebuff/templates/moviebuff/components/list_visibility.html
 msgid "Unlisted"
-msgstr "Non répertoriée"
+msgstr "Publique discrète"
 
 #: lists/models.py
 #: moviebuff/templates/moviebuff/components/list_visibility.html
@@ -2450,20 +2450,20 @@ msgstr "Annuler"
 
 #: lists/templates/lists/components/entry_note_form.html
 msgid "Edit the note"
-msgstr "Modifier la note"
+msgstr "Modifier le commentaire"
 
 #: lists/templates/lists/components/entry_note_form.html
 msgid "Add a note"
-msgstr "Ajouter une note"
+msgstr "Ajouter un commentaire"
 
 #: lists/templates/lists/components/entry_note_form.html
 #, python-format
 msgid "Note about %(title)s"
-msgstr "Note sur %(title)s"
+msgstr "Commentaire sur %(title)s"
 
 #: lists/templates/lists/components/entry_note_form.html
 msgid "Save the note"
-msgstr "Enregistrer la note"
+msgstr "Enregistrer le commentaire"
 
 #: lists/templates/lists/components/entry_rows.html
 msgid "Move up"
@@ -2540,8 +2540,8 @@ msgstr "Retirer de %(name)s"
 #, python-format
 msgid "Shared with %(counter)s account"
 msgid_plural "Shared with %(counter)s accounts"
-msgstr[0] "Partagée avec %(counter)s compte"
-msgstr[1] "Partagée avec %(counter)s comptes"
+msgstr[0] "%(counter)s compte invité"
+msgstr[1] "%(counter)s comptes invités"
 
 #: lists/templates/lists/detail.html
 msgid "You can edit it"
@@ -2549,7 +2549,7 @@ msgstr "Vous pouvez la modifier"
 
 #: lists/templates/lists/detail.html users/templates/users/user_profile.html
 msgid "Shared with you"
-msgstr "Partagées avec vous"
+msgstr "Où l’on vous invite"
 
 #: lists/templates/lists/detail.html lists/templates/lists/edit.html
 #: moderation/templates/moderation/announcement_form.html
@@ -2564,7 +2564,7 @@ msgstr "Modifier"
 
 #: lists/templates/lists/detail.html lists/templates/lists/share.html
 msgid "Share"
-msgstr "Partager"
+msgstr "Inviter"
 
 #: lists/templates/lists/detail.html
 msgid "Delete this list? The movies and series stay on the site."
@@ -2598,15 +2598,15 @@ msgstr "Modifier %(name)s"
 #: lists/templates/lists/share.html
 #, python-format
 msgid "Share %(name)s"
-msgstr "Partager %(name)s"
+msgstr "Inviter sur %(name)s"
 
 #: lists/templates/lists/share.html
 msgid "Anyone can already see it. Sharing lets someone edit it, or keeps them on it if you make it private later."
-msgstr "Tout le monde peut déjà la voir. La partager permet à quelqu’un de la modifier, ou de la garder si vous la rendez privée plus tard."
+msgstr "Tout le monde peut déjà la voir. Inviter quelqu’un lui permet de la modifier, ou d’y garder accès si vous la rendez privée plus tard."
 
 #: lists/templates/lists/share.html
 msgid "People you share it with can see it whatever its visibility. Those who can edit change its titles, order, notes and name; only you decide who sees it and who is on it."
-msgstr "Les personnes avec qui vous la partagez la voient quelle que soit sa visibilité. Celles qui peuvent la modifier changent ses titres, leur ordre, les notes et son nom ; c’est vous qui décidez qui la voit et qui en fait partie."
+msgstr "Les personnes que vous invitez la voient quelle que soit sa visibilité. Celles qui peuvent la modifier changent ses titres, leur ordre, les commentaires et son nom ; c’est vous qui décidez qui la voit et qui en fait partie."
 
 #: lists/templates/lists/share.html
 msgid "People on this list"
@@ -2632,7 +2632,7 @@ msgstr "« %(name)s » supprimée."
 #: lists/views.py
 #, python-format
 msgid "Shared with @%(name)s."
-msgstr "Partagée avec @%(name)s."
+msgstr "@%(name)s a maintenant accès à la liste."
 
 #: lists/views.py
 #, python-format
@@ -2665,7 +2665,7 @@ msgstr "Ce titre a été retiré de la liste entre-temps."
 #: lists/views.py
 #, python-format
 msgid "A note is at most %(limit)d characters."
-msgstr "Une note fait au plus %(limit)d caractères."
+msgstr "Un commentaire fait au plus %(limit)d caractères."
 
 #: lists/views.py
 #, python-format
@@ -5339,7 +5339,7 @@ msgstr "Dernières entrées"
 
 #: moderation/templates/moderation/local_account.html
 msgid "taken back by the member, its post still stands"
-msgstr "reprise par le membre, son message reste en ligne"
+msgstr "reprise par le membre, sa publication reste en ligne"
 
 #: moderation/templates/moderation/local_account.html
 msgid "Remove the review"
@@ -5438,7 +5438,7 @@ msgstr "La critique est effacée ici, et sa publication est mise à jour sur les
 
 #: moderation/templates/moderation/local_decide.html
 msgid "The entry is taken down as if they had deleted it for good: the post that told of it is withdrawn here and on other servers."
-msgstr "L'entrée est retirée comme si le membre l'avait supprimée définitivement : le message qui l'annonçait est retiré ici et sur d'autres serveurs."
+msgstr "L'entrée est retirée comme si le membre l'avait supprimée définitivement : la publication qui l'annonçait est retirée ici et sur d'autres serveurs."
 
 #: moderation/templates/moderation/local_decide.html
 msgid "Its post is withdrawn here and on other servers, and its review erased. The entry stays in their library."
@@ -6193,8 +6193,8 @@ msgstr "Le membre est informé de ce que vous écrivez ici et des règles que vo
 #, python-format
 msgid "Remove the reported post"
 msgid_plural "Remove the %(counter)s reported posts"
-msgstr[0] "Retirer le message signalé"
-msgstr[1] "Retirer les %(counter)s messages signalés"
+msgstr[0] "Retirer la publication signalée"
+msgstr[1] "Retirer les %(counter)s publications signalées"
 
 #: moderation/templates/moderation/report.html
 msgid "What to do with it"
@@ -6933,15 +6933,15 @@ msgstr "#%(name)s n'était pas masqué."
 #, python-format
 msgid "%(count)d note released."
 msgid_plural "%(count)d notes released."
-msgstr[0] "%(count)d note libérée."
-msgstr[1] "%(count)d notes libérées."
+msgstr[0] "%(count)d publication libérée."
+msgstr[1] "%(count)d publications libérées."
 
 #: moderation/views/held.py
 #, python-format
 msgid "%(count)d note rejected."
 msgid_plural "%(count)d notes rejected."
-msgstr[0] "%(count)d note rejetée."
-msgstr[1] "%(count)d notes rejetées."
+msgstr[0] "%(count)d publication rejetée."
+msgstr[1] "%(count)d publications rejetées."
 
 #: moderation/views/held.py
 #, python-format
@@ -7308,7 +7308,7 @@ msgstr[1] "%(count)d entrées sont retirées, et le membre est prévenu."
 
 #: moderation/views/reports.py
 msgid "None of the posts it names is an entry of theirs still standing here."
-msgstr "Aucun des messages nommés n'est une entrée du membre encore présente ici."
+msgstr "Aucune des publications nommées n'est une entrée du membre encore présente ici."
 
 #: moderation/views/reports.py
 msgid "Nothing changed: the account was already kept that way."
@@ -8105,7 +8105,7 @@ msgstr "Agenda"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 msgid "All of my watchlist"
-msgstr "Toute ma liste"
+msgstr "Toute ma liste à voir"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 msgid "Things I have watched"
@@ -8204,7 +8204,7 @@ msgstr "repris le %(when)s"
 
 #: moviebuff/templates/moviebuff/components/log_history.html
 msgid "Open the post"
-msgstr "Ouvrir le message"
+msgstr "Ouvrir la publication"
 
 #: moviebuff/templates/moviebuff/components/log_in_for_more.html
 #, python-format
@@ -8503,7 +8503,7 @@ msgstr "account.json : votre nom d'utilisateur, votre adresse e-mail, le jour de
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "films.json: every movie viewing with its grade, review and visibility, the ones you took back included (they have a removed_at date), and your movie watchlist."
-msgstr "films.json : chaque visionnage de film avec sa note, son avis et sa visibilité, y compris ceux que vous avez retirés (ils portent une date removed_at), et votre watchlist de films."
+msgstr "films.json : chaque visionnage de film avec sa note, sa critique et sa visibilité, y compris ceux que vous avez retirés (ils portent une date removed_at), et votre liste à voir de films."
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "series.json: the same for series, seasons and episodes, the standings you set by hand, and your watching sessions. The standings counted from your viewings are not repeated: your viewings already say them."
@@ -8511,7 +8511,7 @@ msgstr "series.json : la même chose pour les séries, saisons et épisodes, les
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "lists.json: the lists you made, with their entries, notes and who they are shared with, and the lists shared with you."
-msgstr "lists.json : les listes que vous avez faites, avec leurs entrées, leurs notes et les personnes avec qui elles sont partagées, et les listes partagées avec vous."
+msgstr "lists.json : les listes que vous avez faites, avec leurs entrées, leurs commentaires et les personnes que vous y invitez, et les listes où l’on vous invite."
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "social.json: the accounts you follow, those who follow you, those you blocked and those you muted, each by its address."
@@ -8519,7 +8519,7 @@ msgstr "social.json : les comptes que vous suivez, ceux qui vous suivent, ceux q
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "interactions.json: the likes and boosts you put on posts, and the replies you wrote."
-msgstr "interactions.json : les likes et les partages que vous avez mis sur des publications, et les réponses que vous avez écrites."
+msgstr "interactions.json : les J'aime et les partages que vous avez mis sur des publications, et les réponses que vous avez écrites."
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "connections.json: the media servers you connected, without any address or secret, and the imports you made."
@@ -8531,7 +8531,7 @@ msgstr "moderation.json : les décisions prises par les modérateurs au sujet de
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "outbox.json: what you posted to the Fediverse, as other servers read it (ActivityPub), including what you kept to your followers or to yourself."
-msgstr "outbox.json : ce que vous avez publié sur le Fediverse, tel que les autres serveurs le lisent (ActivityPub), y compris ce que vous avez réservé à vos abonnés ou à vous seul."
+msgstr "outbox.json : ce que vous avez publié sur le Fédivers, tel que les autres serveurs le lisent (ActivityPub), y compris ce que vous avez réservé à vos abonnés ou à vous seulement."
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "letterboxd/: your movies as the files Letterboxd imports (diary.csv, watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to Letterboxd. Series are not in Letterboxd's format: they are only in series.json."
@@ -8620,7 +8620,7 @@ msgstr "En réponse à %(name)s"
 #: moviebuff/templates/moviebuff/partials/activity_answering.html
 #, python-format
 msgid "In reply to a post on %(host)s"
-msgstr "En réponse à un message sur %(host)s"
+msgstr "En réponse à une publication sur %(host)s"
 
 #: moviebuff/templates/moviebuff/partials/activity_bar.html
 msgid "Delete this activity for everyone?"
@@ -8662,7 +8662,7 @@ msgstr "Plus"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open the original post"
-msgstr "Ouvrir le message d'origine"
+msgstr "Ouvrir la publication d'origine"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Link copied"
@@ -8857,7 +8857,7 @@ msgstr "Spoiler — vous avez vu jusqu'à la saison %(season)s"
 
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "This post may give something away"
-msgstr "Ce message en dit peut-être trop"
+msgstr "Cette publication en dit peut-être trop"
 
 #: moviebuff/templates/moviebuff/partials/spoiler_summary.html
 msgid "Spoiler — you have not started this series"
@@ -8968,7 +8968,7 @@ msgstr "Ne rien changer"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
-msgstr "Tapez le titre d’un film ou d’une série, ou le nom de quelqu’un qui y a joué ou l’a fait. Pour chercher des comptes, commencez plutôt par @ — <code>@alice</code> sur ce serveur, <code>@alice@example.social</code> ailleurs. Collez un lien pour ouvrir le message, le film ou la série qu’il désigne."
+msgstr "Tapez le titre d’un film ou d’une série, ou le nom de quelqu’un qui y a joué ou l’a fait. Pour chercher des comptes, commencez plutôt par @ — <code>@alice</code> sur ce serveur, <code>@alice@example.social</code> ailleurs. Collez un lien pour ouvrir la publication, le film ou la série qu’il désigne."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Begin with # to read what is filed under a word — <code>#movie</code>, <code>#watched</code>."
@@ -9021,7 +9021,7 @@ msgstr "Chercher plutôt parmi toutes les personnes du cinéma"
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a movie or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name."
-msgstr "Un lien ouvre un message que ce serveur a reçu — écrit ici, ou publié par un compte que quelqu’un d’ici suit — et il ouvre le film ou la série que désigne l’adresse d’un catalogue. Celui-ci n’est ni l’un ni l’autre : abonnez-vous au compte dont vous voulez les messages, ou cherchez le titre par son nom."
+msgstr "Un lien ouvre une publication que ce serveur a reçue — écrite ici, ou publiée par un compte que quelqu’un d’ici suit — et il ouvre le film ou la série que désigne l’adresse d’un catalogue. Celui-ci n’est ni l’un ni l’autre : abonnez-vous au compte dont vous voulez les publications, ou cherchez le titre par son nom."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Check the spelling, or try the original title. To look for accounts, begin with @."
@@ -10450,7 +10450,7 @@ msgstr "Journaliser"
 
 #: tv/templates/tv/log_watch.html
 msgid "Log, rate or review"
-msgstr "Enregistrer, noter ou commenter"
+msgstr "Enregistrer, noter ou écrire une critique"
 
 #: tv/templates/tv/mark_watched.html
 #, python-format
@@ -10801,8 +10801,8 @@ msgstr "Aussitôt, votre compte est masqué comme l'est un compte suspendu : plu
 #, python-format
 msgid "After %(days)s day, it is erased for good: your viewings, grades, reviews, watchlists, lists, answers, imports, connections, the accounts you follow and those who follow you."
 msgid_plural "After %(days)s days, it is erased for good: your viewings, grades, reviews, watchlists, lists, answers, imports, connections, the accounts you follow and those who follow you."
-msgstr[0] "Au bout de %(days)s jour, il est effacé pour de bon : vos visionnages, notes, avis, watchlists, listes, réponses, imports, connexions, les comptes que vous suivez et ceux qui vous suivent."
-msgstr[1] "Au bout de %(days)s jours, il est effacé pour de bon : vos visionnages, notes, avis, watchlists, listes, réponses, imports, connexions, les comptes que vous suivez et ceux qui vous suivent."
+msgstr[0] "Au bout de %(days)s jour, il est effacé pour de bon : vos visionnages, notes, critiques, listes à voir, listes, réponses, imports, connexions, les comptes que vous suivez et ceux qui vous suivent."
+msgstr[1] "Au bout de %(days)s jours, il est effacé pour de bon : vos visionnages, notes, critiques, listes à voir, listes, réponses, imports, connexions, les comptes que vous suivez et ceux qui vous suivent."
 
 #: users/templates/users/account_leave.html
 msgid "Other servers are then sent a request to delete the account and what it posted. Most do, but this server cannot make them."
@@ -10937,7 +10937,7 @@ msgstr "Exporter mes données"
 
 #: users/templates/users/data_export.html
 msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted to the Fediverse, and your movies as files Letterboxd can import. A README inside says what each file holds."
-msgstr "Obtenez une copie de ce qui est à vous ici, dans un seul fichier zip : votre compte, vos films et séries, vos listes, vos abonnements et vos abonnés, ce que vous avez publié sur le Fediverse, et vos films sous forme de fichiers que Letterboxd peut importer. Un README à l'intérieur dit ce que contient chaque fichier."
+msgstr "Obtenez une copie de ce qui est à vous ici, dans un seul fichier zip : votre compte, vos films et séries, vos listes, vos abonnements et vos abonnés, ce que vous avez publié sur le Fédivers, et vos films sous forme de fichiers que Letterboxd peut importer. Un README à l'intérieur dit ce que contient chaque fichier."
 
 #: users/templates/users/data_export.html
 msgid "Left out: your password, sessions, two-step codes, private keys, notification subscriptions and the secrets of your media servers."
@@ -11037,7 +11037,7 @@ msgstr "Ajoutez des films à votre liste à voir ou marquez-les comme vus pour g
 
 #: users/templates/users/home.html
 msgid "Rate and review what you’ve seen, and revisit your thoughts anytime."
-msgstr "Notez et commentez ce que vous avez vu, et relisez-vous quand vous voulez."
+msgstr "Notez ce que vous avez vu, écrivez-en la critique, et relisez-vous quand vous voulez."
 
 #: users/templates/users/home.html
 msgid "Disclaimer"
@@ -11284,7 +11284,7 @@ msgstr "Obtenez une copie de ce qui est à vous ici : vos films, séries et list
 
 #: users/templates/users/settings.html
 msgid "Post what I do to the Fediverse"
-msgstr "Publier ce que je fais sur le Fediverse"
+msgstr "Publier ce que je fais sur le Fédivers"
 
 #: users/templates/users/settings.html
 msgid "Let other servers find my account"
@@ -11473,7 +11473,7 @@ msgstr "Rien ce mois-ci."
 
 #: users/templates/users/user_profile.html
 msgid "Put a movie on your watchlist or start a series, and this is where you will see when the next one arrives."
-msgstr "Mettez un film dans votre liste ou commencez une série : c'est ici que vous verrez quand la suite arrive."
+msgstr "Mettez un film dans votre liste à voir ou commencez une série : c'est ici que vous verrez quand la suite arrive."
 
 #: users/templates/users/user_profile.html
 msgid "Find something to watch"

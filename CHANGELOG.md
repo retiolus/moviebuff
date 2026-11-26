@@ -18,6 +18,7 @@
 - Watching a title takes it off your watchlist, unless you turn this off in Settings.
 - Requests to other servers name the MovieBuff version and the server they come from.
 - MovieBuff is licensed under the GNU AGPL v3 or later; the Jellyfin plugin stays under the GPL v3.
+- The French interface uses one word per idea, the words Mastodon and NeoDB use.
 - An import's Find it page also has Back to the list and Leave this one out above the results.
 - A server gets a member's recent posts once, however many of its accounts follow them.
 - A follow asked again by its server is answered without resending posts or notifying.
