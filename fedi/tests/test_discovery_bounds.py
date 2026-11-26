@@ -23,9 +23,13 @@ class DiscoveryReadBoundsTests(TestCase):
     def peak_of(self, read):
         tracemalloc.start()
         try:
-            with patch(
-                "fedi.utils.dialling.get",
-                side_effect=lambda *_args, **_kwargs: streamed_answer(SQUEEZED, encoding="gzip"),
+            # Only the body is measured: noting the server is a query, not the read.
+            with (
+                patch("fedi.services.servers.fetched_from"),
+                patch(
+                    "fedi.utils.dialling.get",
+                    side_effect=lambda *_a, **_k: streamed_answer(SQUEEZED, encoding="gzip"),
+                ),
             ):
                 found = read()
             _now, peak = tracemalloc.get_traced_memory()
