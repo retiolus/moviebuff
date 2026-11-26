@@ -376,6 +376,7 @@ def watch_again(request, movie_id):
                 spoiler=False,
                 visibility=form.cleaned_data["visibility"] or default_for(request.user),
                 announce=form.cleaned_data.get("announce", False),
+                rewatch=True,
             )
         except BeforeTheFirst as refused:
             form.add_error("watched_date", before_the_first(refused))

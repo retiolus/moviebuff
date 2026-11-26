@@ -56,7 +56,7 @@ def tick(user, subject):
         visibility=default_for(user),
         **{subject_field(subject): subject},
     )
-    return log_viewing(user, again, was=None)
+    return log_viewing(user, again, was=None, rewatch=True)
 
 
 def mark_watched(user, subject, *, announce=False, forget=False, **viewing):
@@ -159,20 +159,23 @@ def catch_up(user, episodes, *, watched_date, visibility=None, announce=False):
         clear_watchlist_after(entry)
 
 
-def log_viewing(user, entry, *, was, announce=False, imported=False):
+def log_viewing(user, entry, *, was, announce=False, imported=False, rewatch=False):
     """Write a new viewing of a subject, or correct one; ``None`` when nothing changed.
 
     The grade stays on the first viewing; ``imported`` sends nothing and may write an earlier one.
+    A new viewing dates an undated one, unless it is a ``rewatch``.
     """
     with transaction.atomic():
         one_gesture_at_a_time(user)
         viewings = TvWatch.objects.filter(
             user=user, **{subject_field(entry.subject): entry.subject}
         )
-        return _write_viewing(user, entry, viewings, was=was, announce=announce, imported=imported)
+        return _write_viewing(
+            user, entry, viewings, was=was, announce=announce, imported=imported, rewatch=rewatch
+        )
 
 
-def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
+def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewatch=False):
     """The body of :func:`log_viewing`, the member's account held."""
     subject = entry.subject
     dated_now = False
@@ -201,7 +204,7 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False):
                     "language": entry.language,
                 },
             )
-        undated = undated_among(viewings)
+        undated = None if rewatch else undated_among(viewings)
         if undated is not None:
             undated.watched_date = entry.watched_date
             undated.watched_precision = entry.watched_precision

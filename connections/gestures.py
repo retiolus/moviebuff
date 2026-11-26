@@ -128,7 +128,8 @@ def log_play(user, subject, watch, stamped, *, source, kept=()) -> Done:
     viewings = _viewings(user, subject)
     if same_day_as(viewings, moment, Precision.DAY) is not None:
         return Done(InboxEvent.IGNORED, str(ALREADY))
-    if viewings.exclude(watched_date=None).exists() and Held.REWATCH not in kept:
+    rewatch = viewings.exclude(watched_date=None).exists()
+    if rewatch and Held.REWATCH not in kept:
         return held(Held.REWATCH)
     name = reference(watch, stamped)
     first = not viewings.exists()
@@ -136,11 +137,11 @@ def log_play(user, subject, watch, stamped, *, source, kept=()) -> Done:
         with transaction.atomic():
             _free(user, subject, source, name)
             if isinstance(subject, Movie):
-                _film(user, subject, watch, moment, source, name, graded=first)
+                _film(user, subject, watch, moment, source, name, graded=first, rewatch=rewatch)
             elif first and timezone.localdate(moment) == timezone.localdate():
                 _into_the_evening(user, subject, moment, source, name)
             else:
-                _episode(user, subject, watch, moment, source, name, graded=first)
+                _episode(user, subject, watch, moment, source, name, graded=first, rewatch=rewatch)
     except IntegrityError:
         return Done(InboxEvent.IGNORED, str(ALREADY))
     except BeforeTheFirst as refused:
@@ -156,7 +157,7 @@ def _free(user, subject, source, name) -> None:
     ).update(source_ref="")
 
 
-def _film(user, movie, watch, moment, source, name, *, graded) -> None:
+def _film(user, movie, watch, moment, source, name, *, graded, rewatch) -> None:
     log_film_viewing(
         user,
         Watched(user=user, movie=movie, source=source, source_ref=name),
@@ -166,10 +167,11 @@ def _film(user, movie, watch, moment, source, name, *, graded) -> None:
         review="",
         spoiler=False,
         visibility=default_for(user),
+        rewatch=rewatch,
     )
 
 
-def _episode(user, episode, watch, moment, source, name, *, graded) -> None:
+def _episode(user, episode, watch, moment, source, name, *, graded, rewatch) -> None:
     log_tv_viewing(
         user,
         TvWatch(
@@ -183,6 +185,7 @@ def _episode(user, episode, watch, moment, source, name, *, graded) -> None:
             source_ref=name,
         ),
         was=None,
+        rewatch=rewatch,
     )
 
 
@@ -407,6 +410,7 @@ def rewatch_whole(user, subject, moment, *, source) -> Done:
             **{subject_field(subject): subject},
         ),
         was=None,
+        rewatch=True,
     )
     if written is None:
         return Done(InboxEvent.IGNORED, str(ALREADY))

@@ -32,6 +32,7 @@
 - An account's address pasted into the search opens its profile.
 - Search and imports find titles TMDB hides by default.
 - The Activity tab orders filled-in past and imports by when they happened.
+- Watching a title again keeps an earlier viewing whose date is unknown.
 - An import skips values of the wrong kind or out of range in the file.
 - An import refuses a damaged or password-protected file with a message.
 - A Letterboxd or Trakt export too large or locked is refused saying why.

@@ -512,6 +512,7 @@ def tv_watch_again(request, level, subject_id):
                 again,
                 was=None,
                 announce=form.cleaned_data.get("announce", False),
+                rewatch=True,
             )
         except BeforeTheFirst as refused:
             form.add_error("watched_date", before_the_first(refused))

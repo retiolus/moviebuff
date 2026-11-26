@@ -539,27 +539,31 @@ class WatchedAgainTests(TestCase):
             timezone.localdate() - datetime.timedelta(days=3),
         )
 
-    def test_a_day_given_to_an_undated_viewing_dates_it_and_sends_it_when_recent(self):
+    def test_watched_again_today_after_an_undated_viewing_keeps_both(self):
         undated = self.first(day=None, precision=Precision.UNKNOWN)
-        self.assertTrue(undated.activity.backfilled)
 
         self.client.post(reverse("add_watched", args=[self.movie.id]))
 
-        self.assertEqual(Watched.objects.filter(user=self.user).count(), 1)
+        rewatch = self.latest()
+        self.assertNotEqual(rewatch.pk, undated.pk)
+        self.assertEqual(timezone.localdate(rewatch.watched_date), timezone.localdate())
+        self.assertIsNone(rewatch.rating)
+        self.assertTrue(rewatch.activity.payload["object"]["content"].startswith("Rewatched "))
         undated.refresh_from_db()
-        self.assertEqual(timezone.localdate(undated.watched_date), timezone.localdate())
-        self.assertEqual(undated.rating, 4.0)
-        self.assertEqual(undated.activity.type, "Update")
-        self.assertFalse(undated.activity.backfilled)
+        self.assertEqual((undated.watched_date, undated.rating), (None, 4.0))
+        self.assertTrue(undated.activity.backfilled)
 
-    def test_an_undated_viewing_given_an_old_day_stays_unsent(self):
+    def test_a_dated_rewatch_after_an_undated_viewing_keeps_both(self):
         undated = self.first(day=None, precision=Precision.UNKNOWN)
 
         self.again(datetime.date(2015, 6, 1))
 
+        rewatch = self.latest()
+        self.assertNotEqual(rewatch.pk, undated.pk)
+        self.assertEqual(timezone.localdate(rewatch.watched_date), datetime.date(2015, 6, 1))
+        self.assertTrue(rewatch.activity.backfilled)
         undated.refresh_from_db()
-        self.assertEqual(timezone.localdate(undated.watched_date), datetime.date(2015, 6, 1))
-        self.assertTrue(undated.activity.backfilled)
+        self.assertEqual((undated.watched_date, undated.rating), (None, 4.0))
 
     def test_the_menu_of_a_watched_movie_offers_to_log_it_again(self):
         self.first()

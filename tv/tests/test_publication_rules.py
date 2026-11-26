@@ -788,6 +788,33 @@ class SeriesPublicationTests(TestCase):
             TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).count(), 1
         )
 
+    def test_a_rewatch_after_an_undated_viewing_keeps_both(self):
+        episode = self.episodes[0]
+        two_days_ago = (timezone.localdate() - datetime.timedelta(days=2)).isoformat()
+        self.client.force_login(self.user)
+        for url, data in (
+            (reverse("tv_quick_watch", args=["episode", episode.id]), {}),
+            (
+                reverse("tv_watch_again", args=["episode", episode.id]),
+                {"watched_date": two_days_ago, "date_order": "ymd", "visibility": "public"},
+            ),
+        ):
+            with self.subTest(url=url):
+                TvWatch.objects.filter(user=self.user).delete()
+                undated = TvWatch.objects.create(
+                    user=self.user, episode=episode, watched_precision=Precision.UNKNOWN, rating=4.0
+                )
+
+                self.client.post(url, data)
+
+                rewatch = TvWatch.objects.filter(user=self.user, episode=episode).latest("pk")
+                self.assertNotEqual(rewatch.pk, undated.pk)
+                self.assertIsNone(rewatch.rating)
+                content = rewatch.activity.payload["object"]["content"]
+                self.assertTrue(content.startswith("Rewatched "), content)
+                undated.refresh_from_db()
+                self.assertEqual((undated.watched_date, undated.rating), (None, 4.0))
+
     def test_the_season_menu_offers_to_watch_it_again(self):
         self.marked_by_hand()
         self.client.force_login(self.user)

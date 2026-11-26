@@ -49,6 +49,7 @@ def watch_today(user, movie):
         review="",
         spoiler=False,
         visibility=default_for(user),
+        rewatch=True,
     )
 
 
@@ -65,10 +66,12 @@ def log_viewing(
     language="",
     announce=False,
     imported=False,
+    rewatch=False,
 ):
     """Write a new viewing of a film, or correct one; ``None`` when nothing changed.
 
     The grade stays on the first viewing; ``imported`` sends nothing and may write an earlier one.
+    A new viewing dates an undated one, unless it is a ``rewatch``.
     """
     dated_now = False
     with transaction.atomic():
@@ -79,7 +82,7 @@ def log_viewing(
                 return None
             if not has_come_out(entry.movie):
                 raise NotOutYet
-            undated = undated_among(viewings)
+            undated = None if rewatch else undated_among(viewings)
             if undated is not None:
                 entry, dated_now = undated, is_news(watched_date, watched_precision)
                 visibility = undated.visibility

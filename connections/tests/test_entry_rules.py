@@ -107,15 +107,21 @@ class FilmTests(IngestTestCase):
         self.assertEqual(event.status, InboxEvent.PROCESSED)
         self.assertEqual(self.viewings().get().source_ref, entry.source_ref)
 
-    def test_a_rewatch_waits_and_confirmed_says_so(self):
+    def test_a_rewatch_waits_and_confirmed_says_so_leaving_an_undated_viewing_be(self):
         self.arrive(an_event("watched", a_film()))
+        undated = Watched.objects.create(
+            user=self.user, movie=self.movie, watched_precision="unknown"
+        )
 
         event = self.arrive(an_event("watched", a_film(seen="2026-09-02T20:00:00Z")))
         self.assertEqual(event.held, Held.REWATCH)
 
         self.assertEqual(self.keep(event).status, InboxEvent.PROCESSED)
-        rewatch = self.viewings().order_by("watched_date").last()
+        rewatch = self.viewings().latest("pk")
         self.assertIn("Rewatched", rewatch.activity.payload["object"]["content"])
+        self.assertEqual(self.viewings().count(), 3)
+        undated.refresh_from_db()
+        self.assertIsNone(undated.watched_date)
 
     def test_an_undated_viewing_takes_the_day_it_was_played(self):
         Watched.objects.create(user=self.user, movie=self.movie, watched_precision="unknown")
