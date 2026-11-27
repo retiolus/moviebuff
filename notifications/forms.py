@@ -22,7 +22,7 @@ class DeviceForm(forms.Form):
         """
         endpoint = self.cleaned_data["endpoint"]
         if not is_public_https_url(endpoint):
-            raise forms.ValidationError(_("That is not an address this server will write to."))
+            raise forms.ValidationError(_("Notifications cannot be sent to this device."))
         return endpoint
 
     def remember(self, user, *, described_as: str = "") -> PushDevice:

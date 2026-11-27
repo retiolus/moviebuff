@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 
 from connectors.anime_lists_connector import AnimeMapping
 from connectors.tmdb_connector import TMDbConnector
-from imports.matching import Matcher, normalise
+from imports.matching import PEERS_ONLY, Matcher, normalise
 from imports.sources import Entry
 from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_PEER, TV
 from movies.models import Movie, MovieExternalId
@@ -192,7 +192,7 @@ class PeersPairingTests(TestCase):
         )
 
         self.assertEqual((match.movie, match.certain), (self.godfather, False))
-        self.assertIn("another server", match.note)
+        self.assertEqual(match.note, PEERS_ONLY)
         connector.search_movie.assert_not_called()
 
     def test_a_series_number_only_a_peer_paired_is_not_certain_either(self):

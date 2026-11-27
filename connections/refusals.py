@@ -48,7 +48,7 @@ _SAID = {
     Refusal.NO_ACCOUNT: _(
         "Your server did not say whose key that is. Fill in the account whose library to read."
     ),
-    Refusal.UNSUPPORTED_KIND: _("A library cannot be fetched from that kind of server."),
+    Refusal.UNSUPPORTED_KIND: _("MovieBuff cannot get a library from that kind of server."),
 }
 
 

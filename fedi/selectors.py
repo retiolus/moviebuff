@@ -342,7 +342,7 @@ def relations_of(viewer, target_actor_ids) -> dict:
 
 # Said to the sender of a stuck request: whose side the trouble is on, never a host or status code.
 FOLLOW_TROUBLE = {
-    FediFollowing.NO_SUCH_ACCOUNT: _("Their server says it has no account by that name."),
+    FediFollowing.NO_SUCH_ACCOUNT: _("There is no account by that name."),
     FediFollowing.SERVER_SILENT: _("Their server has not answered."),
     FediFollowing.SERVER_REFUSED: _("Their server would not take the request."),
     FediFollowing.DELIVERY_STOPPED: _(

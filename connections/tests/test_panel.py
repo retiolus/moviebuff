@@ -91,7 +91,7 @@ class PanelTests(TestCase):
             response = self.client.get(PAGE)
 
         self.assertContains(response, reverse("plugin_manifest"))
-        self.assertNotContains(response, "no Jellyfin plugin to offer yet")
+        self.assertNotContains(response, "Jellyfin plugin is not offered here yet")
 
     def test_a_server_with_no_plugin_to_offer_says_so_rather_than_a_dead_address(self):
         # The address would answer 404: an administrator would hunt the fault on their own server.
@@ -102,7 +102,7 @@ class PanelTests(TestCase):
             response = self.client.get(PAGE)
 
         self.assertNotContains(response, reverse("plugin_manifest"))
-        self.assertContains(response, "no Jellyfin plugin to offer yet")
+        self.assertContains(response, "Jellyfin plugin is not offered here yet")
 
     def test_a_manifest_that_cannot_be_served_is_not_offered_either(self):
         held = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -132,7 +132,7 @@ class PanelTests(TestCase):
             response = self.client.get(PAGE)
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "no Jellyfin plugin to offer yet")
+        self.assertContains(response, "Jellyfin plugin is not offered here yet")
 
     def test_connecting_makes_one_connection_whose_address_nobody_can_derive(self):
         crowd = [
@@ -382,9 +382,9 @@ class FetchingPanelTests(TestCase):
 
         response = self.client.get(PAGE)
 
-        self.assertContains(response, "being fetched")
+        self.assertContains(response, "on its way")
         # Offering it again would arm a second key over the first.
-        self.assertNotContains(response, "Fetch my library")
+        self.assertNotContains(response, "Get my library")
 
     def test_the_reason_the_last_attempt_stopped_is_on_the_panel_with_the_form(self):
         services.finish_backfill(
@@ -394,13 +394,13 @@ class FetchingPanelTests(TestCase):
         response = self.client.get(PAGE)
 
         self.assertContains(response, "refused that access token")
-        self.assertContains(response, "Fetch my library")
+        self.assertContains(response, "Get my library")
 
     def test_a_connection_nobody_has_asked_anything_of_shows_only_the_form(self):
         response = self.client.get(PAGE)
 
-        self.assertContains(response, "Fetch my library")
-        self.assertNotContains(response, "being fetched")
+        self.assertContains(response, "Get my library")
+        self.assertNotContains(response, "on its way")
 
     def test_a_running_fetch_is_not_said_to_have_finished_with_the_key(self):
         # The key is on the row until a worker picks up: do not state as done what has not happened.
@@ -414,7 +414,7 @@ class FetchingPanelTests(TestCase):
         self.assertNotContains(response, "a-key")
 
     def test_a_fetch_nothing_ever_came_back_from_says_so_and_offers_the_form(self):
-        # A killed worker clears nothing: without an expiring stamp the member reads "being fetched"
+        # A killed worker clears nothing: without an expiring stamp the member reads "on its way"
         # for good.
         services.arm_backfill(
             self.connection, base_url="https://jellyfin.example.org", token="a-key"
@@ -426,8 +426,8 @@ class FetchingPanelTests(TestCase):
         response = self.client.get(PAGE)
 
         self.assertContains(response, "never finished")
-        self.assertContains(response, "Fetch my library")
-        self.assertNotContains(response, "being fetched")
+        self.assertContains(response, "Get my library")
+        self.assertNotContains(response, "on its way")
 
 
 # A kind that answers for one switch and cannot be dialled: the panel must read both off the
@@ -521,7 +521,7 @@ class SeveralKindsTests(TestCase):
                 {"base_url": "https://tapedeck.example.org", "token": "a-key"},
             )
 
-        self.assertNotContains(response, "Fetch my library")
+        self.assertNotContains(response, "Get my library")
         # A POST made by hand arms nothing: no member-chosen address is written for a worker to
         # dial.
         self.assertEqual(refused.status_code, 404)

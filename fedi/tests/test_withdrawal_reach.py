@@ -247,7 +247,7 @@ class AWithdrawalReachesWhoReactedTests(TestCase):
 
         self.assertEqual(FediActivity.objects.filter(type="Delete").count(), 1)
         self.assertEqual(fanned.call_count, 1)
-        self.assertContains(first, "Activity deleted and federated.")
+        self.assertContains(first, "Post deleted.")
         self.assertContains(again, "This post is no longer here.")
 
     def test_a_post_withdrawn_once_is_not_withdrawn_again(self):

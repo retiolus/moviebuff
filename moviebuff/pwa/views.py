@@ -84,7 +84,7 @@ def _screenshots() -> list[dict]:
             "sizes": f"{width}x{height}",
             "type": "image/jpeg",
             "form_factor": form_factor,
-            "label": _("The timeline of movies logged on this server"),
+            "label": _("The timeline of movies logged on MovieBuff"),
         }
         for path, width, height, form_factor in SCREENSHOTS
         if finders.find(path)
@@ -97,8 +97,7 @@ def build_manifest(*, scheme: str = "light") -> dict:
         "name": APP_NAME,
         "short_name": APP_NAME,
         "description": _(
-            "Log the movies you watch, rate them, review them, and follow movie "
-            "lovers anywhere on the Fediverse."
+            "Log the movies you watch, rate them, review them, and follow other movie lovers."
         ),
         "lang": get_language() or settings.LANGUAGE_CODE,
         "dir": "ltr",

@@ -5,7 +5,7 @@ Two columns however deep: `flatten_thread` caps the level and names whoever was 
 <li class="activity-reply{% if reply.level > 1 %} is-nested{% endif %}" id="reply-{{ reply.id }}">
     <span class="activity-reply-avatar" aria-hidden="true"><span class="activity-avatar-blank"><i class="bi bi-slash-circle" aria-hidden="true"></i></span></span>
     <div class="activity-reply-column">
-        <p class="activity-reply-said text-body-secondary fst-italic">{% translate "This answer was removed by this server's moderators." %}</p>
+        <p class="activity-reply-said text-body-secondary fst-italic">{% translate "This answer was removed by the moderators." %}</p>
     </div>
 </li>
 {% else %}
@@ -40,7 +40,7 @@ Two columns however deep: `flatten_thread` caps the level and names whoever was 
                 {% comment %}Two accounts can share a name on two servers: the server is cut, not wrapped, to fit a phone.{% endcomment %}
                 {% if reply.author.handle %}<span class="activity-reply-handle">{{ reply.author.handle }}</span>{% endif %}
                 {% if reply_to %}
-                    {% translate "Open on this server" as open_here %}
+                    {% translate "Open here" as open_here %}
                     {% moment reply.published href=reply.permalink label=open_here %}
                 {% else %}
                     {% moment reply.published %}

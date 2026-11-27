@@ -481,7 +481,7 @@ def delete_activity(request, username):
     ).first()
     if answer is not None:
         withdraw_reply(actor, answer)
-        messages.success(request, _("Activity deleted and federated."))
+        messages.success(request, _("Post deleted."))
         return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
     published = may_deliver(request.user)
@@ -491,9 +491,7 @@ def delete_activity(request, username):
     elif outcome == "none":
         messages.info(request, _("This post is no longer here."))
     else:
-        messages.success(
-            request, _("Activity deleted and federated.") if published else _("Activity deleted.")
-        )
+        messages.success(request, _("Post deleted."))
     return HttpResponseRedirect(request.META.get("HTTP_REFERER", "/"))
 
 

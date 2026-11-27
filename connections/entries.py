@@ -47,7 +47,7 @@ def subject_of(watch):
         # A season's numbers are in a season id space, not its show's: read as the other they file
         # it under an unrelated series. Refused; its episodes arrive naming the series.
         return None, str(_("A season on its own does not say which series it belongs to."))
-    return None, str(_("This server has no shelf for that kind of item."))
+    return None, str(_("MovieBuff has no shelf for that kind of item."))
 
 
 def _film(ids):

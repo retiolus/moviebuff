@@ -132,7 +132,7 @@ def visibility_form_field() -> forms.ChoiceField:
         choices=Visibility.choices,
         required=False,
         help_text=_(
-            "Only me keeps it on your own pages and sends it to no other server. "
+            "Only me: seen by you alone. "
             "Changing it later takes the post down and publishes it again."
         ),
         widget=forms.Select(attrs={"class": "form-select"}),

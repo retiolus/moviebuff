@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The interface names servers and the Fediverse only where it helps a choice.
+
 ## 0.4.1 — 2026-11-27
 
 ### Fixed

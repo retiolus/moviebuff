@@ -16,7 +16,7 @@
           {% if closed %}
           {% comment %}The moderators' own words, in the server's language, when they wrote some.{% endcomment %}
           {% if closed_message %}<div class="mb-3">{{ closed_message|linebreaks }}</div>{% endif %}
-          <p class="mb-0">{% translate "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse." %}</p>
+          <p class="mb-0">{% translate "This server isn't taking new accounts. You can still follow its members from an account on another server, such as Mastodon." %}</p>
           {% else %}
           {% if invite %}
           <p class="small mb-4">{% blocktranslate trimmed with name=invite.created_by_label %}You were invited by {{ name }}: your account is made without waiting for a moderator.{% endblocktranslate %}</p>

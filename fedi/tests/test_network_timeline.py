@@ -316,4 +316,4 @@ class NetworkTimelineTests(TestCase):
         self.assertIn(self.card(note_id), self.feed())
 
     def test_the_feed_says_when_it_holds_nothing(self):
-        self.assertIn("no other server has sent anything", self.feed())
+        self.assertIn("Nothing has been posted yet.", self.feed())

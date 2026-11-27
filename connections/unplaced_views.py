@@ -127,7 +127,7 @@ def unplaced_name(request, pk, event_pk):
     if not may_search(client_address(request)):
         messages.error(request, _("That is a lot in one minute. Wait a moment and try again."))
     elif not tasks.queue_naming(connection, event_pk, form.cleaned_data["tmdb_id"]):
-        messages.error(request, _("This server could not take that just now. Please try again."))
+        messages.error(request, _("MovieBuff could not take that just now. Please try again."))
     elif item.watch.is_movie:
         messages.success(request, _("Noted. It will be on your account in a moment."))
     else:
@@ -147,7 +147,7 @@ def unplaced_keep(request, pk, event_pk):
     elif tasks.queue_keeping(connection, event_pk):
         messages.success(request, _("Noted. It will be on your account in a moment."))
     else:
-        messages.error(request, _("This server could not take that just now. Please try again."))
+        messages.error(request, _("MovieBuff could not take that just now. Please try again."))
     return _to_sort()
 
 

@@ -23,9 +23,9 @@
       </div>
       <p class="text-body-secondary">
         {% if item.is_movie %}
-          {% translate "Your export named this movie, and this server was not sure which one it is." %}
+          {% translate "Your export named this movie, and MovieBuff wasn't sure which one it is." %}
         {% else %}
-          {% translate "Your export named this series, and this server was not sure which one it is." %}
+          {% translate "Your export named this series, and MovieBuff wasn't sure which one it is." %}
         {% endif %}
         {% translate "Movies and series are both offered: an export that files everything as a movie is not the last word on it." %}
         {% if item.note %}<span class="d-block fst-italic">{{ item.note }}</span>{% endif %}

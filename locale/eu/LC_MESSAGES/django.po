@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 23:01+0100\n"
+"POT-Creation-Date: 2026-11-27 22:12+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -48,7 +48,9 @@ msgid "A season on its own does not say which series it belongs to."
 msgstr "Denboraldi batek, bere kabuz, ez du adierazten zein telesaili dagokion."
 
 #: connections/entries.py
-msgid "This server has no shelf for that kind of item."
+#, fuzzy
+#| msgid "This server has no shelf for that kind of item."
+msgid "MovieBuff has no shelf for that kind of item."
 msgstr "Zerbitzari honek ez du mota horretako elementuentzako atalik."
 
 #: connections/forms.py
@@ -160,15 +162,21 @@ msgid "This came from %(name)s, which is not the account this connection is pair
 msgstr "Hau %(name)s kontutik etorri da, baina konexio hau ez dago kontu horrekin lotuta."
 
 #: connections/ingest.py
-msgid "Viewings from this server are switched off for this connection."
+#, fuzzy
+#| msgid "Viewings from this server are switched off for this connection."
+msgid "Viewings are switched off for this connection."
 msgstr "Zerbitzari honetako ikustaldiak desgaituta daude konexio honetan."
 
 #: connections/ingest.py
-msgid "Marks made on this server are switched off for this connection."
+#, fuzzy
+#| msgid "Marks made on this server are switched off for this connection."
+msgid "Marks from your server are switched off for this connection."
 msgstr "Zerbitzari honetan egindako markak desgaituta daude konexio honetan."
 
 #: connections/ingest.py
-msgid "Ratings from this server are switched off for this connection."
+#, fuzzy
+#| msgid "Ratings from this server are switched off for this connection."
+msgid "Ratings are switched off for this connection."
 msgstr "Zerbitzari honetako balorazioak desgaituta daude konexio honetan."
 
 #: connections/ingest.py
@@ -181,7 +189,9 @@ msgid "Nothing is recorded here for a %(event)s event."
 msgstr "Ez dago %(event)s gertaeraren erregistrorik hemen."
 
 #: connections/ingest.py
-msgid "This server does not act on that kind of event."
+#, fuzzy
+#| msgid "This server does not act on that kind of event."
+msgid "MovieBuff does not act on that kind of event."
 msgstr "Zerbitzari honek ez ditu mota horretako gertaerak kudeatzen."
 
 #: connections/known_services.py
@@ -335,8 +345,10 @@ msgid "Your server did not say whose key that is. Fill in the account whose libr
 msgstr "Zure zerbitzariak ez du adierazi norena den gakoa. Zehaztu zein konturen liburutegia irakurri behar den."
 
 #: connections/refusals.py
-msgid "A library cannot be fetched from that kind of server."
-msgstr "Ezin da mota horretako zerbitzari baten liburutegia eskuratu."
+#, fuzzy
+#| msgid "A library cannot be fetched from that kind of server."
+msgid "MovieBuff cannot get a library from that kind of server."
+msgstr "Zerbitzari honek ez ditu mota horretako gertaerak kudeatzen."
 
 #: connections/rows.py
 #, python-format
@@ -355,7 +367,9 @@ msgid "Something went wrong here while reading that event."
 msgstr "Errore bat gertatu da gertaera hori irakurtzean."
 
 #: connections/tasks.py
-msgid "This server could not read it just now, so it is kept to be read again."
+#, fuzzy
+#| msgid "This server could not read it just now, so it is kept to be read again."
+msgid "It could not be handled just now, so it will be tried again."
 msgstr "Zerbitzari honek ezin izan du orain irakurri; berriro saiatzeko gorde da."
 
 #: connections/tasks.py
@@ -363,7 +377,9 @@ msgid "Your account is held back by the moderators, so your library was not read
 msgstr "Moderatzaileek zure kontua mugatuta daukate; beraz, ez da liburutegia irakurri."
 
 #: connections/tasks.py
-msgid "This server could not start that just now, so nothing was kept. Try again."
+#, fuzzy
+#| msgid "This server could not start that just now, so nothing was kept. Try again."
+msgid "MovieBuff could not start that just now, so nothing was kept. Try again."
 msgstr "Zerbitzari honek ezin izan du prozesua hasi. Ez da ezer gorde. Saiatu berriro."
 
 #: connections/tasks.py
@@ -372,7 +388,9 @@ msgstr "Errore bat gertatu da liburutegia irakurtzean."
 
 #: connections/templates/connections/components/advanced.html
 #: connections/templates/connections/to_sort.html
-msgid "Something this server could not read"
+#, fuzzy
+#| msgid "Something this server could not read"
+msgid "Something MovieBuff could not read"
 msgstr "Zerbitzari honek irakurri ezin izan duen zerbait"
 
 #: connections/templates/connections/components/advanced.html
@@ -453,7 +471,9 @@ msgid "The plugin repository to add in Jellyfin"
 msgstr "Jellyfinen gehitu beharreko plugin-biltegia"
 
 #: connections/templates/connections/components/cards/jellyfin.html
-msgid "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it."
+#, fuzzy
+#| msgid "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it."
+msgid "The Jellyfin plugin is not offered here yet. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it."
 msgstr "Zerbitzari honek oraindik ez du Jellyfinerako pluginik eskaintzen. Eskatu hemen MovieBuff kudeatzen duenari argitaratzeko; ordura arte, Jellyfinen ikusten duzuna ez da automatikoki hemen agertuko."
 
 #: connections/templates/connections/components/cards/jellyfin.html
@@ -481,7 +501,10 @@ msgid "With a code from Jellyfin"
 msgstr "Jellyfineko kode batekin"
 
 #: connections/templates/connections/components/history/jellyfin_code.html
-msgid "Your library is being fetched."
+#: connections/views.py
+#, fuzzy
+#| msgid "Your library is being fetched."
+msgid "Your library is on its way."
 msgstr "Zure liburutegia eskuratzen ari da."
 
 #: connections/templates/connections/components/history/jellyfin_code.html
@@ -530,7 +553,9 @@ msgid "Your key is not kept: it is wiped before your server is called."
 msgstr "Zure gakoa ez da gordetzen: zerbitzariari deitu aurretik ezabatzen da."
 
 #: connections/templates/connections/components/history/jellyfin_key.html
-msgid "Fetch my library"
+#, fuzzy
+#| msgid "Fetch my library"
+msgid "Get my library"
 msgstr "Eskuratu nire liburutegia"
 
 #: connections/templates/connections/components/live.html
@@ -782,7 +807,9 @@ msgid "That is a lot in one minute. Wait a moment and try again."
 msgstr "Minutu honetan eragiketa gehiegi egin dituzu. Itxaron pixka bat eta saiatu berriro."
 
 #: connections/unplaced_views.py
-msgid "This server could not take that just now. Please try again."
+#, fuzzy
+#| msgid "This server could not take that just now. Please try again."
+msgid "MovieBuff could not take that just now. Please try again."
 msgstr "Zerbitzari honek ezin izan du orain hori prozesatu. Saiatu berriro."
 
 #: connections/unplaced_views.py
@@ -834,16 +861,16 @@ msgid "That has been asked for several times already. Give it a minute and try a
 msgstr "Eskaera hori hainbat aldiz egin da. Itxaron minutu bat eta saiatu berriro."
 
 #: connections/views.py
-msgid "Your library is already being fetched. If nothing has arrived in a quarter of an hour, this page will offer to ask again."
-msgstr "Zure liburutegia eskuratzen ari da dagoeneko. Ordu-laurdenean ezer iristen ez bada, orri honetatik berriz eskatu ahal izango duzu."
+#, fuzzy
+#| msgid "Your library is already being fetched."
+msgid "Your library is already on its way."
+msgstr "Zure liburutegia eskuratzen ari da dagoeneko."
 
 #: connections/views.py
-msgid "This server could not start that just now. Nothing was kept — try again shortly."
+#, fuzzy
+#| msgid "This server could not start that just now. Nothing was kept — try again shortly."
+msgid "MovieBuff could not start that just now. Nothing was kept — try again shortly."
 msgstr "Zerbitzari honek ezin izan du orain hasi. Ez da ezer gorde; saiatu berriro laster."
-
-#: connections/views.py
-msgid "Your library is being fetched. You look at it here before anything is added."
-msgstr "Zure liburutegia eskuratzen ari da. Zuk hemen berrikusiko duzu zerbait gehitu aurretik."
 
 #: connections/views.py
 msgid "A code could not be made just now, so try again in a moment."
@@ -852,10 +879,6 @@ msgstr "Ezin izan da orain koderik sortu; saiatu berriro geroxeago."
 #: connections/views.py
 msgid "Type this code into your media server, under Settings and then MovieBuff."
 msgstr "Idatzi kode hau multimedia-zerbitzariko Ezarpenak → MovieBuff atalean."
-
-#: connections/views.py
-msgid "Your library is already being fetched."
-msgstr "Zure liburutegia eskuratzen ari da dagoeneko."
 
 #: connections/views.py
 msgid "Your server gave a code. Approve it there, then come back here."
@@ -1114,7 +1137,9 @@ msgid "The accounts it names"
 msgstr "Aipatzen dituen kontuak"
 
 #: fedi/selectors.py
-msgid "Their server says it has no account by that name."
+#, fuzzy
+#| msgid "Their server says it has no account by that name."
+msgid "There is no account by that name."
 msgstr "Haren zerbitzariaren arabera, ez dago izen horretako konturik."
 
 #: fedi/selectors.py
@@ -1174,7 +1199,8 @@ msgid "It can't answer, like or share what you post here."
 msgstr "Ezin izango ditu hemen zure argitalpenak erantzun, gustuko izan edo partekatu."
 
 #: fedi/templates/fedi/block_confirm.html
-msgid "Its server is told, so that it stops showing it what you post. It may let it know it was blocked."
+#, fuzzy
+msgid "Its server is asked to hide your posts from it, and may tell it about the block."
 msgstr "Haren zerbitzariari jakinaraziko zaio, zuk argitaratutakoa erakusteari utz diezaion. Baliteke blokeatu duzula jakinaraztea."
 
 #: fedi/templates/fedi/block_confirm.html
@@ -1277,12 +1303,16 @@ msgid "This account approves its followers. Waiting for an answer."
 msgstr "Kontu honek jarraitzaileak onartu behar ditu. Erantzunaren zain."
 
 #: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for the other server to accept. This page updates on its own."
+#, fuzzy
+#| msgid "Waiting for the other server to accept. This page updates on its own."
+msgid "Waiting for an answer. This page updates on its own."
 msgstr "Beste zerbitzariaren onarpenaren zain. Orri hau automatikoki eguneratzen da."
 
 #: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for the other server to accept."
-msgstr "Beste zerbitzariaren onarpenaren zain."
+#, fuzzy
+#| msgid "Nobody is waiting for an answer."
+msgid "Waiting for an answer."
+msgstr "Ez dago inor erantzunaren zain."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Request to follow"
@@ -1339,11 +1369,15 @@ msgid "Accounts you follow"
 msgstr "Jarraitzen dituzun kontuak"
 
 #: fedi/templates/fedi/feed.html
-msgid "This hashtag is not listed on this server."
+#, fuzzy
+#| msgid "This hashtag is not listed on this server."
+msgid "This hashtag is not listed here."
 msgstr "Traola hau ez dago zerbitzari honetan zerrendatuta."
 
 #: fedi/templates/fedi/feed.html
-msgid "Posts about movies and series filed under this word, from this server and the ones it has heard from."
+#, fuzzy
+#| msgid "Posts about movies and series filed under this word, from this server and the ones it has heard from."
+msgid "Posts about movies and series filed under this word."
 msgstr "Hitz honekin etiketatutako film eta telesailei buruzko argitalpenak, zerbitzari honetakoak eta beste zerbitzarietatik jasotakoak."
 
 #: fedi/templates/fedi/feed.html
@@ -1367,8 +1401,10 @@ msgid "Be the first"
 msgstr "Izan zaitez lehena"
 
 #: fedi/templates/fedi/feed.html
-msgid "Nothing has been posted here, and no other server has sent anything."
-msgstr "Hemen ez da ezer argitaratu, eta ez da beste zerbitzarietatik ezer iritsi."
+#, fuzzy
+#| msgid "Nothing has been done yet."
+msgid "Nothing has been posted yet."
+msgstr "Oraindik ez da ezer egin."
 
 #: fedi/templates/fedi/feed.html
 msgid "The accounts you follow have not posted anything."
@@ -1444,8 +1480,8 @@ msgid "This post isn't public: it can't be boosted."
 msgstr "Argitalpen hau ez da publikoa: ezin da bultzatu edo partekatu."
 
 #: fedi/templates/fedi/note.html
-msgid "Turn federation on in your settings to reply."
-msgstr "Gaitu federazioa ezarpenetan erantzuteko."
+msgid "To reply, turn on “Post what I do to the Fediverse” in Settings › Federation."
+msgstr ""
 
 #: fedi/templates/fedi/note.html
 msgid "Sign in to reply"
@@ -1492,14 +1528,18 @@ msgstr[0] "Ezin izan da %(host)s zerbitzaritik izenburu %(counter)s irakurri."
 msgstr[1] "Ezin izan dira %(host)s zerbitzaritik %(counter)s izenburu irakurri."
 
 #: fedi/templates/fedi/remote_list.html
-msgid "Still reading this list from its server. Reload in a moment."
+#, fuzzy
+#| msgid "Still reading this list from its server. Reload in a moment."
+msgid "Still loading this list. Reload in a moment."
 msgstr "Zerrenda irakurtzen ari gara oraindik haren zerbitzaritik. Freskatu geroxeago."
 
 #: fedi/templates/fedi/remote_list.html
-#, python-format
-msgid "This list holds %(counter)s item on its server; the first %(kept)s were read."
-msgid_plural "This list holds %(counter)s items on its server; the first %(kept)s were read."
-msgstr[0] "Zerrendak %(counter)s elementu du bere zerbitzarian; lehen %(kept)s irakurri dira."
+#, fuzzy, python-format
+#| msgid "This list holds %(counter)s item on its server; the first %(kept)s were read."
+#| msgid_plural "This list holds %(counter)s items on its server; the first %(kept)s were read."
+msgid "This list holds %(counter)s item; only the first %(kept)s were loaded."
+msgid_plural "This list holds %(counter)s items; only the first %(kept)s were loaded."
+msgstr[0] "Zerrendak %(counter)s elementu ditu bere zerbitzarian; lehen %(kept)s irakurri dira."
 msgstr[1] "Zerrendak %(counter)s elementu ditu bere zerbitzarian; lehen %(kept)s irakurri dira."
 
 #: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
@@ -1511,8 +1551,8 @@ msgid "Show the whole list"
 msgstr "Erakutsi zerrenda osoa"
 
 #: fedi/templates/fedi/remote_profile.html
-#, python-format
-msgid "%(host)s does not run MovieBuff, so this page only shows what this account said here about movies and series: its posts naming one, and its answers in conversations about one. The rest stays on its server. You can still follow it, and it will receive what you post."
+#, fuzzy, python-format
+msgid "%(host)s does not run MovieBuff, so only this account's posts about movies and series show here. You can still follow it."
 msgstr "%(host)s zerbitzariak ez du MovieBuff erabiltzen. Horregatik, orri honek kontu honek hemen film eta telesailei buruz esan duena bakarrik erakusten du: horiei buruzko argitalpenak eta elkarrizketetako erantzunak. Gainerakoa haren zerbitzarian geratzen da. Hala ere, jarrai diezaiokezu, eta zure argitalpenak jasoko ditu."
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1525,15 +1565,21 @@ msgid "%(host)s keeps a catalogue of its own, so what this account watched shows
 msgstr "%(host)s zerbitzariak bere katalogoa dauka; beraz, kontu honek ikusitakoa hemen agertzen da. Filmak eta telesailak bakarrik agertuko dira: gainerako erregistroak haren zerbitzarian geratuko dira."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more."
+#, fuzzy
+#| msgid "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more."
+msgid "Only this account's recent posts are available, so the counts below fill in as it logs more."
 msgstr "Kontu honen azken argitalpenak bakarrik ematen ditu; beraz, beheko kopuruak zerbitzari honetara iritsi direnenak dira, eta kontuak gehiago erregistratu ahala osatuko dira."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "Still reading this account's older posts from its server. Reload in a moment to see the rest."
+#, fuzzy
+#| msgid "Still reading this account's older posts from its server. Reload in a moment to see the rest."
+msgid "Still loading this account's older posts. Reload in a moment to see the rest."
 msgstr "Kontu honen argitalpen zaharragoak irakurtzen ari gara haren zerbitzaritik. Freskatu geroxeago gainerakoak ikusteko."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "Fetching this account's posts from its server. Reload in a moment."
+#, fuzzy
+#| msgid "Fetching this account's posts from its server. Reload in a moment."
+msgid "Loading this account's posts. Reload in a moment."
 msgstr "Kontu honen argitalpenak eskuratzen ari gara haren zerbitzaritik. Freskatu geroxeago."
 
 #: fedi/templates/fedi/remote_profile.html
@@ -1577,7 +1623,9 @@ msgid "Nothing from this account yet."
 msgstr "Oraindik ez dago kontu honen ezer."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "Nothing from this account about a movie or a series has reached this server yet."
+#, fuzzy
+#| msgid "Nothing from this account about a movie or a series has reached this server yet."
+msgid "Nothing from this account about a movie or a series has arrived here yet."
 msgstr "Oraindik ez da zerbitzari honetara iritsi kontu honek film edo telesail bati buruz esandako ezer."
 
 #: fedi/views.py
@@ -1691,8 +1739,8 @@ msgid "That file is larger than %(limit)s, which no export should be."
 msgstr "Fitxategi hori %(limit)s baino handiagoa da, eta esportazio batek ez luke hainbestekoa izan behar."
 
 #: imports/matching.py
-msgid "Only another server pairs this title with the number your list gives. Check it is the right title."
-msgstr "Beste zerbitzari batek bakarrik lotzen du izenburu hau zure zerrendako zenbakiarekin. Egiaztatu izenburu egokia dela."
+msgid "TMDB has not confirmed this title. Check it is the right one."
+msgstr ""
 
 #: imports/matching.py
 msgid "The season this entry covers could not be read from TMDB."
@@ -1768,8 +1816,8 @@ msgid "In progress"
 msgstr "Abian"
 
 #: imports/services.py
-msgid "That is not a source this server can read."
-msgstr "Zerbitzari honek ezin du iturri hori irakurri."
+msgid "MovieBuff cannot import from that source."
+msgstr ""
 
 #: imports/services.py
 #, python-format
@@ -1846,7 +1894,9 @@ msgid "Your account is held back by the moderators, so nothing more was imported
 msgstr "Moderatzaileek zure kontua mugatuta daukate; beraz, ez da beste ezer inportatu."
 
 #: imports/tasks.py
-msgid "This server could not start the job. Try again in a moment."
+#, fuzzy
+#| msgid "This server could not start the job. Try again in a moment."
+msgid "MovieBuff could not start the import. Try again in a moment."
 msgstr "Zerbitzari honek ezin izan du ataza hasi. Saiatu berriro geroxeago."
 
 #: imports/templates/imports/components/find_actions.html
@@ -2075,11 +2125,15 @@ msgid "Review your import"
 msgstr "Berrikusi inportazioa"
 
 #: imports/templates/imports/find.html
-msgid "Your export named this movie, and this server was not sure which one it is."
+#, fuzzy
+#| msgid "Your export named this movie, and this server was not sure which one it is."
+msgid "Your export named this movie, and MovieBuff wasn't sure which one it is."
 msgstr "Zure esportazioak film hau aipatzen du, baina zerbitzari honek ez daki ziur zein den."
 
 #: imports/templates/imports/find.html
-msgid "Your export named this series, and this server was not sure which one it is."
+#, fuzzy
+#| msgid "Your export named this series, and this server was not sure which one it is."
+msgid "Your export named this series, and MovieBuff wasn't sure which one it is."
 msgstr "Zure esportazioak telesail hau aipatzen du, baina zerbitzari honek ez daki ziur zein den."
 
 #: imports/templates/imports/find.html
@@ -2198,9 +2252,11 @@ msgid "Check these first"
 msgstr "Egiaztatu hauek lehenik"
 
 #: imports/templates/imports/review.html
-#, python-format
-msgid "This server was not sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
-msgid_plural "This server was not sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+#, fuzzy, python-format
+#| msgid "This server was not sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
+#| msgid_plural "This server was not sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
+msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
 msgstr[0] "Zerbitzariak ez daki ziur %(counter)s izenburu zein den. Markatu gabe utzi du: aztertu, markatu zuzena bada edo aurkitu egokia."
 msgstr[1] "Zerbitzariak ez daki ziur %(counter)s izenburu zein diren. Markatu gabe utzi ditu: aztertu, markatu zuzenak badira edo aurkitu egokiak."
 
@@ -2234,7 +2290,9 @@ msgid "Nothing is ticked, so there is nothing to import."
 msgstr "Ez dago ezer markatuta, beraz ez dago ezer inportatzeko."
 
 #: imports/views.py
-msgid "That is not a title this server can open."
+#, fuzzy
+#| msgid "That is not a title this server can open."
+msgid "That is not a title MovieBuff can open."
 msgstr "Zerbitzari honek ezin du izenburu hori ireki."
 
 #: imports/views.py
@@ -2373,7 +2431,9 @@ msgid "Account"
 msgstr "Kontua"
 
 #: lists/forms.py
-msgid "Their username on this server, like @alex."
+#, fuzzy
+#| msgid "Their username on this server, like @alex."
+msgid "Their username here, like @alex."
 msgstr "Zerbitzari honetako erabiltzaile-izena, adibidez @alex."
 
 #: lists/forms.py
@@ -8000,11 +8060,15 @@ msgid "Search for a movie or series"
 msgstr "Bilatu film edo telesail bat"
 
 #: moviebuff/pwa/views.py
-msgid "The timeline of movies logged on this server"
+#, fuzzy
+#| msgid "The timeline of movies logged on this server"
+msgid "The timeline of movies logged on MovieBuff"
 msgstr "Zerbitzari honetan erregistratutako filmen kronologia"
 
 #: moviebuff/pwa/views.py
-msgid "Log the movies you watch, rate them, review them, and follow movie lovers anywhere on the Fediverse."
+#, fuzzy
+#| msgid "Log the movies you watch, rate them, review them, and follow movie lovers anywhere on the Fediverse."
+msgid "Log the movies you watch, rate them, review them, and follow other movie lovers."
 msgstr "Erregistratu ikusten dituzun filmak, baloratu, idatzi iritziak eta jarraitu zinemazaleei Fedibertsoko edozein lekutan."
 
 #: moviebuff/reviews.py
@@ -8012,7 +8076,9 @@ msgid "This review contains spoilers"
 msgstr "Iritzi honek spoiler-ak ditu"
 
 #: moviebuff/reviews.py
-msgid "Readers here and on other servers see a warning first, and open it if they want to."
+#, fuzzy
+#| msgid "Readers here and on other servers see a warning first, and open it if they want to."
+msgid "Readers see a warning first, and open it if they want to."
 msgstr "Hemengo eta beste zerbitzarietako irakurleek abisua ikusiko dute lehenik, eta nahi badute edukia irekiko dute."
 
 #: moviebuff/reviews.py
@@ -8647,9 +8713,11 @@ msgid "Your password, your sessions, your second-step devices and codes, your ac
 msgstr "Zure pasahitza, saioak, bi urratseko gailuak eta kodeak, kontuaren gako pribatua, jakinarazpen-harpidetzak, multimedia-zerbitzarien sekretuak eta helbideak, konektatu zaren helbideak eta moderatzaileek beren erabilerarako idatzitakoa. Datu horiek ez dira beste nonbaitera eramatekoak, eta batzuek zure izenean jarduteko aukera emango lukete."
 
 #: moviebuff/templates/moviebuff/export_readme.txt
-#, python-format
-msgid "This archive can be fetched for %(days)s day from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
-msgid_plural "This archive can be fetched for %(days)s days from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
+#, fuzzy, python-format
+#| msgid "This archive can be fetched for %(days)s day from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
+#| msgid_plural "This archive can be fetched for %(days)s days from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
+msgid "This archive can be downloaded for %(days)s day after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
+msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] "Artxiboa prest dagoenetik %(days)s egunez deskarga dezakezu; ondoren, ezabatu egingo da. Ezarpenetatik beste bat eskatu dezakezu, gehienez egunean behin."
 msgstr[1] "Artxiboa prest dagoenetik %(days)s egunez deskarga dezakezu; ondoren, ezabatu egingo da. Ezarpenetatik beste bat eskatu dezakezu, gehienez egunean behin."
 
@@ -8730,8 +8798,10 @@ msgstr "Ezabatu jarduera hau guztiontzat?"
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/remote_review_row.html
 #: tv/templates/tv/components/review_row.html
-msgid "Open on this server"
-msgstr "Ireki zerbitzari honetan"
+#, fuzzy
+#| msgid "Open reports"
+msgid "Open here"
+msgstr "Irekitako salaketak"
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
@@ -8749,7 +8819,9 @@ msgid "watched in %(day)s"
 msgstr "%(day)s(e)an ikusita"
 
 #: moviebuff/templates/moviebuff/partials/activity_list.html
-msgid "Still reading this list from its server."
+#, fuzzy
+#| msgid "Still reading this list from its server."
+msgid "Still loading this list."
 msgstr "Zerrenda zerbitzaritik irakurtzen ari da oraindik."
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
@@ -8790,7 +8862,9 @@ msgstr[0] "Ikusi erantzun bakarra"
 msgstr[1] "Ikusi %(count)s erantzunak"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid "Fetching the rest of the conversation from the servers that hold it…"
+#, fuzzy
+#| msgid "Fetching the rest of the conversation from the servers that hold it…"
+msgid "Loading the rest of the conversation…"
 msgstr "Elkarrizketaren gainerakoa jasotzen ari da gordetzen duten zerbitzarietatik…"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
@@ -8802,7 +8876,9 @@ msgid "See more replies"
 msgstr "Ikusi erantzun gehiago"
 
 #: moviebuff/templates/moviebuff/partials/activity_reply.html
-msgid "This answer was removed by this server's moderators."
+#, fuzzy
+#| msgid "This answer was removed by this server's moderators."
+msgid "This answer was removed by the moderators."
 msgstr "Erantzun hau zerbitzari honetako moderatzaileek kendu dute."
 
 #: moviebuff/templates/moviebuff/partials/activity_reply.html
@@ -9065,7 +9141,9 @@ msgid "Leave it as it is"
 msgstr "Utzi dagoen bezala"
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
+#, fuzzy
+#| msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
+msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> here, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
 msgstr "Idatzi film edo telesail baten izenburua, edo bertan parte hartu duen norbaiten izena. Kontuak bilatzeko, hasi @ ikurrarekin: zerbitzari honetan <code>@alice</code> eta beste edozeinetan <code>@alice@example.social</code>. Itsatsi esteka bat aipatzen duen argitalpena, filma edo telesaila irekitzeko."
 
 #: moviebuff/templates/moviebuff/search_results.html
@@ -9291,7 +9369,9 @@ msgid "Rated there, never logged here."
 msgstr ""
 
 #: moviebuff/visibility.py
-msgid "Only me keeps it on your own pages and sends it to no other server. Changing it later takes the post down and publishes it again."
+#, fuzzy
+#| msgid "Only me keeps it on your own pages and sends it to no other server. Changing it later takes the post down and publishes it again."
+msgid "Only me: seen by you alone. Changing it later takes the post down and publishes it again."
 msgstr "Nik bakarrik aukerak zure orrietan bakarrik mantentzen du, beste zerbitzarietara bidali gabe. Gero ikusgarritasuna aldatuz gero, argitalpena kendu eta berriro argitaratuko da."
 
 #: movies/templates/movies/add_to_watched.html
@@ -9738,8 +9818,10 @@ msgid "%(browser)s on %(system)s"
 msgstr "%(browser)s, %(system)s sisteman"
 
 #: notifications/forms.py
-msgid "That is not an address this server will write to."
-msgstr "Zerbitzari honek ez du helbide horretara idatziko."
+#, fuzzy
+#| msgid "Notify me on this device"
+msgid "Notifications cannot be sent to this device."
+msgstr "Jakinarazi gailu honetan"
 
 #: notifications/forms.py
 msgid "Say which device."
@@ -9916,7 +9998,9 @@ msgid "On this device"
 msgstr "Gailu honetan"
 
 #: notifications/templates/notifications/settings_panel.html
-msgid "This server has no key for sending notifications to a device, so nothing can be delivered while MovieBuff is closed. Everything still turns up on the notifications page."
+#, fuzzy
+#| msgid "This server has no key for sending notifications to a device, so nothing can be delivered while MovieBuff is closed. Everything still turns up on the notifications page."
+msgid "This server does not send notifications to devices. Everything still turns up on the notifications page."
 msgstr "Zerbitzari honek ez du gailuetara jakinarazpenak bidaltzeko gakorik; beraz, MovieBuff itxita dagoenean ez da ezer bidaliko. Jakinarazpen guztiak jakinarazpenen orrian agertuko dira hala ere."
 
 #: notifications/templates/notifications/settings_panel.html
@@ -10748,15 +10832,17 @@ msgid "Shown instead of your handle. Leave it empty to go by your handle."
 msgstr "Zure erabiltzaile-izenaren ordez erakusten da. Utzi hutsik erabiltzaile-izena erakusteko."
 
 #: users/forms.py
-msgid "A few words about you, shown on your profile here and on every server that reads it."
-msgstr "Zuri buruzko hitz batzuk, zure profilean eta irakurtzen duen zerbitzari guztietan erakutsiko direnak."
+msgid "A few words about you. Anyone can read them, and other servers may keep a copy."
+msgstr ""
 
 #: users/forms.py
 msgid "One link, shown on your profile. A site that links back to you can be verified from it."
 msgstr "Esteka bakarra, zure profilean erakusteko. Zuregana itzultzen den esteka duen webgune bat egiazta daiteke."
 
 #: users/forms.py
-msgid "The name in your Gravatar address, which is where your picture is fetched from."
+#, fuzzy
+#| msgid "The name in your Gravatar address, which is where your picture is fetched from."
+msgid "The name in your Gravatar address, where your picture comes from."
 msgstr "Zure Gravatar helbideko izena, bertatik eskuratzen baita zure argazkia."
 
 #: users/forms.py
@@ -10795,7 +10881,9 @@ msgid "An account here comes with agreeing to them."
 msgstr "Hemen kontua izateak baldintza horiek onartzea dakar."
 
 #: users/forms.py
-msgid "That name is kept for the server and its staff. Pick another one."
+#, fuzzy
+#| msgid "That name is kept for the server and its staff. Pick another one."
+msgid "That name is reserved. Pick another one."
 msgstr "Izen hori zerbitzariarentzat eta bere langileentzat gordeta dago. Aukeratu beste bat."
 
 #: users/forms.py
@@ -11014,7 +11102,9 @@ msgid "Your account is being deleted"
 msgstr "Zure kontua ezabatzen ari da"
 
 #: users/templates/users/account_leaving.html
-msgid "You asked for your account to be deleted. It is hidden from everyone, here and on other servers."
+#, fuzzy
+#| msgid "You asked for your account to be deleted. It is hidden from everyone, here and on other servers."
+msgid "You asked for your account to be deleted. It is hidden here, and other servers are asked to hide it."
 msgstr "Kontua ezabatzea eskatu duzu. Guztiontzat ezkutatuta dago, hemen eta beste zerbitzarietan."
 
 #: users/templates/users/account_leaving.html
@@ -11032,7 +11122,9 @@ msgid "Changed your mind?"
 msgstr "Iritziz aldatu duzu?"
 
 #: users/templates/users/account_leaving.html
-msgid "Call it off and your account comes back as it was; other servers are told it is back."
+#, fuzzy
+#| msgid "Call it off and your account comes back as it was; other servers are told it is back."
+msgid "Call it off and your account comes back as it was."
 msgstr "Utzi bertan behera eta kontua lehengo egoerara itzuliko da; beste zerbitzariei ere jakinaraziko zaie."
 
 #: users/templates/users/account_leaving.html
@@ -11119,7 +11211,9 @@ msgid "Export my data"
 msgstr "Esportatu nire datuak"
 
 #: users/templates/users/data_export.html
-msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted to the Fediverse, and your movies as files Letterboxd can import. A README inside says what each file holds."
+#, fuzzy
+#| msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted to the Fediverse, and your movies as files Letterboxd can import. A README inside says what each file holds."
+msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted, and your movies as files Letterboxd can import. A README inside says what each file holds."
 msgstr "Hartu hemen dituzun datuen kopia ZIP fitxategi batean: kontua, filmak eta telesailak, zerrendak, jarraitzen dituzunak eta jarraitzaileak, Fedibertsoan argitaratutakoa eta Letterboxdek inporta ditzakeen filmen fitxategiak. Barruko README fitxategiak bakoitzaren edukia azaltzen du."
 
 #: users/templates/users/data_export.html
@@ -11135,8 +11229,9 @@ msgid "Ready"
 msgstr "Prest"
 
 #: users/templates/users/data_export.html
-#, python-format
-msgid "Made for you, %(size)s. You can fetch it until %(until)s, then it is deleted."
+#, fuzzy, python-format
+#| msgid "Made for you, %(size)s. You can fetch it until %(until)s, then it is deleted."
+msgid "%(size)s, available until %(until)s, then deleted."
 msgstr "Zuretzat prestatuta, %(size)s. %(until)s arte deskarga dezakezu; gero ezabatuko da."
 
 #: users/templates/users/data_export.html
@@ -11176,9 +11271,11 @@ msgid "Prepare my archive"
 msgstr "Prestatu nire artxiboa"
 
 #: users/templates/users/data_export.html
-#, python-format
-msgid "It is made in the background, kept %(days)s day for you alone to fetch, then deleted."
-msgid_plural "It is made in the background, kept %(days)s days for you alone to fetch, then deleted."
+#, fuzzy, python-format
+#| msgid "It is made in the background, kept %(days)s day for you alone to fetch, then deleted."
+#| msgid_plural "It is made in the background, kept %(days)s days for you alone to fetch, then deleted."
+msgid "Kept %(days)s day, for you only, then deleted."
+msgid_plural "Kept %(days)s days, for you only, then deleted."
 msgstr[0] "Atzeko planoan prestatzen da, %(days)s egunez zuretzat bakarrik gordetzen da eta gero ezabatzen da."
 msgstr[1] "Atzeko planoan prestatzen da, %(days)s egunez zuretzat bakarrik gordetzen da eta gero ezabatzen da."
 
@@ -11227,7 +11324,9 @@ msgid "Disclaimer"
 msgstr "Lege-oharra"
 
 #: users/templates/users/home.html
-msgid "This server is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
+#, fuzzy
+#| msgid "This server is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
+msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
 msgstr "Zerbitzari hau erakustaldirako eta garapenerako bakarrik da. Garapeneko azken aldaketak erabiltzen ditu, eta datuak edozein unetan berrezarri edo ezaba daitezke. Ez gorde informazio garrantzitsu edo sentikorrik."
 
 #: users/templates/users/home.html
@@ -11267,7 +11366,9 @@ msgid "Sign in"
 msgstr "Hasi saioa"
 
 #: users/templates/users/login_verify.html
-msgid "Lost your phone and your backup codes? Ask whoever runs this server to turn two-step sign-in off for your account."
+#, fuzzy
+#| msgid "Lost your phone and your backup codes? Ask whoever runs this server to turn two-step sign-in off for your account."
+msgid "Lost your phone and your backup codes? Ask whoever runs MovieBuff here to turn two-step sign-in off for your account."
 msgstr "Telefonoa eta ordezko kodeak galdu dituzu? Eskatu zerbitzariaren kudeatzaileari zure kontuko bi urratseko autentifikazioa desgaitzeko."
 
 #: users/templates/users/mail/accepted.txt
@@ -11358,7 +11459,9 @@ msgid "This invitation can no longer be used: it ran out, expired or was withdra
 msgstr "Gonbidapen hau ezin da jada erabili: erabilerak agortu dira, iraungi da edo baliogabetu egin da."
 
 #: users/templates/users/register.html
-msgid "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse."
+#, fuzzy
+#| msgid "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse."
+msgid "This server isn't taking new accounts. You can still follow its members from an account on another server, such as Mastodon."
 msgstr "Zerbitzari honek ez du kontu berririk onartzen. Hala ere, Fedibertsoko beste edozein zerbitzaritako kontu batetik jarrai diezaiekezu hemengo kideei."
 
 #: users/templates/users/register.html
@@ -11721,8 +11824,10 @@ msgstr[0] "Kode oker gehiegi. Itxaron minutu %(minutes)d eta saiatu berriro."
 msgstr[1] "Kode oker gehiegi. Itxaron %(minutes)d minutu eta saiatu berriro."
 
 #: users/views.py
-msgid "Activity deleted and federated."
-msgstr "Jarduera ezabatu eta federatu da."
+#, fuzzy
+#| msgid "Role deleted"
+msgid "Post deleted."
+msgstr "Rola ezabatu da"
 
 #: users/views.py
 msgid "This post is a list's: delete the list to take it down."
@@ -11733,10 +11838,6 @@ msgstr "Argitalpen hau zerrenda batena da: ezabatu zerrenda argitalpena kentzeko
 #| msgid "The account is no longer restricted."
 msgid "This post is no longer here."
 msgstr "Kontuak jada ez du murrizketarik."
-
-#: users/views.py
-msgid "Activity deleted."
-msgstr "Jarduera ezabatu da."
 
 #: users/views.py
 msgid "Picture updated from Gravatar."
@@ -11787,8 +11888,10 @@ msgid "Your account is hidden, and will be erased."
 msgstr "Zure kontua ezkutatuta dago, eta ezabatu egingo da."
 
 #: users/views_leaving.py
-msgid "Your account is back, as it was. Other servers are told it is back too."
-msgstr "Zure kontua itzuli da, lehen zegoen moduan. Beste zerbitzariei ere jakinarazi zaie."
+#, fuzzy
+#| msgid "Your account is limited."
+msgid "Your account is back, as it was."
+msgstr "Zure kontua mugatuta dago."
 
 #: users/views_leaving.py
 msgid "Your account was not being deleted: nothing changed."

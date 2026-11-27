@@ -89,9 +89,7 @@ def queue_event(event) -> bool:
             type(error).__name__,
             exc_info=True,
         )
-        event.outcome = str(
-            _("This server could not read it just now, so it is kept to be read again.")
-        )[:255]
+        event.outcome = str(_("It could not be handled just now, so it will be tried again."))[:255]
         event.save(update_fields=["outcome", "updated_at"])
         return False
     return True
@@ -269,7 +267,7 @@ def queue_pull(connection) -> bool:
             connection,
             error=_written_for(
                 connection,
-                _("This server could not start that just now, so nothing was kept. Try again."),
+                _("MovieBuff could not start that just now, so nothing was kept. Try again."),
             ),
         )
         return False

@@ -15,7 +15,7 @@ The reader's own leads the list. Each row carries a card's band; it omits the fi
       {% comment %}A calendar day, not moved into the reader's timezone: it was that day where it happened.
       Also the way into the post; an import or older row with no minted page is not a link.{% endcomment %}
       {% if review.permalink %}
-        {% translate "Open on this server" as open_here %}
+        {% translate "Open here" as open_here %}
         <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
           {% viewing_time review.watched_date review.watched_precision %}
           <span class="visually-hidden">{{ open_here }}</span>

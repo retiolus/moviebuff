@@ -181,7 +181,7 @@ class ApprovingTests(TestCase):
         self.assertTrue(self.row().is_pulling)
         self.assertEqual(self.row().pull_token, "")
         self.assertEqual(self.row().pull_secret, A_SECRET)
-        self.assertContains(self.client.get(response.url), "being fetched")
+        self.assertContains(self.client.get(response.url), "on its way")
 
 
 class SpendingTests(TestCase):

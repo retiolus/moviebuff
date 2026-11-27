@@ -2,7 +2,7 @@
 {% comment %}Quick Connect: no key and no admin rights, but the server must be reachable from here. Takes `row`.{% endcomment %}
 <h3 class="h6">{% translate "With a code from Jellyfin" %}</h3>
 {% if row.connection.is_pulling %}
-<p role="status" class="mb-1"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% translate "Your library is being fetched." %}</p>
+<p role="status" class="mb-1"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% translate "Your library is on its way." %}</p>
 <p class="small text-body-secondary">
   {% blocktranslate with when=row.connection.pull_started_at|date:"DATETIME_FORMAT" %}Asked for on {{ when }}. If nothing has arrived in a quarter of an hour, this page will offer to ask again.{% endblocktranslate %}
 </p>

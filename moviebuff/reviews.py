@@ -32,9 +32,7 @@ def spoiler_form_field() -> forms.BooleanField:
     return forms.BooleanField(
         label=_("This review contains spoilers"),
         required=False,
-        help_text=_(
-            "Readers here and on other servers see a warning first, and open it if they want to."
-        ),
+        help_text=_("Readers see a warning first, and open it if they want to."),
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
 

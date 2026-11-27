@@ -37,7 +37,7 @@ usual line (who was answered, on which server). See `fedi/answers.py`.{% endcomm
 {% comment %}No box: an answer would have nowhere to go. Said in words under the strip.{% endcomment %}
 <p class="text-secondary small mt-2">
   {% if user.is_authenticated %}
-    {% translate "Turn federation on in your settings to reply." %}
+    {% translate "To reply, turn on “Post what I do to the Fediverse” in Settings › Federation." %}
   {% else %}
     <a href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">{% translate "Sign in to reply" %}</a>
   {% endif %}

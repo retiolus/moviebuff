@@ -24,7 +24,7 @@
     {% if is_permalink or not card.permalink %}
         {% moment created "activity-when" %}
     {% else %}
-        {% translate "Open on this server" as open_here %}
+        {% translate "Open here" as open_here %}
         {% moment created "activity-when" href=card.permalink label=open_here %}
     {% endif %}
 </div>

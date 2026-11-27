@@ -100,7 +100,7 @@ def account_leaving_cancel(request):
     if stay(request.user):
         messages.success(
             request,
-            _("Your account is back, as it was. Other servers are told it is back too."),
+            _("Your account is back, as it was."),
         )
         return redirect("home")
     messages.info(request, _("Your account was not being deleted: nothing changed."))

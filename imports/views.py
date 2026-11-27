@@ -171,7 +171,7 @@ def choose(request, item_id):
     )
     tmdb_id = request.POST.get("tmdb_id", "")
     if not tmdb_id.isdigit():
-        messages.error(request, _("That is not a title this server can open."))
+        messages.error(request, _("That is not a title MovieBuff can open."))
         return redirect("import_find", item_id=item.pk)
     # The picker offers both catalogues; anything else is nothing this server offered.
     kind = request.POST.get("kind", "")

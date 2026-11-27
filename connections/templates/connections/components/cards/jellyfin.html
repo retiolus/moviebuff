@@ -14,7 +14,7 @@
              value="{{ request.scheme }}://{{ request.get_host }}{% url 'plugin_manifest' %}">
       {% else %}
       <p class="small mt-2 mb-0">
-        {% translate "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it." %}
+        {% translate "The Jellyfin plugin is not offered here yet. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it." %}
       </p>
       {% endif %}
     </details>

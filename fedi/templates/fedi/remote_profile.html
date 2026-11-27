@@ -26,7 +26,7 @@ An account on another server, drawn as much like a local one as its server tells
 
 {% if not remote_actor.publishes_entries %}
   <div class="alert alert-light border" role="note">
-    {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so this page only shows what this account said here about movies and series: its posts naming one, and its answers in conversations about one. The rest stays on its server. You can still follow it, and it will receive what you post.{% endblocktranslate %}
+    {% blocktranslate with host=remote_actor.host %}{{ host }} does not run MovieBuff, so only this account's posts about movies and series show here. You can still follow it.{% endblocktranslate %}
     {% if profile_link %}
       <a href="{{ profile_link }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
@@ -36,7 +36,7 @@ An account on another server, drawn as much like a local one as its server tells
   <div class="alert alert-light border" role="note">
     {% blocktranslate with host=remote_actor.host %}{{ host }} keeps a catalogue of its own, so what this account watched shows here. Only movies and series do: anything else it logs stays on its server.{% endblocktranslate %}
     {% comment %}A catalogue hands out its latest posts only, so the counts are what reached us.{% endcomment %}
-    {% translate "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more." %}
+    {% translate "Only this account's recent posts are available, so the counts below fill in as it logs more." %}
     {% if profile_link %}
       <a href="{{ profile_link }}" target="_blank" rel="noopener">{% translate "Open the original profile" %}</a>
     {% endif %}
@@ -48,7 +48,7 @@ An account on another server, drawn as much like a local one as its server tells
   {% comment %}More history than one pass holds is read over several: a half-read account must not pass for whole.{% endcomment %}
   <p class="text-secondary small mb-3">
     <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-    {% translate "Still reading this account's older posts from its server. Reload in a moment to see the rest." %}
+    {% translate "Still loading this account's older posts. Reload in a moment to see the rest." %}
   </p>
 {% endif %}
 {% comment %}Both passed by name: the include carries the whole context, so an undefined variable would show a tab.{% endcomment %}
@@ -61,7 +61,7 @@ An account on another server, drawn as much like a local one as its server tells
   {% if not page_obj.object_list %}
   <p class="text-secondary py-3">
     {% if never_synced %}
-      {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+      {% translate "Loading this account's posts. Reload in a moment." %}
     {% else %}
       {% translate "This account has no lists we can see." %}
     {% endif %}
@@ -82,7 +82,7 @@ An account on another server, drawn as much like a local one as its server tells
     {% translate "Nothing on this shelf matches." %}
     <a href="?tab={{ active_tab }}">{% translate "Show the whole shelf" %}</a>
   {% elif never_synced %}
-    {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+    {% translate "Loading this account's posts. Reload in a moment." %}
   {% elif active_tab == 'watching' %}
     {% translate "This account has no series under way that we can see." %}
   {% elif active_tab == 'watched' %}
@@ -102,7 +102,7 @@ An account on another server, drawn as much like a local one as its server tells
     {% if controls.apart %}
       {% translate "Nothing of this account is shown to you while a block stands between you." %}
     {% elif never_synced %}
-      {% translate "Fetching this account's posts from its server. Reload in a moment." %}
+      {% translate "Loading this account's posts. Reload in a moment." %}
     {% elif shelf %}
       {% translate "Nothing said about this shelf yet." %}
     {% else %}
@@ -118,7 +118,7 @@ An account on another server, drawn as much like a local one as its server tells
 {% comment %}No shelves, no tabs: only what it said here about a title, already narrowed by the view.{% endcomment %}
 <div role="feed" data-infinite-list>
   {% if not activities %}
-  <p class="text-secondary py-3">{% if controls.apart %}{% translate "Nothing of this account is shown to you while a block stands between you." %}{% else %}{% translate "Nothing from this account about a movie or a series has reached this server yet." %}{% endif %}</p>
+  <p class="text-secondary py-3">{% if controls.apart %}{% translate "Nothing of this account is shown to you while a block stands between you." %}{% else %}{% translate "Nothing from this account about a movie or a series has arrived here yet." %}{% endif %}</p>
   {% endif %}
   {% include 'moviebuff/partials/activity_feed.html' %}
 </div>

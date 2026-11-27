@@ -12,7 +12,7 @@
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
       {% comment %}A calendar day, so not moved into the reader's timezone; a viewing with no page here is not a link.{% endcomment %}
       {% if review.permalink %}
-        {% translate "Open on this server" as open_here %}
+        {% translate "Open here" as open_here %}
         <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
           {% viewing_time review.watched_date review.watched_precision %}
           <span class="visually-hidden">{{ open_here }}</span>

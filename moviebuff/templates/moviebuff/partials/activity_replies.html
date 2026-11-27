@@ -26,7 +26,7 @@ Always drawn, hidden by a class when empty: a sent answer is swapped into it.{% 
 
     {% if full and card.thread_walking %}
     <p class="activity-thread-partial" role="status">
-        {% translate "Fetching the rest of the conversation from the servers that hold it…" %}
+        {% translate "Loading the rest of the conversation…" %}
     </p>
     {% elif full and not card.thread %}
     <p class="activity-thread-partial">{% translate "Nobody has replied yet." %}</p>

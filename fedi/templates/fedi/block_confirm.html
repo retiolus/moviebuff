@@ -17,7 +17,7 @@ Reads who (fedi.selectors.described_account) and next.{% endcomment %}
           <li>{% translate "What it posts, shares and answers no longer shows anywhere you look, and it no longer notifies you." %}</li>
           <li>{% translate "It can't answer, like or share what you post here." %}</li>
           {% if not who.is_local %}
-          <li>{% translate "Its server is told, so that it stops showing it what you post. It may let it know it was blocked." %}</li>
+          <li>{% translate "Its server is asked to hide your posts from it, and may tell it about the block." %}</li>
           {% endif %}
         </ul>
         <p class="text-secondary">{% translate "You can unblock it later, but the follows don't come back: each of you would have to follow again." %}</p>

@@ -17,9 +17,9 @@ No tab of the strip is being read: the strip stays off and the page says what it
 <h1 class="h4 mb-1">#{{ tag }}</h1>
 <p class="text-secondary small mb-4">
   {% if hidden %}
-    {% translate "This hashtag is not listed on this server." %}
+    {% translate "This hashtag is not listed here." %}
   {% else %}
-    {% translate "Posts about movies and series filed under this word, from this server and the ones it has heard from." %}
+    {% translate "Posts about movies and series filed under this word." %}
   {% endif %}
 </p>
 {% else %}
@@ -75,7 +75,7 @@ Under the strip, not in it: a fourth item reads as a fourth tab and overflows on
       {% translate "Nobody here has logged a movie yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% elif scope == 'network' %}
-      {% translate "Nothing has been posted here, and no other server has sent anything." %}
+      {% translate "Nothing has been posted yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% else %}
       {% translate "The accounts you follow have not posted anything." %}

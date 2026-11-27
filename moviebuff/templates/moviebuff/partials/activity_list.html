@@ -12,7 +12,7 @@ A warning over the post folds all of it: the name is the author's words.{% endco
     </p>
     {% endif %}
     <p class="activity-facts text-secondary">
-        {% if card.reading %}{% translate "Still reading this list from its server." %}
+        {% if card.reading %}{% translate "Still loading this list." %}
         {% else %}{% blocktranslate count counter=card.count %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}{% endif %}
     </p>
     {% include 'moviebuff/components/list_left_elsewhere.html' with left_out=card.left_out unreadable=card.unreadable host=card.host class="activity-facts text-secondary" %}

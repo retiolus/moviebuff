@@ -87,7 +87,7 @@ def _queue(task, job, language) -> bool:
     try:
         task.delay(job.pk, language)
     except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
-        fail(job, _("This server could not start the job. Try again in a moment."))
+        fail(job, _("MovieBuff could not start the import. Try again in a moment."))
         job.last_error = f"{job.last_error} ({error})"[:500]
         job.save(update_fields=["last_error", "updated_at"])
         return False

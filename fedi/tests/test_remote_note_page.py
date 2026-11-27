@@ -113,7 +113,7 @@ class RemoteNotePageTests(TestCase):
     def test_the_menu_offers_both_places_a_peers_post_can_be_read(self):
         self.store(url=f"https://{REMOTE_HOST}/@bob/1")
         response = self.client.get(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
-        self.assertContains(response, "Open on this server")
+        self.assertContains(response, "Open here")
         self.assertContains(response, "Open the original post")
         self.assertNotContains(response, "Partial conversation")
         self.assertNotContains(response, "Delete")

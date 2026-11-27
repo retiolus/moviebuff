@@ -172,10 +172,7 @@ def _pull(request, connection):
     if connection.is_pulling:
         messages.error(
             request,
-            _(
-                "Your library is already being fetched. If nothing has arrived in a quarter of "
-                "an hour, this page will offer to ask again."
-            ),
+            _("Your library is already on its way."),
         )
         return _back(connection)
     if _import_waiting(request, connection):
@@ -194,13 +191,10 @@ def _pull(request, connection):
         # Disarmed by the queueing itself, so the panel offers the button again.
         messages.error(
             request,
-            _("This server could not start that just now. Nothing was kept — try again shortly."),
+            _("MovieBuff could not start that just now. Nothing was kept — try again shortly."),
         )
         return _back(connection)
-    messages.success(
-        request,
-        _("Your library is being fetched. You look at it here before anything is added."),
-    )
+    messages.success(request, _("Your library is on its way."))
     return _back(connection)
 
 
@@ -302,7 +296,7 @@ def _pair(request, connection):
         )
         return _back(connection)
     if connection.is_pulling:
-        messages.error(request, _("Your library is already being fetched."))
+        messages.error(request, _("Your library is already on its way."))
         return _back(connection)
     if _import_waiting(request, connection):
         return _back(connection)
@@ -332,7 +326,7 @@ def connection_claim(request, pk):
         )
         return _back(connection)
     if connection.is_pulling:
-        messages.error(request, _("Your library is already being fetched."))
+        messages.error(request, _("Your library is already on its way."))
         return _back(connection)
     if unfinished_job(request.user) is not None:
         messages.error(
@@ -364,13 +358,10 @@ def connection_claim(request, pk):
     if not tasks.queue_pull(connection):
         messages.error(
             request,
-            _("This server could not start that just now. Nothing was kept — try again shortly."),
+            _("MovieBuff could not start that just now. Nothing was kept — try again shortly."),
         )
         return _back(connection)
-    messages.success(
-        request,
-        _("Your library is being fetched. You look at it here before anything is added."),
-    )
+    messages.success(request, _("Your library is on its way."))
     return _back(connection)
 
 

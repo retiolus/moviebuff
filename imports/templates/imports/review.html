@@ -123,7 +123,7 @@
   <section class="import-half mt-4" aria-labelledby="import-doubtful">
     <h2 id="import-doubtful" class="h5">{% translate "Check these first" %}</h2>
     <p class="text-body-secondary small">
-      {% blocktranslate count counter=doubtful.total %}This server was not sure about {{ counter }} title. It is left unticked — look at it, tick it if it is right, or find the right one.{% plural %}This server was not sure about {{ counter }} titles. They are left unticked — look at them, tick the ones that are right, or find the right ones.{% endblocktranslate %}
+      {% blocktranslate count counter=doubtful.total %}MovieBuff wasn't sure about {{ counter }} title. It is left unticked — look at it, tick it if it is right, or find the right one.{% plural %}MovieBuff wasn't sure about {{ counter }} titles. They are left unticked — look at them, tick the ones that are right, or find the right ones.{% endblocktranslate %}
     </p>
     {% include 'imports/components/half.html' with half=doubtful %}
   </section>

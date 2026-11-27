@@ -115,7 +115,7 @@ class FollowRequestTests(TestCase):
     def test_a_request_nobody_is_still_trying_does_not_promise_a_retry(self):
         resp = self.pending_with(f"{FediFollowing.GAVE_UP}{FediFollowing.NO_SUCH_ACCOUNT}")
 
-        self.assertContains(resp, "Their server says it has no account by that name.")
+        self.assertContains(resp, "There is no account by that name.")
         self.assertNotContains(resp, "still being tried")
         self.assertContains(resp, "no longer being tried")
 
@@ -123,7 +123,7 @@ class FollowRequestTests(TestCase):
         resp = self.pending_with("actor unreachable: status 301")
 
         self.assertNotContains(resp, "301")
-        self.assertContains(resp, "Waiting for the other server to accept")
+        self.assertContains(resp, "Waiting for an answer")
 
     def test_withdrawing_a_pending_request_says_so(self):
         FediFollowing.objects.create(

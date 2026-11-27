@@ -250,7 +250,7 @@ class FetchThreadTests(TestCase):
             after = self.client.get(page).content.decode()
 
         self.assertIn('hx-trigger="every 2s', during)
-        self.assertIn("Fetching the rest of the conversation", during)
+        self.assertIn("Loading the rest of the conversation", during)
         self.assertNotIn('hx-trigger="every 2s', after)
         self.assertIn("Nobody has replied yet.", after)
 

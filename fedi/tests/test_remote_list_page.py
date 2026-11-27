@@ -307,7 +307,7 @@ class APeersListPageTests(TestCase):
             body,
         )
         self.assertIn("1 title could not be read from remote.example.", body)
-        self.assertNotIn("Still reading", body)
+        self.assertNotIn("Still loading", body)
 
     def test_a_list_still_being_read_says_so(self):
         pending = self.kept(1, titles=2)
@@ -316,11 +316,11 @@ class APeersListPageTests(TestCase):
         done = self.kept(3, titles=1)
         self.file(done, self.film("Alien"))
 
-        reading = "Still reading this list from its server. Reload in a moment."
+        reading = "Still loading this list. Reload in a moment."
         self.assertContains(self.page(pending), reading)
         self.assertContains(self.page(walked), reading)
         self.assertNotContains(self.page(done), reading)
-        self.assertNotContains(self.page(walked), "were read")
+        self.assertNotContains(self.page(walked), "were loaded")
 
     def walked(self, *works, total, tries=0, capped=False):
         """Hold a list read off its pages: ``works`` read, ``total`` on its server."""
@@ -338,13 +338,13 @@ class APeersListPageTests(TestCase):
 
         body = self.page(row).content.decode()
 
-        self.assertIn("This list holds 1500 items on its server; the first 2 were read.", body)
-        self.assertNotIn("Still reading", body)
+        self.assertIn("This list holds 1500 items; only the first 2 were loaded.", body)
+        self.assertNotIn("Still loading", body)
 
     def test_a_list_whose_pages_could_not_be_read_says_so(self):
         for tries, said in (
             (REMOTE_LIST_READ_TRIES, "40 titles could not be read from remote.example."),
-            (REMOTE_LIST_READ_TRIES - 1, "Still reading"),
+            (REMOTE_LIST_READ_TRIES - 1, "Still loading"),
         ):
             with self.subTest(tries=tries):
                 FediRemoteList.objects.all().delete()
@@ -354,7 +354,7 @@ class APeersListPageTests(TestCase):
                 body = self.page(row).content.decode()
 
                 self.assertIn(said, body)
-                self.assertNotIn("were read", body)
+                self.assertNotIn("were loaded", body)
 
     def test_a_list_read_to_its_end_short_of_its_total_claims_no_cap(self):
         row = self.walked(self.film("Dune"), self.film("Alien"), total=3)
@@ -362,7 +362,7 @@ class APeersListPageTests(TestCase):
         body = self.page(row).content.decode()
 
         self.assertIn("1 title could not be read from remote.example.", body)
-        self.assertNotIn("were read", body)
+        self.assertNotIn("were loaded", body)
 
     def test_titles_that_never_came_are_not_passed_off_as_a_cap(self):
         offsite = self.kept(1, first="https://cdn.remote-other.example/items?page=1", totalItems=40)
@@ -371,8 +371,8 @@ class APeersListPageTests(TestCase):
 
         self.assertContains(self.page(offsite), "40 titles could not be read from remote.example.")
         self.assertContains(self.page(short), "11 titles could not be read from remote.example.")
-        self.assertNotContains(self.page(offsite), "were read")
-        self.assertNotContains(self.page(short), "were read")
+        self.assertNotContains(self.page(offsite), "were loaded")
+        self.assertNotContains(self.page(short), "were loaded")
 
     def test_the_reader_sees_their_own_grades_and_viewings(self):
         row = self.kept(titles=2)

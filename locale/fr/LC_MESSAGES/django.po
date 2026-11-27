@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-26 18:34+0100\n"
+"POT-Creation-Date: 2026-11-27 22:12+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -43,8 +43,8 @@ msgid "A season on its own does not say which series it belongs to."
 msgstr "Une saison seule ne dit pas à quelle série elle appartient."
 
 #: connections/entries.py
-msgid "This server has no shelf for that kind of item."
-msgstr "Ce serveur n'a pas d'étagère pour ce genre d'élément."
+msgid "MovieBuff has no shelf for that kind of item."
+msgstr "MovieBuff n'a pas d'étagère pour ce genre d'élément."
 
 #: connections/forms.py
 msgid "The address of your server"
@@ -153,16 +153,16 @@ msgid "This came from %(name)s, which is not the account this connection is pair
 msgstr "Ceci vient de %(name)s, qui n'est pas le compte auquel cette connexion est appariée."
 
 #: connections/ingest.py
-msgid "Viewings from this server are switched off for this connection."
-msgstr "Les visionnages venant de ce serveur sont désactivés pour cette connexion."
+msgid "Viewings are switched off for this connection."
+msgstr "Les visionnages sont désactivés pour cette connexion."
 
 #: connections/ingest.py
-msgid "Marks made on this server are switched off for this connection."
-msgstr "Les marquages faits sur ce serveur sont désactivés pour cette connexion."
+msgid "Marks from your server are switched off for this connection."
+msgstr "Les marquages venant de votre serveur sont désactivés pour cette connexion."
 
 #: connections/ingest.py
-msgid "Ratings from this server are switched off for this connection."
-msgstr "Les notes venant de ce serveur sont désactivées pour cette connexion."
+msgid "Ratings are switched off for this connection."
+msgstr "Les notes sont désactivées pour cette connexion."
 
 #: connections/ingest.py
 msgid "No rating came with that, so nothing here was changed."
@@ -174,8 +174,8 @@ msgid "Nothing is recorded here for a %(event)s event."
 msgstr "Rien n'est consigné ici pour un événement %(event)s."
 
 #: connections/ingest.py
-msgid "This server does not act on that kind of event."
-msgstr "Ce serveur n'agit pas sur ce genre d'événement."
+msgid "MovieBuff does not act on that kind of event."
+msgstr "MovieBuff n'agit pas sur ce genre d'événement."
 
 #: connections/known_services.py
 msgid "What I watch to the end"
@@ -328,8 +328,8 @@ msgid "Your server did not say whose key that is. Fill in the account whose libr
 msgstr "Votre serveur n'a pas dit à qui appartient cette clé. Indiquez le compte dont la bibliothèque sera lue."
 
 #: connections/refusals.py
-msgid "A library cannot be fetched from that kind of server."
-msgstr "Impossible de récupérer une bibliothèque depuis ce type de serveur."
+msgid "MovieBuff cannot get a library from that kind of server."
+msgstr "MovieBuff ne sait pas récupérer une bibliothèque depuis ce type de serveur."
 
 #: connections/rows.py
 #, python-format
@@ -348,16 +348,16 @@ msgid "Something went wrong here while reading that event."
 msgstr "Quelque chose s'est mal passé ici pendant la lecture de cet événement."
 
 #: connections/tasks.py
-msgid "This server could not read it just now, so it is kept to be read again."
-msgstr "Ce serveur n'a pas pu le lire à l'instant : il est gardé pour être relu."
+msgid "It could not be handled just now, so it will be tried again."
+msgstr "Il n'a pas pu être traité à l'instant : il sera repris plus tard."
 
 #: connections/tasks.py
 msgid "Your account is held back by the moderators, so your library was not read."
 msgstr "Votre compte est retenu par les modérateurs : votre bibliothèque n'a pas été lue."
 
 #: connections/tasks.py
-msgid "This server could not start that just now, so nothing was kept. Try again."
-msgstr "Ce serveur n'a pas pu lancer cela à l'instant : rien n'a été gardé. Réessayez."
+msgid "MovieBuff could not start that just now, so nothing was kept. Try again."
+msgstr "MovieBuff n'a pas pu lancer cela à l'instant : rien n'a été gardé. Réessayez."
 
 #: connections/tasks.py
 msgid "Something went wrong here while reading your library."
@@ -365,8 +365,8 @@ msgstr "Quelque chose s'est mal passé ici pendant la lecture de votre biblioth�
 
 #: connections/templates/connections/components/advanced.html
 #: connections/templates/connections/to_sort.html
-msgid "Something this server could not read"
-msgstr "Quelque chose que ce serveur n'a pas pu lire"
+msgid "Something MovieBuff could not read"
+msgstr "Quelque chose que MovieBuff n'a pas pu lire"
 
 #: connections/templates/connections/components/advanced.html
 msgctxt "service"
@@ -446,8 +446,8 @@ msgid "The plugin repository to add in Jellyfin"
 msgstr "Le dépôt d'extensions à ajouter dans Jellyfin"
 
 #: connections/templates/connections/components/cards/jellyfin.html
-msgid "This server has no Jellyfin plugin to offer yet, so there is no repository to add. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it."
-msgstr "Ce serveur n'a pas encore d'extension Jellyfin à proposer, il n'y a donc aucun dépôt à ajouter. Demandez à la personne qui gère MovieBuff ici de la publier ; d'ici là, ce que vous regardez sur Jellyfin n'est pas envoyé ici au fil de vos visionnages."
+msgid "The Jellyfin plugin is not offered here yet. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it."
+msgstr "L'extension Jellyfin n'est pas encore proposée ici. Demandez à la personne qui gère MovieBuff ici de la publier ; d'ici là, ce que vous regardez sur Jellyfin n'est pas envoyé ici au fil de vos visionnages."
 
 #: connections/templates/connections/components/cards/jellyfin.html
 msgid "Type it into Jellyfin"
@@ -474,8 +474,9 @@ msgid "With a code from Jellyfin"
 msgstr "Avec un code de Jellyfin"
 
 #: connections/templates/connections/components/history/jellyfin_code.html
-msgid "Your library is being fetched."
-msgstr "Votre bibliothèque est en cours de lecture."
+#: connections/views.py
+msgid "Your library is on its way."
+msgstr "Votre bibliothèque est en route."
 
 #: connections/templates/connections/components/history/jellyfin_code.html
 #, python-format
@@ -523,7 +524,7 @@ msgid "Your key is not kept: it is wiped before your server is called."
 msgstr "Votre clé n'est pas conservée : elle est effacée avant que votre serveur ne soit appelé."
 
 #: connections/templates/connections/components/history/jellyfin_key.html
-msgid "Fetch my library"
+msgid "Get my library"
 msgstr "Récupérer ma bibliothèque"
 
 #: connections/templates/connections/components/live.html
@@ -767,8 +768,8 @@ msgid "That is a lot in one minute. Wait a moment and try again."
 msgstr "C'est beaucoup en une minute. Attendez un instant et réessayez."
 
 #: connections/unplaced_views.py
-msgid "This server could not take that just now. Please try again."
-msgstr "Ce serveur n'a pas pu prendre cela en compte pour l'instant. Réessayez."
+msgid "MovieBuff could not take that just now. Please try again."
+msgstr "MovieBuff n'a pas pu prendre cela en compte pour l'instant. Réessayez."
 
 #: connections/unplaced_views.py
 msgid "Noted. It will be on your account in a moment."
@@ -819,16 +820,12 @@ msgid "That has been asked for several times already. Give it a minute and try a
 msgstr "Cela a déjà été demandé plusieurs fois. Laissez passer une minute et réessayez."
 
 #: connections/views.py
-msgid "Your library is already being fetched. If nothing has arrived in a quarter of an hour, this page will offer to ask again."
-msgstr "Votre bibliothèque est déjà en train d'être récupérée. Si rien n'est arrivé d'ici un quart d'heure, cette page vous proposera de redemander."
+msgid "Your library is already on its way."
+msgstr "Votre bibliothèque est déjà en route."
 
 #: connections/views.py
-msgid "This server could not start that just now. Nothing was kept — try again shortly."
-msgstr "Ce serveur n'a pas pu lancer cela à l'instant. Rien n'a été gardé — réessayez dans un instant."
-
-#: connections/views.py
-msgid "Your library is being fetched. You look at it here before anything is added."
-msgstr "Votre bibliothèque est en cours de lecture. Vous la vérifierez ici avant que rien ne soit ajouté."
+msgid "MovieBuff could not start that just now. Nothing was kept — try again shortly."
+msgstr "MovieBuff n'a pas pu lancer cela à l'instant. Rien n'a été gardé — réessayez dans un instant."
 
 #: connections/views.py
 msgid "A code could not be made just now, so try again in a moment."
@@ -837,10 +834,6 @@ msgstr "Un code n'a pas pu être fabriqué à l'instant, réessayez dans un mome
 #: connections/views.py
 msgid "Type this code into your media server, under Settings and then MovieBuff."
 msgstr "Tapez ce code dans votre serveur multimédia, sous Réglages puis MovieBuff."
-
-#: connections/views.py
-msgid "Your library is already being fetched."
-msgstr "Votre bibliothèque est déjà en cours de récupération."
 
 #: connections/views.py
 msgid "Your server gave a code. Approve it there, then come back here."
@@ -1099,8 +1092,8 @@ msgid "The accounts it names"
 msgstr "Les comptes qu'elle mentionne"
 
 #: fedi/selectors.py
-msgid "Their server says it has no account by that name."
-msgstr "Leur serveur dit n'avoir aucun compte à ce nom."
+msgid "There is no account by that name."
+msgstr "Il n'existe aucun compte à ce nom."
 
 #: fedi/selectors.py
 msgid "Their server has not answered."
@@ -1155,8 +1148,8 @@ msgid "It can't answer, like or share what you post here."
 msgstr "Il ne peut plus répondre à ce que vous publiez ici, ni l'aimer, ni le partager."
 
 #: fedi/templates/fedi/block_confirm.html
-msgid "Its server is told, so that it stops showing it what you post. It may let it know it was blocked."
-msgstr "Son serveur est prévenu, pour qu'il cesse de lui montrer ce que vous publiez. Ce serveur peut lui indiquer qu'il a été bloqué."
+msgid "Its server is asked to hide your posts from it, and may tell it about the block."
+msgstr "Son serveur est prié de lui masquer vos publications, et peut l'informer du blocage."
 
 #: fedi/templates/fedi/block_confirm.html
 msgid "You can unblock it later, but the follows don't come back: each of you would have to follow again."
@@ -1258,12 +1251,12 @@ msgid "This account approves its followers. Waiting for an answer."
 msgstr "Ce compte approuve ses abonnés. En attente de réponse."
 
 #: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for the other server to accept. This page updates on its own."
-msgstr "En attente de l'acceptation par l'autre serveur. Cette page se met à jour toute seule."
+msgid "Waiting for an answer. This page updates on its own."
+msgstr "En attente d'une réponse. Cette page se met à jour toute seule."
 
 #: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for the other server to accept."
-msgstr "En attente de l'acceptation par l'autre serveur."
+msgid "Waiting for an answer."
+msgstr "En attente d'une réponse."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Request to follow"
@@ -1320,12 +1313,12 @@ msgid "Accounts you follow"
 msgstr "Comptes que vous suivez"
 
 #: fedi/templates/fedi/feed.html
-msgid "This hashtag is not listed on this server."
-msgstr "Ce hashtag n'est pas listé sur ce serveur."
+msgid "This hashtag is not listed here."
+msgstr "Ce hashtag n'est pas listé ici."
 
 #: fedi/templates/fedi/feed.html
-msgid "Posts about movies and series filed under this word, from this server and the ones it has heard from."
-msgstr "Les publications sur des films et des séries classées sous ce mot, sur ce serveur et sur ceux dont il a reçu des nouvelles."
+msgid "Posts about movies and series filed under this word."
+msgstr "Les publications sur des films et des séries classées sous ce mot."
 
 #: fedi/templates/fedi/feed.html
 msgid "Include my posts"
@@ -1348,8 +1341,8 @@ msgid "Be the first"
 msgstr "Soyez le premier"
 
 #: fedi/templates/fedi/feed.html
-msgid "Nothing has been posted here, and no other server has sent anything."
-msgstr "Rien n’a été publié ici, et aucun autre serveur n’a envoyé quoi que ce soit."
+msgid "Nothing has been posted yet."
+msgstr "Rien n'a encore été publié."
 
 #: fedi/templates/fedi/feed.html
 msgid "The accounts you follow have not posted anything."
@@ -1425,8 +1418,8 @@ msgid "This post isn't public: it can't be boosted."
 msgstr "Cette publication n'est pas publique : on ne peut pas la partager."
 
 #: fedi/templates/fedi/note.html
-msgid "Turn federation on in your settings to reply."
-msgstr "Activez la fédération dans vos réglages pour répondre."
+msgid "To reply, turn on “Post what I do to the Fediverse” in Settings › Federation."
+msgstr "Pour répondre, activez « Publier ce que je fais sur le Fédivers » dans Réglages › Fédération."
 
 #: fedi/templates/fedi/note.html
 msgid "Sign in to reply"
@@ -1473,15 +1466,15 @@ msgstr[0] "%(counter)s titre n'a pas pu être lu depuis %(host)s."
 msgstr[1] "%(counter)s titres n'ont pas pu être lus depuis %(host)s."
 
 #: fedi/templates/fedi/remote_list.html
-msgid "Still reading this list from its server. Reload in a moment."
-msgstr "Cette liste est encore en cours de lecture depuis son serveur. Rechargez dans un instant."
+msgid "Still loading this list. Reload in a moment."
+msgstr "Cette liste est encore en cours de chargement. Rechargez dans un instant."
 
 #: fedi/templates/fedi/remote_list.html
 #, python-format
-msgid "This list holds %(counter)s item on its server; the first %(kept)s were read."
-msgid_plural "This list holds %(counter)s items on its server; the first %(kept)s were read."
-msgstr[0] "Cette liste compte %(counter)s élément sur son serveur ; les %(kept)s premiers ont été lus."
-msgstr[1] "Cette liste compte %(counter)s éléments sur son serveur ; les %(kept)s premiers ont été lus."
+msgid "This list holds %(counter)s item; only the first %(kept)s were loaded."
+msgid_plural "This list holds %(counter)s items; only the first %(kept)s were loaded."
+msgstr[0] "Cette liste compte %(counter)s élément ; seuls les %(kept)s premiers ont été chargés."
+msgstr[1] "Cette liste compte %(counter)s éléments ; seuls les %(kept)s premiers ont été chargés."
 
 #: fedi/templates/fedi/remote_list.html lists/templates/lists/detail.html
 msgid "Nothing on this list matches."
@@ -1493,8 +1486,8 @@ msgstr "Afficher toute la liste"
 
 #: fedi/templates/fedi/remote_profile.html
 #, python-format
-msgid "%(host)s does not run MovieBuff, so this page only shows what this account said here about movies and series: its posts naming one, and its answers in conversations about one. The rest stays on its server. You can still follow it, and it will receive what you post."
-msgstr "%(host)s ne fait pas tourner MovieBuff : cette page n'affiche donc que ce que ce compte a dit ici à propos de films et de séries — ses publications qui en nomment un, et ses réponses dans les conversations qui en parlent. Tout le reste demeure sur son serveur. Vous pouvez tout de même vous y abonner, et il recevra ce que vous publiez."
+msgid "%(host)s does not run MovieBuff, so only this account's posts about movies and series show here. You can still follow it."
+msgstr "%(host)s ne fait pas tourner MovieBuff : seules les publications de ce compte sur des films et des séries s'affichent ici. Vous pouvez tout de même vous y abonner."
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "Open the original profile"
@@ -1506,16 +1499,16 @@ msgid "%(host)s keeps a catalogue of its own, so what this account watched shows
 msgstr "%(host)s tient son propre catalogue : ce que ce compte a vu s'affiche donc ici. Seuls les films et les séries : tout ce qu'il note d'autre reste sur son serveur."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "It hands out only this account's most recent posts, so the counts below are what has reached this server, and they fill in as the account logs more."
-msgstr "Il ne diffuse que les publications les plus récentes de ce compte : les nombres ci-dessous comptent ce qui nous est parvenu, et se remplissent à mesure que le compte en ajoute d'autres."
+msgid "Only this account's recent posts are available, so the counts below fill in as it logs more."
+msgstr "Seules les publications récentes de ce compte sont disponibles : les nombres ci-dessous se remplissent à mesure qu'il en ajoute d'autres."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "Still reading this account's older posts from its server. Reload in a moment to see the rest."
-msgstr "Lecture des publications plus anciennes de ce compte depuis son serveur. Rechargez dans un instant pour voir la suite."
+msgid "Still loading this account's older posts. Reload in a moment to see the rest."
+msgstr "Chargement des publications plus anciennes de ce compte. Rechargez dans un instant pour voir la suite."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "Fetching this account's posts from its server. Reload in a moment."
-msgstr "Récupération des publications de ce compte depuis son serveur. Rechargez dans un instant."
+msgid "Loading this account's posts. Reload in a moment."
+msgstr "Chargement des publications de ce compte. Rechargez dans un instant."
 
 #: fedi/templates/fedi/remote_profile.html
 msgid "This account has no lists we can see."
@@ -1558,8 +1551,8 @@ msgid "Nothing from this account yet."
 msgstr "Rien de ce compte pour l'instant."
 
 #: fedi/templates/fedi/remote_profile.html
-msgid "Nothing from this account about a movie or a series has reached this server yet."
-msgstr "Rien de ce compte à propos d'un film ou d'une série n'est encore arrivé sur ce serveur."
+msgid "Nothing from this account about a movie or a series has arrived here yet."
+msgstr "Rien de ce compte à propos d'un film ou d'une série n'est encore arrivé ici."
 
 #: fedi/views.py
 msgid "An answer can't reach more people than the post it answers."
@@ -1672,8 +1665,8 @@ msgid "That file is larger than %(limit)s, which no export should be."
 msgstr "Ce fichier dépasse %(limit)s, ce qu'aucun export ne devrait faire."
 
 #: imports/matching.py
-msgid "Only another server pairs this title with the number your list gives. Check it is the right title."
-msgstr "Seul un autre serveur associe ce titre au numéro que donne votre liste. Vérifiez que c'est le bon titre."
+msgid "TMDB has not confirmed this title. Check it is the right one."
+msgstr "TMDB n'a pas confirmé ce titre. Vérifiez que c'est le bon."
 
 #: imports/matching.py
 msgid "The season this entry covers could not be read from TMDB."
@@ -1749,8 +1742,8 @@ msgid "In progress"
 msgstr "En cours"
 
 #: imports/services.py
-msgid "That is not a source this server can read."
-msgstr "Ce serveur ne sait pas lire cette source."
+msgid "MovieBuff cannot import from that source."
+msgstr "MovieBuff ne peut pas importer depuis cette source."
 
 #: imports/services.py
 #, python-format
@@ -1823,8 +1816,8 @@ msgid "Your account is held back by the moderators, so nothing more was imported
 msgstr "Votre compte est retenu par les modérateurs : rien de plus n'a été importé."
 
 #: imports/tasks.py
-msgid "This server could not start the job. Try again in a moment."
-msgstr "Ce serveur n'a pas pu lancer le travail. Réessayez dans un instant."
+msgid "MovieBuff could not start the import. Try again in a moment."
+msgstr "MovieBuff n'a pas pu lancer l'import. Réessayez dans un instant."
 
 #: imports/templates/imports/components/find_actions.html
 #: lists/templates/lists/share.html
@@ -2046,12 +2039,12 @@ msgid "Review your import"
 msgstr "Vérifier votre import"
 
 #: imports/templates/imports/find.html
-msgid "Your export named this movie, and this server was not sure which one it is."
-msgstr "Votre export nomme ce film, et ce serveur n'a pas su duquel il s'agit."
+msgid "Your export named this movie, and MovieBuff wasn't sure which one it is."
+msgstr "Votre export nomme ce film, et MovieBuff n'a pas su duquel il s'agit."
 
 #: imports/templates/imports/find.html
-msgid "Your export named this series, and this server was not sure which one it is."
-msgstr "Votre export nomme cette série, et ce serveur n'a pas su de laquelle il s'agit."
+msgid "Your export named this series, and MovieBuff wasn't sure which one it is."
+msgstr "Votre export nomme cette série, et MovieBuff n'a pas su de laquelle il s'agit."
 
 #: imports/templates/imports/find.html
 msgid "Movies and series are both offered: an export that files everything as a movie is not the last word on it."
@@ -2170,10 +2163,10 @@ msgstr "À vérifier d'abord"
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "This server was not sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
-msgid_plural "This server was not sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
-msgstr[0] "Ce serveur n'a pas été sûr de %(counter)s titre. Il est laissé décoché — regardez-le, cochez-le s'il est juste, ou trouvez le bon."
-msgstr[1] "Ce serveur n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés — regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
+msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
+msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+msgstr[0] "MovieBuff n'a pas été sûr de %(counter)s titre. Il est laissé décoché — regardez-le, cochez-le s'il est juste, ou trouvez le bon."
+msgstr[1] "MovieBuff n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés — regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
 
 #: imports/templates/imports/review.html
 msgid "Ready to import"
@@ -2205,8 +2198,8 @@ msgid "Nothing is ticked, so there is nothing to import."
 msgstr "Rien n'est coché, il n'y a donc rien à importer."
 
 #: imports/views.py
-msgid "That is not a title this server can open."
-msgstr "Ce serveur ne sait pas ouvrir ce titre."
+msgid "That is not a title MovieBuff can open."
+msgstr "MovieBuff ne sait pas ouvrir ce titre."
 
 #: imports/views.py
 msgid "That title could not be read from TMDB. Try again in a moment."
@@ -2344,8 +2337,8 @@ msgid "Account"
 msgstr "Compte"
 
 #: lists/forms.py
-msgid "Their username on this server, like @alex."
-msgstr "Son nom d’utilisateur sur ce serveur, comme @alex."
+msgid "Their username here, like @alex."
+msgstr "Son nom d’utilisateur ici, comme @alex."
 
 #: lists/forms.py
 msgid "They"
@@ -7908,20 +7901,20 @@ msgid "Search for a movie or series"
 msgstr "Rechercher un film ou une série"
 
 #: moviebuff/pwa/views.py
-msgid "The timeline of movies logged on this server"
-msgstr "Le fil des films vus sur ce serveur"
+msgid "The timeline of movies logged on MovieBuff"
+msgstr "Le fil des films vus sur MovieBuff"
 
 #: moviebuff/pwa/views.py
-msgid "Log the movies you watch, rate them, review them, and follow movie lovers anywhere on the Fediverse."
-msgstr "Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez des cinéphiles partout sur le Fédivers."
+msgid "Log the movies you watch, rate them, review them, and follow other movie lovers."
+msgstr "Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez d'autres cinéphiles."
 
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"
 msgstr "Cette critique contient des spoilers"
 
 #: moviebuff/reviews.py
-msgid "Readers here and on other servers see a warning first, and open it if they want to."
-msgstr "Les lecteurs d'ici et des autres serveurs voient d'abord un avertissement, et l'ouvrent s'ils le souhaitent."
+msgid "Readers see a warning first, and open it if they want to."
+msgstr "Les lecteurs voient d'abord un avertissement, et l'ouvrent s'ils le souhaitent."
 
 #: moviebuff/reviews.py
 #, python-format
@@ -8551,10 +8544,10 @@ msgstr "Votre mot de passe, vos sessions, vos appareils et codes de connexion en
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 #, python-format
-msgid "This archive can be fetched for %(days)s day from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
-msgid_plural "This archive can be fetched for %(days)s days from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most."
-msgstr[0] "Cette archive peut être récupérée pendant %(days)s jour à partir du moment où elle était prête, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
-msgstr[1] "Cette archive peut être récupérée pendant %(days)s jours à partir du moment où elle était prête, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
+msgid "This archive can be downloaded for %(days)s day after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
+msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
+msgstr[0] "Cette archive peut être téléchargée pendant %(days)s jour après sa préparation, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
+msgstr[1] "Cette archive peut être téléchargée pendant %(days)s jours après sa préparation, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -8633,8 +8626,8 @@ msgstr "Supprimer cette activité pour tout le monde ?"
 #: movies/templates/movies/components/review_row.html
 #: tv/templates/tv/components/remote_review_row.html
 #: tv/templates/tv/components/review_row.html
-msgid "Open on this server"
-msgstr "Ouvrir sur ce serveur"
+msgid "Open here"
+msgstr "Ouvrir ici"
 
 #: moviebuff/templates/moviebuff/partials/activity_card.html
 #, python-format
@@ -8652,8 +8645,8 @@ msgid "watched in %(day)s"
 msgstr "vu en %(day)s"
 
 #: moviebuff/templates/moviebuff/partials/activity_list.html
-msgid "Still reading this list from its server."
-msgstr "Cette liste est encore en cours de lecture depuis son serveur."
+msgid "Still loading this list."
+msgstr "Cette liste est encore en cours de chargement."
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgctxt "post menu"
@@ -8693,8 +8686,8 @@ msgstr[0] "Voir la seule réponse"
 msgstr[1] "Voir les %(count)s réponses"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
-msgid "Fetching the rest of the conversation from the servers that hold it…"
-msgstr "Récupération du reste de la conversation auprès des serveurs qui la détiennent…"
+msgid "Loading the rest of the conversation…"
+msgstr "Chargement du reste de la conversation…"
 
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Nobody has replied yet."
@@ -8705,8 +8698,8 @@ msgid "See more replies"
 msgstr "Voir plus de réponses"
 
 #: moviebuff/templates/moviebuff/partials/activity_reply.html
-msgid "This answer was removed by this server's moderators."
-msgstr "Cette réponse a été retirée par les modérateurs de ce serveur."
+msgid "This answer was removed by the moderators."
+msgstr "Cette réponse a été retirée par les modérateurs."
 
 #: moviebuff/templates/moviebuff/partials/activity_reply.html
 msgid "Edited"
@@ -8967,8 +8960,8 @@ msgid "Leave it as it is"
 msgstr "Ne rien changer"
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
-msgstr "Tapez le titre d’un film ou d’une série, ou le nom de quelqu’un qui y a joué ou l’a fait. Pour chercher des comptes, commencez plutôt par @ — <code>@alice</code> sur ce serveur, <code>@alice@example.social</code> ailleurs. Collez un lien pour ouvrir la publication, le film ou la série qu’il désigne."
+msgid "Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> here, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names."
+msgstr "Tapez le titre d’un film ou d’une série, ou le nom de quelqu’un qui y a joué ou l’a fait. Pour chercher des comptes, commencez plutôt par @ — <code>@alice</code> ici, <code>@alice@example.social</code> ailleurs. Collez un lien pour ouvrir la publication, le film ou la série qu’il désigne."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Begin with # to read what is filed under a word — <code>#movie</code>, <code>#watched</code>."
@@ -9180,8 +9173,8 @@ msgid "Rated there, never logged here."
 msgstr "Noté là-bas, jamais noté vu ici."
 
 #: moviebuff/visibility.py
-msgid "Only me keeps it on your own pages and sends it to no other server. Changing it later takes the post down and publishes it again."
-msgstr "« Moi seul » la garde sur vos propres pages et ne l'envoie à aucun autre serveur. La changer plus tard retire la publication puis la publie de nouveau."
+msgid "Only me: seen by you alone. Changing it later takes the post down and publishes it again."
+msgstr "« Moi seul » : visible par vous seul. La changer plus tard retire la publication puis la publie de nouveau."
 
 #: movies/templates/movies/add_to_watched.html
 #, python-format
@@ -9577,8 +9570,8 @@ msgid "%(browser)s on %(system)s"
 msgstr "%(browser)s sur %(system)s"
 
 #: notifications/forms.py
-msgid "That is not an address this server will write to."
-msgstr "Ce n'est pas une adresse à laquelle ce serveur écrira."
+msgid "Notifications cannot be sent to this device."
+msgstr "Les notifications ne peuvent pas être envoyées à cet appareil."
 
 #: notifications/forms.py
 msgid "Say which device."
@@ -9755,8 +9748,8 @@ msgid "On this device"
 msgstr "Sur cet appareil"
 
 #: notifications/templates/notifications/settings_panel.html
-msgid "This server has no key for sending notifications to a device, so nothing can be delivered while MovieBuff is closed. Everything still turns up on the notifications page."
-msgstr "Ce serveur n'a pas de clé pour envoyer des notifications à un appareil : rien ne peut être remis pendant que MovieBuff est fermé. Tout apparaît quand même sur la page des notifications."
+msgid "This server does not send notifications to devices. Everything still turns up on the notifications page."
+msgstr "Ce serveur n'envoie pas de notifications aux appareils. Tout apparaît quand même sur la page des notifications."
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "Notifications reach this browser even with MovieBuff closed. What they say never leaves your device readable: it is encrypted to this browser before it is sent."
@@ -10569,16 +10562,16 @@ msgid "Shown instead of your handle. Leave it empty to go by your handle."
 msgstr "Affiché à la place de votre identifiant. Laissez vide pour garder ce dernier."
 
 #: users/forms.py
-msgid "A few words about you, shown on your profile here and on every server that reads it."
-msgstr "Quelques mots sur vous, affichés sur votre profil ici et sur tous les serveurs qui le lisent."
+msgid "A few words about you. Anyone can read them, and other servers may keep a copy."
+msgstr "Quelques mots sur vous. Tout le monde peut les lire, et d'autres serveurs peuvent en garder une copie."
 
 #: users/forms.py
 msgid "One link, shown on your profile. A site that links back to you can be verified from it."
 msgstr "Un lien, affiché sur votre profil. Un site qui pointe en retour vers vous peut ainsi être vérifié."
 
 #: users/forms.py
-msgid "The name in your Gravatar address, which is where your picture is fetched from."
-msgstr "Le nom dans votre adresse Gravatar, d’où votre image est récupérée."
+msgid "The name in your Gravatar address, where your picture comes from."
+msgstr "Le nom dans votre adresse Gravatar, d’où vient votre image."
 
 #: users/forms.py
 msgid "A Gravatar name is made of letters, digits, dots, dashes and underscores."
@@ -10616,8 +10609,8 @@ msgid "An account here comes with agreeing to them."
 msgstr "Un compte ici suppose de les accepter."
 
 #: users/forms.py
-msgid "That name is kept for the server and its staff. Pick another one."
-msgstr "Ce nom est réservé au serveur et à son équipe. Choisissez-en un autre."
+msgid "That name is reserved. Pick another one."
+msgstr "Ce nom est réservé. Choisissez-en un autre."
 
 #: users/forms.py
 msgid "Accounts with an address from this provider are not taken here."
@@ -10831,8 +10824,8 @@ msgid "Your account is being deleted"
 msgstr "Votre compte est en cours de suppression"
 
 #: users/templates/users/account_leaving.html
-msgid "You asked for your account to be deleted. It is hidden from everyone, here and on other servers."
-msgstr "Vous avez demandé la suppression de votre compte. Il est masqué à tout le monde, ici et sur les autres serveurs."
+msgid "You asked for your account to be deleted. It is hidden here, and other servers are asked to hide it."
+msgstr "Vous avez demandé la suppression de votre compte. Il est masqué ici, et les autres serveurs sont priés de le masquer."
 
 #: users/templates/users/account_leaving.html
 #, python-format
@@ -10849,8 +10842,8 @@ msgid "Changed your mind?"
 msgstr "Vous avez changé d'avis ?"
 
 #: users/templates/users/account_leaving.html
-msgid "Call it off and your account comes back as it was; other servers are told it is back."
-msgstr "Annulez et votre compte revient tel qu'il était ; les autres serveurs sont prévenus de son retour."
+msgid "Call it off and your account comes back as it was."
+msgstr "Annulez et votre compte revient tel qu'il était."
 
 #: users/templates/users/account_leaving.html
 msgid "Keep my account"
@@ -10936,8 +10929,8 @@ msgid "Export my data"
 msgstr "Exporter mes données"
 
 #: users/templates/users/data_export.html
-msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted to the Fediverse, and your movies as files Letterboxd can import. A README inside says what each file holds."
-msgstr "Obtenez une copie de ce qui est à vous ici, dans un seul fichier zip : votre compte, vos films et séries, vos listes, vos abonnements et vos abonnés, ce que vous avez publié sur le Fédivers, et vos films sous forme de fichiers que Letterboxd peut importer. Un README à l'intérieur dit ce que contient chaque fichier."
+msgid "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted, and your movies as files Letterboxd can import. A README inside says what each file holds."
+msgstr "Obtenez une copie de ce qui est à vous ici, dans un seul fichier zip : votre compte, vos films et séries, vos listes, vos abonnements et vos abonnés, ce que vous avez publié, et vos films sous forme de fichiers que Letterboxd peut importer. Un README à l'intérieur dit ce que contient chaque fichier."
 
 #: users/templates/users/data_export.html
 msgid "Left out: your password, sessions, two-step codes, private keys, notification subscriptions and the secrets of your media servers."
@@ -10953,8 +10946,8 @@ msgstr "Prête"
 
 #: users/templates/users/data_export.html
 #, python-format
-msgid "Made for you, %(size)s. You can fetch it until %(until)s, then it is deleted."
-msgstr "Faite pour vous, %(size)s. Vous pouvez la récupérer jusqu'au %(until)s, puis elle est supprimée."
+msgid "%(size)s, available until %(until)s, then deleted."
+msgstr "%(size)s, disponible jusqu'au %(until)s, puis supprimée."
 
 #: users/templates/users/data_export.html
 msgid "Download my archive"
@@ -10994,10 +10987,10 @@ msgstr "Préparer mon archive"
 
 #: users/templates/users/data_export.html
 #, python-format
-msgid "It is made in the background, kept %(days)s day for you alone to fetch, then deleted."
-msgid_plural "It is made in the background, kept %(days)s days for you alone to fetch, then deleted."
-msgstr[0] "Elle est créée en arrière-plan, gardée %(days)s jour pour que vous seul puissiez la récupérer, puis supprimée."
-msgstr[1] "Elle est créée en arrière-plan, gardée %(days)s jours pour que vous seul puissiez la récupérer, puis supprimée."
+msgid "Kept %(days)s day, for you only, then deleted."
+msgid_plural "Kept %(days)s days, for you only, then deleted."
+msgstr[0] "Gardée %(days)s jour, rien que pour vous, puis supprimée."
+msgstr[1] "Gardée %(days)s jours, rien que pour vous, puis supprimée."
 
 #: users/templates/users/home.html
 msgid "Welcome to MovieBuff"
@@ -11044,8 +11037,8 @@ msgid "Disclaimer"
 msgstr "Avertissement"
 
 #: users/templates/users/home.html
-msgid "This server is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
-msgstr "Ce serveur est réservé à la démonstration et au développement. Il tourne sur les derniers commits de développement et les données peuvent être réinitialisées ou supprimées à tout moment. N’y conservez rien de critique ni de sensible."
+msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
+msgstr "Ce site est réservé à la démonstration et au développement. Il tourne sur les derniers commits de développement et les données peuvent être réinitialisées ou supprimées à tout moment. N’y conservez rien de critique ni de sensible."
 
 #: users/templates/users/home.html
 msgid "For more information, visit the"
@@ -11084,8 +11077,8 @@ msgid "Sign in"
 msgstr "Se connecter"
 
 #: users/templates/users/login_verify.html
-msgid "Lost your phone and your backup codes? Ask whoever runs this server to turn two-step sign-in off for your account."
-msgstr "Téléphone et codes de secours perdus ? Demandez à qui gère ce serveur de désactiver la connexion en deux étapes pour votre compte."
+msgid "Lost your phone and your backup codes? Ask whoever runs MovieBuff here to turn two-step sign-in off for your account."
+msgstr "Téléphone et codes de secours perdus ? Demandez à qui gère MovieBuff ici de désactiver la connexion en deux étapes pour votre compte."
 
 #: users/templates/users/mail/accepted.txt
 #, python-format
@@ -11175,8 +11168,8 @@ msgid "This invitation can no longer be used: it ran out, expired or was withdra
 msgstr "Cette invitation ne peut plus servir : elle est épuisée, expirée ou retirée."
 
 #: users/templates/users/register.html
-msgid "This server isn't taking new accounts. You can still follow its members from an account on any other server of the Fediverse."
-msgstr "Ce serveur n'accepte pas de nouveaux comptes. Vous pouvez tout de même suivre ses membres depuis un compte sur n'importe quel autre serveur du Fédivers."
+msgid "This server isn't taking new accounts. You can still follow its members from an account on another server, such as Mastodon."
+msgstr "Ce serveur n'accepte pas de nouveaux comptes. Vous pouvez tout de même suivre ses membres depuis un compte sur un autre serveur, comme Mastodon."
 
 #: users/templates/users/register.html
 #, python-format
@@ -11534,8 +11527,8 @@ msgstr[0] "Trop de codes erronés. Attendez %(minutes)d minute, puis saisissez l
 msgstr[1] "Trop de codes erronés. Attendez %(minutes)d minutes, puis saisissez le code de nouveau."
 
 #: users/views.py
-msgid "Activity deleted and federated."
-msgstr "Activité supprimée, et la suppression a été fédérée."
+msgid "Post deleted."
+msgstr "Publication supprimée."
 
 #: users/views.py
 msgid "This post is a list's: delete the list to take it down."
@@ -11544,10 +11537,6 @@ msgstr "Cette publication est celle d'une liste : supprimez la liste pour la ret
 #: users/views.py
 msgid "This post is no longer here."
 msgstr "Cette publication n'existe plus."
-
-#: users/views.py
-msgid "Activity deleted."
-msgstr "Activité supprimée."
 
 #: users/views.py
 msgid "Picture updated from Gravatar."
@@ -11598,8 +11587,8 @@ msgid "Your account is hidden, and will be erased."
 msgstr "Votre compte est masqué, et sera effacé."
 
 #: users/views_leaving.py
-msgid "Your account is back, as it was. Other servers are told it is back too."
-msgstr "Votre compte est revenu tel qu'il était. Les autres serveurs sont aussi prévenus de son retour."
+msgid "Your account is back, as it was."
+msgstr "Votre compte est revenu tel qu'il était."
 
 #: users/views_leaving.py
 msgid "Your account was not being deleted: nothing changed."

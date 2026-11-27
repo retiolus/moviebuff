@@ -390,15 +390,15 @@ def _intent(connection, watch):
     event = watch.event
     if event == SCROBBLE:
         if not connection.record_plays:
-            return "", str(_("Viewings from this server are switched off for this connection."))
+            return "", str(_("Viewings are switched off for this connection."))
         return WATCH, ""
     if event in (MARK_PLAYED, MARK_UNPLAYED):
         if not connection.record_marks:
-            return "", str(_("Marks made on this server are switched off for this connection."))
+            return "", str(_("Marks from your server are switched off for this connection."))
         return (WATCH if event == MARK_PLAYED else TAKE_BACK), ""
     if event == RATE:
         if not connection.record_ratings:
-            return "", str(_("Ratings from this server are switched off for this connection."))
+            return "", str(_("Ratings are switched off for this connection."))
         if watch.rating is None:
             # A cleared rating must not take a grade off: a media server does not edit what somebody
             # said.
@@ -414,4 +414,4 @@ def _passed_over(event) -> str:
     """
     if event:
         return str(_("Nothing is recorded here for a %(event)s event.") % {"event": event})
-    return str(_("This server does not act on that kind of event."))
+    return str(_("MovieBuff does not act on that kind of event."))

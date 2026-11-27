@@ -1,6 +1,6 @@
 {% load i18n %}
 {% comment %}A connected server's set-once settings, folded. Takes `row`.{% endcomment %}
-{% translate "Something this server could not read" as unnamed_event %}
+{% translate "Something MovieBuff could not read" as unnamed_event %}
 <details class="svc-fold border-top mt-4"{% if row.browse_form.errors or row.linked and row.connection.is_binding %} open{% endif %}>
   <summary>{% translate "Settings" context "service" %}</summary>
 

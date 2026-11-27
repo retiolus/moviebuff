@@ -300,7 +300,7 @@ class AccountBlockTests(TestCase):
 
         page = self.client.get(note_id.removeprefix("https://example.com"))
 
-        self.assertContains(page, "This answer was removed by this server's moderators.")
+        self.assertContains(page, "This answer was removed by the moderators.")
         self.assertNotContains(page, "unkind words")
         self.assertNotContains(page, "@grace@fine.example")
         self.assertContains(page, "still here")

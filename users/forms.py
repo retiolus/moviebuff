@@ -46,16 +46,13 @@ class ProfileForm(forms.ModelForm):
         help_texts = {
             "display_name": _("Shown instead of your handle. Leave it empty to go by your handle."),
             "summary": _(
-                "A few words about you, shown on your profile here and on every"
-                " server that reads it."
+                "A few words about you. Anyone can read them, and other servers may keep a copy."
             ),
             "website": _(
                 "One link, shown on your profile. A site that links back to you"
                 " can be verified from it."
             ),
-            "gravatar_slug": _(
-                "The name in your Gravatar address, which is where your picture is fetched from."
-            ),
+            "gravatar_slug": _("The name in your Gravatar address, where your picture comes from."),
         }
         widgets = {
             "display_name": forms.TextInput(attrs={"class": "form-control"}),
@@ -176,7 +173,7 @@ class RegisterForm(UserCreationForm):
         spelled = (username or "").casefold()
         if spelled in RESERVED_USERNAMES:
             raise forms.ValidationError(
-                _("That name is kept for the server and its staff. Pick another one."),
+                _("That name is reserved. Pick another one."),
                 code="reserved",
             )
         # A name somebody has asked for and is waiting on is not free either.

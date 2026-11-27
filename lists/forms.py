@@ -137,7 +137,7 @@ class ShareForm(forms.Form):
     handle = forms.CharField(
         max_length=150,
         label=_("Account"),
-        help_text=_("Their username on this server, like @alex."),
+        help_text=_("Their username here, like @alex."),
         widget=forms.TextInput(
             attrs={"class": "form-control", "autocomplete": "off", "spellcheck": "false"}
         ),

@@ -15,7 +15,7 @@
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
       {% comment %}A post this server never received is not a link.{% endcomment %}
       {% if review.date and review.permalink %}
-        {% translate "Open on this server" as open_here %}
+        {% translate "Open here" as open_here %}
         <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
           <time datetime="{{ review.date|date:'c' }}">{{ review.date|date:"DATE_FORMAT" }}</time>
           <span class="visually-hidden">{{ open_here }}</span>

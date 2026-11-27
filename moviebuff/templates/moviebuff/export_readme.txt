@@ -18,5 +18,5 @@
 {% translate "What is not in it" %}
 {% translate "Your password, your sessions, your second-step devices and codes, your account's private key, your notification subscriptions, the secrets and addresses of your media servers, the addresses you connected from, and what the moderators wrote for themselves. None of it is yours to take elsewhere, and some of it would let someone act as you." %}
 
-{% blocktranslate count days=kept_days trimmed %}This archive can be fetched for {{ days }} day from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most.{% plural %}This archive can be fetched for {{ days }} days from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most.{% endblocktranslate %}
+{% blocktranslate count days=kept_days trimmed %}This archive can be downloaded for {{ days }} day after it is ready, then it is deleted. Ask for another from Settings, once a day at most.{% plural %}This archive can be downloaded for {{ days }} days after it is ready, then it is deleted. Ask for another from Settings, once a day at most.{% endblocktranslate %}
 {% endautoescape %}

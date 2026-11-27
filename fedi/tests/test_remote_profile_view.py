@@ -253,7 +253,7 @@ class RemoteProfileViewTests(TestCase):
         with patch("fedi.views._queue") as queued:
             resp = self.client.get(reverse("remote_profile", args=["remote.example", "bob"]))
         self.assertTrue(resp.context["never_synced"])
-        self.assertContains(resp, "Fetching this account")
+        self.assertContains(resp, "Loading this account")
         self.assertEqual(queued.call_args.args[1], self.actor_id)
 
     @patch("fedi.views.discover_actor")

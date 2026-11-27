@@ -11,7 +11,7 @@
     <div class="dropdown-menu">
         {% if menu.permalink and not is_permalink %}
             <a class="dropdown-item" href="{{ menu.permalink }}">
-                <i class="bi bi-house-door" aria-hidden="true"></i> {% translate "Open on this server" %}
+                <i class="bi bi-house-door" aria-hidden="true"></i> {% translate "Open here" %}
             </a>
         {% endif %}
         {% comment %}Empty for a local post: the entry above already opens it.{% endcomment %}

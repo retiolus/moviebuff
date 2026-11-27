@@ -49,7 +49,7 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     """
     reader = source(source_key)
     if reader is None:
-        raise UnreadableExport(_("That is not a source this server can read."))
+        raise UnreadableExport(_("MovieBuff cannot import from that source."))
     try:
         entries = reader.entries(fileobj)
     except Refused as refused:

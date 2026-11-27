@@ -38,10 +38,7 @@ YEARS_APART_ACROSS_KINDS = 1
 # The wrong shelf finds something else and claims certainty; IMDb numbers share one space.
 TWO_CATALOGUES = ("tmdb", "tvdb")
 
-PEERS_ONLY = _(
-    "Only another server pairs this title with the number your list "
-    "gives. Check it is the right title."
-)
+PEERS_ONLY = _("TMDB has not confirmed this title. Check it is the right one.")
 
 
 @dataclass(frozen=True)

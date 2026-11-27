@@ -275,7 +275,7 @@ class PanelTests(TestCase):
         with override_settings(WEBPUSH_ENABLED=False):
             response = self.panel()
 
-        self.assertContains(response, "has no key for sending notifications")
+        self.assertContains(response, "does not send notifications to devices")
         self.assertNotContains(response, "data-push-enable")
         self.assertNotContains(response, 'data-push-state="install"')
 
