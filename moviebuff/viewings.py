@@ -176,11 +176,16 @@ def beside_the_grade_holder(entry, watched_date, others):
     holder = grade_holder(others)
     if holder is None:
         return None, True
+    return holder, _place(watched_date, entry.pk) < _place(holder.watched_date, holder.pk)
 
-    def place(day, pk):
-        return (day is not None, recency(day), pk or float("inf"))
 
-    return holder, place(watched_date, entry.pk) < place(holder.watched_date, holder.pk)
+def comes_after(viewing, other) -> bool:
+    """Whether ``viewing`` follows ``other`` in ``OLDEST_FIRST`` order, as a rewatch does."""
+    return _place(other.watched_date, other.pk) < _place(viewing.watched_date, viewing.pk)
+
+
+def _place(day, pk):
+    return (day is not None, recency(day), pk or float("inf"))
 
 
 def regrade(viewing, grade) -> bool:

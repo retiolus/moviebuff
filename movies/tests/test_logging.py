@@ -10,6 +10,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.reviews import GRADE_FIELDS
+from moviebuff.viewings import BARE, grade_of
 from movies.models import Movie, Watched
 from movies.selectors import logged_entry
 
@@ -289,29 +291,25 @@ class OneGradePerTitleTests(TestCase):
             data["watched_date"] = timezone.localdate(entry.watched_date).isoformat()
         return self.client.post(reverse("edit_watched", args=[entry.id]), data | fields)
 
-    def test_a_grade_given_on_a_rewatch_lands_on_the_first_viewing(self):
-        self.edit(self.rewatch, rating="4.5", review="Better the second time.")
+    def test_a_rewatch_is_edited_for_its_date_and_audience_alone(self):
+        # As an import may leave it: off the half-star scale, in a language the form does not offer.
+        held = (3.7, "Held by the first.", True, "tl")
+        Watched.objects.filter(pk=self.first.pk).update(
+            **dict(zip(GRADE_FIELDS, held, strict=True))
+        )
 
+        page = self.client.get(reverse("edit_watched", args=[self.rewatch.id]))
+        self.edit(
+            self.rewatch, rating="4.5", review="Better the second time.", visibility="followers"
+        )
+
+        self.assertNotContains(page, "Held by the first.")
+        self.assertNotContains(page, 'name="rating"')
         self.first.refresh_from_db()
         self.rewatch.refresh_from_db()
-        self.assertEqual((self.first.rating, self.first.review), (4.5, "Better the second time."))
-        self.assertEqual((self.rewatch.rating, self.rewatch.review), (None, ""))
-
-    def test_the_rewatch_form_shows_the_grade_of_the_title(self):
-        Watched.objects.filter(pk=self.first.pk).update(rating=3.0, review="Held by the first.")
-
-        response = self.client.get(reverse("edit_watched", args=[self.rewatch.id]))
-
-        self.assertContains(response, "Held by the first.")
-
-    def test_saving_a_rewatch_untouched_keeps_the_grade_of_the_title(self):
-        Watched.objects.filter(pk=self.first.pk).update(rating=3.0, review="Held by the first.")
-
-        self.edit(self.rewatch, rating="3.0", review="Held by the first.")
-
-        self.first.refresh_from_db()
-        self.assertEqual((self.first.rating, self.first.review), (3.0, "Held by the first."))
-        self.assertFalse(Watched.objects.filter(pk=self.rewatch.pk, rating__isnull=False).exists())
+        self.assertEqual(grade_of(self.first), held)
+        self.assertEqual(grade_of(self.rewatch), BARE)
+        self.assertEqual(self.rewatch.visibility, "followers")
 
     def test_the_log_form_grades_the_first_viewing(self):
         self.client.post(

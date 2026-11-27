@@ -19,7 +19,7 @@ from fedi.selectors import NO_STRIP, note_address
 from moviebuff.languages import base_language, language_form_field
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import ViewingDateForm
-from moviebuff.viewings import REVIEW_LENGTH
+from moviebuff.viewings import REVIEW_LENGTH, comes_after, grade_of
 from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
 from movies.models import Watched
 from tv.models import TvWatch
@@ -166,7 +166,13 @@ class GradeForm(ViewingDateForm):
         return cleaned
 
 
+# What a viewing's grade is made of, in :func:`moviebuff.viewings.grade_of`'s order.
+GRADE_FIELDS = ("rating", "review", "spoiler", "language")
+
+
 class LogForm(GradeForm, forms.ModelForm):
+    """One viewing's form; a rewatch of ``graded``, the viewing holding the grade, has no grade."""
+
     def __init__(self, *args, graded=None, **kwargs):
         if graded is not None:
             # Before the form is built: the review's limit is read from it.
@@ -188,6 +194,14 @@ class LogForm(GradeForm, forms.ModelForm):
             # it.
             half_star = min(max(round(rating * 2) / 2, 0.5), 5.0)
             self.initial["rating"] = f"{half_star:.1f}"
+        self.rewatch_of = (
+            graded if graded is not None and comes_after(self.instance, graded) else None
+        )
+        if self.rewatch_of is not None:
+            # Validated though disabled: an imported review's language may be one not offered.
+            self.initial["language"] = ""
+            for name in GRADE_FIELDS:
+                self.fields[name].disabled = True
 
     def clean_visibility(self):
         return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
@@ -195,6 +209,9 @@ class LogForm(GradeForm, forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         cleaned["spoiler"] = spoils(cleaned)
+        if self.rewatch_of is not None:
+            # Exactly as held: the radios' rounding to a half star would rewrite it.
+            cleaned.update(zip(GRADE_FIELDS, grade_of(self.rewatch_of), strict=True))
         return cleaned
 
 

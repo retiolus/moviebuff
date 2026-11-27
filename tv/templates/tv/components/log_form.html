@@ -8,6 +8,7 @@
 
   {% include 'moviebuff/components/viewing_date_fields.html' %}
 
+  {% if not form.rewatch_of %}
   {% include 'moviebuff/components/rating_input.html' with field=form.rating %}
 
   {% include 'moviebuff/components/review_field.html' %}
@@ -17,6 +18,7 @@
     <label class="form-check-label" for="{{ form.spoiler.id_for_label }}">{{ form.spoiler.label }}</label>
     <div class="form-text" id="{{ form.spoiler.auto_id }}_helptext">{{ form.spoiler.help_text }}</div>
   </div>
+  {% endif %}
 
   {% include 'moviebuff/components/visibility_field.html' with field=form.visibility %}
 

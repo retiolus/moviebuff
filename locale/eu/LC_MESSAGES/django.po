@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 23:01+0100\n"
+"POT-Creation-Date: 2026-11-27 19:24+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -9305,7 +9305,7 @@ msgid "Log this movie"
 msgstr "Erregistratu film hau"
 
 #: movies/templates/movies/add_to_watched.html
-#: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_details.html tv/templates/tv/log_watch.html
 msgid "Edit your log"
 msgstr "Editatu zure erregistroa"
 

@@ -16,7 +16,7 @@
   <div class="row justify-content-center">
     <div class="col-12 col-md-8 col-lg-6">
       <section aria-labelledby="tv-log-title">
-        <h1 id="tv-log-title" class="h4 mb-1">{% translate "Log, rate or review" %}</h1>
+        <h1 id="tv-log-title" class="h4 mb-1">{% if form.rewatch_of %}{% translate "Edit your log" %}{% else %}{% translate "Log, rate or review" %}{% endif %}</h1>
         <p class="text-secondary mb-4">{{ subject_label }}</p>
         {% include 'tv/components/log_form.html' %}
       </section>

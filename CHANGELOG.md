@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Editing a rewatch changes only its date and who can see it.
+
 ## 0.4.1 — 2026-11-27
 
 ### Fixed
