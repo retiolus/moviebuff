@@ -29,11 +29,15 @@ class HasComeOutTests(TestCase):
     def test_a_film_dated_nowhere_counts_as_out(self):
         self.assertTrue(has_come_out(complete_movie(release_date=None)))
 
-    def test_a_digital_or_physical_release_already_passed_is_enough(self):
+    def test_a_festival_digital_or_physical_release_already_passed_is_enough(self):
+        festival = complete_movie(
+            tmdb_id=552, release_date=self.ahead, first_shown_date=self.behind
+        )
         digital = complete_movie(release_date=self.ahead, digital_release_date=self.behind)
         physical = complete_movie(
             tmdb_id=551, release_date=self.ahead, physical_release_date=self.behind
         )
+        self.assertTrue(has_come_out(festival))
         self.assertTrue(has_come_out(digital))
         self.assertTrue(has_come_out(physical))
 

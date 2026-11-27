@@ -14,7 +14,7 @@ from django.db import transaction
 from .models import Movie, MovieRelease
 
 # TMDB's kinds: 3 is the theatrical run; 2 and 1 (limited run, premiere) are not "in cinemas"; 6 is
-# a broadcast.
+# a broadcast. Any of them makes a film out.
 CINEMA_RELEASE = 3
 DIGITAL_RELEASE = 4
 PHYSICAL_RELEASE = 5
@@ -58,6 +58,16 @@ def home_releases(payload):
             if day < earliest.get(kind, datetime.date.max):
                 earliest[kind] = day
     return earliest.get(MovieRelease.DIGITAL), earliest.get(MovieRelease.PHYSICAL)
+
+
+def first_shown(payload):
+    """The earliest day TMDB dates the film anywhere, whatever the kind of release."""
+    days = [
+        release_day(release.get("release_date"))
+        for entry in (payload or {}).get("results") or []
+        for release in entry.get("release_dates") or []
+    ]
+    return min((day for day in days if day is not None), default=None)
 
 
 def country_releases(payload, countries):

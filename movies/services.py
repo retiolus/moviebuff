@@ -32,7 +32,7 @@ from .models import (
     Movie,
     MovieExternalId,
 )
-from .releases import home_releases, store_providers, store_releases
+from .releases import first_shown, home_releases, store_providers, store_releases
 
 CATALOGUE_TTL = 24 * 60 * 60
 
@@ -204,6 +204,7 @@ def _apply_details(movie, data):
     digital, physical = home_releases(data.get("release_dates"))
     movie.digital_release_date = digital or movie.digital_release_date
     movie.physical_release_date = physical or movie.physical_release_date
+    movie.first_shown_date = first_shown(data.get("release_dates")) or movie.first_shown_date
     # Asked for on every refresh: an answer without them is {} and not null, or the film is asked
     # every visit.
     translations = translations_from(data)

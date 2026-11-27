@@ -51,6 +51,10 @@ PAYLOAD = {
                     {"type": 4, "release_date": "2008-12-01T00:00:00.000Z"},
                 ],
             },
+            {
+                "iso_3166_1": "IT",
+                "release_dates": [{"type": 1, "release_date": "2000-05-01T00:00:00.000Z"}],
+            },
         ]
     },
 }
@@ -103,7 +107,7 @@ class RefreshMovieTests(TestCase):
         # A company TMDB lists without a name is not a studio anyone can read.
         self.assertEqual(self.movie.studios, ["Universal Pictures", "Scott Free Productions"])
 
-    def test_the_home_releases_are_the_earliest_of_their_kind_anywhere(self):
+    def test_the_home_releases_and_the_first_showing_are_the_earliest_anywhere(self):
         # France pressed the disc and streamed it first; the page does not know its reader's
         # country.
         refresh_movie(self.movie, connector=a_connector())
@@ -111,6 +115,7 @@ class RefreshMovieTests(TestCase):
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.physical_release_date, datetime.date(2000, 10, 10))
         self.assertEqual(self.movie.digital_release_date, datetime.date(2008, 12, 1))
+        self.assertEqual(self.movie.first_shown_date, datetime.date(2000, 5, 1))
 
     def test_a_film_with_no_home_release_keeps_none(self):
         connector = a_connector({**PAYLOAD, "release_dates": {"results": []}})
@@ -120,6 +125,7 @@ class RefreshMovieTests(TestCase):
         self.movie.refresh_from_db()
         self.assertIsNone(self.movie.digital_release_date)
         self.assertIsNone(self.movie.physical_release_date)
+        self.assertIsNone(self.movie.first_shown_date)
 
     def test_a_film_read_today_is_not_read_again_for_what_tmdb_has_not_got(self):
         # Most films have no budget on TMDB: asking at every visit would not give them one.

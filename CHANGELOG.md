@@ -5,6 +5,7 @@
 ### Changed
 
 - Editing a rewatch changes only its date and who can see it.
+- A movie shown at a festival or a premiere can be logged.
 
 ## 0.4.1 — 2026-11-27
 

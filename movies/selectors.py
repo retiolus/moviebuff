@@ -106,6 +106,7 @@ def has_come_out(movie) -> bool:
         movie.release_date,
         movie.digital_release_date,
         movie.physical_release_date,
+        movie.first_shown_date,
     ]
     known = [day for day in days if day is not None]
     if any(day <= today for day in known) or movie.releases.filter(day__lte=today).exists():
