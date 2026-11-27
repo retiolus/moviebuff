@@ -9,6 +9,9 @@ from django.utils.cache import patch_vary_headers
 # Reviews per screenful: fewer than a poster grid, a review is as tall as somebody had to say.
 REVIEWS_PER_PAGE = 10
 
+# Rows a merged feed reaches back, as far as Mastodon keeps a home feed; a page past it is the last.
+FEED_DEPTH = 800
+
 
 def opening_slice(object_list, per_page, url):
     """Return a list's first screenful, and the address of the page holding the rest.
@@ -42,8 +45,8 @@ def page_number(request, param: str = "page") -> int:
 
 
 def page_window(request, per_page, *, param="page") -> int:
-    """How far into a stream the page being asked for reaches."""
-    return per_page * page_number(request, param) + 1
+    """How far into a stream the page being asked for reaches, never past ``FEED_DEPTH``."""
+    return min(per_page * page_number(request, param) + 1, FEED_DEPTH)
 
 
 def merge_newest_first(streams, request, per_page, *, key, param="page") -> list:
@@ -54,7 +57,7 @@ def merge_newest_first(streams, request, per_page, *, key, param="page") -> list
     window = page_window(request, per_page, param=param)
     rows = [row for stream in streams for row in stream[:window]]
     rows.sort(key=lambda row: row[key], reverse=True)
-    return rows
+    return rows[:window]
 
 
 def wants_page_fragment(request) -> bool:

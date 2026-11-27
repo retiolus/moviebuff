@@ -5,6 +5,7 @@
 ### Changed
 
 - The interface names servers and the Fediverse only where it helps a choice.
+- Feeds and hashtag pages scroll back through their latest 800 posts.
 
 ## 0.4.1 — 2026-11-27
 

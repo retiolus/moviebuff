@@ -10,7 +10,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 
 from fedi.models import FediActivity, FediFollower
-from moviebuff.pagination import page_of
+from moviebuff.pagination import FEED_DEPTH, merge_newest_first, page_of
 from movies.models import Movie, Watchlist
 
 
@@ -51,6 +51,24 @@ class WhatComesNextTests(SimpleTestCase):
         page, next_page_url = page_of(request, list(range(30)), 12)
 
         self.assertEqual(page.number, 3)
+        self.assertEqual(next_page_url, "")
+
+    def test_a_feed_far_past_its_depth_reads_no_further_and_ends_on_its_last_page(self):
+        class Stream(list):
+            def __getitem__(self, index):
+                self.read = index.stop
+                return super().__getitem__(index)
+
+        streams = [Stream({"at": n * 2 + side} for n in range(FEED_DEPTH)) for side in (0, 1)]
+        request = self.factory.get("/network/", {"page": "1000000"})
+
+        combined = merge_newest_first(streams, request, 20, key="at")
+        page, next_page_url = page_of(request, combined, 20)
+
+        self.assertEqual([stream.read for stream in streams], [FEED_DEPTH, FEED_DEPTH])
+        self.assertEqual(len(combined), FEED_DEPTH)
+        self.assertEqual(page.number, FEED_DEPTH // 20)
+        self.assertEqual(page.object_list[-1]["at"], FEED_DEPTH)
         self.assertEqual(next_page_url, "")
 
 
