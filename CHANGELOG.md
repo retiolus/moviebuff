@@ -1,10 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 — 2026-11-27
 
 ### Fixed
 
 - An import or a connected media server naming a movie new here no longer stops with an error.
+
+### Upgrading
+
+From 0.4.0, as `moviebuff`:
+
+```bash
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.4.1
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
 
 ## 0.4.0 — 2026-11-26
 
