@@ -34,7 +34,7 @@ from .removals import remove_viewing, untickable
 from .runs import settle_watch_session
 from .sweeps import carry_the_sweep, restamp_the_sweep
 from .viewings import (
-    has_aired,
+    may_be_logged,
     quick_watch,
     set_watched,
     step_out_of_its_evening,
@@ -45,7 +45,7 @@ from .watchlist import clear_watchlist_after
 
 def tick(user, subject):
     """Log ``subject`` as seen now, a rewatch if it was seen; ``None`` if logged today."""
-    if not has_aired(subject):
+    if not may_be_logged(subject):
         raise NotOutYet
     if logged_watch(subject, user) is None:
         return quick_watch(user, subject)
@@ -65,7 +65,7 @@ def mark_watched(user, subject, *, announce=False, forget=False, **viewing):
     ``forget`` takes the old posts of the cleared episodes down with them.
     """
     held = logged_watch(subject, user)
-    if held is None and not has_aired(subject):
+    if held is None and not may_be_logged(subject):
         raise NotOutYet
     if held is not None and _picked_as_it_stands(user, held, viewing):
         return None
@@ -182,7 +182,7 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
     if entry.pk is None:
         if same_day_as(viewings, entry.watched_date, entry.watched_precision) is not None:
             return None
-        if not has_aired(subject):
+        if not may_be_logged(subject):
             raise NotOutYet
         if (
             not imported
@@ -288,6 +288,6 @@ def set_standing(user, subject, state):
 
     "Watching" and "Dropped" need a run under way, which something not started cannot be in.
     """
-    if not has_aired(subject):
+    if not may_be_logged(subject):
         raise NotOutYet
     return set_progress(user, subject, state)

@@ -851,6 +851,16 @@ class SeriesWriteTests(TestCase):
 
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
+    def test_an_episode_named_ahead_of_its_airing_is_logged_as_by_hand(self):
+        soon = timezone.localdate() + datetime.timedelta(days=10)
+        self.season.episodes.filter(episode_number=5).update(air_date=soon)
+        self.item(episodes_watched=1, episodes_total=1, episode_numbers=[5])
+
+        services.apply(self.job)
+
+        ticked = TvWatch.objects.filter(user=self.user, episode__season=self.season)
+        self.assertEqual(list(ticked.values_list("episode__episode_number", flat=True)), [5])
+
     def test_a_row_naming_nothing_this_season_holds_declares_nothing(self):
         item = self.item(episodes_watched=2, episodes_total=2, episode_numbers=[90, 91])
 

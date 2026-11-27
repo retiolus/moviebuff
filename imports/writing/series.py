@@ -30,7 +30,7 @@ from tv.services.completion import last_episode_seen
 from tv.services.entries import log_viewing
 from tv.services.progress import is_finished, set_progress
 from tv.services.removals import viewings_under
-from tv.services.viewings import has_aired, set_watched, tick_episodes
+from tv.services.viewings import has_aired, may_be_logged, set_watched, tick_episodes
 from tv.services.watchlist import set_watchlist
 
 
@@ -39,7 +39,7 @@ def held_series(user, item, subject) -> str:
     graded = item.rating is not None or bool(item.review)
     if item.shelf == WATCHLIST or not (item.shelf or item.episodes_watched or graded):
         return ""
-    if not has_aired(subject):
+    if not may_be_logged(subject):
         return Held.NOT_OUT
     if not (item.shelf or item.episodes_watched):
         return "" if viewings_under(user, subject).exists() else Held.GRADE_ONLY
@@ -117,7 +117,7 @@ def _graded(user, item, subject, source) -> str:
 def _write_watched(user, item, subject, source):
     """Write a row saying these were watched: a viewing, if it is about all of it."""
     named = _watched_under(subject, item, aired_only=False)
-    seen = [episode for episode in named if has_aired(episode)]
+    seen = [episode for episode in named if _out_for(item)(episode)]
     if named and not seen:
         return ""
     dated = viewing_date(item.watched_date)
@@ -225,7 +225,7 @@ def _grade_episodes(user, item, season, source) -> str:
     graded = 0
     for number, rating in (item.episode_ratings or {}).items():
         episode = season.episodes.filter(episode_number=int(number) + item.episode_offset).first()
-        if episode is None or not has_aired(episode):
+        if episode is None or not may_be_logged(episode):
             continue
         if TvWatch.objects.filter(user=user, episode=episode, rating__isnull=False).exists():
             continue
@@ -341,7 +341,14 @@ def _watched_under(subject, item, *, aired_only=True):
         )
     else:
         window = _episodes_under(subject, item.episodes_watched, item.episode_offset)
-    return [episode for episode in window if has_aired(episode) or not aired_only]
+    return [episode for episode in window if not aired_only or _out_for(item)(episode)]
+
+
+def _out_for(item):
+    """What counts as out for this row: an episode it names, as when logged by hand; one only
+    counted, aired.
+    """
+    return may_be_logged if item.episode_numbers else has_aired
 
 
 def _named_here(subject, item):

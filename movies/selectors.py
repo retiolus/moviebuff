@@ -1,5 +1,4 @@
 from django.db.models import Avg, Count, F, OuterRef, Subquery
-from django.utils import timezone
 
 from fedi.audience import OPEN_VISIBILITIES, PUBLIC_AUDIENCE
 from fedi.models import FediRemoteReview
@@ -8,7 +7,7 @@ from fedi.services.blocks import unseen_by
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, recency
-from moviebuff.viewings import grade_holder
+from moviebuff.viewings import grade_holder, logging_horizon
 from moviebuff.visibility import readable
 
 from .models import (
@@ -96,12 +95,12 @@ def movie_diary(movie, user):
     return Watched.objects.filter(movie=movie, user=user)
 
 
-def has_come_out(movie) -> bool:
-    """Whether anybody can have seen ``movie`` yet: once any date known for it has passed.
+def may_be_logged(movie) -> bool:
+    """Whether ``movie`` may be logged: any date known for it, in any country, is close enough.
 
-    Any country's date counts; a film dated nowhere counts as out, as a series does.
+    See :func:`moviebuff.viewings.logging_horizon`; a film dated nowhere may be, as a series may.
     """
-    today = timezone.localdate()
+    horizon = logging_horizon()
     days = [
         movie.release_date,
         movie.digital_release_date,
@@ -109,7 +108,7 @@ def has_come_out(movie) -> bool:
         movie.first_shown_date,
     ]
     known = [day for day in days if day is not None]
-    if any(day <= today for day in known) or movie.releases.filter(day__lte=today).exists():
+    if any(day <= horizon for day in known) or movie.releases.filter(day__lte=horizon).exists():
         return True
     return not known and not movie.releases.exists()
 

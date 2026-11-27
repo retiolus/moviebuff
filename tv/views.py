@@ -99,7 +99,7 @@ from .services.title_page import (
     tv_rating_strip,
     tv_ratings_fetch,
 )
-from .services.viewings import has_aired
+from .services.viewings import has_aired, may_be_logged
 from .services.watchlist import clear_watchlist, set_watchlist
 from .spoilers import spoiler_on
 
@@ -111,7 +111,7 @@ def _not_out_yet(request, subject):
 
     The pages hide every way in; this catches a stale form or a hand-made POST.
     """
-    if has_aired(subject):
+    if may_be_logged(subject):
         return None
     messages.error(request, _("This is not out yet."))
     return redirect(_subject_url(subject))
@@ -298,7 +298,7 @@ def tv_episode(request, episode_id):
             "state": None,
             "in_watchlist": False,
             **_retract_flags(request.user, episode),
-            "not_out": not has_aired(episode),
+            "not_out": not may_be_logged(episode),
             "own_log": _own_log(request, episode),
             "own_rating": own_rating(request.user, episode),
             "history": subject_history(episode, request.user),
@@ -853,7 +853,7 @@ def _mark_context(user, subject, state, watched, total):
         else None,
         "mark_children": mark_children(user, subject),
         "is_watched": is_watched,
-        "not_out": not has_aired(subject),
+        "not_out": not may_be_logged(subject),
         "new_episodes": new_episodes_for(user, subject) if is_watched else 0,
     }
 

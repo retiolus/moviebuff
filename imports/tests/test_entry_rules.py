@@ -68,7 +68,7 @@ class FilmRulesTests(TestCase):
         self.assertEqual(item.note, str(Held(why).label))
 
     def test_a_film_not_out_yet_waits_unticked_and_is_never_written(self):
-        self.movie.release_date = timezone.localdate() + datetime.timedelta(days=30)
+        self.movie.release_date = timezone.localdate() + datetime.timedelta(days=90)
         self.movie.save(update_fields=["release_date"])
         item = self.item(watched_date=datetime.date(2021, 10, 29))
 
@@ -79,7 +79,7 @@ class FilmRulesTests(TestCase):
         self.assertEqual(item.state, ImportItem.UNCHANGED)
 
     def test_a_film_not_out_yet_may_still_go_on_the_watchlist(self):
-        self.movie.release_date = timezone.localdate() + datetime.timedelta(days=30)
+        self.movie.release_date = timezone.localdate() + datetime.timedelta(days=90)
         self.movie.save(update_fields=["release_date"])
         item = self.item(shelf="watchlist")
 
@@ -228,7 +228,7 @@ class FilmRulesTests(TestCase):
         self.assertEqual(entry.rating, 4.0)
 
     def test_a_rating_of_a_film_not_out_yet_is_held_as_not_out(self):
-        self.movie.release_date = timezone.localdate() + datetime.timedelta(days=30)
+        self.movie.release_date = timezone.localdate() + datetime.timedelta(days=90)
         self.movie.save(update_fields=["release_date"])
 
         self.assertEqual(self.item(shelf="", rating=4.0).held, Held.NOT_OUT)

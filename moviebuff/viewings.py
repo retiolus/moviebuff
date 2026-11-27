@@ -68,8 +68,18 @@ def one_gesture_at_a_time(user) -> None:
     get_user_model().objects.select_for_update(no_key=True).filter(pk=user.pk).first()
 
 
+# A press screening comes weeks before any date the catalogue knows: a title may be logged this
+# long before it opens.
+EARLY_SCREENINGS = datetime.timedelta(days=60)
+
+
+def logging_horizon() -> datetime.date:
+    """The last opening day of a title that may already be logged."""
+    return timezone.localdate() + EARLY_SCREENINGS
+
+
 class NotOutYet(Exception):
-    """A viewing or a grade claimed on a title the catalogue has not released."""
+    """A viewing or a grade claimed on a title the catalogue does not let be logged yet."""
 
 
 class BeforeTheFirst(Exception):

@@ -34,7 +34,7 @@ from .publishing import (
     viewing_taken_back,
     watchlist_line_taken_back,
 )
-from .selectors import has_come_out
+from .selectors import may_be_logged
 
 
 def watch_today(user, movie):
@@ -80,7 +80,7 @@ def log_viewing(
         if entry.pk is None:
             if same_day_as(viewings, watched_date, watched_precision) is not None:
                 return None
-            if not has_come_out(entry.movie):
+            if not may_be_logged(entry.movie):
                 raise NotOutYet
             undated = None if rewatch else undated_among(viewings)
             if undated is not None:

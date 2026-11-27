@@ -50,7 +50,7 @@ class FilmTests(IngestTestCase):
 
     def test_a_film_not_out_yet_waits_to_be_put_right(self):
         type(self.movie).objects.filter(pk=self.movie.pk).update(
-            release_date=timezone.localdate() + datetime.timedelta(days=20)
+            release_date=timezone.localdate() + datetime.timedelta(days=90)
         )
 
         with patch("connections.preparing.catalogue_search.find", return_value=Found()):
@@ -144,7 +144,7 @@ class FilmTests(IngestTestCase):
 
     def test_a_rating_of_a_film_not_out_yet_waits_to_be_put_right(self):
         type(self.movie).objects.filter(pk=self.movie.pk).update(
-            release_date=timezone.localdate() + datetime.timedelta(days=20)
+            release_date=timezone.localdate() + datetime.timedelta(days=90)
         )
 
         event = self.arrive(an_event("rated", a_film(rating=8)))

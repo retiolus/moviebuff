@@ -7,8 +7,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.viewings import EARLY_SCREENINGS
 from movies.models import MovieRelease, Watched
-from movies.selectors import has_come_out
+from movies.selectors import may_be_logged
 from movies.tests.test_logging import complete_movie
 
 
@@ -16,18 +17,20 @@ class HasComeOutTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.today = timezone.localdate()
-        cls.ahead = cls.today + datetime.timedelta(days=40)
+        cls.ahead = cls.today + EARLY_SCREENINGS + datetime.timedelta(days=1)
         cls.behind = cls.today - datetime.timedelta(days=40)
 
-    def test_a_film_dated_ahead_everywhere_is_not_out(self):
-        movie = complete_movie(release_date=self.ahead)
-        self.assertFalse(has_come_out(movie))
+    def test_a_film_may_be_logged_from_the_press_screenings_before_it_opens(self):
+        soon = complete_movie(release_date=self.today + EARLY_SCREENINGS)
+        later = complete_movie(tmdb_id=551, release_date=self.ahead)
+        self.assertTrue(may_be_logged(soon))
+        self.assertFalse(may_be_logged(later))
 
     def test_a_film_released_today_is_out(self):
-        self.assertTrue(has_come_out(complete_movie(release_date=self.today)))
+        self.assertTrue(may_be_logged(complete_movie(release_date=self.today)))
 
     def test_a_film_dated_nowhere_counts_as_out(self):
-        self.assertTrue(has_come_out(complete_movie(release_date=None)))
+        self.assertTrue(may_be_logged(complete_movie(release_date=None)))
 
     def test_a_festival_digital_or_physical_release_already_passed_is_enough(self):
         festival = complete_movie(
@@ -37,23 +40,23 @@ class HasComeOutTests(TestCase):
         physical = complete_movie(
             tmdb_id=551, release_date=self.ahead, physical_release_date=self.behind
         )
-        self.assertTrue(has_come_out(festival))
-        self.assertTrue(has_come_out(digital))
-        self.assertTrue(has_come_out(physical))
+        self.assertTrue(may_be_logged(festival))
+        self.assertTrue(may_be_logged(digital))
+        self.assertTrue(may_be_logged(physical))
 
     def test_a_release_in_one_country_is_enough(self):
         movie = complete_movie(release_date=self.ahead)
         MovieRelease.objects.create(
             movie=movie, country="DE", kind=MovieRelease.CINEMA, day=self.behind
         )
-        self.assertTrue(has_come_out(movie))
+        self.assertTrue(may_be_logged(movie))
 
 
 class TheFilmViewsRefuseTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("alice", password="pwd")
-        cls.movie = complete_movie(release_date=timezone.localdate() + datetime.timedelta(days=40))
+        cls.movie = complete_movie(release_date=timezone.localdate() + EARLY_SCREENINGS * 2)
 
     def setUp(self):
         self.client.force_login(self.user)

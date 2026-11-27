@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.viewing_dates import NEWEST_FIRST, Precision, redated, start_of
-from moviebuff.viewings import SOURCE_MANUAL, review_written
+from moviebuff.viewings import SOURCE_MANUAL, logging_horizon, review_written
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
@@ -108,6 +108,16 @@ def has_aired(subject) -> bool:
     """
     aired_on = subject.first_air_date if isinstance(subject, TvShow) else subject.air_date
     return aired_on is None or aired_on <= timezone.localdate()
+
+
+def may_be_logged(subject) -> bool:
+    """Whether ``subject`` may be logged by name; see :func:`moviebuff.viewings.logging_horizon`.
+
+    Only an episode, before it airs: a season or a series is ticked through episodes already aired.
+    """
+    if not isinstance(subject, TvEpisode):
+        return has_aired(subject)
+    return subject.air_date is None or subject.air_date <= logging_horizon()
 
 
 def set_watched(

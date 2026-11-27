@@ -13,10 +13,11 @@
           {% elif state == 'dropped' %}{% translate "Dropped" context "activity badge" as standing_label %}
           {% else %}{% translate "Not started" context "activity badge" as standing_label %}{% endif %}
 
-          {% comment %}Nothing unreleased can be under way or seen: the chip is the badge alone.{% endcomment %}
+          {% comment %}Unreleased: the chip is the badge alone, under way only through an episode seen early.{% endcomment %}
           {% if not_out %}
             <span class="standing-chip">
               {% if is_watched %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
+              {% elif state == 'watching' %}{% include 'moviebuff/partials/state_badge.html' with state='watching' %}
               {% else %}{% include 'moviebuff/partials/state_badge.html' with state='untracked' %}{% endif %}
             </span>
           {% else %}

@@ -151,7 +151,7 @@ def _counted_state(user, container):
     seen, announced = _seen_and_announced(user, container)
     if not seen:
         return None
-    if announced and seen >= announced and not _more_to_come(container):
+    if announced and seen >= announced and not _more_to_come(user, container):
         return TvProgress.WATCHED
     return TvProgress.WATCHING
 
@@ -199,19 +199,31 @@ def _seen_and_announced(user, container):
     return seen, announced
 
 
-def _more_to_come(container) -> bool:
+def _more_to_come(user, container) -> bool:
     """Whether the catalogue says another episode of this container is still due.
 
-    A season is answered by its own episodes; a show by what TMDB dates next.
+    A season is answered by its own episodes; a show by what TMDB dates next. One ``user`` saw
+    ahead of its airing is not due, once TMDB says how many episodes its season holds.
     """
     today = timezone.localdate()
+    seen_ahead = TvWatch.objects.filter(
+        user=user, episode__air_date__gt=today, episode__season__episode_count__gt=0
+    )
+    ahead = TvEpisode.objects.filter(air_date__gt=today).exclude(
+        pk__in=seen_ahead.values("episode")
+    )
     if isinstance(container, TvSeason):
-        return container.episodes.filter(air_date__gt=today).exists()
+        return ahead.filter(season=container).exists()
     # Compared with today: a passed date is not due. Episodes are read too: an opened season can
     # hold one dated ahead.
-    return (container.next_air_date is not None and container.next_air_date > today) or (
-        TvEpisode.objects.filter(season__show=container, air_date__gt=today).exists()
-    )
+    next_one = container.next_air_date
+    return (
+        next_one is not None
+        and next_one > today
+        and not seen_ahead.filter(
+            episode__season__show=container, episode__air_date=next_one
+        ).exists()
+    ) or ahead.filter(season__show=container).exists()
 
 
 def already_tracked(user, subject, **only) -> bool:
