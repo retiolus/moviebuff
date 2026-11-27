@@ -239,6 +239,20 @@ class ScanTests(TestCase):
         self.assertTrue(item.selected)
         self.assertEqual(item.movie, movie)
 
+    def test_a_film_found_by_search_and_new_here_arrives_ticked(self):
+        found = {
+            "Parasite": {"id": 496243, "title": "Parasite", "release_date": "2019-05-30"},
+            "Heat": {"id": 949, "title": "Heat", "release_date": "1995-12-15"},
+        }
+        connector = Mock()
+        connector.search_movie.side_effect = lambda title, year=None: [found[title]]
+
+        services.scan(self.job, matcher=Matcher(connector=connector))
+
+        item = self.job.items.get(title="Parasite")
+        self.assertEqual(item.state, ImportItem.MATCHED)
+        self.assertTrue(item.selected)
+
     def test_the_matcher_reads_the_row_as_the_file_gave_it(self):
         matcher = Mock()
         matcher.match.return_value = Match(note="x")

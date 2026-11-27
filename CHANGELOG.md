@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An import or a connected media server naming a movie new here no longer stops with an error.
+
 ## 0.4.0 — 2026-11-26
 
 ### Added

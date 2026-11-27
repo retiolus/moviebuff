@@ -117,7 +117,7 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
             return None
     # Keyed on the id TMDB answers with (it retires ids by pointing at the film that kept them);
     # get_or_create so two callers land on one row. An announced film stores empty text.
-    return Movie.objects.get_or_create(
+    movie, created = Movie.objects.get_or_create(
         tmdb_id=data.get("id") or tmdb_id,
         defaults={
             "title": data.get("title") or "",
@@ -128,7 +128,11 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
             # film by it.
             "imdb_id": data.get("imdb_id") or "",
         },
-    )[0]
+    )
+    if created:
+        # TMDB dates are strings and get_or_create returns what it was given.
+        movie.refresh_from_db()
+    return movie
 
 
 def refresh_movie(movie, *, connector=None, force=False):
