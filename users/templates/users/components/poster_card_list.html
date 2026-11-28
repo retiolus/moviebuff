@@ -5,13 +5,7 @@ Optional keys: `rel` (a link crawlers must not follow), `shelf` (the reader's st
     <div class="col position-relative" data-item-key="{{ card.key }}">
         {% comment %}Boxed: the card fills its parent's height and may hold a caption.{% endcomment %}
         <div>{% include 'partials/poster_card.html' with href=card.href rel=card.rel poster_url=card.poster_url title=card.title year=card.year %}</div>
-        {% if card.kind == 'tv' %}
-            <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
-                  title="{% translate 'Series' %}"><i class="bi bi-tv" aria-hidden="true"></i><span class="visually-hidden">{% translate "Series" %}</span></span>
-        {% else %}
-            <span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
-                  title="{% translate 'Movie' %}"><i class="bi bi-film" aria-hidden="true"></i><span class="visually-hidden">{% translate "Movie" %}</span></span>
-        {% endif %}
+        {% include 'moviebuff/partials/kind_badge.html' with kind=card.kind %}
         {% if card.shelf %}
             <span class="poster-card-shelf position-absolute top-0 end-0 m-1">{% include 'moviebuff/partials/state_badge.html' with state=card.shelf %}</span>
         {% endif %}

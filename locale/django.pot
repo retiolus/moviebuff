@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 19:55+0100\n"
+"POT-Creation-Date: 2026-11-28 21:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1846,8 +1846,8 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
+#: moviebuff/templates/moviebuff/partials/kind_badge.html
 #: moviebuff/templates/moviebuff/search_results.html
-#: users/templates/users/components/poster_card_list.html
 msgid "Series"
 msgstr ""
 
@@ -1855,7 +1855,7 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
-#: users/templates/users/components/poster_card_list.html
+#: moviebuff/templates/moviebuff/partials/kind_badge.html
 msgid "Movie"
 msgstr ""
 
