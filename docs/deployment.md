@@ -117,7 +117,7 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
 - Append `X-Forwarded-For` with `$proxy_add_x_forwarded_for` and set `TRUSTED_PROXIES`; otherwise
   every visitor shares one rate limit.
 - Don't add a `Content-Security-Policy`: MovieBuff sends its own, and a second one breaks the pages.
-- Allow uploads of 10 MB (`client_max_body_size`) for imports.
+- Allow uploads of 34 MB (`client_max_body_size`) for imports: a Tautulli history may weigh 32.
 - Compress stylesheets and scripts (`gzip_types`), and let browsers keep the hashed files under
   `/static/` for good: their names change with their content.
 - Let `/robots.txt` through to the application, which keeps AI crawlers off the site and

@@ -6,6 +6,7 @@ The writes complete, never replace: what is already here outranks the file. Noth
 from __future__ import annotations
 
 import datetime
+import hashlib
 from collections import defaultdict
 from dataclasses import asdict, replace
 
@@ -95,6 +96,17 @@ def _rewind(upload):
         chosen.seek(0)
 
 
+REF_LENGTH = ImportItem._meta.get_field("source_ref").max_length
+
+
+def _held_ref(ref: str) -> str:
+    """The reference as a row holds it: one too long ends in a digest, so two stay two."""
+    if len(ref) <= REF_LENGTH:
+        return ref
+    digest = hashlib.sha256(ref.encode()).hexdigest()[:16]
+    return f"{ref[: REF_LENGTH - len(digest) - 1]}#{digest}"
+
+
 def _items(job, entries):
     """Turn the entries into rows, keeping the first of any the source repeats."""
     reader = source(job.source)
@@ -102,12 +114,13 @@ def _items(job, entries):
     seen = set()
     for entry in entries:
         entry = _fitted(entry)
-        if entry.source_ref in seen:
+        ref = _held_ref(entry.source_ref)
+        if ref in seen:
             continue
-        seen.add(entry.source_ref)
+        seen.add(ref)
         yield ImportItem(
             job=job,
-            source_ref=entry.source_ref[:255],
+            source_ref=ref,
             kind=MOVIE if entry.is_movie else TV,
             title=entry.title[:255],
             year=entry.year,

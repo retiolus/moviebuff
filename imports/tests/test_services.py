@@ -15,7 +15,7 @@ from fedi.models import FediActivity
 from imports import decisions, services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
-from imports.sources import MOVIE, TV, Entry, Refused, Source
+from imports.sources import MOVIE, TV, Entry, Extras, Refused, Source
 from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.models import Movie, Watched, Watchlist
 from tv.models import (
@@ -79,6 +79,20 @@ class StartTests(TestCase):
             sorted(job.items.values_list("title", flat=True)),
             ["GoodFellas", "Heat", "Parasite"],
         )
+
+    def test_two_titles_alike_past_what_a_row_holds_stay_two_rows(self):
+        title = "A" * 300
+        reader = Mock(link_hosts=())
+        reader.entries.return_value = [
+            Entry(source_ref=f"season:{title}|{number}", kind=TV, title=title, season_number=number)
+            for number in (1, 2)
+        ]
+        reader.extras.return_value = Extras()
+
+        with patch.object(services, "source", return_value=reader):
+            job = services.start(self.user, "plex", io.BytesIO(b"{}"))
+
+        self.assertEqual(job.items.count(), 2)
 
     def test_what_the_source_said_is_kept_on_the_row(self):
         job = services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))

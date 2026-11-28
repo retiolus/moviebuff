@@ -28,6 +28,13 @@ def text(value) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def ident(value) -> str:
+    """Return a key the source writes as text or as a whole number, else an empty one."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    return text(value)
+
+
 def number(value, highest: int) -> int | None:
     """Return a whole number from zero to ``highest``, as a number or in digits, else ``None``."""
     if isinstance(value, bool):
@@ -88,4 +95,15 @@ def utc_day(value) -> datetime.date | None:
         moment = datetime.datetime.fromisoformat(found)
         return timezone.localdate(moment if moment.tzinfo else moment.replace(tzinfo=datetime.UTC))
     except (ValueError, OverflowError):
+        return None
+
+
+def epoch_day(value) -> datetime.date | None:
+    """Return the day here of a moment written as seconds since 1970, or ``None``."""
+    seconds = number(value, 2**40)
+    if not seconds:
+        return None
+    try:
+        return timezone.localdate(datetime.datetime.fromtimestamp(seconds, datetime.UTC))
+    except (OverflowError, OSError, ValueError):
         return None

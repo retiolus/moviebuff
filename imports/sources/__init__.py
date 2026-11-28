@@ -168,6 +168,8 @@ class Source:
     parts: tuple[Part, ...] = ()
     # The sites an entry's link may lead to; a link elsewhere, from an uploaded file, is dropped.
     link_hosts: tuple[str, ...] = ()
+    # How large a file may be, where a source's files run larger than the rest.
+    max_bytes: int | None = None
 
     @property
     def service_key(self) -> str:
@@ -252,6 +254,21 @@ def _trakt() -> Source:
     )
 
 
+def _tautulli() -> Source:
+    from .tautulli import read
+
+    return Source(
+        key="tautulli",
+        label=_("Tautulli"),
+        # No export: the file is an API answer, which only the road's template says how to ask for.
+        hint="",
+        accepts=".json",
+        read=read,
+        road_template="imports/components/roads/tautulli_file.html",
+        max_bytes=32 * 1024 * 1024,
+    )
+
+
 # Built on demand: the models import this module for the field's choices and must not drag in
 # every reader.
 _BUILDERS = {
@@ -259,6 +276,7 @@ _BUILDERS = {
     "trakt": _trakt,
     "mal": _myanimelist,
     "jellyfin": _jellyfin,
+    "tautulli": _tautulli,
 }
 
 # Picker and pipeline read this one list: two lists that disagreed would offer an unreadable
@@ -268,6 +286,7 @@ SOURCE_CHOICES = [
     ("trakt", _("Trakt")),
     ("mal", _("MyAnimeList")),
     ("jellyfin", _("Jellyfin")),
+    ("tautulli", _("Tautulli")),
 ]
 
 

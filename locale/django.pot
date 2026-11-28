@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 20:18+0100\n"
+"POT-Creation-Date: 2026-11-28 21:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1822,6 +1822,14 @@ msgstr ""
 msgid "Settings → Data → Export now"
 msgstr ""
 
+#: imports/sources/__init__.py
+msgid "Tautulli"
+msgstr ""
+
+#: imports/sources/tautulli.py
+msgid "That history holds several people's plays. Add &user= and your Plex username to the address, and save it again."
+msgstr ""
+
 #: imports/tasks.py
 msgid "Your account is held back by the moderators, so nothing more was imported."
 msgstr ""
@@ -1984,6 +1992,7 @@ msgstr ""
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
+#: imports/templates/imports/components/roads/tautulli_file.html
 msgid "Read the file"
 msgstr ""
 
@@ -1993,6 +2002,18 @@ msgstr ""
 
 #: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Save what your server answers at this address, after its own:"
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Open this after your Tautulli's address"
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "The key is under Settings → Web Interface."
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Save what it shows, then choose the file"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html

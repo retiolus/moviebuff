@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 20:18+0100\n"
+"POT-Creation-Date: 2026-11-28 21:37+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1819,6 +1819,14 @@ msgstr "Trakt"
 msgid "Settings → Data → Export now"
 msgstr "Paramètres → Données → Exporter maintenant"
 
+#: imports/sources/__init__.py
+msgid "Tautulli"
+msgstr "Tautulli"
+
+#: imports/sources/tautulli.py
+msgid "That history holds several people's plays. Add &user= and your Plex username to the address, and save it again."
+msgstr "Cet historique contient les lectures de plusieurs personnes. Ajoutez &user= et votre nom d'utilisateur Plex à l'adresse, puis enregistrez-le de nouveau."
+
 #: imports/tasks.py
 msgid "Your account is held back by the moderators, so nothing more was imported."
 msgstr "Votre compte est retenu par les modérateurs : rien de plus n'a été importé."
@@ -1981,6 +1989,7 @@ msgstr "Lire les fichiers"
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
+#: imports/templates/imports/components/roads/tautulli_file.html
 msgid "Read the file"
 msgstr "Lire le fichier"
 
@@ -1991,6 +2000,18 @@ msgstr "Avec un fichier"
 #: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Save what your server answers at this address, after its own:"
 msgstr "Enregistrez ce que votre serveur répond à cette adresse, après la sienne :"
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Open this after your Tautulli's address"
+msgstr "Ouvrez ceci après l'adresse de votre Tautulli"
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "The key is under Settings → Web Interface."
+msgstr "La clé est sous Settings → Web Interface."
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Save what it shows, then choose the file"
+msgstr "Enregistrez ce qui s'affiche, puis choisissez le fichier"
 
 #: imports/templates/imports/components/settings_panel.html
 msgid "Where do your movies come from?"

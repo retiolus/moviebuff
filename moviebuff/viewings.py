@@ -30,6 +30,8 @@ SOURCE_PLEX = "plex"
 SOURCE_JELLYFIN = "jellyfin"
 SOURCE_EMBY = "emby"
 SOURCE_SIMKL = "simkl"
+# Kept apart from Plex: each numbers the same plays its own way.
+SOURCE_TAUTULLI = "tautulli"
 # Read out of a file a member exported from another service.
 SOURCE_LETTERBOXD = "letterboxd"
 SOURCE_MAL = "mal"
@@ -41,6 +43,7 @@ SOURCE_CHOICES = [
     (SOURCE_JELLYFIN, "Jellyfin"),
     (SOURCE_EMBY, "Emby"),
     (SOURCE_SIMKL, "Simkl"),
+    (SOURCE_TAUTULLI, "Tautulli"),
     (SOURCE_LETTERBOXD, "Letterboxd"),
     (SOURCE_MAL, "MyAnimeList"),
 ]

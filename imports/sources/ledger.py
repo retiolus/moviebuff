@@ -109,17 +109,28 @@ class Ledger:
             (work.key, number), Title(work=work, kind=TV, season_number=number)
         )
 
-    def watch_film(self, work: Work | None, ref: str, day: datetime.date | None) -> None:
-        """Log one viewing of a film under the source's reference for it."""
+    def watch_film(
+        self, work: Work | None, ref: str, day: datetime.date | None, *, logged=None
+    ) -> None:
+        """Log one viewing of a film under the source's reference for it.
+
+        ``logged``: the catch-up day an undated viewing was logged on.
+        """
         found = self.film(work)
         if found is not None and ref:
             found.viewings.append((ref, day))
+        if found is not None and day is None and logged is not None:
+            found.logged_on = min(filter(None, (found.logged_on, logged)))
 
-    def watch_episode(self, work: Work | None, season: int | None, number: int | None, day) -> None:
+    def watch_episode(
+        self, work: Work | None, season: int | None, number: int | None, day, *, logged=None
+    ) -> None:
         """Log one viewing of an episode, keeping the day it was first seen."""
         found = self.season(work, season)
         if found is not None and number is not None:
             found.days[number] = earlier(found.days, number, day)
+            if day is None and logged is not None:
+                found.logged[number] = earlier(found.logged, number, logged)
 
     def grade_episode(
         self, work: Work | None, season: int | None, number: int | None, rating

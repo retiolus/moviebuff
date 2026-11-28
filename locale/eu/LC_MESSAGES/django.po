@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 20:18+0100\n"
+"POT-Creation-Date: 2026-11-28 21:37+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -1899,6 +1899,14 @@ msgstr ""
 msgid "Settings → Data → Export now"
 msgstr "Ezarpenak → Datuak → Esportatu zure datuak"
 
+#: imports/sources/__init__.py
+msgid "Tautulli"
+msgstr ""
+
+#: imports/sources/tautulli.py
+msgid "That history holds several people's plays. Add &user= and your Plex username to the address, and save it again."
+msgstr ""
+
 #: imports/tasks.py
 msgid "Your account is held back by the moderators, so nothing more was imported."
 msgstr "Moderatzaileek zure kontua mugatuta daukate; beraz, ez da beste ezer inportatu."
@@ -2069,6 +2077,7 @@ msgstr "Irakurri fitxategia"
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
+#: imports/templates/imports/components/roads/tautulli_file.html
 msgid "Read the file"
 msgstr "Irakurri fitxategia"
 
@@ -2079,6 +2088,18 @@ msgstr "Fitxategi batekin"
 #: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Save what your server answers at this address, after its own:"
 msgstr "Gorde zure zerbitzariak helbide honetan erantzuten duena, bere helbidearen ondoren:"
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Open this after your Tautulli's address"
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "The key is under Settings → Web Interface."
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Save what it shows, then choose the file"
+msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
 msgid "Where do your movies come from?"
