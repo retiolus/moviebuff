@@ -461,4 +461,4 @@ class ReportCacheTests(HealthTestCase):
         # A savepoint per probe costs two statements each; deliveries read the last hour and the
         # stalled.
         self.assertLessEqual(len(fresh), 34 + 2 * len(selectors_health.PROBES) + 2)
-        self.assertLessEqual(len(kept), 12)
+        self.assertLessEqual(len(kept), 13)

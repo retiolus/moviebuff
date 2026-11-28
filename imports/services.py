@@ -13,6 +13,7 @@ import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from connectors.pages import page_on
@@ -171,9 +172,10 @@ def scan(job, *, matcher=None, limit=None) -> int:
     _mark(job, ImportJob.SCANNING)
     pending = _unsettled(job)
     batch = list(pending[:limit] if limit else pending)
+    before = _last_decisions(job, [item.source_ref for item in batch])
     done = job.scanned
     for item in batch:
-        _scan_one(item, matcher)
+        _scan_one(item, matcher, before.get(item.source_ref))
         done += 1
         job.scanned = done
         job.save(update_fields=["scanned", "updated_at"])
@@ -214,7 +216,34 @@ def _unsettled(job):
     return job.items.filter(state=ImportItem.UNMATCHED, movie=None, show=None, note="")
 
 
-def _scan_one(item, matcher):
+def _last_decisions(job, refs) -> dict[str, ImportItem]:
+    """Return the member's own decision on each title in their last import of the same source.
+
+    A title is known by the source's own reference; a decision is a pick or a title left out.
+    """
+    last = (
+        ImportItem.objects.filter(job__user=job.user, job__source=job.source, source_ref__in=refs)
+        .exclude(job=job)
+        # A row still waiting says nothing, unless the member picked it: an import stopped before
+        # it, or finished without it, leaves the last decision standing.
+        .exclude(state__in=ImportItem.PENDING, picked=False)
+        .select_related("movie", "show")
+        .order_by("source_ref", "-job__created_at", "-job__pk")
+        .distinct("source_ref")
+    )
+    # A pick the member then unticked is no longer theirs to carry.
+    return {
+        item.source_ref: item
+        for item in last
+        if item.state == ImportItem.LEFT_OUT or (item.picked and item.selected)
+    }
+
+
+def _scan_one(item, matcher, before=None):
+    left_out = before is not None and before.state == ImportItem.LEFT_OUT
+    if before is not None and not left_out and (before.movie or before.show):
+        _picked_again(item, before)
+        return
     try:
         match = matcher.match(_entry_of(item))
     except Exception as error:  # noqa: BLE001 - one bad title must not stop a list
@@ -245,6 +274,10 @@ def _scan_one(item, matcher):
         # Only a sure match arrives ticked: agreeing to a guess is the member's act.
         item.selected = match.certain
         _hold(item)
+    if left_out:
+        item.state = ImportItem.DOUBTFUL if match.found else ImportItem.UNMATCHED
+        item.selected = False
+        item.note = joined(_("You left this one out in your last import."), item.note)[:255]
     item.save(
         update_fields=[
             "movie",
@@ -329,72 +362,98 @@ def _candidate(result, is_movie) -> dict:
     }
 
 
-def choose(item, tmdb_id: int, kind: str = "") -> bool:
-    """Tie a row to the title the member picked, cataloguing it if need be; says whether it
-    worked.
+def _picked_again(item, before) -> None:
+    """Tie a row to the title the member picked for it last time, ticked as a pick is."""
+    _tie(item, before.movie or before.show)
+    item.note = str(_("You picked this one in your last import."))
+    _hold(item)
+    item.save(update_fields=_TIED_FIELDS)
+
+
+def choose(item, tmdb_id: int, kind: str = "") -> bool | None:
+    """Tie a row to the title the member picked, cataloguing it if need be.
+
+    ``False`` if TMDB could not be read, ``None`` if the row was settled meanwhile.
     """
     kind = kind if kind in (MOVIE, TV) else item.kind
-    if kind == MOVIE:
-        movie = catalogue_movie(tmdb_id)
-        if movie is None:
-            return False
-        item.movie, item.show, item.season = movie, None, None
-    else:
-        show = ensure_show(tmdb_id)
-        if show is None:
-            return False
+    work = catalogue_movie(tmdb_id) if kind == MOVIE else ensure_show(tmdb_id)
+    if work is None:
+        return False
+    _tie(item, work)
+    item.note = ""
+    _hold(item)
+    # Only while it still waits: another page may have written it, or finished the import, during
+    # the TMDB read.
+    fields = {name: getattr(item, name) for name in _TIED_FIELDS if name != "updated_at"}
+    tied = ImportItem.objects.filter(
+        pk=item.pk, state__in=ImportItem.PENDING, job__state=ImportJob.REVIEW
+    ).update(**fields, updated_at=timezone.now())
+    return True if tied else None
+
+
+_TIED_FIELDS = [
+    "movie",
+    "show",
+    "season",
+    "kind",
+    "episode_offset",
+    "state",
+    "selected",
+    "picked",
+    "note",
+    "held",
+    "updated_at",
+]
+
+
+def _tie(item, work) -> None:
+    """Match a row to a film or a series the member chose, and tick it."""
+    if isinstance(work, TvShow):
         # Set on the series, not the guessed season: a season number from a wrong series would
         # name one of the right one.
-        item.movie, item.show, item.season = None, show, None
-    item.kind = kind
+        item.movie, item.show, item.season, item.kind = None, work, None, TV
+    else:
+        item.movie, item.show, item.season, item.kind = work, None, None, MOVIE
     # The offset belonged to the guessed season: on a title the member picked it would name the
     # wrong stretch.
     item.episode_offset = 0
     item.state = ImportItem.MATCHED
     item.selected = True
-    item.note = ""
-    _hold(item)
-    item.save(
-        update_fields=[
-            "movie",
-            "show",
-            "season",
-            "kind",
-            "episode_offset",
-            "state",
-            "selected",
-            "note",
-            "held",
-            "updated_at",
-        ]
-    )
-    return True
+    item.picked = True
 
 
 def apply(job, *, limit=None) -> int:
     """Write the items the member ticked, filling gaps and replacing nothing.
 
     Batched and resumable like the scan; returns how many are left. No entry is delivered.
+    The job then waits on the member again, unless nothing is left for them to decide.
     """
     _mark(job, ImportJob.APPLYING)
-    rows = _unwritten(job).select_related("movie", "show", "season")
+    rows = unwritten(job).select_related("movie", "show", "season")
     for item in list(rows[:limit] if limit else rows):
         _apply_one(job.user, item, job.source)
-    left = _unwritten(job).count()
+    left = unwritten(job).count()
     if not left:
         write_lists(job)
+        job.state = ImportJob.DONE if settled(job) else ImportJob.REVIEW
     job.stats = counts(job)
-    if not left:
-        job.state = ImportJob.DONE
     job.save(update_fields=["state", "stats", "updated_at"])
     return left
 
 
-def _unwritten(job):
+def unwritten(job):
     """The items the member kept that nothing has been done about yet."""
-    return job.items.filter(selected=True).exclude(
-        state__in=[ImportItem.APPLIED, ImportItem.UNCHANGED, ImportItem.FAILED]
-    )
+    return job.items.filter(selected=True, state__in=[ImportItem.MATCHED, ImportItem.DOUBTFUL])
+
+
+def started(job) -> bool:
+    """Whether any title was written, or failed to be: the import is a record from then on."""
+    return job.items.filter(state__in=[*ImportItem.WRITTEN, ImportItem.FAILED]).exists()
+
+
+def settled(job) -> bool:
+    """Whether every title is written, failed or left out: nothing waits on the member."""
+    return not job.items.filter(state__in=ImportItem.PENDING).exists()
 
 
 def _apply_one(user, item, source_key):
@@ -467,6 +526,6 @@ def progress(job) -> dict:
     stall.
     """
     if job.state == ImportJob.APPLYING:
-        kept = job.items.filter(selected=True).count()
-        return {"done": kept - _unwritten(job).count(), "total": kept}
+        part = job.writing or job.items.filter(selected=True).count()
+        return {"done": max(part - unwritten(job).count(), 0), "total": part}
     return {"done": job.scanned, "total": job.total}

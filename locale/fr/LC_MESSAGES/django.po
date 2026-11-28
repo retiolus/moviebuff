@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 22:12+0100\n"
+"POT-Creation-Date: 2026-11-28 19:55+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1659,6 +1659,10 @@ msgstr "Vous avez masqué %(handle)s."
 msgid "You unmuted %(handle)s."
 msgstr "Vous ne masquez plus %(handle)s."
 
+#: imports/decisions.py imports/services.py
+msgid "Nothing here answers to this title."
+msgstr "Rien ici ne répond à ce titre."
+
 #: imports/forms.py
 #, python-format
 msgid "That file is larger than %(limit)s, which no export should be."
@@ -1764,8 +1768,12 @@ msgid "This title could not be looked up: %(reason)s"
 msgstr "Ce titre n'a pas pu être cherché : %(reason)s"
 
 #: imports/services.py
-msgid "Nothing here answers to this title."
-msgstr "Rien ici ne répond à ce titre."
+msgid "You left this one out in your last import."
+msgstr "Vous l'aviez laissé de côté lors de votre dernier import."
+
+#: imports/services.py
+msgid "You picked this one in your last import."
+msgstr "Vous l'aviez choisi lors de votre dernier import."
 
 #: imports/services.py
 msgid "Kept for your lists."
@@ -1825,6 +1833,7 @@ msgid "Back to the list"
 msgstr "Retour à la liste"
 
 #: imports/templates/imports/components/find_actions.html
+#: imports/templates/imports/components/item_row.html
 msgid "Leave this one out"
 msgstr "Laisser celui-ci de côté"
 
@@ -1936,6 +1945,10 @@ msgstr "Critique de plus de %(limit)s caractères : la suite est laissée de cô
 msgid "Find it"
 msgstr "Le retrouver"
 
+#: imports/templates/imports/components/item_row.html
+msgid "Take it back"
+msgstr "Le reprendre"
+
 #: imports/templates/imports/components/new_tab.html
 msgid ", in a new tab"
 msgstr ", dans un nouvel onglet"
@@ -2016,8 +2029,22 @@ msgid "See how it is going"
 msgstr "Voir où il en est"
 
 #: imports/templates/imports/components/waiting.html
+msgid "Carry on"
+msgstr "Continuer"
+
+#: imports/templates/imports/components/waiting.html
 msgid "Look at what was found"
 msgstr "Regarder ce qui a été trouvé"
+
+#: imports/templates/imports/components/waiting.html
+#: imports/templates/imports/review.html
+msgid "Finish this import? Titles not imported yet stay out."
+msgstr "Terminer cet import ? Les titres pas encore importés restent de côté."
+
+#: imports/templates/imports/components/waiting.html
+#: imports/templates/imports/review.html
+msgid "Finish the import"
+msgstr "Terminer l'import"
 
 #: imports/templates/imports/components/waiting.html
 msgid "Discard it"
@@ -2098,18 +2125,65 @@ msgstr "Abandonner cet import"
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "%(written)s added to your account."
-msgstr "%(written)s ajoutés à votre compte."
+msgid "Writing what you kept — %(done)s of %(total)s so far."
+msgstr "Écriture de ce que vous avez gardé — %(done)s sur %(total)s pour l'instant."
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "%(kept)s were already there and were left as they are."
-msgstr "%(kept)s y étaient déjà et ont été laissés tels quels."
+msgid "%(counter)s added to your account."
+msgid_plural "%(counter)s added to your account."
+msgstr[0] "%(counter)s ajouté à votre compte."
+msgstr[1] "%(counter)s ajoutés à votre compte."
+
+#: imports/templates/imports/review.html
+msgid "Nothing was imported."
+msgstr "Rien n'a été importé."
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "%(failed)s could not be written."
-msgstr "%(failed)s n'ont pas pu être écrits."
+msgid "%(counter)s was already there and was left as it is."
+msgid_plural "%(counter)s were already there and were left as they are."
+msgstr[0] "%(counter)s y était déjà et a été laissé tel quel."
+msgstr[1] "%(counter)s y étaient déjà et ont été laissés tels quels."
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s could not be written."
+msgid_plural "%(counter)s could not be written."
+msgstr[0] "%(counter)s n'a pas pu être écrit."
+msgstr[1] "%(counter)s n'ont pas pu être écrits."
+
+#: imports/templates/imports/review.html
+msgid "Check these first"
+msgstr "À vérifier d'abord"
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
+msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+msgstr[0] "MovieBuff n'a pas été sûr de %(counter)s titre. Il est laissé décoché — regardez-le, cochez-le s'il est juste, ou trouvez le bon."
+msgstr[1] "MovieBuff n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés — regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
+
+#: imports/templates/imports/review.html
+msgid "Ready to import"
+msgstr "Prêt à importer"
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s title was found beyond doubt. Untick anything you would rather not import."
+msgid_plural "%(counter)s titles were found beyond doubt. Untick anything you would rather not import."
+msgstr[0] "%(counter)s titre a été trouvé sans doute possible. Décochez ce que vous préférez ne pas importer."
+msgstr[1] "%(counter)s titres ont été trouvés sans doute possible. Décochez ce que vous préférez ne pas importer."
+
+#: imports/templates/imports/review.html
+msgid "Import what is ticked"
+msgstr "Importer ce qui est coché"
+
+#: imports/templates/imports/review.html
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+#: users/templates/users/two_factor_enrol.html
+msgid "Not now"
+msgstr "Pas maintenant"
 
 #: imports/templates/imports/review.html
 msgid "Your lists"
@@ -2144,6 +2218,20 @@ msgid_plural "%(counter)s already there"
 msgstr[0] "%(counter)s déjà là"
 msgstr[1] "%(counter)s déjà là"
 
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s not imported"
+msgid_plural "%(counter)s not imported"
+msgstr[0] "%(counter)s non importé"
+msgstr[1] "%(counter)s non importés"
+
+#: imports/templates/imports/review.html imports/templatetags/import_tally.py
+#, python-format
+msgid "%(counter)s left out"
+msgid_plural "%(counter)s left out"
+msgstr[0] "%(counter)s laissé de côté"
+msgstr[1] "%(counter)s laissés de côté"
+
 #: imports/templates/imports/review.html notifications/told.py
 msgid "See your account"
 msgstr "Voir votre compte"
@@ -2152,50 +2240,64 @@ msgstr "Voir votre compte"
 msgid "Import something else"
 msgstr "Importer autre chose"
 
-#: imports/templates/imports/review.html
+#: imports/templatetags/import_tally.py
 #, python-format
-msgid "Writing what you kept — %(done)s of %(total)s so far."
-msgstr "Écriture de ce que vous avez gardé — %(done)s sur %(total)s pour l'instant."
+msgid "%(counter)s imported"
+msgid_plural "%(counter)s imported"
+msgstr[0] "%(counter)s importé"
+msgstr[1] "%(counter)s importés"
 
-#: imports/templates/imports/review.html
-msgid "Check these first"
-msgstr "À vérifier d'abord"
-
-#: imports/templates/imports/review.html
+#: imports/templatetags/import_tally.py
 #, python-format
-msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
-msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
-msgstr[0] "MovieBuff n'a pas été sûr de %(counter)s titre. Il est laissé décoché — regardez-le, cochez-le s'il est juste, ou trouvez le bon."
-msgstr[1] "MovieBuff n'a pas été sûr de %(counter)s titres. Ils sont laissés décochés — regardez-les, cochez ceux qui sont justes, ou trouvez les bons."
+msgid "%(counter)s ready"
+msgid_plural "%(counter)s ready"
+msgstr[0] "%(counter)s prêt"
+msgstr[1] "%(counter)s prêts"
 
-#: imports/templates/imports/review.html
-msgid "Ready to import"
-msgstr "Prêt à importer"
-
-#: imports/templates/imports/review.html
+#: imports/templatetags/import_tally.py
 #, python-format
-msgid "%(counter)s title was found beyond doubt and is ticked. Untick anything you would rather leave out."
-msgid_plural "%(counter)s titles were found beyond doubt and are ticked. Untick anything you would rather leave out."
-msgstr[0] "%(counter)s titre a été trouvé sans doute possible et est coché. Décochez ce que vous préférez laisser de côté."
-msgstr[1] "%(counter)s titres ont été trouvés sans doute possible et sont cochés. Décochez ce que vous préférez laisser de côté."
+msgid "%(counter)s to check"
+msgid_plural "%(counter)s to check"
+msgstr[0] "%(counter)s à vérifier"
+msgstr[1] "%(counter)s à vérifier"
 
-#: imports/templates/imports/review.html
-msgid "Import what is ticked"
-msgstr "Importer ce qui est coché"
+#: imports/views.py
+msgid "This import is finished."
+msgstr "Cet import est terminé."
 
-#: imports/templates/imports/review.html
-#: moviebuff/templates/moviebuff/pwa/prompts.html
-#: users/templates/users/two_factor_enrol.html
-msgid "Not now"
-msgstr "Pas maintenant"
+#: imports/views.py
+msgid "This import stopped. Start it again first."
+msgstr "Cet import s'est arrêté. Relancez-le d'abord."
 
 #: imports/views.py
 msgid "This import is still running."
 msgstr "Cet import est encore en cours."
 
 #: imports/views.py
-msgid "Nothing is ticked, so there is nothing to import."
-msgstr "Rien n'est coché, il n'y a donc rien à importer."
+msgid "Nothing new is ticked, so there is nothing to import."
+msgstr "Rien de nouveau n'est coché, il n'y a donc rien à importer."
+
+#: imports/views.py
+#, python-format
+msgid "“%(title)s” is back among the titles to check."
+msgstr "« %(title)s » est de nouveau parmi les titres à vérifier."
+
+#: imports/views.py
+msgid "Nothing else was waiting on you, so the import is finished."
+msgstr "Plus rien ne vous attendait, l'import est donc terminé."
+
+#: imports/views.py
+#, python-format
+msgid "“%(title)s” is left out."
+msgstr "« %(title)s » est laissé de côté."
+
+#: imports/views.py
+msgid "The import is finished."
+msgstr "L'import est terminé."
+
+#: imports/views.py
+msgid "This title is no longer waiting for you."
+msgstr "Ce titre ne vous attend plus."
 
 #: imports/views.py
 msgid "That is not a title MovieBuff can open."
@@ -2211,8 +2313,8 @@ msgid "“%(title)s” is set, and ticked."
 msgstr "« %(title)s » est fixé, et coché."
 
 #: imports/views.py
-msgid "Left out."
-msgstr "Laissé de côté."
+msgid "Part of this import is written: finish it instead."
+msgstr "Une partie de cet import est déjà écrite : terminez-le plutôt."
 
 #: imports/views.py
 msgid "The import was discarded."
@@ -8241,14 +8343,29 @@ msgstr "Tapez le titre d’un film ou d’une série, le nom de quelqu’un qui 
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #, python-format
+msgid "Your account, %(total)s title to sort, an import to finish"
+msgid_plural "Your account, %(total)s titles to sort, an import to finish"
+msgstr[0] "Votre compte, %(total)s titre à trier, un import à terminer"
+msgstr[1] "Votre compte, %(total)s titres à trier, un import à terminer"
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#, python-format
 msgid "Your account, %(total)s title to sort"
 msgid_plural "Your account, %(total)s titles to sort"
 msgstr[0] "Votre compte, %(total)s titre à trier"
 msgstr[1] "Votre compte, %(total)s titres à trier"
 
 #: moviebuff/templates/moviebuff/components/nav.html
+msgid "Your account, an import to finish"
+msgstr "Votre compte, un import à terminer"
+
+#: moviebuff/templates/moviebuff/components/nav.html
 msgid "Your account"
 msgstr "Votre compte"
+
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid "Import to finish"
+msgstr "Import à terminer"
 
 #: moviebuff/templates/moviebuff/components/nav.html
 msgid "Logout"

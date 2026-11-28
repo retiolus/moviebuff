@@ -93,12 +93,47 @@ class QueueTests(TestCase):
                 ImportItem.objects.filter(pk=item.pk).update(
                     state=ImportItem.UNMATCHED, movie=None, note=""
                 )
+                ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.SCANNING)
 
                 with patch.object(tasks.services, "Matcher", return_value=matcher):
                     tasks.scan_import(self.job.pk, read_in)
 
                 item.refresh_from_db()
                 self.assertEqual(item.note, said)
+
+    def test_a_step_arriving_after_the_member_finished_does_nothing(self):
+        ImportItem.objects.create(
+            job=self.job, source_ref="a", kind="movie", title="Heat", state=ImportItem.UNMATCHED
+        )
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.DONE)
+        matcher = Mock()
+
+        with patch.object(tasks.services, "Matcher", return_value=matcher):
+            tasks.scan_import(self.job.pk)
+            tasks.apply_import(self.job.pk)
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.state, ImportJob.DONE)
+        matcher.match.assert_not_called()
+
+    def test_a_retry_arriving_once_a_new_part_is_being_written_does_nothing(self):
+        movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")
+        item = ImportItem.objects.create(
+            job=self.job,
+            source_ref="a",
+            kind="movie",
+            title="Heat",
+            movie=movie,
+            shelf="watched",
+            state=ImportItem.MATCHED,
+            selected=True,
+        )
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.APPLYING)
+
+        tasks.apply_import.apply(args=[self.job.pk], retries=1)
+
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.MATCHED)
 
     def test_a_job_deleted_while_it_waited_is_not_an_error(self):
         job_id = self.job.pk

@@ -345,5 +345,5 @@ class PageTests(FiguresTestCase):
         with CaptureQueriesContext(connection) as kept:
             the_page(self.client)
 
-        self.assertLessEqual(len(fresh), 32)
-        self.assertLessEqual(len(kept), 12)
+        self.assertLessEqual(len(fresh), 33)
+        self.assertLessEqual(len(kept), 13)

@@ -27,19 +27,22 @@ APPLY_BATCH = 25
 @shared_task(bind=True, max_retries=MAX_RETRY)
 def scan_import(self, job_id, language=None):
     """Look up a batch of titles, and queue the next batch if any are left."""
-    _run(self, job_id, services.scan, SCAN_BATCH, scan_import, language)
+    _run(self, job_id, services.scan, SCAN_BATCH, scan_import, language, ImportJob.SCANNING)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
 def apply_import(self, job_id, language=None):
     """Write a batch of the items the member kept, and queue the next."""
-    _run(self, job_id, services.apply, APPLY_BATCH, apply_import, language)
+    _run(self, job_id, services.apply, APPLY_BATCH, apply_import, language, ImportJob.APPLYING)
 
 
-def _run(task, job_id, step, batch, again, language):
+def _run(task, job_id, step, batch, again, language, running):
     job = ImportJob.objects.select_related("user__userprofile").filter(pk=job_id).first()
     if job is None:
         # The member deleted the import while it was queued, which is an answer.
+        return
+    # A retry follows its own failure; one finding the job going again is stale.
+    if not _claim(job, running, retried=bool(task.request.retries)):
         return
     # What a step writes is read later on the member's pages: in the language the
     # page that started it was read in, else the one they chose.
@@ -60,6 +63,18 @@ def _run_step(task, job, step, batch, again, language):
         raise task.retry(exc=error, countdown=RETRY_DELAY) from error
     if left:
         again.delay(job.pk, language)
+
+
+def _claim(job, running, *, retried: bool) -> bool:
+    """Hold the job for a step about to run, from its own state or, for a retry, its failure.
+
+    A run arriving late, a retry after the member moved on or finished, does nothing.
+    """
+    states = [ImportJob.FAILED] if retried else [running, ImportJob.FAILED]
+    claimed = ImportJob.objects.filter(pk=job.pk, state__in=states).update(state=running)
+    if claimed:
+        job.state = running
+    return bool(claimed)
 
 
 def fail(job, error):

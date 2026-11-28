@@ -12,7 +12,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from fedi.models import FediActivity
-from imports import services
+from imports import decisions, services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
 from imports.sources import MOVIE, TV, Entry, Refused, Source
@@ -424,6 +424,140 @@ class ScanTests(TestCase):
         services.scan(self.job, matcher=matcher)
 
         matcher.match.assert_not_called()
+
+
+class LastDecisionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        Movie.objects.create(tmdb_id=496243, title="Parasite", overview="")
+        cls.heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        # What the member chose last time over what the lookup finds.
+        cls.other = Movie.objects.create(tmdb_id=7, title="Parasite (1982)", overview="")
+
+    def earlier(self, **rows):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.DONE)
+        for ref, fields in rows.items():
+            ImportItem.objects.create(job=job, source_ref=ref, kind="movie", title=ref, **fields)
+
+    def scan(self):
+        job = services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: Match(
+            movie=Movie.objects.get(title=entry.title), certain=True
+        )
+        services.scan(job, matcher=matcher)
+        return {item.title: item for item in job.items.all()}, matcher
+
+    def test_a_pick_comes_back_ticked_and_a_title_left_out_is_asked_again(self):
+        self.earlier(
+            **{
+                "parasite::2019": {
+                    "movie": self.other,
+                    "picked": True,
+                    "selected": True,
+                    "state": ImportItem.APPLIED,
+                },
+                "heat::1995": {"movie": self.heat, "state": ImportItem.LEFT_OUT},
+            }
+        )
+
+        rows, matcher = self.scan()
+
+        parasite, heat = rows["Parasite"], rows["Heat"]
+        self.assertEqual((parasite.movie, parasite.state), (self.other, ImportItem.MATCHED))
+        self.assertTrue(parasite.selected and parasite.picked)
+        self.assertEqual(parasite.note, "You picked this one in your last import.")
+        self.assertEqual([call.args[0].title for call in matcher.match.call_args_list], ["Heat"])
+        self.assertEqual((heat.state, heat.selected), (ImportItem.DOUBTFUL, False))
+        self.assertEqual(heat.note, "You left this one out in your last import.")
+
+    def test_a_pick_the_member_then_unticked_is_not_carried(self):
+        self.earlier(
+            **{"parasite::2019": {"movie": self.other, "picked": True, "state": "matched"}}
+        )
+
+        rows, _matcher = self.scan()
+
+        self.assertEqual(rows["Parasite"].note, "")
+
+    def test_a_pick_whose_title_is_gone_is_looked_up_again_without_a_word(self):
+        gone = Movie.objects.create(tmdb_id=8, title="Gone", overview="")
+        self.earlier(**{"parasite::2019": {"movie": gone, "picked": True, "selected": True}})
+        gone.delete()
+
+        rows, _matcher = self.scan()
+
+        self.assertEqual((rows["Parasite"].state, rows["Parasite"].note), (ImportItem.MATCHED, ""))
+
+    def test_only_the_last_import_that_looked_a_title_up_speaks_for_it(self):
+        left_out = {"movie": self.heat, "state": ImportItem.LEFT_OUT}
+        self.earlier(**{"heat::1995": left_out, "parasite::2019": left_out})
+        self.earlier(**{"heat::1995": {"movie": self.heat, "state": ImportItem.APPLIED}})
+        # One that asked again and was finished without an answer, one that stopped before it.
+        asked = {"movie": self.other, "state": ImportItem.DOUBTFUL, "note": "Left out last time."}
+        self.earlier(**{"parasite::2019": asked})
+        self.earlier(**{"parasite::2019": {"state": ImportItem.UNMATCHED}})
+
+        rows, _matcher = self.scan()
+
+        self.assertEqual((rows["Heat"].state, rows["Heat"].note), (ImportItem.MATCHED, ""))
+        self.assertEqual(rows["Parasite"].note, "You left this one out in your last import.")
+
+
+class OpenImportTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        cls.thief = Movie.objects.create(tmdb_id=11524, title="Thief", overview="")
+
+    def test_each_part_writes_what_is_newly_ticked_and_the_last_one_ends_the_import(self):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.REVIEW)
+        heat = ImportItem.objects.create(
+            job=job,
+            source_ref="a",
+            kind="movie",
+            title="Heat",
+            movie=self.heat,
+            shelf="watched",
+            state=ImportItem.MATCHED,
+            selected=True,
+        )
+        thief = ImportItem.objects.create(
+            job=job,
+            source_ref="b",
+            kind="movie",
+            title="Thief",
+            movie=self.thief,
+            shelf="watched",
+            state=ImportItem.DOUBTFUL,
+        )
+
+        services.apply(job)
+
+        job.refresh_from_db()
+        thief.refresh_from_db()
+        self.assertEqual(job.state, ImportJob.REVIEW)
+        self.assertEqual(thief.state, ImportItem.DOUBTFUL)
+        Watched.objects.filter(movie=self.heat).delete()
+        ImportItem.objects.filter(pk=thief.pk).update(selected=True)
+
+        decisions.start_writing(job)
+        job.refresh_from_db()
+        # A part being written takes no decision.
+        self.assertEqual(decisions.leave_out(thief), (False, False))
+        # The part being written, not everything written before it.
+        self.assertEqual(services.progress(job), {"done": 0, "total": 1})
+        services.apply(job)
+
+        job.refresh_from_db()
+        self.assertEqual(job.state, ImportJob.DONE)
+        # Written once: what an earlier part wrote is not written again.
+        self.assertFalse(Watched.objects.filter(movie=self.heat).exists())
+        self.assertTrue(Watched.objects.filter(movie=self.thief).exists())
+        heat.refresh_from_db()
+        self.assertEqual(heat.state, ImportItem.APPLIED)
 
 
 class MovieWriteTests(TestCase):
@@ -1101,7 +1235,9 @@ class CorrectionTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
-        cls.job = ImportJob.objects.create(user=cls.user, source="letterboxd", total=1)
+        cls.job = ImportJob.objects.create(
+            user=cls.user, source="letterboxd", state=ImportJob.REVIEW, total=1
+        )
         cls.item = ImportItem.objects.create(
             job=cls.job,
             source_ref="chernobyl::2019",

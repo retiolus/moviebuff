@@ -22,7 +22,7 @@ class ImportJob(models.Model):
     """One file a member handed over, and how far reading it has got."""
 
     # Reading and looking up are off the request cycle; ``REVIEW`` is where it waits for the
-    # member.
+    # member, between the batches they import, until they finish it.
     SCANNING = "scanning"
     REVIEW = "review"
     APPLYING = "applying"
@@ -46,6 +46,8 @@ class ImportJob(models.Model):
     # How far the lookup has got, so a page opened meanwhile can say so.
     scanned = models.PositiveIntegerField(default=0)
     total = models.PositiveIntegerField(default=0)
+    # How many titles the part being written holds: an open import is written a part at a time.
+    writing = models.PositiveIntegerField(default=0)
     stats = models.JSONField(default=dict, blank=True)
     # The member's own lists as :class:`~imports.sources.ListDraft` fields, plus ``list`` once
     # made.
@@ -86,6 +88,8 @@ class ImportItem(models.Model):
     # Everything it said was already true here: kept visible so a title does not seem lost.
     UNCHANGED = "unchanged"
     FAILED = "failed"
+    # The member said not to import it; it stays listed, and can be taken back.
+    LEFT_OUT = "left_out"
     STATE_CHOICES = [
         (MATCHED, "Matched"),
         (DOUBTFUL, "Needs confirmation"),
@@ -93,7 +97,11 @@ class ImportItem(models.Model):
         (APPLIED, "Applied"),
         (UNCHANGED, "Already recorded"),
         (FAILED, "Failed"),
+        (LEFT_OUT, "Left out"),
     ]
+    # Still waiting on the member: an open import is finished by hand until none is left.
+    PENDING = (MATCHED, DOUBTFUL, UNMATCHED)
+    WRITTEN = (APPLIED, UNCHANGED)
 
     job = models.ForeignKey(ImportJob, on_delete=models.CASCADE, related_name="items")
     # The source's own name for the row: importing the same export twice lands on the same rows.
@@ -140,6 +148,10 @@ class ImportItem(models.Model):
     state = models.CharField(max_length=10, choices=STATE_CHOICES, default=UNMATCHED)
     # Whether the member takes this one: set by the scan, theirs to change.
     selected = models.BooleanField(default=False)
+    # Matched by the member's own hand: the next import of the same source starts from it.
+    picked = models.BooleanField(default=False)
+    # Its places on the member's lists are written: each batch adds only the titles it wrote.
+    listed = models.BooleanField(default=False)
     movie = models.ForeignKey(
         "movies.Movie", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -203,6 +215,10 @@ class ImportItem(models.Model):
     @property
     def needs_review(self) -> bool:
         return self.state in (self.DOUBTFUL, self.UNMATCHED)
+
+    @property
+    def is_pending(self) -> bool:
+        return self.state in self.PENDING
 
     @property
     def review_cut(self) -> bool:

@@ -8,9 +8,11 @@ from unittest.mock import patch
 
 import requests
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 
+from imports import decisions
 from imports.models import ImportItem, ImportJob
 from imports.sources import MOVIE, Entry, Extras, Part, Source, sources
 from movies.models import Movie
@@ -374,12 +376,93 @@ class ReviewTests(TestCase):
         self.assertTrue(self.sure.selected)
         queued.assert_called_once()
 
-    def test_confirming_nothing_says_so_rather_than_running_an_empty_import(self):
-        with patch("imports.views.tasks.queue_apply") as queued:
-            response = self.client.post(reverse("import_confirm", args=[self.job.pk]), {})
+    def test_confirming_nothing_new_says_so_rather_than_running_an_empty_import(self):
+        written = ImportItem.objects.create(
+            job=self.job,
+            source_ref="w",
+            kind="movie",
+            title="Heat",
+            movie=self.movie,
+            state=ImportItem.APPLIED,
+            selected=True,
+        )
+        for ticked in ([], [written.pk]):
+            with self.subTest(ticked=ticked), patch("imports.views.tasks.queue_apply") as queued:
+                response = self.client.post(
+                    reverse("import_confirm", args=[self.job.pk]), {"keep": ticked}
+                )
 
-        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
-        queued.assert_not_called()
+                self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+                queued.assert_not_called()
+
+    def test_a_form_sent_twice_writes_once(self):
+        confirm = reverse("import_confirm", args=[self.job.pk])
+        with patch("imports.views.tasks.queue_apply") as queued:
+            self.client.post(confirm, {"keep": [str(self.sure.pk)]})
+            response = self.client.post(confirm, {"keep": [str(self.sure.pk)]}, follow=True)
+
+        queued.assert_called_once()
+        self.assertContains(response, "This import is still running.")
+
+    def test_ticks_are_kept_as_they_change_and_by_each_button_leaving_the_page(self):
+        ticks = reverse("import_ticks", args=[self.job.pk])
+        ticked = {"keep": [str(self.doubtful.pk)]}
+
+        quiet = self.client.post(ticks, ticked, headers={"HX-Request": "true"})
+        self.assertEqual(quiet.status_code, 204)
+        self.doubtful.refresh_from_db()
+        self.sure.refresh_from_db()
+        self.assertEqual((self.doubtful.selected, self.sure.selected), (True, False))
+        # Digits Python cannot read as a number are ignored, never a crash.
+        self.assertEqual(self.client.post(ticks, {"keep": ["²"], "find": "²"}).status_code, 302)
+
+        for button, landing in (
+            ({"find": self.doubtful.pk}, reverse("import_find", args=[self.doubtful.pk])),
+            ({"away": "1"}, f"{reverse('settings')}?tab=import"),
+        ):
+            with self.subTest(button=button):
+                ImportItem.objects.filter(pk=self.doubtful.pk).update(selected=False)
+                response = self.client.post(ticks, {**ticked, **button})
+
+                self.assertRedirects(response, landing, fetch_redirect_response=False)
+                self.doubtful.refresh_from_db()
+                self.assertTrue(self.doubtful.selected)
+
+    def test_a_tick_from_a_page_left_behind_reloads_it_to_say_why(self):
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.APPLYING)
+
+        response = self.client.post(
+            reverse("import_ticks", args=[self.job.pk]), {}, headers={"HX-Request": "true"}
+        )
+
+        self.assertEqual(response.headers.get("HX-Refresh"), "true")
+        page = self.client.get(reverse("import_review", args=[self.job.pk]))
+        self.assertContains(page, "This import is still running.")
+
+    def test_the_page_says_where_an_import_stands_and_finishing_leaves_the_rest_as_found(self):
+        ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.APPLIED)
+        review = reverse("import_review", args=[self.job.pk])
+        page = self.client.get(review)
+        self.assertContains(page, "1 imported · 1 to check")
+        self.assertContains(page, reverse("import_finish", args=[self.job.pk]), count=2)
+        self.assertNotContains(page, reverse("import_discard", args=[self.job.pk]))
+
+        response = self.client.post(reverse("import_finish", args=[self.job.pk]), follow=True)
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.state, ImportJob.DONE)
+        self.assertContains(response, "1 not imported")
+        self.assertNotContains(response, 'name="keep"')
+        # Not left out, which only the member does, so the next import looks it up afresh; and a
+        # finished import takes no more decisions.
+        self.client.post(
+            reverse("import_ticks", args=[self.job.pk]), {"leave_out": self.doubtful.pk}
+        )
+        decisions.keep_ticked(self.job, {self.doubtful.pk})
+        self.doubtful.refresh_from_db()
+        self.assertEqual(
+            (self.doubtful.state, self.doubtful.selected), (ImportItem.DOUBTFUL, False)
+        )
 
     def test_a_row_nothing_was_found_for_cannot_be_ticked_into_existence(self):
         nothing = ImportItem.objects.create(
@@ -413,6 +496,13 @@ class ReviewTests(TestCase):
         self.assertContains(response, "Jujutsu Kaisen")
         self.assertNotContains(response, 'name="keep"')
 
+        ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.UNCHANGED)
+        nothing_new = self.client.get(reverse("import_review", args=[self.job.pk]))
+        self.assertContains(nothing_new, "2 were already there")
+        self.assertContains(response, "1 was already there and was left as it is.")
+        self.assertNotContains(nothing_new, "added to your account")
+        self.assertNotContains(nothing_new, "Nothing was imported")
+
     def test_the_review_and_its_search_sit_under_their_service(self):
         review = self.client.get(reverse("import_review", args=[self.job.pk]))
         find = self.client.get(reverse("import_find", args=[self.doubtful.pk]), {"q": ""})
@@ -422,7 +512,17 @@ class ReviewTests(TestCase):
             self.assertContains(page, f"{reverse('settings')}?tab=import")
         self.assertContains(find, reverse("import_review", args=[self.job.pk]))
 
-    def test_discarding_takes_the_proposal_away(self):
+    def test_discarding_takes_the_proposal_away_until_part_of_it_is_written(self):
+        ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.APPLIED)
+        self.client.post(reverse("import_discard", args=[self.job.pk]))
+        self.assertTrue(ImportJob.objects.filter(pk=self.job.pk).exists())
+        ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.MATCHED)
+        # Nor while its first part is being written, from a page left open.
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.APPLYING)
+        self.client.post(reverse("import_discard", args=[self.job.pk]))
+        self.assertTrue(ImportJob.objects.filter(pk=self.job.pk).exists())
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.REVIEW)
+
         response = self.client.post(reverse("import_discard", args=[self.job.pk]))
 
         self.assertRedirects(response, LETTERBOXD)
@@ -598,6 +698,50 @@ class FindTests(TestCase):
         self.assertTrue(self.item.selected)
         self.assertEqual(self.item.movie.tmdb_id, 949)
 
+    def test_a_title_already_written_cannot_be_picked_again(self):
+        ImportItem.objects.filter(pk=self.item.pk).update(state=ImportItem.APPLIED)
+        other = ImportItem.objects.create(
+            job=self.job, source_ref="x", kind="movie", title="Thief", state=ImportItem.UNMATCHED
+        )
+
+        with patch("movies.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.get_movie_details.return_value = {"id": 949, "title": "Heat"}
+            self.client.post(reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "949"})
+        found = self.client.get(reverse("import_find", args=[self.item.pk]))
+
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.state, self.item.movie), (ImportItem.APPLIED, None))
+        self.assertRedirects(found, reverse("import_review", args=[self.job.pk]))
+        self.assertTrue(ImportItem.objects.filter(pk=other.pk, state=ImportItem.UNMATCHED).exists())
+
+    def test_a_title_written_or_finished_while_its_pick_was_read_from_tmdb_is_left_as_it_is(self):
+        heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="", tmdb_poster_path="")
+
+        def written_meanwhile(tmdb_id):
+            ImportItem.objects.filter(pk=self.item.pk).update(state=ImportItem.APPLIED)
+            return heat
+
+        with patch("imports.services.catalogue_movie", side_effect=written_meanwhile):
+            response = self.client.post(
+                reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "949"}, follow=True
+            )
+
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.state, self.item.movie), (ImportItem.APPLIED, None))
+        self.assertContains(response, "This title is no longer waiting for you.")
+
+        ImportItem.objects.filter(pk=self.item.pk).update(state=ImportItem.UNMATCHED)
+
+        def finished_meanwhile(tmdb_id):
+            ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.DONE)
+            return heat
+
+        with patch("imports.services.catalogue_movie", side_effect=finished_meanwhile):
+            self.client.post(reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "949"})
+
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.state, self.item.movie), (ImportItem.UNMATCHED, None))
+
     def test_picking_a_series_turns_the_row_into_one(self):
         with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             connector_cls.return_value.get_tv_details.return_value = {
@@ -627,12 +771,53 @@ class FindTests(TestCase):
         self.item.refresh_from_db()
         self.assertIsNone(self.item.movie)
 
-    def test_leaving_a_row_out_stops_the_list_asking(self):
-        response = self.client.post(reverse("import_skip", args=[self.item.pk]))
+    def test_leaving_out_the_last_title_waiting_finishes_the_import(self):
+        other = ImportItem.objects.create(
+            job=self.job, source_ref="x", kind="movie", title="Thief", state=ImportItem.UNMATCHED
+        )
+        leave_other_out = {"leave_out": other.pk}
+
+        response = self.client.post(reverse("import_ticks", args=[self.job.pk]), leave_other_out)
+
+        self.assertEqual(
+            [str(said) for said in get_messages(response.wsgi_request)], ["“Thief” is left out."]
+        )
+        self.assertRedirects(
+            response, f"{reverse('import_review', args=[self.job.pk])}#import-doubtful"
+        )
+        other.refresh_from_db()
+        self.job.refresh_from_db()
+        self.assertEqual((other.state, self.job.state), (ImportItem.LEFT_OUT, ImportJob.REVIEW))
+
+        self.client.post(reverse("import_skip", args=[self.item.pk]))
 
         self.item.refresh_from_db()
-        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
-        self.assertFalse(self.item.selected)
+        self.job.refresh_from_db()
+        self.assertEqual((self.item.state, self.job.state), (ImportItem.LEFT_OUT, ImportJob.DONE))
+
+    def test_a_title_left_out_can_be_taken_back(self):
+        # As a row left out before the state existed comes out of its migration: with no word.
+        ImportItem.objects.filter(pk=self.item.pk).update(state=ImportItem.LEFT_OUT, note="")
+        ImportItem.objects.create(
+            job=self.job, source_ref="x", kind="movie", title="Thief", state=ImportItem.UNMATCHED
+        )
+        self.assertContains(
+            self.client.get(reverse("import_review", args=[self.job.pk])),
+            f'form="import-form" class="btn btn-sm btn-outline-secondary" '
+            f'formaction="{reverse("import_ticks", args=[self.job.pk])}" name="take_back" '
+            f'value="{self.item.pk}"',
+        )
+
+        response = self.client.post(
+            reverse("import_ticks", args=[self.job.pk]),
+            {"take_back": self.item.pk, "keep": []},
+            follow=True,
+        )
+
+        self.item.refresh_from_db()
+        self.assertEqual((self.item.state, self.item.selected), (ImportItem.UNMATCHED, False))
+        self.assertNotEqual(self.item.note, "")
+        self.assertContains(response, "“Heat” is back among the titles to check.")
 
 
 class SettingsPanelTests(TestCase):
@@ -695,6 +880,30 @@ class SettingsPanelTests(TestCase):
 
     def test_a_service_nothing_answers_to_has_no_page(self):
         self.assertEqual(self.client.get(reverse("bring_from", args=["simkl"])).status_code, 404)
+
+    def test_an_import_left_open_is_in_the_account_menu_and_its_card_offers_to_finish_it(self):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.REVIEW)
+        rows = (("a", ImportItem.APPLIED), ("b", ImportItem.DOUBTFUL), ("c", ImportItem.MATCHED))
+        for ref, state in rows:
+            ImportItem.objects.create(job=job, source_ref=ref, kind="movie", title=ref, state=state)
+
+        with patch("connections.context_processors.titles_waiting_for", return_value=2):
+            response = self.client.get(f"{reverse('settings')}?tab=import")
+
+        self.assertContains(response, "Your account, 2 titles to sort, an import to finish")
+        # The page's own count of titles to check.
+        self.assertContains(
+            response,
+            '<span class="flex-grow-1">Import to finish</span>'
+            '<span class="badge rounded-pill text-bg-primary">1</span>',
+        )
+        self.assertContains(response, reverse("import_finish", args=[job.pk]))
+        self.assertNotContains(response, reverse("import_discard", args=[job.pk]))
+
+        ImportJob.objects.filter(pk=job.pk).update(state=ImportJob.APPLYING)
+        writing = self.client.get(f"{reverse('settings')}?tab=import")
+        self.assertContains(writing, "1 imported")
+        self.assertContains(writing, "See how it is going")
 
     def test_an_import_already_going_is_offered_instead_of_a_second_one(self):
         job = ImportJob.objects.create(

@@ -1,4 +1,4 @@
-"""Make the member's own lists out of an import, once their titles are written.
+"""Make the member's own lists out of an import, as each batch of its titles is written.
 
 Complete, never replace; a private list must not complete a public one of the same name.
 """
@@ -24,40 +24,50 @@ logger = logging.getLogger(__name__)
 
 
 def write_lists(job) -> None:
-    """Make or complete every list the job carries, and note on it which one it became."""
+    """Add the titles written since last time to the lists the job carries, making each the first
+    time; note on each draft which list it became.
+    """
     drafts = job.lists or []
     if not drafts:
         return
-    places = _places(job)
+    rows = list(_unlisted(job))
+    places = _places(rows)
     # Two lists under one name in the file stay two: never complete a list this import just made.
     made_here = {draft["list"] for draft in drafts if draft.get("list")}
     for draft in drafts:
-        if draft.get("list") or not places.get(draft["ref"]):
+        found = places.get(draft["ref"])
+        if not found:
             continue
         try:
-            made = _write_list(job.user, draft, places[draft["ref"]], made_here)
+            made = _write_list(job.user, draft, found, made_here)
         except Exception:
             # One list that fails must not stop the import finishing or the lists after it.
             logger.exception("imports.list.failed job=%s list=%s", job.pk, draft["ref"])
             continue
+        if made is None:
+            continue
         draft["list"] = made.pk
-        draft["added"] = len(places[draft["ref"]])
+        draft["added"] = draft.get("added", 0) + len(found)
         made_here.add(made.pk)
     job.lists = drafts
     job.save(update_fields=["lists", "updated_at"])
+    ImportItem.objects.filter(pk__in=[item.pk for item in rows]).update(listed=True)
 
 
-def _places(job) -> dict[str, list]:
-    """Return what each list holds among the items kept, as ``(place, note, work)``; a series is
-    listed whole, never one season.
-    """
-    places: dict[str, list] = {}
-    rows = (
-        job.items.filter(selected=True)
+def _unlisted(job):
+    """The rows written since the lists were last filled that are on any of them."""
+    return (
+        job.items.filter(selected=True, listed=False, state__in=ImportItem.WRITTEN)
         .exclude(lists=[])
-        .exclude(state=ImportItem.FAILED)
         .select_related("movie", "show")
     )
+
+
+def _places(rows) -> dict[str, list]:
+    """Return what each list holds among ``rows``, as ``(place, note, work)``; a series is listed
+    whole, never one season.
+    """
+    places: dict[str, list] = {}
     for item in rows:
         work = item.movie or item.show
         if work is None or item.season_id:
@@ -68,8 +78,14 @@ def _places(job) -> dict[str, list]:
 
 
 @transaction.atomic
-def _write_list(user, draft, places, made_here) -> List:
-    made = _own_list(user, draft, made_here)
+def _write_list(user, draft, places, made_here) -> List | None:
+    """Add ``places`` to the draft's list, made if need be; ``None`` if the member deleted it."""
+    if draft.get("list"):
+        made = List.objects.filter(owner=user, pk=draft["list"]).first()
+        if made is None:
+            return None
+    else:
+        made = _own_list(user, draft, made_here)
     for _rank, note, work in sorted(places, key=lambda place: place[0]):
         entry, created = entry_add(lst=made, work=work, by=user)
         if created and note:

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-27 22:12+0100\n"
+"POT-Creation-Date: 2026-11-28 19:55+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1662,6 +1662,10 @@ msgstr ""
 msgid "You unmuted %(handle)s."
 msgstr ""
 
+#: imports/decisions.py imports/services.py
+msgid "Nothing here answers to this title."
+msgstr ""
+
 #: imports/forms.py
 #, python-format
 msgid "That file is larger than %(limit)s, which no export should be."
@@ -1767,7 +1771,11 @@ msgid "This title could not be looked up: %(reason)s"
 msgstr ""
 
 #: imports/services.py
-msgid "Nothing here answers to this title."
+msgid "You left this one out in your last import."
+msgstr ""
+
+#: imports/services.py
+msgid "You picked this one in your last import."
 msgstr ""
 
 #: imports/services.py
@@ -1828,6 +1836,7 @@ msgid "Back to the list"
 msgstr ""
 
 #: imports/templates/imports/components/find_actions.html
+#: imports/templates/imports/components/item_row.html
 msgid "Leave this one out"
 msgstr ""
 
@@ -1939,6 +1948,10 @@ msgstr ""
 msgid "Find it"
 msgstr ""
 
+#: imports/templates/imports/components/item_row.html
+msgid "Take it back"
+msgstr ""
+
 #: imports/templates/imports/components/new_tab.html
 msgid ", in a new tab"
 msgstr ""
@@ -2019,7 +2032,21 @@ msgid "See how it is going"
 msgstr ""
 
 #: imports/templates/imports/components/waiting.html
+msgid "Carry on"
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
 msgid "Look at what was found"
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
+#: imports/templates/imports/review.html
+msgid "Finish this import? Titles not imported yet stay out."
+msgstr ""
+
+#: imports/templates/imports/components/waiting.html
+#: imports/templates/imports/review.html
+msgid "Finish the import"
 msgstr ""
 
 #: imports/templates/imports/components/waiting.html
@@ -2101,17 +2128,64 @@ msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "%(written)s added to your account."
+msgid "Writing what you kept — %(done)s of %(total)s so far."
 msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "%(kept)s were already there and were left as they are."
+msgid "%(counter)s added to your account."
+msgid_plural "%(counter)s added to your account."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Nothing was imported."
 msgstr ""
 
 #: imports/templates/imports/review.html
 #, python-format
-msgid "%(failed)s could not be written."
+msgid "%(counter)s was already there and was left as it is."
+msgid_plural "%(counter)s were already there and were left as they are."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s could not be written."
+msgid_plural "%(counter)s could not be written."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Check these first"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
+msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Ready to import"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s title was found beyond doubt. Untick anything you would rather not import."
+msgid_plural "%(counter)s titles were found beyond doubt. Untick anything you would rather not import."
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html
+msgid "Import what is ticked"
+msgstr ""
+
+#: imports/templates/imports/review.html
+#: moviebuff/templates/moviebuff/pwa/prompts.html
+#: users/templates/users/two_factor_enrol.html
+msgid "Not now"
 msgstr ""
 
 #: imports/templates/imports/review.html
@@ -2147,6 +2221,20 @@ msgid_plural "%(counter)s already there"
 msgstr[0] ""
 msgstr[1] ""
 
+#: imports/templates/imports/review.html
+#, python-format
+msgid "%(counter)s not imported"
+msgid_plural "%(counter)s not imported"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/templates/imports/review.html imports/templatetags/import_tally.py
+#, python-format
+msgid "%(counter)s left out"
+msgid_plural "%(counter)s left out"
+msgstr[0] ""
+msgstr[1] ""
+
 #: imports/templates/imports/review.html notifications/told.py
 msgid "See your account"
 msgstr ""
@@ -2155,41 +2243,33 @@ msgstr ""
 msgid "Import something else"
 msgstr ""
 
-#: imports/templates/imports/review.html
+#: imports/templatetags/import_tally.py
 #, python-format
-msgid "Writing what you kept — %(done)s of %(total)s so far."
-msgstr ""
-
-#: imports/templates/imports/review.html
-msgid "Check these first"
-msgstr ""
-
-#: imports/templates/imports/review.html
-#, python-format
-msgid "MovieBuff wasn't sure about %(counter)s title. It is left unticked — look at it, tick it if it is right, or find the right one."
-msgid_plural "MovieBuff wasn't sure about %(counter)s titles. They are left unticked — look at them, tick the ones that are right, or find the right ones."
+msgid "%(counter)s imported"
+msgid_plural "%(counter)s imported"
 msgstr[0] ""
 msgstr[1] ""
 
-#: imports/templates/imports/review.html
-msgid "Ready to import"
-msgstr ""
-
-#: imports/templates/imports/review.html
+#: imports/templatetags/import_tally.py
 #, python-format
-msgid "%(counter)s title was found beyond doubt and is ticked. Untick anything you would rather leave out."
-msgid_plural "%(counter)s titles were found beyond doubt and are ticked. Untick anything you would rather leave out."
+msgid "%(counter)s ready"
+msgid_plural "%(counter)s ready"
 msgstr[0] ""
 msgstr[1] ""
 
-#: imports/templates/imports/review.html
-msgid "Import what is ticked"
+#: imports/templatetags/import_tally.py
+#, python-format
+msgid "%(counter)s to check"
+msgid_plural "%(counter)s to check"
+msgstr[0] ""
+msgstr[1] ""
+
+#: imports/views.py
+msgid "This import is finished."
 msgstr ""
 
-#: imports/templates/imports/review.html
-#: moviebuff/templates/moviebuff/pwa/prompts.html
-#: users/templates/users/two_factor_enrol.html
-msgid "Not now"
+#: imports/views.py
+msgid "This import stopped. Start it again first."
 msgstr ""
 
 #: imports/views.py
@@ -2197,7 +2277,29 @@ msgid "This import is still running."
 msgstr ""
 
 #: imports/views.py
-msgid "Nothing is ticked, so there is nothing to import."
+msgid "Nothing new is ticked, so there is nothing to import."
+msgstr ""
+
+#: imports/views.py
+#, python-format
+msgid "“%(title)s” is back among the titles to check."
+msgstr ""
+
+#: imports/views.py
+msgid "Nothing else was waiting on you, so the import is finished."
+msgstr ""
+
+#: imports/views.py
+#, python-format
+msgid "“%(title)s” is left out."
+msgstr ""
+
+#: imports/views.py
+msgid "The import is finished."
+msgstr ""
+
+#: imports/views.py
+msgid "This title is no longer waiting for you."
 msgstr ""
 
 #: imports/views.py
@@ -2214,7 +2316,7 @@ msgid "“%(title)s” is set, and ticked."
 msgstr ""
 
 #: imports/views.py
-msgid "Left out."
+msgid "Part of this import is written: finish it instead."
 msgstr ""
 
 #: imports/views.py
@@ -8244,13 +8346,28 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
 #, python-format
+msgid "Your account, %(total)s title to sort, an import to finish"
+msgid_plural "Your account, %(total)s titles to sort, an import to finish"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+#, python-format
 msgid "Your account, %(total)s title to sort"
 msgid_plural "Your account, %(total)s titles to sort"
 msgstr[0] ""
 msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
+msgid "Your account, an import to finish"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
 msgid "Your account"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/nav.html
+msgid "Import to finish"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html

@@ -5,6 +5,9 @@
 ### Added
 
 - Links, @mentions and #hashtags in reviews and replies are links, and mentioned accounts are notified.
+- An import stays open: import what is ticked in several goes, then finish it.
+- An import left open shows in your account menu with how many titles are still to check.
+- Importing again from a service keeps the titles you matched by hand last time.
 
 ### Changed
 

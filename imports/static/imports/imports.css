@@ -24,6 +24,13 @@
   z-index: 1;
 }
 
+/* Above the phone's tab bar, which is fixed over the page's bottom edge. */
+@media (max-width: 991.98px) {
+  .import-actions {
+    bottom: var(--app-tabbar-clearance, 0);
+  }
+}
+
 .import-candidate-poster {
   width: 5rem;
   height: 7.5rem;

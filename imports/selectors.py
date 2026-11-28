@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from django.db.models import Count, Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
@@ -47,30 +48,37 @@ class Half:
         return self.total > 0
 
 
+DOUBTFUL = (ImportItem.DOUBTFUL, ImportItem.UNMATCHED)
+
+
 def review(job) -> dict:
-    """Return the proposal as the page draws it: what needs a decision first."""
+    """Return the proposal as the page draws it: what needs a decision first, then what is done.
+
+    Once the import is finished, what was neither written nor failed counts as left out.
+    """
     rows = list(job.items.select_related("movie", "show", "season").order_by("kind", "title", "pk"))
-    doubtful = Half()
-    ready = Half()
-    for row in rows:
-        _place(row, doubtful if row.needs_review else ready)
-    for half in (doubtful, ready):
-        half.series.sort(key=lambda group: (group.title or "").casefold())
+    finished = job.state == ImportJob.DONE
+    aside = (ImportItem.LEFT_OUT, *ImportItem.PENDING) if finished else (ImportItem.LEFT_OUT,)
+    written = _half_of(rows, ImportItem.APPLIED)
+    kept_as_is = _half_of(rows, ImportItem.UNCHANGED)
+    failed = [row for row in rows if row.state == ImportItem.FAILED]
     return {
-        "doubtful": doubtful,
-        "ready": ready,
-        # A finished import's result is drawn the same way so a member can still read it.
-        "written": _half_of(rows, ImportItem.APPLIED),
-        "kept_as_is": _half_of(rows, ImportItem.UNCHANGED),
-        "failed": [row for row in rows if row.state == ImportItem.FAILED],
+        "doubtful": _half_of(rows) if finished else _half_of(rows, *DOUBTFUL),
+        "ready": _half_of(rows) if finished else _half_of(rows, ImportItem.MATCHED),
+        "written": written,
+        "kept_as_is": kept_as_is,
+        "set_aside": _half_of(rows, *aside),
+        "failed": failed,
+        # Something was written: the import ends by finishing it, no longer by discarding it.
+        "written_any": bool(written or kept_as_is or failed),
         "made_lists": made_lists(job),
     }
 
 
-def _half_of(rows, state) -> Half:
+def _half_of(rows, *states) -> Half:
     half = Half()
     for row in rows:
-        if row.state == state:
+        if row.state in states:
             _place(row, half)
     half.series.sort(key=lambda group: (group.title or "").casefold())
     return half
@@ -119,6 +127,29 @@ def unfinished_job(user):
     """
     return (
         user.import_jobs.exclude(state__in=[ImportJob.DONE, ImportJob.FAILED])
+        .order_by("-created_at", "-pk")
+        .first()
+    )
+
+
+def open_import(user) -> ImportJob | None:
+    """Return the member's import waiting on them or writing a part, its rows counted by what is
+    left to do.
+    """
+
+    def rows(*states):
+        return Count("items", filter=Q(items__state__in=states))
+
+    return (
+        user.import_jobs.filter(state__in=[ImportJob.REVIEW, ImportJob.APPLYING])
+        .annotate(
+            imported=rows(*ImportItem.WRITTEN),
+            ready=rows(ImportItem.MATCHED),
+            to_check=rows(ImportItem.DOUBTFUL, ImportItem.UNMATCHED),
+            set_aside=rows(ImportItem.LEFT_OUT),
+            # Something was written: the import ends by finishing it, no longer by discarding it.
+            started=rows(*ImportItem.WRITTEN, ImportItem.FAILED),
+        )
         .order_by("-created_at", "-pk")
         .first()
     )

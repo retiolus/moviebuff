@@ -1,6 +1,6 @@
 {% load i18n static tv_tags %}
-{% comment %}One entry: what the export said beside what was found here. Takes `item`,
-`nested` under a series, `readonly` once written; the tick works with no script.{% endcomment %}
+{% comment %}One entry: what the export said beside what was found here. Takes `item`, its `job`,
+`nested` under a series, `readonly` once written or left out; the tick works with no script.{% endcomment %}
 <li class="import-row d-flex gap-2 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}">
   {% if readonly or item.state == 'unmatched' %}
   <span class="import-tick" aria-hidden="true"></span>
@@ -97,10 +97,15 @@
     </div>
 
     {% if item.needs_review and not readonly %}
+    {% comment %}Buttons of the review's form, so the ticks are kept before the page is left.{% endcomment %}
+    <div class="col-12 col-md-auto d-flex flex-wrap gap-1">
+      <button type="submit" class="btn btn-sm btn-outline-primary" formaction="{% url 'import_ticks' job.pk %}" name="find" value="{{ item.pk }}">{% translate "Find it" %}<span class="visually-hidden">: {{ item.title }}</span></button>
+      <button type="submit" class="btn btn-sm btn-link" formaction="{% url 'import_ticks' job.pk %}" name="leave_out" value="{{ item.pk }}">{% translate "Leave this one out" %}<span class="visually-hidden">: {{ item.title }}</span></button>
+    </div>
+    {% elif item.state == 'left_out' and job.state == 'review' %}
+    {% comment %}Drawn after the review's form, and sent with it so the ticks are kept.{% endcomment %}
     <div class="col-12 col-md-auto">
-      <a class="btn btn-sm btn-outline-primary" href="{% url 'import_find' item.pk %}">
-        {% translate "Find it" %}
-      </a>
+      <button type="submit" form="import-form" class="btn btn-sm btn-outline-secondary" formaction="{% url 'import_ticks' job.pk %}" name="take_back" value="{{ item.pk }}">{% translate "Take it back" %}<span class="visually-hidden">: {{ item.title }}</span></button>
     </div>
     {% endif %}
   </div>

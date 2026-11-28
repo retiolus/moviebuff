@@ -154,6 +154,7 @@ TEMPLATES = [
                 "moviebuff.context_processors.peers",
                 "moderation.context_processors.moderation",
                 "connections.context_processors.to_sort",
+                "imports.context_processors.open_import_of",
                 "moviebuff.context_processors.csp_nonce",
             ],
         },

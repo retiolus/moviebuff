@@ -5,9 +5,12 @@
 
     var BUSY = ':focus, input[type=checkbox]:checked, details[open]';
 
-    /* Capturing, so the question is asked before any handler on the form has sent anything. */
+    /* Capturing, so the question is asked before any handler on the form has sent anything.
+     * The button pressed may ask its own, as one of several in a form. */
     document.addEventListener('submit', function (event) {
-        var question = event.target.getAttribute('data-confirm');
+        var submitter = event.submitter;
+        var question = (submitter && submitter.getAttribute('data-confirm'))
+            || event.target.getAttribute('data-confirm');
         if (question && !window.confirm(question)) {
             event.preventDefault();
             event.stopImmediatePropagation();

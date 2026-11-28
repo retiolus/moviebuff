@@ -8,7 +8,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from imports import own_lists, selectors, services
+from imports import decisions, own_lists, selectors, services
 from imports.models import ImportItem, ImportJob
 from lists.models import List, ListEntry, Visibility
 from lists.services import list_create
@@ -71,6 +71,43 @@ class ListWritingTests(TestCase):
         self.assertEqual(made.entries.get(movie=self.heat).note, "The diner scene.")
         self.assertEqual(selectors.made_lists(job), [{"list": made, "skipped": 2}])
         self.assertEqual(job.items.get(source_ref="movie:2").outcome, "Kept for your lists.")
+
+    def test_each_part_of_an_import_adds_its_titles_to_the_list_the_first_part_made(self):
+        job = self.job({"ref": "5", "title": "Heists"})
+        self.item(job, "movie:1", [["5", 2, ""]], movie=self.heat)
+        thief = self.item(job, "movie:2", [["5", 1, ""]], selected=False, movie=self.thief)
+        services.apply(job)
+        made = List.objects.get(owner=self.user)
+        made.entries.get(movie=self.heat).delete()
+        ImportItem.objects.filter(pk=thief.pk).update(selected=True)
+
+        services.apply(job)
+
+        # Not one more list, and nothing the member took off it put back.
+        self.assertEqual([entry.work for entry in made.entries.all()], [self.thief])
+        self.assertEqual(List.objects.filter(owner=self.user).count(), 1)
+
+    def test_a_part_whose_run_was_cut_before_its_lists_fills_them_at_the_finish(self):
+        job = self.job({"ref": "5", "title": "Heists"})
+        ImportJob.objects.filter(pk=job.pk).update(state=ImportJob.REVIEW)
+        heat = self.item(job, "movie:1", [["5", 1, ""]], movie=self.heat)
+        ImportItem.objects.filter(pk=heat.pk).update(state=ImportItem.APPLIED)
+
+        decisions.finish(job)
+
+        self.assertEqual([entry.work for entry in List.objects.get().entries.all()], [self.heat])
+
+    def test_a_list_the_member_deleted_between_two_parts_is_not_made_again(self):
+        job = self.job({"ref": "5", "title": "Heists"})
+        self.item(job, "movie:1", [["5", 1, ""]], movie=self.heat)
+        thief = self.item(job, "movie:2", [["5", 2, ""]], selected=False, movie=self.thief)
+        services.apply(job)
+        List.objects.filter(owner=self.user).delete()
+        ImportItem.objects.filter(pk=thief.pk).update(selected=True)
+
+        services.apply(job)
+
+        self.assertFalse(List.objects.filter(owner=self.user).exists())
 
     def test_a_list_of_the_same_name_and_audience_is_completed_rather_than_doubled(self):
         held = list_create(owner=self.user, title="heists", visibility=Visibility.PUBLIC)

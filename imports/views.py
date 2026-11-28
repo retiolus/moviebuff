@@ -7,13 +7,14 @@ from __future__ import annotations
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from imports import selectors, services, sources, tasks
+from imports import decisions, selectors, services, sources, tasks
 from imports.forms import UploadForm
 from imports.models import ImportItem, ImportJob
 from moviebuff.catalogues import MOVIE, TV
@@ -22,6 +23,8 @@ from moviebuff.viewings import REVIEW_KEPT
 
 # The correction page shows the site's own search page size.
 PER_PAGE = 10
+# No row number is longer; Python refuses to read a much longer one.
+MAX_DIGITS = 18
 
 
 def _trail(job) -> dict:
@@ -97,28 +100,109 @@ def review(request, job_id):
     )
 
 
+def _closed(request, job):
+    """Say why a job takes no decision now and answer ``True``, or ``False`` when it does."""
+    if decisions.is_open(job):
+        return False
+    if job.state == ImportJob.DONE:
+        messages.error(request, _("This import is finished."))
+    elif job.state == ImportJob.FAILED:
+        messages.error(request, _("This import stopped. Start it again first."))
+    else:
+        messages.error(request, _("This import is still running."))
+    return True
+
+
+def _number(value) -> int | None:
+    """Read a row's number from the form; ``None`` for anything else, digits Python cannot read
+    included.
+    """
+    if value and value.isascii() and value.isdigit() and len(value) <= MAX_DIGITS:
+        return int(value)
+    return None
+
+
+def _ticked(request) -> set[int]:
+    """The rows the form carries ticked: an unticked box sends nothing."""
+    numbers = (_number(value) for value in request.POST.getlist("keep"))
+    return {number for number in numbers if number is not None}
+
+
 @login_required
 @require_POST
 def confirm(request, job_id):
-    """Keep what the member ticked, and write it.
+    """Write what is ticked and not written yet; the import stays open for the rest."""
+    job = _job_of(request, job_id)
+    if _closed(request, job):
+        return redirect("import_review", job_id=job.pk)
+    decisions.keep_ticked(job, _ticked(request))
+    if not decisions.start_writing(job):
+        job.refresh_from_db()
+        # A form sent twice finds the import already writing.
+        if not _closed(request, job):
+            messages.error(request, _("Nothing new is ticked, so there is nothing to import."))
+        return redirect("import_review", job_id=job.pk)
+    tasks.queue_apply(job, get_language())
+    return redirect("import_review", job_id=job.pk)
 
-    Read the ticks from what the form carries: an unticked box sends nothing.
+
+@login_required
+@require_POST
+def ticks(request, job_id):
+    """Keep the ticks as they are, then do what the button pressed asked.
+
+    Sent on every change when scripts run; without them, by every button of the form.
     """
     job = _job_of(request, job_id)
-    if job.is_running:
-        messages.error(request, _("This import is still running."))
+    from_script = request.headers.get("HX-Request") == "true"
+    if _closed(request, job):
+        if from_script:
+            # The page is stale: reloaded, it says why.
+            return HttpResponse(headers={"HX-Refresh": "true"})
         return redirect("import_review", job_id=job.pk)
+    decisions.keep_ticked(job, _ticked(request))
+    if from_script:
+        return HttpResponse(status=204)
+    review = reverse("import_review", args=[job.pk])
+    if item := _item_named(job, request.POST.get("find")):
+        return redirect("import_find", item_id=item.pk)
+    if item := _item_named(job, request.POST.get("leave_out")):
+        finished = _leave_out(request, item)
+        return redirect(review if finished else f"{review}#import-doubtful")
+    if item := _item_named(job, request.POST.get("take_back")):
+        if decisions.take_back(item):
+            messages.success(
+                request,
+                _("“%(title)s” is back among the titles to check.") % {"title": item.title},
+            )
+        return redirect(f"{review}#import-doubtful")
+    if "away" in request.POST:
+        return redirect(f"{reverse('settings')}?tab=import")
+    return redirect(review)
 
-    kept = {int(value) for value in request.POST.getlist("keep") if value.isdigit()}
-    rows = job.items.exclude(state__in=[ImportItem.UNMATCHED, ImportItem.APPLIED])
-    rows.filter(pk__in=kept).update(selected=True)
-    rows.exclude(pk__in=kept).update(selected=False)
 
-    if not job.items.filter(selected=True).exists():
-        messages.error(request, _("Nothing is ticked, so there is nothing to import."))
-        return redirect("import_review", job_id=job.pk)
+def _item_named(job, value):
+    number = _number(value)
+    return job.items.filter(pk=number).first() if number is not None else None
 
-    tasks.queue_apply(job, get_language())
+
+def _leave_out(request, item) -> bool:
+    """Leave a row out and say so; returns whether that ended the import."""
+    left, finished = decisions.leave_out(item)
+    if finished:
+        messages.success(request, _("Nothing else was waiting on you, so the import is finished."))
+    elif left:
+        messages.success(request, _("“%(title)s” is left out.") % {"title": item.title})
+    return finished
+
+
+@login_required
+@require_POST
+def finish(request, job_id):
+    """End the import: what is not imported yet stays out."""
+    job = _job_of(request, job_id)
+    if not _closed(request, job) and decisions.finish(job):
+        messages.success(request, _("The import is finished."))
     return redirect("import_review", job_id=job.pk)
 
 
@@ -140,9 +224,9 @@ def find(request, item_id):
 
     The export's year stays on the query only while the words are the export's own.
     """
-    item = get_object_or_404(
-        ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
-    )
+    item = _own_item(request, item_id)
+    if _not_pending(request, item):
+        return redirect("import_review", job_id=item.job_id)
     query = (request.GET.get("q") or item.title).strip()
     year = item.year if query.casefold() == (item.title or "").strip().casefold() else None
     results = services.candidates(item, query, year=year) if query else []
@@ -162,20 +246,41 @@ def find(request, item_id):
     )
 
 
+def _not_pending(request, item) -> bool:
+    """Say why a row takes no decision now and answer ``True``, or ``False`` when it does."""
+    if _closed(request, item.job):
+        return True
+    if not item.is_pending:
+        messages.error(request, _("This title is no longer waiting for you."))
+        return True
+    return False
+
+
+def _own_item(request, item_id) -> ImportItem:
+    """Return a row of the member's own imports, or 404."""
+    return get_object_or_404(
+        ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
+    )
+
+
 @login_required
 @require_POST
 def choose(request, item_id):
     """Tie a row to the title the member picked, and tick it."""
-    item = get_object_or_404(
-        ImportItem.objects.select_related("job"), pk=item_id, job__user=request.user
-    )
-    tmdb_id = request.POST.get("tmdb_id", "")
-    if not tmdb_id.isdigit():
+    item = _own_item(request, item_id)
+    if _not_pending(request, item):
+        return redirect("import_review", job_id=item.job_id)
+    tmdb_id = _number(request.POST.get("tmdb_id", ""))
+    if tmdb_id is None:
         messages.error(request, _("That is not a title MovieBuff can open."))
         return redirect("import_find", item_id=item.pk)
     # The picker offers both catalogues; anything else is nothing this server offered.
     kind = request.POST.get("kind", "")
-    if not services.choose(item, int(tmdb_id), kind if kind in (MOVIE, TV) else ""):
+    chosen = services.choose(item, tmdb_id, kind if kind in (MOVIE, TV) else "")
+    if chosen is None:
+        messages.error(request, _("This title is no longer waiting for you."))
+        return redirect("import_review", job_id=item.job_id)
+    if not chosen:
         messages.error(request, _("That title could not be read from TMDB. Try again in a moment."))
         return redirect("import_find", item_id=item.pk)
     messages.success(request, _("“%(title)s” is set, and ticked.") % {"title": item.title})
@@ -185,19 +290,24 @@ def choose(request, item_id):
 @login_required
 @require_POST
 def skip(request, item_id):
-    """Leave a row out for good, so the list stops asking about it."""
-    item = get_object_or_404(ImportItem, pk=item_id, job__user=request.user)
-    ImportItem.objects.filter(pk=item.pk).update(
-        selected=False, state=ImportItem.UNMATCHED, note=_("Left out.")
-    )
+    """Leave a row out, so the list stops asking about it."""
+    item = _own_item(request, item_id)
+    if not _not_pending(request, item):
+        _leave_out(request, item)
     return redirect("import_review", job_id=item.job_id)
 
 
 @login_required
 @require_POST
 def discard(request, job_id):
-    """Throw the whole proposal away. Nothing it wrote is undone."""
+    """Throw the whole proposal away, before anything is written: then, it is finished instead."""
     job = _job_of(request, job_id)
+    if job.state == ImportJob.APPLYING:
+        messages.error(request, _("This import is still running."))
+        return redirect("import_review", job_id=job.pk)
+    if services.started(job):
+        messages.error(request, _("Part of this import is written: finish it instead."))
+        return redirect("import_review", job_id=job.pk)
     found = sources.source(job.source)
     job.delete()
     messages.success(request, _("The import was discarded."))

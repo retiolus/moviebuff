@@ -121,10 +121,15 @@ See [federation.md](federation.md) for what travels between servers.
 - A day with more than 30 viewings is taken for a catch-up and its viewings arrive undated; a series you hid from your progress arrives as dropped unless you finished it.
 - When your server cannot be used — an address it cannot reach, a key refused, Quick Connect switched off, a Jellyfin too old for a code — the page says which, in your language, with what to do.
 - A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
-- You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added and what was already there.
+- You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added, what was already there and what was left out.
+- **An import stays open until you finish it**: Import what is ticked writes what is ticked and not written yet, and the rest waits for you, counted at the top of the page as imported, ready, to check and left out. Your ticks are kept as you tick, and when you leave the page. Your lists fill as each part is written.
+- Finish the import, at the top of the page and in the bar below it, ends it; what is not imported yet stays out. Leaving out the last title still waiting finishes it too. Before anything is written, an import is discarded instead.
+- Each title to check can be left out from the list, and taken back while the import is open.
 - A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.
 - Two titles of one import found as the same movie both arrive unticked, so neither viewing is lost.
 - Each row of the review shows the title as your export gave it, with the service's logo, beside what was found here, with its poster.
+- An import left open is in your account menu, with how many titles are still to check, and on its service's page with Carry on and Finish the import. Another import, or a Jellyfin library pull, waits until it is finished.
+- Importing again from the same service starts from your last import: a title you matched by hand comes back matched and ticked; one you left out is asked again, unticked, saying so; any other title is looked up afresh.
 - On the page searching for a row's title, Back to the list and Leave this one out sit above the results and below them.
 - The title found here for a row opens its page in a new tab, so your ticks are kept; so does each title offered when you search for one, a title not yet on this server being added as it opens.
 - A title from Letterboxd or MyAnimeList links to its page there, on the review and on the page that searches for it, in a new tab. A Letterboxd film only in your diary or reviews links to that entry of yours.
