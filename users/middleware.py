@@ -2,9 +2,10 @@
 
 from django.conf import settings
 from django.contrib import messages
+from django.db.models import Q
 from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
@@ -51,8 +52,10 @@ STILL_ALLOWED_FROZEN = frozenset(
 )
 
 
-def profile_columns(request) -> tuple[str, str, object] | None:
-    """Return the signed-in member's language, restriction and its end, in one query per request."""
+def profile_columns(request) -> tuple[str, str, object, object] | None:
+    """Return the signed-in member's language, restriction, its end and the last day they were
+    seen, in one query per request.
+    """
     if hasattr(request, "_profile_columns"):
         return request._profile_columns
     user = getattr(request, "user", None)
@@ -61,7 +64,7 @@ def profile_columns(request) -> tuple[str, str, object] | None:
         # Columns, not the profile: this runs on every authenticated request.
         row = (
             UserProfile.objects.filter(user=user)
-            .values_list("language", "restriction", "restriction_ends_at")
+            .values_list("language", "restriction", "restriction_ends_at", "last_seen_on")
             .first()
         )
     request._profile_columns = row
@@ -95,6 +98,23 @@ class UserLanguageMiddleware:
         if language not in dict(settings.LANGUAGES):
             return ""
         return language
+
+
+class MemberSeenMiddleware:
+    """Note the day a signed-in member uses the site, once a day, for NodeInfo's active users."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        row = profile_columns(request)
+        today = timezone.localdate()
+        # A tab left in the background still asks for news, saying so: nobody is there.
+        if row and row[3] != today and request.GET.get("away") != "1":
+            UserProfile.objects.filter(user=request.user).filter(
+                Q(last_seen_on__lt=today) | Q(last_seen_on__isnull=True)
+            ).update(last_seen_on=today)
+        return self.get_response(request)
 
 
 class MemberRestrictionMiddleware:

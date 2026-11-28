@@ -2,11 +2,13 @@
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from notifications.models import Notification
 from notifications.presence import in_view
 from notifications.selectors import unread_count
 from notifications.services import followed, reacted, remote_brief, tell_member
+from users.models import UserProfile
 
 from .harness import a_member, a_peer, a_post
 
@@ -232,6 +234,8 @@ class ServerTabTests(TestCase):
             reacted("Like", other, self.bob, ap_id=f"https://peer.example/likes/{n}")
             tell_member(self.alice, kind=Notification.DECISION, key=f"decision:{n}", url="/x/")
         tell_member(self.alice, kind=Notification.EXPORT, key="export:1", url="/x/")
+        # Seen already today: the day's first visit writes once more.
+        UserProfile.objects.filter(user=self.alice).update(last_seen_on=timezone.localdate())
 
         with self.assertNumQueries(QUERIES_FOR_THE_PAGE):
             response = self.client.get(reverse("notifications"))

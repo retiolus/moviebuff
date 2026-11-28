@@ -321,6 +321,7 @@ class ArchiveContentTests(ArchiveCase):
         self.assertEqual(account["username"], "ada")
         self.assertEqual(account["email"], "ada@example.test")
         self.assertEqual(account["activitypub_id"], self.actor.actor_id)
+        self.assertIn("last_seen_on", account)
         self.assertEqual(account["profile"]["display_name"], "Ada L.")
         self.assertIs(account["settings"]["push_on_like"], True)
         self.assertIs(account["settings"]["push_on_boost"], False)

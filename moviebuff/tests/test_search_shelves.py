@@ -90,6 +90,9 @@ class SearchShelvesTests(TestCase):
 
     def test_the_shelves_cost_the_same_however_full_they_are(self):
         self.client.force_login(self.user)
+        # The day's first visit is noted once; what follows is what the shelves cost.
+        self.queries()
+        cache.clear()
         Watched.objects.create(user=self.user, movie=self.fight_club, watched_date=timezone.now())
         one = self.queries()
         cache.clear()

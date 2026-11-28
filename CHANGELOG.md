@@ -8,6 +8,10 @@
 - Feeds and hashtag pages scroll back through their latest 800 posts.
 - The admin no longer deletes movies, series or members' series entries.
 
+### Fixed
+
+- NodeInfo counts as active the members who used the site lately, and leaves out suspended accounts.
+
 ## 0.4.1 — 2026-11-27
 
 ### Fixed

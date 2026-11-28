@@ -125,6 +125,7 @@ def account(user, actor, now: datetime) -> dict:
         "date_joined": user.date_joined,
         "activitypub_id": actor.actor_id if actor else None,
         "terms_accepted_at": profile.terms_accepted_at if profile else None,
+        "last_seen_on": profile.last_seen_on if profile else None,
         "profile": {name: getattr(profile, name, "") for name in PROFILE_FIELDS},
         "settings": {name: getattr(profile, name, None) for name in SETTINGS_FIELDS},
     }

@@ -278,6 +278,8 @@ class UserProfile(models.Model):
     avatar_url = models.URLField(blank=True, default="")
     # One instant, not a flag per line: the badge counts what is newer. Null counts everything.
     notifications_seen_at = models.DateTimeField(null=True, blank=True)
+    # The last day the member used the site signed in, as Mastodon counts its active users.
+    last_seen_on = models.DateField(null=True, blank=True)
     # Which notifications interrupt a device with MovieBuff closed (the page shows all). Off by
     # default for the high-volume three: a member buried in pushes mutes the app in the OS for good.
     push_on_reply = models.BooleanField(default=True)

@@ -1,16 +1,29 @@
 import json
 import re
+from datetime import timedelta
+from importlib import import_module
 from unittest.mock import patch
 
 import requests
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connection
 from django.test import RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
 
+from fedi.models import FediActivity
 from fedi.tests.fakes import ServedBody, resolving_publicly
 from fedi.utils import advertises_moviebuff, nodeinfo_of_host
 from fedi.views import nodeinfo_2_0, nodeinfo_2_1, nodeinfo_wellknown
 from moviebuff.version import Version
+from users.models import Restriction
+
+seen_when_last_signed_in = import_module(
+    "users.migrations.0029_profile_last_seen_on"
+).seen_when_last_signed_in
 
 # The NodeInfo schema constrains software.name to this pattern.
 SOFTWARE_NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")
@@ -59,6 +72,78 @@ class NodeInfoTests(TestCase):
         self.assertEqual(data["software"]["version"], "1.0.0+2.4802b251")
         self.assertEqual(data["protocols"], ["activitypub", "neodb"])
         self.assertEqual(data["usage"]["users"]["total"], 1)
+
+    def test_usage_counts_members_who_used_the_site_lately_and_their_posts(self):
+        User = get_user_model()
+        now = timezone.now()
+
+        def member(name, *, signed_in_days_ago=None, restriction="", active=True):
+            user = User.objects.create_user(username=name, is_active=active)
+            if signed_in_days_ago is not None:
+                user.last_login = now - timedelta(days=signed_in_days_ago)
+                user.save(update_fields=["last_login"])
+            if restriction:
+                user.userprofile.restriction = restriction
+                user.userprofile.save(update_fields=["restriction"])
+            return user
+
+        def posts(user, n, *, kind="Create", visibility="public"):
+            for i in range(n):
+                FediActivity.objects.create(
+                    actor=user.fediactor,
+                    ap_id=f"https://example.com/activities/{user.username}-{kind}-{visibility}-{i}",
+                    type=kind,
+                    payload={"type": kind, "object": {"type": "Note"}},
+                    visibility=visibility,
+                )
+
+        today = member("today", signed_in_days_ago=1)
+        posts(today, 1)
+        # An edited post is rewritten in place as its Update; one kept to its author is no post.
+        posts(today, 1, kind="Update")
+        posts(today, 2, visibility="direct")
+        member("last_season", signed_in_days_ago=90)
+        posts(member("long_ago", signed_in_days_ago=400), 1)
+        member("never")
+        posts(member("suspended", signed_in_days_ago=1, restriction=Restriction.SUSPENDED), 3)
+        member("leaving", signed_in_days_ago=1, restriction=Restriction.LEAVING)
+        member("limited", signed_in_days_ago=1, restriction=Restriction.LIMITED)
+        member("inactive", signed_in_days_ago=1, active=False)
+        # Seen since the column was added from the day each last signed in.
+        seen_when_last_signed_in(apps, None)
+        reader = member("reader", signed_in_days_ago=400)
+        reader.userprofile.last_seen_on = timezone.localdate(now - timedelta(days=2))
+        reader.userprofile.save(update_fields=["last_seen_on"])
+        rf = RequestFactory()
+
+        for version, view in (("2.1", nodeinfo_2_1), ("2.0", nodeinfo_2_0)):
+            with self.subTest(version=version):
+                usage = json.loads(view(rf.get(f"/nodeinfo/{version}")).content)["usage"]
+
+                self.assertEqual(
+                    usage["users"], {"total": 6, "activeMonth": 3, "activeHalfyear": 4}
+                )
+                self.assertEqual(usage["localPosts"], 3)
+
+    def test_a_members_day_on_the_site_is_noted_once_a_day(self):
+        user = get_user_model().objects.create_user(username="ada")
+        profile = user.userprofile
+
+        def visit(page="/about/"):
+            with CaptureQueriesContext(connection) as queries:
+                self.client.get(page)
+            profile.refresh_from_db()
+            return [q["sql"] for q in queries if q["sql"].startswith("UPDATE")]
+
+        self.assertEqual((visit(), profile.last_seen_on), ([], None))
+        self.client.force_login(user)
+        self.assertEqual((len(visit()), profile.last_seen_on), (1, timezone.localdate()))
+        self.assertEqual(visit(), [])
+        profile.last_seen_on = timezone.localdate() - timedelta(days=1)
+        profile.save(update_fields=["last_seen_on"])
+        # A tab left in the background asking for news is nobody there.
+        self.assertEqual(visit(reverse("notification_count") + "?away=1"), [])
+        self.assertEqual((len(visit()), profile.last_seen_on), (1, timezone.localdate()))
 
     def test_advertises_neodb_alongside_activitypub(self):
         rf = RequestFactory()

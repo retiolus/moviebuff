@@ -2,7 +2,6 @@ import json
 import mimetypes
 import re
 from collections.abc import Callable
-from datetime import timedelta
 from functools import wraps
 from typing import Any, NamedTuple
 from urllib.parse import urlparse
@@ -139,6 +138,7 @@ from .models import (
     FediReply,
     is_suspended_member,
 )
+from .selectors_nodeinfo import nodeinfo_usage
 from .services.hashtags import hidden_hashtags
 from .services.movies import ensure_movie_from_note
 from .services.note_collections import likes_of, public_answers_of, public_shares_of, served
@@ -956,20 +956,8 @@ NODEINFO_SOFTWARE_NAME = "moviebuff"
 NODEINFO_HOMEPAGE = REPOSITORY
 
 
-def _nodeinfo_active_users(since):
-    """Count local accounts that published anything since ``since``."""
-    return (
-        FediActivity.objects.filter(created_at__gte=since, deleted_at__isnull=True)
-        .values("actor__user_id")
-        .distinct()
-        .count()
-    )
-
-
 def _nodeinfo_document(version):
     """Build the NodeInfo document for schema ``version``."""
-    User = get_user_model()
-    now = timezone.now()
     software = {
         "name": NODEINFO_SOFTWARE_NAME,
         "version": str(running_version()),
@@ -986,16 +974,7 @@ def _nodeinfo_document(version):
         "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": registration_mode() != RegistrationMode.CLOSED,
-        "usage": {
-            "users": {
-                "total": User.objects.count(),
-                "activeMonth": _nodeinfo_active_users(now - timedelta(days=30)),
-                "activeHalfyear": _nodeinfo_active_users(now - timedelta(days=180)),
-            },
-            "localPosts": FediActivity.objects.filter(
-                type="Create", payload__object__type="Note", deleted_at__isnull=True
-            ).count(),
-        },
+        "usage": nodeinfo_usage(timezone.now()),
         "metadata": {
             "nodeName": settings.NODEINFO_NODE_NAME,
             "nodeDescription": settings.NODEINFO_NODE_DESCRIPTION,

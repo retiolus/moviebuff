@@ -119,6 +119,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # After authentication: a member's stored choice outranks the browser's header.
     "users.middleware.UserLanguageMiddleware",
+    "users.middleware.MemberSeenMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     # After the messages, and after the language middleware that fetches the profile.
     "users.middleware.MemberRestrictionMiddleware",
