@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 21:37+0100\n"
+"POT-Creation-Date: 2026-11-28 22:24+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -262,93 +262,6 @@ msgstr "Ebatzi gabe"
 #: users/templates/users/data_export.html
 msgid "Failed"
 msgstr "Huts egin du"
-
-#: connections/refusals.py
-msgid "That is not a web address. Check it."
-msgstr "Hori ez da web-helbide bat. Egiaztatu."
-
-#: connections/refusals.py
-msgid "The address has to start with https://."
-msgstr "Helbideak https:// izan behar du hasieran."
-
-#: connections/refusals.py
-msgid "That address names no server. Check it."
-msgstr "Helbide horrek ez du zerbitzaririk identifikatzen. Egiaztatu."
-
-#: connections/refusals.py
-#, python-format
-msgid "No server answers to %(host)s. Check the address for a typo."
-msgstr "Ez du zerbitzaririk erantzuten %(host)s helbidean. Egiaztatu akatsik ez dagoela."
-
-#: connections/refusals.py
-#, python-format
-msgid "Looking up %(host)s took too long. Try again in a moment."
-msgstr "%(host)s bilatzeak denbora gehiegi hartu du. Saiatu berriro pixka bat geroago."
-
-#: connections/refusals.py
-#, python-format
-msgid "%(host)s is on a private network. Give an address reachable from the internet."
-msgstr "%(host)s sare pribatu batean dago. Eman Internetetik irisgarria den helbide bat."
-
-#: connections/refusals.py
-#, python-format
-msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
-msgstr "Ez dago erantzunik %(host)s helbidean. Egiaztatu zerbitzaria piztuta dagoela eta Internetetik irisgarria dela."
-
-#: connections/refusals.py
-msgid "Your server refused access. Check your key, or ask for a new code."
-msgstr "Zure zerbitzariak sarbidea ukatu du. Egiaztatu gakoa edo eskatu beste kode bat."
-
-#: connections/refusals.py
-msgid "Your server redirects that address. Give the address it leads to."
-msgstr "Zure zerbitzariak helbide horretatik birbideratzen du. Eman azken helbidea."
-
-#: connections/refusals.py
-msgid "No media server answers at that address. Check it, including any path after the name."
-msgstr "Ez dago multimedia-zerbitzaririk helbide horretan. Egiaztatu helbide osoa, izenaren ondoko bidea barne."
-
-#: connections/refusals.py
-#, python-format
-msgid "Your server answered with error %(status)s. Try again later."
-msgstr "Zure zerbitzariak %(status)s errorea itzuli du. Saiatu geroago."
-
-#: connections/refusals.py
-msgid "Your server sent too much at once. Bring your library across with a file instead."
-msgstr "Zure zerbitzariak datu gehiegi bidali ditu batera. Inportatu liburutegia fitxategi baten bidez."
-
-#: connections/refusals.py
-msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
-msgstr "Zure zerbitzariak denbora gehiegi behar izan du erantzuteko. Saiatu geroago edo inportatu liburutegia fitxategi baten bidez."
-
-#: connections/refusals.py
-msgid "That address sent an answer that cannot be read. Check that it is your server's."
-msgstr "Helbide horretatik erantzun irakurtezin bat jaso da. Egiaztatu zure zerbitzariarena dela."
-
-#: connections/refusals.py
-msgid "That address does not answer like Jellyfin. Check it."
-msgstr "Helbide horrek ez du Jellyfinen moduan erantzuten. Egiaztatu."
-
-#: connections/refusals.py
-msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
-msgstr "Quick Connect desgaituta dago zure Jellyfinen. Administratzaileak Kontrol-panela → Orokorra atalean gaitu behar du."
-
-#: connections/refusals.py
-msgid "Your Jellyfin is too old for a code. Use a key instead."
-msgstr "Zure Jellyfin bertsioa zaharregia da kodea erabiltzeko. Erabili gako bat."
-
-#: connections/refusals.py
-msgid "Your server did not accept that code. Ask for a new one."
-msgstr "Zure zerbitzariak ez du kode hori onartu. Eskatu beste bat."
-
-#: connections/refusals.py
-msgid "Your server did not say whose key that is. Fill in the account whose library to read."
-msgstr "Zure zerbitzariak ez du adierazi norena den gakoa. Zehaztu zein konturen liburutegia irakurri behar den."
-
-#: connections/refusals.py
-#, fuzzy
-#| msgid "A library cannot be fetched from that kind of server."
-msgid "MovieBuff cannot get a library from that kind of server."
-msgstr "Zerbitzari honek ez ditu mota horretako gertaerak kudeatzen."
 
 #: connections/rows.py
 #, python-format
@@ -8227,6 +8140,93 @@ msgstr "Zerbitzari honetan erregistratutako filmen kronologia"
 #| msgid "Log the movies you watch, rate them, review them, and follow movie lovers anywhere on the Fediverse."
 msgid "Log the movies you watch, rate them, review them, and follow other movie lovers."
 msgstr "Erregistratu ikusten dituzun filmak, baloratu, idatzi iritziak eta jarraitu zinemazaleei Fedibertsoko edozein lekutan."
+
+#: moviebuff/refusals.py
+msgid "That is not a web address. Check it."
+msgstr "Hori ez da web-helbide bat. Egiaztatu."
+
+#: moviebuff/refusals.py
+msgid "The address has to start with https://."
+msgstr "Helbideak https:// izan behar du hasieran."
+
+#: moviebuff/refusals.py
+msgid "That address names no server. Check it."
+msgstr "Helbide horrek ez du zerbitzaririk identifikatzen. Egiaztatu."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "No server answers to %(host)s. Check the address for a typo."
+msgstr "Ez du zerbitzaririk erantzuten %(host)s helbidean. Egiaztatu akatsik ez dagoela."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Looking up %(host)s took too long. Try again in a moment."
+msgstr "%(host)s bilatzeak denbora gehiegi hartu du. Saiatu berriro pixka bat geroago."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "%(host)s is on a private network. Give an address reachable from the internet."
+msgstr "%(host)s sare pribatu batean dago. Eman Internetetik irisgarria den helbide bat."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
+msgstr "Ez dago erantzunik %(host)s helbidean. Egiaztatu zerbitzaria piztuta dagoela eta Internetetik irisgarria dela."
+
+#: moviebuff/refusals.py
+msgid "Your server refused access. Check your key, or ask for a new code."
+msgstr "Zure zerbitzariak sarbidea ukatu du. Egiaztatu gakoa edo eskatu beste kode bat."
+
+#: moviebuff/refusals.py
+msgid "Your server redirects that address. Give the address it leads to."
+msgstr "Zure zerbitzariak helbide horretatik birbideratzen du. Eman azken helbidea."
+
+#: moviebuff/refusals.py
+msgid "No media server answers at that address. Check it, including any path after the name."
+msgstr "Ez dago multimedia-zerbitzaririk helbide horretan. Egiaztatu helbide osoa, izenaren ondoko bidea barne."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Your server answered with error %(status)s. Try again later."
+msgstr "Zure zerbitzariak %(status)s errorea itzuli du. Saiatu geroago."
+
+#: moviebuff/refusals.py
+msgid "Your server sent too much at once. Bring your library across with a file instead."
+msgstr "Zure zerbitzariak datu gehiegi bidali ditu batera. Inportatu liburutegia fitxategi baten bidez."
+
+#: moviebuff/refusals.py
+msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
+msgstr "Zure zerbitzariak denbora gehiegi behar izan du erantzuteko. Saiatu geroago edo inportatu liburutegia fitxategi baten bidez."
+
+#: moviebuff/refusals.py
+msgid "That address sent an answer that cannot be read. Check that it is your server's."
+msgstr "Helbide horretatik erantzun irakurtezin bat jaso da. Egiaztatu zure zerbitzariarena dela."
+
+#: moviebuff/refusals.py
+msgid "That address does not answer like Jellyfin. Check it."
+msgstr "Helbide horrek ez du Jellyfinen moduan erantzuten. Egiaztatu."
+
+#: moviebuff/refusals.py
+msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
+msgstr "Quick Connect desgaituta dago zure Jellyfinen. Administratzaileak Kontrol-panela → Orokorra atalean gaitu behar du."
+
+#: moviebuff/refusals.py
+msgid "Your Jellyfin is too old for a code. Use a key instead."
+msgstr "Zure Jellyfin bertsioa zaharregia da kodea erabiltzeko. Erabili gako bat."
+
+#: moviebuff/refusals.py
+msgid "Your server did not accept that code. Ask for a new one."
+msgstr "Zure zerbitzariak ez du kode hori onartu. Eskatu beste bat."
+
+#: moviebuff/refusals.py
+msgid "Your server did not say whose key that is. Fill in the account whose library to read."
+msgstr "Zure zerbitzariak ez du adierazi norena den gakoa. Zehaztu zein konturen liburutegia irakurri behar den."
+
+#: moviebuff/refusals.py
+#, fuzzy
+#| msgid "A library cannot be fetched from that kind of server."
+msgid "MovieBuff cannot get a library from that kind of server."
+msgstr "Zerbitzari honek ez ditu mota horretako gertaerak kudeatzen."
 
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"

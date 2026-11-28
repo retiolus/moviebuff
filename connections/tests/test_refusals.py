@@ -10,10 +10,10 @@ from django.utils import translation
 
 from connections import services, tasks
 from connections.models import MediaServerConnection
-from connections.refusals import said
 from connections.tests.test_library import _Response, a_connector, answering
 from connectors import media_server
 from connectors.media_server import Refusal, ServerRefused, UnreachableServer
+from moviebuff.refusals import said
 from users.models import get_or_create_profile
 
 AN_ADDRESS = "https://jellyfin.example.org"

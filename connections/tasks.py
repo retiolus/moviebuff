@@ -14,11 +14,12 @@ from django.utils import translation
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 
-from connections import ingest, links, preparing, refusals, services
+from connections import ingest, links, preparing, services
 from connections.models import InboxEvent, MediaServerConnection
 from connectors.media_server import UnreachableServer
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
+from moviebuff import refusals
 from tv.models import TvShow
 from tv.services.catalogue import TmdbUnreachable, ensure_season
 from users.selectors_restrictions import is_held_back

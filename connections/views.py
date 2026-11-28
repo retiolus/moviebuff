@@ -17,12 +17,13 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
-from connections import ingest, known_services, refusals, selectors, services, tasks
+from connections import ingest, known_services, selectors, services, tasks
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
 from connections.models import MediaServerConnection
 from connections.rows import form_ids
 from connectors.media_server import UnreachableServer
 from imports.selectors import unfinished_job
+from moviebuff import refusals
 from moviebuff.bring_from import render_page
 from moviebuff.throttle import client_address, within_budget
 

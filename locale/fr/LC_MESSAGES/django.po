@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 21:37+0100\n"
+"POT-Creation-Date: 2026-11-28 22:24+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -245,91 +245,6 @@ msgstr "Introuvable"
 #: users/templates/users/data_export.html
 msgid "Failed"
 msgstr "Échec"
-
-#: connections/refusals.py
-msgid "That is not a web address. Check it."
-msgstr "Ce n'est pas une adresse web. Vérifiez-la."
-
-#: connections/refusals.py
-msgid "The address has to start with https://."
-msgstr "L'adresse doit commencer par https://."
-
-#: connections/refusals.py
-msgid "That address names no server. Check it."
-msgstr "Cette adresse ne désigne aucun serveur. Vérifiez-la."
-
-#: connections/refusals.py
-#, python-format
-msgid "No server answers to %(host)s. Check the address for a typo."
-msgstr "Aucun serveur ne répond au nom %(host)s. Vérifiez qu'il n'y a pas de faute de frappe."
-
-#: connections/refusals.py
-#, python-format
-msgid "Looking up %(host)s took too long. Try again in a moment."
-msgstr "La recherche de %(host)s a pris trop de temps. Réessayez dans un instant."
-
-#: connections/refusals.py
-#, python-format
-msgid "%(host)s is on a private network. Give an address reachable from the internet."
-msgstr "%(host)s est sur un réseau privé. Donnez une adresse joignable depuis Internet."
-
-#: connections/refusals.py
-#, python-format
-msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
-msgstr "Rien n'a répondu à %(host)s. Vérifiez que votre serveur est allumé et joignable depuis Internet."
-
-#: connections/refusals.py
-msgid "Your server refused access. Check your key, or ask for a new code."
-msgstr "Votre serveur a refusé l'accès. Vérifiez votre clé, ou demandez un nouveau code."
-
-#: connections/refusals.py
-msgid "Your server redirects that address. Give the address it leads to."
-msgstr "Votre serveur redirige cette adresse. Donnez celle vers laquelle elle mène."
-
-#: connections/refusals.py
-msgid "No media server answers at that address. Check it, including any path after the name."
-msgstr "Aucun serveur multimédia ne répond à cette adresse. Vérifiez-la, y compris le chemin après le nom."
-
-#: connections/refusals.py
-#, python-format
-msgid "Your server answered with error %(status)s. Try again later."
-msgstr "Votre serveur a répondu par l'erreur %(status)s. Réessayez plus tard."
-
-#: connections/refusals.py
-msgid "Your server sent too much at once. Bring your library across with a file instead."
-msgstr "Votre serveur a envoyé trop de données d'un coup. Importez plutôt votre bibliothèque avec un fichier."
-
-#: connections/refusals.py
-msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
-msgstr "Votre serveur a mis trop de temps à répondre. Réessayez plus tard, ou importez votre bibliothèque avec un fichier."
-
-#: connections/refusals.py
-msgid "That address sent an answer that cannot be read. Check that it is your server's."
-msgstr "Cette adresse a renvoyé une réponse illisible. Vérifiez que c'est bien celle de votre serveur."
-
-#: connections/refusals.py
-msgid "That address does not answer like Jellyfin. Check it."
-msgstr "Cette adresse ne répond pas comme un Jellyfin. Vérifiez-la."
-
-#: connections/refusals.py
-msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
-msgstr "La connexion rapide est désactivée sur votre Jellyfin. Son administrateur l'active dans Tableau de bord, puis Général."
-
-#: connections/refusals.py
-msgid "Your Jellyfin is too old for a code. Use a key instead."
-msgstr "Votre Jellyfin est trop ancien pour un code. Utilisez plutôt une clé."
-
-#: connections/refusals.py
-msgid "Your server did not accept that code. Ask for a new one."
-msgstr "Votre serveur n'a pas accepté ce code. Demandez-en un nouveau."
-
-#: connections/refusals.py
-msgid "Your server did not say whose key that is. Fill in the account whose library to read."
-msgstr "Votre serveur n'a pas dit à qui appartient cette clé. Indiquez le compte dont la bibliothèque sera lue."
-
-#: connections/refusals.py
-msgid "MovieBuff cannot get a library from that kind of server."
-msgstr "MovieBuff ne sait pas récupérer une bibliothèque depuis ce type de serveur."
 
 #: connections/rows.py
 #, python-format
@@ -8030,6 +7945,91 @@ msgstr "Le fil des films vus sur MovieBuff"
 #: moviebuff/pwa/views.py
 msgid "Log the movies you watch, rate them, review them, and follow other movie lovers."
 msgstr "Notez et critiquez les films que vous voyez, gardez-en la trace, et suivez d'autres cinéphiles."
+
+#: moviebuff/refusals.py
+msgid "That is not a web address. Check it."
+msgstr "Ce n'est pas une adresse web. Vérifiez-la."
+
+#: moviebuff/refusals.py
+msgid "The address has to start with https://."
+msgstr "L'adresse doit commencer par https://."
+
+#: moviebuff/refusals.py
+msgid "That address names no server. Check it."
+msgstr "Cette adresse ne désigne aucun serveur. Vérifiez-la."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "No server answers to %(host)s. Check the address for a typo."
+msgstr "Aucun serveur ne répond au nom %(host)s. Vérifiez qu'il n'y a pas de faute de frappe."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Looking up %(host)s took too long. Try again in a moment."
+msgstr "La recherche de %(host)s a pris trop de temps. Réessayez dans un instant."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "%(host)s is on a private network. Give an address reachable from the internet."
+msgstr "%(host)s est sur un réseau privé. Donnez une adresse joignable depuis Internet."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
+msgstr "Rien n'a répondu à %(host)s. Vérifiez que votre serveur est allumé et joignable depuis Internet."
+
+#: moviebuff/refusals.py
+msgid "Your server refused access. Check your key, or ask for a new code."
+msgstr "Votre serveur a refusé l'accès. Vérifiez votre clé, ou demandez un nouveau code."
+
+#: moviebuff/refusals.py
+msgid "Your server redirects that address. Give the address it leads to."
+msgstr "Votre serveur redirige cette adresse. Donnez celle vers laquelle elle mène."
+
+#: moviebuff/refusals.py
+msgid "No media server answers at that address. Check it, including any path after the name."
+msgstr "Aucun serveur multimédia ne répond à cette adresse. Vérifiez-la, y compris le chemin après le nom."
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Your server answered with error %(status)s. Try again later."
+msgstr "Votre serveur a répondu par l'erreur %(status)s. Réessayez plus tard."
+
+#: moviebuff/refusals.py
+msgid "Your server sent too much at once. Bring your library across with a file instead."
+msgstr "Votre serveur a envoyé trop de données d'un coup. Importez plutôt votre bibliothèque avec un fichier."
+
+#: moviebuff/refusals.py
+msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
+msgstr "Votre serveur a mis trop de temps à répondre. Réessayez plus tard, ou importez votre bibliothèque avec un fichier."
+
+#: moviebuff/refusals.py
+msgid "That address sent an answer that cannot be read. Check that it is your server's."
+msgstr "Cette adresse a renvoyé une réponse illisible. Vérifiez que c'est bien celle de votre serveur."
+
+#: moviebuff/refusals.py
+msgid "That address does not answer like Jellyfin. Check it."
+msgstr "Cette adresse ne répond pas comme un Jellyfin. Vérifiez-la."
+
+#: moviebuff/refusals.py
+msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
+msgstr "La connexion rapide est désactivée sur votre Jellyfin. Son administrateur l'active dans Tableau de bord, puis Général."
+
+#: moviebuff/refusals.py
+msgid "Your Jellyfin is too old for a code. Use a key instead."
+msgstr "Votre Jellyfin est trop ancien pour un code. Utilisez plutôt une clé."
+
+#: moviebuff/refusals.py
+msgid "Your server did not accept that code. Ask for a new one."
+msgstr "Votre serveur n'a pas accepté ce code. Demandez-en un nouveau."
+
+#: moviebuff/refusals.py
+msgid "Your server did not say whose key that is. Fill in the account whose library to read."
+msgstr "Votre serveur n'a pas dit à qui appartient cette clé. Indiquez le compte dont la bibliothèque sera lue."
+
+#: moviebuff/refusals.py
+msgid "MovieBuff cannot get a library from that kind of server."
+msgstr "MovieBuff ne sait pas récupérer une bibliothèque depuis ce type de serveur."
 
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"
