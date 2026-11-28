@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 19:55+0100\n"
+"POT-Creation-Date: 2026-11-28 20:18+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -832,7 +832,7 @@ msgstr "Ahaztuta. Lehendik gehitutako ikustaldiek bere horretan jarraituko dute,
 msgid "That link was already gone."
 msgstr "Lotura hori dagoeneko ezabatuta zegoen."
 
-#: connections/views.py imports/views.py
+#: connections/views.py imports/services.py imports/views.py
 msgid "Finish or discard the import you already have before starting another."
 msgstr "Amaitu edo baztertu lehendik hasitako inportazioa beste bat hasi aurretik."
 

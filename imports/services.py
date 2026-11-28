@@ -21,13 +21,14 @@ from connectors.tmdb_connector import TMDbConnector
 from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
 from imports.own_lists import write_lists
+from imports.selectors import unfinished_job
 from imports.sources import Entry, Refused, source
 from imports.writing.films import held_movie, write_movie
 from imports.writing.series import held_series, write_series
 from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
 from moviebuff.viewing_dates import recorded_on
-from moviebuff.viewings import Held
+from moviebuff.viewings import Held, one_gesture_at_a_time
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
@@ -64,6 +65,12 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     _rewind(fileobj)
     extras = reader.extras(fileobj)
     with transaction.atomic():
+        # Checked under the member's lock: two imports filed at once both pass a check made before.
+        one_gesture_at_a_time(user)
+        if unfinished_job(user) is not None:
+            raise UnreadableExport(
+                _("Finish or discard the import you already have before starting another.")
+            )
         job = ImportJob.objects.create(
             user=user,
             source=source_key,

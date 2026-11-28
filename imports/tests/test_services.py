@@ -135,6 +135,15 @@ class StartTests(TestCase):
         ):
             services.start(self.user, "letterboxd", io.BytesIO(b""))
 
+    def test_an_import_filed_beside_one_still_open_is_refused(self):
+        # A media server's library is filed by a worker, after the page checked for an open import.
+        ImportJob.objects.create(user=self.user, source="jellyfin", state=ImportJob.REVIEW)
+
+        with self.assertRaisesMessage(services.UnreadableExport, "Finish or discard"):
+            services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+
+        self.assertEqual(ImportJob.objects.count(), 1)
+
     def test_a_source_this_server_does_not_read_is_refused(self):
         with self.assertRaises(services.UnreadableExport):
             services.start(self.user, "simkl", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
@@ -176,6 +185,7 @@ class StartTests(TestCase):
             ("jellyfin", io.BytesIO(json.dumps(jellyfin).encode()), "Heat"),
         ):
             with self.subTest(key):
+                ImportJob.objects.filter(user=self.user).delete()
                 item = services.start(self.user, key, upload).items.get(title=title)
 
                 self.assertIsNone(item.year)

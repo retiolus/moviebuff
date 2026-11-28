@@ -213,6 +213,8 @@ def resume(request, job_id):
     job = _job_of(request, job_id)
     if job.state == ImportJob.APPLYING:
         tasks.queue_apply(job, get_language())
+    elif job.state == ImportJob.FAILED and (blocked := selectors.import_blocked(request.user)):
+        messages.error(request, blocked)
     elif job.state in (ImportJob.SCANNING, ImportJob.FAILED):
         tasks.queue_scan(job, get_language())
     return redirect("import_review", job_id=job.pk)

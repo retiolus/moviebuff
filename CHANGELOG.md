@@ -23,6 +23,7 @@
 - An answer from elsewhere that names you, beside the person it answers, notifies you.
 - An answer naming several members here is no longer shown as edited.
 - An answer from elsewhere stays deleted when a late edit of it arrives.
+- Two imports started at the same moment no longer both stay open.
 
 ## 0.4.1 — 2026-11-27
 

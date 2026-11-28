@@ -290,6 +290,15 @@ class ReviewTests(TestCase):
 
         self.assertContains(self.client.get(reverse("import_review", args=[self.job.pk])), said)
 
+    def test_a_failed_import_is_not_started_again_while_another_is_open(self):
+        failed = ImportJob.objects.create(user=self.user, source="trakt", state=ImportJob.FAILED)
+
+        with patch("imports.tasks.scan_import.delay") as delay:
+            response = self.client.post(reverse("import_resume", args=[failed.pk]), follow=True)
+
+        delay.assert_not_called()
+        self.assertContains(response, "Finish or discard the import you already have")
+
     def test_the_page_puts_what_needs_a_decision_first(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))
 

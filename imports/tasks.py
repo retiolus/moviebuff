@@ -6,6 +6,7 @@ A long task dies to a deploy: each run queues the next and skips settled items.
 from __future__ import annotations
 
 from celery import shared_task
+from django.db.models import Exists, OuterRef, Q
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
@@ -71,7 +72,17 @@ def _claim(job, running, *, retried: bool) -> bool:
     A run arriving late, a retry after the member moved on or finished, does nothing.
     """
     states = [ImportJob.FAILED] if retried else [running, ImportJob.FAILED]
-    claimed = ImportJob.objects.filter(pk=job.pk, state__in=states).update(state=running)
+    # A failed import comes back only while the member has no other one open.
+    other_open = (
+        ImportJob.objects.filter(user_id=OuterRef("user_id"))
+        .exclude(pk=OuterRef("pk"))
+        .exclude(state__in=[ImportJob.DONE, ImportJob.FAILED])
+    )
+    claimed = (
+        ImportJob.objects.filter(pk=job.pk, state__in=states)
+        .filter(Q(state=running) | ~Exists(other_open))
+        .update(state=running)
+    )
     if claimed:
         job.state = running
     return bool(claimed)
