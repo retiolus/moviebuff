@@ -273,14 +273,14 @@ def take_post(
 
     # An answer to one of our notes is addressed to us, whoever wrote it: taken before who follows
     # whom.
-    answered = False
+    answered = withdrawn = False
     if activity_type in ("Create", "Update") and isinstance(obj, dict):
         # A note let through may have been fetched along its thread while held, and nobody was told.
         tell = released and activity_type == "Create"
-        answered = (
-            ingest_reply(carrying_addressing(activity, obj), author=signed_actor, tell=tell)
-            is not None
-        )
+        reply = ingest_reply(carrying_addressing(activity, obj), author=signed_actor, tell=tell)
+        answered = reply is not None
+        # A copy arriving after its author took the answer back.
+        withdrawn = answered and reply.deleted_at is not None
     elif activity_type == "Delete":
         answered = forget_reply(obj_id or "", author_actor_id=remote_actor_id or "")
         # An answer takes its own lines down (``forget_reply``); this covers a note that only named
@@ -304,9 +304,12 @@ def take_post(
         record_remote_activity(remote_actor_id, activity)
 
     # A mention is kept as Mastodon keeps it though nobody follows its author
-    # (``fedi.services.mentions``), once the member was told: a muted account writes nothing.
+    # (``fedi.services.mentions``), once the member was told: a muted account writes nothing. An
+    # answer naming a member tells them too; one answering them already did (one line per note).
     named = (
-        taken
+        not withdrawn
+        and activity_type in ("Create", "Update")
+        and isinstance(obj, dict)
         and speaks_to(activity, obj, actor_url)
         and notify.mentioned(actor.user, notify.remote_brief(signed_actor), obj) is not None
     )

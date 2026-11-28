@@ -201,6 +201,7 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
         log_evt("reply.refused.blocked", object_id=ap_id, parent_note_id=parent_note_id)
         return None
 
+    held = FediReply.objects.filter(ap_id=ap_id).values_list("raw", flat=True).first()
     reply, created = FediReply.objects.update_or_create(
         ap_id=ap_id,
         defaults={
@@ -220,22 +221,14 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
     )
     if parent is not None:
         remember_reactor(parent.actor, author)
-    if not created:
-        # An edit, or the same delivery twice. Either way the text above is already the current
-        # one; what is recorded here is that it moved.
+    # The same answer reaches each member it names through the shared inbox: only new words edit.
+    if not created and held is not None and held != obj:
+        # The text above is already the current one; what is recorded here is that it moved. An
+        # edit arriving after its Delete leaves the answer withdrawn, as Mastodon does.
         reply.updated_remote = _published_at(obj.get("updated"))
         reply.edit_count += 1
         reply.raw_last_update = obj
-        reply.deleted_at = None
-        reply.save(
-            update_fields=[
-                "updated_remote",
-                "edit_count",
-                "raw_last_update",
-                "deleted_at",
-                "updated_at",
-            ]
-        )
+        reply.save(update_fields=["updated_remote", "edit_count", "raw_last_update", "updated_at"])
     log_evt(
         "reply.received",
         object_id=reply.ap_id,
@@ -405,7 +398,7 @@ def post_reply(
     # Everyone the answer names, in the order they are owed it: the person it answers first,
     # since that is who the mentions read for.
     thread = list(dict.fromkeys([*audience, *onlookers]))
-    words = written(text)
+    words = written(text, author=actor)
     # Then whoever the words name, as Mastodon addresses a mention.
     named_in_words = [
         account.actor_id

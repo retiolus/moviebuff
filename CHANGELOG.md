@@ -17,6 +17,9 @@
 
 - NodeInfo counts as active the members who used the site lately, and leaves out suspended accounts.
 - Long addresses in posts from Mastodon no longer leave a blank before them.
+- An answer from elsewhere that names you, beside the person it answers, notifies you.
+- An answer naming several members here is no longer shown as edited.
+- An answer from elsewhere stays deleted when a late edit of it arrives.
 
 ## 0.4.1 — 2026-11-27
 

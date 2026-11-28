@@ -278,7 +278,7 @@ answer the accounts it answers.
 
 | Verb | Sent | Accepted | Notes |
 | --- | --- | --- | --- |
-| `Create` / `Update` (Note) | yes | yes | Stored when a member follows the author, when it answers a post held here, or when it mentions a member (mentions are screened for spam). |
+| `Create` / `Update` (Note) | yes | yes | Stored when a member follows the author, when it answers a post held here, or when it mentions a member (mentions are screened for spam). A member it mentions and addresses is notified, an answer included; one it answers is told once. |
 | `Delete` (Note) | yes | yes | Sent with a `Tombstone` object, as Mastodon does. Accepted from the note's author, followed or not. Embedded object or bare id. Addressed to the public alone at the shared inbox, it is taken in when this server holds a copy of a note from the author's own server. |
 | `Delete` (actor) | yes | yes | Sent on account erasure, see Moderation, with the actor id as `object`. Accepted: the account, its entries, its follows both ways and its held mentions are forgotten. Addressed to the public alone at the shared inbox, it is taken in when this server holds the account's key. |
 | `Update` (actor) | yes | yes | Sends the whole actor document. |

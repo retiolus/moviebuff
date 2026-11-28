@@ -101,13 +101,69 @@ class InboundMentionTests(TestCase):
         }
 
     def test_a_mention_tells_the_member_it_names(self):
-        deliver(self.a_mention(), to="alice", signed_by=self.bob)
+        # A peer's ``review`` is not what the spam screen read: the line quotes ``content``.
+        deliver(
+            self.a_mention(review="Cheap pills at spam.example"), to="alice", signed_by=self.bob
+        )
 
         row = Notification.objects.get()
         self.assertEqual(row.kind, Notification.MENTION)
         self.assertEqual(row.actor_handle, "@bob@peer.example")
         self.assertEqual(row.subject_text, "@alice you were right about Dune.")
         self.assertEqual(row.subject_url, "https://peer.example/@bob/1")
+
+    def test_an_answer_naming_another_member_tells_them_once_and_is_no_edit(self):
+        bea = a_member("bea")
+        post = a_post(self.alice)
+        named = [self.alice.fediactor.actor_id, bea.fediactor.actor_id]
+        # NeoDB and Takahē end their ids with a slash.
+        for note_id in ("https://peer.example/notes/1", "https://peer.example/notes/2/"):
+            with self.subTest(note_id=note_id):
+                Notification.objects.all().delete()
+                answer = self.a_mention(
+                    id=note_id,
+                    inReplyTo=post,
+                    to=named,
+                    tag=[{"type": "Mention", "href": address} for address in named],
+                )
+                answer["to"] = named
+
+                for member in ("alice", "bea"):
+                    deliver(answer, to=member, signed_by=self.bob)
+
+                self.assertEqual(
+                    sorted(Notification.objects.values_list("recipient__username", "kind")),
+                    [("alice", Notification.REPLY), ("bea", Notification.MENTION)],
+                )
+                self.assertEqual(FediReply.objects.get(ap_id=note_id.rstrip("/")).edit_count, 0)
+
+    def test_a_withdrawn_answer_delivered_again_tells_nobody(self):
+        bea = a_member("bea")
+        named = [self.alice.fediactor.actor_id, bea.fediactor.actor_id]
+        answer = self.a_mention(
+            inReplyTo=a_post(self.alice),
+            to=named,
+            tag=[{"type": "Mention", "href": address} for address in named],
+        )
+        answer["to"] = named
+        deliver(answer, to="alice", signed_by=self.bob)
+        withdrawal = {
+            "@context": [AS2],
+            "id": "https://peer.example/activities/1#delete",
+            "type": "Delete",
+            "actor": BOB,
+            "to": named,
+            "object": answer["object"]["id"],
+        }
+        deliver(withdrawal, to="alice", signed_by=self.bob)
+
+        deliver(answer, to="bea", signed_by=self.bob)
+        edit = {**answer, "id": f"{answer['id']}#edit", "type": "Update"}
+        edit["object"] = {**answer["object"], "content": "<p>@bea edited</p>"}
+        deliver(edit, to="bea", signed_by=self.bob)
+
+        self.assertFalse(Notification.objects.exists())
+        self.assertIsNotNone(FediReply.objects.get().deleted_at)
 
     def test_the_note_is_kept_and_opened_here_by_whoever_it_names(self):
         private = self.a_mention(cc=[])
