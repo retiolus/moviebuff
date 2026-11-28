@@ -199,6 +199,7 @@ Copy the whole directory: older Jellyfin versions need older builds.
 | `disable_two_factor <username>` | a member lost their phone and backup codes; check who is asking |
 
 - Erase an account from the admin, or with `users.services.erase_account(user)`, never `user.delete()`.
+- Movies, series, seasons and episodes cannot be deleted from the admin, nor a member's series entries: no other server would hear of it. Fold a duplicate movie into the older with `movies.merging.merge_movies(keep=…, drop=…)`.
 - `EXPORT_DIR` holds members' personal data for seven days: keep it out of nginx and out of backups.
 - Without git (code copied in place), install from a release archive, and keep the virtualenv,
   `.env`, `STATIC_ROOT`, `CACHE_DIR`, `EXPORT_DIR` and beat's schedule file outside the code.

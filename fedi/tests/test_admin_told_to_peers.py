@@ -1,4 +1,7 @@
-"""The admin panels whose rows other servers hold a copy of, and why they only show."""
+"""The admin panels whose rows other servers hold a copy of, and why they only show.
+
+The catalogue is in the same case: deleting a title would take entries peers hold.
+"""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -6,6 +9,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediActivity, FediActor, FediFollower, FediFollowing, FediReply
+from movies.models import Movie
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
 
 
 class ToldToPeersAdminTests(TestCase):
@@ -40,6 +45,19 @@ class ToldToPeersAdminTests(TestCase):
             published=timezone.now(),
         )
         cls.rows = [cls.actor, cls.follower, cls.following, cls.activity, cls.reply]
+        movie = Movie.objects.create(title="Le Cercle rouge", overview="", tmdb_poster_path="")
+        show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        episode = TvEpisode.objects.create(season=season, episode_number=1)
+        cls.swept_along = [
+            movie,
+            show,
+            season,
+            episode,
+            TvWatch.objects.create(user=cls.member, episode=episode, watched_date=timezone.now()),
+            TvWatchlist.objects.create(user=cls.member, show=show),
+            TvProgress.objects.create(user=cls.member, season=season, state=TvProgress.WATCHED),
+        ]
 
     def setUp(self):
         self.client.force_login(self.staff)
@@ -58,7 +76,7 @@ class ToldToPeersAdminTests(TestCase):
                 self.assertEqual(shown.status_code, 200)
 
     def test_no_row_can_be_deleted_by_hand(self):
-        for row in self.rows:
+        for row in [*self.rows, *self.swept_along]:
             with self.subTest(model=type(row).__name__):
                 asked = self.client.post(self._url(row, "delete", row.pk), {"post": "yes"})
                 in_bulk = self.client.post(
@@ -113,6 +131,8 @@ class ToldToPeersAdminTests(TestCase):
         self.assertEqual(answer.status_code, 302)
         self.assertFalse(User.objects.filter(pk=self.member.pk).exists())
         self.assertFalse(FediActor.objects.filter(pk=self.actor.pk).exists())
+        self.assertFalse(TvWatch.objects.filter(user_id=self.member.pk).exists())
+        self.assertTrue(TvEpisode.objects.filter(pk=self.swept_along[3].pk).exists())
 
     def test_members_can_still_be_erased_in_bulk(self):
         User = get_user_model()

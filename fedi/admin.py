@@ -2,6 +2,8 @@ from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from moviebuff.admin import DeletedOnlyInCascade
+
 from .models import (
     FediActivity,
     FediActor,
@@ -19,24 +21,14 @@ from .models import (
 )
 
 
-class ViewOnlyAdmin(admin.ModelAdmin):
-    """Rows shown here and changed only by the service that owns them.
-
-    Delete is refused here only: deleting a user cascades here, and its farewell tells peers.
-    """
+class ViewOnlyAdmin(DeletedOnlyInCascade):
+    """Rows shown here and changed only by the service that owns them."""
 
     def has_add_permission(self, request):
         return False
 
     def has_change_permission(self, request, obj=None):
         return False
-
-    def has_delete_permission(self, request, obj=None):
-        match = getattr(request, "resolver_match", None)
-        own_page = f"{self.opts.app_label}_{self.opts.model_name}_"
-        if match is None or (match.url_name or "").startswith(own_page):
-            return False
-        return super().has_delete_permission(request, obj)
 
 
 class ToldToPeersAdmin(ViewOnlyAdmin):
