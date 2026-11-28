@@ -1,4 +1,4 @@
-{% load i18n moment ratings viewing_dates %}
+{% load fedi_words i18n moment ratings viewing_dates %}
 {% comment %}One activity built from the note's fields; the note's own sentence is shown only when nothing else is.
 Bands: byline, subject, actions with the menu, conversation. The card is unpadded so the thread runs edge to edge.{% endcomment %}
 <div class="{{ outer_class }} activity-card">
@@ -60,7 +60,7 @@ Bands: byline, subject, actions with the menu, conversation. The card is unpadde
             <details class="activity-spoiler">
                 {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=card.spoiler warning=card.warning %}
             {% endif %}
-            {% if card.review %}{% include 'moviebuff/components/long_text.html' with body=card.review|linebreaksbr classes="activity-review" whole=is_permalink %}{% endif %}
+            {% if card.review %}{% include 'moviebuff/components/long_text.html' with body=card.review|words:card classes="activity-review" whole=is_permalink %}{% endif %}
 
             {% if card.content_html %}{% include 'moviebuff/components/long_text.html' with body=card.content_html classes="activity-review" whole=is_permalink %}{% endif %}
             {% if card.spoiler or card.warning %}

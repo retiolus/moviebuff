@@ -11,8 +11,8 @@ from django.utils.functional import Promise
 from activities.utils import build_tv_activity_content, hashtags_for, spoiler_warning
 from fedi.services.entry_notes import poster_attachment
 from fedi.services.languages import labelled
+from fedi.services.markup import hashtag_tags, with_words, written
 from fedi.services.movies import start_time_precision
-from fedi.services.notes import hashtag_tags
 from fedi.services.tv import (
     WATCH_STATE_FIELD,
     show_of,
@@ -43,10 +43,12 @@ def tv_body(
     watched_precision=None,
     post: str = "",
     stands: str = "",
+    mentions: bool = False,
 ) -> dict:
     """What ``row`` says about its subject, in the note that carries it.
 
-    ``watched_precision`` is set for a viewing, not a standing.
+    ``watched_precision`` is set for a viewing, not a standing; ``mentions`` links the accounts
+    its words name.
     """
     afterwards = bool(post)
     seen_that_day = watched_precision is not None and not afterwards
@@ -56,6 +58,7 @@ def tv_body(
     rating = getattr(row, "rating", None)
     review = getattr(row, "review", "")
     language = getattr(row, "language", "") if review else ""
+    words = written(review, mentions=mentions, author=getattr(row.user, "fediactor", None))
     # ``verb`` is lazy, so it is spelled here, in the review's language.
     with translation.override(sentence_language(language)):
         # The member's day, not UTC's: a Max() read back off the database is a day early after
@@ -66,7 +69,7 @@ def tv_body(
             url=absolute_url(subject.get_absolute_url()),
             verb=verb,
             rating=rating,
-            review=review,
+            review_html=words.html,
             when=when,
             watched=seen_that_day,
             graded_in_sentence=afterwards and not review,
@@ -88,7 +91,9 @@ def tv_body(
         "tag": [
             # Named for what the note is about, which is what a reader is shown.
             {**tv_tag(*filed_under(subject, level)), "name": tv_subject_label(subject, level)},
-            *hashtag_tags(hashtags_for("TV", watched=seen_that_day, rating=rating)),
+            *with_words(
+                hashtag_tags(hashtags_for("TV", watched=seen_that_day, rating=rating)), words
+            ),
         ],
         WATCH_STATE_FIELD: wire_state,
     }

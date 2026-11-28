@@ -8,6 +8,7 @@ from __future__ import annotations
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
     announce_off_shelf,
+    links_names,
     rewrite_unsent,
     take_down,
     widest_standing,
@@ -47,12 +48,17 @@ def publish_viewing(
 
     ``sent`` counts only for a first note; ``news`` sends a rewrite; ``quiet`` delivers nothing.
     """
+    delivered = not quiet and may_deliver(watched.user)
     return write_entry_note(
         watched.user,
         watched,
-        viewing_body(watched, rewatch=is_a_rewatch(watched)),
+        viewing_body(
+            watched,
+            rewatch=is_a_rewatch(watched),
+            mentions=links_names(watched, delivered=delivered),
+        ),
         pieces=ACTION_TO_WIRE[WATCHED],
-        delivered=not quiet and may_deliver(watched.user),
+        delivered=delivered,
         sent=sent,
         news=news,
     )

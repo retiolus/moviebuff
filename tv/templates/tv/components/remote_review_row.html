@@ -1,4 +1,4 @@
-{% load i18n ratings %}
+{% load fedi_words i18n ratings %}
 {% comment %}One entry a peer published about this subject. Takes `review`, as `tv.views._remote_reviews` shapes it; the badge says what the peer claims.{% endcomment %}
 <article class="tv-review d-flex gap-3 py-3 border-bottom">
   {% include 'moviebuff/components/avatar.html' with src=review.avatar_url of=review.handle size=40 %}
@@ -28,9 +28,9 @@
     {% if review.review and review.spoiler or review.review and review.warning %}
     <details class="activity-spoiler mb-1">
       {% include 'moviebuff/partials/spoiler_summary.html' with spoiler=review.spoiler warning=review.warning %}
-      {% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}
+      {% include 'moviebuff/components/long_text.html' with body=review.review|words:review classes="mb-1 words" %}
     </details>
-    {% elif review.review %}{% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}{% endif %}
+    {% elif review.review %}{% include 'moviebuff/components/long_text.html' with body=review.review|words:review classes="mb-1 words" %}{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}Answering leads to the copy held here; without one the menu leads only to the original.{% endcomment %}
       {% comment %}Only where this server holds the post: likes and boosts need a copy.{% endcomment %}

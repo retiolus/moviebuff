@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
-from html import unescape
+from html import escape, unescape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
@@ -129,12 +129,17 @@ def _members_named(obj: dict) -> int:
     return FediActor.objects.filter(actor_id__in=named).count() if named else 0
 
 
-def _markup_of(obj: dict) -> str:
+def _markup_of(obj: dict) -> list[str]:
+    """Each piece of markup a note shows, read apart: one left open must not swallow the next."""
     parts = [obj.get(field) for field in ("name", "summary", "content")]
     content_map = obj.get("contentMap")
     if isinstance(content_map, dict):
         parts += content_map.values()
-    return "\n".join(part for part in parts if isinstance(part, str))
+    # A peer's entry also carries its words as text, which a title's page shows.
+    from fedi.services.movies import review_of
+
+    parts.append(escape(review_of(obj)))
+    return [part for part in parts if isinstance(part, str) and part]
 
 
 class _Reading(HTMLParser):
@@ -175,6 +180,17 @@ def _read(markup: str) -> _Reading:
     reading.feed(markup)
     reading.close()
     return reading
+
+
+def _read_note(obj: dict) -> _Reading:
+    """What a note's pieces of markup show and link to, each read on its own."""
+    note = _Reading()
+    for part in _markup_of(obj):
+        reading = _read(part)
+        note.pieces += [*reading.pieces, " "]
+        note.hrefs += reading.hrefs
+        note.bare_link = note.bare_link or reading.bare_link
+    return note
 
 
 def _plain(text: str) -> str:
@@ -273,7 +289,7 @@ def _links_of(obj: dict, sender: str) -> tuple[list[str], bool]:
 
     A link's class is the sender's to write (see :func:`_not_out`).
     """
-    reading = _read(_markup_of(obj))
+    reading = _read_note(obj)
     outward = [href for href in reading.hrefs if _leads_out(href, set())]
     if outward:
         allowed = _not_out(obj, sender)
@@ -300,7 +316,7 @@ def _listed_word(obj: dict, keywords: str, sender: str) -> bool:
     words = {word for line in keywords.splitlines() if (word := _plain(line).casefold())}
     if not words:
         return False
-    shown = visible_text(_markup_of(obj)).casefold()
+    shown = _plain("".join(_read_note(obj).pieces)).casefold()
     addresses = [_plain(href).casefold() for href in links_out(obj, sender)]
     return any(word in shown or any(word in href for href in addresses) for word in words)
 

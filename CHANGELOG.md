@@ -2,15 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- Links, @mentions and #hashtags in reviews and replies are links, and mentioned accounts are notified.
+
 ### Changed
 
 - The interface names servers and the Fediverse only where it helps a choice.
 - Feeds and hashtag pages scroll back through their latest 800 posts.
 - The admin no longer deletes movies, series or members' series entries.
+- A mention or hashtag in a post from elsewhere opens its page here.
 
 ### Fixed
 
 - NodeInfo counts as active the members who used the site lately, and leaves out suspended accounts.
+- Long addresses in posts from Mastodon no longer leave a blank before them.
 
 ## 0.4.1 — 2026-11-27
 

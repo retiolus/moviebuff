@@ -5,11 +5,16 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediFollower
+from fedi.audience import AS_PUBLIC
+from fedi.models import FediActivity, FediFollower, FediLike, FediRemoteActor
 from fedi.utils import ensure_note_collections
 from movies.entries import shelve_movie, unshelve_movie
-from movies.models import Movie
+from movies.models import Movie, Watched
+from movies.publishing import publish_viewing
 from movies.tests.factories import corrected, destroyed, logged
+from notifications import services as notify
+from notifications.models import Notification
+from notifications.selectors import previews_for
 
 
 # The zone is pinned: the note names the member's day, and midnight UTC is already the day before
@@ -331,3 +336,133 @@ class DeleteIsNotAPublicationTests(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             unshelve_movie(self.user, self.movie, forget=True)
         self.assertEqual(fanout.call_count, 0)
+
+
+CAROL = "https://films.example/users/carol"
+BOB_ID = "https://example.com/users/bob"
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+    CELERY_TASK_ALWAYS_EAGER=False,
+)
+class ReviewMentionTests(TestCase):
+    """A review naming accounts reaches them, as a Mastodon post naming them does."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.bob = User.objects.create_user(username="bob", password="pwd")
+        FediRemoteActor.objects.create(id=CAROL, username="carol", host="films.example")
+        cls.movie = Movie.objects.create(tmdb_id=1, title="The Movie", overview="Test")
+
+    def sends(self, write):
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            entry = write()
+        return entry, [(call.args[1], call.args[2]["type"]) for call in sent.call_args_list]
+
+    def test_a_review_names_addresses_and_tells_the_accounts_it_mentions(self):
+        cases = (
+            ("public", [AS_PUBLIC], [self.user.fediactor.followers_url, BOB_ID, CAROL], True),
+            ("followers", [self.user.fediactor.followers_url], [BOB_ID, CAROL], True),
+            ("direct", [], [], False),
+        )
+        for visibility, to, cc, reaches in cases:
+            with self.subTest(visibility=visibility):
+                Notification.objects.all().delete()
+                entry, sent = self.sends(
+                    lambda visibility=visibility: logged(
+                        user=self.user,
+                        movie=self.movie,
+                        watched_date=timezone.now(),
+                        visibility=visibility,
+                        review="Ask @bob and @carol@films.example",
+                    )
+                )
+                obj = entry.activity.payload["object"]
+
+                self.assertEqual((obj["to"], obj["cc"]), (to, cc))
+                self.assertEqual(sent, [(CAROL, "Create")] if reaches else [])
+                told = Notification.objects.filter(recipient=self.bob, kind=Notification.MENTION)
+                self.assertEqual(told.count(), int(reaches))
+                # Named, he reads it, followers' or not: his line shows the film.
+                previews = previews_for(told, self.bob)
+                self.assertEqual(
+                    [line["title"] for line in previews.values()], ["The Movie"] * reaches
+                )
+                mentioned = [tag["href"] for tag in obj["tag"] if tag["type"] == "Mention"]
+                self.assertEqual(mentioned, [BOB_ID, CAROL] if reaches else [])
+
+    def test_imported_words_name_nobody(self):
+        entry = Watched.objects.create(
+            user=self.user, movie=self.movie, review="Thanks @bob", watched_date=timezone.now()
+        )
+        publish_viewing(entry, sent=False, quiet=True)
+        entry.refresh_from_db()
+
+        self.assertNotIn("Mention", str(entry.activity.payload["object"]["tag"]))
+        self.assertFalse(Notification.objects.filter(recipient=self.bob).exists())
+
+    def test_words_that_stay_here_name_nobody(self):
+        self.user.userprofile.fedi_enabled = False
+        self.user.userprofile.save(update_fields=["fedi_enabled"])
+        entry = logged(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Thanks @bob"
+        )
+
+        self.assertNotIn("Mention", str(entry.activity.payload["object"]["tag"]))
+
+    def test_an_edit_reaches_whoever_it_names_now_or_named_before(self):
+        entry, _ = self.sends(
+            lambda: logged(
+                user=self.user, movie=self.movie, watched_date=timezone.now(), review="Ask @bob"
+            )
+        )
+        told = Notification.objects.filter(recipient=self.bob, kind=Notification.MENTION)
+
+        corrected(entry, review="Ask @bob, again")
+        # His line says the words as they stand, and a member it stops naming loses it.
+        self.assertEqual(list(told.values_list("subject_text", flat=True)), ["Ask @bob, again"])
+        # An edit claimed by another account rewrites nothing.
+        forged = {"id": entry.ap_object_id, "review": "Forged"}
+        notify.mentioned(self.bob, {"actor_id": "https://evil.example/users/eve"}, forged)
+        self.assertEqual(list(told.values_list("subject_text", flat=True)), ["Ask @bob, again"])
+        _, sent = self.sends(lambda: corrected(entry, review="Ask @carol@films.example"))
+        self.assertEqual(sent, [(CAROL, "Create"), (CAROL, "Update")])
+        self.assertFalse(told.exists())
+
+        _, sent = self.sends(lambda: corrected(entry, review="Never mind"))
+        self.assertEqual(sent, [(CAROL, "Update")])
+
+    def test_a_withdrawn_review_is_withdrawn_from_whoever_it_named_once_each(self):
+        # A follower stored as NeoDB spells it, named too: the fanout reaches him.
+        dan = "https://films.example/users/dan"
+        FediRemoteActor.objects.create(id=dan, username="dan", host="films.example")
+        FediFollower.objects.create(
+            actor=self.user.fediactor, remote_actor_id=f"{dan}/", state=FediFollower.ACCEPTED
+        )
+        entry, sent = self.sends(
+            lambda: logged(
+                user=self.user,
+                movie=self.movie,
+                watched_date=timezone.now(),
+                review="Ask @carol@films.example and @dan@films.example",
+            )
+        )
+        self.assertEqual(sent, [(CAROL, "Create")])
+        # Rewritten quietly in between, as a merge or an episode's tick does: it still names her.
+        publish_viewing(entry, sent=True, quiet=True)
+        # She liked it as well: one Delete, not one per reason.
+        FediLike.objects.create(
+            parent_note_id=entry.ap_object_id, ap_id=f"{CAROL}/likes/1", actor_id=f"{CAROL}/"
+        )
+
+        _, sent = self.sends(lambda: destroyed(entry))
+
+        self.assertEqual(sent, [(CAROL, "Delete")])

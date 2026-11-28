@@ -10,6 +10,7 @@ from django.urls import reverse
 from fedi.audience import AS_PUBLIC
 from fedi.models import FediActivity, FediActor, FediRemoteActivity, FediRemoteActor, FediReply
 from fedi.services.replies import post_reply
+from notifications.models import Notification
 
 REMOTE_HOST = "peer.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
@@ -92,6 +93,38 @@ class PostReplyTests(TestCase):
         _actor_id, _target, payload = sent.call_args.args
         self.assertNotIn("<script>", payload["object"]["content"])
         self.assertIn("&lt;script&gt;", payload["object"]["content"])
+
+    def test_an_answer_names_reaches_and_tells_whoever_its_words_mention(self):
+        dan = get_user_model().objects.create_user(username="dan", password="pwd")
+        carol = FediRemoteActor.objects.create(
+            id="https://films.example/users/carol", username="carol", host="films.example"
+        )
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            reply = post_reply(self.actor, self.note_id, "@dan @carol@films.example look #Totoro")
+
+        note = reply.raw
+        self.assertEqual(
+            [(tag["type"], tag.get("href")) for tag in note["tag"]],
+            [
+                ("Mention", REMOTE_ACTOR_ID),
+                ("Mention", dan.fediactor.actor_id),
+                ("Mention", carol.id),
+                ("Hashtag", "https://example.com/tags/totoro"),
+            ],
+        )
+        self.assertEqual(
+            note["cc"],
+            [self.actor.followers_url, REMOTE_ACTOR_ID, dan.fediactor.actor_id, carol.id],
+        )
+        self.assertEqual(
+            {call.args[1] for call in sent.call_args_list}, {REMOTE_ACTOR_ID, carol.id}
+        )
+        self.assertTrue(
+            Notification.objects.filter(recipient=dan, kind=Notification.MENTION).exists()
+        )
 
     def test_an_empty_answer_is_not_one(self):
         self.assertIsNone(post_reply(self.actor, self.note_id, "   "))

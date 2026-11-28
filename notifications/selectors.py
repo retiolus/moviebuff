@@ -312,13 +312,19 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
     note_ids = {note_id for note_id in note_ids if note_id}
     if not note_ids:
         return {}
+    seen = readable(reader, owner="actor__user")
+    if (actor := actor_of(reader)) is not None:
+        # Named, as on the post's own page (:func:`moviebuff.visibility.may_read_ours`).
+        seen |= Q(payload__object__to__contains=[actor.actor_id]) | Q(
+            payload__object__cc__contains=[actor.actor_id]
+        )
     ours = FediActivity.objects.filter(
-        readable(reader, owner="actor__user"),
+        seen,
         object_id__in=note_ids,
         type__in=("Create", "Update"),
         deleted_at__isnull=True,
     )
-    if (actor := actor_of(reader)) is not None:
+    if actor is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
     if suspended := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
         ours = ours.exclude(actor__actor_id__in=suspended)

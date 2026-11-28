@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 
-from fedi.models import FediActivity, FediFollower, FediLike, FediReply
+from fedi.models import FediActivity, FediFollower, FediLike, FediRemoteActor, FediReply
 from lists.services import QUIET, list_create, list_publish
 from moderation.models import AccountDecision, DecisionKind, ModerationAction
 from moderation.selectors_members import ENTRY_LABELS
@@ -341,21 +341,33 @@ class EntryTests(LocalAccountsTestCase):
         line = ModerationAction.objects.get(kind=ModerationAction.Kind.REVIEW_REMOVED)
         self.assertEqual(line.data["entry"], {"kind": "film", "title": "Dune"})
 
-    def test_a_review_removal_reaches_whoever_reacted_to_the_post(self):
-        entry = logged(
-            user=self.alice, movie=self.film, watched_date=OLD, rating=2.0, review="Rude words"
-        )
-        FediLike.objects.create(
-            parent_note_id=entry.ap_object_id,
-            ap_id="https://peer.example/likes/1",
-            actor_id="https://peer.example/users/bob",
-        )
+    def test_a_review_removal_reaches_whoever_reacted_to_the_post_once(self):
+        carol = "https://films.example/users/carol"
+        FediRemoteActor.objects.create(id=carol, username="carol", host="films.example")
+        # Sent or brought by an import, a post another account liked and was named in.
+        for n, backfilled in enumerate((False, True)):
+            with self.subTest(backfilled=backfilled):
+                entry = logged(
+                    user=self.alice,
+                    movie=Movie.objects.create(tmdb_id=900 + n, title=f"Film {n}"),
+                    watched_date=OLD,
+                    rating=2.0,
+                    review="Rude words, @carol@films.example",
+                )
+                FediActivity.objects.filter(pk=entry.activity_id).update(backfilled=backfilled)
+                for actor in (carol, "https://peer.example/users/bob"):
+                    FediLike.objects.create(
+                        parent_note_id=entry.ap_object_id,
+                        ap_id=f"{actor}/likes/{n}",
+                        actor_id=actor,
+                    )
 
-        with patch("fedi.tasks._queue") as queued:
-            self.remove(f"film:{entry.pk}", what="review")
+                with patch("fedi.tasks._queue") as queued:
+                    self.remove(f"film:{entry.pk}", what="review")
 
-        told = [call.args[2] for call in queued.call_args_list]
-        self.assertIn("https://peer.example/users/bob", told)
+                told = [call.args[2] for call in queued.call_args_list]
+                self.assertIn("https://peer.example/users/bob", told)
+                self.assertEqual(told.count(carol), 1)
 
     def test_a_review_that_is_its_whole_post_is_removed_with_the_post(self):
         watch = quick_watch(self.alice, self.episodes[0])

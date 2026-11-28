@@ -12,15 +12,17 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
 from django.utils import timezone
 
-from fedi.audience import addressed_as, widest
+from fedi.audience import Visibility, addressed_as, widest
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.note_collections import note_collections
 from fedi.services.notes import (
     forget_note,
+    mentioned_by,
     note_at,
     note_visibility,
     start_over_if_moved,
+    tell_the_mentioned,
     withdraw_note,
 )
 from fedi.services.pieces import attach_pieces
@@ -68,6 +70,16 @@ def _note_id(row: models.Model) -> str:
     return note_id
 
 
+def links_names(row: models.Model, *, delivered: bool) -> bool:
+    """Whether ``row``'s words link the accounts they name: written to go out, or already out
+    naming them. An entry kept to its author names nobody.
+    """
+    if row.visibility == Visibility.DIRECT:
+        return False
+    held = row.activity.payload.get("object") if row.activity is not None else None
+    return delivered or bool(mentioned_by(held))
+
+
 def write_entry_note(
     user: AbstractBaseUser,
     row: models.Model,
@@ -95,7 +107,10 @@ def write_entry_note(
 
     start_over_if_moved(user, row)
     visibility = note_visibility(user, row)
-    addressing = addressed_as(visibility, actor.followers_url)
+    before = mentioned_by(row.activity.payload.get("object")) if row.activity is not None else []
+    # An entry kept to its author names nobody: "Only me" never leaves the server.
+    named = mentioned_by(body) if visibility != Visibility.DIRECT else []
+    addressing = addressed_as(visibility, actor.followers_url, named)
     note_id = _note_id(row)
     now = timezone.now().isoformat()
     note = {
@@ -161,6 +176,8 @@ def write_entry_note(
 
     if delivered:
         fan_out_after_commit(act)
+        if not act.backfilled and act.visibility != Visibility.DIRECT:
+            tell_the_mentioned(act, before=before)
     return act
 
 

@@ -56,6 +56,7 @@ from fedi.models import (
 from fedi.services.accounts import SUSPEND, is_removed, without_removed
 from fedi.services.blocks import kept_apart, unseen_by
 from fedi.services.domains import is_suspended
+from fedi.services.markup import mentioned_names
 from fedi.services.pieces import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
@@ -824,6 +825,26 @@ def flatten_thread(roots) -> list:
             (child, depth + 1, name) for child in reversed(getattr(reply, "child_nodes", []))
         )
     return flat
+
+
+def names_in_peer_entries(entries) -> dict[str, frozenset[str]]:
+    """The accounts each peer's entry names in its note's ``Mention`` tags, keyed by its ``ap_id``.
+
+    Read from the notes kept, the latest edit last, in one query for a page.
+    """
+    wanted = {normalize_ap_id(entry.ap_id): entry for entry in entries if entry.ap_id}
+    if not wanted:
+        return {}
+    named = {}
+    for object_id, author, tags in (
+        FediRemoteActivity.objects.filter(object_id__in=wanted)
+        .order_by("created_at")
+        .values_list("object_id", "remote_actor_id", "payload__object__tag")
+    ):
+        entry = wanted[object_id]
+        if same_actor(author, entry.remote_actor_id):
+            named[entry.ap_id] = mentioned_names({"tag": tags})
+    return named
 
 
 def note_address(row) -> str:

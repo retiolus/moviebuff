@@ -11,6 +11,7 @@ from celery.exceptions import Retry
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F, QuerySet
+from django.http import Http404
 from django.utils import timezone
 from django.utils.datastructures import CaseInsensitiveMapping
 
@@ -32,6 +33,7 @@ from .models import (
     FediInboxActivity,
     FediInstanceActor,
     FediReach,
+    FediRemoteActor,
     FediRemoteState,
     server_of,
 )
@@ -39,6 +41,7 @@ from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
 from .services.domains import LIMIT, is_suspended, kept_away
 from .services.farewell import pick_up_the_stranded, remember_addressed
+from .services.markup import LEARNED_MAX
 from .services.mentions import speaks_to
 from .services.note_collections import served
 from .services.notes import as_first_sight
@@ -71,6 +74,7 @@ from .services.spam import (
     rows_of_the_note,
 )
 from .services.standings import absorb_removal
+from .services.webfinger import discover_actor
 from .utils import (
     AP_CONTEXT,
     WITHDRAWALS,
@@ -1635,3 +1639,24 @@ def read_remote_list_task(remote_list_id, claim=None):
         now=timezone.now(),
         claim=datetime.fromisoformat(claim) if claim else None,
     ).outcome
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def learn_accounts(pairs) -> int:
+    """Look up accounts a member named that nobody here had seen, so the next mention links.
+
+    One WebFinger each, never retried: a name that does not answer stays words.
+    """
+    learned = 0
+    for username, host in pairs[:LEARNED_MAX]:
+        if FediRemoteActor.objects.filter(username__iexact=username, host__iexact=host).exists():
+            continue
+        if is_suspended(f"https://{host}/"):
+            continue
+        try:
+            actor_id, document, _name, _avatar = discover_actor(username, host)
+        except Http404:
+            log_evt("mention.unknown", host=host)
+            continue
+        learned += remember_actor(actor_id, document) is not None
+    return learned

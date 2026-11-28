@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
-from fedi.selectors import NO_STRIP, note_address, strips_for
+from fedi.selectors import NO_STRIP, names_in_peer_entries, note_address, strips_for
 from fedi.services.tv import WIRE_STATE_DISPLAY, episode_code, tv_ap_object
 from fedi.serving import shared
 from fedi.utils import absolute_url, wants_activitypub
@@ -1190,6 +1190,7 @@ def _remote_reviews(request, subject, circle):
     )
     spoiler = spoiler_on(request.user, subject)
     rows = []
+    named = names_in_peer_entries(reviews)
     for review in reviews:
         actor = review.remote_actor
         host, username = actor.host, actor.username
@@ -1209,6 +1210,7 @@ def _remote_reviews(request, subject, circle):
                 "origin_url": peer_link(review.url) or peer_link(review.ap_id),
                 "rating": review.rating,
                 "review": review.review,
+                "mentioned": named.get(review.ap_id, frozenset()),
                 "warning": review.warning,
                 "date": review.published,
                 "state": WIRE_STATE_DISPLAY.get(review.watch_state, ""),

@@ -12,6 +12,7 @@ from django.utils.translation import pgettext
 from activities.utils import build_activity_content, hashtags_for, spoiler_warning
 from fedi.services.entry_notes import poster_attachment
 from fedi.services.languages import labelled
+from fedi.services.markup import hashtag_tags, with_words, written
 from fedi.services.movies import (
     ACTION_FIELD,
     WATCHED,
@@ -20,7 +21,6 @@ from fedi.services.movies import (
     release_date_of,
     start_time_precision,
 )
-from fedi.services.notes import hashtag_tags
 from fedi.utils import absolute_url
 from moviebuff.languages import sentence_language
 
@@ -42,12 +42,15 @@ def _spoiled(movie) -> str:
     return f"{movie.title} ({released.year})" if released else movie.title
 
 
-def viewing_body(watched, *, rewatch: bool = False) -> dict:
+def viewing_body(watched, *, rewatch: bool = False, mentions: bool = False) -> dict:
     """What a viewing of a film says: the sentence, the film, the day, the grade and words.
 
-    A ``rewatch`` says so in its sentence.
+    A ``rewatch`` says so in its sentence; ``mentions`` links the accounts its words name.
     """
     movie = watched.movie
+    words = written(
+        watched.review, mentions=mentions, author=getattr(watched.user, "fediactor", None)
+    )
     # Only the member's words carry a language: without them the sentence stays English.
     language = watched.language if watched.review else ""
     with translation.override(sentence_language(language)):
@@ -55,7 +58,7 @@ def viewing_body(watched, *, rewatch: bool = False) -> dict:
             verb = pgettext("note sentence", "Rewatched")
         else:
             verb = pgettext("note sentence", "Watched")
-        content = build_activity_content(watched, verb=verb)
+        content = build_activity_content(watched, verb=verb, review_html=words.html)
         warning = spoiler_warning(_spoiled(movie)) if watched.review and watched.spoiler else ""
     body = {
         "content": content,
@@ -65,7 +68,9 @@ def viewing_body(watched, *, rewatch: bool = False) -> dict:
         # The sentence's tags are declared too, or a server filing by word has nothing for it.
         "tag": [
             movie_tag(movie),
-            *hashtag_tags(hashtags_for("Movie", watched=True, rating=watched.rating)),
+            *with_words(
+                hashtag_tags(hashtags_for("Movie", watched=True, rating=watched.rating)), words
+            ),
         ],
         # What the note records, said outright: a peer should not parse prose to know it.
         ACTION_FIELD: WATCHED,

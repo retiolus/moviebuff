@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 from fedi.audience import shown_as
 from fedi.models import FediReply
 from fedi.selectors import NO_STRIP, note_address
+from fedi.services.markup import mentioned_names
 from moviebuff.languages import base_language, language_form_field
 from moviebuff.shelf_rows import asks_before_retracting
 from moviebuff.viewing_dates import ViewingDateForm
@@ -210,6 +211,8 @@ def review_row(entry, strips, own=False) -> dict:
         "watched_precision": entry.watched_precision,
         "rating": entry.rating,
         "review": entry.review,
+        # Who its words link: the accounts its note names.
+        "mentioned": mentioned_names(getattr(entry.activity, "payload", {}).get("object")),
         # The author's own word that it gives the title away, folding it for everybody else.
         "warning": gettext("Marked as a spoiler by its author")
         if entry.spoiler and not own

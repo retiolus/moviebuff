@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from fedi.services.entry_notes import take_down_for_good
-from fedi.services.notes import tell_who_reacted
+from fedi.services.notes import mentioned_by, tell_who_reacted
 from fedi.services.replies import withdraw_reply
 from fedi.utils import absolute_url, may_deliver
 from lists.services import list_delete
@@ -303,12 +303,15 @@ def _review_withdrawn(user, kind: str, entry) -> None:
     type(entry)._base_manager.filter(pk=entry.pk).update(review="", spoiler=False)
     if entry.activity is None or entry.activity.deleted_at is not None:
         return
+    # The rewrite reaches whoever the review named, an import's aside: a reactor among them hears of
+    # it once.
+    named = [] if entry.activity.backfilled else mentioned_by(entry.activity.payload.get("object"))
     if kind == "film":
         publish_viewing(entry, sent=False)
     else:
         watch_written(entry, was=before, sent=False)
     if may_deliver(user):
-        tell_who_reacted(entry.activity, entry.ap_object_id)
+        tell_who_reacted(entry.activity, entry.ap_object_id, told=named)
 
 
 def _withdraw(user, kind: str, entry) -> None:

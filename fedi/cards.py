@@ -23,6 +23,7 @@ from django.utils.translation import gettext as _
 from moviebuff.viewing_dates import Precision
 
 from .audience import shown_as
+from .services.markup import links_here, mentioned_names
 from .services.movies import (
     ACTION_FIELD,
     KNOWN_ACTIONS,
@@ -535,7 +536,10 @@ def build_card(
     content_html = ""
     if action == NOTE or not speaks_for_itself:
         content_html = mark_safe(
-            localize_movie_links(sanitize_remote_html(obj.get("content") or ""), movie_page)
+            links_here(
+                localize_movie_links(sanitize_remote_html(obj.get("content") or ""), movie_page),
+                obj.get("tag"),
+            )
         )
         if review and _says(content_html, review):
             # A catalogue peer's sentence already quotes the comment it attaches.
@@ -556,6 +560,7 @@ def build_card(
         "poster": movie.poster_url_small if movie else _peer_poster(obj),
         "rating": rating,
         "review": review,
+        "mentioned": mentioned_names(obj),
         "watched_date": watched_date,
         "watched_precision": note_watched_precision(obj),
         "content_html": content_html,
@@ -642,7 +647,9 @@ def _tv_card(
     speaks_for_itself = bool(headline or rating is not None or review or watched_date)
     content_html = ""
     if not speaks_for_itself:
-        content_html = mark_safe(sanitize_remote_html(obj.get("content") or ""))
+        content_html = mark_safe(
+            links_here(sanitize_remote_html(obj.get("content") or ""), obj.get("tag"))
+        )
 
     return {
         "action": state or NOTE,
@@ -665,6 +672,7 @@ def _tv_card(
         "poster": poster,
         "rating": rating,
         "review": review,
+        "mentioned": mentioned_names(obj),
         "watched_date": watched_date,
         "watched_precision": note_watched_precision(obj),
         "content_html": content_html,

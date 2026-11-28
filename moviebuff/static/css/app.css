@@ -325,6 +325,13 @@ a.activity-chip:focus-visible {
 
 .activity-review > :last-child { margin-bottom: 0; }
 
+.words > :last-child { margin-bottom: 0; }
+
+/* A long address drawn as Mastodon draws it: no scheme, cut after thirty characters. */
+a > .invisible { display: none; }
+
+a > .ellipsis::after { content: "…"; }
+
 .long-text-fold > summary {
     color: var(--mb-link);
     font-weight: 600;

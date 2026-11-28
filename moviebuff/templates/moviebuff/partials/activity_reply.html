@@ -1,4 +1,4 @@
-{% load i18n moment %}
+{% load fedi_words i18n moment %}
 {% comment %}Takes `reply`, `here`, `reply_to` (the post's page, set only under a card in a feed).
 Two columns however deep: `flatten_thread` caps the level and names whoever was answered (fedi/selectors.py). A moderator-removed answer keeps its place and shows nothing of itself.{% endcomment %}
 {% if reply.removed %}
@@ -52,10 +52,10 @@ Two columns however deep: `flatten_thread` caps the level and names whoever was 
             {% if reply.warning %}
             <details class="activity-spoiler">
                 {% include 'moviebuff/partials/spoiler_summary.html' with warning=reply.warning %}
-                <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+                <div class="activity-reply-text">{{ reply.content_html|pages_here:reply }}</div>
             </details>
             {% else %}
-            <div class="activity-reply-text">{{ reply.content_html|safe }}</div>
+            <div class="activity-reply-text">{{ reply.content_html|pages_here:reply }}</div>
             {% endif %}
         </div>
 

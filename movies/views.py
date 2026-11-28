@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from fedi.circle import circle_on, circle_rating, followed_places, led_by
-from fedi.selectors import NO_STRIP, note_address, strips_for
+from fedi.selectors import NO_STRIP, names_in_peer_entries, note_address, strips_for
 from fedi.services.movies import movie_ap_object
 from fedi.serving import shared
 from fedi.utils import absolute_url, wants_activitypub
@@ -265,6 +265,7 @@ def _remote_review_rows(entries, strips):
 
     Two addresses each: this server's page (replies, likes hang here) and the original.
     """
+    named = names_in_peer_entries(entries)
     return [
         {
             # The IRI as well as the handle: a handle is only unique on its own server.
@@ -275,6 +276,7 @@ def _remote_review_rows(entries, strips):
             "profile_url": remote_profile_url(entry.remote_actor.host, entry.remote_actor.username),
             "rating": entry.rating,
             "review": entry.review,
+            "mentioned": named.get(entry.ap_id, frozenset()),
             "warning": entry.warning,
             # A peer says when it was watched only if it chooses to: the publication date stands in.
             "date": entry.watched_date or entry.published,

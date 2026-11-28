@@ -7,6 +7,7 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from fedi.services.entry_notes import (
     announce_off_shelf,
+    links_names,
     take_down,
     write_entry_note,
 )
@@ -84,6 +85,7 @@ def publish_tv_note(
         watched_precision=watched_precision,
         post=post,
         stands=stands_on(row.user, subject, level, row.visibility),
+        mentions=links_names(row, delivered=delivered),
     )
     return write_entry_note(
         row.user,

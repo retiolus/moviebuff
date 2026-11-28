@@ -12,6 +12,7 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.html import escape
 
 from fedi.cards import local_author, note_movie, remote_author
 from fedi.models import FediActor, FediReply, note_spellings
@@ -22,8 +23,8 @@ from fedi.services.profiles import icon_url
 from fedi.services.replies import local_note_activity
 from fedi.services.spam import quoted_text
 from fedi.services.tv import tv_reference
-from fedi.utils import actor_spellings, same_actor
-from fedi.utils_remote import account_name
+from fedi.utils import actor_spellings, address_in, same_actor
+from fedi.utils_remote import account_name, is_local_iri
 from moviebuff.logs import log_evt
 
 from .alerts import ALERT_KINDS
@@ -317,17 +318,60 @@ def mentioned(user, actor: dict, note: dict) -> Notification | None:
 
     The note is kept by the inbox (:mod:`fedi.services.mentions`); the line opens on it when held.
     """
-    note = note if isinstance(note, dict) else {}
-    note_id = note.get("id") or ""
-    origin = note.get("url")
-    return notify(
+    note_id, origin, said = _mention_of(note)
+    row = notify(
         user,
         kind=Notification.MENTION,
         ap_id=note_id,
         actor=actor,
         object_id=note_id,
-        subject_url=(origin if isinstance(origin, str) and origin else note_id),
-        subject_text=excerpt(note.get("content")),
+        subject_url=origin or note_id,
+        subject_text=said,
+    )
+    if row is None:
+        reworded(user, actor, note)
+    return row
+
+
+def reworded(user, actor: dict, note: dict) -> None:
+    """Say the words of an edited note on the line naming ``user``, ringing nothing.
+
+    Only the line ``actor`` raised: a note's address proves nothing of who sent its edit.
+    """
+    note_id, _origin, said = _mention_of(note)
+    author = (actor or {}).get("actor_id") or ""
+    if user is None or not note_id or not author:
+        return
+    _mentions_of(user, note_id).filter(actor_id__in=actor_spellings(author)).exclude(
+        subject_text=said[:200]
+    ).update(subject_text=said[:200])
+
+
+def _mention_of(note) -> tuple[str, str, str]:
+    """A note's address as a line keeps it, where it is read, and the words the line shows."""
+    note = note if isinstance(note, dict) else {}
+    # Spelled as the answer it may also be is stored, so one note raises one line.
+    written_as = note.get("id")
+    note_id = address_in(written_as) or (written_as if isinstance(written_as, str) else "")
+    origin = note.get("url")
+    # One of our entries says its words without the sentence about the title, which the line
+    # shows already; a peer's ``review`` is not what the spam screen read.
+    words = note.get("review") if is_local_iri(note_id) else None
+    said = excerpt(
+        escape(words) if isinstance(words, str) and words.strip() else note.get("content")
+    )
+    return note_id, origin if isinstance(origin, str) else "", said
+
+
+def unmentioned(user, note_id: str) -> None:
+    """Take back the line saying ``user`` was named in ``note_id``: an edit stopped naming them."""
+    if user is not None and note_id:
+        _mentions_of(user, note_id).delete()
+
+
+def _mentions_of(user, note_id: str):
+    return Notification.objects.filter(
+        recipient=user, kind=Notification.MENTION, ap_id=address_in(note_id) or note_id
     )
 
 

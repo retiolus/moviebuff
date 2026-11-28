@@ -176,10 +176,21 @@ class MentionSpamTests(TestCase):
 
         self.assertEqual(self.held().get().held_reasons, ["new_account"])
 
-    def test_a_bare_address_is_a_link_too(self):
+    def test_a_bare_address_is_a_link_too_in_the_review_a_page_here_shows(self):
         self.deliver(self.mention(1, "alice", content="<p>see www.shop.example now</p>"))
+        hidden = "<p>see www.shop.example now"
+        # Said in the field, in a NeoDB piece, or after markup left open: each is read on its own.
+        for n, content, words in (
+            (2, "<p>hello</p>", {"review": hidden}),
+            (3, "<p>hello</p>", {"relatedWith": [{"type": "Comment", "content": hidden}]}),
+            (4, "<p>hello <!--", {"review": hidden}),
+            (5, '<p><a href="https://example.com/users/alice">@alice', {"review": hidden}),
+        ):
+            entry = self.mention(n, "alice", content=content)
+            entry["object"].update(words)
+            self.deliver(entry)
 
-        self.assertEqual(self.held().get().held_reasons, ["new_account"])
+        self.assertEqual([rec.held_reasons for rec in self.held()], [["new_account"]] * 5)
 
     def test_the_mention_itself_is_not_a_link(self):
         alice = self.actor_of("alice")

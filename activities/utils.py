@@ -6,14 +6,14 @@ import bleach
 from django.utils.html import escape
 from django.utils.translation import gettext, pgettext
 
-from fedi.services.notes import hashtag_href
+from fedi.services.markup import hashtag_link
 from fedi.utils import absolute_url
 from moviebuff.viewing_dates import on_the_wire
 
 ALLOWED_TAGS = ["a", "p", "br", "strong", "em", "span"]
 ALLOWED_ATTRS = {
-    "a": ["href", "rel", "target", "class"],
-    "span": ["class"],
+    "a": ["href", "rel", "target", "class", "translate"],
+    "span": ["class", "translate"],
     "p": ["class"],
 }
 
@@ -35,10 +35,7 @@ def hashtags_for(kind: str, *, watched=False, rating=None) -> list[str]:
 
 def hashtag_html(names) -> str:
     """Return those words as hashtag links."""
-    return " ".join(
-        f'<a href="{hashtag_href(name)}" class="mention hashtag" rel="tag">#{name}</a>'
-        for name in names
-    )
+    return " ".join(hashtag_link(name) for name in names)
 
 
 def stars_of(rating: float) -> str:
@@ -57,9 +54,9 @@ def spoiler_warning(subject: str) -> str:
     return pgettext("content warning", "Spoiler: %(subject)s") % {"subject": subject}
 
 
-def build_activity_content(watched, *, verb: str = "Watched") -> str:
+def build_activity_content(watched, *, verb: str = "Watched", review_html: str = "") -> str:
     """Return sanitized HTML content for a Watched activity; ``verb`` is "Rewatched" after a first
-    viewing.
+    viewing, ``review_html`` the member's words as :mod:`fedi.services.markup` writes them.
     """
     movie = watched.movie
     title = escape(movie.title)
@@ -78,9 +75,8 @@ def build_activity_content(watched, *, verb: str = "Watched") -> str:
     if watched.rating is not None:
         parts.append(rated_line(watched.rating))
 
-    if watched.review:
-        review = escape(watched.review).replace("\n", "<br>")
-        parts.append(f"<p>{review}</p>")
+    if review_html:
+        parts.append(review_html)
 
     parts.append(hashtag_html(hashtags_for("Movie", watched=True, rating=watched.rating)))
 
@@ -94,7 +90,7 @@ def build_tv_activity_content(
     url: str,
     verb: str,
     rating=None,
-    review: str = "",
+    review_html: str = "",
     when: str = "",
     watched=False,
     graded_in_sentence=False,
@@ -113,8 +109,8 @@ def build_tv_activity_content(
     if graded and not graded_in_sentence:
         parts.append(rated_line(rating))
 
-    if review:
-        parts.append(f"<p>{escape(review).replace(chr(10), '<br>')}</p>")
+    if review_html:
+        parts.append(review_html)
 
     parts.append(hashtag_html(hashtags_for("TV", watched=watched, rating=rating)))
 

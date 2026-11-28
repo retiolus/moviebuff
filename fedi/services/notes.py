@@ -18,7 +18,6 @@ from fedi.services.domains import is_suspended, published_as
 from fedi.services.note_collections import served
 from fedi.utils import (
     AP_CONTEXT,
-    absolute_url,
     actor_spellings,
     ap_actor,
     fan_out_after_commit,
@@ -38,24 +37,6 @@ def note_document(note: dict) -> dict:
         return note
     # Kept first, where a reader looks for it.
     return {"@context": AP_CONTEXT, **note}
-
-
-# Where this server shows what it filed under a word; a reader's server rewrites the hashtag
-# link to its local timeline, and one that does not still has somewhere to send the click.
-HASHTAG_PATH = "/tags/"
-
-
-def hashtag_href(name: str) -> str:
-    """Return the address a hashtag names, in the shape every server spells it."""
-    return absolute_url(f"{HASHTAG_PATH}{name.lower()}")
-
-
-def hashtag_tags(names) -> list[dict]:
-    """Return the ``tag`` entries that make a note's words real hashtags.
-
-    A ``#Movie`` in a sentence is only text; servers file by what the post declares.
-    """
-    return [{"type": "Hashtag", "name": f"#{name}", "href": hashtag_href(name)} for name in names]
 
 
 def as_first_sight(payload: dict, created_as: str = "") -> dict:
@@ -145,6 +126,84 @@ def post_delete(
     }
 
 
+def tell_the_named(actor, named, payload, *, followers_reached: bool) -> None:
+    """Deliver ``payload``, once committed, to each account it names that the fanout did not reach.
+
+    An account of ours needs none: the post is already in the table its pages draw from.
+    """
+    named = list(named)
+    if named:
+        reached = _followers(actor) if followers_reached else set()
+        _send_once(actor, named, payload, reached=reached)
+
+
+def _followers(actor) -> set[str]:
+    """Every spelling of ``actor``'s accepted followers: the accounts a fanout reaches."""
+    reached = set()
+    for follower in actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
+        "remote_actor_id", flat=True
+    ):
+        reached |= actor_spellings(follower)
+    return reached
+
+
+def _send_once(actor, targets: Iterable[str], payload: dict, *, reached: set[str]) -> None:
+    """Send ``payload`` once committed, once to each account elsewhere ``reached`` leaves out."""
+    once = {}
+    for target in targets:
+        if (
+            target
+            and target not in reached
+            and not is_local_iri(target)
+            and not is_suspended(target)
+        ):
+            once.setdefault(target.rstrip("/"), target)
+    if not once:
+        return
+    from ..tasks import _queue, send_to_actor
+
+    actor_id = actor.id
+
+    def tell():
+        for target in once.values():
+            _queue(send_to_actor, actor_id, target, payload)
+
+    transaction.on_commit(tell)
+
+
+def mentioned_by(note) -> list[str]:
+    """The accounts a note of ours names in its ``Mention`` tags, in order."""
+    from .mentions import mentioned_in
+
+    return list(dict.fromkeys(mentioned_in(note if isinstance(note, dict) else {})))
+
+
+def tell_the_mentioned(act: FediActivity, *, before: Iterable[str] = ()) -> None:
+    """Send the post ``act`` carries to the accounts it names, and tell the members here.
+
+    Those named before an edit hear of it too; one named anew also gets it as a ``Create``.
+    """
+    note = act.payload.get("object") if isinstance(act.payload, dict) else None
+    named = mentioned_by(note)
+    before = list(before)
+    if act.type == "Update":
+        fresh = [address for address in named if address not in before]
+        tell_the_named(
+            act.actor, fresh, as_first_sight(act.payload, act.ap_id), followers_reached=True
+        )
+    tell_the_named(act.actor, [*named, *before], act.payload, followers_reached=True)
+
+    from notifications import services as notify
+
+    author = notify.local_brief(act.actor.user)
+    for address in named:
+        if is_local_iri(address):
+            notify.mentioned(notify.user_behind(address), author, note)
+    for address in before:
+        if is_local_iri(address) and address not in named:
+            notify.unmentioned(notify.user_behind(address), note.get("id") or "")
+
+
 def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str) -> None:
     """Rewrite the row a note was published in into its ``Delete``, and send it.
 
@@ -154,11 +213,12 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
         return
     actor = getattr(user, "fediactor", None)
     publish = actor is not None and may_deliver(user)
+    named = mentioned_by(act.payload.get("object") if isinstance(act.payload, dict) else None)
     act.visibility = standing_for(act.visibility)
     act.type = "Delete"
     # The row keeps the Create's id, which then answers that it is gone.
     act.payload = post_delete(
-        actor, note_id, activity_id=f"{note_id}#delete", visibility=act.visibility
+        actor, note_id, activity_id=f"{note_id}#delete", visibility=act.visibility, named=named
     )
     act.deleted_at = timezone.now()
     act.save(update_fields=["type", "payload", "deleted_at", "visibility", "updated_at"])
@@ -168,7 +228,7 @@ def withdraw_note(user: AbstractBaseUser, act: FediActivity | None, note_id: str
     notify.forget_post(note_id)
     if publish:
         fan_out_after_commit(act)
-        tell_who_reacted(act, note_id)
+        tell_who_reacted(act, note_id, named=named)
 
 
 def note_at(user: AbstractBaseUser, note_id: str) -> FediActivity | None:
@@ -195,9 +255,11 @@ def take_down_post(actor: FediActor, note_id: str, *, publish: bool) -> str:
     posts = actor.activities.filter(
         payload__object__id=note_id, type__in=("Create", "Update"), deleted_at__isnull=True
     )
-    standing = posts.order_by("-created_at").values_list("visibility", flat=True).first()
+    standing = posts.order_by("-created_at").values_list("visibility", "payload").first()
     if standing is None:
         return "none"
+    standing, held = standing
+    named = mentioned_by(held.get("object") if isinstance(held, dict) else None)
     if posts.filter(action=LIST).exists():
         return "list"
     visibility = standing_for(standing)
@@ -207,51 +269,45 @@ def take_down_post(actor: FediActor, note_id: str, *, publish: bool) -> str:
     notify.forget_post(note_id)
     if not publish:
         return "taken"
-    payload = post_delete(actor, note_id, activity_id=new_activity_id(), visibility=visibility)
+    payload = post_delete(
+        actor, note_id, activity_id=new_activity_id(), visibility=visibility, named=named
+    )
     withdrawal = FediActivity.objects.create(
         actor=actor, ap_id=payload["id"], type="Delete", payload=payload, visibility=visibility
     )
     fan_out_after_commit(withdrawal)
-    tell_who_reacted(withdrawal, note_id)
+    tell_who_reacted(withdrawal, note_id, named=named)
     return "taken"
 
 
-def tell_who_reacted(act: FediActivity, note_id: str) -> None:
-    """Send the withdrawal ``act`` to every account elsewhere that liked, boosted or answered.
+def tell_who_reacted(
+    act: FediActivity, note_id: str, *, named: Iterable[str] = (), told: Iterable[str] = ()
+) -> None:
+    """Send the withdrawal ``act`` to the accounts it ``named`` and to every account elsewhere that
+    liked, boosted or answered, once each; those already ``told`` are left out.
 
     Takahe keeps a copy because one of its accounts reacted, followed or not.
     """
     note = normalize_ap_id(note_id or "")
-    if not note:
-        return
-    reactors = {
-        *FediLike.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
-        *FediShare.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
-        *FediReply.objects.filter(parent_note_id=note).values_list("author_actor_id", flat=True),
-    }
-    reached = set()
-    # A post for the accounts it names is fanned out to no follower at all.
-    if act.visibility != Visibility.DIRECT:
-        for follower in act.actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
-            "remote_actor_id", flat=True
-        ):
-            reached |= actor_spellings(follower)
-    targets = {}
-    for reactor in sorted(reactors):
-        if not reactor or reactor in reached or is_local_iri(reactor) or is_suspended(reactor):
-            continue
-        targets.setdefault(reactor.rstrip("/"), reactor)
+    reactors = (
+        {
+            *FediLike.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
+            *FediShare.objects.filter(parent_note_id=note).values_list("actor_id", flat=True),
+            *FediReply.objects.filter(parent_note_id=note).values_list(
+                "author_actor_id", flat=True
+            ),
+        }
+        if note
+        else set()
+    )
+    targets = [*named, *sorted(reactors)]
     if not targets:
         return
-    from fedi.tasks import _queue, send_to_actor
-
-    actor_id, payload = act.actor_id, act.payload
-
-    def tell():
-        for target in targets.values():
-            _queue(send_to_actor, actor_id, target, payload)
-
-    transaction.on_commit(tell)
+    # A post for the accounts it names is fanned out to no follower at all.
+    reached = _followers(act.actor) if act.visibility != Visibility.DIRECT else set()
+    for address in told:
+        reached |= actor_spellings(address)
+    _send_once(act.actor, targets, act.payload, reached=reached)
 
 
 def forget_note(row: models.Model) -> None:

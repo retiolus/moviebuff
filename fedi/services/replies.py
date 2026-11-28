@@ -11,7 +11,6 @@ from uuid import uuid4
 from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
@@ -27,7 +26,6 @@ from ..audience import (
 from ..models import (
     FediActivity,
     FediActor,
-    FediFollower,
     FediRemoteActivity,
     FediRemoteActor,
     FediReply,
@@ -50,8 +48,9 @@ from .blocks import kept_apart
 from .domains import is_suspended, published_as
 from .farewell import remember_reactor
 from .languages import labelled, language_of
+from .markup import written
 from .note_collections import note_collections
-from .notes import post_delete
+from .notes import post_delete, tell_the_named
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
@@ -336,15 +335,6 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
 MAX_REPLY_CHARS = 2000
 
 
-def _as_html(text: str) -> str:
-    """Turn what somebody typed into the markup a peer will render.
-
-    Escaped first and marked up after, so tags typed are read as words.
-    """
-    lines = escape(text.strip()).split("\n")
-    return "".join(f"<p>{line}</p>" for line in lines if line.strip())
-
-
 class AnswerTooWide(Exception):
     """An answer asked to reach more people than the post it answers."""
 
@@ -414,7 +404,15 @@ def post_reply(
     )
     # Everyone the answer names, in the order they are owed it: the person it answers first,
     # since that is who the mentions read for.
-    named = list(dict.fromkeys([*audience, *onlookers]))
+    thread = list(dict.fromkeys([*audience, *onlookers]))
+    words = written(text)
+    # Then whoever the words name, as Mastodon addresses a mention.
+    named_in_words = [
+        account.actor_id
+        for account in words.mentioned
+        if account.actor_id not in thread and account.actor_id != actor.actor_id
+    ]
+    named = [*thread, *named_in_words]
     addressing = addressed_as(visibility, actor.followers_url, named)
     to, cc = addressing["to"], addressing["cc"]
     if not to and not cc:
@@ -428,9 +426,12 @@ def post_reply(
         "inReplyTo": in_reply_to,
         "to": to,
         "cc": cc,
-        "tag": mentions_for(named),
-        "content": _as_html(text),
-        **labelled(_as_html(text), language),
+        "tag": [
+            *mentions_for(thread),
+            *(tag for tag in words.tags() if tag.get("href") not in thread),
+        ],
+        "content": words.html,
+        **labelled(words.html, language),
         "published": now,
         # An answer is a note like any other: it can be liked, boosted, and answered in its
         # turn, and it has to say where each of those lives.
@@ -489,40 +490,14 @@ def post_reply(
     from notifications import services as notify
 
     notify.replied(reply, notify.local_brief(actor.user))
+    for address in named_in_words:
+        if is_local_iri(address):
+            notify.mentioned(notify.user_behind(address), notify.local_brief(actor.user), note)
 
     # Our followers hear of it as of a film, unless the answer is for the named accounts alone.
     fan_out_after_commit(published)
-    _tell_the_named(actor, named, payload, followers_reached=visibility != Visibility.DIRECT)
+    tell_the_named(actor, named, payload, followers_reached=visibility != Visibility.DIRECT)
     return reply
-
-
-def _tell_the_named(actor, named, payload, *, followers_reached: bool) -> None:
-    """Deliver ``payload``, once committed, to each account it names that the fanout did not reach.
-
-    An account of ours needs none: the post is already in the table its pages draw from.
-    """
-    from ..tasks import _queue, send_to_actor
-
-    delivered = (
-        set(
-            actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
-                "remote_actor_id", flat=True
-            )
-        )
-        if followers_reached
-        else set()
-    )
-    targets = [
-        target
-        for target in dict.fromkeys(named)
-        if target and target not in delivered and not is_local_iri(target)
-    ]
-
-    def tell():
-        for target in targets:
-            _queue(send_to_actor, actor.id, target, payload)
-
-    transaction.on_commit(tell)
 
 
 @transaction.atomic
@@ -572,7 +547,7 @@ def withdraw_reply(actor, reply) -> bool:
     )
     forget_notifications_of(reply.ap_id)
     fan_out_after_commit(withdrawal)
-    _tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
+    tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
     return True
 
 

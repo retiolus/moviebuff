@@ -88,7 +88,7 @@ activity's) are trimmed:
 
 | Field | Meaning |
 | --- | --- |
-| `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`). An episode's note names its season: a catalogue files no episode, and the `tv` object still says which episode it was. |
+| `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`), then the `Mention`s and `Hashtag`s of the review (see below). An episode's note names its season: a catalogue files no episode, and the `tv` object still says which episode it was. |
 | `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day. Absent when undated. |
 | `startTimePrecision` | `month` or `year` when `startTime` stands for no more than that; absent for a day. Read first; a note without it is read from an English `content` ("in March 2015", "in 2015"), so a MovieBuff that predates the field reads a translated note's month or year as its first day. |
 | `contentMap` | `{"<language>": <content>}`, one key, the same text as `content`, only when the entry has a review whose author said its language. The key is the bare primary subtag (`fr`, not `fr-FR`). The sentence before the review is then written in that language when this server is translated into it ("Vu … en mars 2015."), in English otherwise; without a review, it is always English. |
@@ -98,6 +98,23 @@ activity's) are trimmed:
 | `review` | Plain text: at most 2,000 characters written here, up to 10,000 brought by an import; up to 10,000 kept from a peer. `content` carries the HTML. |
 | `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), in the review's language like the sentence, and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
 | `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
+
+**Words written here** — a review, an answer — are marked up as Mastodon marks them up, paragraphs
+at blank lines and `<br>` at line breaks:
+
+| Typed | `content` | `tag` |
+| --- | --- | --- |
+| `https://…` | `<a href="…" target="_blank" rel="nofollow noopener" translate="no">`, with Mastodon's `invisible` and `ellipsis` spans hiding the scheme, `www.` and all past 30 characters | — |
+| `@name` (a member here), `@name@server` (an account this server already holds) | `<span class="h-card" translate="no"><a href="<actor url>" class="u-url mention">@<span>name</span></a></span>` | `{"type": "Mention", "href": <actor id>, "name": "@name@server"}` |
+| `#word` (holding a letter, after a space) | `<a href="https://<server>/tags/word" class="mention hashtag" rel="tag">#word</a>` | `{"type": "Hashtag", "name": "#word", "href": …}`, once per word with the entry's own |
+
+An account this server has never seen stays text: the post is sent at once, and the account is
+looked up by WebFinger afterwards, so the next mention of it links. Past 20 accounts or 20 hashtags, a
+new one stays text, which keeps a note with the entry's own three under the 32 Misskey files. Words brought by an import (until
+their author saves them here), an entry kept to its author, and an entry of a member whose federation is off name nobody. Nobody is
+named who blocks the author or is blocked by them; a limited member names only their followers, as
+Mastodon addresses a silenced account. Here, a review's names open the accounts' pages only when its
+note declares them, and a post or a review from elsewhere has its mentions and hashtags opened here. `review` and the NeoDB `Comment` keep the typed text.
 
 **A viewing that is not the member's first of the title**, film or TV, opens its `content` on
 `Rewatched` instead of `Watched` ("Rewatched S01E01–E03 of …" for part of a season); every field is
@@ -232,7 +249,8 @@ in `relatedWith`:
 
 ## Visibility & addressing
 
-MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answer addresses.
+MovieBuff uses Mastodon's four visibilities. `named` means the accounts a post mentions, and for an
+answer the accounts it answers.
 
 | Visibility | `to` | `cc` |
 | --- | --- | --- |
@@ -241,8 +259,13 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 | followers | followers | named |
 | direct | named | — |
 
-- An entry names nobody, so a direct entry never leaves the server. An answer is never wider than
-  the post it answers.
+- A direct entry never leaves the server and names nobody. An answer is never wider than the post
+  it answers.
+- A post is sent to each account it mentions that its followers' delivery does not reach. An edit
+  goes to the accounts it mentions and those it mentioned before; one mentioned anew also gets it
+  as a `Create`. A `Delete` goes to them too, once to an account that also reacted. A member
+  here who is mentioned is notified; an edit rewrites the line's words without ringing, and takes
+  the line back from a member it stops mentioning.
 - A note keeps its addressing for life. A visibility change sends a `Delete` to the old audience,
   then a `Create` at a new id. A `Delete` or `Remove` is addressed like the post it withdraws.
 - A `Like` is addressed `to` the liked post's author only. An `Announce` is always public.
@@ -403,10 +426,15 @@ note gets a `Delete`.
   changed in the meantime can revert there until its next change.
 - Takahē/NeoDB lowercase `to` before matching followers. Followers-only posts by a username with
   capitals are visible only to their owner there.
-- Withdrawals and the erasure `Delete` reach followers and reactors only. Servers that got a copy
-  any other way keep it.
+- Withdrawals reach followers, reactors and the accounts a post mentions; the erasure `Delete`
+  reaches followers and reactors. Servers that got a copy any other way keep it.
 - NeoDB's outbox serves its 10 newest posts. A followed account's older collections arrive when they
   next change.
 - A list can be shared with accounts on this server only, not with named remote accounts.
 - The parent of an answer is fetched as the instance actor, so followers-only parents are not read.
 - NeoDB interoperability has been tested by hand, not by a test suite.
+- A mention of an account this server has never seen is sent as text: only a later post links it.
+- An account whose WebFinger domain differs from its actor's host never links, and is looked up
+  again each time it is named.
+- An account a later edit stops mentioning gets neither the following edits nor the `Delete`,
+  unless it follows the author; Mastodon keeps sending to it.

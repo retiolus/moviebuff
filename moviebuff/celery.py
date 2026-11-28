@@ -22,6 +22,7 @@ PEER_READS = frozenset(
     {
         "fedi.tasks.fetch_answered_note_task",
         "fedi.tasks.fetch_thread_task",
+        "fedi.tasks.learn_accounts",
         "fedi.tasks.file_held_entry_task",
         "fedi.tasks.read_peer_lists",
         "fedi.tasks.read_remote_list_task",

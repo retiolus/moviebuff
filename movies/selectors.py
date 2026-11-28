@@ -85,7 +85,7 @@ def movie_reviews(movie, exclude_user=None, *, viewer):
             "user__fediactor__actor_id",
         )
         .exclude(review="")
-        .select_related("user", "user__userprofile")
+        .select_related("user", "user__userprofile", "activity")
     )
     if exclude_user is not None:
         reviews = reviews.exclude(user=exclude_user)

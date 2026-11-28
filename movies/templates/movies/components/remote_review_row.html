@@ -1,4 +1,4 @@
-{% load i18n ratings %}
+{% load fedi_words i18n ratings %}
 {% comment %}One entry a peer published about this film. Takes `review`, as `movies.views._remote_review_rows` shapes it.
 Ends on the band of a feed post; its menu holds the copy's address here, the original, and a copy of the link.{% endcomment %}
 <article class="movie-review d-flex gap-3 py-3 border-bottom">
@@ -29,9 +29,9 @@ Ends on the band of a feed post; its menu holds the copy's address here, the ori
     {% if review.review and review.warning %}
     <details class="activity-spoiler mb-1">
       {% include 'moviebuff/partials/spoiler_summary.html' with warning=review.warning %}
-      {% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}
+      {% include 'moviebuff/components/long_text.html' with body=review.review|words:review classes="mb-1 words" %}
     </details>
-    {% elif review.review %}{% include 'moviebuff/components/long_text.html' with body=review.review|linebreaksbr classes="mb-1" %}{% endif %}
+    {% elif review.review %}{% include 'moviebuff/components/long_text.html' with body=review.review|words:review classes="mb-1 words" %}{% endif %}
     <div class="review-acts d-flex align-items-center">
       {% comment %}The band of a feed post. Answering leads to the copy here, since the thread belongs with the post.
       A copy never received has no page here: the band offers the numbers and the menu leads only to the original.{% endcomment %}
