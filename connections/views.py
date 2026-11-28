@@ -22,7 +22,7 @@ from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pu
 from connections.models import MediaServerConnection
 from connections.rows import form_ids
 from connectors.media_server import UnreachableServer
-from imports.selectors import unfinished_job
+from imports.selectors import import_blocked
 from moviebuff import refusals
 from moviebuff.bring_from import render_page
 from moviebuff.throttle import client_address, within_budget
@@ -51,12 +51,10 @@ def _import_waiting(request, connection) -> bool:
 
     Checked before a form is judged: the page draws the waiting import instead of any way in.
     """
-    if unfinished_job(request.user) is None:
-        return False
-    messages.error(
-        request, _("Finish or discard the import you already have before starting another.")
-    )
-    return True
+    blocked = import_blocked(request.user)
+    if blocked:
+        messages.error(request, blocked)
+    return bool(blocked)
 
 
 def _own(request, pk) -> MediaServerConnection:
@@ -329,11 +327,8 @@ def connection_claim(request, pk):
     if connection.is_pulling:
         messages.error(request, _("Your library is already on its way."))
         return _back(connection)
-    if unfinished_job(request.user) is not None:
-        messages.error(
-            request,
-            _("Finish or discard the import you already have before starting another."),
-        )
+    if blocked := import_blocked(request.user):
+        messages.error(request, blocked)
         return _back(connection)
     try:
         standing = services.pairing_state(connection)

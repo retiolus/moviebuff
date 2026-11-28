@@ -59,6 +59,9 @@ class Title:
     reviewed_on: datetime.date | None = None
     listed_on: datetime.date | None = None
     hidden_on: datetime.date | None = None
+    # A season or series marked watched as a whole, and the last day it was.
+    whole: bool = False
+    whole_on: datetime.date | None = None
 
     def grade(self, rating: float | None, on: datetime.date | None) -> None:
         """Keep the grade the source gives, and the day it was given."""
@@ -142,12 +145,40 @@ class Ledger:
         found.episode_ratings[number] = rating
         found.days.setdefault(number, None)
 
+    def forget_crowded_days(self) -> None:
+        """Take the day off every viewing on a day of catching up, once every road has landed."""
+        days = [day for found in self.films.values() for _ref, day in found.viewings]
+        days += [day for found in self.seasons.values() for day in found.days.values()]
+        wholes = [*self.seasons.values(), *self.shows.values()]
+        days += [found.whole_on for found in wholes if found.whole]
+        busy = crowded(days)
+        if not busy:
+            return
+        # The catch-up day still dates the entry as the day it was logged.
+        for found in self.films.values():
+            gone = [day for _ref, day in found.viewings if day in busy]
+            found.viewings = [(ref, None if day in busy else day) for ref, day in found.viewings]
+            if gone:
+                found.logged_on = min(filter(None, (found.logged_on, *gone)))
+        for found in self.seasons.values():
+            for number, day in found.days.items():
+                if day in busy:
+                    found.logged[number] = earlier(found.logged, number, day)
+            found.days = {
+                number: None if day in busy else day for number, day in found.days.items()
+            }
+        # A season or a series marked watched whole on that day is the catch-up too.
+        for found in wholes:
+            if found.whole_on in busy:
+                found.logged_on = min(filter(None, (found.logged_on, found.whole_on)))
+                found.whole_on = None
+
     def entries(self) -> list[Entry]:
         """Return the entries, every season before the series it belongs to.
 
         The series comes last: whether it is finished decides where its grade goes.
         """
-        seen = {series for (series, _number), found in self.seasons.items() if found.days}
+        seen = {series for (series, _n), found in self.seasons.items() if found.days or found.whole}
         films = [_film_entry(key, found) for key, found in self.films.items()]
         seasons = [_season_entry(key, found) for key, found in self.seasons.items()]
         shows = [_show_entry(key, found, key in seen) for key, found in self.shows.items()]
@@ -199,6 +230,8 @@ def _film_entry(key, found) -> Entry | None:
 def _season_entry(key, found) -> Entry | None:
     series, number = key
     days = found.days
+    if found.whole:
+        return _whole_season(series, number, found)
     if days:
         shelf = ""
     elif found.rating is not None or found.review:
@@ -229,13 +262,39 @@ def _season_entry(key, found) -> Entry | None:
     )
 
 
+def _whole_season(series, number, found) -> Entry:
+    """A season the source says was watched through, with the days of the episodes it knows."""
+    dated = [day for day in (found.whole_on, *found.days.values()) if day is not None]
+    return Entry(
+        source_ref=f"season:{series}:{number}",
+        kind=TV,
+        title=found.work.title,
+        year=found.work.year,
+        ids=found.work.ids,
+        shelf=SHELF_WATCHED,
+        rating=found.rating,
+        review=found.review,
+        watched_date=max(dated) if dated else None,
+        recorded_on=_recorded_on(found, SHELF_WATCHED),
+        season_number=number,
+        # Only the days known: an episode graded or counted without one takes the season's.
+        episode_days=tuple(sorted((n, day) for n, day in found.days.items() if day is not None)),
+        episode_ratings=tuple(sorted(found.episode_ratings.items())),
+        spoiler=found.spoiler,
+        language=found.language,
+        whole=True,
+    )
+
+
 def _show_entry(key, found, seen) -> Entry | None:
     """Return what the history says about a series as a whole, if anything.
 
     Its episodes travel on the seasons: left are grade, comment, intention, giving up and lists.
     """
     graded = found.rating is not None or bool(found.review)
-    if seen:
+    if found.whole:
+        shelf = SHELF_WATCHED
+    elif seen:
         shelf = SHELF_DROPPED if found.hidden else ""
     elif graded:
         shelf = SHELF_WATCHED
@@ -250,6 +309,7 @@ def _show_entry(key, found, seen) -> Entry | None:
         year=found.work.year,
         ids=found.work.ids,
         shelf=shelf,
+        watched_date=found.whole_on,
         recorded_on=_recorded_on(found, shelf),
         rating=found.rating,
         review=found.review,

@@ -873,23 +873,28 @@ class SeriesWriteTests(TestCase):
             **fields,
         )
 
-    def test_an_episode_put_right_by_hand_onto_a_whole_series_says_nothing_was_written(self):
-        item = self.item(
-            source_ref="episode:tt2301451",
-            season=None,
-            shelf="",
-            episodes_watched=1,
-            episode_numbers=[0],
-            episode_ratings={"0": 4.0},
-            lone_episode=True,
-        )
+    def test_an_episode_or_a_whole_season_put_onto_a_whole_series_says_nothing_was_written(self):
+        rows = {
+            "episode": {
+                "shelf": "",
+                "episodes_watched": 1,
+                "episode_numbers": [0],
+                "episode_ratings": {"0": 4.0},
+                "lone_episode": True,
+            },
+            "season": {"shelf": "watched", "whole": True},
+        }
+        for name, fields in rows.items():
+            with self.subTest(name):
+                item = self.item(source_ref=f"{name}:tt2301451", season=None, **fields)
 
-        services.apply(self.job)
+                services.apply(self.job)
 
-        item.refresh_from_db()
-        self.assertEqual(item.state, ImportItem.UNCHANGED)
-        self.assertNotIn("Already on your account", item.outcome)
-        self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+                item.refresh_from_db()
+                self.assertEqual(item.state, ImportItem.UNCHANGED)
+                self.assertNotIn("Already on your account", item.outcome)
+                self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+                self.assertFalse(TvProgress.objects.filter(user=self.user).exists())
 
     def test_a_series_already_watched_through_is_not_lowered_to_watching(self):
         self.item(source_ref="all", episodes_watched=24, episodes_total=24)
@@ -1609,6 +1614,20 @@ class EpisodeByEpisodeTests(TestCase):
         self.assertEqual(watch.rating, 4.5)
         self.assertTrue(watch.spoiler)
         self.assertEqual(timezone.localtime(watch.watched_date).date(), datetime.date(2022, 3, 4))
+
+    def test_a_season_marked_whole_ticks_every_episode_keeping_the_days_it_knows(self):
+        self.season_item({"1": "2022-02-18"}, episode_ratings={"2": 4.0})
+        ImportItem.objects.filter(job=self.job).update(
+            shelf="watched", watched_date=datetime.date(2022, 3, 1), episode_numbers=[],
+            episodes_watched=0, whole=True,
+        )  # fmt: skip
+
+        services.apply(self.job)
+
+        marked = datetime.date(2022, 3, 1)
+        self.assertEqual(self.ticked_on(), {1: datetime.date(2022, 2, 18), 2: marked, 3: marked})
+        self.assertEqual(TvWatch.objects.get(user=self.user, episode__episode_number=2).rating, 4.0)
+        self.assertTrue(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
     def test_a_graded_episode_keeps_its_grade(self):
         self.season_item({"1": "2022-02-18", "2": None}, episode_ratings={"2": 4.5})

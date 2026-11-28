@@ -6,7 +6,7 @@ from django import forms
 from django.template.defaultfilters import filesizeformat
 from django.utils.translation import gettext_lazy as _
 
-from imports.sources import SOURCE_CHOICES, source
+from imports.sources import source, uploaded_sources
 
 # Bounds an upload's cost, counted over every file of an export sent in parts; a source may
 # raise it with `Source.max_bytes`.
@@ -25,7 +25,10 @@ class UploadForm(forms.Form):
     """
 
     # Hidden: each service's page says which file it asks for.
-    source = forms.ChoiceField(choices=SOURCE_CHOICES, widget=forms.HiddenInput)
+    source = forms.ChoiceField(
+        choices=lambda: [(found.key, found.label) for found in uploaded_sources()],
+        widget=forms.HiddenInput,
+    )
     # Not required by the field itself: a source sent in parts uses its own.
     export = forms.FileField(required=False)
 

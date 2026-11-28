@@ -35,7 +35,14 @@ def page(user, key, **live_forms) -> dict | None:
     roads = [{"template": template} for template in (service.history_templates if service else ())]
     for source in files:
         form = UploadForm(initial={"source": source.key}, auto_id=f"id_{source.key}_%s")
-        roads.append({"template": source.road_template, "source": source, "form": form})
+        roads.append(
+            {
+                "template": source.road_template,
+                "source": source,
+                "form": form,
+                **source.state(user),
+            }
+        )
     return {
         "key": key,
         "name": service.name if service is not None else str(files[0].label),
@@ -48,6 +55,8 @@ def page(user, key, **live_forms) -> dict | None:
             form is not None and form.errors
             for form in (live_forms.get("pull_form"), live_forms.get("pair_form"))
         ),
+        # A reading under way or stopped is not hidden behind "Import again".
+        "road_said": any(_reading_or_stopped(road.get("sign_in")) for road in roads),
         "last_import": latest_job_of(user, files),
         # Where the back link leads when nothing says where the member came from.
         "back_tab": "connections" if service is not None else "import",
@@ -80,3 +89,7 @@ def render_page(request, key, **refused_forms):
     if origins.get(key) in ORIGINS:
         context["back_tab"] = origins[key]
     return render(request, TEMPLATE, context)
+
+
+def _reading_or_stopped(sign_in) -> bool:
+    return sign_in is not None and (sign_in.started_at is not None or bool(sign_in.error))

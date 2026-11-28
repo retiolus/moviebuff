@@ -20,6 +20,9 @@ from moviebuff import dialling
 # Read in pieces so the cap and the deadline are checked while the body arrives.
 READ_CHUNK = 64 * 1024
 
+# plex.tv answers 201 Created for a sign-in it opened.
+ANSWERED = (200, 201)
+
 # Name lookup deadline: the resolver's own budget is tens of seconds, and a nameserver that never
 # answers would hold a worker.
 RESOLVE_SECONDS = 5
@@ -50,6 +53,16 @@ class Refusal(StrEnum):
     CODE_NOT_HONOURED = "code_not_honoured"
     NO_ACCOUNT = "no_account"
     UNSUPPORTED_KIND = "unsupported_kind"
+    PLEX_AWAY = "plex_away"
+    PLEX_REFUSED = "plex_refused"
+    PLEX_UNREADABLE = "plex_unreadable"
+    SIGN_IN_OVER = "sign_in_over"
+    NO_REMOTE_ACCESS = "no_remote_access"
+    NOT_SHARED = "not_shared"
+    SERVER_GONE = "server_gone"
+    LIBRARY_TOO_LARGE = "library_too_large"
+    HISTORY_TOO_LARGE = "history_too_large"
+    NOTHING_CHOSEN = "nothing_chosen"
 
 
 class UnreachableServer(Exception):
@@ -66,11 +79,11 @@ class UnreachableServer(Exception):
 
 class ServerRefused(UnreachableServer):
     """The server answered with a refusal; ``status`` tells Quick Connect ``401`` (off) from
-    ``404`` (lapsed).
+    ``404`` (lapsed), and ``reason`` replaces it when plex.tv refused rather than the server.
     """
 
-    def __init__(self, status: int):
-        super().__init__(_answered_badly(status), status=status)
+    def __init__(self, status: int, reason: Refusal | None = None):
+        super().__init__(reason or _answered_badly(status), status=status)
 
 
 _Address = ipaddress.IPv4Address | ipaddress.IPv6Address
@@ -225,7 +238,7 @@ def fetch_json(
             # A redirect names an address the check never saw.
             allow_redirects=False,
         ) as response:
-            if response.status_code != 200:
+            if response.status_code not in ANSWERED:
                 raise ServerRefused(response.status_code)
             length = response.headers.get("Content-Length")
             if length is not None and length.isdigit() and int(length) > max_bytes:

@@ -5,8 +5,11 @@ The uploaded file is never kept: it is read once.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.text import normalize_newlines
 
 from imports.sources import SOURCE_CHOICES
@@ -16,6 +19,14 @@ from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.utils import tmdb_poster_url
 
 KIND_CHOICES = [(MOVIE, "Movie"), (TV, "Series")]
+
+# Shorter than Plex keeps a PIN, so a PIN still offered here is one Plex has.
+SIGN_IN_DEADLINE = timedelta(minutes=15)
+# Two minutes before Plex forgets a PIN: a sign-in approved after the member left is ended then,
+# its PIN read on until Plex forgets it.
+LAST_LOOK = timedelta(minutes=28)
+# Past this, a reading's stamp still standing is a worker that died.
+READ_DEADLINE = timedelta(minutes=30)
 
 
 class ImportJob(models.Model):
@@ -54,6 +65,8 @@ class ImportJob(models.Model):
     lists = models.JSONField(default=list, blank=True)
     # The source could not write everything out: part of the history may be missing.
     partial = models.BooleanField(default=False)
+    # Which parts could not be read and why, in the member's language, for a source that says.
+    shortfall = models.TextField(blank=True, default="")
     # What the file held that has nowhere to go here, counted by kind: ``{"emotions": 340}``.
     left_out = models.JSONField(default=dict, blank=True)
     # Why it stopped, in the member's language.
@@ -141,6 +154,8 @@ class ImportItem(models.Model):
     spoiler = models.BooleanField(default=False)
     # One episode the source could not place; see :attr:`imports.sources.Entry.lone_episode`.
     lone_episode = models.BooleanField(default=False)
+    # See :attr:`imports.sources.Entry.whole`.
+    whole = models.BooleanField(default=False)
     language = language_field()
     # The member's own lists this title is on, as ``[list reference, place, note]``.
     lists = models.JSONField(default=list, blank=True)
@@ -249,3 +264,51 @@ class ImportItem(models.Model):
             and self.episodes_watched
             and self.episodes_watched < self.episodes_total
         )
+
+
+class PlexSignIn(models.Model):
+    """A member's way into their Plex account, for the minutes an import takes.
+
+    Plex hands the token over once: it waits here for the worker, which wipes it before reading.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="plex_sign_in"
+    )
+    pin_id = models.CharField(max_length=32, blank=True, default="")
+    token = models.CharField(max_length=200, blank=True, default="")
+    opened_at = models.DateTimeField(null=True, blank=True)
+    # Names and ids only: the worker asks plex.tv again how to reach them.
+    servers = models.JSONField(default=list, blank=True)
+    # The list was read: an account with no server is an empty one.
+    listed = models.BooleanField(default=False)
+    chosen = models.JSONField(default=list, blank=True)
+    watchlist = models.BooleanField(default=True)
+    # What the member marked on plex.tv itself: watched, graded, reviewed.
+    account = models.BooleanField(default=True)
+    # When a worker was asked to read, which the import panel says while it does.
+    started_at = models.DateTimeField(null=True, blank=True)
+    # Why the last reading stopped or left a server out, in the member's language.
+    error = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:  # pragma: no cover - trivial
+        return f"PlexSignIn<{self.user_id}>"
+
+    @property
+    def is_open(self) -> bool:
+        """Whether the PIN is still worth reading: Plex forgets it soon after."""
+        return (
+            bool(self.pin_id)
+            and self.opened_at is not None
+            and (timezone.now() - self.opened_at < SIGN_IN_DEADLINE)
+        )
+
+    @property
+    def is_reading(self) -> bool:
+        """Whether a worker is reading, judged against a deadline a killed one cannot clear."""
+        return self.started_at is not None and timezone.now() - self.started_at < READ_DEADLINE

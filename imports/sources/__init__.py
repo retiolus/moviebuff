@@ -65,6 +65,8 @@ class Entry:
     # One episode named by its own number alone (IMDb); a missing season can also mean a cour.
     # The matcher places it by offset; its episode is numbered 0 so the offset reaches episode 0.
     lone_episode: bool = False
+    # A season the source says was watched through: every episode of it, the named days kept.
+    whole: bool = False
     # The language the review is in, when the source says.
     language: str = ""
     # The member's own lists the title is on: the list's reference among :class:`ListDraft`, its
@@ -170,10 +172,18 @@ class Source:
     link_hosts: tuple[str, ...] = ()
     # How large a file may be, where a source's files run larger than the rest.
     max_bytes: int | None = None
+    # False for a source a worker reads off the member's account: never offered for upload.
+    uploaded: bool = True
+    # For a road reached by signing in: what it says of the member the page is drawn for.
+    road_state: object = None
 
     @property
     def service_key(self) -> str:
         return self.service or self.key
+
+    def state(self, user) -> dict:
+        """Return what this way in says about ``user``, for a source that says anything."""
+        return self.road_state(user) if self.road_state is not None else {}
 
     def entries(self, fileobj) -> list[Entry] | None:
         """Return what the file holds, or ``None`` if it is not this source's.
@@ -264,8 +274,26 @@ def _tautulli() -> Source:
         hint="",
         accepts=".json",
         read=read,
+        service="plex",
         road_template="imports/components/roads/tautulli_file.html",
         max_bytes=32 * 1024 * 1024,
+    )
+
+
+def _plex() -> Source:
+    from imports.plex import road_state
+
+    from .plex import read
+
+    return Source(
+        key="plex",
+        label=_("Plex"),
+        hint="",
+        accepts="",
+        read=read,
+        uploaded=False,
+        road_template="imports/components/roads/plex.html",
+        road_state=road_state,
     )
 
 
@@ -276,6 +304,7 @@ _BUILDERS = {
     "trakt": _trakt,
     "mal": _myanimelist,
     "jellyfin": _jellyfin,
+    "plex": _plex,
     "tautulli": _tautulli,
 }
 
@@ -286,6 +315,7 @@ SOURCE_CHOICES = [
     ("trakt", _("Trakt")),
     ("mal", _("MyAnimeList")),
     ("jellyfin", _("Jellyfin")),
+    ("plex", _("Plex")),
     ("tautulli", _("Tautulli")),
 ]
 
@@ -304,6 +334,11 @@ def sources() -> list[Source]:
 def sources_of(service: str) -> list[Source]:
     """Return the sources a member reaches from ``service``'s page, in picker order."""
     return [found for found in sources() if found.service_key == service]
+
+
+def uploaded_sources() -> list[Source]:
+    """Return the sources a member hands a file to, in the picker's order."""
+    return [found for found in sources() if found.uploaded]
 
 
 def parse_date(value: str) -> datetime.date | None:
@@ -334,4 +369,5 @@ __all__ = [
     "refusing_archives",
     "source",
     "sources",
+    "uploaded_sources",
 ]

@@ -60,6 +60,9 @@ def write_series(user, item, subject, source):
         return Unwritten(
             _("A single episode cannot be put on a whole series: nothing was written.")
         )
+    if isinstance(subject, TvShow) and item.whole:
+        # A season left on its series: written there, it would say every season was watched.
+        return Unwritten(_("A single season cannot be put on a whole series: nothing was written."))
     held = held_series(user, item, subject)
     if held in (Held.NOT_OUT, Held.TO_COME) or (held and held != item.held):
         return Unwritten(Held(held).label)
@@ -213,7 +216,9 @@ def _tick(user, item, episodes, source):
     by_day = defaultdict(list)
     for episode in episodes:
         number = str(episode.episode_number - item.episode_offset)
-        by_day[day_of(item.episode_days.get(number))].append(episode)
+        # One a whole season does not name was seen by the day it was marked.
+        named = number in item.episode_days
+        by_day[day_of(item.episode_days[number]) if named else item.watched_date].append(episode)
     ticked = []
     for day, group in by_day.items():
         ticked += tick_episodes(user, group, **viewing_date(day), source=source)
@@ -334,7 +339,9 @@ def _watched_under(subject, item, *, aired_only=True):
 
     Only a season can be answered by name; counting starts at the row's offset.
     """
-    if item.episode_numbers and isinstance(subject, TvSeason):
+    if item.whole and isinstance(subject, TvSeason):
+        window = list(subject.episodes.order_by("episode_number"))
+    elif item.episode_numbers and isinstance(subject, TvSeason):
         numbers = [number + item.episode_offset for number in item.episode_numbers]
         window = list(
             subject.episodes.filter(episode_number__in=numbers).order_by("episode_number")

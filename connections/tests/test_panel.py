@@ -303,7 +303,7 @@ class BackfillBudgetTests(TestCase):
 
         with (
             patch("connections.views.tasks.queue_pull", side_effect=queued_and_finished) as queued,
-            patch("connections.views.unfinished_job", return_value=None),
+            patch("connections.views.import_blocked", return_value=""),
         ):
             for _spent in range(views.PULL_RATELIMIT + 2):
                 self.ask()

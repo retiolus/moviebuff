@@ -853,9 +853,9 @@ class SettingsPanelTests(TestCase):
                 self.assertContains(page, export_url)
                 self.assertContains(page, 'name="export"')
                 self.assertContains(page, f'value="{key}"')
-        tautulli = self.client.get(reverse("bring_from", args=["tautulli"]))
-        self.assertContains(tautulli, "cmd=get_history&amp;user=")
-        self.assertContains(tautulli, 'value="tautulli"')
+        plex = self.client.get(reverse("bring_from", args=["plex"]))
+        self.assertContains(plex, "cmd=get_history&amp;user=")
+        self.assertContains(plex, 'value="tautulli"')
 
     def test_each_tile_says_what_came_of_the_last_import_and_the_tab_lists_them(self):
         ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.DONE)

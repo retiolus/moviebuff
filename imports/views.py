@@ -59,11 +59,8 @@ def start(request):
         for error in form.errors.values():
             messages.error(request, error[0])
         return redirect("bring_from", key=found.service_key)
-    if selectors.unfinished_job(request.user) is not None:
-        messages.error(
-            request,
-            _("Finish or discard the import you already have before starting another."),
-        )
+    if blocked := selectors.import_blocked(request.user):
+        messages.error(request, blocked)
         return redirect("bring_from", key=found.service_key)
 
     try:

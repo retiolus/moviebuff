@@ -53,7 +53,7 @@
     {% blocktranslate with day=last_import.updated_at|date:"DATE_FORMAT" %}Imported on {{ day }}{% endblocktranslate %} ·
     <a href="{% url 'import_review' last_import.pk %}">{% translate "See it" %}</a>
   </p>
-  <details class="svc-fold mb-2"{% if refused_road %} open{% endif %}>
+  <details class="svc-fold mb-2"{% if refused_road or road_said %} open{% endif %}>
     <summary>{% translate "Import again" %}</summary>
     {% include 'moviebuff/components/service_roads.html' %}
   </details>

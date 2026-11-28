@@ -1,0 +1,13 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Import from Plex" %}{% endblock %}
+
+{% block head_extra %}<meta http-equiv="refresh" content="0;url={{ address }}">{% endblock %}
+
+{% block content %}
+<div class="container-lg">
+<h1 class="h3 mb-3">{% translate "Import from Plex" %}</h1>
+<a class="btn btn-primary" href="{{ address }}">{% translate "Continue to Plex" %}</a>
+</div>
+{% endblock %}

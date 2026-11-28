@@ -9,6 +9,7 @@
 - An import left open shows in your account menu with how many titles are still to check.
 - Importing again from a service keeps the titles you matched by hand last time.
 - Import a Tautulli history.
+- Import from Plex by signing in with your Plex account.
 
 ### Changed
 
