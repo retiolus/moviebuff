@@ -435,6 +435,6 @@ note gets a `Delete`.
 - NeoDB interoperability has been tested by hand, not by a test suite.
 - A mention of an account this server has never seen is sent as text: only a later post links it.
 - An account whose WebFinger domain differs from its actor's host never links, and is looked up
-  again each time it is named.
+  again at most once a day, as is a name that does not answer.
 - An account a later edit stops mentioning gets neither the following edits nor the `Delete`,
   unless it follows the author; Mastodon keeps sending to it.

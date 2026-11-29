@@ -48,6 +48,7 @@ MENTIONS_MAX = 20
 HASHTAGS_MAX = 20
 # Accounts this server has never seen, looked up after a post for the next time they are named.
 LEARNED_MAX = 5
+LEARN_AGAIN_AFTER = 24 * 3600
 
 
 # Where this server shows what it filed under a word; a reader's server rewrites the hashtag

@@ -2,6 +2,8 @@
 
 from unittest.mock import patch
 
+from django.core.cache import cache
+from django.http import Http404
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -117,6 +119,15 @@ class WrittenTests(TestCase):
         discover.assert_called_once_with("dan", "new.example")
         self.assertEqual(learn_accounts([("dan", "new.example")]), 0)
         self.assertIn("<a", written("Hi @dan@new.example").html)
+
+    @patch("fedi.tasks.discover_actor", side_effect=Http404)
+    def test_a_name_that_does_not_answer_is_looked_up_once_a_day(self, discover):
+        cache.clear()
+
+        for _ in range(3):
+            learn_accounts([("nobody", "gone.example")])
+
+        discover.assert_called_once_with("nobody", "gone.example")
 
     def test_an_author_names_nobody_kept_apart_and_only_followers_while_limited(self):
         alice = a_member("alice")
