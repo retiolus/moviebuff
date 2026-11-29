@@ -183,6 +183,30 @@ def entry_move(*, entry: ListEntry, direction: str) -> int:
 
 
 @transaction.atomic
+def entries_in_order(*, lst: List, works: list) -> None:
+    """Put the entries of ``works`` in that order, in the places they already take."""
+    locked = _locked(lst.pk)
+    if locked is None:
+        raise List.DoesNotExist
+    run = list(ListEntry.objects.filter(list_id=lst.pk).order_by("position", "pk"))
+    held = {(_work_field(work), work.pk): rank for rank, work in enumerate(works)}
+
+    def key(entry):
+        return ("movie", entry.movie_id) if entry.movie_id else ("show", entry.show_id)
+
+    slots = [at for at, entry in enumerate(run) if key(entry) in held]
+    ranked = sorted((run[at] for at in slots), key=lambda entry: held[key(entry)])
+    if [run[at] for at in slots] == ranked:
+        return
+    for at, entry in zip(slots, ranked, strict=True):
+        run[at] = entry
+    for position, entry in enumerate(run):
+        entry.position = position
+    ListEntry.objects.bulk_update(run, ["position"])
+    _changed(locked)
+
+
+@transaction.atomic
 def member_share(*, lst: List, user, role: str) -> tuple[ListMember, bool]:
     """Give ``user`` a place on ``lst`` with ``role``, or change the one they have."""
     if user.pk == lst.owner_id:

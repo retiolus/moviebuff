@@ -75,16 +75,17 @@ class ListWritingTests(TestCase):
     def test_each_part_of_an_import_adds_its_titles_to_the_list_the_first_part_made(self):
         job = self.job({"ref": "5", "title": "Heists"})
         self.item(job, "movie:1", [["5", 2, ""]], movie=self.heat)
+        self.item(job, "show:7", [["5", 3, ""]], show=self.show)
         thief = self.item(job, "movie:2", [["5", 1, ""]], selected=False, movie=self.thief)
         services.apply(job)
         made = List.objects.get(owner=self.user)
-        made.entries.get(movie=self.heat).delete()
+        made.entries.get(show=self.show).delete()
         ImportItem.objects.filter(pk=thief.pk).update(selected=True)
 
         services.apply(job)
 
-        # Not one more list, and nothing the member took off it put back.
-        self.assertEqual([entry.work for entry in made.entries.all()], [self.thief])
+        # Not one more list, nothing the member took off it put back, and the file's order kept.
+        self.assertEqual([entry.work for entry in made.entries.all()], [self.thief, self.heat])
         self.assertEqual(List.objects.filter(owner=self.user).count(), 1)
 
     def test_a_part_whose_run_was_cut_before_its_lists_fills_them_at_the_finish(self):
