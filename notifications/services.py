@@ -357,6 +357,10 @@ def _mention_of(note) -> tuple[str, str, str]:
     # One of our entries says its words without the sentence about the title, which the line
     # shows already; a peer's ``review`` is not what the spam screen read.
     words = note.get("review") if is_local_iri(note_id) else None
+    warning = note.get("summary") if note.get("sensitive") else None
+    if isinstance(warning, str) and warning.strip():
+        # Behind its warning, as its page keeps it.
+        words = warning
     said = excerpt(
         escape(words) if isinstance(words, str) and words.strip() else note.get("content")
     )

@@ -400,6 +400,19 @@ class ReviewMentionTests(TestCase):
                 mentioned = [tag["href"] for tag in obj["tag"] if tag["type"] == "Mention"]
                 self.assertEqual(mentioned, [BOB_ID, CAROL] if reaches else [])
 
+    def test_a_spoiler_tells_the_named_its_warning_and_not_its_words(self):
+        logged(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+            review="@bob the twist is that he was dead",
+            spoiler=True,
+        )
+
+        said = Notification.objects.get(recipient=self.bob, kind=Notification.MENTION)
+        self.assertNotIn("twist", said.subject_text)
+        self.assertIn("The Movie", said.subject_text)
+
     def test_imported_words_name_nobody(self):
         entry = Watched.objects.create(
             user=self.user, movie=self.movie, review="Thanks @bob", watched_date=timezone.now()
