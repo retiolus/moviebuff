@@ -63,6 +63,7 @@ class Refusal(StrEnum):
     LIBRARY_TOO_LARGE = "library_too_large"
     HISTORY_TOO_LARGE = "history_too_large"
     NOTHING_CHOSEN = "nothing_chosen"
+    NO_PLEX_PASS = "no_plex_pass"
 
 
 class UnreachableServer(Exception):

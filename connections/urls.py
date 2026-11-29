@@ -19,6 +19,9 @@ urlpatterns = [
     # A code this server mints, which a member types into our plugin on their own machine.
     path("<int:pk>/bind/", views.connection_bind, name="connection_bind"),
     path("<int:pk>/bind/drop/", views.connection_drop_code, name="connection_drop_code"),
+    # Plex instead: a sign-in on Plex's own page, and the page it sends the member back to.
+    path("<int:pk>/plex/", views.plex_sign_in, name="plex_sign_in"),
+    path("<int:pk>/plex/back/", views.plex_back, name="plex_back"),
     # Every server's at once: what a member is sent to sort is one list, wherever it came from.
     path("to-sort/", unplaced_views.unplaced_list, name="unplaced_list"),
     path("<int:pk>/unplaced/confirm/", unplaced_views.unplaced_confirm, name="unplaced_confirm"),

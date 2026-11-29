@@ -14,6 +14,7 @@
   </div>
   {% endif %}
 
+  {% if row.browse_form %}
   <form method="post" action="{% url 'connection_browse' row.connection.pk %}" class="mb-4">
     {% csrf_token %}
     <h3 class="h6">{% translate "Opening a title on your server" %}</h3>
@@ -26,6 +27,7 @@
     {% endfor %}
     <button type="submit" class="btn btn-outline-primary btn-sm">{% translate "Save" %}</button>
   </form>
+  {% endif %}
 
   {% comment %}A code-linked server never needs it read: for a hand-wired one, and to take back a leaked address.{% endcomment %}
   <details class="svc-fold mb-3">

@@ -9,19 +9,24 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.core.exceptions import RequestDataTooBig, TooManyFilesSent
+from django.http import Http404, HttpResponse, JsonResponse, UnreadablePostError
+from django.http.multipartparser import MultiPartParserError
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
-from connections import ingest, known_services, selectors, services, tasks
+from connections import ingest, known_services, plex, selectors, services, tasks
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
+from connections.known_services import JELLYFIN, PLEX
 from connections.models import MediaServerConnection
 from connections.rows import form_ids
+from connectors import plex_webhook
 from connectors.media_server import UnreachableServer
+from imports.plex import opened_in_browser
 from imports.selectors import import_blocked
 from moviebuff import refusals
 from moviebuff.bring_from import render_page
@@ -35,10 +40,20 @@ BIND_RATELIMIT = 10
 # Counted per connection: addresses are shared or a proxy's.
 HOOK_RATELIMIT = 120
 HOOK_BUDGET = "connections:hook"
+# Everything a Plex server posts, kept or not: every play, pause and library addition.
+PLEX_NOISE_RATELIMIT = 10 * HOOK_RATELIMIT
+PLEX_NOISE_BUDGET = "connections:hook:plex"
 
 # Backfills per member per minute: each dials a member-chosen address up to fifty times in a worker.
 PULL_RATELIMIT = 4
 PULL_BUDGET = "connections:pull"
+
+# Calls to plex.tv a member may cause in a minute.
+PLEX_RATELIMIT = 10
+PLEX_BUDGET = "connections:plex"
+
+# Plex attaches the poster of what was played: dropped unread, but it must be let through.
+PLEX_MAX_BODY_BYTES = 4 * 1024 * 1024
 
 
 def _back(connection):
@@ -62,6 +77,17 @@ def _own(request, pk) -> MediaServerConnection:
     return get_object_or_404(MediaServerConnection, pk=pk, user=request.user)
 
 
+def _own_jellyfin(request, pk) -> MediaServerConnection:
+    """Return the member's own Jellyfin connection, or 404.
+
+    Plex keeps its sign-in in the same columns, which Jellyfin's roads would misread.
+    """
+    connection = _own(request, pk)
+    if connection.service != JELLYFIN:
+        raise Http404
+    return connection
+
+
 @login_required
 @require_POST
 def connection_start(request, service):
@@ -72,7 +98,12 @@ def connection_start(request, service):
     if service not in known_services.KNOWN:
         raise Http404
     connection = services.connect(request.user, service=service)
-    gesture = {"bind": _bind, "pair": _pair, "pull": _pull}.get(request.POST.get("then", ""))
+    # Each kind's own gestures only: a Plex PIN sits in the columns of a Jellyfin code.
+    gestures = {
+        JELLYFIN: {"bind": _bind, "pair": _pair, "pull": _pull},
+        PLEX: {"plex": _plex_sign_in},
+    }
+    gesture = gestures.get(service, {}).get(request.POST.get("then", ""))
     return gesture(request, connection) if gesture else _back(connection)
 
 
@@ -99,7 +130,7 @@ def connection_browse(request, pk):
 
     A complaint is drawn beside the field so a wrong address is not lost to a redirect.
     """
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     form = BrowseAddressForm(request.POST, auto_id=form_ids(connection.service, "browse_"))
     if not form.is_valid():
         return render_page(request, connection.service, browse_form=form)
@@ -135,6 +166,8 @@ def connection_regenerate(request, pk):
 def connection_delete(request, pk):
     """Forget the connection. What it already wrote is the member's and stays."""
     connection = _own(request, pk)
+    if connection.service == PLEX:
+        plex.let_go(connection)
     connection.delete()
     messages.success(
         request,
@@ -153,7 +186,7 @@ def connection_pull(request, pk):
 
     A fetch already running is refused (a second key would race); the state expires.
     """
-    return _pull(request, _own(request, pk))
+    return _pull(request, _own_jellyfin(request, pk))
 
 
 def _pull(request, connection):
@@ -204,7 +237,7 @@ def connection_bind(request, pk):
 
     Needs nothing reachable from here: the one road that works behind a home router.
     """
-    return _bind(request, _own(request, pk))
+    return _bind(request, _own_jellyfin(request, pk))
 
 
 def _bind(request, connection):
@@ -227,7 +260,7 @@ def _bind(request, connection):
 @require_POST
 def connection_drop_code(request, pk):
     """Forget a code the member has decided not to use."""
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     services.drop_binding(connection)
     return _back(connection)
 
@@ -280,7 +313,7 @@ def connection_pair(request, pk):
 
     Called here with the shortest read: a code is worth showing only while the page is open.
     """
-    return _pair(request, _own(request, pk))
+    return _pair(request, _own_jellyfin(request, pk))
 
 
 def _pair(request, connection):
@@ -317,7 +350,7 @@ def connection_claim(request, pk):
 
     Asked of their server: not yet, expired and approved need different remedies.
     """
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
         messages.error(
             request,
@@ -365,7 +398,7 @@ def connection_claim(request, pk):
 @require_POST
 def connection_unpair(request, pk):
     """Forget a code, so a member who mistyped an address need not wait it out."""
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     services.cancel_pairing(connection)
     messages.success(request, _("That code was dropped. You can ask for another one."))
     return _back(connection)
@@ -379,19 +412,124 @@ def connection_hook(request, secret):
     The member comes from the URL secret, never the payload; unknown and deleted are the same 404.
     """
     declared = request.META.get("CONTENT_LENGTH") or ""
+    if declared.isdigit() and int(declared) > PLEX_MAX_BODY_BYTES:
+        return HttpResponse(status=413)
+
+    connection = selectors.by_secret(secret)
+    if connection is None:
+        raise Http404
+    if connection.service == PLEX:
+        if not within_budget(PLEX_NOISE_BUDGET, connection.pk, PLEX_NOISE_RATELIMIT):
+            return HttpResponse(status=429)
+        return _plex_hook(request, connection, declared)
+    if not within_budget(HOOK_BUDGET, connection.pk, HOOK_RATELIMIT):
+        return HttpResponse(status=429)
+
     if declared.isdigit() and int(declared) > ingest.MAX_BODY_BYTES:
         return HttpResponse(status=413)
     body = request.body
     if len(body) > ingest.MAX_BODY_BYTES:
         return HttpResponse(status=413)
 
-    connection = selectors.by_secret(secret)
-    if connection is None:
-        raise Http404
-    if not within_budget(HOOK_BUDGET, connection.pk, HOOK_RATELIMIT):
-        return HttpResponse(status=429)
-
     # Headers go whole: the allowlist lives in :func:`connections.ingest.receive`.
     ingest.receive(connection, body, dict(request.headers))
     # No page: a media server wants a status code and discards a rendered answer.
     return HttpResponse(status=202)
+
+
+def _plex_hook(request, connection, declared):
+    """Keep what Plex says the account holder finished or rated, as Jellyfin's plugin says it.
+
+    Anything else is answered and forgotten.
+    """
+    if not declared.isdigit():
+        # A length is what lets the cap above hold before anything is read.
+        return HttpResponse(status=411)
+    try:
+        payload = plex_webhook.payload_of(request.POST.get("payload"))
+    except (RequestDataTooBig, TooManyFilesSent, MultiPartParserError, UnreadablePostError):
+        return HttpResponse(status=400)
+    if payload is None:
+        return HttpResponse(status=400)
+    if not plex_webhook.worth_keeping(payload):
+        return HttpResponse(status=204)
+    if not within_budget(HOOK_BUDGET, connection.pk, HOOK_RATELIMIT):
+        return HttpResponse(status=429)
+    holder = plex_webhook.holder_name(payload)
+    document = plex_webhook.document(
+        payload,
+        holder_id=connection.remote_user_id or holder,
+        holder_name=connection.remote_user_name or holder,
+    )
+    ingest.receive(connection, json.dumps(document).encode(), dict(request.headers))
+    return HttpResponse(status=202)
+
+
+def _plex_connection(request, pk) -> MediaServerConnection:
+    connection = _own(request, pk)
+    if connection.service != PLEX:
+        raise Http404
+    return connection
+
+
+@login_required
+@require_POST
+def plex_sign_in(request, pk):
+    """Open a sign-in at plex.tv, to put this connection's webhook on the account or take it off.
+
+    Its last look is booked at once: a member who approves and closes the page is linked anyway.
+    """
+    return _plex_sign_in(request, _plex_connection(request, pk))
+
+
+def _plex_sign_in(request, connection):
+    if connection.is_pulling:
+        messages.info(request, _("Plex is already being dealt with. Give it a moment."))
+        return _back(connection)
+    if not within_budget(PLEX_BUDGET, request.user.pk, PLEX_RATELIMIT):
+        messages.error(
+            request,
+            _("That has been asked for several times already. Give it a minute and try again."),
+        )
+        return _back(connection)
+    try:
+        address, fresh = plex.open_sign_in(
+            connection,
+            back=request.build_absolute_uri(reverse("plex_back", args=[connection.pk])),
+            leaving=bool(request.POST.get("leaving")),
+            opened=opened_in_browser(request.POST),
+        )
+    except UnreachableServer as error:
+        messages.error(request, refusals.said(error))
+        return _back(connection)
+    if fresh and not tasks.queue_link(connection, patient=False):
+        # Without its last look, a PIN approved and left behind would mint a token nothing ends.
+        plex.finish(connection)
+        messages.error(
+            request,
+            _("MovieBuff could not start that just now. Nothing was kept — try again shortly."),
+        )
+        return _back(connection)
+    # A page that moves on by itself, for the reason the import's does.
+    return render(
+        request, "imports/plex_away.html", {"address": address, "heading": _("Connect Plex")}
+    )
+
+
+@login_required
+def plex_back(request, pk):
+    """Where Plex sends the member back to: a worker goes and reads what they approved."""
+    connection = _plex_connection(request, pk)
+    if plex.came_back_from_plex(connection, request.GET.get("n", "")) and plex.arm(connection):
+        connection.refresh_from_db()
+        if tasks.queue_link(connection):
+            messages.success(
+                request,
+                _("Plex is being told to stop.")
+                if connection.leaving
+                else _("Plex is being linked."),
+            )
+        else:
+            # The PIN stays for the last look booked when it was opened.
+            plex.wait_on(connection, error=_("MovieBuff could not start that just now. Try again."))
+    return _back(connection)

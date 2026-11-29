@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from io import BytesIO
 
@@ -37,6 +38,10 @@ READ_SECONDS = 20 * 60
 
 logger = logging.getLogger(__name__)
 
+
+# A PIN opened in the member's browser: Plex's number, and its code (25 characters when strong).
+_PIN_ID = re.compile(r"[0-9]{1,20}")
+_PIN_CODE = re.compile(r"[a-z0-9]{1,32}")
 
 # What a line of ``missed`` names when it is not a server.
 WATCHLIST = ""
@@ -69,18 +74,30 @@ def _account(user, token="", *, timeout=None) -> PlexAccount:
     return PlexAccount(client_id_for(user), token, device=settings.DOMAIN_NAME, timeout=timeout)
 
 
+def opened_in_browser(data) -> tuple[str, str] | None:
+    """Return the PIN the member's browser opened at plex.tv, if its shape is one.
+
+    Only the shape is trusted: plex.tv answers a PIN to the client that opened it alone.
+    """
+    pin_id = str(data.get("plex_pin") or "")
+    code = str(data.get("plex_code") or "")
+    if _PIN_ID.fullmatch(pin_id) and _PIN_CODE.fullmatch(code):
+        return pin_id, code
+    return None
+
+
 def still_held(sign_in) -> bool:
     """Whether a sign-in nothing reads still holds a PIN or a token to end."""
     return sign_in is not None and not sign_in.is_reading and bool(sign_in.pin_id or sign_in.token)
 
 
-def open_sign_in(user, *, forward_url: str) -> str:
-    """Open a PIN at plex.tv and return the page where the member approves it."""
+def open_sign_in(user, *, forward_url: str, opened: tuple[str, str] | None = None) -> str:
+    """Open a PIN at plex.tv, or keep the browser's, and return where it is approved."""
     held = plex_sign_in(user)
     if still_held(held):
         # Replaced, the last one would never be read again: its token is ended first.
         end(held)
-    pin_id, code = _account(user, timeout=HANDSHAKE_TIMEOUT).open_pin()
+    pin_id, code = opened or _account(user, timeout=HANDSHAKE_TIMEOUT).open_pin()
     PlexSignIn.objects.update_or_create(
         user=user,
         defaults={
@@ -326,4 +343,4 @@ def _name_of(sign_in, server_id) -> str:
 
 def road_state(user) -> dict:
     """What the Plex way in on the member's page draws: the sign-in they opened, if any."""
-    return {"sign_in": plex_sign_in(user)}
+    return {"sign_in": plex_sign_in(user), "client": client_id_for(user)}

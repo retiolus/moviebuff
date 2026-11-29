@@ -77,11 +77,13 @@ class MediaServerConnection(models.Model):
     # Filled only when the key belongs to the whole server; empty: the token is asked whose it is.
     pull_user_id = models.CharField(max_length=64, blank=True, default="")
     # A key the member never types: Quick Connect, for members who cannot make an API key. The
-    # secret can be traded for a token once approved: wiped by whoever spends it.
-    pull_code = models.CharField(max_length=16, blank=True, default="")
+    # secret can be traded for a token once approved: wiped by whoever spends it. 32: Plex's PIN.
+    pull_code = models.CharField(max_length=32, blank=True, default="")
     pull_secret = models.CharField(max_length=128, blank=True, default="")
     # When the code was asked for; cleared when spent, given up or lapsed.
     pull_code_at = models.DateTimeField(null=True, blank=True)
+    # Plex: a sign-in (``pull_secret`` at ``pull_code_at``) to put the webhook on, or take it off.
+    leaving = models.BooleanField(default=False)
     # A code that travels the other way: the plugin spends it here for the address to post to. Their
     # server never has to be reachable from here.
     bind_code = models.CharField(max_length=16, blank=True, default="")

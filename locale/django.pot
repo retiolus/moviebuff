@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 23:41+0100\n"
+"POT-Creation-Date: 2026-11-29 11:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -201,6 +201,14 @@ msgid "imports only, for the moment"
 msgstr ""
 
 #: connections/known_services.py
+msgid "logged at nine tenths played"
+msgstr ""
+
+#: connections/known_services.py
+msgid "out of ten there, out of five here"
+msgstr ""
+
+#: connections/known_services.py
 msgid "Unknown"
 msgstr ""
 
@@ -279,6 +287,14 @@ msgstr ""
 
 #: connections/tasks.py
 msgid "Something went wrong here while reading your library."
+msgstr ""
+
+#: connections/tasks.py
+msgid "Plex did not say you approved it, so sign in again."
+msgstr ""
+
+#: connections/tasks.py
+msgid "Your account is held back by the moderators, so Plex was not linked."
 msgstr ""
 
 #: connections/templates/connections/components/advanced.html
@@ -387,6 +403,52 @@ msgstr ""
 msgid "Give me a code"
 msgstr ""
 
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+msgid "Plex is being told to stop."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+msgid "Plex is being linked."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/templates/connections/components/history/jellyfin_code.html
+#: imports/templates/imports/components/roads/plex.html
+msgid "The last attempt stopped."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Sign in to Plex again"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Plex Pass and a Plex server"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Sign in to Plex"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect Plex? Its webhook is taken off your Plex account. What it already wrote here stays."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Disconnect %(name)s"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only? Plex keeps calling an address that no longer answers until you remove it there."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only"
+msgstr ""
+
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "With a code from Jellyfin"
 msgstr ""
@@ -419,11 +481,6 @@ msgstr ""
 
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Nothing was written to your account. Asking again replaces it."
-msgstr ""
-
-#: connections/templates/connections/components/history/jellyfin_code.html
-#: imports/templates/imports/components/roads/plex.html
-msgid "The last attempt stopped."
 msgstr ""
 
 #: connections/templates/connections/components/history/jellyfin_code.html
@@ -765,6 +822,18 @@ msgstr ""
 
 #: connections/views.py
 msgid "That code was dropped. You can ask for another one."
+msgstr ""
+
+#: connections/views.py
+msgid "Plex is already being dealt with. Give it a moment."
+msgstr ""
+
+#: connections/views.py
+msgid "Connect Plex"
+msgstr ""
+
+#: connections/views.py
+msgid "MovieBuff could not start that just now. Try again."
 msgstr ""
 
 #: fedi/admin.py
@@ -1646,6 +1715,10 @@ msgstr ""
 msgid "Finish or discard the import you already have before starting another."
 msgstr ""
 
+#: imports/plex_views.py
+msgid "Import from Plex"
+msgstr ""
+
 #: imports/plex_views.py moviebuff/refusals.py
 msgid "That sign-in to Plex is over. Sign in again."
 msgstr ""
@@ -2001,6 +2074,10 @@ msgstr ""
 msgid "Read my Plex"
 msgstr ""
 
+#: imports/templates/imports/components/roads/plex.html
+msgid "Reads your server only if Remote Access is on in its settings."
+msgstr ""
+
 #: imports/templates/imports/components/roads/tautulli_file.html
 msgid "With Tautulli"
 msgstr ""
@@ -2172,10 +2249,6 @@ msgstr ""
 
 #: imports/templates/imports/plex.html
 msgid "Read"
-msgstr ""
-
-#: imports/templates/imports/plex_away.html
-msgid "Import from Plex"
 msgstr ""
 
 #: imports/templates/imports/plex_away.html
@@ -8201,6 +8274,10 @@ msgstr ""
 msgid "Nothing was chosen to read."
 msgstr ""
 
+#: moviebuff/refusals.py
+msgid "Plex sends webhooks only with Plex Pass, so nothing changed."
+msgstr ""
+
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"
 msgstr ""
@@ -8366,11 +8443,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/bring_from.html
 #, python-format
 msgid "Disconnect %(name)s? What it already wrote here stays."
-msgstr ""
-
-#: moviebuff/templates/moviebuff/bring_from.html
-#, python-format
-msgid "Disconnect %(name)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/breadcrumb.html

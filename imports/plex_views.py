@@ -60,14 +60,18 @@ def sign_in(request):
         return _panel()
     try:
         address = plex.open_sign_in(
-            request.user, forward_url=request.build_absolute_uri(reverse("import_plex_back"))
+            request.user,
+            forward_url=request.build_absolute_uri(reverse("import_plex_back")),
+            opened=plex.opened_in_browser(request.POST),
         )
     except UnreachableServer as error:
         messages.error(request, said(error))
         return _panel()
     tasks.schedule_end(selectors.plex_sign_in(request.user), last=True)
     # Not a redirect: Chromium applies the CSP's ``form-action 'self'`` to a redirect after a form.
-    return render(request, "imports/plex_away.html", {"address": address})
+    return render(
+        request, "imports/plex_away.html", {"address": address, "heading": _("Import from Plex")}
+    )
 
 
 @login_required

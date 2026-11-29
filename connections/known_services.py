@@ -9,9 +9,10 @@ from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
 
-from moviebuff.viewings import SOURCE_JELLYFIN
+from moviebuff.viewings import SOURCE_JELLYFIN, SOURCE_PLEX
 
 JELLYFIN = "jellyfin"
+PLEX = "plex"
 
 
 @dataclass(frozen=True)
@@ -40,14 +41,19 @@ class Service:
     switches: tuple[Switch, ...] = ()
     card_template: str = ""
     history_templates: tuple[str, ...] = ()
+    # In place of the disconnect button, for a kind disconnected somewhere else as well.
+    footer_template: str = ""
     # What a viewing it writes is filed under, one of :data:`moviebuff.viewings.SOURCE_CHOICES`.
     source: str = ""
+    # Opening a title on the member's server needs our plugin there.
+    opens_titles: bool = False
 
 
 JELLYFIN_SERVICE = Service(
     key=JELLYFIN,
     name="Jellyfin",
     source=SOURCE_JELLYFIN,
+    opens_titles=True,
     card_template="connections/components/cards/jellyfin.html",
     history_templates=(
         "connections/components/history/jellyfin_code.html",
@@ -67,8 +73,25 @@ JELLYFIN_SERVICE = Service(
     ),
 )
 
+PLEX_SERVICE = Service(
+    key=PLEX,
+    name="Plex",
+    source=SOURCE_PLEX,
+    card_template="connections/components/cards/plex.html",
+    footer_template="connections/components/cards/plex_footer.html",
+    # Plex sends no webhook for a title marked watched by hand (seen in Plex Web on 2026-11-11).
+    switches=(
+        Switch("record_plays", _("What I watch to the end"), _("logged at nine tenths played")),
+        Switch(
+            "record_ratings",
+            _("The ratings I give there"),
+            _("out of ten there, out of five here"),
+        ),
+    ),
+)
+
 # Keyed by the ``service`` column, ordered: the panel offers unconnected kinds in this order.
-KNOWN = {JELLYFIN_SERVICE.key: JELLYFIN_SERVICE}
+KNOWN = {JELLYFIN_SERVICE.key: JELLYFIN_SERVICE, PLEX_SERVICE.key: PLEX_SERVICE}
 
 # Derived from the table, never written twice: two lists that disagree leave a service undrawable.
 SERVICE_CHOICES = [(service.key, service.name) for service in KNOWN.values()]

@@ -10,6 +10,8 @@
 - Importing again from a service keeps the titles you matched by hand last time.
 - Import a Tautulli history.
 - Import from Plex by signing in with your Plex account.
+- Connect Plex to log what you watch as you watch it, with Plex Pass.
+- Importing from Plex again catches titles you marked watched there.
 
 ### Changed
 

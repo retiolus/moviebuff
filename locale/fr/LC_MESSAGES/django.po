@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 23:41+0100\n"
+"POT-Creation-Date: 2026-11-29 11:08+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -198,6 +198,14 @@ msgid "imports only, for the moment"
 msgstr "imports seulement, pour le moment"
 
 #: connections/known_services.py
+msgid "logged at nine tenths played"
+msgstr "consigné aux neuf dixièmes lus"
+
+#: connections/known_services.py
+msgid "out of ten there, out of five here"
+msgstr "sur dix là-bas, sur cinq ici"
+
+#: connections/known_services.py
 msgid "Unknown"
 msgstr "Inconnu"
 
@@ -277,6 +285,14 @@ msgstr "MovieBuff n'a pas pu lancer cela à l'instant : rien n'a été gardé. R
 #: connections/tasks.py
 msgid "Something went wrong here while reading your library."
 msgstr "Quelque chose s'est mal passé ici pendant la lecture de votre bibliothèque."
+
+#: connections/tasks.py
+msgid "Plex did not say you approved it, so sign in again."
+msgstr "Plex n'a pas indiqué que vous l'aviez autorisé : reconnectez-vous."
+
+#: connections/tasks.py
+msgid "Your account is held back by the moderators, so Plex was not linked."
+msgstr "Votre compte est retenu par la modération, Plex n'a donc pas été relié."
 
 #: connections/templates/connections/components/advanced.html
 #: connections/templates/connections/to_sort.html
@@ -384,6 +400,52 @@ msgstr "Obtenez un code pour Jellyfin"
 msgid "Give me a code"
 msgstr "Donnez-moi un code"
 
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+msgid "Plex is being told to stop."
+msgstr "Plex est en train d'être débranché."
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+msgid "Plex is being linked."
+msgstr "Plex est en train d'être relié."
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/templates/connections/components/history/jellyfin_code.html
+#: imports/templates/imports/components/roads/plex.html
+msgid "The last attempt stopped."
+msgstr "La dernière tentative s'est arrêtée."
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Sign in to Plex again"
+msgstr "Se reconnecter à Plex"
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Plex Pass and a Plex server"
+msgstr "Plex Pass et un serveur Plex"
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Sign in to Plex"
+msgstr "Se connecter à Plex"
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect Plex? Its webhook is taken off your Plex account. What it already wrote here stays."
+msgstr "Déconnecter Plex ? Son webhook est retiré de votre compte Plex. Ce qu'il a déjà écrit ici reste."
+
+#: connections/templates/connections/components/cards/plex_footer.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Disconnect %(name)s"
+msgstr "Déconnecter %(name)s"
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only? Plex keeps calling an address that no longer answers until you remove it there."
+msgstr "Déconnecter ici seulement ? Plex continuera d'appeler une adresse qui ne répond plus, jusqu'à ce que vous l'y retiriez."
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only"
+msgstr "Déconnecter ici seulement"
+
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "With a code from Jellyfin"
 msgstr "Avec un code de Jellyfin"
@@ -417,11 +479,6 @@ msgstr "La dernière tentative n'est jamais allée au bout."
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Nothing was written to your account. Asking again replaces it."
 msgstr "Rien n'a été écrit sur votre compte. Redemander la remplace."
-
-#: connections/templates/connections/components/history/jellyfin_code.html
-#: imports/templates/imports/components/roads/plex.html
-msgid "The last attempt stopped."
-msgstr "La dernière tentative s'est arrêtée."
 
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Your server has to be reachable from the internet."
@@ -763,6 +820,18 @@ msgstr "Votre serveur n'a pas encore été prévenu. Saisissez-y le code sous Se
 #: connections/views.py
 msgid "That code was dropped. You can ask for another one."
 msgstr "Ce code a été abandonné. Vous pouvez en demander un autre."
+
+#: connections/views.py
+msgid "Plex is already being dealt with. Give it a moment."
+msgstr "Plex est déjà en cours de traitement. Patientez un instant."
+
+#: connections/views.py
+msgid "Connect Plex"
+msgstr "Connecter Plex"
+
+#: connections/views.py
+msgid "MovieBuff could not start that just now. Try again."
+msgstr "MovieBuff n'a pas pu lancer cela à l'instant. Réessayez."
 
 #: fedi/admin.py
 msgid "errors"
@@ -1643,6 +1712,10 @@ msgstr "Liste importée"
 msgid "Finish or discard the import you already have before starting another."
 msgstr "Terminez ou abandonnez l'import que vous avez déjà avant d'en lancer un autre."
 
+#: imports/plex_views.py
+msgid "Import from Plex"
+msgstr "Importer depuis Plex"
+
 #: imports/plex_views.py moviebuff/refusals.py
 msgid "That sign-in to Plex is over. Sign in again."
 msgstr "Cette connexion à Plex a expiré. Reconnectez-vous."
@@ -1998,6 +2071,10 @@ msgstr "Votre Plex est en cours de lecture."
 msgid "Read my Plex"
 msgstr "Lire mon Plex"
 
+#: imports/templates/imports/components/roads/plex.html
+msgid "Reads your server only if Remote Access is on in its settings."
+msgstr "Ne lit votre serveur que si l'accès à distance (Remote Access) y est activé."
+
 #: imports/templates/imports/components/roads/tautulli_file.html
 msgid "With Tautulli"
 msgstr "Avec Tautulli"
@@ -2170,10 +2247,6 @@ msgstr "Ma liste À voir Plex"
 #: imports/templates/imports/plex.html
 msgid "Read"
 msgstr "Lire"
-
-#: imports/templates/imports/plex_away.html
-msgid "Import from Plex"
-msgstr "Importer depuis Plex"
 
 #: imports/templates/imports/plex_away.html
 msgid "Continue to Plex"
@@ -8198,6 +8271,10 @@ msgstr "L'historique contient plus que ce qui peut être lu d'un coup."
 msgid "Nothing was chosen to read."
 msgstr "Rien n'a été choisi à lire."
 
+#: moviebuff/refusals.py
+msgid "Plex sends webhooks only with Plex Pass, so nothing changed."
+msgstr "Plex n'envoie de webhooks qu'avec Plex Pass : rien n'a changé."
+
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"
 msgstr "Cette critique contient des spoilers"
@@ -8364,11 +8441,6 @@ msgstr "Récupérer votre historique"
 #, python-format
 msgid "Disconnect %(name)s? What it already wrote here stays."
 msgstr "Déconnecter %(name)s ? Ce qu'il a déjà écrit ici reste."
-
-#: moviebuff/templates/moviebuff/bring_from.html
-#, python-format
-msgid "Disconnect %(name)s"
-msgstr "Déconnecter %(name)s"
 
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
 msgid "Breadcrumb"

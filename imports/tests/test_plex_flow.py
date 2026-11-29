@@ -154,6 +154,17 @@ class SignInTests(PlexTestCase):
         # Ended even if the member approves it on Plex and never comes back.
         self.assertEqual(tasks.schedule_end.call_args.kwargs, {"last": True})
 
+    def test_a_pin_the_browser_opened_is_kept_and_plex_is_not_asked(self):
+        with patch.object(FakeAccount, "open_pin") as asked:
+            response = self.client.post(
+                reverse("import_plex_sign_in"),
+                {"plex_pin": "5151", "plex_code": "il4rg44irjofombbp57jkwfo6"},
+            )
+
+        asked.assert_not_called()
+        self.assertContains(response, "code=il4rg44irjofombbp57jkwfo6")
+        self.assertEqual(PlexSignIn.objects.get(user=self.user).pin_id, "5151")
+
     def test_a_member_with_an_import_waiting_finishes_it_first(self):
         ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.REVIEW)
 
@@ -535,7 +546,7 @@ class UploadPickerTests(PlexTestCase):
     def test_plex_is_never_offered_as_a_file(self):
         response = self.client.get(PLEX_PAGE)
 
-        self.assertNotContains(response, 'value="plex"')
+        self.assertNotContains(response, 'name="source" value="plex"')
         self.assertContains(response, reverse("import_plex_sign_in"))
 
 

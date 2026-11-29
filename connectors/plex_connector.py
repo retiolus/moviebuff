@@ -29,6 +29,10 @@ COMMUNITY = "https://community.plex.tv"
 METADATA = "https://metadata.provider.plex.tv"
 AUTH_APP = "https://app.plex.tv/auth#?"
 
+WEBHOOKS = "/api/v2/user/webhooks"
+# What an account's subscription lists when Plex lets it have webhooks.
+WEBHOOKS_FEATURE = "webhooks"
+
 PRODUCT = "MovieBuff"
 VERSION = "1"
 
@@ -283,6 +287,36 @@ class PlexAccount(_Caller):
             if not self._uuid:
                 raise UnreachableServer(Refusal.PLEX_UNREADABLE)
         return self._uuid
+
+    def holder(self) -> dict:
+        """Return who the account is, and whether its subscription's features include webhooks."""
+        data = self._account("GET", PLEX_TV, "/api/v2/user")
+        number = data.get("id") if isinstance(data, dict) else None
+        if not isinstance(number, int) or isinstance(number, bool):
+            raise UnreachableServer(Refusal.PLEX_UNREADABLE)
+        features = _part(data, "subscription").get("features")
+        name = data.get("username") or data.get("title")
+        return {
+            "id": str(number),
+            "name": name[:120] if isinstance(name, str) else "",
+            "webhooks": isinstance(features, list) and WEBHOOKS_FEATURE in features,
+        }
+
+    def webhooks(self) -> list[str]:
+        """Return the addresses the account's webhooks are sent to."""
+        data = self._account("GET", PLEX_TV, WEBHOOKS)
+        if not isinstance(data, list):
+            raise UnreachableServer(Refusal.PLEX_UNREADABLE)
+        return [
+            hook["url"]
+            for hook in data
+            if isinstance(hook, dict) and isinstance(hook.get("url"), str)
+        ]
+
+    def set_webhooks(self, urls: list[str]) -> None:
+        """Replace the account's webhook addresses: the whole list, in the query string."""
+        params = [("urls[]", url) for url in urls] or [("urls", "")]
+        self._account("POST", PLEX_TV, WEBHOOKS, params)
 
     def history(self, *, cap: int = ACTIVITY_CAP) -> list[dict]:
         """Return what the member marked watched on Plex itself, newest first."""

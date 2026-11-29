@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 23:41+0100\n"
+"POT-Creation-Date: 2026-11-29 11:08+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -215,6 +215,14 @@ msgid "imports only, for the moment"
 msgstr "oraingoz, inportazioak soilik"
 
 #: connections/known_services.py
+msgid "logged at nine tenths played"
+msgstr ""
+
+#: connections/known_services.py
+msgid "out of ten there, out of five here"
+msgstr ""
+
+#: connections/known_services.py
 msgid "Unknown"
 msgstr "Ezezaguna"
 
@@ -298,6 +306,16 @@ msgstr "Zerbitzari honek ezin izan du prozesua hasi. Ez da ezer gorde. Saiatu be
 #: connections/tasks.py
 msgid "Something went wrong here while reading your library."
 msgstr "Errore bat gertatu da liburutegia irakurtzean."
+
+#: connections/tasks.py
+msgid "Plex did not say you approved it, so sign in again."
+msgstr ""
+
+#: connections/tasks.py
+#, fuzzy
+#| msgid "Your account is held back by the moderators, so your library was not read."
+msgid "Your account is held back by the moderators, so Plex was not linked."
+msgstr "Moderatzaileek zure kontua mugatuta daukate; beraz, ez da liburutegia irakurri."
 
 #: connections/templates/connections/components/advanced.html
 #: connections/templates/connections/to_sort.html
@@ -409,6 +427,64 @@ msgstr "Lortu Jellyfinerako kodea"
 msgid "Give me a code"
 msgstr "Eman kode bat"
 
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+#, fuzzy
+#| msgid "Your account is being deleted."
+msgid "Plex is being told to stop."
+msgstr "Zure kontua ezabatzen ari da."
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+#, fuzzy
+#| msgid "Your account is being deleted."
+msgid "Plex is being linked."
+msgstr "Zure kontua ezabatzen ari da."
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/templates/connections/components/history/jellyfin_code.html
+#: imports/templates/imports/components/roads/plex.html
+msgid "The last attempt stopped."
+msgstr "Azken saiakera eten egin zen."
+
+#: connections/templates/connections/components/cards/plex.html
+#, fuzzy
+#| msgid "Sign in to reply"
+msgid "Sign in to Plex again"
+msgstr "Hasi saioa erantzuteko"
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Plex Pass and a Plex server"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+#, fuzzy
+#| msgid "Sign in to reply"
+msgid "Sign in to Plex"
+msgstr "Hasi saioa erantzuteko"
+
+#: connections/templates/connections/components/cards/plex_footer.html
+#, fuzzy
+#| msgid "Disconnect %(name)s? What it already wrote here stays."
+msgid "Disconnect Plex? Its webhook is taken off your Plex account. What it already wrote here stays."
+msgstr "%(name)s deskonektatu? Lehendik hemen idatzitakoa mantenduko da."
+
+#: connections/templates/connections/components/cards/plex_footer.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Disconnect %(name)s"
+msgstr "Deskonektatu %(name)s"
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only? Plex keeps calling an address that no longer answers until you remove it there."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+#, fuzzy
+#| msgid "Disconnect %(name)s"
+msgid "Disconnect here only"
+msgstr "Deskonektatu %(name)s"
+
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "With a code from Jellyfin"
 msgstr "Jellyfineko kode batekin"
@@ -444,11 +520,6 @@ msgstr "Azken saiakera ez zen amaitu."
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Nothing was written to your account. Asking again replaces it."
 msgstr "Ez da ezer idatzi zure kontuan. Berriro eskatuz gero, eskaera ordeztuko da."
-
-#: connections/templates/connections/components/history/jellyfin_code.html
-#: imports/templates/imports/components/roads/plex.html
-msgid "The last attempt stopped."
-msgstr "Azken saiakera eten egin zen."
 
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Your server has to be reachable from the internet."
@@ -806,6 +877,22 @@ msgstr "Zure zerbitzariak ez du oraindik jakinarazpena jaso. Idatzi kodea Ezarpe
 #: connections/views.py
 msgid "That code was dropped. You can ask for another one."
 msgstr "Kode hori baztertu da. Beste bat eska dezakezu."
+
+#: connections/views.py
+msgid "Plex is already being dealt with. Give it a moment."
+msgstr ""
+
+#: connections/views.py
+#, fuzzy
+#| msgid "Continue"
+msgid "Connect Plex"
+msgstr "Jarraitu"
+
+#: connections/views.py
+#, fuzzy
+#| msgid "This server could not take that just now. Please try again."
+msgid "MovieBuff could not start that just now. Try again."
+msgstr "Zerbitzari honek ezin izan du orain hori prozesatu. Saiatu berriro."
 
 #: fedi/admin.py
 msgid "errors"
@@ -1715,6 +1802,12 @@ msgstr "Inportatutako zerrenda"
 msgid "Finish or discard the import you already have before starting another."
 msgstr "Amaitu edo baztertu lehendik hasitako inportazioa beste bat hasi aurretik."
 
+#: imports/plex_views.py
+#, fuzzy
+#| msgid "Import something else"
+msgid "Import from Plex"
+msgstr "Inportatu beste zerbait"
+
 #: imports/plex_views.py moviebuff/refusals.py
 msgid "That sign-in to Plex is over. Sign in again."
 msgstr ""
@@ -2097,6 +2190,10 @@ msgstr "Zure kontua ezabatzen ari da."
 msgid "Read my Plex"
 msgstr "Irakurri gehiago"
 
+#: imports/templates/imports/components/roads/plex.html
+msgid "Reads your server only if Remote Access is on in its settings."
+msgstr ""
+
 #: imports/templates/imports/components/roads/tautulli_file.html
 msgid "With Tautulli"
 msgstr ""
@@ -2287,12 +2384,6 @@ msgstr "Filma ikustekoen zerrendan"
 #| msgid "Ready"
 msgid "Read"
 msgstr "Prest"
-
-#: imports/templates/imports/plex_away.html
-#, fuzzy
-#| msgid "Import something else"
-msgid "Import from Plex"
-msgstr "Inportatu beste zerbait"
 
 #: imports/templates/imports/plex_away.html
 #, fuzzy
@@ -8429,6 +8520,10 @@ msgstr ""
 msgid "Nothing was chosen to read."
 msgstr "Ez da salatzeko ezer zehaztu."
 
+#: moviebuff/refusals.py
+msgid "Plex sends webhooks only with Plex Pass, so nothing changed."
+msgstr ""
+
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"
 msgstr "Iritzi honek spoiler-ak ditu"
@@ -8598,11 +8693,6 @@ msgstr "Ekarri zure historia"
 #, python-format
 msgid "Disconnect %(name)s? What it already wrote here stays."
 msgstr "%(name)s deskonektatu? Lehendik hemen idatzitakoa mantenduko da."
-
-#: moviebuff/templates/moviebuff/bring_from.html
-#, python-format
-msgid "Disconnect %(name)s"
-msgstr "Deskonektatu %(name)s"
 
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
 msgid "Breadcrumb"

@@ -27,9 +27,10 @@ from notifications.models import Notification
 from notifications.services import tell_member
 from users.selectors_restrictions import is_held_back
 
+from . import plex
 from .entries import ARRIVAL_SPREAD, GRADE, TAKE_BACK, WATCH, subject_of, together
 from .gestures import act, log_burst, take_back_plays
-from .known_services import service_named, source_of
+from .known_services import PLEX, service_named, source_of
 from .links import what_was_said, written_for
 from .models import InboxEvent, MediaServerConnection
 from .preparing import prepare
@@ -130,6 +131,8 @@ def process(event: InboxEvent) -> InboxEvent:
     """
     if event.status in SETTLED:
         return event
+    if event.connection.service == PLEX:
+        plex.complete(event)
     watch = read_payload(event.body)
     if watch is None:
         return _settle(

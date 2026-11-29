@@ -14,9 +14,10 @@ from django.utils import translation
 from django.utils.functional import lazy
 from django.utils.translation import gettext_lazy as _
 
-from connections import ingest, links, preparing, services
+from connections import ingest, links, plex, preparing, services
 from connections.models import InboxEvent, MediaServerConnection
 from connectors.media_server import UnreachableServer
+from connectors.plex_connector import SignInLapsed
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
 from moviebuff import refusals
@@ -303,3 +304,97 @@ def _written_for(connection, sentence, **parts) -> str:
     language = getattr(profile, "language", "") or settings.LANGUAGE_CODE
     with translation.override(language):
         return str(sentence) % parts if parts else str(sentence)
+
+
+# The member may be sent back a moment before plex.tv knows the PIN was approved.
+LINK_TRIES = 6
+LINK_WAIT = 5
+
+# The last look reads on until Plex says the PIN lapsed (thirty minutes), a few minutes past.
+LAST_TRIES = 12
+LAST_WAIT = 20
+
+
+@shared_task(bind=True, max_retries=max(LINK_TRIES, LAST_TRIES), **KILLED_MEANS_UNDONE)
+def link_plex(self, connection_id, opened, patient=True):
+    """Spend the PIN a member approved, and write or remove their Plex webhook.
+
+    ``opened`` names the sign-in; not ``patient``: the last look, for a member who never came back.
+    """
+    connection = (
+        MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
+    )
+    if connection is None or not connection.pull_secret:
+        return
+    if connection.pull_code_at is None or connection.pull_code_at.isoformat() != opened:
+        return
+    if not patient and not self.request.retries and not plex.arm(connection):
+        # The member's own run is reading this PIN: one device, one run at a time.
+        return
+    try:
+        token = plex.read_pin(connection)
+    except UnreachableServer as error:
+        if not isinstance(error, SignInLapsed) and self.request.retries < _tries(patient):
+            raise self.retry(countdown=_wait(patient)) from error
+        # A PIN gone by the last look was never approved, which needs no sentence.
+        lapsed_unseen = isinstance(error, SignInLapsed) and not patient
+        plex.finish(connection, error="" if lapsed_unseen else _refusal(connection, error))
+        return
+    if not token:
+        if self.request.retries < _tries(patient):
+            raise self.retry(countdown=_wait(patient))
+        if patient:
+            # Plex keeps the PIN open: the last look still reads a late approval.
+            said = _("Plex did not say you approved it, so sign in again.")
+            plex.wait_on(connection, error=_written_for(connection, said))
+        else:
+            plex.finish(connection)
+        return
+    try:
+        plex.spend(connection)
+    except plex.NothingToSpend:
+        plex.end(connection, token)
+        return
+    reason = ""
+    try:
+        if is_held_back(connection.user_id):
+            reason = _written_for(
+                connection,
+                _("Your account is held back by the moderators, so Plex was not linked."),
+            )
+            plex.end(connection, token)
+        else:
+            plex.apply(connection, token)
+    except UnreachableServer as error:
+        reason = _refusal(connection, error)
+    finally:
+        plex.finish(connection, error=reason)
+
+
+def _tries(patient) -> int:
+    return LINK_TRIES if patient else LAST_TRIES
+
+
+def _wait(patient) -> int:
+    return LINK_WAIT if patient else LAST_WAIT
+
+
+def queue_link(connection, *, patient=True) -> bool:
+    """Send a worker to the PIN now, or for its last look. Says whether it got there."""
+    opened = connection.pull_code_at.isoformat()
+    try:
+        if patient:
+            link_plex.delay(connection.pk, opened)
+        else:
+            link_plex.apply_async(
+                (connection.pk, opened, False), countdown=int(plex.LAST_LOOK.total_seconds())
+            )
+    except Exception as error:  # noqa: BLE001 - whatever the broker raises when out
+        logger.warning(
+            "Plex link for connection %s could not be queued: %s",
+            connection.pk,
+            type(error).__name__,
+            exc_info=True,
+        )
+        return False
+    return True

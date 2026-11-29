@@ -14,8 +14,9 @@ from django.utils.translation import ngettext
 from moviebuff import plugin_release
 from moviebuff.service_tiles import Tile
 
-from . import known_services, selectors, unplaced
+from . import known_services, plex, selectors, unplaced
 from .forms import BrowseAddressForm, pair_form_for, pull_form_for
+from .known_services import PLEX
 
 # Five rows answer "is any of this working"; fifty make a log.
 EVENTS_SHOWN = 5
@@ -86,7 +87,7 @@ def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> d
         pull_form = pull_form_for(service, auto_id=form_ids(service.key))
     if pair_form is None:
         pair_form = pair_form_for(service, auto_id=form_ids(service.key, "pair_"))
-    if browse_form is None:
+    if browse_form is None and service.opens_titles:
         browse_form = BrowseAddressForm(
             initial={"browse_url": connection.browse_url if connection else ""},
             auto_id=form_ids(service.key, "browse_"),
@@ -118,4 +119,6 @@ def row(user, service, *, pull_form=None, pair_form=None, browse_form=None) -> d
         # A plugin build artefact may be absent; a repository address answering 404 sends an
         # administrator hunting.
         "plugin_published": plugin_release.published(),
+        # Who this server signs in to Plex as, for the browser to open the PIN under.
+        "plex_client": plex.client_id_for(user) if service.key == PLEX else "",
     }

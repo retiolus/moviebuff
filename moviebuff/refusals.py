@@ -64,6 +64,7 @@ _SAID = {
     Refusal.LIBRARY_TOO_LARGE: _("The library holds more than can be read at once."),
     Refusal.HISTORY_TOO_LARGE: _("The history holds more than can be read at once."),
     Refusal.NOTHING_CHOSEN: _("Nothing was chosen to read."),
+    Refusal.NO_PLEX_PASS: _("Plex sends webhooks only with Plex Pass, so nothing changed."),
 }
 
 
