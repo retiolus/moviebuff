@@ -9,6 +9,7 @@
 - An import left open shows in your account menu with how many titles are still to check.
 - Importing again from a service keeps the titles you matched by hand last time.
 - Someone else's watchlist shows what you both want to see, and what only one of you does.
+- Swiping between tabs on a phone can be turned off in Settings.
 
 ### Changed
 

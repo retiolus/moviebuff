@@ -258,6 +258,7 @@ class UserProfile(models.Model):
     country = models.CharField(max_length=2, blank=True, default="", choices=country_choices)
     # Stored as "auto", not today's device scheme, so a member who never chose follows the device.
     appearance = models.CharField(max_length=5, choices=Appearance.choices, default=Appearance.AUTO)
+    swipes_tabs = models.BooleanField(default=True, db_default=True)
     fedi_enabled = models.BooleanField(default=True)
     fedi_discoverable = models.BooleanField(default=True)
     # Whether each new follower waits for this member's say-so; those already following stay.

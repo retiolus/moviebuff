@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import date
 from unittest.mock import Mock, patch
@@ -23,6 +24,7 @@ from fedi.services.webfinger import ServerUnreachable
 from fedi.tests.fakes import actor_response, resolving_publicly
 from moviebuff.throttle import log_in_first
 from movies.models import Movie, Watched, Watchlist
+from users.models import UserProfile
 
 
 @override_settings(
@@ -80,35 +82,60 @@ class ProfileToggleTests(TestCase):
         profile.refresh_from_db()
         self.assertFalse(profile.progress_includes_specials)
 
-    def test_spoilers_are_hidden_until_a_member_says_otherwise(self):
-        self.assertTrue(self.user.userprofile.hides_spoilers)
+    # An unchecked box sends nothing: only a form carrying "<field>_shown" may turn one off.
+    ON_BY_DEFAULT = ("hides_spoilers", "watching_clears_watchlist", "swipes_tabs")
 
-    def test_turning_a_switch_that_starts_on_off_and_on(self):
+    def test_switches_on_by_default_start_on(self):
+        for field in self.ON_BY_DEFAULT:
+            with self.subTest(field=field):
+                self.assertTrue(getattr(self.user.userprofile, field))
+
+    def test_turning_a_switch_on_by_default_off_and_on(self):
         self.client.force_login(self.user)
         url = reverse("settings")
         profile = self.user.userprofile
-        for switch in ("hides_spoilers", "watching_clears_watchlist"):
-            with self.subTest(switch):
-                self.assertTrue(getattr(profile, switch))
-                shown = {"tab": "account", "gravatar_slug": "", f"{switch}_shown": "1"}
+        for field in self.ON_BY_DEFAULT:
+            with self.subTest(field=field):
+                shown = {"tab": "account", "gravatar_slug": "", f"{field}_shown": "1"}
 
                 self.client.post(url, shown)
                 profile.refresh_from_db()
-                self.assertFalse(getattr(profile, switch))
+                self.assertFalse(getattr(profile, field))
 
-                self.client.post(url, {**shown, switch: "on"})
+                self.client.post(url, {**shown, field: "on"})
                 profile.refresh_from_db()
-                self.assertTrue(getattr(profile, switch))
+                self.assertTrue(getattr(profile, field))
 
-    def test_a_form_without_the_switches_that_start_on_leaves_them_on(self):
+    def test_a_form_without_a_switch_on_by_default_leaves_it_on(self):
         self.client.force_login(self.user)
 
         self.client.post(reverse("settings"), {"tab": "account", "gravatar_slug": ""})
 
         profile = self.user.userprofile
         profile.refresh_from_db()
-        self.assertTrue(profile.hides_spoilers)
-        self.assertTrue(profile.watching_clears_watchlist)
+        for field in self.ON_BY_DEFAULT:
+            with self.subTest(field=field):
+                self.assertTrue(getattr(profile, field))
+
+    def test_the_account_panel_carries_every_switch_on_by_default(self):
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("settings") + "?tab=account").content.decode()
+        for field in self.ON_BY_DEFAULT:
+            with self.subTest(field=field):
+                self.assertIn(f'name="{field}_shown"', body)
+                self.assertIn(f'id="id_{field}" name="{field}" checked', body)
+
+    def test_swiping_between_tabs_turned_off_holds_every_page_still(self):
+        root = re.compile(r"<html[^>]*>")
+        url = reverse("local_timeline")
+        self.client.force_login(self.user)
+        self.assertNotIn("data-no-swipe", root.search(self.client.get(url).content.decode())[0])
+
+        UserProfile.objects.filter(user=self.user).update(swipes_tabs=False)
+        self.assertIn("data-no-swipe", root.search(self.client.get(url).content.decode())[0])
+
+        self.client.logout()
+        self.assertNotIn("data-no-swipe", root.search(self.client.get(url).content.decode())[0])
 
 
 @override_settings(

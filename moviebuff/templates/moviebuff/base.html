@@ -1,6 +1,6 @@
 {% load static i18n moment push pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
-{% comment %}A chosen scheme is written into the page so it holds without script; a device default needs the script below.{% endcomment %}{% with appearance=user.userprofile.appearance|default:"auto" %}
-<html lang="{{ LANGUAGE_CODE }}" data-appearance="{{ appearance }}"{% if appearance != "auto" %} data-bs-theme="{{ appearance }}"{% endif %}>{% endwith %}
+{% comment %}A chosen scheme is written into the page so it holds without script; a device default needs the script below. Swipes turned off set data-no-swipe on the root, which the script already honours.{% endcomment %}{% with appearance=user.userprofile.appearance|default:"auto" %}
+<html lang="{{ LANGUAGE_CODE }}" data-appearance="{{ appearance }}"{% if appearance != "auto" %} data-bs-theme="{{ appearance }}"{% endif %}{% if user.userprofile.swipes_tabs is False %} data-no-swipe{% endif %}>{% endwith %}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

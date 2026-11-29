@@ -645,7 +645,7 @@ def settings_view(request):
             if profile.progress_includes_specials != specials:
                 profile.progress_includes_specials = specials
                 updated_fields.append("progress_includes_specials")
-            for field in ("watching_clears_watchlist", "hides_spoilers"):
+            for field in ("watching_clears_watchlist", "hides_spoilers", "swipes_tabs"):
                 if f"{field}_shown" in request.POST:
                     on = field in request.POST
                     if getattr(profile, field) != on:

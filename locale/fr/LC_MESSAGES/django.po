@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 12:40+0100\n"
+"POT-Creation-Date: 2026-11-29 13:44+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11390,6 +11390,10 @@ msgstr "Apparence"
 #: users/templates/users/settings.html
 msgid "Light or dark, on every browser you sign in from. Following your device needs scripting; without it the site stays light."
 msgstr "Clair ou sombre, sur tous les navigateurs depuis lesquels vous vous connectez. Suivre votre appareil demande JavaScript ; sans lui, le site reste clair."
+
+#: users/templates/users/settings.html
+msgid "Swipe between tabs"
+msgstr "Glisser entre les onglets"
 
 #: users/templates/users/settings.html
 msgid "Release dates for"

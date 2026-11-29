@@ -46,6 +46,7 @@ SETTINGS_FIELDS = (
     "language",
     "country",
     "appearance",
+    "swipes_tabs",
     "default_visibility",
     "approves_followers",
     "fedi_enabled",
