@@ -14,6 +14,7 @@ from django.utils import timezone
 from fedi.audience import Visibility, addressed_as, narrower, standing_for
 from fedi.cards import LIST
 from fedi.models import FediActivity, FediActor, FediFollower, FediLike, FediReply, FediShare
+from fedi.services.blocks import kept_apart
 from fedi.services.domains import is_suspended, published_as
 from fedi.services.note_collections import served
 from fedi.utils import (
@@ -185,7 +186,8 @@ def tell_the_mentioned(act: FediActivity, *, before: Iterable[str] = ()) -> None
     """
     note = act.payload.get("object") if isinstance(act.payload, dict) else None
     named = mentioned_by(note)
-    before = list(before)
+    # One kept apart since the last version reads none of the edit.
+    before = [address for address in before if not kept_apart(act.actor, address)]
     if act.type == "Update":
         fresh = [address for address in named if address not in before]
         tell_the_named(
