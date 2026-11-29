@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:08+0100\n"
+"POT-Creation-Date: 2026-11-29 19:30+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2461,6 +2461,10 @@ msgstr "« %(title)s » est laissé de côté."
 #: imports/views.py
 msgid "The import is finished."
 msgstr "L'import est terminé."
+
+#: imports/views.py
+msgid "It is still moving. Nothing was started twice."
+msgstr "L'import avance encore. Rien n'a été lancé deux fois."
 
 #: imports/views.py
 msgid "This title is no longer waiting for you."

@@ -327,6 +327,35 @@ class ScanTests(TestCase):
         services.scan(self.job, matcher=matcher)
         self.assertTrue(self.job.items.get(pk=parasite.pk).selected)
 
+    def test_a_row_another_writer_took_meanwhile_is_not_written_again(self):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", total=2)
+        movie = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        first, second = (
+            ImportItem.objects.create(
+                job=job,
+                source_ref=ref,
+                kind="movie",
+                title="Heat",
+                movie=movie,
+                shelf="watched",
+                state=ImportItem.MATCHED,
+                selected=True,
+            )
+            for ref in ("a", "b")
+        )
+        written = services._write
+
+        def write_while_another_takes_the_second(user, item, source_key):
+            ImportItem.objects.filter(pk=second.pk).update(state=ImportItem.APPLIED)
+            return written(user, item, source_key)
+
+        with patch.object(services, "_write", side_effect=write_while_another_takes_the_second):
+            services.apply(job)
+
+        second.refresh_from_db()
+        self.assertEqual(second.state, ImportItem.APPLIED)
+        self.assertEqual(second.outcome, "")
+
     def test_one_title_twice_or_a_series_twice_is_no_mistake(self):
         job = ImportJob.objects.create(user=self.user, source="jellyfin", total=4)
         for ref, title in (("a", "Heat"), ("b", "Heat"), ("c", "86"), ("d", "86 Part 2")):

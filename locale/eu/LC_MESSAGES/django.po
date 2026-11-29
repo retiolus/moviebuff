@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:08+0100\n"
+"POT-Creation-Date: 2026-11-29 19:30+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -2627,6 +2627,10 @@ msgstr "“%(title)s” ezarri eta markatu da."
 #| msgid "The import was discarded."
 msgid "The import is finished."
 msgstr "Inportazioa baztertu da."
+
+#: imports/views.py
+msgid "It is still moving. Nothing was started twice."
+msgstr ""
 
 #: imports/views.py
 #, fuzzy

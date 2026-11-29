@@ -11,9 +11,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from imports import decisions
-from imports.models import ImportItem, ImportJob
+from imports.models import STALLED_AFTER, ImportItem, ImportJob
 from imports.sources import MOVIE, Entry, Extras, Part, Source, sources
 from movies.models import Movie
 from tv.models import TvShow
@@ -298,6 +299,36 @@ class ReviewTests(TestCase):
 
         delay.assert_not_called()
         self.assertContains(response, "Finish or discard the import you already have")
+
+    def test_an_import_still_moving_is_not_started_twice(self):
+        for state in (ImportJob.SCANNING, ImportJob.APPLYING):
+            with self.subTest(state=state):
+                ImportJob.objects.filter(pk=self.job.pk).update(
+                    state=state, updated_at=timezone.now()
+                )
+
+                with (
+                    patch("imports.tasks.scan_import.delay") as scanned,
+                    patch("imports.tasks.apply_import.delay") as applied,
+                ):
+                    page = self.client.get(reverse("import_review", args=[self.job.pk]))
+                    self.client.post(reverse("import_resume", args=[self.job.pk]))
+
+                self.assertNotContains(page, "start it again")
+                scanned.assert_not_called()
+                applied.assert_not_called()
+
+                # Stalled: the worker died or lost it. Both steps skip what is settled.
+                ImportJob.objects.filter(pk=self.job.pk).update(
+                    updated_at=timezone.now() - STALLED_AFTER
+                )
+                step = "scan" if state == ImportJob.SCANNING else "apply"
+                with patch(f"imports.tasks.{step}_import.delay") as sent:
+                    page = self.client.get(reverse("import_review", args=[self.job.pk]))
+                    self.client.post(reverse("import_resume", args=[self.job.pk]))
+
+                self.assertContains(page, "start it again")
+                sent.assert_called_once()
 
     def test_the_page_puts_what_needs_a_decision_first(self):
         response = self.client.get(reverse("import_review", args=[self.job.pk]))

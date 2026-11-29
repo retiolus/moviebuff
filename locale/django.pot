@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:08+0100\n"
+"POT-Creation-Date: 2026-11-29 19:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2463,6 +2463,10 @@ msgstr ""
 
 #: imports/views.py
 msgid "The import is finished."
+msgstr ""
+
+#: imports/views.py
+msgid "It is still moving. Nothing was started twice."
 msgstr ""
 
 #: imports/views.py

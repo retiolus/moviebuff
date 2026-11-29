@@ -28,6 +28,7 @@
 - An answer naming several members here is no longer shown as edited.
 - An answer from elsewhere stays deleted when a late edit of it arrives.
 - Two imports started at the same moment no longer both stay open.
+- Starting again an import that is still moving no longer writes its titles twice.
 
 ## 0.4.1 — 2026-11-27
 

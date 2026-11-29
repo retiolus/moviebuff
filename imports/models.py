@@ -20,6 +20,9 @@ from movies.utils import tmdb_poster_url
 
 KIND_CHOICES = [(MOVIE, "Movie"), (TV, "Series")]
 
+# A step that has not moved for this long is offered to be started again: a batch takes seconds.
+STALLED_AFTER = timedelta(minutes=3)
+
 # Shorter than Plex keeps a PIN, so a PIN still offered here is one Plex has.
 SIGN_IN_DEADLINE = timedelta(minutes=15)
 # Two minutes before Plex forgets a PIN: a sign-in approved after the member left is ended then,
@@ -83,6 +86,11 @@ class ImportJob(models.Model):
     @property
     def is_running(self) -> bool:
         return self.state in (self.SCANNING, self.APPLYING)
+
+    @property
+    def is_stalled(self) -> bool:
+        """Whether a running step has stopped moving: its worker died, or lost the task."""
+        return self.is_running and timezone.now() - self.updated_at >= STALLED_AFTER
 
 
 class ImportItem(models.Model):

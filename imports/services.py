@@ -462,9 +462,12 @@ def apply(job, *, limit=None) -> int:
     return left
 
 
+UNWRITTEN = [ImportItem.MATCHED, ImportItem.DOUBTFUL]
+
+
 def unwritten(job):
     """The items the member kept that nothing has been done about yet."""
-    return job.items.filter(selected=True, state__in=[ImportItem.MATCHED, ImportItem.DOUBTFUL])
+    return job.items.filter(selected=True, state__in=UNWRITTEN)
 
 
 def started(job) -> bool:
@@ -477,7 +480,17 @@ def settled(job) -> bool:
     return not job.items.filter(state__in=ImportItem.PENDING).exists()
 
 
+@transaction.atomic
 def _apply_one(user, item, source_key):
+    # Held while it is written: a second writer on the same rows skips it, or finds it written.
+    still = (
+        ImportItem.objects.filter(pk=item.pk, selected=True, state__in=UNWRITTEN)
+        .select_for_update(skip_locked=True)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    if still is None:
+        return
     try:
         with transaction.atomic(), recorded_on(item.recorded_on):
             wrote = _write(user, item, source_key)
