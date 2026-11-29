@@ -101,6 +101,7 @@ from moviebuff.visibility import (
     may_read_ours,
     readable,
 )
+from moviebuff.watchlist_comparison import compared
 from movies.models import Movie
 from users.models import HIDDEN_RESTRICTIONS, RegistrationMode, get_or_create_profile
 from users.selectors_sign_ups import registration_mode
@@ -603,7 +604,10 @@ def remote_profile(request, actor_host, username):
     on_shelf = desired_action and remote_actor.publishes_entries
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
-        shown, shelf = read_shelf(request, tab, shelves[tab])
+        held, comparison = (
+            compared(request, shelves[tab]) if tab == WATCHLIST else (shelves[tab], None)
+        )
+        shown, shelf = read_shelf(request, tab, held)
         page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
         return _peer_tab_page(
             request,
@@ -616,6 +620,7 @@ def remote_profile(request, actor_host, username):
                 "next_page_url": next_page_url,
                 "active_tab": tab,
                 "shelf": shelf,
+                "comparison": comparison,
             },
             counts=counts,
             controls=controls,

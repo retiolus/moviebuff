@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 21:45+0100\n"
+"POT-Creation-Date: 2026-11-29 10:17+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -8772,6 +8772,50 @@ msgstr "Ikusi berriro"
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
 msgstr "Gehitu ikustekoen zerrendara"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "In common with you"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#, fuzzy
+#| msgid "Take it off your watchlist"
+msgid "Compare with your watchlist"
+msgstr "Kendu ikus-zerrendatik"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#, fuzzy
+#| msgid "Watchlist"
+msgid "Whole watchlist"
+msgstr "Ikustekoen zerrenda"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "In common"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#, fuzzy
+#| msgid "See it"
+msgid "See all"
+msgstr "Ikusi"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#, fuzzy
+#| msgid "Open the list"
+msgid "Only theirs"
+msgstr "Ireki zerrenda"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#, fuzzy
+#| msgid "On your lists"
+msgid "Only yours"
+msgstr "Zure zerrendetan"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#, fuzzy
+#| msgid "In your watchlist"
+msgid "Their watchlist"
+msgstr "Ikustekoen zerrendan duzu"
 
 #: moviebuff/templates/moviebuff/components/where_to_watch.html
 msgid "Where to watch"

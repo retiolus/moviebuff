@@ -71,6 +71,7 @@ An account on another server, drawn as much like a local one as its server tells
 </div>
 
 {% elif shelf.view == 'posters' %}
+{% if comparison %}{% include 'moviebuff/components/watchlist_in_common.html' %}{% endif %}
 {% comment %}A peer's shelves use the include a member's use: one grid of posters.{% endcomment %}
 {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>

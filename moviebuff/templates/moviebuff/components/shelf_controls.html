@@ -1,6 +1,7 @@
 {% load catalogue i18n %}
 {% comment %}How a shelf is read. A plain GET form so the reading ends up in the address; scripting only hides the button.
-    shelf — what read_shelf() worked out. A list uses the same form, without the tab or the views.{% endcomment %}
+    shelf — what read_shelf() worked out. A list uses the same form, without the tab or the views.
+    comparison — optional: its side is kept when narrowing.{% endcomment %}
 <div class="shelf-bar">
 {% if shelf.tab %}
 {% comment %}Two links: each is a page with its own address.{% endcomment %}
@@ -20,6 +21,7 @@
 {% if shelf.view == 'posters' %}
 <form class="shelf-controls" method="get">
     {% if shelf.tab %}<input type="hidden" name="tab" value="{{ shelf.tab }}">{% endif %}
+    {% if comparison.asked %}<input type="hidden" name="compare" value="{{ comparison.asked }}">{% endif %}
 
     {% if shelf.mixed %}{% include 'moviebuff/components/kind_choice.html' with kind=shelf.kind %}{% endif %}
 

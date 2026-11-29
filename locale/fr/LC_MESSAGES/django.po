@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 21:45+0100\n"
+"POT-Creation-Date: 2026-11-29 10:17+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8561,6 +8561,38 @@ msgstr "Ajouter à revoir"
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
 msgstr "Ajouter à la liste à voir"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "In common with you"
+msgstr "En commun avec vous"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Compare with your watchlist"
+msgstr "Comparer avec votre liste à voir"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Whole watchlist"
+msgstr "Toute sa liste"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "In common"
+msgstr "En commun"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "See all"
+msgstr "Tout voir"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Only theirs"
+msgstr "Seulement les siens"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Only yours"
+msgstr "Seulement les vôtres"
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Their watchlist"
+msgstr "Sa liste à voir"
 
 #: moviebuff/templates/moviebuff/components/where_to_watch.html
 msgid "Where to watch"

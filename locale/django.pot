@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 21:45+0100\n"
+"POT-Creation-Date: 2026-11-29 10:17+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8563,6 +8563,38 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 msgid "Add to watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "In common with you"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Compare with your watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Whole watchlist"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "In common"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "See all"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Only theirs"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Only yours"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+msgid "Their watchlist"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/where_to_watch.html

@@ -71,6 +71,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Watched, Watching and Watchlist** shelves on every profile.
 - Watching a title, or a series' first episode, takes it off your watchlist; one re-added after a viewing waits for the next. Imports never do. Settings turns it off.
 - Sort them and filter by decade, genre, films or series — on your shelves, anyone else's, and accounts on other servers.
+- **Compare watchlists** on anyone else's Watchlist, here or on another server: what you both want first, then only theirs and only yours.
 - **A calendar** of upcoming episodes of the series you watch and films you are waiting for, as an agenda or a month.
 - Films show their cinema, streaming and disc dates separately.
 - **Dates for your country**, chosen in Settings, with the service that carries the title there.

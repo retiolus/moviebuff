@@ -151,6 +151,7 @@ The hidden one is `display: none`, so the agenda's sentinel never intersects and
 </div>
 
 {% else %}
+{% if comparison %}{% include 'moviebuff/components/watchlist_in_common.html' %}{% endif %}
 {% comment %}Counts the whole shelf, never the part being read.{% endcomment %}
 {% if shelf.holds %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>

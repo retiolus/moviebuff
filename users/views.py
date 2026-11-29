@@ -81,6 +81,7 @@ from moviebuff.shelves import (
 )
 from moviebuff.throttle import log_in_first, may_reach_out
 from moviebuff.visibility import narrowed, visible_to
+from moviebuff.watchlist_comparison import compared
 from movies.models import Movie, Watchlist
 from movies.selectors import watched_movies
 from tv.selectors import watched_shows, watching_shows, watchlist_shows
@@ -353,6 +354,7 @@ def user_profile(request, username):
     page_obj = None
     next_page_url = ""
     shelf = None
+    comparison = None
     calendar = None
     shared_lists = []
     fragment = "users/components/poster_card_list.html"
@@ -370,10 +372,12 @@ def user_profile(request, username):
         )
         drawn = (act["visibility"] for act in page_obj.object_list)
     elif tab in SHELF_TABS:
-        read = _SHELF_READERS[tab]
-        cards, shelf = read_shelf(request, tab, read(user, visible))
-        # The tab names the shelf, so it counts the shelf, not the reader's narrowing of it.
-        known_counts[tab] = shelf["holds"]
+        held = _SHELF_READERS[tab](user, visible)
+        # The tab counts the whole shelf, never the part being read.
+        known_counts[tab] = len(held)
+        if tab == WATCHLIST and not is_owner:
+            held, comparison = compared(request, held)
+        cards, shelf = read_shelf(request, tab, held)
         page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
     elif tab == "calendar":
         fragment, page_obj, next_page_url, calendar = _calendar_page(request, user)
@@ -416,6 +420,7 @@ def user_profile(request, username):
             "next_page_url": next_page_url,
             "active_tab": tab,
             "shelf": shelf,
+            "comparison": comparison,
             "calendar": calendar,
             "shared_lists": shared_lists,
             "counts": SimpleLazyObject(
