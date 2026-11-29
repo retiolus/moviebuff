@@ -8,12 +8,12 @@ A plain GET form: the reading ends up in the address; scripting only hides the b
     {% comment %}Links carry the scopes forward. While the address names no shape the stylesheet marks the current link; `aria-current` stays off rather than claim the wrong one.{% endcomment %}
     <a class="btn btn-outline-secondary cal-shape-link-month"
        href="?tab=calendar{{ calendar.carried }}">
-        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{% translate "Month" %}
+        <i class="bi bi-calendar3" aria-hidden="true"></i><span class="shelf-bar-word">{% translate "Month" %}</span>
     </a>
     <a class="btn btn-outline-secondary cal-shape-link-agenda{% if calendar.view == 'agenda' %} active{% endif %}"
        href="?tab=calendar&amp;view=agenda{{ calendar.carried }}"
        {% if calendar.view == 'agenda' %}aria-current="page"{% endif %}>
-        <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Agenda" %}
+        <i class="bi bi-list-ul" aria-hidden="true"></i><span class="shelf-bar-word">{% translate "Agenda" %}</span>
     </a>
 </div>
 
@@ -26,19 +26,34 @@ A plain GET form: the reading ends up in the address; scripting only hides the b
     {% if calendar.shows_month %}
     <input type="hidden" name="month" value="{{ calendar.month|date:'Y-m' }}">
     {% endif %}
-    {% include 'moviebuff/components/kind_choice.html' with kind=calendar.kind %}
-    {% comment %}"Watching" is not among them: a calendar of what is coming must include series in progress.{% endcomment %}
-    <div class="form-check form-check-inline">
-        <input class="form-check-input" type="checkbox" id="cal-watchlist" name="scope"
-               value="watchlist" {% if calendar.shows_watchlist %}checked{% endif %} data-shelf-control>
-        <label class="form-check-label" for="cal-watchlist">{% translate "All of my watchlist" %}</label>
-    </div>
-    <div class="form-check form-check-inline">
-        <input class="form-check-input" type="checkbox" id="cal-watched" name="scope"
-               value="watched" {% if calendar.shows_watched %}checked{% endif %} data-shelf-control>
-        <label class="form-check-label" for="cal-watched">{% translate "Things I have watched" %}</label>
-    </div>
-    <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit">{% translate "Apply" %}</button>
+    <details class="shelf-settings">
+        <summary class="shelf-settings-toggle">
+            <span class="btn btn-sm btn-outline-secondary shelf-settings-button">
+                <i class="bi bi-sliders" aria-hidden="true"></i>
+                {% if calendar.summary %}
+                <span class="visually-hidden">{% translate "Filter" %}</span>
+                <span class="shelf-settings-summary">{{ calendar.summary|join:" · " }}</span>
+                {% else %}
+                <span class="shelf-settings-summary">{% translate "Filter" %}</span>
+                {% endif %}
+            </span>
+        </summary>
+        <div class="shelf-settings-panel">
+            {% include 'moviebuff/components/kind_choice.html' with kind=calendar.kind %}
+            {% comment %}"Watching" is not among them: a calendar of what is coming must include series in progress.{% endcomment %}
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="cal-watchlist" name="scope"
+                       value="watchlist" {% if calendar.shows_watchlist %}checked{% endif %} data-shelf-control>
+                <label class="form-check-label" for="cal-watchlist">{% translate "All of my watchlist" %}</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="cal-watched" name="scope"
+                       value="watched" {% if calendar.shows_watched %}checked{% endif %} data-shelf-control>
+                <label class="form-check-label" for="cal-watched">{% translate "Things I have watched" %}</label>
+            </div>
+            <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit">{% translate "Apply" %}</button>
+        </div>
+    </details>
 </form>
 </div>
 

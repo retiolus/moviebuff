@@ -5,6 +5,8 @@ from __future__ import annotations
 from operator import itemgetter
 
 from django.urls import reverse
+from django.utils.text import format_lazy
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.catalogue_language import genre_name
@@ -63,6 +65,7 @@ ACTIVITY = "activity"
 MOVIE = "movie"
 SERIES = "tv"
 KINDS = (MOVIE, SERIES)
+KIND_NAMES = {MOVIE: _("Movies"), SERIES: _("Series")}
 
 
 def shelf_view(request, shelf):
@@ -167,7 +170,7 @@ def arrangement(request, shelf):
         sort = offered[0]
     order = request.GET.get("order", "")
     if order not in (ASCENDING, DESCENDING):
-        order = DESCENDING if sort in _OPENS_ON_LARGEST else ASCENDING
+        order = _opening_order(sort)
     descending = order == DESCENDING
     return {
         **shelf_view(request, shelf),
@@ -180,6 +183,30 @@ def arrangement(request, shelf):
         "decade": _asked_decade(request),
         "genre": request.GET.get("genre", "").strip(),
     }
+
+
+def _opening_order(sort):
+    """Which way round an ordering reads before anybody says."""
+    return DESCENDING if sort in _OPENS_ON_LARGEST else ASCENDING
+
+
+def _summary(how):
+    """Name what a reading changed from the shelf as it opens, for the folded controls."""
+    parts = []
+    if how["kind"]:
+        parts.append(KIND_NAMES[how["kind"]])
+    if how["decade"] is not None:
+        parts.append(gettext("%(decade)ss") % {"decade": how["decade"]})
+    if how["genre"]:
+        parts.append(genre_name(how["genre"]))
+    options = how["options"]
+    label = next(option["label"] for option in options if option["key"] == how["sort"])
+    # Without the arrow, a flipped shelf would read as the one it opens on.
+    if how["order"] != _opening_order(how["sort"]):
+        parts.append(format_lazy("{} {}", label, "↓" if how["descending"] else "↑"))
+    elif how["sort"] != options[0]["key"]:
+        parts.append(label)
+    return parts
 
 
 def _asked_decade(request):
@@ -247,6 +274,7 @@ def read_shelf(request, shelf, cards):
     if how["genre"] not in how["genres"]:
         how["genre"] = ""
     how["narrowed"] = bool(how["kind"] or how["decade"] or how["genre"])
+    how["summary"] = _summary(how)
     how["asked"] = any(request.GET.get(key) for key in ("sort", "order", "kind", "decade", "genre"))
     return arrange(_narrow(cards, how), how), how
 

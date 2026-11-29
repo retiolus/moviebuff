@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 10:17+0100\n"
+"POT-Creation-Date: 2026-11-29 12:40+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -1920,7 +1920,7 @@ msgid "Leave this one out"
 msgstr "Utzi hau kanpoan"
 
 #: imports/templates/imports/components/find_result_rows.html
-#: imports/templates/imports/components/half.html
+#: imports/templates/imports/components/half.html moviebuff/shelves.py
 #: moviebuff/templates/moviebuff/components/kind_choice.html
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
@@ -1942,7 +1942,7 @@ msgstr "Filma"
 msgid "This is the one"
 msgstr "Hau da"
 
-#: imports/templates/imports/components/half.html
+#: imports/templates/imports/components/half.html moviebuff/shelves.py
 #: moviebuff/templates/moviebuff/components/kind_choice.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
@@ -7813,6 +7813,16 @@ msgctxt "activity badge"
 msgid "Watched"
 msgstr "Ikusita"
 
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "All of my watchlist"
+msgstr "Nire ikustekoen zerrenda osoa"
+
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Things I have watched"
+msgstr "Ikusi ditudanak"
+
 #: moviebuff/catalogue_language.py
 msgctxt "genre"
 msgid "Action"
@@ -8289,6 +8299,12 @@ msgstr "Gehitutako azkenak"
 msgid "Your rating"
 msgstr "Zure balorazioa"
 
+#: moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+#, python-format
+msgid "%(decade)ss"
+msgstr "%(decade)sko hamarkada"
+
 #: moviebuff/templates/403.html
 msgid "Not allowed"
 msgstr "Ez dago baimenduta"
@@ -8399,12 +8415,10 @@ msgid "Agenda"
 msgstr "Agenda"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "All of my watchlist"
-msgstr "Nire ikustekoen zerrenda osoa"
-
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Things I have watched"
-msgstr "Ikusi ditudanak"
+#, fuzzy
+#| msgid "Filter by kind"
+msgid "Filter"
+msgstr "Iragazi motaren arabera"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
@@ -8719,17 +8733,18 @@ msgid "Posters"
 msgstr "Kartelak"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
+#, fuzzy
+#| msgid "Sort them"
+msgid "Sort & filter"
+msgstr "Ordenatu"
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Decade"
 msgstr "Hamarkada"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Any decade"
 msgstr "Edozein hamarkada"
-
-#: moviebuff/templates/moviebuff/components/shelf_controls.html
-#, python-format
-msgid "%(decade)ss"
-msgstr "%(decade)sko hamarkada"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Genre"

@@ -1,5 +1,6 @@
 """A peer's lists on their page here, and one of them read like a shelf."""
 
+import re
 from datetime import date, timedelta
 from unittest.mock import patch
 from urllib.parse import quote
@@ -693,9 +694,14 @@ class APeersListPageTests(TestCase):
         self.assertEqual(note_title(list_post(name="Grim ones")["object"]), "Grim ones")
 
     def fold(self, body):
-        """Return the first warning's fold in ``body``, from its opening to its closing tag."""
+        """Return the first warning's fold in ``body``, nested <details> included."""
         start = body.index('<details class="activity-spoiler')
-        return body[start : body.index("</details>", start)]
+        depth = 0
+        for tag in re.finditer(r"<details\b|</details>", body[start:]):
+            depth += 1 if tag.group() != "</details>" else -1
+            if not depth:
+                return body[start : start + tag.start()]
+        raise AssertionError("the warning's fold is never closed")
 
     def test_a_warning_over_a_list_post_folds_its_row_and_keeps_its_name_out_of_its_title(self):
         payload = list_post(

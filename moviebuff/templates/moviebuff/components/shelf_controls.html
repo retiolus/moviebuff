@@ -9,11 +9,11 @@
      aria-label="{% translate 'How to show this shelf' %}">
     <a class="btn btn-outline-secondary{% if shelf.view == 'posters' %} active{% endif %}"
        href="?tab={{ shelf.shelf }}"{% if shelf.view == 'posters' %} aria-current="page"{% endif %}>
-        <i class="bi bi-grid-3x3-gap-fill me-1" aria-hidden="true"></i>{% translate "Posters" %}
+        <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i><span class="shelf-bar-word">{% translate "Posters" %}</span>
     </a>
     <a class="btn btn-outline-secondary{% if shelf.view == 'activity' %} active{% endif %}"
        href="?tab={{ shelf.shelf }}&amp;view=activity"{% if shelf.view == 'activity' %} aria-current="page"{% endif %}>
-        <i class="bi bi-activity me-1" aria-hidden="true"></i>{% translate "Activity" %}
+        <i class="bi bi-activity" aria-hidden="true"></i><span class="shelf-bar-word">{% translate "Activity" %}</span>
     </a>
 </div>
 {% endif %}
@@ -22,58 +22,74 @@
 <form class="shelf-controls" method="get">
     {% if shelf.tab %}<input type="hidden" name="tab" value="{{ shelf.tab }}">{% endif %}
     {% if comparison.asked %}<input type="hidden" name="compare" value="{{ comparison.asked }}">{% endif %}
+    <details class="shelf-settings">
+        <summary class="shelf-settings-toggle">
+            <span class="btn btn-sm btn-outline-secondary shelf-settings-button">
+                <i class="bi bi-sliders" aria-hidden="true"></i>
+                {% if shelf.summary %}
+                <span class="visually-hidden">{% translate "Sort & filter" %}</span>
+                <span class="shelf-settings-summary">{{ shelf.summary|join:" · " }}</span>
+                {% else %}
+                <span class="shelf-settings-summary">{% translate "Sort & filter" %}</span>
+                {% endif %}
+            </span>
+        </summary>
+        <div class="shelf-settings-panel">
+            {% if shelf.mixed %}{% include 'moviebuff/components/kind_choice.html' with kind=shelf.kind %}{% endif %}
 
-    {% if shelf.mixed %}{% include 'moviebuff/components/kind_choice.html' with kind=shelf.kind %}{% endif %}
+            {% if shelf.decades %}
+            <span class="shelf-controls-pair">
+                <label class="shelf-controls-label visually-hidden" for="shelf-decade">{% translate "Decade" %}</label>
+                <select class="form-select form-select-sm shelf-controls-field" id="shelf-decade"
+                        name="decade" data-shelf-control>
+                    <option value="">{% translate "Any decade" %}</option>
+                    {% for decade in shelf.decades %}
+                    <option value="{{ decade }}"{% if decade == shelf.decade %} selected{% endif %}>{% blocktranslate %}{{ decade }}s{% endblocktranslate %}</option>
+                    {% endfor %}
+                </select>
+            </span>
+            {% endif %}
 
-    {% if shelf.decades %}
-    <span class="shelf-controls-pair">
-        <label class="shelf-controls-label" for="shelf-decade">{% translate "Decade" %}</label>
-        <select class="form-select form-select-sm shelf-controls-field" id="shelf-decade"
-                name="decade" data-shelf-control>
-            <option value="">{% translate "Any decade" %}</option>
-            {% for decade in shelf.decades %}
-            <option value="{{ decade }}"{% if decade == shelf.decade %} selected{% endif %}>{% blocktranslate %}{{ decade }}s{% endblocktranslate %}</option>
-            {% endfor %}
-        </select>
-    </span>
-    {% endif %}
+            {% if shelf.genres %}
+            <span class="shelf-controls-pair">
+                <label class="shelf-controls-label visually-hidden" for="shelf-genre">{% translate "Genre" %}</label>
+                <select class="form-select form-select-sm shelf-controls-field" id="shelf-genre"
+                        name="genre" data-shelf-control>
+                    <option value="">{% translate "Any genre" %}</option>
+                    {% for genre in shelf.genres %}
+                    <option value="{{ genre }}"{% if genre == shelf.genre %} selected{% endif %}>{{ genre|genre }}</option>
+                    {% endfor %}
+                </select>
+            </span>
+            {% endif %}
 
-    {% if shelf.genres %}
-    <span class="shelf-controls-pair">
-        <label class="shelf-controls-label" for="shelf-genre">{% translate "Genre" %}</label>
-        <select class="form-select form-select-sm shelf-controls-field" id="shelf-genre"
-                name="genre" data-shelf-control>
-            <option value="">{% translate "Any genre" %}</option>
-            {% for genre in shelf.genres %}
-            <option value="{{ genre }}"{% if genre == shelf.genre %} selected{% endif %}>{{ genre|genre }}</option>
-            {% endfor %}
-        </select>
-    </span>
-    {% endif %}
+            <span class="shelf-controls-sort">
+                <span class="shelf-controls-pair">
+                    <label class="shelf-controls-label visually-hidden" for="shelf-sort">{% translate "Sort by" %}</label>
+                    <select class="form-select form-select-sm shelf-controls-field" id="shelf-sort"
+                            name="sort" data-shelf-control>
+                        {% for option in shelf.options %}
+                        <option value="{{ option.key }}"{% if option.key == shelf.sort %} selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </span>
 
-    <span class="shelf-controls-pair">
-        <label class="shelf-controls-label" for="shelf-sort">{% translate "Sort by" %}</label>
-        <select class="form-select form-select-sm shelf-controls-field" id="shelf-sort"
-                name="sort" data-shelf-control>
-            {% for option in shelf.options %}
-            <option value="{{ option.key }}"{% if option.key == shelf.sort %} selected{% endif %}>{{ option.label }}</option>
-            {% endfor %}
-        </select>
-    </span>
-
-    {% comment %}Named by state and action: the arrow says only the first, to those who can see it.{% endcomment %}
-    {% if shelf.descending %}
-      {% translate "Reading downwards. Turn the order around." as flip_label %}
-    {% else %}
-      {% translate "Reading upwards. Turn the order around." as flip_label %}
-    {% endif %}
-    <button class="btn btn-sm btn-outline-secondary shelf-controls-flip" type="submit"
-            name="order" value="{{ shelf.flipped }}" title="{{ flip_label }}">
-        <i class="bi bi-sort-{% if shelf.descending %}down{% else %}up{% endif %}" aria-hidden="true"></i>
-        <span class="visually-hidden">{{ flip_label }}</span>
-    </button>
-    <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit"
-            name="order" value="{{ shelf.order }}">{% translate "Apply" %}</button>
+                {% comment %}Named by state and action: the arrow says only the first, to those who can see it.{% endcomment %}
+                {% if shelf.descending %}
+                  {% translate "Reading downwards. Turn the order around." as flip_label %}
+                {% else %}
+                  {% translate "Reading upwards. Turn the order around." as flip_label %}
+                {% endif %}
+                <button class="btn btn-sm btn-outline-secondary shelf-controls-flip" type="submit"
+                        name="order" value="{{ shelf.flipped }}" title="{{ flip_label }}">
+                    <i class="bi bi-sort-{% if shelf.descending %}down{% else %}up{% endif %}" aria-hidden="true"></i>
+                    <span class="visually-hidden">{{ flip_label }}</span>
+                </button>
+            </span>
+            <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit"
+                    name="order" value="{{ shelf.order }}">{% translate "Apply" %}</button>
+        </div>
+    </details>
 </form>
 {% endif %}
 </div>

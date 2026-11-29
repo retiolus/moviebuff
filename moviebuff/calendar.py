@@ -15,7 +15,15 @@ from fedi.services.tv import episode_code
 from moviebuff.countries import country_name
 from moviebuff.facts import flag
 from moviebuff.pagination import page_of
-from moviebuff.shelves import MOVIE, SERIES, WATCHED, WATCHING, WATCHLIST, asked_kind
+from moviebuff.shelves import (
+    KIND_NAMES,
+    MOVIE,
+    SERIES,
+    WATCHED,
+    WATCHING,
+    WATCHLIST,
+    asked_kind,
+)
 from moviebuff.where_to_watch import watch_offers
 from movies.models import MovieRelease, Watchlist
 from movies.selectors import films_dated_in, releases_between, watched_movies
@@ -88,6 +96,11 @@ def reading(request, today):
         "shows_watched": WATCHED in scopes,
         "shows_watchlist": WATCHLIST in scopes,
         "kind": kind,
+        "summary": [
+            *([KIND_NAMES[kind]] if kind else []),
+            *([_("All of my watchlist")] if WATCHLIST in scopes else []),
+            *([_("Things I have watched")] if WATCHED in scopes else []),
+        ],
         # What every link that walks or reshapes the calendar takes along.
         "carried": f"&{urlencode(carried)}" if carried else "",
         "today": today,

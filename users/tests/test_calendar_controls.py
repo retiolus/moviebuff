@@ -124,6 +124,16 @@ class CalendarControlsTests(TestCase):
         self.assertContains(response, 'name="scope"')
         self.assertContains(response, "shelf-controls-apply")
 
+    def test_the_folded_scopes_say_what_they_widen(self):
+        self.assertContains(self._page(), '<span class="shelf-settings-summary">Filter</span>')
+
+        how = self._page(scope=["watched", "watchlist"], kind="movie").context["calendar"]
+
+        self.assertEqual(
+            [str(part) for part in how["summary"]],
+            ["Movies", "All of my watchlist", "Things I have watched"],
+        )
+
     def test_an_empty_month_says_so_in_its_own_words(self):
         self.assertContains(self._page(view="month"), "Nothing this month")
 

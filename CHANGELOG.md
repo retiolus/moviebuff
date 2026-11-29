@@ -16,6 +16,7 @@
 - Feeds and hashtag pages scroll back through their latest 800 posts.
 - The admin no longer deletes movies, series or members' series entries.
 - A mention or hashtag in a post from elsewhere opens its page here.
+- On a phone, shelf and calendar filters fold behind one button.
 
 ### Fixed
 

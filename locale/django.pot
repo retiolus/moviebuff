@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 10:17+0100\n"
+"POT-Creation-Date: 2026-11-29 12:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1841,7 +1841,7 @@ msgid "Leave this one out"
 msgstr ""
 
 #: imports/templates/imports/components/find_result_rows.html
-#: imports/templates/imports/components/half.html
+#: imports/templates/imports/components/half.html moviebuff/shelves.py
 #: moviebuff/templates/moviebuff/components/kind_choice.html
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
@@ -1863,7 +1863,7 @@ msgstr ""
 msgid "This is the one"
 msgstr ""
 
-#: imports/templates/imports/components/half.html
+#: imports/templates/imports/components/half.html moviebuff/shelves.py
 #: moviebuff/templates/moviebuff/components/kind_choice.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Movies"
@@ -7623,6 +7623,16 @@ msgctxt "activity badge"
 msgid "Watched"
 msgstr ""
 
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "All of my watchlist"
+msgstr ""
+
+#: moviebuff/calendar.py
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Things I have watched"
+msgstr ""
+
 #: moviebuff/catalogue_language.py
 msgctxt "genre"
 msgid "Action"
@@ -8092,6 +8102,12 @@ msgstr ""
 msgid "Your rating"
 msgstr ""
 
+#: moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+#, python-format
+msgid "%(decade)ss"
+msgstr ""
+
 #: moviebuff/templates/403.html
 msgid "Not allowed"
 msgstr ""
@@ -8202,11 +8218,7 @@ msgid "Agenda"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "All of my watchlist"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Things I have watched"
+msgid "Filter"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
@@ -8511,16 +8523,15 @@ msgid "Posters"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Sort & filter"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Decade"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Any decade"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/components/shelf_controls.html
-#, python-format
-msgid "%(decade)ss"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
