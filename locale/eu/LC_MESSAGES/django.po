@@ -19,17 +19,15 @@ msgstr ""
 "Generated-By: Babel 2.18.0\n"
 
 #: activities/utils.py
-#, fuzzy, python-format
-#| msgid "rated %(rating)s"
+#, python-format
 msgid "Rated %(rating)s/5 %(stars)s"
-msgstr "%(rating)s puntu eman dizkiozu"
+msgstr "%(rating)s/5 %(stars)s eman dizkiozu"
 
 #: activities/utils.py
-#, fuzzy, python-format
-#| msgid "Log %(subject)s"
+#, python-format
 msgctxt "content warning"
 msgid "Spoiler: %(subject)s"
-msgstr "Erregistratu %(subject)s"
+msgstr "Espoiler: %(subject)s"
 
 #: connections/entries.py
 msgid "Nothing in this catalogue answers to that movie."
@@ -123,10 +121,8 @@ msgid "Added the rating you had not recorded."
 msgstr "Erregistratu gabe zenuen balorazioa gehitu da."
 
 #: connections/gestures.py
-#, fuzzy
-#| msgid "See what is waiting"
 msgid "Logged with its rating."
-msgstr "Ikusi zain dagoena"
+msgstr "Puntuazioarekin erregistratua."
 
 #: connections/ingest.py
 msgid "This was not a media server webhook: nothing in it said what had happened."
@@ -652,20 +648,16 @@ msgstr[0] "Beste %(total)s zain dago eta erantzun ahala agertuko da."
 msgstr[1] "Beste %(total)s daude zain eta erantzun ahala agertuko dira."
 
 #: connections/templates/connections/components/unplaced.html
-#, fuzzy
-#| msgid "Watch it again"
 msgid "Add it again"
-msgstr "Ikusi berriro"
+msgstr "Gehitu berriro"
 
 #: connections/templates/connections/components/unplaced.html
 msgid "Yes, a rewatch"
-msgstr ""
+msgstr "Bai, berrikustaldia"
 
 #: connections/templates/connections/components/unplaced.html
-#, fuzzy
-#| msgid "Log in to see everything"
 msgid "Log it with this rating"
-msgstr "Hasi saioa dena ikusteko"
+msgstr "Puntuazioarekin erregistratu"
 
 #: connections/templates/connections/components/unplaced_candidates.html
 #: connections/templates/connections/unplaced_choose.html
@@ -782,10 +774,8 @@ msgid "That was no longer waiting. Nothing was changed."
 msgstr "Elementu hori ez zegoen jada zain. Ez da ezer aldatu."
 
 #: connections/unplaced_views.py
-#, fuzzy
-#| msgid "Linked. You had taken that viewing back here, so it was left off. Log it from the title's page if you want it back."
 msgid "Linked. You had taken that viewing off your account: it waits below for your answer."
-msgstr "Lotuta. Hemen ikustaldi hori kendu zenuenez, kanpoan utzi da. Berriro erregistratzeko, ireki izenburuaren orria."
+msgstr "Estekatua. Ikustaldi hori zure kontutik kendua zenuen: zure erantzunaren zain dago behean."
 
 #: connections/unplaced_views.py
 msgid "Linked. That was already on your account."
@@ -1164,11 +1154,9 @@ msgid "Mentioned accounts only"
 msgstr "Aipatutako kontuentzat soilik"
 
 #: fedi/services/film_notes.py tv/services/wording.py
-#, fuzzy
-#| msgid "Watched"
 msgctxt "note sentence"
 msgid "Rewatched"
-msgstr "Ikusita"
+msgstr "Berrikusita"
 
 #: fedi/services/film_notes.py tv/services/wording.py
 #, fuzzy
@@ -1891,13 +1879,11 @@ msgstr "Jellyfin"
 
 #: imports/sources/__init__.py
 msgid "Trakt"
-msgstr ""
+msgstr "Trakt"
 
 #: imports/sources/__init__.py
-#, fuzzy
-#| msgid "Settings → Data → Export your data"
 msgid "Settings → Data → Export now"
-msgstr "Ezarpenak → Datuak → Esportatu zure datuak"
+msgstr "Ezarpenak → Datuak → Esportatu orain"
 
 #: imports/tasks.py
 msgid "Your account is held back by the moderators, so nothing more was imported."
@@ -2035,7 +2021,7 @@ msgstr "Berriro onartu"
 
 #: imports/templates/imports/components/new_tab.html
 msgid ", in a new tab"
-msgstr ""
+msgstr ", fitxa berrian"
 
 #: imports/templates/imports/components/resume.html
 msgid "Nothing is moving — start it again"
@@ -2051,10 +2037,8 @@ msgid "Open %(name)s"
 msgstr "Ireki %(name)s"
 
 #: imports/templates/imports/components/roads/file.html
-#, fuzzy
-#| msgid "Choose the file"
 msgid "Choose the files"
-msgstr "Aukeratu fitxategia"
+msgstr "Aukeratu fitxategiak"
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
@@ -2062,10 +2046,8 @@ msgid "Choose the file"
 msgstr "Aukeratu fitxategia"
 
 #: imports/templates/imports/components/roads/file.html
-#, fuzzy
-#| msgid "Read the file"
 msgid "Read the files"
-msgstr "Irakurri fitxategia"
+msgstr "Irakurri fitxategiak"
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
@@ -2099,16 +2081,14 @@ msgid "Stopped"
 msgstr "Geldituta"
 
 #: imports/templates/imports/components/source_link.html
-#, fuzzy, python-format
-#| msgid "Open on your %(name)s, in a new tab"
+#, python-format
 msgid "Open on %(name)s, in a new tab"
-msgstr "Ireki zure %(name)s zerbitzuan, fitxa berri batean"
+msgstr "Ireki %(name)s zerbitzuan, fitxa berri batean"
 
 #: imports/templates/imports/components/source_link.html
-#, fuzzy, python-format
-#| msgid "Open %(name)s"
+#, python-format
 msgid "Open on %(name)s"
-msgstr "Ireki %(name)s"
+msgstr "Ireki %(name)s(e)an"
 
 #: imports/templates/imports/components/waiting.html
 msgid "An import is waiting for you"
@@ -2469,7 +2449,7 @@ msgstr "Erregistratu gabe zenuen iritzia gehitu da."
 
 #: imports/writing/series.py
 msgid "A single episode cannot be put on a whole series: nothing was written."
-msgstr ""
+msgstr "Atal bakar bat ezin da telesail oso batean jarri: ez zegoen ezer idatzita."
 
 #: imports/writing/series.py
 msgid "Put on your shelf."
@@ -2917,7 +2897,7 @@ msgstr "Moderatzailea"
 
 #: moderation/forms.py
 msgid "Admin"
-msgstr "Administratzailea"
+msgstr "Admin"
 
 #: moderation/forms.py
 msgid "Rank"
@@ -3648,10 +3628,8 @@ msgid "Entry removed"
 msgstr "Sarrera kendu da"
 
 #: moderation/models.py
-#, fuzzy
-#| msgid "Viewing removed."
 msgid "Review removed"
-msgstr "Ikustaldia kenduta."
+msgstr "Kritika kenduta"
 
 #: moderation/models.py
 msgid "Appeal accepted"
@@ -3738,11 +3716,9 @@ msgid "Turned down"
 msgstr "Baztertuta"
 
 #: moderation/sections.py
-#, fuzzy
-#| msgid "Block %(handle)s?"
 msgctxt "administration"
 msgid "To handle"
-msgstr "Blokeatu %(handle)s?"
+msgstr "Maneiatzeko"
 
 #: moderation/sections.py moderation/templates/moderation/home.html
 #, fuzzy
@@ -3811,8 +3787,6 @@ msgid "Hashtags"
 msgstr "Traolak"
 
 #: moderation/sections.py
-#, fuzzy
-#| msgid "Server"
 msgctxt "administration"
 msgid "Server"
 msgstr "Zerbitzaria"
@@ -3845,8 +3819,6 @@ msgid "Roles"
 msgstr "Rolak"
 
 #: moderation/sections.py moderation/templates/moderation/settings.html
-#, fuzzy
-#| msgid "Settings"
 msgctxt "moderation"
 msgid "Settings"
 msgstr "Ezarpenak"
@@ -3854,7 +3826,7 @@ msgstr "Ezarpenak"
 #: moderation/sections.py
 msgctxt "administration"
 msgid "Monitoring"
-msgstr ""
+msgstr "Monitorizatzen"
 
 #: moderation/sections.py moderation/templates/moderation/figures.html
 msgid "Figures"
@@ -4018,10 +3990,8 @@ msgstr "Hasi MovieBuffen zirriborrotik"
 #: moderation/templates/moderation/server.html
 #: moderation/templates/moderation/server_block.html
 #: moviebuff/templates/moviebuff/components/nav.html
-#, fuzzy
-#| msgid "Administrator"
 msgid "Administration"
-msgstr "Administratzailea"
+msgstr "Administrazioa"
 
 #: moderation/templates/moderation/account.html
 msgid "The post is out of sight for everybody here."
@@ -4091,10 +4061,8 @@ msgid "Answers held"
 msgstr "Gordetako erantzunak"
 
 #: moderation/templates/moderation/account.html
-#, fuzzy
-#| msgid "Removed"
 msgid "Removed posts"
-msgstr "Kenduta"
+msgstr "Bidalketak kenduta"
 
 #: moderation/templates/moderation/account.html
 #: moderation/templates/moderation/server.html
@@ -4187,17 +4155,13 @@ msgid "Limit or suspend"
 msgstr "Mugatu edo eten"
 
 #: moderation/templates/moderation/account_post_remove.html
-#, fuzzy, python-format
-#| msgid "Report %(handle)s"
+#, python-format
 msgid "Remove a post of %(handle)s"
-msgstr "Salatu %(handle)s"
+msgstr "Ezabatu %(handle)s bidalketa"
 
 #: moderation/templates/moderation/account_post_remove.html
-#, fuzzy
-#| msgid "Remove the reported post"
-#| msgid_plural "Remove the %(counter)s reported posts"
 msgid "Remove a post"
-msgstr "Kendu salatutako argitalpena"
+msgstr "Ezabatu bidalketa"
 
 #: moderation/templates/moderation/account_post_remove.html
 msgid "Nobody here sees it any more, until it is restored. Nothing is sent to its server."
@@ -4269,13 +4233,11 @@ msgstr "Ordenatzeko irizpidea"
 #: moderation/templates/moderation/accounts.html
 #: moderation/templates/moderation/servers.html
 msgid "First seen"
-msgstr ""
+msgstr "Lehen aldiz ikusia"
 
 #: moderation/templates/moderation/accounts.html
-#, fuzzy
-#| msgid "Followed by members here"
 msgid "Followed by a member here"
-msgstr "Hemengo kideen jarraitzaile"
+msgstr "Hemengo kide batek jarraitua"
 
 #: moderation/templates/moderation/accounts.html
 #: moderation/templates/moderation/components/queue_order_form.html
@@ -4773,10 +4735,8 @@ msgid "Server page"
 msgstr "Zerbitzariaren orria"
 
 #: moderation/templates/moderation/components/log_line.html
-#, fuzzy
-#| msgid "Open the post"
 msgid "The post"
-msgstr "Ireki argitalpena"
+msgstr "Argitalpena"
 
 #: moderation/templates/moderation/components/log_line.html
 msgid "Account page"
@@ -4817,16 +4777,12 @@ msgid "Report content"
 msgstr "Salaketaren edukia"
 
 #: moderation/templates/moderation/components/queue_order.html
-#, fuzzy
-#| msgid "Be the first"
 msgid "Oldest first"
-msgstr "Izan zaitez lehena"
+msgstr "Zaharrena lehenengo"
 
 #: moderation/templates/moderation/components/queue_order.html
-#, fuzzy
-#| msgid "Be the first"
 msgid "Newest first"
-msgstr "Izan zaitez lehena"
+msgstr "Berriena lehenengo"
 
 #: moderation/templates/moderation/components/release_banner.html
 #: moderation/templates/moderation/mail/new_release_subject.txt
@@ -4845,10 +4801,8 @@ msgstr "Segurtasuna"
 
 #: moderation/templates/moderation/components/release_banner.html
 #: moderation/templates/moderation/components/release_standing.html
-#, fuzzy
-#| msgid "Release dates"
 msgid "Release notes"
-msgstr "Estreinaldi-datak"
+msgstr "Estreinaldi oharrak"
 
 #: moderation/templates/moderation/components/release_banner.html
 #: moderation/templates/moderation/components/release_standing.html
@@ -4856,15 +4810,13 @@ msgid "Before upgrading"
 msgstr ""
 
 #: moderation/templates/moderation/components/release_standing.html
-#, fuzzy
-#| msgid "Versions"
 msgid "Version:"
-msgstr "Bertsioak"
+msgstr "Bertsioa:"
 
 #: moderation/templates/moderation/components/release_standing.html
 #, python-format
 msgid "%(version)s available"
-msgstr ""
+msgstr "%(version)s eskuragarri"
 
 #: moderation/templates/moderation/components/release_standing.html
 msgid "up to date"
@@ -4872,17 +4824,15 @@ msgstr ""
 
 #: moderation/templates/moderation/components/release_standing.html
 msgid "not the official code: no alert of a new version."
-msgstr ""
+msgstr "ez kode ofiziala: bertsio berri baten alertarik ez."
 
 #: moderation/templates/moderation/components/release_standing.html
 msgid "newer releases are not looked for (RELEASE_CHECK_ENABLED)."
-msgstr ""
+msgstr "argitalpen berriagoak ez dira bilatzen (RELEASE_CHECK_ENABLED)."
 
 #: moderation/templates/moderation/components/release_standing.html
-#, fuzzy
-#| msgid "Nothing watched yet."
 msgid "not checked yet."
-msgstr "Oraindik ez duzu ezer ikusi."
+msgstr "txekeatu gabe oraindik."
 
 #: moderation/templates/moderation/components/release_standing.html
 #, python-format
@@ -5177,7 +5127,7 @@ msgstr "Azken %(window)s bidalketen artean."
 
 #: moderation/templates/moderation/health.html
 msgid "Most deliveries of the last three hours failed"
-msgstr ""
+msgstr "Azken hiru orduetako entrega gehienek huts egin zuten"
 
 #: moderation/templates/moderation/health.html
 msgid "Paused servers could not be read."
@@ -5604,28 +5554,20 @@ msgid "taken back by the member, its post still stands"
 msgstr "kideak kendutakoa, haren argitalpena oraindik indarrean dago"
 
 #: moderation/templates/moderation/local_account.html
-#, fuzzy
-#| msgid "Remove the reported post"
-#| msgid_plural "Remove the %(counter)s reported posts"
 msgid "Remove the review"
-msgstr "Kendu salatutako argitalpena"
+msgstr "Kendu kritika"
 
 #: moderation/templates/moderation/local_account.html
-#, fuzzy
-#| msgid "Remove the reported post"
-#| msgid_plural "Remove the %(counter)s reported posts"
 msgid "Remove the post"
-msgstr "Kendu salatutako argitalpena"
+msgstr "Kendu argitalpena"
 
 #: moderation/templates/moderation/local_accounts.html
 msgid "Accounts of this server"
 msgstr "Zerbitzari honetako kontuak"
 
 #: moderation/templates/moderation/local_accounts.html
-#, fuzzy
-#| msgid "Roles"
 msgid "Role"
-msgstr "Rolak"
+msgstr "Rola"
 
 #: moderation/templates/moderation/local_accounts.html
 #: moderation/templates/moderation/reports.html
@@ -5639,16 +5581,12 @@ msgid "Owner"
 msgstr "Jabea"
 
 #: moderation/templates/moderation/local_accounts.html
-#, fuzzy
-#| msgid "Create one"
 msgid "Date joined"
-msgstr "Sortu bat"
+msgstr "Bat egindako data"
 
 #: moderation/templates/moderation/local_accounts.html
-#, fuzzy
-#| msgid "Two-step sign-in"
 msgid "Last sign-in"
-msgstr "Bi urratseko autentifikazioa"
+msgstr "Azken saio hasiera"
 
 #: moderation/templates/moderation/local_decide.html
 #, python-format
@@ -5910,10 +5848,8 @@ msgid "MovieBuff %(version)s is out. %(server)s runs %(running)s."
 msgstr ""
 
 #: moderation/templates/moderation/mail/new_release.txt
-#, fuzzy
-#| msgid "Release dates"
 msgid "Release notes:"
-msgstr "Estreinaldi-datak"
+msgstr "Estreinaldi oharrak:"
 
 #: moderation/templates/moderation/mail/new_release.txt
 msgid "Before upgrading, read what it asks of a server:"
@@ -8228,10 +8164,9 @@ msgid "Readers see a warning first, and open it if they want to."
 msgstr "Hemengo eta beste zerbitzarietako irakurleek abisua ikusiko dute lehenik, eta nahi badute edukia irekiko dute."
 
 #: moviebuff/reviews.py
-#, fuzzy, python-format
-#| msgid "Optional, 500 characters at most."
+#, python-format
 msgid "Optional, %(limit)s characters at most."
-msgstr "Aukerakoa; gehienez 500 karaktere."
+msgstr "Aukerakoa; gehienez %(limit)s karaktere."
 
 #: moviebuff/reviews.py users/templates/users/home.html
 msgid "Review"
@@ -9340,10 +9275,9 @@ msgid "Reload"
 msgstr "Birkargatu"
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
-#, fuzzy, python-format
-#| msgid "Poster of %(title)s"
+#, python-format
 msgid "Posted on %(published)s."
-msgstr "%(title)s lanaren kartela"
+msgstr "%(published)s argitaratua"
 
 #: moviebuff/templates/moviebuff/retract_confirm.html
 msgid "Take it off, keep the post"
@@ -9480,18 +9414,16 @@ msgid "I don't remember"
 msgstr "Ez naiz gogoratzen"
 
 #: moviebuff/viewing_dates.py
-#, fuzzy, python-format
-#| msgid "seen %(day)s"
+#, python-format
 msgctxt "note sentence"
 msgid "in %(year)s"
-msgstr "%(day)s egunean ikusita"
+msgstr "%(year)sean"
 
 #: moviebuff/viewing_dates.py
-#, fuzzy, python-format
-#| msgid "%(day)s, %(month)s, %(year)s, or empty"
+#, python-format
 msgctxt "note sentence"
 msgid "in %(month)s %(year)s"
-msgstr "%(day)s, %(month)s, %(year)s, edo hutsik"
+msgstr "%(year)sko%(month)sean"
 
 #: moviebuff/viewing_dates.py
 #, fuzzy, python-format
@@ -9576,10 +9508,8 @@ msgid "You took this viewing off your account."
 msgstr "Zure kontuak ez du murrizketarik."
 
 #: moviebuff/viewings.py
-#, fuzzy
-#| msgid "See what people here are watching"
 msgid "Already watched here: a rewatch?"
-msgstr "Ikusi hemengo jendea zer ikusten ari den"
+msgstr "Iada ikusia: berrikustaldi bat?"
 
 #: moviebuff/viewings.py
 msgid "Rated there, never logged here."
@@ -9639,7 +9569,7 @@ msgstr "%(hours)s h"
 #: movies/templates/movies/components/runtime.html
 #, python-format
 msgid "%(minutes)sm"
-msgstr "%(minutes)s min"
+msgstr "%(minutes)sm"
 
 #: movies/templates/movies/movie_details.html tv/templates/tv/show_detail.html
 msgid "No synopsis available yet."
@@ -10279,7 +10209,7 @@ msgstr ""
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "Under Server, and on your devices."
-msgstr ""
+msgstr "Zerbitzarian, eta zure gailuetan."
 
 #: notifications/templates/notifications/settings_panel.html
 msgid "Devices being notified"
@@ -10323,16 +10253,12 @@ msgid "The moderators lifted the restriction on your account."
 msgstr "Moderatzaileek zure kontuaren murrizketa kendu dute."
 
 #: notifications/told.py
-#, fuzzy
-#| msgid "The moderators removed one of your entries."
 msgid "The moderators removed one of your posts."
-msgstr "Moderatzaileek zure sarreretako bat kendu dute."
+msgstr "Moderatzaileek zure argitalpenetako bat kendu dute."
 
 #: notifications/told.py
-#, fuzzy
-#| msgid "The moderators removed one of your entries."
 msgid "The moderators removed one of your reviews."
-msgstr "Moderatzaileek zure sarreretako bat kendu dute."
+msgstr "Moderatzaileek zure kritiketako bat kendu dute."
 
 #: notifications/told.py
 msgid "The moderators made a decision about your account."
@@ -10727,48 +10653,39 @@ msgid "Give the day you watched them."
 msgstr "Adierazi zein egunetan ikusi zenituen."
 
 #: tv/services/publishing.py
-#, fuzzy
-#| msgid "Review"
 msgctxt "note sentence"
 msgid "Reviewed"
-msgstr "Iritzia"
+msgstr "Berrikusia"
 
 #: tv/services/publishing.py
 msgctxt "note sentence"
 msgid "Rated"
-msgstr ""
+msgstr "Baloratua"
 
 #: tv/services/wording.py
 msgctxt "note sentence"
 msgid "Finished"
-msgstr ""
+msgstr "Bukatua"
 
 #: tv/services/wording.py
-#, fuzzy, python-brace-format
-#| msgctxt "what somebody did"
-#| msgid "watched %(episodes)s"
+#, python-brace-format
 msgctxt "note sentence"
 msgid "Rewatched {episodes} of"
-msgstr "%(episodes)s atal ikusi ditu"
+msgstr "{episodes} berrikusia"
 
 #: tv/services/wording.py
-#, fuzzy, python-brace-format
-#| msgctxt "what somebody did"
-#| msgid "watched %(episodes)s"
+#, python-brace-format
 msgctxt "note sentence"
 msgid "Watched {episodes} of"
-msgstr "%(episodes)s atal ikusi ditu"
+msgstr "{episodes} ikusita"
 
 #: tv/services/wording.py
-#, fuzzy, python-brace-format
-#| msgctxt "what somebody did"
-#| msgid "watched %(counter)s episode"
-#| msgid_plural "watched %(counter)s episodes"
+#, python-brace-format
 msgctxt "note sentence"
 msgid "Rewatched {count} episode of"
 msgid_plural "Rewatched {count} episodes of"
-msgstr[0] "%(counter)s atal ikusi du"
-msgstr[1] "%(counter)s atal ikusi ditu"
+msgstr[0] "Honen {count} atal berrikusia"
+msgstr[1] "Honen {count} atal berrikusiak"
 
 #: tv/services/wording.py
 #, fuzzy, python-brace-format
@@ -10884,7 +10801,7 @@ msgstr "Hasi saioa honen jarraipena egiteko, baloratzeko eta iritzia idazteko."
 
 #: tv/templates/tv/components/log_history_actions.html
 msgid "Remove from watchlist"
-msgstr "Kendu ikus-zerrendatik"
+msgstr "Ezabatu ikus-zerrendatik"
 
 #: tv/templates/tv/components/log_history_actions.html
 msgid "See what was watched"
@@ -11186,21 +11103,17 @@ msgid "Reel"
 msgstr "Filma"
 
 #: users/models.py
-#, fuzzy
-#| msgid "Every server"
 msgid "Every version"
-msgstr "Zerbitzari guztiak"
+msgstr "Bertsio guztiak"
 
 #: users/models.py
 msgid "Security fixes only"
-msgstr ""
+msgstr "Segurtasun neurriak soilik"
 
 #: users/models.py
-#, fuzzy
-#| msgid "None."
 msgctxt "versions heard of"
 msgid "None"
-msgstr "Bat ere ez."
+msgstr "Bat ere ez"
 
 #: users/models.py
 msgid "Open: anybody can make an account"
@@ -11770,10 +11683,8 @@ msgid "Off by default: a show reads as complete once everything but its specials
 msgstr "Lehenespenez desgaituta: telesaila osotzat joko da atal bereziak izan ezik gainerako guztiak ikusitakoan."
 
 #: users/templates/users/settings.html
-#, fuzzy
-#| msgid "Take it off your watchlist"
 msgid "Take a title off my watchlist when I watch it"
-msgstr "Kendu ikus-zerrendatik"
+msgstr "Kendu izenburu hau nire ikus-zerrendatik ikusitakoan"
 
 #: users/templates/users/settings.html
 msgid "Hide spoilers about series"
@@ -11813,10 +11724,8 @@ msgid "This decides who may follow you, not who may read what you post: that is 
 msgstr "Honek nork jarrai diezazukeen zehazten du, ez nork irakur dezakeen zure argitalpena: hori ikusitako, baloratutako, iruzkindutako edo ikustekoen zerrendara gehitutako elementu bakoitzerako hautatzen da, edo lehenespenez <a href=\"%(privacy_url)s\">Pribatutasuna</a> atalean."
 
 #: users/templates/users/settings.html
-#, fuzzy
-#| msgid "What you switch on above leaves this server, and cannot be taken back from the servers that received it."
 msgid "What leaves this server cannot be taken back from the servers that received it."
-msgstr "Goian aktibatzen duzuna zerbitzari honetatik kanpora bidaliko da, eta ezin izango da kendu jasotako zerbitzarietatik."
+msgstr "Zerbitzari hau uzten duena ezin da jaso duten zerbitzarietatik berriro hartu."
 
 #: users/templates/users/settings.html
 msgid "Nothing you do here leaves this server while the switch above is off."
@@ -12055,10 +11964,8 @@ msgid "This post is a list's: delete the list to take it down."
 msgstr "Argitalpen hau zerrenda batena da: ezabatu zerrenda argitalpena kentzeko."
 
 #: users/views.py
-#, fuzzy
-#| msgid "The account is no longer restricted."
 msgid "This post is no longer here."
-msgstr "Kontuak jada ez du murrizketarik."
+msgstr "Argitalpen hau ez dago jada hemen."
 
 #: users/views.py
 msgid "Picture updated from Gravatar."
