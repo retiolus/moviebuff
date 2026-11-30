@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-11-30
 
 ### Added
 
@@ -38,10 +38,24 @@
 
 ### Upgrading
 
-Let the nginx site take the 34 MB a Tautulli history may weigh, as `deploy/nginx/moviebuff.conf` does:
+From 0.4.1, as `moviebuff`:
 
 ```bash
-sudo sed -i 's/client_max_body_size 10m;/client_max_body_size 34m;/' /etc/nginx/sites-available/moviebuff.conf
+cd /home/moviebuff/moviebuff
+sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).sql.gz
+git fetch --tags origin
+git checkout v0.5.0
+venv/bin/python manage.py migrate --noinput
+venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py compilemessages --ignore=venv
+venv/bin/python manage.py check --deploy
+sudo systemctl try-restart 'moviebuff*.service'
+```
+
+Then let the nginx site take the 34 MB a Tautulli history may weigh, as `deploy/nginx/moviebuff.conf` does:
+
+```bash
+sudo sed -i 's/client_max_body_size 10m;/client_max_body_size 34m;/' /etc/nginx/sites-available/moviebuff*
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
