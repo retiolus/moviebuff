@@ -4,9 +4,7 @@
 {% block page_title %}{{ show.display_title }} · {{ episode_code }}{% endblock %}
 
 {% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label show.get_absolute_url show.display_title season.get_absolute_url season_label as ancestors %}
+{% crumbs show.get_absolute_url show.display_title season.get_absolute_url season_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=episode_code %}
 {% endblock %}
 
@@ -15,23 +13,23 @@
 {% block content %}
 {% subject_credits episode as credits %}
 <div class="tv-page container-lg">
-  <div class="row g-4 g-lg-5">
+  <div class="tv-episode-layout">
 
-    <div class="col-12 col-lg-8">
-      {% comment %}The show and the season are both steps of the trail above;
-      this line was what stood in for a trail that could hold neither.{% endcomment %}
+    <div class="tv-episode-head">
       <h1 class="tv-title h2 mb-3">
         <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
         {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
       </h1>
       {% include 'people/components/byline.html' %}
+    </div>
 
-      {% if episode.still_url %}
-        <div class="ratio ratio-16x9 mb-4">
-          <img src="{{ episode.still_url }}" class="w-100 h-100 object-fit-cover rounded shadow-sm" alt="" loading="lazy">
-        </div>
-      {% endif %}
+    {% if episode.still_url %}
+      <div class="tv-episode-still ratio ratio-16x9">
+        <img src="{{ episode.still_url }}" class="w-100 h-100 object-fit-cover rounded shadow-sm" alt="" loading="lazy">
+      </div>
+    {% endif %}
 
+    <div class="tv-episode-body">
       {% if episode.display_overview %}<p class="tv-synopsis mb-0">{{ episode.display_overview }}</p>{% endif %}
 
       <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
@@ -40,16 +38,12 @@
         {% endif %}
       </ul>
 
+      {% include 'moviebuff/components/where_to_watch.html' %}
       {% include 'moviebuff/components/more_at.html' %}
 
       {% include 'people/components/credits.html' %}
 
-      {% comment %}The reader's own review, when they wrote one, leads
-      this list rather than standing in a section of its own above it —
-      see `review_row.html`. Their viewings without words are not reviews
-      and are not here: the card beside this says where the subject stands,
-      and the history under it says every gesture that got it there.
-      {% endcomment %}
+      {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
       <section class="mt-5" aria-labelledby="tv-reviews-title">
         <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
         {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
@@ -60,7 +54,7 @@
       {% include 'tv/components/remote_reviews.html' %}
     </div>
 
-    <div class="col-12 col-lg-4">
+    <div class="tv-episode-side">
       {% include 'tv/components/log_card.html' %}
       {% include 'moviebuff/components/circle.html' %}
       {% include 'tv/components/rating_summary.html' %}

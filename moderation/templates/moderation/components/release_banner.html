@@ -1,0 +1,11 @@
+{% load i18n %}{% if release %}
+<div class="alert {% if release.security %}alert-warning{% else %}alert-info{% endif %} d-flex gap-2 align-items-start py-2 mb-3" role="status" id="release-banner">
+  <i class="bi {% if release.security %}bi-shield-exclamation{% else %}bi-arrow-up-circle{% endif %} mt-1" aria-hidden="true"></i>
+  <div>
+    {% blocktranslate trimmed with version=release.latest %}New version: MovieBuff {{ version }}{% endblocktranslate %}
+    {% if release.security %}<span class="badge text-bg-warning">{% translate "Security" %}</span>{% endif %}
+    &middot; <a href="{{ release.notes_url }}" class="alert-link">{% translate "Release notes" %}</a>{% if release.upgrading_url %}
+    &middot; <a href="{{ release.upgrading_url }}" class="alert-link">{% translate "Before upgrading" %}</a>{% endif %}
+  </div>
+</div>
+{% endif %}

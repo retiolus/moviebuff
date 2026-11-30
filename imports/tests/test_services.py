@@ -1,13 +1,9 @@
-"""Reading a file into a proposal, and writing an approved one.
-
-The rule under test throughout is the one that makes an import safe to run on an
-account that is already full: **complete, never replace.** Every case where the
-member has already recorded something is checked to be left exactly as it was.
-"""
+"""Reading a file into a proposal, and writing an approved one: complete, never replace."""
 
 import datetime
 import gzip
 import io
+import json
 import zipfile
 from unittest.mock import Mock, patch
 
@@ -15,11 +11,24 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from imports import services
+from fedi.models import FediActivity
+from imports import decisions, services
 from imports.matching import Match, Matcher
 from imports.models import ImportItem, ImportJob
+from imports.sources import MOVIE, TV, Entry, Extras, Refused, Source
+from moviebuff.viewings import REVIEW_KEPT, Held
 from movies.models import Movie, Watched, Watchlist
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.models import (
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+    TvWatchRemoval,
+)
+from tv.services.progress import set_progress
+from tv.services.removals import unmark_watched
 
 WATCHED_CSV = (
     "Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n"
@@ -71,6 +80,20 @@ class StartTests(TestCase):
             ["GoodFellas", "Heat", "Parasite"],
         )
 
+    def test_two_titles_alike_past_what_a_row_holds_stay_two_rows(self):
+        title = "A" * 300
+        reader = Mock(link_hosts=())
+        reader.entries.return_value = [
+            Entry(source_ref=f"season:{title}|{number}", kind=TV, title=title, season_number=number)
+            for number in (1, 2)
+        ]
+        reader.extras.return_value = Extras()
+
+        with patch.object(services, "source", return_value=reader):
+            job = services.start(self.user, "plex", io.BytesIO(b"{}"))
+
+        self.assertEqual(job.items.count(), 2)
+
     def test_what_the_source_said_is_kept_on_the_row(self):
         job = services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
         item = job.items.get(title="Parasite")
@@ -79,16 +102,135 @@ class StartTests(TestCase):
         self.assertEqual(item.rating, 4.0)
         self.assertEqual(item.shelf, "watched")
         self.assertEqual(item.watched_date, datetime.date(2019, 12, 1))
+        self.assertEqual(item.link, "https://boxd.it/a")
         self.assertEqual(item.state, ImportItem.UNMATCHED)
         self.assertFalse(item.selected)
+
+    def test_a_link_is_kept_only_as_a_page_of_the_sources_site_the_row_holds_whole(self):
+        links = [
+            "https://example.org/a",
+            "http://example.org/a",
+            "javascript:alert(1)",
+            "https://example.org/" + "a" * 240,
+            "https://elsewhere.net/a",
+            "https://someone@example.org/a",
+            "https://example.org.elsewhere.net/a",
+        ]
+        entries = [
+            Entry(source_ref=str(place), kind=MOVIE, title="Heat", link=link)
+            for place, link in enumerate(links)
+        ]
+        reader = Source(
+            key="letterboxd",
+            label="L",
+            hint="",
+            accepts="",
+            read=lambda _: entries,
+            link_hosts=("example.org",),
+        )
+
+        with patch("imports.services.source", return_value=reader):
+            job = services.start(self.user, "letterboxd", io.BytesIO(b""))
+
+        kept = job.items.order_by("source_ref").values_list("link", flat=True)
+        self.assertEqual(list(kept), ["https://example.org/a", "", "", "", "", "", ""])
 
     def test_the_wrong_file_is_said_rather_than_crashed_on(self):
         with self.assertRaises(services.UnreadableExport):
             services.start(self.user, "letterboxd", io.BytesIO(b"Name,Year\nHeat,1995"))
 
+    def test_a_file_its_reader_refuses_is_said_in_the_readers_words(self):
+        reader = Source(key="letterboxd", label="L", hint="", accepts="", read=Mock())
+        reader.read.side_effect = Refused("Choose the other file.")
+
+        with (
+            patch("imports.services.source", return_value=reader),
+            self.assertRaisesMessage(services.UnreadableExport, "Choose the other file."),
+        ):
+            services.start(self.user, "letterboxd", io.BytesIO(b""))
+
+    def test_an_import_filed_beside_one_still_open_is_refused(self):
+        # A media server's library is filed by a worker, after the page checked for an open import.
+        ImportJob.objects.create(user=self.user, source="jellyfin", state=ImportJob.REVIEW)
+
+        with self.assertRaisesMessage(services.UnreadableExport, "Finish or discard"):
+            services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+
+        self.assertEqual(ImportJob.objects.count(), 1)
+
     def test_a_source_this_server_does_not_read_is_refused(self):
         with self.assertRaises(services.UnreadableExport):
-            services.start(self.user, "trakt", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+            services.start(self.user, "simkl", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+
+    def test_numbers_no_column_holds_are_left_out_rather_than_crashed_on(self):
+        jellyfin = {
+            "Items": [
+                {
+                    "Id": "a1",
+                    "Name": "Heat",
+                    "Type": "Movie",
+                    "ProductionYear": -4,
+                    "UserData": {"Played": True},
+                },
+                {
+                    "Id": "e1",
+                    "Type": "Episode",
+                    "SeriesId": "s1",
+                    "SeriesName": "Severance",
+                    "ParentIndexNumber": 99999999999,
+                    "IndexNumber": 1,
+                    "UserData": {"Played": True},
+                },
+            ]
+        }
+        for key, upload, title in (
+            (
+                "letterboxd",
+                letterboxd_zip(
+                    **{"watched.csv": "Date,Name,Year,Letterboxd URI\n2023-11-02,Heat,-1995,\n"}
+                ),
+                "Heat",
+            ),
+            (
+                "mal",
+                mal_gz(anime(1, my_watched_episodes=-3, series_episodes=-12, my_score=-4)),
+                "Anime 1",
+            ),
+            ("jellyfin", io.BytesIO(json.dumps(jellyfin).encode()), "Heat"),
+        ):
+            with self.subTest(key):
+                ImportJob.objects.filter(user=self.user).delete()
+                item = services.start(self.user, key, upload).items.get(title=title)
+
+                self.assertIsNone(item.year)
+                self.assertIsNone(item.rating)
+                self.assertEqual((item.episodes_watched, item.episodes_total), (0, 0))
+
+        self.assertFalse(ImportItem.objects.exclude(season_number=None).exists())
+
+    def test_episodes_numbered_past_what_a_column_holds_are_left_out(self):
+        entry = Entry(
+            source_ref="s",
+            kind=TV,
+            title="Severance",
+            year=2**31,
+            episodes_watched=2**40,
+            episode_numbers=(1, -2, 2**31),
+            episode_days=((1, None), (2**31, None)),
+            rating=7.5,
+            episode_ratings=((-1, 4.0), (1, 3.0), (2, -1.0), (3, 9.0)),
+        )
+        reader = Source(key="jellyfin", label="J", hint="", accepts="", read=lambda _: [entry])
+
+        with patch("imports.services.source", return_value=reader):
+            item = services.start(self.user, "jellyfin", io.BytesIO(b"")).items.get()
+
+        self.assertIsNone(item.year)
+        self.assertIsNone(item.rating)
+        self.assertEqual(item.episodes_watched, 0)
+        self.assertEqual(item.episode_numbers, [1])
+        self.assertEqual(item.episode_days, {"1": None})
+        self.assertEqual(item.episode_ratings, {"1": 3.0})
 
     def test_an_export_holding_nothing_is_said_rather_than_filed_empty(self):
         with self.assertRaises(services.UnreadableExport):
@@ -110,7 +252,9 @@ class ScanTests(TestCase):
     def test_a_certain_match_arrives_ticked(self):
         movie = Movie.objects.create(tmdb_id=496243, title="Parasite", overview="")
         matcher = Mock()
-        matcher.match.return_value = Match(movie=movie, certain=True)
+        matcher.match.side_effect = lambda entry: (
+            Match(movie=movie, certain=True) if entry.title == "Parasite" else Match(note="x")
+        )
 
         services.scan(self.job, matcher=matcher)
 
@@ -119,10 +263,36 @@ class ScanTests(TestCase):
         self.assertTrue(item.selected)
         self.assertEqual(item.movie, movie)
 
+    def test_a_film_found_by_search_and_new_here_arrives_ticked(self):
+        found = {
+            "Parasite": {"id": 496243, "title": "Parasite", "release_date": "2019-05-30"},
+            "Heat": {"id": 949, "title": "Heat", "release_date": "1995-12-15"},
+        }
+        connector = Mock()
+        connector.search_movie.side_effect = lambda title, year=None: [found[title]]
+
+        services.scan(self.job, matcher=Matcher(connector=connector))
+
+        item = self.job.items.get(title="Parasite")
+        self.assertEqual(item.state, ImportItem.MATCHED)
+        self.assertTrue(item.selected)
+
+    def test_the_matcher_reads_the_row_as_the_file_gave_it(self):
+        matcher = Mock()
+        matcher.match.return_value = Match(note="x")
+
+        services.scan(self.job, matcher=matcher)
+
+        read = {call.args[0].title: call.args[0] for call in matcher.match.call_args_list}
+        self.assertEqual(read["Parasite"].link, "https://boxd.it/a")
+        self.assertEqual(read["Parasite"].year, 2019)
+
     def test_a_doubtful_match_arrives_unticked_with_its_reason(self):
         movie = Movie.objects.create(tmdb_id=1, title="Heat", overview="")
         matcher = Mock()
-        matcher.match.return_value = Match(movie=movie, note="Two titles match.")
+        matcher.match.side_effect = lambda entry: (
+            Match(movie=movie, note="Two titles match.") if entry.title == "Heat" else Match()
+        )
 
         services.scan(self.job, matcher=matcher)
 
@@ -131,9 +301,79 @@ class ScanTests(TestCase):
         self.assertFalse(item.selected)
         self.assertEqual(item.note, "Two titles match.")
 
+    def test_two_titles_matched_to_one_movie_are_both_left_unticked_once(self):
+        movie = Movie.objects.create(tmdb_id=948, title="Halloween", overview="")
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: (
+            Match(movie=movie, certain=True)
+            if entry.title == "Parasite"
+            else Match(movie=movie, note="Several titles match.")
+        )
+        said = "Another title in this import was matched to this same movie."
+
+        services.scan(self.job, matcher=matcher)
+        services.scan(self.job, matcher=matcher)
+
+        parasite, heat = self.job.items.get(title="Parasite"), self.job.items.get(title="Heat")
+        for item in (parasite, heat):
+            self.assertEqual(item.state, ImportItem.DOUBTFUL)
+            self.assertFalse(item.selected)
+        self.assertEqual(parasite.note, said)
+        self.assertEqual(heat.note, f"{said} Several titles match.")
+
+        # The member's own tick outlives the scan being run again, in another language.
+        french = "Un autre titre de cet import correspond aussi à ce film."
+        ImportItem.objects.filter(pk=parasite.pk).update(selected=True, note=french)
+        services.scan(self.job, matcher=matcher)
+        self.assertTrue(self.job.items.get(pk=parasite.pk).selected)
+
+    def test_a_row_another_writer_took_meanwhile_is_not_written_again(self):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", total=2)
+        movie = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        first, second = (
+            ImportItem.objects.create(
+                job=job,
+                source_ref=ref,
+                kind="movie",
+                title="Heat",
+                movie=movie,
+                shelf="watched",
+                state=ImportItem.MATCHED,
+                selected=True,
+            )
+            for ref in ("a", "b")
+        )
+        written = services._write
+
+        def write_while_another_takes_the_second(user, item, source_key):
+            ImportItem.objects.filter(pk=second.pk).update(state=ImportItem.APPLIED)
+            return written(user, item, source_key)
+
+        with patch.object(services, "_write", side_effect=write_while_another_takes_the_second):
+            services.apply(job)
+
+        second.refresh_from_db()
+        self.assertEqual(second.state, ImportItem.APPLIED)
+        self.assertEqual(second.outcome, "")
+
+    def test_one_title_twice_or_a_series_twice_is_no_mistake(self):
+        job = ImportJob.objects.create(user=self.user, source="jellyfin", total=4)
+        for ref, title in (("a", "Heat"), ("b", "Heat"), ("c", "86"), ("d", "86 Part 2")):
+            ImportItem.objects.create(job=job, source_ref=ref, kind="movie", title=title, year=1995)
+        movie = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        show = TvShow.objects.create(tmdb_id=95479, title="86")
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: Match(
+            movie=movie if entry.title == "Heat" else None,
+            show=None if entry.title == "Heat" else show,
+            certain=True,
+        )
+
+        services.scan(job, matcher=matcher)
+
+        self.assertFalse(job.items.exclude(state=ImportItem.MATCHED).exists())
+
     def test_a_row_becomes_what_it_matched_rather_than_what_the_file_called_it(self):
-        # Letterboxd files everything as a film; a series found under that name
-        # is a series here, on every page that reads the row afterwards.
         show = TvShow.objects.create(tmdb_id=87108, title="Chernobyl")
         matcher = Mock()
         matcher.match.return_value = Match(show=show, note="This is a series of that name.")
@@ -208,9 +448,8 @@ class ScanTests(TestCase):
 
         left = services.scan(self.job, matcher=matcher, limit=1)
 
-        # Batched because a worker killed mid-run — a deploy, a restart — must
-        # cost one batch and not the whole job.
         self.assertEqual(left, 1)
+        self.assertTrue(self.job.items.get(state=ImportItem.MATCHED).selected)
         self.assertEqual(matcher.match.call_count, 1)
         self.job.refresh_from_db()
         self.assertEqual(self.job.state, ImportJob.SCANNING)
@@ -237,9 +476,141 @@ class ScanTests(TestCase):
         matcher.match.reset_mock()
         services.scan(self.job, matcher=matcher)
 
-        # An unmatched row with no word on it would read as "never looked at"
-        # and the batch loop would come back to it every time.
         matcher.match.assert_not_called()
+
+
+class LastDecisionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        Movie.objects.create(tmdb_id=496243, title="Parasite", overview="")
+        cls.heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        # What the member chose last time over what the lookup finds.
+        cls.other = Movie.objects.create(tmdb_id=7, title="Parasite (1982)", overview="")
+
+    def earlier(self, **rows):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.DONE)
+        for ref, fields in rows.items():
+            ImportItem.objects.create(job=job, source_ref=ref, kind="movie", title=ref, **fields)
+
+    def scan(self):
+        job = services.start(self.user, "letterboxd", letterboxd_zip(**{"diary.csv": WATCHED_CSV}))
+        matcher = Mock()
+        matcher.match.side_effect = lambda entry: Match(
+            movie=Movie.objects.get(title=entry.title), certain=True
+        )
+        services.scan(job, matcher=matcher)
+        return {item.title: item for item in job.items.all()}, matcher
+
+    def test_a_pick_comes_back_ticked_and_a_title_left_out_is_asked_again(self):
+        self.earlier(
+            **{
+                "parasite::2019": {
+                    "movie": self.other,
+                    "picked": True,
+                    "selected": True,
+                    "state": ImportItem.APPLIED,
+                },
+                "heat::1995": {"movie": self.heat, "state": ImportItem.LEFT_OUT},
+            }
+        )
+
+        rows, matcher = self.scan()
+
+        parasite, heat = rows["Parasite"], rows["Heat"]
+        self.assertEqual((parasite.movie, parasite.state), (self.other, ImportItem.MATCHED))
+        self.assertTrue(parasite.selected and parasite.picked)
+        self.assertEqual(parasite.note, "You picked this one in your last import.")
+        self.assertEqual([call.args[0].title for call in matcher.match.call_args_list], ["Heat"])
+        self.assertEqual((heat.state, heat.selected), (ImportItem.DOUBTFUL, False))
+        self.assertEqual(heat.note, "You left this one out in your last import.")
+
+    def test_a_pick_the_member_then_unticked_is_not_carried(self):
+        self.earlier(
+            **{"parasite::2019": {"movie": self.other, "picked": True, "state": "matched"}}
+        )
+
+        rows, _matcher = self.scan()
+
+        self.assertEqual(rows["Parasite"].note, "")
+
+    def test_a_pick_whose_title_is_gone_is_looked_up_again_without_a_word(self):
+        gone = Movie.objects.create(tmdb_id=8, title="Gone", overview="")
+        self.earlier(**{"parasite::2019": {"movie": gone, "picked": True, "selected": True}})
+        gone.delete()
+
+        rows, _matcher = self.scan()
+
+        self.assertEqual((rows["Parasite"].state, rows["Parasite"].note), (ImportItem.MATCHED, ""))
+
+    def test_only_the_last_import_that_looked_a_title_up_speaks_for_it(self):
+        left_out = {"movie": self.heat, "state": ImportItem.LEFT_OUT}
+        self.earlier(**{"heat::1995": left_out, "parasite::2019": left_out})
+        self.earlier(**{"heat::1995": {"movie": self.heat, "state": ImportItem.APPLIED}})
+        # One that asked again and was finished without an answer, one that stopped before it.
+        asked = {"movie": self.other, "state": ImportItem.DOUBTFUL, "note": "Left out last time."}
+        self.earlier(**{"parasite::2019": asked})
+        self.earlier(**{"parasite::2019": {"state": ImportItem.UNMATCHED}})
+
+        rows, _matcher = self.scan()
+
+        self.assertEqual((rows["Heat"].state, rows["Heat"].note), (ImportItem.MATCHED, ""))
+        self.assertEqual(rows["Parasite"].note, "You left this one out in your last import.")
+
+
+class OpenImportTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        cls.thief = Movie.objects.create(tmdb_id=11524, title="Thief", overview="")
+
+    def test_each_part_writes_what_is_newly_ticked_and_the_last_one_ends_the_import(self):
+        job = ImportJob.objects.create(user=self.user, source="letterboxd", state=ImportJob.REVIEW)
+        heat = ImportItem.objects.create(
+            job=job,
+            source_ref="a",
+            kind="movie",
+            title="Heat",
+            movie=self.heat,
+            shelf="watched",
+            state=ImportItem.MATCHED,
+            selected=True,
+        )
+        thief = ImportItem.objects.create(
+            job=job,
+            source_ref="b",
+            kind="movie",
+            title="Thief",
+            movie=self.thief,
+            shelf="watched",
+            state=ImportItem.DOUBTFUL,
+        )
+
+        services.apply(job)
+
+        job.refresh_from_db()
+        thief.refresh_from_db()
+        self.assertEqual(job.state, ImportJob.REVIEW)
+        self.assertEqual(thief.state, ImportItem.DOUBTFUL)
+        Watched.objects.filter(movie=self.heat).delete()
+        ImportItem.objects.filter(pk=thief.pk).update(selected=True)
+
+        decisions.start_writing(job)
+        job.refresh_from_db()
+        # A part being written takes no decision.
+        self.assertEqual(decisions.leave_out(thief), (False, False))
+        # The part being written, not everything written before it.
+        self.assertEqual(services.progress(job), {"done": 0, "total": 1})
+        services.apply(job)
+
+        job.refresh_from_db()
+        self.assertEqual(job.state, ImportJob.DONE)
+        # Written once: what an earlier part wrote is not written again.
+        self.assertFalse(Watched.objects.filter(movie=self.heat).exists())
+        self.assertTrue(Watched.objects.filter(movie=self.thief).exists())
+        heat.refresh_from_db()
+        self.assertEqual(heat.state, ImportItem.APPLIED)
 
 
 class MovieWriteTests(TestCase):
@@ -272,11 +643,20 @@ class MovieWriteTests(TestCase):
         entry = Watched.objects.get(user=self.user, movie=self.movie)
         self.assertEqual(entry.rating, 4.0)
         self.assertEqual(entry.review, "Sharp.")
-        # Stored as local midnight, the way the log form stores a day it was
-        # given without a time — so it is read back in local time too.
+        # Stored as local midnight, as the log form stores a day without a time: read back in
+        # local time.
         self.assertEqual(timezone.localtime(entry.watched_date).date(), datetime.date(2019, 12, 1))
         self.assertEqual(entry.source, "letterboxd")
         self.assertEqual(entry.source_ref, "parasite::2019")
+
+    def test_a_film_seen_today_keeps_the_time_it_was_imported(self):
+        self.item(watched_date=timezone.localdate())
+        before = timezone.now()
+
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertGreaterEqual(entry.watched_date, before)
 
     def test_a_rating_the_member_already_gave_is_not_overwritten(self):
         Watched.objects.create(
@@ -288,6 +668,26 @@ class MovieWriteTests(TestCase):
 
         entry = Watched.objects.get(user=self.user, movie=self.movie)
         self.assertEqual(entry.rating, 2.0)
+
+    def test_a_review_arrives_whole_up_to_what_an_import_keeps(self):
+        for written, kept, already_logged in (
+            ("w" * 7000, "w" * 7000, False),
+            ("w" * 7000, "w" * 7000, True),
+            ("w" * (REVIEW_KEPT + 1), "w" * REVIEW_KEPT, False),
+            ("One.\r\nTwo.", "One.\nTwo.", False),
+        ):
+            with self.subTest(length=len(written), already_logged=already_logged):
+                Watched.all_viewings.filter(user=self.user).delete()
+                self.job.items.all().delete()
+                if already_logged:
+                    Watched.objects.create(
+                        user=self.user, movie=self.movie, watched_date=timezone.now()
+                    )
+                self.item(review=written)
+
+                services.apply(self.job)
+
+                self.assertEqual(Watched.objects.get(user=self.user).review, kept)
 
     def test_a_review_the_member_already_wrote_is_not_overwritten(self):
         Watched.objects.create(
@@ -302,6 +702,52 @@ class MovieWriteTests(TestCase):
 
         self.assertEqual(Watched.objects.get(user=self.user).review, "Mine.")
 
+    def test_a_film_logged_by_an_import_keeps_its_spoiler_warning_and_language(self):
+        self.item(review="Tyler is him.", spoiler=True, language="en")
+
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertEqual((entry.spoiler, entry.language), (True, "en"))
+
+    def test_a_spoiler_warning_or_a_language_over_no_words_is_not_kept(self):
+        self.item(rating=4.0, spoiler=True, language="en")
+
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertEqual((entry.spoiler, entry.language), (False, ""))
+
+    def test_a_review_filling_a_viewing_already_there_keeps_its_spoiler_warning(self):
+        Watched.objects.create(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=2.0
+        )
+        self.item(review="Tyler is him.", spoiler=True, language="en")
+
+        services.apply(self.job)
+
+        entry = Watched.objects.get(user=self.user, movie=self.movie)
+        self.assertEqual(
+            (entry.review, entry.spoiler, entry.language), ("Tyler is him.", True, "en")
+        )
+
+    def test_the_spoiler_box_the_member_set_on_their_own_review_stands(self):
+        for theirs in (True, False):
+            with self.subTest(member_ticked_it=theirs):
+                Watched.objects.all().delete()
+                Watched.objects.create(
+                    user=self.user,
+                    movie=self.movie,
+                    watched_date=timezone.now(),
+                    review="Mine.",
+                    spoiler=theirs,
+                )
+                self.item(review="Theirs.", spoiler=not theirs, source_ref=f"ref-{theirs}")
+
+                services.apply(self.job)
+
+                self.assertIs(Watched.objects.get(user=self.user).spoiler, theirs)
+
     def test_a_rating_the_member_never_gave_is_added_to_what_they_had(self):
         Watched.objects.create(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine."
@@ -311,7 +757,6 @@ class MovieWriteTests(TestCase):
         services.apply(self.job)
 
         entry = Watched.objects.get(user=self.user, movie=self.movie)
-        # The gap is filled, the rest is untouched, and no second viewing appears.
         self.assertEqual(entry.rating, 4.0)
         self.assertEqual(entry.review, "Mine.")
         self.assertEqual(Watched.objects.filter(user=self.user).count(), 1)
@@ -348,6 +793,37 @@ class MovieWriteTests(TestCase):
 
         entry = Watched.objects.get(user=self.user, movie=self.movie)
         self.assertEqual(timezone.localtime(entry.watched_date).date(), timezone.localdate())
+
+    def test_each_record_stands_where_its_source_dates_it(self):
+        heat = Movie.objects.create(tmdb_id=949, title="Heat", overview="")
+        ran = Movie.objects.create(tmdb_id=11645, title="Ran", overview="")
+        self.item(watched_date=datetime.date(2019, 12, 1), recorded_on=datetime.date(2023, 1, 1))
+        self.item(source_ref="heat::1995", movie=heat, recorded_on=datetime.date(2021, 5, 5))
+        self.item(
+            source_ref="ran::1985",
+            movie=ran,
+            shelf="watchlist",
+            recorded_on=datetime.date(2022, 2, 2),
+        )
+
+        services.apply(self.job)
+
+        stands = {
+            title: timezone.localdate(act.stands_at)
+            for title, act in (
+                ("Parasite", Watched.objects.get(movie=self.movie).activity),
+                ("Heat", Watched.objects.get(movie=heat).activity),
+                ("Ran", FediActivity.objects.get(action="watchlist")),
+            )
+        }
+        self.assertEqual(
+            stands,
+            {
+                "Parasite": datetime.date(2019, 12, 1),
+                "Heat": datetime.date(2021, 5, 5),
+                "Ran": datetime.date(2022, 2, 2),
+            },
+        )
 
     def test_a_film_only_on_the_watchlist_goes_on_the_watchlist(self):
         self.item(shelf="watchlist")
@@ -426,6 +902,40 @@ class SeriesWriteTests(TestCase):
             **fields,
         )
 
+    def test_an_episode_or_a_whole_season_put_onto_a_whole_series_says_nothing_was_written(self):
+        rows = {
+            "episode": {
+                "shelf": "",
+                "episodes_watched": 1,
+                "episode_numbers": [0],
+                "episode_ratings": {"0": 4.0},
+                "lone_episode": True,
+            },
+            "season": {"shelf": "watched", "whole": True},
+        }
+        for name, fields in rows.items():
+            with self.subTest(name):
+                item = self.item(source_ref=f"{name}:tt2301451", season=None, **fields)
+
+                services.apply(self.job)
+
+                item.refresh_from_db()
+                self.assertEqual(item.state, ImportItem.UNCHANGED)
+                self.assertNotIn("Already on your account", item.outcome)
+                self.assertFalse(TvWatch.objects.filter(user=self.user).exists())
+                self.assertFalse(TvProgress.objects.filter(user=self.user).exists())
+
+    def test_a_series_already_watched_through_is_not_lowered_to_watching(self):
+        self.item(source_ref="all", episodes_watched=24, episodes_total=24)
+        services.apply(self.job)
+        before = TvProgress.objects.get(user=self.user, show=self.show)
+        self.item(source_ref="checked-in", season=None, shelf="watching")
+
+        services.apply(self.job)
+
+        after = TvProgress.objects.get(user=self.user, show=self.show)
+        self.assertEqual((before.state, after.state), (TvProgress.WATCHED, TvProgress.WATCHED))
+
     def test_a_season_watched_through_ticks_every_episode(self):
         self.item(rating=4.5, episodes_watched=24, episodes_total=24)
 
@@ -434,8 +944,8 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 24)
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(watch.rating, 4.5)
-        # Progress is the derived axis: the season-level viewing above is what
-        # federates "watched", and this row is what every shelf and profile reads.
+        # Progress is the derived axis every shelf reads; the season viewing is what federates
+        # "watched".
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
             TvProgress.WATCHED,
@@ -448,13 +958,10 @@ class SeriesWriteTests(TestCase):
 
         watched = TvWatch.objects.filter(user=self.user, episode__isnull=False)
         self.assertEqual(watched.count(), 11)
-        # The first eleven, in the order they aired — not eleven arbitrary ones.
         self.assertEqual(sorted(w.episode.episode_number for w in watched), list(range(1, 12)))
 
     def test_a_row_naming_its_episodes_ticks_those_and_not_the_first_so_many(self):
-        # What a media server knows and a list-keeping site does not. Read as a
-        # count, three episodes are the first three of the season; read as the
-        # numbers they are, they are the three the member actually watched.
+        # Named episodes are the three actually watched; a count would read as the first three.
         self.item(episodes_watched=3, episodes_total=3, episode_numbers=[14, 15, 16])
 
         services.apply(self.job)
@@ -465,9 +972,8 @@ class SeriesWriteTests(TestCase):
         )
 
     def test_two_cours_of_one_season_tick_their_own_episodes(self):
-        # A list numbers each cour from one and TMDB numbers the season straight
-        # through, so both rows point here. Without the offset both would tick
-        # the first episodes and the second cour would go unrecorded.
+        # A list numbers each cour from one, TMDB straight through: without the offset both tick
+        # the first episodes.
         self.item(source_ref="41457", episodes_watched=11, episodes_total=11)
         self.item(source_ref="48569", episodes_watched=12, episodes_total=12, episode_offset=11)
 
@@ -501,8 +1007,8 @@ class SeriesWriteTests(TestCase):
         self.assertEqual(item.state, ImportItem.APPLIED)
 
     def test_a_cours_offset_is_a_position_not_an_episode_number(self):
-        # TMDB numbers One Piece's season 22 from episode 1089, and the correspondence
-        # table's offset still means twelve episodes into it.
+        # TMDB numbers One Piece's season 22 from episode 1089; the table's offset still means
+        # twelve into it.
         season = TvSeason.objects.create(show=self.show, season_number=22, episode_count=30)
         for number in range(1089, 1119):
             TvEpisode.objects.create(season=season, episode_number=number)
@@ -516,7 +1022,7 @@ class SeriesWriteTests(TestCase):
             list(range(1101, 1113)),
         )
 
-    def test_an_episode_numbered_zero_does_not_keep_a_season_from_being_finished(self):
+    def test_an_episode_numbered_zero_left_unseen_keeps_a_season_unfinished(self):
         season = TvSeason.objects.create(show=self.show, season_number=2, episode_count=3)
         for number in range(3):
             TvEpisode.objects.create(season=season, episode_number=number)
@@ -524,7 +1030,7 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        self.assertTrue(TvWatch.objects.filter(user=self.user, season=season).exists())
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=season).exists())
         ticked = TvWatch.objects.filter(user=self.user, episode__season=season)
         self.assertEqual(sorted(ticked.values_list("episode__episode_number", flat=True)), [1, 2])
 
@@ -536,6 +1042,16 @@ class SeriesWriteTests(TestCase):
         services.apply(self.job)
 
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+
+    def test_an_episode_named_ahead_of_its_airing_is_logged_as_by_hand(self):
+        soon = timezone.localdate() + datetime.timedelta(days=10)
+        self.season.episodes.filter(episode_number=5).update(air_date=soon)
+        self.item(episodes_watched=1, episodes_total=1, episode_numbers=[5])
+
+        services.apply(self.job)
+
+        ticked = TvWatch.objects.filter(user=self.user, episode__season=self.season)
+        self.assertEqual(list(ticked.values_list("episode__episode_number", flat=True)), [5])
 
     def test_a_row_naming_nothing_this_season_holds_declares_nothing(self):
         item = self.item(episodes_watched=2, episodes_total=2, episode_numbers=[90, 91])
@@ -585,14 +1101,14 @@ class SeriesWriteTests(TestCase):
         viewing = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(TvWatch.objects.filter(user=self.user, swept_by=viewing).count(), 24)
 
-    def test_a_row_with_all_that_has_aired_is_a_viewing_of_a_season_still_coming_out(self):
+    def test_a_row_with_all_that_has_aired_is_no_viewing_of_a_season_still_coming_out(self):
         future = timezone.localdate() + datetime.timedelta(days=30)
         self.season.episodes.filter(episode_number__gt=12).update(air_date=future)
         self.item(episodes_watched=12, episodes_total=12)
 
         services.apply(self.job)
 
-        self.assertTrue(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 12)
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
@@ -608,17 +1124,16 @@ class SeriesWriteTests(TestCase):
 
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
-    def test_a_standing_typed_on_the_series_survives_a_row_finishing_a_season(self):
+    def test_a_watching_typed_on_the_series_turns_watched_once_a_row_finishes_it(self):
         typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         self.item(episodes_watched=24, episodes_total=24)
 
         services.apply(self.job)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)
 
-    def test_a_standing_typed_on_the_season_survives_the_stretches_that_finish_it(self):
+    def test_a_watching_typed_on_the_season_turns_watched_once_the_stretches_finish_it(self):
         typed = TvProgress.objects.create(
             user=self.user, season=self.season, state=TvProgress.WATCHING
         )
@@ -628,11 +1143,80 @@ class SeriesWriteTests(TestCase):
         services.apply(self.job)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)
+
+    def test_a_dropped_series_is_picked_up_again_by_an_episode_seen_after(self):
+        dropped = TvProgress.objects.create(
+            user=self.user, show=self.show, state=TvProgress.DROPPED
+        )
+        TvProgress.objects.filter(pk=dropped.pk).update(
+            updated_at=timezone.now() - datetime.timedelta(days=10)
+        )
+        self.item(
+            shelf="",
+            episodes_watched=1,
+            episode_numbers=[3],
+            watched_date=timezone.localdate() - datetime.timedelta(days=1),
+        )
+
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.live().filter(user=self.user, state=TvProgress.DROPPED).exists()
+        )
+
+    def test_a_series_dropped_this_morning_stays_dropped_for_an_episode_seen_today(self):
+        dropped = TvProgress.objects.create(
+            user=self.user, show=self.show, state=TvProgress.DROPPED
+        )
+        today = timezone.localdate()
+        self.item(shelf="", episodes_watched=1, episode_numbers=[3], watched_date=today)
+
+        services.apply(self.job)
+
+        dropped.refresh_from_db()
+        self.assertIsNone(dropped.removed_at)
+
+    def test_a_dropped_series_stays_dropped_for_an_episode_seen_before(self):
+        dropped = TvProgress.objects.create(
+            user=self.user, show=self.show, state=TvProgress.DROPPED
+        )
+        self.item(
+            shelf="",
+            episodes_watched=1,
+            episode_numbers=[3],
+            watched_date=timezone.localdate() - datetime.timedelta(days=30),
+        )
+
+        services.apply(self.job)
+
+        dropped.refresh_from_db()
+        self.assertIsNone(dropped.removed_at)
+
+    def test_a_season_viewing_moves_to_the_day_an_import_finishes_it(self):
+        started = timezone.now() - datetime.timedelta(days=40)
+        viewing = TvWatch.objects.create(user=self.user, season=self.season, watched_date=started)
+        for episode in TvEpisode.objects.filter(season=self.season, episode_number__lt=24):
+            TvWatch.objects.create(user=self.user, episode=episode, watched_date=started)
+        finished = timezone.localdate() - datetime.timedelta(days=2)
+        self.item(shelf="", episodes_watched=1, episode_numbers=[24], watched_date=finished)
+
+        services.apply(self.job)
+
+        viewing.refresh_from_db()
+        self.assertEqual(timezone.localdate(viewing.watched_date), finished)
+
+    def test_a_season_with_an_episode_still_to_come_is_not_logged_watched(self):
+        last = TvEpisode.objects.get(season=self.season, episode_number=24)
+        last.air_date = timezone.localdate() + datetime.timedelta(days=7)
+        last.save()
+        self.item(episodes_watched=23, episodes_total=24)
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
     def test_a_row_that_says_something_short_of_its_season_still_says_it(self):
-        # A grade is about the title, and has nowhere else to go.
         self.item(episodes_watched=12, episodes_total=12, rating=4.0)
 
         services.apply(self.job)
@@ -645,18 +1229,16 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        # Both words name the progress axis, so the file is refused there: a list
-        # saying "dropped" does not get to move a standing they reached here.
+        # Both words name the progress axis, so the file is refused there: "dropped" must not move
+        # a reached standing.
         self.assertEqual(
             TvProgress.objects.get(user=self.user, show=self.show).state,
             TvProgress.WATCHING,
         )
 
     def test_a_list_saying_wishlist_reaches_past_a_standing_they_already_hold(self):
-        # Since the shelf was split the two axes are independent, and each is left
-        # alone only by a row of its own kind. An intention and a progress are not
-        # in competition, so a hand-set "watching" no longer swallows the list's
-        # "I mean to watch this" the way one shared state column did.
+        # The two axes are independent: a hand-set "watching" must not swallow the list's "I mean
+        # to watch this".
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         self.item(shelf="watchlist", season=None, show=self.show)
 
@@ -678,17 +1260,21 @@ class SeriesWriteTests(TestCase):
 
         watch = TvWatch.objects.get(user=self.user, season=self.season)
         self.assertEqual(watch.rating, 2.0)
-        # The review was a gap, so it is filled.
         self.assertEqual(watch.review, "Theirs.")
+
+    def test_a_season_review_arrives_whole_up_to_what_an_import_keeps(self):
+        self.item(review="w" * 3000)
+
+        services.apply(self.job)
+
+        self.assertEqual(TvWatch.objects.get(user=self.user, season=self.season).review, "w" * 3000)
 
     def test_a_list_saying_wishlist_lands_on_the_watchlist_and_not_on_progress(self):
         self.item(shelf="watchlist", season=None, show=self.show)
 
         services.apply(self.job)
 
-        # "I mean to watch this" is an intention and has a table of its own now.
-        # There is no watchlist state left on the progress axis for it to fall
-        # through to, so writing it as a standing would be writing nothing.
+        # An intention has a table of its own: no state on the progress axis to fall through to.
         self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
         self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
@@ -697,14 +1283,12 @@ class SeriesWriteTests(TestCase):
 
         services.apply(self.job)
 
-        # The list is the only place that progress is written down, and the
-        # shelf alone would throw it away.
+        # The list is the only place that progress is written down.
         self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 19)
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
             TvProgress.DROPPED,
         )
-        # Nothing about the season as a whole: they did not finish it.
         self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
 
     def test_a_series_only_planned_ticks_nothing_off(self):
@@ -716,12 +1300,12 @@ class SeriesWriteTests(TestCase):
 
 
 class CorrectionTests(TestCase):
-    """The page a row is put right on, where a wrong kind is what is wrong."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
-        cls.job = ImportJob.objects.create(user=cls.user, source="letterboxd", total=1)
+        cls.job = ImportJob.objects.create(
+            user=cls.user, source="letterboxd", state=ImportJob.REVIEW, total=1
+        )
         cls.item = ImportItem.objects.create(
             job=cls.job,
             source_ref="chernobyl::2019",
@@ -776,7 +1360,7 @@ class CorrectionTests(TestCase):
         self.assertEqual(offered[0]["tmdb_id"], 949)
 
     def test_picking_a_series_for_a_row_the_file_called_a_film_makes_it_one(self):
-        with patch("tv.services.TMDbConnector") as connector_cls:
+        with patch("tv.services.catalogue.TMDbConnector") as connector_cls:
             connector_cls.return_value.get_tv_details.return_value = {
                 "id": 87108,
                 "name": "Chernobyl",
@@ -810,8 +1394,6 @@ class CorrectionTests(TestCase):
 
 
 class BackfillTests(TestCase):
-    """What an import writes is a record, not an announcement."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user("member", password="x")
@@ -833,8 +1415,7 @@ class BackfillTests(TestCase):
 
         entry = Watched.objects.get(user=self.user)
         self.assertIsNotNone(entry.activity)
-        # Real enough for the account and the outbox to serve it, marked enough
-        # for no feed to carry it and no follower to receive it.
+        # Real enough for the account and outbox to serve, marked so no feed carries it.
         self.assertTrue(entry.activity.backfilled)
 
     def test_a_row_giving_no_day_leaves_the_viewing_undated(self):
@@ -846,8 +1427,6 @@ class BackfillTests(TestCase):
 
 
 class MatcherContractTests(TestCase):
-    """The matcher is handed the item as an Entry, which is the shared shape."""
-
     def test_an_item_reads_back_as_the_entry_it_came_from(self):
         user = get_user_model().objects.create_user("member", password="x")
         job = services.start(user, "mal", mal_gz(anime(1, my_score=8, my_status="Completed")))
@@ -862,3 +1441,380 @@ class MatcherContractTests(TestCase):
 
     def test_the_matcher_it_builds_by_default_is_the_real_one(self):
         self.assertIsInstance(Matcher(), Matcher)
+
+
+class ViewingByViewingTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.movie = Movie.objects.create(
+            tmdb_id=949, title="Heat", overview="", tmdb_poster_path=""
+        )
+
+    def item(self, viewings, **fields):
+        job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+        return ImportItem.objects.create(
+            job=job,
+            source_ref="movie:1",
+            kind="movie",
+            title="Heat",
+            movie=self.movie,
+            shelf="watched",
+            viewings=viewings,
+            state=ImportItem.MATCHED,
+            selected=True,
+            **fields,
+        )
+
+    def days(self):
+        days = [
+            timezone.localtime(entry.watched_date).date() if entry.watched_date else None
+            for entry in Watched.objects.filter(user=self.user, movie=self.movie)
+        ]
+        return sorted(days, key=lambda day: (day is not None, day or datetime.date.min))
+
+    def logged(self, when=None, precision="day", **fields):
+        return Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.make_aware(when) if when else None,
+            watched_precision=precision,
+            **fields,
+        )
+
+    def test_every_viewing_is_a_viewing_of_its_own_and_the_grade_lands_once(self):
+        item = self.item([["11", "2021-10-29"], ["22", "2021-11-09"]], rating=4.0)
+
+        services.apply(item.job)
+
+        self.assertEqual(self.days(), [datetime.date(2021, 10, 29), datetime.date(2021, 11, 9)])
+        rows = Watched.objects.filter(user=self.user, movie=self.movie)
+        self.assertEqual(sorted(rows.values_list("source_ref", flat=True)), ["11", "22"])
+        self.assertEqual(rows.exclude(rating=None).count(), 1)
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.APPLIED)
+        self.assertEqual(item.outcome, "Logged 2 viewings.")
+
+    def test_the_same_export_read_again_writes_nothing(self):
+        services.apply(self.item([["11", "2021-10-29"], ["22", None]]).job)
+
+        again = self.item([["11", "2021-10-29"], ["22", None]])
+        services.apply(again.job)
+
+        self.assertEqual(Watched.objects.filter(user=self.user).count(), 1)
+        again.refresh_from_db()
+        self.assertEqual(again.state, ImportItem.UNCHANGED)
+
+    def test_a_viewing_already_logged_here_stands_for_one_arriving_and_no_more(self):
+        evening = datetime.date(2021, 10, 29)
+        cases = [
+            # (already logged, arriving, days afterwards)
+            (
+                [(datetime.datetime(2021, 10, 29, 21), "day")],
+                [["11", "2021-10-29"], ["12", "2021-10-29"], ["22", "2021-11-09"]],
+                [evening, datetime.date(2021, 11, 9)],
+            ),
+            (
+                [(datetime.datetime(2021, 10, 29, 21), "day")],
+                [["0", None], ["11", "2021-10-29"]],
+                [evening],
+            ),
+            (
+                [(None, "unknown")],
+                [["11", "2021-10-29"], ["22", "2021-11-09"]],
+                [evening, datetime.date(2021, 11, 9)],
+            ),
+            (
+                [(datetime.datetime(2021, 10, 1), "month")],
+                [["11", "2021-10-29"]],
+                [datetime.date(2021, 10, 1)],
+            ),
+            (
+                [(datetime.datetime(2021, 1, 1), "year")],
+                [["11", "2021-10-29"]],
+                [datetime.date(2021, 1, 1)],
+            ),
+            ([], [["0", None], ["1", None]], [None]),
+        ]
+        for logged, arriving, afterwards in cases:
+            with self.subTest(logged=logged, arriving=arriving):
+                Watched.all_viewings.filter(user=self.user).delete()
+                for when, precision in logged:
+                    self.logged(when, precision)
+
+                services.apply(self.item(arriving).job)
+
+                self.assertEqual(self.days(), afterwards)
+
+    def test_a_viewing_already_filed_under_another_film_is_not_written_again(self):
+        other = Movie.objects.create(tmdb_id=1, title="Thief", overview="", tmdb_poster_path="")
+        Watched.objects.create(
+            user=self.user,
+            movie=other,
+            watched_precision="unknown",
+            source="jellyfin",
+            source_ref="11",
+            removed_at=timezone.now(),
+        )
+        item = self.item([["11", "2021-10-29"]])
+
+        services.apply(item.job)
+
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.UNCHANGED)
+        self.assertFalse(Watched.objects.filter(user=self.user, movie=self.movie).exists())
+
+    def test_a_viewing_the_member_took_back_stays_taken_back(self):
+        services.apply(self.item([["11", "2021-10-29"]]).job)
+        Watched.objects.filter(user=self.user).update(removed_at=timezone.now())
+
+        services.apply(self.item([["11", "2021-10-29"]]).job)
+
+        self.assertFalse(Watched.objects.filter(user=self.user).exists())
+
+
+class EpisodeByEpisodeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.show = TvShow.objects.create(tmdb_id=95396, title="Severance")
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
+        for number in range(1, 4):
+            TvEpisode.objects.create(season=cls.season, episode_number=number, name=f"E{number}")
+
+    def setUp(self):
+        self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+
+    def season_item(self, days, **fields):
+        return ImportItem.objects.create(
+            job=self.job,
+            source_ref="season:7:1",
+            kind="tv",
+            title="Severance",
+            show=self.show,
+            season=self.season,
+            shelf="",
+            season_number=1,
+            episodes_watched=len(days),
+            episode_numbers=sorted(int(number) for number in days),
+            episode_days=days,
+            state=ImportItem.MATCHED,
+            selected=True,
+            **fields,
+        )
+
+    def show_item(self, **fields):
+        return ImportItem.objects.create(
+            job=self.job,
+            source_ref="show:7",
+            kind="tv",
+            title="Severance",
+            show=self.show,
+            state=ImportItem.MATCHED,
+            selected=True,
+            **fields,
+        )
+
+    def ticked_on(self):
+        return {
+            watch.episode.episode_number: timezone.localtime(watch.watched_date).date()
+            for watch in TvWatch.objects.filter(user=self.user, episode__isnull=False)
+        }
+
+    def test_each_episode_is_ticked_on_its_own_day(self):
+        self.season_item({"1": "2022-02-18", "2": "2025-01-17"})
+
+        services.apply(self.job)
+
+        self.assertEqual(
+            self.ticked_on(), {1: datetime.date(2022, 2, 18), 2: datetime.date(2025, 1, 17)}
+        )
+
+    def test_part_of_a_season_gets_no_viewing_and_its_grade_is_said_to_be_left_out(self):
+        item = self.season_item({"1": "2022-02-18"}, rating=4.0, review="Eerie.")
+
+        services.apply(self.job)
+
+        self.assertFalse(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+        item.refresh_from_db()
+        self.assertIn("rating and review were left out", item.outcome)
+
+    def test_a_finished_season_takes_its_grade_on_the_day_of_its_last_episode(self):
+        self.season_item(
+            {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"},
+            rating=4.5,
+            review="Eerie.",
+            spoiler=True,
+        )
+
+        services.apply(self.job)
+
+        watch = TvWatch.objects.get(user=self.user, season=self.season)
+        self.assertEqual(watch.rating, 4.5)
+        self.assertTrue(watch.spoiler)
+        self.assertEqual(timezone.localtime(watch.watched_date).date(), datetime.date(2022, 3, 4))
+
+    def test_a_season_marked_whole_ticks_every_episode_keeping_the_days_it_knows(self):
+        self.season_item({"1": "2022-02-18"}, episode_ratings={"2": 4.0})
+        ImportItem.objects.filter(job=self.job).update(
+            shelf="watched", watched_date=datetime.date(2022, 3, 1), episode_numbers=[],
+            episodes_watched=0, whole=True,
+        )  # fmt: skip
+
+        services.apply(self.job)
+
+        marked = datetime.date(2022, 3, 1)
+        self.assertEqual(self.ticked_on(), {1: datetime.date(2022, 2, 18), 2: marked, 3: marked})
+        self.assertEqual(TvWatch.objects.get(user=self.user, episode__episode_number=2).rating, 4.0)
+        self.assertTrue(TvWatch.objects.filter(user=self.user, season=self.season).exists())
+
+    def test_a_graded_episode_keeps_its_grade(self):
+        self.season_item({"1": "2022-02-18", "2": None}, episode_ratings={"2": 4.5})
+
+        services.apply(self.job)
+
+        graded = TvWatch.objects.get(user=self.user, episode__episode_number=2)
+        self.assertEqual(graded.rating, 4.5)
+        self.assertEqual(TvWatch.objects.filter(user=self.user, episode__isnull=False).count(), 2)
+
+    def test_an_unfinished_series_is_dropped_and_its_grade_left_out(self):
+        self.season_item({"1": "2022-02-18"})
+        item = self.show_item(shelf="dropped", rating=3.0)
+
+        services.apply(self.job)
+
+        self.assertEqual(
+            TvProgress.objects.get(user=self.user, show=self.show, derived=False).state,
+            TvProgress.DROPPED,
+        )
+        self.assertFalse(TvWatch.objects.filter(user=self.user, show=self.show).exists())
+        item.refresh_from_db()
+        self.assertIn("rating was left out", item.outcome)
+
+    def test_a_finished_series_is_not_dropped_and_takes_its_grade(self):
+        self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
+        self.show_item(shelf="dropped", rating=3.0)
+
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.filter(
+                user=self.user, show=self.show, state=TvProgress.DROPPED
+            ).exists()
+        )
+        self.assertEqual(TvWatch.objects.get(user=self.user, show=self.show).rating, 3.0)
+
+    def test_a_series_row_that_only_reports_a_left_out_grade_is_not_counted_as_added(self):
+        self.season_item({"1": "2022-02-18"})
+        item = self.show_item(shelf="", rating=3.0)
+
+        services.apply(self.job)
+
+        item.refresh_from_db()
+        self.assertEqual(item.state, ImportItem.UNCHANGED)
+        self.assertIn("rating was left out", item.outcome)
+
+    def test_a_finished_series_is_never_called_dropped(self):
+        self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
+        self.show_item(shelf="dropped")
+
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.filter(
+                user=self.user, show=self.show, state=TvProgress.DROPPED
+            ).exists()
+        )
+
+    def test_a_review_filling_a_viewing_already_there_keeps_its_spoiler_warning(self):
+        TvWatch.objects.create(
+            user=self.user, season=self.season, rating=4.0, watched_precision="unknown"
+        )
+        self.season_item(
+            {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"},
+            review="The twist is X.",
+            spoiler=True,
+            language="en",
+        )
+
+        services.apply(self.job)
+
+        watch = TvWatch.objects.get(user=self.user, season=self.season)
+        self.assertEqual(
+            (watch.rating, watch.review, watch.spoiler, watch.language),
+            (4.0, "The twist is X.", True, "en"),
+        )
+
+    def test_a_watching_typed_turns_watched_once_an_import_finishes_the_season(self):
+        set_progress(self.user, self.season, TvProgress.WATCHING)
+        set_progress(self.user, self.show, TvProgress.WATCHING)
+        self.season_item(
+            {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"}, episode_ratings={"2": 4.0}
+        )
+
+        services.apply(self.job)
+
+        standings = TvProgress.objects.live().filter(user=self.user)
+        self.assertEqual(
+            sorted((bool(row.season_id), row.state) for row in standings),
+            [(False, TvProgress.WATCHED), (True, TvProgress.WATCHED)],
+        )
+
+    def test_a_finished_season_read_again_is_not_counted_as_added(self):
+        days = {"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"}
+        self.season_item(days, rating=4.5)
+        services.apply(self.job)
+
+        self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+        again = self.season_item(days, rating=4.5)
+        services.apply(self.job)
+
+        again.refresh_from_db()
+        self.assertEqual(again.state, ImportItem.UNCHANGED)
+
+    def test_an_episode_the_member_took_back_stays_taken_back(self):
+        cases = [
+            # (episode days, episode grades, season grade)
+            ({"1": "2022-02-18", "2": "2022-02-25"}, {}, None),
+            ({"1": "2022-02-18", "2": "2022-02-25"}, {"2": 4.0}, None),
+            ({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"}, {}, 4.5),
+        ]
+        for days, grades, rating in cases:
+            with self.subTest(days=days, grades=grades, rating=rating):
+                TvWatch.all_viewings.filter(user=self.user).delete()
+                TvWatchRemoval.objects.filter(user=self.user).delete()
+                TvProgress.objects.filter(user=self.user).delete()
+                self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+                self.season_item(days, episode_ratings=grades, rating=rating)
+                services.apply(self.job)
+                second = self.season.episodes.get(episode_number=2)
+                # Past the hour in which taking it back would destroy it outright.
+                long_ago = timezone.now() - datetime.timedelta(days=2)
+                TvWatch.objects.filter(user=self.user, episode=second).update(created_at=long_ago)
+                FediActivity.objects.filter(
+                    pk__in=TvWatch.objects.filter(user=self.user, episode=second).values("activity")
+                ).update(created_at=long_ago)
+                unmark_watched(self.user, second)
+
+                self.job = ImportJob.objects.create(user=self.user, source="jellyfin", total=1)
+                again = self.season_item(days, episode_ratings=grades, rating=rating)
+                services.apply(self.job)
+
+                again.refresh_from_db()
+                self.assertEqual(again.outcome, str(Held.TAKEN_BACK.label))
+                self.assertFalse(TvWatch.objects.filter(user=self.user, episode=second))
+
+    def test_another_source_calling_a_finished_series_dropped_does_not_drop_it(self):
+        self.season_item({"1": "2022-02-18", "2": "2022-02-25", "3": "2022-03-04"})
+        services.apply(self.job)
+
+        self.job = ImportJob.objects.create(user=self.user, source="mal", total=1)
+        self.show_item(shelf="dropped", rating=2.0)
+        services.apply(self.job)
+
+        self.assertFalse(
+            TvProgress.objects.filter(
+                user=self.user, show=self.show, state=TvProgress.DROPPED
+            ).exists()
+        )
+        self.assertEqual(TvWatch.objects.get(user=self.user, show=self.show).rating, 2.0)

@@ -1,8 +1,6 @@
-"""A recap drawn as one picture, for the preview a link shows wherever it is pasted.
+"""A recap drawn as one picture for link previews, with the font kept beside this module.
 
-Drawn from an SVG template with the font kept beside this module, so it looks
-the same on every server whatever fonts the system has, and from posters read
-beforehand: the renderer is given everything it draws and fetches nothing.
+The renderer is handed every poster beforehand and fetches nothing.
 """
 
 from __future__ import annotations
@@ -58,8 +56,7 @@ def read_posters(titles) -> list[str]:
 def card_svg(owner, page: dict, images: list[str], language: str) -> str:
     """The picture as SVG, worded in ``language``.
 
-    The words are put together here rather than in the template, which the
-    message catalogue does not read.
+    Worded here, not in the template: the message catalogue does not read SVG.
     """
     slots = [
         {"x": 696 + column * 156, "y": 84 + row * 246, "href": href}
@@ -72,9 +69,9 @@ def card_svg(owner, page: dict, images: list[str], language: str) -> str:
         genre = next((genre_name(part["key"]) for part in page["genres"] if part["key"]), "")
         words = {
             "whose": _("The year of @%(name)s") % {"name": owner.username},
-            "films_in": _("%(year)s in films") % {"year": page["year"]},
+            "films_in": _("%(year)s in movies") % {"year": page["year"]},
             "series_in": _("and in series"),
-            "films": ngettext("film", "films", totals["films"]),
+            "films": ngettext("movie", "movies", totals["films"]),
             "episodes": ngettext("episode", "episodes", totals["episodes"]),
             "hours": _("watched"),
             "genre": _("Genre of the year: %(genre)s") % {"genre": genre} if genre else "",

@@ -3,14 +3,27 @@
 import json
 from unittest.mock import patch
 
+from django.db import transaction
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils import timezone
 
+from fedi.keys import remember_key
 from fedi.models import (
     FediActivity,
+    FediFollower,
     FediFollowing,
     FediInboxActivity,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemoteList,
+    FediRemoteReview,
+    FediReply,
 )
-from fedi.views import shared_inbox
+from fedi.views import inbox, shared_inbox
+from movies.models import Movie
+from notifications.models import Notification
+from notifications.tests.harness import a_member, a_post
+from tv.models import FediRemoteTvReview, TvShow
 
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
 AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
@@ -121,8 +134,8 @@ class SharedInboxRoutingTests(TestCase):
         self.assertEqual(FediInboxActivity.objects.count(), 0)
 
     def test_a_public_post_reaches_the_accounts_that_follow_its_author(self):
-        # Nothing in a public Create names us: it is addressed to the public
-        # collection and to the sender's own followers, and we are one of them.
+        # Nothing in a public Create names us: it is addressed to the public collection and the
+        # sender's followers, and we are one of them.
         FediFollowing.objects.create(
             actor=self.user.fediactor,
             remote_actor_id=self.remote_actor,
@@ -222,6 +235,71 @@ class SharedInboxRoutingTests(TestCase):
         self.assertEqual(response.status_code, 401)
         self.assertEqual(FediInboxActivity.objects.count(), 0)
 
+    def test_a_post_is_read_up_to_a_megabyte_like_on_mastodon(self):
+        FediFollowing.objects.create(
+            actor=self.user.fediactor,
+            remote_actor_id=self.remote_actor,
+            state=FediFollowing.ACCEPTED,
+        )
+        for size, status in (
+            (200 * 1024, 202),
+            (1024 * 1024, 202),
+            (1024 * 1024 + 1, 413),
+            (3 * 1024 * 1024, 413),
+        ):
+            with self.subTest(size=size):
+                create = {
+                    "type": "Create",
+                    "id": f"https://remote.example/notes/{size}/activity",
+                    "actor": self.remote_actor,
+                    "to": [AS_PUBLIC],
+                    "object": {"type": "Note", "id": f"https://remote.example/notes/{size}"},
+                }
+                padding = size - len(json.dumps({**create, "content": ""}))
+                create["content"] = "x" * padding
+                with patch("fedi.views.process_inbox_activity.delay"):
+                    response = shared_inbox(self.post(create))
+                self.assertEqual(response.status_code, status)
+
+    def test_a_length_that_is_no_number_is_refused(self):
+        request = self.post({"type": "Follow", "actor": self.remote_actor}, CONTENT_LENGTH="abc")
+
+        self.assertEqual(shared_inbox(request).status_code, 400)
+
+    def test_a_body_that_is_no_json_object_is_refused_before_it_is_kept(self):
+        create = {
+            "type": "Create",
+            "id": "https://remote.example/notes/1/activity",
+            "actor": self.remote_actor,
+            "to": [self.actor_id],
+            "object": {"type": "Note", "id": "https://remote.example/notes/1"},
+        }
+        bodies = {
+            "a list": b"[]",
+            "a number": b"1",
+            "a string": b'"x"',
+            "UTF-16": json.dumps(create).encode("utf-16"),
+        }
+        inboxes = {
+            "shared": shared_inbox,
+            "personal": lambda request: inbox(request, "alice"),
+        }
+        for body_name, body in bodies.items():
+            for inbox_name, deliver in inboxes.items():
+                with self.subTest(body=body_name, inbox=inbox_name):
+                    request = self.factory.post(
+                        "/inbox",
+                        body,
+                        content_type=AP_CT,
+                        HTTP_SIGNATURE=f'keyId="{self.remote_actor}#main-key",signature="c2ln"',
+                    )
+                    with patch("fedi.views.process_inbox_activity.delay") as queued:
+                        response = deliver(request)
+
+                    self.assertEqual(response.status_code, 400)
+                    queued.assert_not_called()
+                    self.assertFalse(FediInboxActivity.objects.exists())
+
     @override_settings(FEDI_INBOX_RATELIMIT=2)
     def test_one_delivery_costs_one_turn_of_the_rate_limit(self):
         # Two accounts follow the sender, so one post reaches two inboxes. It
@@ -253,9 +331,8 @@ class SharedInboxRoutingTests(TestCase):
 
     @override_settings(FEDI_INBOX_RATELIMIT=2, TRUSTED_PROXIES=["127.0.0.1"])
     def test_one_peer_spending_its_turn_does_not_cost_another(self):
-        # Every delivery reaches gunicorn from nginx, so counted by the address
-        # on the socket the whole Fediverse shares thirty deliveries a minute and
-        # one chatty server stops every other one from reaching this inbox.
+        # Every delivery reaches gunicorn from nginx, so counted by the socket address the whole
+        # Fediverse would share thirty deliveries a minute.
         def delivery(number):
             return {
                 "type": "Create",
@@ -274,3 +351,168 @@ class SharedInboxRoutingTests(TestCase):
 
         self.assertEqual([answer.status_code for answer in busy], [202, 202, 429])
         self.assertEqual(other.status_code, 202)
+
+
+NOTE = "https://remote.example/notes/7"
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class APublicDeleteReachesWhoHoldsACopyTests(TestCase):
+    """Mastodon addresses a Delete to the public alone, whoever holds the post."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.alice = a_member("alice")
+        cls.bea = a_member("bea")
+        cls.bob = "https://remote.example/users/bob"
+        cls.remote = FediRemoteActor.objects.create(
+            id=cls.bob, username="bob", host="remote.example"
+        )
+
+    def deleted(self, deleted=NOTE, *, actor=None):
+        """Deliver a public ``Delete`` of ``deleted`` and return the accounts it was queued for."""
+        actor = actor or self.bob
+        delete = {
+            "id": f"{actor}#delete",
+            "type": "Delete",
+            "actor": actor,
+            "to": [AS_PUBLIC],
+            "object": deleted,
+        }
+        request = RequestFactory().post(
+            "/inbox",
+            json.dumps(delete),
+            content_type=AP_CT,
+            HTTP_SIGNATURE=f'keyId="{actor}#main-key",signature="c2ln"',
+        )
+        with patch("fedi.views.process_inbox_activity.delay"):
+            self.assertEqual(shared_inbox(request).status_code, 202)
+        return sorted(FediInboxActivity.objects.values_list("actor__user__username", flat=True))
+
+    def answer(self, ap_id=NOTE):
+        note = a_post(self.bea)
+        return FediReply.objects.create(
+            parent=FediActivity.objects.get(payload__object__id=note),
+            parent_note_id=note,
+            ap_id=ap_id,
+            author_actor_id=self.bob,
+            published=timezone.now(),
+            raw={},
+        )
+
+    def test_an_answer_held_here_is_deleted_for_the_owner_of_its_thread(self):
+        self.answer()
+
+        for shape in ({"id": NOTE, "type": "Tombstone"}, NOTE, f"{NOTE}/"):
+            with self.subTest(shape=shape):
+                FediInboxActivity.objects.all().delete()
+                self.assertEqual(self.deleted(shape), ["bea"])
+
+    def test_a_held_mention_is_deleted_for_the_member_it_was_for(self):
+        FediInboxActivity.objects.create(
+            actor=self.bea.fediactor,
+            body="{}",
+            status=FediInboxActivity.HELD,
+            held_reasons=["links"],
+            held_sender=self.bob,
+            held_note_id=NOTE,
+        )
+
+        self.deleted()
+
+        self.assertEqual(
+            FediInboxActivity.objects.exclude(status="held").get().actor.user, self.bea
+        )
+
+    def test_a_line_about_it_is_deleted_for_the_member_it_was_for(self):
+        Notification.objects.create(
+            recipient=self.bea,
+            kind=Notification.MENTION,
+            object_id=NOTE,
+            group_key="mention",
+            group_opened_at=timezone.now(),
+        )
+
+        self.assertEqual(self.deleted(), ["bea"])
+
+    def test_a_copy_kept_for_nobody_in_particular_reaches_one_account(self):
+        stores = (
+            (
+                "activity",
+                lambda: FediRemoteActivity.objects.create(
+                    remote_actor=self.remote,
+                    ap_id=f"{NOTE}/activity",
+                    type="Create",
+                    payload={"type": "Create", "object": {"id": f"{NOTE}/", "type": "Note"}},
+                ),
+            ),
+            (
+                "list",
+                lambda: FediRemoteList.objects.create(
+                    remote_actor=self.remote,
+                    note_id=NOTE,
+                    list_id=f"{NOTE}/list",
+                    href=NOTE,
+                    published=timezone.now(),
+                    updated=timezone.now(),
+                ),
+            ),
+            (
+                "review",
+                lambda: FediRemoteReview.objects.create(
+                    ap_id=NOTE, remote_actor=self.remote, movie=Movie.objects.create(title="Heat")
+                ),
+            ),
+            (
+                "series review",
+                lambda: FediRemoteTvReview.objects.create(
+                    ap_id=f"{NOTE}/",
+                    remote_actor=self.remote,
+                    show=TvShow.objects.create(tmdb_id=1396, title="Breaking Bad"),
+                ),
+            ),
+        )
+        for kept, store in stores:
+            with self.subTest(kept=kept), transaction.atomic():
+                store()
+
+                self.assertEqual(len(self.deleted()), 1)
+                transaction.set_rollback(True)
+
+    def test_what_is_held_nowhere_is_queued_for_nobody(self):
+        self.assertEqual(self.deleted(), [])
+
+    def test_addresses_naming_no_server_are_not_one_server(self):
+        Notification.objects.create(
+            recipient=self.bea,
+            kind=Notification.ALERT_HEALTH,
+            object_id="moviebuff:health",
+            group_key="health",
+            group_opened_at=timezone.now(),
+        )
+
+        self.assertEqual(self.deleted("moviebuff:health", actor="moviebuff:x"), [])
+
+    def test_a_server_deletes_only_what_it_published(self):
+        self.answer(ap_id="https://elsewhere.example/notes/7")
+
+        self.assertEqual(self.deleted("https://elsewhere.example/notes/7"), [])
+
+    def test_an_account_whose_key_is_held_is_forgotten_once(self):
+        FediFollower.objects.create(
+            actor=self.bea.fediactor, remote_actor_id=self.bob, state=FediFollower.ACCEPTED
+        )
+        remember_key(f"{self.bob}#main-key", self.bob, "-----BEGIN PUBLIC KEY-----")
+
+        self.assertEqual(self.deleted(self.bob), ["bea"])
+
+    def test_an_account_whose_key_is_not_held_cannot_be_checked_and_is_not_queued(self):
+        FediFollower.objects.create(
+            actor=self.bea.fediactor, remote_actor_id=self.bob, state=FediFollower.ACCEPTED
+        )
+
+        self.assertEqual(self.deleted(self.bob), [])

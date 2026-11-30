@@ -1,22 +1,6 @@
-"""The panel a member wires their own media server up from, and the address it calls.
+"""The buttons a member wires their own media server up with, and the address it calls.
 
-Two kinds of request arrive here and they have nothing in common but this file.
-Five of them are a member in a browser: signed in, on the Connections panel,
-pressing a button. Those are thin the way views here are — work out who is
-asking, check that the row is theirs, hand the rest to
-:mod:`connections.services`, and come back to the panel they were pressed on.
-Come back to it by redirect, except where what was typed has to come back too:
-one of them carries a form, and a form with a complaint on it is drawn again
-rather than thrown away and announced from the top of a fresh page.
-
-The sixth is a machine in somebody's living room, and everything careful below
-is about that one. It arrives with no session, no CSRF token and nobody signed
-in, so the secret in its address is the whole of what it has to say who it
-speaks for. It also cannot be kept waiting: a media server whose hook hangs
-spends a member's evening tripping over its own timeouts, and one that gets an
-error retries until it gives up. So it is answered in two queries — find the
-connection, write the body down, say 202 — and everything that could be slow or
-wrong happens afterwards in a task, where nobody is sitting in front of it.
+The hook has no session and no CSRF: its secret is its whole authentication.
 """
 
 from __future__ import annotations
@@ -25,174 +9,67 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, JsonResponse
+from django.core.exceptions import RequestDataTooBig, TooManyFilesSent
+from django.http import Http404, HttpResponse, JsonResponse, UnreadablePostError
+from django.http.multipartparser import MultiPartParserError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
-from connections import ingest, known_services, selectors, services, tasks, unplaced
+from connections import ingest, known_services, plex, selectors, services, tasks
 from connections.forms import BrowseAddressForm, SwitchesForm, pair_form_for, pull_form_for
+from connections.known_services import JELLYFIN, PLEX
 from connections.models import MediaServerConnection
-from connectors.jellyfin_connector import UnreachableServer
-from imports.selectors import unfinished_job
-from moviebuff import plugin_release
+from connections.rows import form_ids
+from connectors import plex_webhook
+from connectors.media_server import UnreachableServer
+from imports.plex import opened_in_browser
+from imports.selectors import import_blocked
+from moviebuff import refusals
+from moviebuff.bring_from import render_page
 from moviebuff.throttle import client_address, within_budget
 
-# Which panel of Settings these views belong to, and so where all but one of
-# them come back to. Named once because a redirect that forgets the tab lands a
-# member on the account panel, several screens away from the button they pressed.
-PANEL = "connections"
-
-# The page this panel is one tab of. Named from here because a form that came
-# back with a complaint on it has to be redrawn where it was typed, and the only
-# thing that draws it is the settings page next door.
-SETTINGS_TEMPLATE = "users/settings.html"
-
-# How many codes one address may spend in a minute. Small on purpose and for a
-# different reason from every other budget here: a code is eight characters, and
-# what this bounds is somebody trying them. Eight hundred billion of them against
-# a window of fifteen minutes is already far out of reach, and this is what stops
-# that arithmetic being done a thousand times a second anyway.
-#
-# Counted per client address, which is all an anonymous caller is. A member's own
-# server spends exactly one code, once, so nobody legitimate ever comes near it.
+# Codes spent per client address per minute: bounds guessing; a legitimate server spends one, once.
 BIND_BUDGET = "connections:bind"
 BIND_RATELIMIT = 10
 
-# How many events one connection may send in a minute. It has to clear a burst:
-# a member who marks a whole season played sends one event per episode within
-# the same second, and there is nothing wrong with them. What it bounds is the
-# other case — a hook left on every progress tick, or an address that got out —
-# where each request costs a row and a task for nothing.
-#
-# Counted per connection, which is the only count that means anything here. The
-# address a hook arrives from is whatever a home connection was given this week,
-# or a proxy's, or one shared by a whole building; the connection is exactly the
-# thing whose rows and tasks a burst costs, and the thing a member can change the
-# address of when one goes wrong.
+# Events per connection per minute: clears a season-played burst, bounds a hook left on every tick.
+# Counted per connection: addresses are shared or a proxy's.
 HOOK_RATELIMIT = 120
 HOOK_BUDGET = "connections:hook"
+# Everything a Plex server posts, kept or not: every play, pause and library addition.
+PLEX_NOISE_RATELIMIT = 10 * HOOK_RATELIMIT
+PLEX_NOISE_BUDGET = "connections:hook:plex"
 
-# How many backfills one member may ask for in a minute. Far and away the most
-# expensive thing under this prefix: each one dials an address they chose, up to
-# fifty times, and holds a worker while it does. A member starting a backfill
-# does it once and then reviews what came back, so a handful a minute is beyond
-# generous for the honest case and is the whole of the answer to the other —
-# where a slow address is pointed at this server on purpose, one tab per press.
+# Backfills per member per minute: each dials a member-chosen address up to fifty times in a worker.
 PULL_RATELIMIT = 4
 PULL_BUDGET = "connections:pull"
 
+# Calls to plex.tv a member may cause in a minute.
+PLEX_RATELIMIT = 10
+PLEX_BUDGET = "connections:plex"
 
-def _panel():
-    """Come back to the panel that was pressed, rather than to the first tab."""
-    return redirect(f"{reverse('settings')}?tab={PANEL}")
-
-
-# How much of one connection's history the panel shows. Small on purpose: what
-# this list answers is "is any of this working at all", and a page that answers
-# it in five rows answers it, while one that answers it in fifty is a log.
-EVENTS_SHOWN = 5
+# Plex attaches the poster of what was played: dropped unread, but it must be let through.
+PLEX_MAX_BODY_BYTES = 4 * 1024 * 1024
 
 
-def panel(user, *, service_key="", pull_form=None, pair_form=None, browse_form=None) -> dict:
-    """What the Connections panel is drawn from, whoever is drawing it.
+def _back(connection):
+    """Come back to the page of the service that was pressed."""
+    return redirect("bring_from", key=connection.service)
 
-    It lives here rather than with the settings view that includes it because
-    there are two callers and only one of them is that view. The other is a pull
-    form that came back with something wrong on it: answering that with a
-    redirect throws away both the complaint and what was typed, and one of the
-    two fields is a key no browser will fill back in — so a mistyped address
-    would cost a member a walk back to their server's dashboard. That second
-    caller is why ``service_key`` exists: with more than one server drawn on the
-    page, a rejected form has to be handed back to the one it was typed in and
-    not to whichever section happens to be first.
 
-    What comes back is one row per connected server and the list of kinds not yet
-    connected — never a single connection, and never a flag saying whether there
-    is one. A template built on those two would have to be taken apart again the
-    day a member connects a second kind, which is the whole of what this page was
-    asked to stop being.
+def _import_waiting(request, connection) -> bool:
+    """Say so and answer ``True`` when an import is already waiting on the member.
+
+    Checked before a form is judged: the page draws the waiting import instead of any way in.
     """
-    connections = selectors.connections_of(user)
-    return {
-        "connection_rows": [
-            _row(
-                connection,
-                pull_form=pull_form if connection.service == service_key else None,
-                pair_form=pair_form if connection.service == service_key else None,
-                browse_form=browse_form if connection.service == service_key else None,
-            )
-            for connection in connections
-        ],
-        "services_to_add": [
-            service
-            for key, service in known_services.KNOWN.items()
-            if key not in {connection.service for connection in connections}
-        ],
-        # The plugin is a build artefact a server may not hold, and a repository
-        # address that answers 404 sends an administrator hunting on their side.
-        "plugin_published": plugin_release.published(),
-    }
-
-
-def _ids(connection, road: str = "") -> str:
-    """The pattern one form's fields on one connection are given ids from.
-
-    Two things collide on this page and both are answered here. Two servers each
-    draw a form with the same field names in it, and the two roads into one
-    server — a code, or a key typed in — both begin by asking for the address. In
-    separate ``<form>`` elements the names are harmless, since each POST carries
-    only its own; the ids are one namespace for the whole document, and a
-    duplicate is a label that puts the cursor in somebody else's field.
-    """
-    return f"id_{road}%s_{connection.pk}" if road else f"id_%s_{connection.pk}"
-
-
-def _row(connection, *, pull_form=None, pair_form=None, browse_form=None) -> dict:
-    """One connected server, with everything the panel draws for it beside it.
-
-    Assembled here rather than in the template because two of the three things a
-    template cannot do are needed. It cannot read an attribute whose name is in a
-    variable, which is what a switch list described elsewhere amounts to, and it
-    cannot build a form. Doing either in the page would mean writing the field
-    names back into it — which is the arrangement this whole shape exists to
-    undo.
-
-    Two queries per connection for the history, and deliberately not one join. A
-    member has one or two of these; the day that stops being true is the day this
-    is worth the trouble, and the page will say so by being slow rather than by
-    being wrong.
-    """
-    service = known_services.service_named(connection.service)
-    if pull_form is None:
-        pull_form = pull_form_for(service, auto_id=_ids(connection))
-    if pair_form is None:
-        pair_form = pair_form_for(service, auto_id=_ids(connection, "pair_"))
-    if browse_form is None:
-        browse_form = BrowseAddressForm(
-            initial={"browse_url": connection.browse_url}, auto_id=_ids(connection, "browse_")
-        )
-    return {
-        "connection": connection,
-        "service": service,
-        "switches": [
-            {
-                "field": switch.field,
-                "label": switch.label,
-                "help_text": switch.help_text,
-                "on": getattr(connection, switch.field, False),
-            }
-            for switch in service.switches
-        ],
-        "pull_form": pull_form,
-        "pair_form": pair_form,
-        "browse_form": browse_form,
-        "waiting": unplaced.titles_waiting(connection),
-        "links": unplaced.link_rows(connection),
-        "recent_events": selectors.recent_events(connection, limit=EVENTS_SHOWN),
-    }
+    blocked = import_blocked(request.user)
+    if blocked:
+        messages.error(request, blocked)
+    return bool(blocked)
 
 
 def _own(request, pk) -> MediaServerConnection:
@@ -200,22 +77,34 @@ def _own(request, pk) -> MediaServerConnection:
     return get_object_or_404(MediaServerConnection, pk=pk, user=request.user)
 
 
+def _own_jellyfin(request, pk) -> MediaServerConnection:
+    """Return the member's own Jellyfin connection, or 404.
+
+    Plex keeps its sign-in in the same columns, which Jellyfin's roads would misread.
+    """
+    connection = _own(request, pk)
+    if connection.service != JELLYFIN:
+        raise Http404
+    return connection
+
+
 @login_required
 @require_POST
 def connection_start(request, service):
-    """Make the member a connection of one kind, and with it the address it calls.
+    """Make the member a connection of one kind, then take the gesture that asked for it.
 
-    The kind comes from the address and is checked against the register before
-    anything is written. Taken on trust it would be a way of putting any string
-    at all into the column — a connection this code has no description for, no
-    switches for and no reader for, drawn on the panel as a nameless card with a
-    secret behind it. An unknown kind is a 404 rather than a message, because
-    nothing on the page offers one and the only way to ask for one is by hand.
+    The kind is checked against the register first; unknown is a 404.
     """
     if service not in known_services.KNOWN:
         raise Http404
-    services.connect(request.user, service=service)
-    return _panel()
+    connection = services.connect(request.user, service=service)
+    # Each kind's own gestures only: a Plex PIN sits in the columns of a Jellyfin code.
+    gestures = {
+        JELLYFIN: {"bind": _bind, "pair": _pair, "pull": _pull},
+        PLEX: {"plex": _plex_sign_in},
+    }
+    gesture = gestures.get(service, {}).get(request.POST.get("then", ""))
+    return gesture(request, connection) if gesture else _back(connection)
 
 
 @login_required
@@ -224,18 +113,14 @@ def connection_save(request, pk):
     """Keep what the member lets their server write here."""
     connection = _own(request, pk)
     form = SwitchesForm(known_services.service_named(connection.service), request.POST)
-    # Nothing here can fail to validate — optional checkboxes have nothing to be
-    # wrong about — but the form is still what the fields are read through,
-    # because it is the list of which fields there are. Which is also the list of
-    # what this kind of server can be asked: a column belonging to some other
-    # kind is not among them, and so is not something this POST can reach.
+    # The form is the list of fields this kind of server has: another kind's column is unreachable.
     form.is_valid()
     switches = list(form.fields)
     for field in switches:
         setattr(connection, field, bool(form.cleaned_data.get(field)))
     connection.save(update_fields=[*switches, "updated_at"])
     messages.success(request, _("Settings saved."))
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -243,28 +128,12 @@ def connection_save(request, pk):
 def connection_browse(request, pk):
     """Keep where the member reads their own server, or forget it.
 
-    Its own address rather than a field on the switches form next door, because
-    the two say different kinds of thing. Those govern what a member's server may
-    write to their account; this one governs nothing at all — it is where a link
-    on their own pages points, and an empty one is how they say they want no
-    link.
-
-    A complaint is drawn beside the field the way the fetch form's is, and for a
-    weaker version of the same reason: nothing typed here is a credential, but a
-    redirect would still throw away the address that was wrong and leave a member
-    retyping it from memory to find out what was wrong with it.
+    A complaint is drawn beside the field so a wrong address is not lost to a redirect.
     """
-    connection = _own(request, pk)
-    form = BrowseAddressForm(request.POST, auto_id=_ids(connection, "browse_"))
+    connection = _own_jellyfin(request, pk)
+    form = BrowseAddressForm(request.POST, auto_id=form_ids(connection.service, "browse_"))
     if not form.is_valid():
-        return render(
-            request,
-            SETTINGS_TEMPLATE,
-            {
-                "tab": PANEL,
-                **panel(request.user, service_key=connection.service, browse_form=form),
-            },
-        )
+        return render_page(request, connection.service, browse_form=form)
     connection.browse_url = form.cleaned_data["browse_url"]
     connection.save(update_fields=["browse_url", "updated_at"])
     messages.success(
@@ -273,7 +142,7 @@ def connection_browse(request, pk):
         if connection.browse_url
         else _("Forgotten. Your pages no longer offer to open anything on your server."),
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -281,11 +150,7 @@ def connection_browse(request, pk):
 def connection_regenerate(request, pk):
     """Replace the secret, which is the only way an address that got out is taken back.
 
-    Nothing else can be revoked: the address is the whole of the hook's
-    authentication, so the old one stops being anything the moment a new one
-    exists. That also means the member's server goes quiet until they have gone
-    and told it the new address, which is why this says so rather than
-    congratulating them.
+    The member's server goes quiet until told the new address.
     """
     connection = _own(request, pk)
     services.regenerate(connection)
@@ -293,7 +158,7 @@ def connection_regenerate(request, pk):
         request,
         _("The address changed. Give the new one to your media server, or it stops being heard."),
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -301,83 +166,53 @@ def connection_regenerate(request, pk):
 def connection_delete(request, pk):
     """Forget the connection. What it already wrote is the member's and stays."""
     connection = _own(request, pk)
+    if connection.service == PLEX:
+        plex.let_go(connection)
     connection.delete()
     messages.success(
         request,
         _("Your media server is disconnected. Nothing it already wrote here was removed."),
     )
-    return _panel()
+    # To the tab, not the server's page: a kind removed from the register has a page only while a
+    # connection holds it.
+    return redirect(f"{reverse('settings')}?tab=connections")
 
 
+@sensitive_post_parameters("token")
 @login_required
 @require_POST
 def connection_pull(request, pk):
     """Ask the member's server for their library once, and hand the fetch to a worker.
 
-    This is the only half of a connection that leaves this building, and it is
-    deliberately the shape of an upload rather than of a sync: what it fetches
-    becomes an ordinary import, reviewed on the ordinary import page, written
-    only once the member has looked at it. There is no second review screen here
-    for the same reason there is no second import model.
-
-    Nothing is dialled from here. A library is up to fifty requests to an address
-    somebody outside chose, under a deadline longer than gunicorn's own patience,
-    so this arms the connection and stops — see
-    :func:`connections.services.arm_backfill` for why the member's key goes onto
-    their own row rather than into the task's arguments.
-
-    A fetch already on its way is refused, and what makes that fair is that the
-    state it is refused on expires. Arming over a running fetch writes a second
-    key onto the row, and whichever of the two runs reaches the key first decides
-    which of them the other quietly loses — two libraries asked for, one import
-    filed, and a sentence about neither. The member's remedy is not to press
-    twice: it is that
-    :attr:`connections.models.MediaServerConnection.is_pulling` stops being true
-    once a fetch is old enough to have died, at which point the panel hands the
-    form back and this lets them through again. A worker killed outright never
-    runs the ``finally`` that clears the stamp, so something had to.
+    A fetch already running is refused (a second key would race); the state expires.
     """
-    connection = _own(request, pk)
+    return _pull(request, _own_jellyfin(request, pk))
+
+
+def _pull(request, connection):
     service = known_services.service_named(connection.service)
-    form = pull_form_for(service, request.POST, auto_id=_ids(connection))
+    form = pull_form_for(service, request.POST, auto_id=form_ids(connection.service))
     if form is None:
-        # A kind of server this one cannot go and ask. Nothing on the panel
-        # offers this, so a request that reached it was made by hand, and the
-        # honest answer is that the address is not there for this connection.
+        # Nothing on the panel offers this kind: a request that got here was made by hand.
         raise Http404
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if connection.is_pulling:
         messages.error(
             request,
-            _(
-                "Your library is already being fetched. If nothing has arrived in a quarter of "
-                "an hour, this page will offer to ask again."
-            ),
+            _("Your library is already on its way."),
         )
-        return _panel()
+        return _back(connection)
+    if _import_waiting(request, connection):
+        return _back(connection)
     if not form.is_valid():
-        # Rendered rather than redirected, the way the account panel answers a
-        # form it cannot accept: the complaint belongs beside the field that
-        # caused it, and what a redirect drops here includes a key that no
-        # browser will put back. Handed back by kind, so that on a page drawing
-        # several servers the complaint lands under the one it was typed in.
-        return render(
-            request,
-            SETTINGS_TEMPLATE,
-            {"tab": PANEL, **panel(request.user, service_key=connection.service, pull_form=form)},
-        )
-    if unfinished_job(request.user) is not None:
-        messages.error(
-            request,
-            _("Finish or discard the import you already have before starting another."),
-        )
-        return _panel()
-
+        # Rendered, not redirected: the complaint belongs beside its field, and no browser refills a
+        # key.
+        return render_page(request, connection.service, pull_form=form)
     services.arm_backfill(
         connection,
         base_url=form.cleaned_data["base_url"],
@@ -385,21 +220,14 @@ def connection_pull(request, pk):
         remote_user_id=form.cleaned_data["remote_user_id"],
     )
     if not tasks.queue_pull(connection):
-        # Disarmed by the queueing itself, key included, so the panel offers the
-        # button again instead of claiming to be fetching something nothing is.
+        # Disarmed by the queueing itself, so the panel offers the button again.
         messages.error(
             request,
-            _("This server could not start that just now. Nothing was kept — try again shortly."),
+            _("MovieBuff could not start that just now. Nothing was kept — try again shortly."),
         )
-        return _panel()
-    messages.success(
-        request,
-        _(
-            "Your library is being fetched. When it has arrived it waits on the Import tab, "
-            "where you look at it before anything is written to your account."
-        ),
-    )
-    return _panel()
+        return _back(connection)
+    messages.success(request, _("Your library is on its way."))
+    return _back(connection)
 
 
 @login_required
@@ -407,39 +235,34 @@ def connection_pull(request, pk):
 def connection_bind(request, pk):
     """Mint the code a member types into their own media server, and show it.
 
-    The road that needs nothing of their server at all — not an address, not a
-    key, not for it to be reachable from here. Their server runs a plugin of
-    ours; what it is missing is only where to post, and this code is how it comes
-    to be told without anybody typing a secret.
-
-    Which makes it the one road that works for a media server on a home network.
-    Every other way in this file ends with this server dialling theirs, and a
-    machine behind a domestic router cannot be dialled — it can only ever call
-    out.
+    Needs nothing reachable from here: the one road that works behind a home router.
     """
-    connection = _own(request, pk)
+    return _bind(request, _own_jellyfin(request, pk))
+
+
+def _bind(request, connection):
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if not services.open_binding(connection):
         messages.error(request, _("A code could not be made just now, so try again in a moment."))
-        return _panel()
+        return _back(connection)
     messages.success(
         request, _("Type this code into your media server, under Settings and then MovieBuff.")
     )
-    return _panel()
+    return _back(connection)
 
 
 @login_required
 @require_POST
 def connection_drop_code(request, pk):
     """Forget a code the member has decided not to use."""
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     services.drop_binding(connection)
-    return _panel()
+    return _back(connection)
 
 
 @csrf_exempt
@@ -447,22 +270,7 @@ def connection_drop_code(request, pk):
 def plugin_claim(request):
     """Trade a code for the address a member's media server should post to.
 
-    The only address in this project a member's *server* calls without a secret
-    already in hand, and the code is what stands in for one. It is short because
-    somebody types it, single-use because spending it is a conditional update,
-    and short-lived because it is carried across a room rather than kept.
-
-    No session, no CSRF, and deliberately: what calls this is a plugin on a
-    machine somewhere on the internet, which has no cookie of ours and never
-    will. What it does have is the code, and the code is the whole of the
-    authentication — which is why the budget above is tight and why a refusal
-    says nothing about whether a code merely lapsed or never existed.
-
-    The account on the far side is written from what the plugin says, and that is
-    not a hole: the plugin reads it off the claim its own server put on the
-    request, so it is the member's own account by construction. What it protects
-    against is afterwards — every event arriving later that names a different
-    account is refused.
+    The code is the whole authentication: a refusal never says lapsed or unknown.
     """
     ip = client_address(request)
     if not within_budget(BIND_BUDGET, ip, BIND_RATELIMIT):
@@ -480,15 +288,12 @@ def plugin_claim(request):
         asked.get("code"),
         remote_user_id=asked.get("user_id", ""),
         remote_user_name=asked.get("user_name", ""),
-        # Where the member's browser was when it pressed Connect, which their own
-        # server reads off the request rather than asking anybody to type. Judged
-        # before it is kept, since a caller here has proved nothing but a code.
+        # Where the browser was when it pressed Connect; judged before it is kept: the caller proved
+        # only a code.
         browse_url=asked.get("browse_url", ""),
     )
     if connection is None:
-        # One answer for a code that never existed, one that lapsed, and one
-        # already spent. Telling them apart would turn this into an oracle for
-        # somebody working through the alphabet.
+        # One answer for unknown, lapsed and spent codes, so this is no oracle for guessing.
         return JsonResponse({"reason": "That code is not one this server is holding."}, status=404)
 
     return JsonResponse(
@@ -506,24 +311,14 @@ def plugin_claim(request):
 def connection_pair(request, pk):
     """Ask the member's server for a code they can approve from inside it.
 
-    The road for everybody who is not an administrator of the Jellyfin they watch
-    on, which is most people watching on somebody else's. A key cannot be made
-    without a dashboard, and a dashboard cannot be opened without being an
-    administrator; a code needs neither, because the approving happens on their
-    side by somebody already signed in.
-
-    Two things here break the rule that this server never dials out from a
-    request, and they are allowed to because of what they buy. A code is worth
-    having only while the member is looking at the page it appears on — one
-    handed over by a worker two minutes later is six characters shouted at
-    somebody who has closed the tab. So the call is made here, with the shortest
-    read this project uses, against an address already judged public and https by
-    the form. The library fetch that follows is still a worker's, and still for
-    the same reasons as ever.
+    Called here with the shortest read: a code is worth showing only while the page is open.
     """
-    connection = _own(request, pk)
+    return _pair(request, _own_jellyfin(request, pk))
+
+
+def _pair(request, connection):
     service = known_services.service_named(connection.service)
-    form = pair_form_for(service, request.POST, auto_id=_ids(connection, "pair_"))
+    form = pair_form_for(service, request.POST, auto_id=form_ids(connection.service, "pair_"))
     if form is None:
         raise Http404
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
@@ -531,27 +326,21 @@ def connection_pair(request, pk):
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if connection.is_pulling:
-        messages.error(request, _("Your library is already being fetched."))
-        return _panel()
+        messages.error(request, _("Your library is already on its way."))
+        return _back(connection)
+    if _import_waiting(request, connection):
+        return _back(connection)
     if not form.is_valid():
-        return render(
-            request,
-            SETTINGS_TEMPLATE,
-            {"tab": PANEL, **panel(request.user, service_key=connection.service, pair_form=form)},
-        )
+        return render_page(request, connection.service, pair_form=form)
     try:
         services.open_pairing(connection, base_url=form.cleaned_data["base_url"])
     except UnreachableServer as refusal:
-        # The connector's own sentence, in English, passed through the way the
-        # address field passes one through: only it knows whether Quick Connect
-        # was switched off, the server is too old, or nothing answered at all,
-        # and a member acts differently on each.
-        messages.error(request, str(refusal))
-        return _panel()
+        messages.error(request, refusals.said(refusal))
+        return _back(connection)
     messages.success(request, _("Your server gave a code. Approve it there, then come back here."))
-    return _panel()
+    return _back(connection)
 
 
 @login_required
@@ -559,41 +348,31 @@ def connection_pair(request, pk):
 def connection_claim(request, pk):
     """Check whether the member has approved the code, and start the fetch if so.
 
-    Three answers and three different remedies, which is why the question is put
-    to their server rather than guessed from a failed trade. Not yet approved
-    means press again once you have; run out means ask for another; approved
-    means the fetch is on its way and the panel says so.
-
-    What is armed is a stamp and nothing else. The secret stays on the row for
-    the worker to claim and spend, so the token it becomes is never written down
-    here at all — see :func:`connections.services._credentials_for`.
+    Asked of their server: not yet, expired and approved need different remedies.
     """
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     if not within_budget(PULL_BUDGET, request.user.pk, PULL_RATELIMIT):
         messages.error(
             request,
             _("That has been asked for several times already. Give it a minute and try again."),
         )
-        return _panel()
+        return _back(connection)
     if connection.is_pulling:
-        messages.error(request, _("Your library is already being fetched."))
-        return _panel()
-    if unfinished_job(request.user) is not None:
-        messages.error(
-            request,
-            _("Finish or discard the import you already have before starting another."),
-        )
-        return _panel()
+        messages.error(request, _("Your library is already on its way."))
+        return _back(connection)
+    if blocked := import_blocked(request.user):
+        messages.error(request, blocked)
+        return _back(connection)
     try:
         standing = services.pairing_state(connection)
     except UnreachableServer as refusal:
-        messages.error(request, str(refusal))
-        return _panel()
+        messages.error(request, refusals.said(refusal))
+        return _back(connection)
 
     if standing == services.PAIRING_LAPSED:
         services.cancel_pairing(connection)
         messages.error(request, _("That code has run out. Ask for another one."))
-        return _panel()
+        return _back(connection)
     if standing == services.PAIRING_WAITING:
         messages.error(
             request,
@@ -602,33 +381,27 @@ def connection_claim(request, pk):
                 "then Quick Connect, and press this again."
             ),
         )
-        return _panel()
+        return _back(connection)
 
     services.arm_fetch(connection)
     if not tasks.queue_pull(connection):
         messages.error(
             request,
-            _("This server could not start that just now. Nothing was kept — try again shortly."),
+            _("MovieBuff could not start that just now. Nothing was kept — try again shortly."),
         )
-        return _panel()
-    messages.success(
-        request,
-        _(
-            "Your library is being fetched. When it has arrived it waits on the Import tab, "
-            "where you look at it before anything is written to your account."
-        ),
-    )
-    return _panel()
+        return _back(connection)
+    messages.success(request, _("Your library is on its way."))
+    return _back(connection)
 
 
 @login_required
 @require_POST
 def connection_unpair(request, pk):
     """Forget a code, so a member who mistyped an address need not wait it out."""
-    connection = _own(request, pk)
+    connection = _own_jellyfin(request, pk)
     services.cancel_pairing(connection)
     messages.success(request, _("That code was dropped. You can ask for another one."))
-    return _panel()
+    return _back(connection)
 
 
 @csrf_exempt
@@ -636,34 +409,127 @@ def connection_unpair(request, pk):
 def connection_hook(request, secret):
     """Take one event from a member's media server and answer it straight away.
 
-    The identity of the member comes from the secret in the URL, never from the
-    payload. Whatever the body claims about who watched — a user id, a name, a
-    server — is a claim by a machine this one cannot authenticate, and acting on
-    it would let anybody holding one member's address write to another member's
-    account. The secret picks the account; the payload is only ever evidence
-    about what happened on it, and :func:`connections.ingest.process` is where
-    it is weighed.
-
-    An unknown secret and a connection that has been deleted are the same 404,
-    so nothing answered here says whether a secret exists.
+    The member comes from the URL secret, never the payload; unknown and deleted are the same 404.
     """
     declared = request.META.get("CONTENT_LENGTH") or ""
+    if declared.isdigit() and int(declared) > PLEX_MAX_BODY_BYTES:
+        return HttpResponse(status=413)
+
+    connection = selectors.by_secret(secret)
+    if connection is None:
+        raise Http404
+    if connection.service == PLEX:
+        if not within_budget(PLEX_NOISE_BUDGET, connection.pk, PLEX_NOISE_RATELIMIT):
+            return HttpResponse(status=429)
+        return _plex_hook(request, connection, declared)
+    if not within_budget(HOOK_BUDGET, connection.pk, HOOK_RATELIMIT):
+        return HttpResponse(status=429)
+
     if declared.isdigit() and int(declared) > ingest.MAX_BODY_BYTES:
         return HttpResponse(status=413)
     body = request.body
     if len(body) > ingest.MAX_BODY_BYTES:
         return HttpResponse(status=413)
 
-    connection = selectors.by_secret(secret)
-    if connection is None:
-        raise Http404
+    # Headers go whole: the allowlist lives in :func:`connections.ingest.receive`.
+    ingest.receive(connection, body, dict(request.headers))
+    # No page: a media server wants a status code and discards a rendered answer.
+    return HttpResponse(status=202)
+
+
+def _plex_hook(request, connection, declared):
+    """Keep what Plex says the account holder finished or rated, as Jellyfin's plugin says it.
+
+    Anything else is answered and forgotten.
+    """
+    if not declared.isdigit():
+        # A length is what lets the cap above hold before anything is read.
+        return HttpResponse(status=411)
+    try:
+        payload = plex_webhook.payload_of(request.POST.get("payload"))
+    except (RequestDataTooBig, TooManyFilesSent, MultiPartParserError, UnreadablePostError):
+        return HttpResponse(status=400)
+    if payload is None:
+        return HttpResponse(status=400)
+    if not plex_webhook.worth_keeping(payload):
+        return HttpResponse(status=204)
     if not within_budget(HOOK_BUDGET, connection.pk, HOOK_RATELIMIT):
         return HttpResponse(status=429)
-
-    # Handed the headers whole: which of them is worth writing beside a member's
-    # viewing is settled by the allowlist in :func:`connections.ingest.receive`,
-    # and a second opinion here would only be a blocklist of the same thing.
-    ingest.receive(connection, body, dict(request.headers))
-    # No page, and nothing said back. What is on the other end of this is a media
-    # server, which wants a status code and would throw a rendered answer away.
+    holder = plex_webhook.holder_name(payload)
+    document = plex_webhook.document(
+        payload,
+        holder_id=connection.remote_user_id or holder,
+        holder_name=connection.remote_user_name or holder,
+    )
+    ingest.receive(connection, json.dumps(document).encode(), dict(request.headers))
     return HttpResponse(status=202)
+
+
+def _plex_connection(request, pk) -> MediaServerConnection:
+    connection = _own(request, pk)
+    if connection.service != PLEX:
+        raise Http404
+    return connection
+
+
+@login_required
+@require_POST
+def plex_sign_in(request, pk):
+    """Open a sign-in at plex.tv, to put this connection's webhook on the account or take it off.
+
+    Its last look is booked at once: a member who approves and closes the page is linked anyway.
+    """
+    return _plex_sign_in(request, _plex_connection(request, pk))
+
+
+def _plex_sign_in(request, connection):
+    if connection.is_pulling:
+        messages.info(request, _("Plex is already being dealt with. Give it a moment."))
+        return _back(connection)
+    if not within_budget(PLEX_BUDGET, request.user.pk, PLEX_RATELIMIT):
+        messages.error(
+            request,
+            _("That has been asked for several times already. Give it a minute and try again."),
+        )
+        return _back(connection)
+    try:
+        address, fresh = plex.open_sign_in(
+            connection,
+            back=request.build_absolute_uri(reverse("plex_back", args=[connection.pk])),
+            leaving=bool(request.POST.get("leaving")),
+            opened=opened_in_browser(request.POST),
+        )
+    except UnreachableServer as error:
+        messages.error(request, refusals.said(error))
+        return _back(connection)
+    if fresh and not tasks.queue_link(connection, patient=False):
+        # Without its last look, a PIN approved and left behind would mint a token nothing ends.
+        plex.finish(connection)
+        messages.error(
+            request,
+            _("MovieBuff could not start that just now. Nothing was kept — try again shortly."),
+        )
+        return _back(connection)
+    # A page that moves on by itself, for the reason the import's does.
+    return render(
+        request, "imports/plex_away.html", {"address": address, "heading": _("Connect Plex")}
+    )
+
+
+@login_required
+def plex_back(request, pk):
+    """Where Plex sends the member back to: a worker goes and reads what they approved."""
+    connection = _plex_connection(request, pk)
+    if plex.came_back_from_plex(connection, request.GET.get("n", "")) and plex.arm(connection):
+        connection.refresh_from_db()
+        if tasks.queue_link(connection):
+            messages.success(
+                request,
+                _("Plex is being told to stop.")
+                if connection.leaving
+                else _("Plex is being linked."),
+            )
+        else:
+            # The PIN stays for the last look booked when it was opened.
+            plex.wait_on(connection, error=_("MovieBuff could not start that just now. Try again."))
+    return _back(connection)

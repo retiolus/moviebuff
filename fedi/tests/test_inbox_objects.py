@@ -153,6 +153,38 @@ class InboundActivityTests(TestCase):
             id=OTHER_ID, username="carol", host="remote.example", is_moviebuff=True
         )
 
+    def test_a_delete_finds_the_post_however_its_trailing_slash_is_spelled(self):
+        self._follow()
+        self._deliver(note_activity(1))
+        bob = FediRemoteActor.objects.get(id=ACTOR_ID)
+        FediRemoteReview.objects.create(
+            ap_id="https://remote.example/notes/2/",
+            remote_actor=bob,
+            movie=Movie.objects.create(tmdb_id=98, title="Gladiator"),
+        )
+        FediRemoteTvReview.objects.create(
+            ap_id="https://remote.example/notes/3",
+            remote_actor=bob,
+            show=TvShow.objects.create(tmdb_id=1396, title="Breaking Bad"),
+        )
+
+        for note in ("notes/1/", "notes/2", "notes/3/"):
+            self._delete(f"https://remote.example/{note}")
+
+        self.assertFalse(FediRemoteActivity.objects.exists())
+        self.assertFalse(FediRemoteReview.objects.exists())
+        self.assertFalse(FediRemoteTvReview.objects.exists())
+
+    def test_a_delete_finds_a_post_whose_address_was_cut_to_be_kept(self):
+        self._follow()
+        long_id = f"https://remote.example/notes/{'x' * 600}"
+        self._deliver({**note_activity(1), "object": {**note_activity(1)["object"], "id": long_id}})
+        self.assertEqual(FediRemoteActivity.objects.count(), 1)
+
+        self._delete(long_id)
+
+        self.assertFalse(FediRemoteActivity.objects.exists())
+
     def test_a_delete_from_an_author_nobody_follows_any_more_is_honoured(self):
         self._follow()
         self._deliver(note_activity(1))

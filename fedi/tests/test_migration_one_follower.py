@@ -1,10 +1,4 @@
-"""What ``fedi.0045`` keeps when a peer has more than one follower row.
-
-It deletes rows, and it runs once against a database nobody can inspect
-afterwards. The delivery rows hanging off a follower are the reason to exercise
-it: they are cascaded away with whichever row goes, and a delivery that says the
-peer received a post is the one record that stops it being sent a second time.
-"""
+"""What ``fedi.0045`` keeps when a peer has more than one follower row."""
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -59,8 +53,8 @@ class OneFollowerPerActorTests(TransactionTestCase):
             display_name=display_name,
             state=state,
         )
-        # `updated_at` is auto_now, and the rule reads it, so a row written
-        # second has to be written as such rather than in the same microsecond.
+        # `updated_at` is auto_now and the rule reads it, so the second row must be written later,
+        # not in the same microsecond.
         FediFollower.objects.filter(pk=row.pk).update(updated_at=timezone.now())
         return FediFollower.objects.get(pk=row.pk)
 

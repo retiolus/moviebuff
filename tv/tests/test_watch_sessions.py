@@ -1,16 +1,4 @@
-"""An evening of episodes is one post, not one post per episode.
-
-Ticking episodes one at a time used to raise a note each, so a season binged in a
-sitting arrived at everybody else's server as ten posts where a film watched the
-same evening arrived as one. A run — :class:`tv.models.TvWatchSession` — is what
-the note hangs on instead: the first tick raises it, every later tick inside the
-window rewrites that same note, and the window closing is what makes the next tick
-a new post.
-
-The post goes out at once rather than being held back. A journal that arrives
-three hours late is worse than a journal that grows, and rewriting is what
-ActivityPub's Update is for.
-"""
+"""An evening of episodes is one post, not one post per episode."""
 
 import threading
 from datetime import timedelta
@@ -23,17 +11,14 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from fedi.services.notes import withdraw_note
-from tv import services
+from moviebuff.shelf_rows import CORRECTION_WINDOW
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.services import (
-    BINGE_WINDOW,
-    CORRECTION_WINDOW,
-    leave_watch_session,
-    quick_watch,
-    retract,
-    set_watched,
-)
+from tv.services import runs
+from tv.services.removals import remove_viewing
+from tv.services.runs import BINGE_WINDOW, leave_watch_session
+from tv.services.viewings import quick_watch, set_watched
 from tv.signals import restate_watch_session
+from tv.tests.factories import destroyed, rewritten
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -176,22 +161,16 @@ class WatchSessionTests(TestCase):
             )
 
     def test_a_writer_that_saw_no_run_joins_the_one_that_won(self):
-        """The race itself: a tick reads "nothing open" after another has opened it.
-
-        Two events for the same series arrive in the same second and two workers
-        read the runs table before either has written to it. The second writer's
-        read is blind here, which is exactly what its transaction would see, and
-        what it must not do is publish a second post about the same evening.
-        """
+        """A writer blind to the run another just opened must join it, not publish a second post."""
         quick_watch(self.user, self.e1[0])
         reads = []
-        honest = services._open_run
+        honest = runs._open_run
 
         def blind_the_first_read(user, series):
             reads.append(None)
             return None if len(reads) == 1 else honest(user, series)
 
-        with mock.patch.object(services, "_open_run", blind_the_first_read):
+        with mock.patch.object(runs, "_open_run", blind_the_first_read):
             quick_watch(self.user, self.e1[1])
 
         run = self.session()
@@ -217,7 +196,7 @@ class WatchSessionTests(TestCase):
     def test_an_emptied_run_leaves_the_place_open_again(self):
         quick_watch(self.user, self.e1[0])
         with self.captureOnCommitCallbacks(execute=True):
-            TvWatch.objects.get(user=self.user, episode=self.e1[0]).delete()
+            destroyed(TvWatch.objects.get(user=self.user, episode=self.e1[0]))
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
 
         quick_watch(self.user, self.e1[1])
@@ -241,9 +220,6 @@ class WatchSessionTests(TestCase):
         self.assertEqual(self.notes().count(), 2)
 
     def test_a_season_left_part_way_ends_its_run_just_the_same(self):
-        # The season behind was not finished and is not required to be: what was
-        # said about it was "as far as I got", and that is still a sentence the
-        # next season must not rewrite.
         quick_watch(self.user, self.e1[0])
 
         quick_watch(self.user, self.e2[0])
@@ -308,9 +284,7 @@ class WatchSessionTests(TestCase):
         for episode in self.e1[:2]:
             quick_watch(self.user, episode)
         watch = TvWatch.objects.get(user=self.user, episode=self.e1[1])
-        watch.rating = 5.0
-        watch.review = "the finest hour of television ever made"
-        watch.save()
+        rewritten(watch, rating=5.0, review="the finest hour of television ever made")
 
         leave_watch_session(watch)
 
@@ -324,8 +298,7 @@ class WatchSessionTests(TestCase):
     def test_a_run_emptied_of_its_last_tick_leaves_its_post_where_it_was(self):
         quick_watch(self.user, self.e1[0])
         watch = TvWatch.objects.get(user=self.user, episode=self.e1[0])
-        watch.rating = 4.0
-        watch.save()
+        rewritten(watch, rating=4.0)
 
         leave_watch_session(watch)
 
@@ -349,17 +322,7 @@ class WatchSessionTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class WhichEpisodesTheEveningCoveredTests(TestCase):
-    """A run says which episodes it covered, not merely how many of them.
-
-    Three evenings on one season published three sentences nobody could tell
-    apart, and drew three cards that were word for word the same: a shelf state
-    was all either had to go on, and "season one is under way" is as true of the
-    third evening as of the first.
-
-    The stretches are said in the note's own sentence and carried beside it as a
-    field, so that the sentence a server without MovieBuff renders and the card a
-    server with it draws are the same statement.
-    """
+    """A run says which episodes it covered, not merely how many of them."""
 
     @classmethod
     def setUpTestData(cls):
@@ -452,12 +415,7 @@ class WhichEpisodesTheEveningCoveredTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class RestatingWhatWasAlreadyPublishedTests(TestCase):
-    """Evenings published before a note said which episodes they covered.
-
-    Those posts are on other servers, where they still read as three identical
-    sentences about one season. Only an ``Update`` reaches them, so the wording
-    is corrected and the correction published.
-    """
+    """Evenings published before a note said which episodes they covered."""
 
     @classmethod
     def setUpTestData(cls):
@@ -497,7 +455,9 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
         # The same post, corrected — not a second one about the same evening.
         self.assertEqual(note["id"], note_id)
         self.assertEqual(run.activity.type, "Update")
-        self.assertNotEqual(run.activity.ap_id, was)
+        # Under an id of its own, a fragment of the note; the row answers as the Create still.
+        self.assertTrue(run.activity.payload["id"].startswith(f"{note_id}#updates/"))
+        self.assertEqual(run.activity.ap_id, was)
         self.assertIn("updated", note)
 
     def test_what_the_evening_said_is_not_counted_afresh(self):
@@ -519,9 +479,6 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
         self.assertNotIn("Finished", note["content"])
 
     def test_an_evening_of_one_episode_gains_where_the_season_stands(self):
-        # Its sentence does not move — the link names the episode — but the note
-        # now says how the season is going, which is what a card puts its badge
-        # beside.
         run = self.run_of(self.episodes[:1])
 
         self.assertTrue(restate_watch_session(run))
@@ -533,13 +490,7 @@ class RestatingWhatWasAlreadyPublishedTests(TestCase):
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
 class TakingAnEpisodeBackReachesThePostTests(TestCase):
-    """A run that said "Finished" has to be able to stop saying it.
-
-    The shelf drops back the moment an episode is taken back, but the note is on
-    everybody else's server and only an Update reaches it. Left alone, the two
-    disagreed for good — the page said a season was under way while every peer
-    holding the post read that it was over.
-    """
+    """A run that said "Finished" has to be able to stop saying it."""
 
     @classmethod
     def setUpTestData(cls):
@@ -566,7 +517,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         self.assertEqual(self.note(run)["watchState"], "complete")
 
         with self.captureOnCommitCallbacks(execute=True):
-            TvWatch.objects.filter(user=self.user, episode=self.episodes[2]).delete()
+            destroyed(*TvWatch.objects.filter(user=self.user, episode=self.episodes[2]))
 
         said = self.note(run)
         self.assertEqual(said["watchState"], "progress")
@@ -574,20 +525,20 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
     def take_back(self, episode):
         with self.captureOnCommitCallbacks(execute=True):
-            retract(TvWatch.objects.get(user=self.user, episode=episode))
+            remove_viewing(TvWatch.objects.get(user=self.user, episode=episode))
 
     def test_a_run_taken_back_at_once_takes_its_post_with_it(self):
         quick_watch(self.user, self.episodes[0])
         run = TvWatchSession.objects.get(user=self.user)
         published, note_id = run.activity, run.ap_object_id
 
-        with mock.patch("fedi.services.notes.enqueue_fanout") as fanout:
+        with mock.patch("fedi.utils.enqueue_fanout") as fanout:
             self.take_back(self.episodes[0])
 
         self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
         published.refresh_from_db()
         self.assertEqual(published.type, "Delete")
-        self.assertEqual(published.payload["object"], note_id)
+        self.assertEqual(published.payload["object"], {"id": note_id, "type": "Tombstone"})
         fanout.assert_called_once_with(published)
 
     def test_a_run_goes_with_its_last_tick_and_not_before(self):
@@ -616,22 +567,23 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
     def test_a_run_past_the_correction_window_keeps_its_post_when_emptied(self):
         quick_watch(self.user, self.episodes[0])
-        TvWatchSession.objects.filter(user=self.user).update(
-            opened_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        TvWatchSession.objects.filter(user=self.user).update(opened_at=long_ago)
+        # The hour runs from the last episode to arrive.
+        TvWatch.objects.filter(user=self.user).update(created_at=long_ago)
 
         with self.captureOnCommitCallbacks(execute=True):
-            TvWatch.objects.filter(user=self.user, episode=self.episodes[0]).delete()
+            destroyed(*TvWatch.objects.filter(user=self.user, episode=self.episodes[0]))
 
-        self.assertFalse(TvWatchSession.objects.filter(user=self.user).exists())
+        # Kept, closed, as the one link to the post that still stands.
+        self.assertIsNotNone(TvWatchSession.objects.get(user=self.user).closed_at)
         self.assertFalse(FediActivity.objects.filter(type="Delete").exists())
 
     def graded_out_of_its_run(self, episode):
         """Tick ``episode`` and grade it, which empties the run and leaves its post out."""
         quick_watch(self.user, episode)
         watch = TvWatch.objects.get(user=self.user, episode=episode)
-        watch.rating = 4.0
-        watch.save()
+        rewritten(watch, rating=4.0)
         leave_watch_session(watch)
         return TvWatchSession.objects.get(user=self.user)
 
@@ -647,9 +599,10 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
     def test_a_run_emptied_by_a_grade_and_past_the_window_keeps_its_post(self):
         run = self.graded_out_of_its_run(self.episodes[0])
-        TvWatchSession.objects.filter(pk=run.pk).update(
-            opened_at=timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - timedelta(minutes=1)
+        TvWatchSession.objects.filter(pk=run.pk).update(opened_at=long_ago)
+        # The hour runs from the last episode to arrive.
+        TvWatch.objects.filter(user=self.user).update(created_at=long_ago)
 
         self.take_back(self.episodes[0])
 
@@ -679,7 +632,7 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
         )
 
         with self.assertNumQueries(0):
-            services.withdraw_run_emptied_by(old)
+            runs.withdraw_run_emptied_by(old)
 
     def test_a_post_its_author_took_down_is_not_withdrawn_twice(self):
         quick_watch(self.user, self.episodes[0])
@@ -695,15 +648,8 @@ class TakingAnEpisodeBackReachesThePostTests(TestCase):
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
-class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
-    """Every path that grades an episode, not only the one nothing links to.
-
-    `leave_watch_session` was called from the log form alone, and no control in
-    the interface leads there: the pencil on an episode row goes through
-    `set_watched`. So a graded episode stayed in the run, the run went on counting
-    it, and the same episode was announced twice — once by the run and once on its
-    own.
-    """
+class GradingAnEpisodeInItsEveningTests(TestCase):
+    """Every path that grades an episode, not only the log form."""
 
     @classmethod
     def setUpTestData(cls):
@@ -722,7 +668,7 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_the_pencil_on_an_episode_row_takes_it_out_of_the_run(self):
+    def test_the_pencil_on_an_episode_row_keeps_it_in_its_evening(self):
         for episode in self.episodes[:3]:
             quick_watch(self.user, episode)
         run = TvWatchSession.objects.get(user=self.user)
@@ -730,31 +676,26 @@ class GradingAnEpisodeTakesItOutOfTheRunTests(TestCase):
         set_watched(self.user, self.episodes[1], rating=5.0, review="the finest hour")
 
         watch = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
-        self.assertIsNone(watch.session_id)
-        self.assertIsNotNone(watch.activity_id)
+        self.assertEqual(watch.session_id, run.pk)
         run.refresh_from_db()
-        self.assertEqual(run.ticks.count(), 2)
-        self.assertIn("Watched S01E01, S01E03 of", run.activity.payload["object"]["content"])
+        self.assertEqual(run.ticks.count(), 3)
+        self.assertIn("Watched S01E01–E03 of", run.activity.payload["object"]["content"])
+        own = watch.activity.payload["object"]
+        self.assertTrue(own["content"].startswith("Reviewed "), own["content"])
 
-    def test_the_same_episode_is_never_announced_twice(self):
+    def test_the_same_episode_is_never_announced_watched_twice(self):
         for episode in self.episodes[:3]:
             quick_watch(self.user, episode)
 
         set_watched(self.user, self.episodes[1], rating=5.0)
 
-        run = TvWatchSession.objects.get(user=self.user)
-        counted = run.ticks.values_list("episode_id", flat=True)
-        self.assertNotIn(self.episodes[1].pk, counted)
+        own = TvWatch.objects.get(user=self.user, episode=self.episodes[1]).activity
+        self.assertEqual(own.payload["object"]["tv"]["post"], "rating")
+        self.assertFalse(own.payload["object"]["content"].startswith("Watched"))
 
 
 class TicksLandingTogetherTests(TransactionTestCase):
-    """Two workers, one series, the same instant — the case one connection cannot stage.
-
-    A media server marking a season played posts an event per episode in the same
-    second, and the workers that read them run side by side. Every other test here
-    runs on a single connection, where finding the run and holding it look alike;
-    this one opens two and lets them race.
-    """
+    """Two workers, one series, the same instant — the case one connection cannot stage."""
 
     def setUp(self):
         self.user = get_user_model().objects.create_user("alice", password="pwd")

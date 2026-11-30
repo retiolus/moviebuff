@@ -1,24 +1,32 @@
 import json
 import mimetypes
 import re
-from datetime import timedelta
+from collections.abc import Callable
 from functools import wraps
-from math import ceil
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import urlparse
+from xml.sax.saxutils import quoteattr
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
-from django.http import Http404, HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponsePermanentRedirect,
+    JsonResponse,
+    StreamingHttpResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
-from django.utils.cache import patch_vary_headers
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.encoding import iri_to_uri
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
@@ -34,7 +42,6 @@ from fedi.audience import (
     PUBLIC_AUDIENCE,
     Visibility,
     addressed,
-    audience_of,
     reach_of,
 )
 from fedi.selectors import (
@@ -48,9 +55,11 @@ from fedi.selectors import (
     audiences_readable_by,
     flatten_thread,
     follow_counts,
+    follow_offer,
     follow_panel,
     follow_rows,
     may_read_post,
+    members_named,
     newest_per_note,
     post_pages,
     posts_held,
@@ -84,16 +93,17 @@ from moviebuff.shelves import (
     read_shelf,
     shelf_view,
 )
-from moviebuff.throttle import client_address, within_budget
-from moviebuff.version import REPOSITORY, running_version
+from moviebuff.throttle import client_address, log_in_first, may_reach_out, within_budget
+from moviebuff.version import REPOSITORY, running_version, source_url
 from moviebuff.visibility import (
     FOR_A_FOLLOWER,
     follows_from_afar,
     may_read_ours,
     readable,
 )
+from moviebuff.watchlist_comparison import compared
 from movies.models import Movie
-from users.models import RegistrationMode, get_or_create_profile
+from users.models import HIDDEN_RESTRICTIONS, RegistrationMode, get_or_create_profile
 from users.selectors_sign_ups import registration_mode
 
 from .actors.document import actor_document, instance_actor_document
@@ -122,17 +132,17 @@ from .models import (
     FediFollowing,
     FediInboxActivity,
     FediInstanceActor,
-    FediLike,
     FediReaction,
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteState,
     FediReply,
-    FediShare,
     is_suspended_member,
 )
+from .selectors_nodeinfo import nodeinfo_usage
 from .services.hashtags import hidden_hashtags
 from .services.movies import ensure_movie_from_note
+from .services.note_collections import likes_of, public_answers_of, public_shares_of, served
 from .services.notes import note_document
 from .services.reactions import NotOpenToAll, known_post, put_reaction, take_reaction
 from .services.readers import read_again
@@ -143,10 +153,13 @@ from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
 from .serving import (
     as2,
+    open_to_browsers,
     page_number,
+    paged_collection,
     reader_for,
     refused,
     shaped_by_signer,
+    shared,
     signed_reads_budgeted,
     signer_for,
 )
@@ -159,10 +172,12 @@ from .tasks import (
 )
 from .utils import (
     absolute_url,
+    activity_address,
     address_in,
     costing_only_the_note,
     is_activitypub_media_type,
     normalize_ap_id,
+    note_address,
     parse_signature_header,
     read_each_note,
     sanitize_remote_html,
@@ -176,11 +191,10 @@ from .utils_remote import (
     peer_link,
 )
 
-PAGE_SIZE = 10
 TIMELINE_PAGE_SIZE = 20
 
-# Said where a boost of a post not written for everyone is refused: a boost
-# publishes it to everyone. See fedi.services.reactions.
+# Said where a boost of a post not written for everyone is refused: a boost publishes it to
+# everyone.
 NOT_PUBLIC_BOOST = gettext_lazy("This post isn't public: it can't be boosted.")
 ANSWER_TOO_WIDE = gettext_lazy("An answer can't reach more people than the post it answers.")
 
@@ -194,46 +208,17 @@ def _sanitize_html(html: str) -> str:
     return sanitize_remote_html(html)
 
 
-def _extract_delete_target_id(obj) -> str:
-    """Accepte toutes les formes de Delete:
-    - object: "https://remote/objects/123"
-    - object: {"id":"https://remote/objects/123", "type":"Note"|"Tombstone"|...}
-    - object: {"object":"https://remote/objects/123"}  # certains serveurs
-    - object: {"atomUri":"https://remote/objects/123"}  # ex: Mastodon Tombstone
-    """
-    if isinstance(obj, str):
-        return normalize_ap_id(obj)
-    if isinstance(obj, dict):
-        return normalize_ap_id(obj.get("atomUri") or obj.get("id") or obj.get("object") or "")
-    return ""
-
-
 def _local_stream(viewer, *, widely=False, **narrowing):
     """This server's own posts, newest first, shaped for a feed to merge.
 
-    ``viewer`` is who the feed is drawn for: nothing by an account kept from
-    them is in it (:func:`unseen_by`). A feed of strangers is ``widely``, and
-    keeps out every member the moderators limited, as it does accounts elsewhere.
-
-    ``at`` is what the streams a feed reads are put in order by, and each says
-    it in its own terms: a post of ours was written the moment it was stored, a
-    peer's says so itself, and a boost is new when it reaches us however old the
-    post under it.
-
-    Answers among them. They were kept out on the grounds that half a
-    conversation reads as nothing in a feed of films, which was true of a card
-    that said nothing about the other half — and was never true of a peer's
-    answers, which the stream beside this one has always carried. Both sides now
-    name what they answer above the byline (:mod:`fedi.answers`), so the same act
-    by two people on two servers reaches a reader the same way.
+    Nothing by an account kept from ``viewer`` (:func:`unseen_by`).
     """
     posts = FediActivity.objects.filter(
         type__in=["Create", "Update"],
         payload__object__type="Note",
         deleted_at__isnull=True,
-        # A feed says what is happening. Somebody importing a decade of
-        # viewings did not watch a decade of films this afternoon, and
-        # their account's page is where that history is read.
+        # A feed says what is happening: an imported decade of viewings was not watched this
+        # afternoon.
         backfilled=False,
         **narrowing,
     )
@@ -256,14 +241,7 @@ def _local_stream(viewer, *, widely=False, **narrowing):
 def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowing):
     """What other servers have sent us, in the same shape and the same order.
 
-    ``narrowing`` is applied to the post that stands for each note, after the
-    edits are settled: an author who narrowed a post, or took a word or a title
-    out of it, leaves no earlier version showing where the latest does not.
-    ``authors`` is applied before, since an edit never changes who wrote a post.
-    Given a ``reader``, only what they may read is kept (:func:`readable_posts`).
-    Whatever the feed, nothing by an account kept from ``viewer`` is; a feed of
-    strangers is ``widely``, and keeps out every server and account the
-    moderators limited. Never a post a moderator removed.
+    ``narrowing`` applies to the post that stands for each note, after edits settle.
     """
     posts = unseen_by(
         without_removed(
@@ -335,9 +313,8 @@ def _read_page_of_notes(
     note_ids = []
     note_movies: dict[str, int] = {}
     for _sender_id, obj in posts:
-        # Keyed the way the tables are — see ``note_id_of`` in fedi/models.py —
-        # rather than as the peer spelled it, or nothing counted under a NeoDB
-        # post would ever find its card.
+        # Keyed as the tables are (``note_id_of`` in fedi/models.py): as the peer spelled it,
+        # nothing counted under a NeoDB post would find its card.
         note_id = address_in(obj.get("id"))
         mid = _film_id_of(obj)
         if mid:
@@ -363,7 +340,9 @@ def _read_page_of_notes(
         answered=read_each_note(
             lambda notes: answering(notes, reader=request.user), [obj for _, obj in posts]
         ),
-        lists=read_each_note(list_previews, posts),
+        lists=read_each_note(
+            lambda notes: list_previews(notes, reaches_out=may_reach_out(request)), posts
+        ),
     )
 
 
@@ -400,8 +379,7 @@ def _feed_cards(request, rows) -> list:
     page = _read_page_of_notes(request, posts)
     activities = []
     for act, (sender, obj) in zip(rows, posts, strict=True):
-        # A post of ours is at home under its own id; a peer's is drawn on a
-        # page of this server's own, and that is the address the card carries.
+        # A post of ours is at home under its own id; a peer's is drawn on a page here.
         ours = "actor__user__username" in act
         author, shared_by = {}, None
         with costing_only_the_note(obj):
@@ -417,8 +395,7 @@ def _feed_cards(request, rows) -> list:
             local_url="" if ours else reverse("remote_note", args=[act["id"]]),
             shared_by=shared_by,
         )
-        # The reader's own post: the feed is not where it is taken down, and
-        # nobody reports their own.
+        # The reader's own post: not taken down from the feed, and nobody reports their own.
         card["mine"] = act.get("actor__user__username") == request.user.get_username()
         activities.append(card)
     guard(activities, request.user)
@@ -457,11 +434,8 @@ def subscribed_timeline(request):
     """What the accounts a member follows have posted, wherever they are hosted."""
     if not request.user.is_authenticated:
         return redirect("login")
-    # An identity is minted when a profile is saved, and only while ActivityPub
-    # is switched on — so a member who joined before it was, or on a server
-    # running with it off, has none. They follow nobody, which is what the page
-    # already knows how to say. This is where "/" now sends a member, and the
-    # page that opens the app is the last one allowed to fail on a missing row.
+    # An identity is minted only while ActivityPub is on, so an older member may have none: they
+    # follow nobody.
     actor = getattr(request.user, "fediactor", None)
     following_ids = (
         list(
@@ -472,10 +446,8 @@ def subscribed_timeline(request):
         if actor
         else []
     )
-    # Nobody follows themselves, so this feed holds everything its reader did
-    # not write. Asked for on the page, their own account is read alongside the
-    # ones they follow — and only for posts written here, since that is where
-    # theirs are.
+    # Nobody follows themselves: asked for, the reader's own account is read too, for posts written
+    # here only.
     profile = getattr(request.user, "userprofile", None)
     shows_own_posts = bool(actor and profile and profile.feed_shows_own_posts)
     authors = [*following_ids, actor.actor_id] if shows_own_posts else following_ids
@@ -501,30 +473,9 @@ def local_timeline(request):
 
 
 def network_timeline(request):
-    """Everything this server has, wherever it came from — its own posts included.
+    """Everything this server has, wherever it came from, its own posts included.
 
-    The widest of the three: what was written here, and what any other server
-    has sent us, whether or not the reader follows whoever wrote it. That second
-    half is what this server has actually received, which is narrower than the
-    Fediverse and is the honest limit of the word "everywhere" — nothing here
-    walks out to fetch a stranger's post while a page is being drawn.
-
-    Boosts are left out, and not by omission: a boost is read for the post it
-    carries, that post is a row in the stream below whoever passed it on, and
-    reading both would put it on the page twice.
-
-    And it is kept to films and series: a post naming one, or an answer anywhere
-    down a conversation that started from one. One member following an account
-    that talks about everything would otherwise hand everything to everyone
-    here — along with the strangers that account answered, whose posts are
-    fetched to say what it was answering. Whoever follows it still reads it all
-    in the feed they follow. See :mod:`fedi.services.topic`.
-
-    Open to guests, like the feed of this server: both hold only what was
-    written for everyone. Public on this side, and listed on the other — a
-    peer's post is here because somebody follows its author, and one written
-    for that author's followers, or kept off the timelines, is not ours to
-    widen (:mod:`fedi.audience`).
+    Kept to films and series, or one chatty followed account would hand everyone everything.
     """
     return _feed_response(
         request,
@@ -539,15 +490,9 @@ def network_timeline(request):
 
 
 def tag_timeline(request, name):
-    """What is filed under one hashtag — the address every hashtag we publish names.
+    """What is filed under one hashtag, the address every hashtag we publish names.
 
-    Read the way the feed of every server is, by anyone: our own public posts,
-    and what other servers sent under the same word — listed by their author,
-    and about a film or a series, since a word as common as ``#movie`` is used
-    by accounts that talk about everything.
-
-    A word spelled another way (``#Movie``) is sent on to the one spelling it is
-    filed under, so a page has one address to be kept and shared under.
+    Open to anyone; peers' posts only if listed and about a title; ``#Movie`` redirects.
     """
     key = hashtag_key(name)
     if not key or any(ch.isspace() for ch in key):
@@ -555,8 +500,7 @@ def tag_timeline(request, name):
     if key != name:
         return redirect("tag_timeline", name=key, permanent=True)
     if key in hidden_hashtags():
-        # The page still answers: a link to it in somebody's post is not broken,
-        # it only lists nothing here.
+        # The page still answers: a link in somebody's post is not broken, it lists nothing here.
         return _feed_response(request, (), "tag", tag=key, hidden=True)
     filed = {"hashtags__contains": f" {key} "}
     streams = (
@@ -566,68 +510,47 @@ def tag_timeline(request, name):
     return _feed_response(request, streams, "tag", tag=key)
 
 
-DISCOVER_WINDOW_S = 3600
-TOO_MANY_LOOKED_UP = gettext_lazy(
-    "Too many accounts on other servers were looked up from here. Sign in, or try again in an hour."
-)
-
-
 def remote_profile(request, actor_host, username):
     """Render a profile page for a remote ActivityPub actor.
 
-    An account we have never seen is discovered with WebFinger (RFC7033 §3.1)
-    and retrieved per ActivityPub §3.2, because there is no other way to learn
-    who it is. Every visit after that one is answered from
-    :class:`FediRemoteActor`, and the profile is brought up to date in the
-    background: reading this page waits on no other server, and still shows
-    what we know when that server is down. An account on a server the
-    moderators suspended has no page here.
+    An unseen account is discovered by WebFinger, for signed-in visitors only.
     """
 
     if not settings.ACTIVITYPUB_ENABLED or is_suspended(f"https://{actor_host}/"):
         raise Http404
 
-    walk_allowed = None
+    reaches_out = may_reach_out(request)
     remote_actor = _cached_remote_actor(actor_host, username)
     if remote_actor is None:
-        walk_allowed = may_discover(request)
-        if not walk_allowed:
-            return too_many_looked_up(request)
+        if not reaches_out:
+            return redirect(log_in_first(request.get_full_path()))
         actor_id, actor_data, _display, _avatar = discover_actor(username, actor_host)
         if is_suspended(actor_id):
             raise Http404
         defaults = actor_defaults(actor_id, actor_data)
-        # The page has to print something under the avatar, and an account that
-        # names itself nothing is still reachable by its handle.
+        # The page prints something under the avatar: the handle will do.
         defaults["display_name"] = defaults["display_name"] or username
         remote_actor, _ = FediRemoteActor.objects.update_or_create(id=actor_id, defaults=defaults)
     # The handle's domain need not be the server's: the block is on the server.
     if is_suspended(remote_actor.id):
         raise Http404
-    schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
-    if sync_is_due(remote_actor) and (
-        walk_allowed if walk_allowed is not None else may_discover(request)
-    ):
-        # Both the profile and the outbox are a network walk, and neither one
-        # happens inline.
+    if reaches_out:
+        schedule_revalidation([(remote_actor.id, FediRemoteState.ACTOR)])
+    if reaches_out and sync_is_due(remote_actor):
+        # Both the profile and the outbox are a network walk, never inline.
         _queue(sync_remote_actor_task, remote_actor.id)
 
-    # An account elsewhere that keeps no shelves — a Mastodon account, say — has
-    # no tabs here, but what it said on this server about a film or a series is
-    # still worth reading: its posts naming one, and its answers in the
-    # conversations that began from one. The rest of what it says stays on its
-    # own server, as it did.
+    # An account that keeps no shelves (a Mastodon one) has no tabs here, but its posts naming a
+    # title, and answers in threads from one, are still read.
     about_titles_only = not remote_actor.publishes_entries
     controls = account_controls(request.user, remote_actor.id)
-    # Across a block nothing of theirs is read (see audiences_readable_by), and a
-    # shelf would only be an empty grid saying less than the activity tab does.
+    # Across a block nothing of theirs is read, and a shelf would be an empty grid.
     shelved = not about_titles_only and not controls["apart"]
     tab = request.GET.get("tab", "activity") if shelved else "activity"
     desired_action = {"watching": WATCHING, "watched": WATCHED, "watchlist": WATCHLIST}.get(tab)
 
-    # Held here is not readable by all: a post for the peer's followers reached
-    # this server for the member who follows them, and a stranger reading this
-    # page is not that member.
+    # Held here is not readable by all: a stranger is not the member the followers-only posts
+    # reached.
     audiences = audiences_readable_by(request.user, remote_actor.id)
     notes = newest_per_note(
         without_removed(
@@ -638,16 +561,13 @@ def remote_profile(request, actor_host, username):
             )
         )
     ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {}))
-    # A peer's shelves are what their entries came to, so each tab counts the
-    # titles on it rather than the notes about them — the same number the grid
-    # below draws, and the same thing a member's own page counts.
+    # Each tab counts titles, as the grid below and a member's own page do.
     shelves = peer_shelves(remote_actor, audiences) if remote_actor.publishes_entries else {}
     counts = notes.aggregate(activity=Count("id"))
     for shelf_name in (WATCHING, WATCHED, WATCHLIST):
         counts[shelf_name] = len(shelves.get(shelf_name, ()))
 
-    # What they said back, which puts nothing on a shelf and so belongs to the
-    # activity tab alone.
+    # Answers put nothing on a shelf: they belong to the activity tab.
     answered = FediReply.objects.readable_by(actor_of(request.user)).filter(
         author_actor_id=remote_actor.id, deleted_at__isnull=True
     )
@@ -661,7 +581,8 @@ def remote_profile(request, actor_host, username):
         page_obj, next_page_url = page_of(
             request, peer_lists(remote_actor, request.user), POSTERS_PER_PAGE
         )
-        schedule_list_checks(page_obj)
+        if reaches_out:
+            schedule_list_checks(page_obj)
         for row in page_obj:
             row.description_html = folded_marks(row.description)
             row.posters = preview_works(row)
@@ -676,15 +597,17 @@ def remote_profile(request, actor_host, username):
             counts=counts,
             controls=controls,
         )
-        # Unlisted is kept out of search engines on its author's page, and this
-        # page mirrors theirs.
+        # Unlisted is kept out of search engines on its author's page, which this page mirrors.
         if any(row.visibility != PUBLIC_AUDIENCE for row in page_obj):
             response["X-Robots-Tag"] = "noindex"
         return response
     on_shelf = desired_action and remote_actor.publishes_entries
     shelf = shelf_view(request, tab) if on_shelf else None
     if on_shelf and shelf["view"] == POSTERS:
-        shown, shelf = read_shelf(request, tab, shelves[tab])
+        held, comparison = (
+            compared(request, shelves[tab]) if tab == WATCHLIST else (shelves[tab], None)
+        )
+        shown, shelf = read_shelf(request, tab, held)
         page_obj, next_page_url = page_of(request, shown, POSTERS_PER_PAGE)
         return _peer_tab_page(
             request,
@@ -697,6 +620,7 @@ def remote_profile(request, actor_host, username):
                 "next_page_url": next_page_url,
                 "active_tab": tab,
                 "shelf": shelf,
+                "comparison": comparison,
             },
             counts=counts,
             controls=controls,
@@ -708,8 +632,8 @@ def remote_profile(request, actor_host, username):
         .order_by("-at")
         .values("id", "payload", "at", "audience", "listed")
     )
-    # Narrowed to one shelf, the tab is a list of entries and an answer is not
-    # one. Otherwise both are read, merged the way the feed merges its streams.
+    # Narrowed to one shelf the tab lists entries, which an answer is not; otherwise streams merge
+    # as in the feed.
     streams = (
         (posts,)
         if desired_action
@@ -774,8 +698,7 @@ def remote_profile(request, actor_host, username):
         "moviebuff/partials/activity_feed.html",
         context,
     )
-    # A post its author kept off the timelines is kept out of search engines on
-    # its own page here, and drawn on this one it would be indexed all the same.
+    # A post its author kept off the timelines is kept out of search engines here too.
     if any(card["visibility"] != PUBLIC_AUDIENCE for card in activities):
         response["X-Robots-Tag"] = "noindex"
     return response
@@ -784,9 +707,7 @@ def remote_profile(request, actor_host, username):
 def _reading_state(remote_actor):
     """Say how much of a peer's account this server has actually read.
 
-    A peer's page is drawn from what was stored, and reading an account that has
-    posted more than one pass can hold takes several — so a page that says
-    nothing would be claiming a half-read account is all there is to it.
+    A silent page would claim a half-read account is all there is.
     """
     never_synced = remote_actor.publishes_entries and remote_actor.last_synced_at is None
     return {
@@ -810,11 +731,7 @@ def _peer_tab_page(
 ):
     """Draw one of a peer's shelves, or their lists, as a member's own page draws it.
 
-    The same include, the same controls and the same paging as a local page: a
-    grid of posters is a grid of posters whoever's account it belongs to, and
-    the two used to be two different pages for no reason a reader would know.
-    Reached only for an account whose entries this server reads, with no block
-    between, which is the account that can hold lists here.
+    Reached only for an account whose entries are read, with no block between.
     """
     return paged_render(
         request,
@@ -861,55 +778,10 @@ def _remote_follow_panel(request, actor_host, username, *, actor_id):
     )
 
 
-def may_discover(request) -> bool:
-    """Whether this visitor may have an account discovered here, or its outbox walked.
-
-    A member may. Anyone else, within a budget per address: each account read
-    may have hundreds of lists kept and read here, minting accounts costs their
-    server nothing, and looking one up holds a web worker on that server.
-    """
-    return request.user.is_authenticated or within_budget(
-        "fedi:discover",
-        client_address(request),
-        settings.FEDI_DISCOVER_RATELIMIT,
-        window=DISCOVER_WINDOW_S,
-    )
-
-
-def may_walk_a_thread(request) -> bool:
-    """Whether opening a post may send a worker after its conversation for this visitor.
-
-    A member may. Anyone else, within a budget per address, and one of its own: a
-    visitor reading posts should still be able to look an account up. Past it, the
-    post is drawn with what this server holds.
-    """
-    return request.user.is_authenticated or within_budget(
-        "fedi:thread-walk",
-        client_address(request),
-        settings.FEDI_DISCOVER_RATELIMIT,
-        window=DISCOVER_WINDOW_S,
-    )
-
-
-def too_many_looked_up(request):
-    """Answer a visitor past that budget."""
-    messages.error(request, TOO_MANY_LOOKED_UP)
-    return render(
-        request,
-        "moviebuff/search_results.html",
-        {"query": "", "active_type": "all"},
-        status=429,
-    )
-
-
 def _cached_remote_actor(actor_host, username):
     """Return what this server already knows about a handle, if anything.
 
-    A handle is matched case-insensitively because the same account is written
-    both ways, and a miss here means an unnecessary walk to another server. The
-    lookup can still miss legitimately when a domain delegates its WebFinger to
-    another host: the handle says one host and the actor lives on another, and
-    only discovery can tell us so.
+    Case-insensitive; can still miss when a domain delegates WebFinger to another host.
     """
     return FediRemoteActor.objects.filter(
         host__iexact=actor_host, username__iexact=username
@@ -919,8 +791,7 @@ def _cached_remote_actor(actor_host, username):
 def _resolve_remote_actor(actor_host, username):
     """Return the actor IRI, skipping WebFinger when the actor is already known.
 
-    The profile page caches the actor before the button is ever shown, so the
-    common path costs no network round trip at all.
+    The profile page caches the actor before the button is shown.
     """
     known = _cached_remote_actor(actor_host, username)
     if known:
@@ -947,20 +818,14 @@ def _follow_response(request, panel, redirect_to, *, message=None, level=message
         return render(request, "fedi/components/follow_button.html", {"follow": panel})
     if message:
         messages.add_message(request, level, message)
-    # A follow acted on from a list belongs back on that list, not on the
-    # profile of whoever was followed.
+    # A follow acted on from a list belongs back on that list.
     return redirect(safe_next(request) or redirect_to)
 
 
 @login_required
 @require_POST
 def follow_user(request, username):
-    """Follow a local user.
-
-    Sends a ``Follow`` activity per ActivityPub §7.1 *Following* when the
-    target user is remote or records the relationship immediately for local
-    accounts.
-    """
+    """Follow a local user: recorded at once, or a ``Follow`` sent for a remote target."""
 
     User = get_user_model()
     target = get_object_or_404(User, username=username)
@@ -975,7 +840,6 @@ def follow_user(request, username):
             % {"handle": panel["handle"]},
             level=messages.ERROR,
         )
-    # A member who approves their followers has been asked, not followed.
     said = (
         _("Follow request sent to %(handle)s.")
         if sent.state == FediFollowing.PENDING
@@ -1019,8 +883,7 @@ def unfollow_user(request, username):
 def follow_remote(request, actor_host, username):
     """Follow any remote ActivityPub actor.
 
-    The request is recorded and the ``Follow`` handed to a worker, so the answer
-    never waits on the remote server.
+    Recorded, then a worker sends the ``Follow``: the answer never waits on the remote server.
     """
 
     if is_suspended(f"https://{actor_host}/"):
@@ -1031,8 +894,8 @@ def follow_remote(request, actor_host, username):
     sent = create_following(request.user.fediactor, actor_id)
     panel = _remote_follow_panel(request, actor_host, username, actor_id=actor_id)
     if sent is None:
-        # Their server has already said it will carry nothing between the two.
-        # Sending it anyway would show a request pending for ever.
+        # Their server has already said it carries nothing between the two: sending would show a
+        # request pending for ever.
         return _follow_response(
             request,
             panel,
@@ -1092,79 +955,36 @@ def follow_state_remote(request, actor_host, username):
 
 
 NODEINFO_SCHEMA = "http://nodeinfo.diaspora.software/ns/schema/"
-# Identity of the software, not of the instance. The NodeInfo schema constrains
-# software.name to ^[a-z0-9-]+$, and peers match on it to spot a sibling server,
-# so this string is a constant rather than a deployment setting.
+# Identity of the software, not the instance: schema ``^[a-z0-9-]+$``; peers match on it to spot a
+# sibling.
 NODEINFO_SOFTWARE_NAME = "moviebuff"
-NODEINFO_REPOSITORY = REPOSITORY
 NODEINFO_HOMEPAGE = REPOSITORY
-
-
-def nodeinfo_public(view):
-    """Let browsers read NodeInfo: crawlers like FediDB fetch it client-side."""
-
-    @wraps(view)
-    def wrapper(request, *args, **kwargs):
-        if request.method == "OPTIONS":
-            response = HttpResponse(status=204)
-        else:
-            response = view(request, *args, **kwargs)
-        response["Access-Control-Allow-Origin"] = "*"
-        response["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"
-        response["Access-Control-Max-Age"] = "86400"
-        return response
-
-    return wrapper
-
-
-def _nodeinfo_active_users(since):
-    """Count local accounts that published anything since ``since``."""
-    return (
-        FediActivity.objects.filter(created_at__gte=since, deleted_at__isnull=True)
-        .values("actor__user_id")
-        .distinct()
-        .count()
-    )
 
 
 def _nodeinfo_document(version):
     """Build the NodeInfo document for schema ``version``."""
-    User = get_user_model()
-    now = timezone.now()
     software = {
         "name": NODEINFO_SOFTWARE_NAME,
         "version": str(running_version()),
     }
     if version == "2.1":
-        # 2.0 pins additionalProperties to false; these two arrived with 2.1.
-        software["repository"] = NODEINFO_REPOSITORY
+        # 2.0 pins additionalProperties to false; these two came with 2.1.
+        software["repository"] = source_url()
         software["homepage"] = NODEINFO_HOMEPAGE
     return {
         "version": version,
         "software": software,
-        # "neodb" is not in NodeInfo's protocol enum; it is the token NeoDB and
-        # its siblings advertise to recognise one another as film and TV
-        # catalogues, read past the standard set, while "activitypub" keeps the
-        # node legible to every other reader.
+        # "neodb" is not in NodeInfo's protocol enum: it is how NeoDB and siblings recognise film
+        # and TV catalogues.
         "protocols": ["activitypub", "neodb"],
         "services": {"inbound": [], "outbound": []},
         "openRegistrations": registration_mode() != RegistrationMode.CLOSED,
-        "usage": {
-            "users": {
-                "total": User.objects.count(),
-                "activeMonth": _nodeinfo_active_users(now - timedelta(days=30)),
-                "activeHalfyear": _nodeinfo_active_users(now - timedelta(days=180)),
-            },
-            "localPosts": FediActivity.objects.filter(
-                type="Create", payload__object__type="Note", deleted_at__isnull=True
-            ).count(),
-        },
+        "usage": nodeinfo_usage(timezone.now()),
         "metadata": {
             "nodeName": settings.NODEINFO_NODE_NAME,
             "nodeDescription": settings.NODEINFO_NODE_DESCRIPTION,
-            # Driven by the deployment rather than an operator string, so the dev
-            # mirror reports "development" and production "production" and a peer
-            # can tell a canary apart from the instance it shadows.
+            # From the deployment, so a canary (the dev mirror says "development") differs from the
+            # instance it shadows.
             "nodeEnvironment": settings.DJANGO_ENV,
         },
     }
@@ -1172,12 +992,12 @@ def _nodeinfo_document(version):
 
 def _nodeinfo_response(version):
     """Serve a NodeInfo document under the content type its schema calls for."""
-    response = JsonResponse(_nodeinfo_document(version))
+    response = shared(JsonResponse(_nodeinfo_document(version)))
     response["Content-Type"] = f'application/json; profile="{NODEINFO_SCHEMA}{version}#"'
     return response
 
 
-@nodeinfo_public
+@open_to_browsers
 def nodeinfo_wellknown(request):
     """Point discovery at the NodeInfo documents this server serves."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1194,10 +1014,10 @@ def nodeinfo_wellknown(request):
             },
         ]
     }
-    return JsonResponse(data)
+    return shared(JsonResponse(data))
 
 
-@nodeinfo_public
+@open_to_browsers
 def nodeinfo_2_1(request):
     """Expose NodeInfo 2.1 metadata."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1205,7 +1025,7 @@ def nodeinfo_2_1(request):
     return _nodeinfo_response("2.1")
 
 
-@nodeinfo_public
+@open_to_browsers
 def nodeinfo_2_0(request):
     """Expose NodeInfo 2.0 metadata (compat)."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1219,6 +1039,33 @@ def moviebuff_wellknown(request):
     return JsonResponse(data)
 
 
+HOST_META_TYPES = ["application/xrd+xml", "application/json", "application/jrd+json"]
+HOST_META = """<?xml version="1.0" encoding="UTF-8"?>
+<XRD xmlns="http://docs.oasis-open.org/ns/xri/xrd-1.0">
+  <Link rel="lrdd" template={template}/>
+</XRD>
+"""
+
+
+@open_to_browsers
+def host_meta(request, as_json=False):
+    """Point at WebFinger for the servers that look for it there first (RFC 6415), as Mastodon."""
+    if not settings.ACTIVITYPUB_ENABLED:
+        raise Http404
+    template = f"{absolute_url(reverse('webfinger'))}?resource={{uri}}"
+    if as_json or "json" in (request.get_preferred_type(HOST_META_TYPES) or ""):
+        response = JsonResponse({"links": [{"rel": "lrdd", "template": template}]})
+    else:
+        response = HttpResponse(
+            HOST_META.format(template=quoteattr(template)),
+            content_type="application/xrd+xml; charset=utf-8",
+        )
+    if not as_json:
+        patch_vary_headers(response, ["Accept"])
+    return shared(response)
+
+
+@open_to_browsers
 def webfinger(request):
     """Return a minimal WebFinger JRD for a local ActivityPub actor."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1228,20 +1075,13 @@ def webfinger(request):
     if not resource:
         raise Http404
 
-    # Accept either a WebFinger acct: URI or an HTTPS profile/actor URL
-    username = None
-    domain = None
-    subject = resource
-
     if resource.startswith("acct:"):
         match = re.match(r"^acct:([^@]+)@([^@]+)$", resource)
         if not match:
             raise Http404
         username, domain = match.groups()
-        subject = f"acct:{username}@{domain}"
     else:
         parsed = urlparse(resource)
-        # WebFinger supports 'https' URIs as query targets (RFC 7033 §4.5)
         if parsed.scheme != "https":
             raise Http404
         domain = parsed.hostname
@@ -1252,37 +1092,37 @@ def webfinger(request):
             if not match:
                 raise Http404
             username = match.group(1)
-        # Canonicalize subject to the actor URL (RFC 7033 §4.4.1)
-        subject = absolute_url(reverse("actor", args=[username]))
 
-    parsed_domain = urlparse(settings.ACTIVITYPUB_DOMAIN.rstrip("/"))
-    host = parsed_domain.hostname
-    if domain != host:
+    host = urlparse(settings.ACTIVITYPUB_DOMAIN.rstrip("/")).hostname
+    # Host names and, as on Mastodon, account names are matched whatever their case.
+    if (domain or "").lower() != host:
         raise Http404
     if username.lower() == FediInstanceActor.username():
-        # The server's own actor, whose name no member may take: a peer that
-        # meets a signature it has not seen before asks here who signed it.
+        # The server's own actor, whose name no member may take: peers ask here who signed.
         return _instance_jrd(
-            subject if resource.startswith("acct:") else absolute_url(reverse("instance_actor"))
+            f"acct:{username.lower()}@{host}"
+            if resource.startswith("acct:")
+            else absolute_url(reverse("instance_actor"))
         )
 
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404 from None
+    user = _member_named(username)
+    if user is None:
+        raise Http404
 
     profile = get_or_create_profile(user)
     if not profile.fedi_enabled or not profile.fedi_discoverable:
         raise Http404
 
+    # Answered in the member's own spelling, whatever the peer asked with.
+    username = user.username
     actor_url = absolute_url(reverse("actor", args=[username]))
     profile_url = absolute_url(reverse("user_profile_legacy", args=[username]))
-    aliases = [profile_url]
+    acct = f"acct:{username}@{host}"
     if resource.startswith("acct:"):
-        aliases.append(actor_url)
+        subject, aliases = acct, [profile_url, actor_url]
     else:
-        aliases.append(f"acct:{username}@{host}")
+        # Canonicalised to the actor URL (RFC 7033 §4.4.1).
+        subject, aliases = actor_url, [profile_url, acct]
 
     data = {
         "subject": subject,
@@ -1301,7 +1141,6 @@ def webfinger(request):
         ],
     }
     if profile.avatar_url:
-        # WebFinger RFC 7033 §4.4 allows additional link relations such as avatars.
         media_type, _ = mimetypes.guess_type(profile.avatar_url)
         data["links"].append(
             {
@@ -1317,14 +1156,60 @@ def webfinger(request):
         content_type="application/jrd+json",
         status=200,
     )
-    return JsonResponse(data, content_type="application/jrd+json")
+    return shared(JsonResponse(data, content_type="application/jrd+json"))
+
+
+def _member_named(username: str):
+    """Return the member ``username`` names, however a peer spelled its case."""
+    return members_named([username]).get(username)
+
+
+def _federated_member(username: str) -> AbstractBaseUser:
+    """Return the member whose collections ``username`` addresses, spelled exactly; else 404.
+
+    A suspended member has none to serve.
+    """
+    user = get_object_or_404(get_user_model(), username=username)
+    if is_suspended_member(user):
+        raise Http404
+    return user
+
+
+# How long a browser keeps a 301 to a member's spelling.
+REDIRECT_KEPT_FOR = 24 * 60 * 60
+
+
+def in_members_spelling(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
+    """Send a read of a member's address spelled in another case to theirs, query kept (301)."""
+
+    @wraps(view)
+    def read(request: HttpRequest, username: str, *args: Any, **kwargs: Any) -> HttpResponse:
+        try:
+            return view(request, username, *args, **kwargs)
+        except Http404:
+            member = _member_named(username) if request.method in ("GET", "HEAD") else None
+            # A member hidden from others is not confirmed by another spelling either.
+            if (
+                member is None
+                or member.username == username
+                or get_or_create_profile(member).restriction in HIDDEN_RESTRICTIONS
+            ):
+                raise
+        match = resolve(request.path_info)
+        url = reverse(match.view_name, kwargs={**match.kwargs, "username": member.username})
+        query = request.META.get("QUERY_STRING", "")
+        response = HttpResponsePermanentRedirect(f"{url}?{query}" if query else url)
+        # A name freed by an erasure can be taken again in another case.
+        patch_cache_control(response, max_age=REDIRECT_KEPT_FOR)
+        return response
+
+    return read
 
 
 def instance_actor(request: HttpRequest) -> JsonResponse:
     """Return this server's own actor, the one that signs what is fetched for nobody.
 
-    Its document is read unsigned, unredirected and in one form only: a peer
-    checking one of our signatures asks for it as JSON and takes nothing else.
+    Read unsigned, unredirected, as JSON only: a peer checking a signature takes nothing else.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
@@ -1353,9 +1238,10 @@ def _instance_jrd(subject: str) -> JsonResponse:
         "aliases": [actor_url],
         "links": [{"rel": "self", "type": "application/activity+json", "href": actor_url}],
     }
-    return JsonResponse(data, content_type="application/jrd+json")
+    return shared(JsonResponse(data, content_type="application/jrd+json"))
 
 
+@in_members_spelling
 def actor(request, username):
     """Return an ActivityPub Person or HTML profile for a local user."""
     User = get_user_model()
@@ -1365,8 +1251,7 @@ def actor(request, username):
     if not wants_activitypub(request):
         from users.views import user_profile as html_user_profile
 
-        # One address, two representations: whatever caches it has to be told
-        # that which one it gets back depends on what it asked for.
+        # One address, two representations: caches must vary on what was asked for.
         response = html_user_profile(request, username)
         patch_vary_headers(response, ["Accept"])
         return response
@@ -1376,7 +1261,7 @@ def actor(request, username):
 
     data = actor_document(user, profile=profile, actor=user.fediactor)
 
-    response = JsonResponse(data, content_type="application/activity+json")
+    response = shared(JsonResponse(data, content_type="application/activity+json"))
     response["Vary"] = "Accept"
     log_evt(
         "actor.get",
@@ -1395,23 +1280,18 @@ def actor(request, username):
     return response
 
 
+@in_members_spelling
 @signed_reads_budgeted
 def outbox(request, username):
     """Return a paginated outbox for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    User = get_user_model()
-    user = get_object_or_404(User, username=username)
+    user = _federated_member(username)
     profile = get_or_create_profile(user)
-    if is_suspended_member(user):
-        raise Http404
     if not wants_activitypub(request):
-        # An outbox is an address for other servers. A reader who lands on it
-        # wants the account, and the account has one page — which used to draw
-        # this same feed a fourth time, under a title of its own, canonical to
-        # somewhere else. The redirect still has to say it is one of two
-        # answers this address gives, or a cache will hand it to the next peer.
+        # An outbox is for other servers; a reader wants the account's page. The redirect must still
+        # say it is one of two answers this address gives, or a cache hands it to the next peer.
         response = redirect(f"{reverse('actor', args=[username])}?tab=activity")
         patch_vary_headers(response, ["Accept"])
         return response
@@ -1425,46 +1305,17 @@ def outbox(request, username):
     kept_out = reads_nothing_of(actor, signer)
     if kept_out:
         shown = ()
-    # Never what was written for the accounts it names: they were sent it.
     elif signer and follows_from_afar(signer, actor):
         shown = FOR_A_FOLLOWER
     else:
         shown = OPEN_VISIBILITIES
-    activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown).order_by(
-        "-created_at"
+    activities = actor.activities.filter(deleted_at__isnull=True, visibility__in=shown)
+    data = paged_collection(
+        absolute_url(reverse("outbox", args=[username])),
+        activities,
+        request.GET.get("page"),
+        lambda page: served([as_first_sight(a.payload, a.ap_id) for a in page]),
     )
-    outbox_url = absolute_url(reverse("outbox", args=[username]))
-    total = activities.count()
-    page = request.GET.get("page")
-
-    if page:
-        page = page_number(page)
-        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-        start = (page - 1) * PAGE_SIZE
-        end = start + PAGE_SIZE
-        items = [as_first_sight(a.payload) for a in activities[start:end]]
-        data = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"{outbox_url}?page={page}",
-            "type": "OrderedCollectionPage",
-            "partOf": outbox_url,
-            "orderedItems": items,
-        }
-        if page < last_page:
-            data["next"] = f"{outbox_url}?page={page + 1}"
-        if page > 1:
-            data["prev"] = f"{outbox_url}?page={page - 1}"
-        return as2(data, signer=signer or kept_out)
-
-    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": outbox_url,
-        "type": "OrderedCollection",
-        "totalItems": total,
-        "first": f"{outbox_url}?page=1",
-        "last": f"{outbox_url}?page={last_page}",
-    }
     return as2(data, signer=signer or kept_out)
 
 
@@ -1474,28 +1325,20 @@ def _wants_collection_json(request) -> bool:
     return "application/activity+json" in accept or "application/ld+json" in accept
 
 
-def _row_follow_panel(request, row, *, next_url, relation):
-    """Return the button for one row of a follow list."""
-    if row["is_local"]:
-        args = [row["username"]]
-        names = ("follow_user", "unfollow_user", "follow_state_user")
-    else:
-        args = [row["host"], row["username"]]
-        names = ("follow_remote", "unfollow_remote", "follow_state_remote")
-    follow_url, unfollow_url, state_url = (reverse(n, args=args) for n in names)
-    return follow_panel(
-        request.user,
-        row["actor_id"],
-        follow_url=follow_url,
-        unfollow_url=unfollow_url,
-        state_url=state_url,
-        handle=row["handle"],
-        next_url=next_url,
-        # One poll per pending row would turn a page into a burst of requests.
-        live=False,
-        relation=relation,
-        approves=row["approves"],
+def _ask_after_unknown_accounts(rows) -> None:
+    """Have a worker read the profile of each account in ``rows`` never kept here.
+
+    Asked once; the sweep keeps at it, so reopening costs one query.
+    """
+    unknown = {normalize_ap_id(row["actor_id"]) for row in rows if not row["known"]}
+    if not unknown:
+        return
+    asked = set(
+        FediRemoteState.objects.filter(kind=FediRemoteState.ACTOR, ap_id__in=unknown).values_list(
+            "ap_id", flat=True
+        )
     )
+    schedule_revalidation((actor_id, FediRemoteState.ACTOR) for actor_id in sorted(unknown - asked))
 
 
 def _follow_collection_page(request, username, *, kind):
@@ -1504,34 +1347,32 @@ def _follow_collection_page(request, username, *, kind):
     user = get_object_or_404(User, username=username)
     profile = get_or_create_profile(user)
     is_owner = request.user.is_authenticated and request.user == user
-    # A member who left the Fediverse keeps their own lists, and shows nobody else.
-    # Who asked to follow them is theirs alone to see. A suspended one shows nothing.
+    # A member who left the Fediverse keeps their own lists and shows nobody else; requests are
+    # theirs alone. A suspended one shows nothing.
     if (not profile.fedi_enabled or kind == REQUESTS or is_suspended_member(user)) and not is_owner:
         raise Http404
 
     actor = getattr(user, "fediactor", None)
     rows = follow_rows(actor, kind, include_pending=is_owner)
     page_obj, next_page_url = page_of(request, rows, FOLLOW_LIST_PAGE_SIZE)
+    if may_reach_out(request):
+        _ask_after_unknown_accounts(page_obj.object_list)
     here = request.get_full_path()
     relations = relations_of(request.user, [r["actor_id"] for r in page_obj.object_list])
     for row in page_obj.object_list:
-        row["is_self"] = (
-            row["is_local"]
-            and request.user.is_authenticated
-            and row["username"] == request.user.username
-        )
-        # The member's own say over who follows them: let in or turn away who is
-        # asking, and send away who is already there.
+        # The member's own say: let in or turn away who asks, and send away who is there.
         row["answer"] = is_owner and kind == REQUESTS
         row["removable"] = is_owner and kind == FOLLOWERS
         row["follow"] = (
             None
-            if row["is_self"] or not row["actionable"] or row["answer"]
-            else _row_follow_panel(
-                request,
-                row,
+            if not row["actionable"] or row["answer"]
+            else follow_offer(
+                request.user,
+                row["actor_id"],
+                row["handle"],
                 next_url=here,
                 relation=relations.get(row["actor_id"]),
+                approves=row["approves"],
             )
         )
     return paged_render(
@@ -1606,30 +1447,21 @@ def remove_follower(request: HttpRequest, username: str) -> HttpResponse:
     return redirect(safe_next(request) or reverse("followers", args=[username]))
 
 
+@in_members_spelling
 def shelf(request, username, shelf):
-    """Serve one member's shelf as the collection of what is on it right now.
+    """Serve one member's shelf as the collection of what is on it.
 
-    The other half of an entry's federation, and the half a note stream cannot
-    carry: a note says what somebody said on a day, this says where they stand
-    today. A peer that has missed activities, or has never seen any, reads the
-    whole standing here in one fetch instead of replaying a timeline and hoping.
-
-    Unpaginated on purpose: a shelf is a standing, and a standing that needs
-    paging through is one nobody can act on. It is the smallest document that
-    answers the question, so it stays cheap enough to refetch.
+    Unpaginated: a standing nobody can page through is useless to a peer that missed activities.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
     shelf_state = WIRE_TO_SHELF_STATE.get(shelf)
     if shelf_state is None:
         raise Http404("No such shelf")
-    user = get_object_or_404(get_user_model(), username=username)
-    if is_suspended_member(user):
-        raise Http404
+    user = _federated_member(username)
     profile = getattr(user, "userprofile", None)
-    # A member who publishes nothing has no public standing either: the shelf is
-    # served empty rather than made a way around their own setting. So does one
-    # whose reader is kept from them, or the outbox it empties is read off here.
+    # A member who publishes nothing has no public standing: served empty, as for a reader kept from
+    # them.
     kept_out = bool(profile and profile.fedi_enabled) and refused(request, user.fediactor)
     published = profile and profile.fedi_enabled and not kept_out
     items = shelf_items(user, shelf_state) if published else []
@@ -1646,6 +1478,7 @@ def shelf(request, username, shelf):
     return shaped_by_signer(response, refused=kept_out)
 
 
+@in_members_spelling
 def followers(request, username):
     """Return a paginated followers collection for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1654,58 +1487,26 @@ def followers(request, username):
     if not _wants_collection_json(request):
         return _follow_collection_page(request, username, kind=FOLLOWERS)
 
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404 from None
-
-    profile = get_or_create_profile(user)
-    if not profile.fedi_enabled or is_suspended_member(user):
+    user = _federated_member(username)
+    if not get_or_create_profile(user).fedi_enabled:
         raise Http404
 
     actor = user.fediactor
-    followers_url = absolute_url(reverse("followers", args=[username]))
-    followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED).order_by("-created_at")
+    followers_qs = actor.followers.filter(state=FediFollower.ACCEPTED)
     kept_out = refused(request, actor)
     if kept_out:
         followers_qs = followers_qs.none()
-    total = followers_qs.count()
-    page = request.GET.get("page")
-
-    if page:
-        page = page_number(page)
-        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-        start = (page - 1) * PAGE_SIZE
-        end = start + PAGE_SIZE
-        items = [f.remote_actor_id for f in followers_qs[start:end]]
-        data = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"{followers_url}?page={page}",
-            "type": "OrderedCollectionPage",
-            "partOf": followers_url,
-            "orderedItems": items,
-        }
-        if page < last_page:
-            data["next"] = f"{followers_url}?page={page + 1}"
-        if page > 1:
-            data["prev"] = f"{followers_url}?page={page - 1}"
-        response = JsonResponse(data, content_type="application/activity+json")
-        return shaped_by_signer(response, refused=kept_out)
-
-    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": followers_url,
-        "type": "OrderedCollection",
-        "totalItems": total,
-        "first": f"{followers_url}?page=1",
-        "last": f"{followers_url}?page={last_page}",
-    }
+    data = paged_collection(
+        absolute_url(reverse("followers", args=[username])),
+        followers_qs,
+        request.GET.get("page"),
+        lambda page: [f.remote_actor_id for f in page],
+    )
     response = JsonResponse(data, content_type="application/activity+json")
     return shaped_by_signer(response, refused=kept_out)
 
 
+@in_members_spelling
 def following(request, username):
     """Return a paginated following collection for a local user."""
     if not settings.ACTIVITYPUB_ENABLED:
@@ -1714,54 +1515,21 @@ def following(request, username):
     if not _wants_collection_json(request):
         return _follow_collection_page(request, username, kind=FOLLOWING)
 
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        raise Http404 from None
-
-    profile = get_or_create_profile(user)
-    if not profile.fedi_enabled or is_suspended_member(user):
+    user = _federated_member(username)
+    if not get_or_create_profile(user).fedi_enabled:
         raise Http404
 
     actor = user.fediactor
-    following_url = absolute_url(reverse("following", args=[username]))
-    following_qs = actor.following.filter(state=FediFollowing.ACCEPTED).order_by("-created_at")
+    following_qs = actor.following.filter(state=FediFollowing.ACCEPTED)
     kept_out = refused(request, actor)
     if kept_out:
         following_qs = following_qs.none()
-    total = following_qs.count()
-    page = request.GET.get("page")
-
-    if page:
-        page = page_number(page)
-        last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-        start = (page - 1) * PAGE_SIZE
-        end = start + PAGE_SIZE
-        items = [f.remote_actor_id for f in following_qs[start:end]]
-        data = {
-            "@context": ["https://www.w3.org/ns/activitystreams"],
-            "id": f"{following_url}?page={page}",
-            "type": "OrderedCollectionPage",
-            "partOf": following_url,
-            "orderedItems": items,
-        }
-        if page < last_page:
-            data["next"] = f"{following_url}?page={page + 1}"
-        if page > 1:
-            data["prev"] = f"{following_url}?page={page - 1}"
-        response = JsonResponse(data, content_type="application/activity+json")
-        return shaped_by_signer(response, refused=kept_out)
-
-    last_page = max(1, ceil(total / PAGE_SIZE)) if total else 1
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": following_url,
-        "type": "OrderedCollection",
-        "totalItems": total,
-        "first": f"{following_url}?page=1",
-        "last": f"{following_url}?page={last_page}",
-    }
+    data = paged_collection(
+        absolute_url(reverse("following", args=[username])),
+        following_qs,
+        request.GET.get("page"),
+        lambda page: [f.remote_actor_id for f in page],
+    )
     response = JsonResponse(data, content_type="application/activity+json")
     return shaped_by_signer(response, refused=kept_out)
 
@@ -1776,14 +1544,14 @@ def activity(request, activity_id):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    ap_id = absolute_url(reverse("activity", args=[str(activity_id)]))
+    ap_id = activity_address(activity_id)
     try:
         activity = FediActivity.objects.get(ap_id=ap_id)
     except FediActivity.DoesNotExist:
         raise Http404 from None
 
-    # What was written for fewer than everyone answers its readers, and to
-    # anybody else as though it did not exist — gone included.
+    # What was written for fewer than everyone answers its readers, and as though absent to anybody
+    # else.
     signer = reader_for(
         request,
         actor=activity.actor,
@@ -1792,14 +1560,14 @@ def activity(request, activity_id):
     )
     if activity.deleted_at:
         return HttpResponse(status=410)
-    return as2(activity.payload, signer=signer)
+    # Its own id still answers once its note is edited: as the Create of the note as it stands.
+    return as2(served([as_first_sight(activity.payload, activity.ap_id)])[0], signer=signer)
 
 
 def acting_actor(request):
     """Return the account acting, or ``None`` when it may not act out there.
 
-    Federation is a setting a member can turn off, and an account with it off
-    has no business putting a Like on somebody else's server.
+    A member with federation off must not Like on somebody else's server.
     """
     if not request.user.is_authenticated:
         return None
@@ -1810,10 +1578,9 @@ def acting_actor(request):
 
 
 def _action_bar(request, note_id: str, actor, *, oob: bool = False):
-    """Render the strip of counts under a post, as it stands right now.
+    """Render the strip of counts under a post.
 
-    ``oob`` sends it back beside another answer rather than as the answer —
-    which is how the reply count moves when what was swapped is the thread.
+    ``oob`` sends it beside another answer, so the reply count moves with the thread.
     """
     tally = reactions_for([note_id], actor).get(note_id, {})
     post = {
@@ -1830,8 +1597,7 @@ def _action_bar(request, note_id: str, actor, *, oob: bool = False):
         {
             "post": post,
             "here": request.POST.get("next", ""),
-            # The switch lives beside this strip and is not redrawn with it;
-            # naming it is what keeps the control pointed at its own box.
+            # The switch is not redrawn with the strip; naming it keeps the control on its own box.
             "say_id": f"say-{slugify(note_id)}",
             "oob": oob,
         },
@@ -1841,9 +1607,7 @@ def _action_bar(request, note_id: str, actor, *, oob: bool = False):
 def _page_here_for(note_id: str) -> str:
     """Return this server's page for a post, whoever published it.
 
-    One resolver for the whole site: an answer's address is the page of what it
-    answers plus an anchor, and it is built from this same mapping — two of them
-    disagreeing would put the two halves of one thread on two pages.
+    An answer's address is this page plus an anchor, built from the same mapping.
     """
     return post_pages([note_id]).get(note_id, "")
 
@@ -1858,18 +1622,16 @@ def _toggle_reaction(request, kind: str):
     note_id = normalize_ap_id(request.POST.get("note_id", ""))
     try:
         if not take_reaction(actor, kind, note_id) and put_reaction(actor, kind, note_id) is None:
-            # Nothing here by that name, so nothing to react to.
             raise Http404
     except NotOpenToAll:
-        # Held and readable, and not written for everyone: the strip it was
-        # pressed on was drawn before its author narrowed it. Redrawn below,
-        # it no longer offers the boost; a page drawn again says why.
+        # Held and readable but not for everyone: the strip was drawn before its author narrowed it.
+        # Redrawn, no boost.
         if not request.headers.get("HX-Request"):
             messages.error(request, NOT_PUBLIC_BOOST)
 
     if request.headers.get("HX-Request"):
         return _reaction_bar(request, note_id, actor)
-    # Unscripted, the page is drawn again from where the reader was standing.
+    # Unscripted, the page is drawn again from where the reader was.
     back = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(back, allowed_hosts=None):
         back = _page_here_for(note_id) or "/"
@@ -1879,11 +1641,7 @@ def _toggle_reaction(request, kind: str):
 def _reaction_bar(request, note_id: str, actor):
     """Render, in place, whichever strip the reaction that was put on it belongs to.
 
-    An answer wears a strip of its own — smaller, and with what to do about an
-    answer in it — so answering a liked or boosted answer with a post's strip would
-    swap four small controls for three large ones. Which of the two shapes it wore
-    is a fact about the page it was on, and the page is gone by now: the form
-    sends it back, and it is checked here like any other address from outside.
+    The form says which shape it wore; checked like any address from outside.
     """
     answer = FediReply.objects.filter(ap_id=note_id, deleted_at__isnull=True).first()
     if answer is None:
@@ -1911,8 +1669,7 @@ def reply_post(request):
 
     form = ReplyForm(request.POST)
     if not form.is_valid():
-        # Nothing was sent anywhere, so say what went wrong and give the words
-        # back rather than dropping them.
+        # Nothing was sent, so say what went wrong and give the words back.
         messages.error(
             request,
             " ".join(form.errors.get("content", [])) or _("That reply could not be sent."),
@@ -1931,11 +1688,11 @@ def reply_post(request):
             form.cleaned_data["content"],
             parent_reply=_answered_reply(form.cleaned_data.get("parent_reply"), note_id, actor),
             visibility=form.cleaned_data.get("visibility") or "",
+            language=form.cleaned_data.get("language") or "",
         )
     except AnswerTooWide:
-        # Said where there is a page to say it on. A scripted send is asked to
-        # load that page, which is where the message is drawn: swapped into a
-        # thread, it would land nowhere.
+        # Said where there is a page: a scripted send loads it, as swapped into a thread the message
+        # would land nowhere.
         messages.error(request, ANSWER_TOO_WIDE)
         back = safe_next(request) or _page_here_for(note_id) or "/"
         if request.headers.get("HX-Request"):
@@ -1946,13 +1703,10 @@ def reply_post(request):
     if reply is None:
         raise Http404
     if request.headers.get("HX-Request"):
-        # The thread the answer joined, and the count above it: what a full page
-        # load got right by drawing everything again.
+        # The thread the answer joined and the count above it.
         return _thread_swap(request, note_id, actor, reply)
     messages.success(request, _("Your reply has been sent."))
-    # An answer written under a card in a feed belongs back in that feed. The
-    # thread the post has a page of its own for is where one written there
-    # belongs, and the box on each says which of the two this was.
+    # An answer under a card in a feed returns to that feed; the box says which of the two it was.
     back = safe_next(request) or _page_here_for(note_id) or "/"
     return redirect(f"{back}#reply-{reply.id}")
 
@@ -1960,9 +1714,7 @@ def reply_post(request):
 def _pages_reaching(rows, reply_id: int) -> int:
     """Return how many pages of a thread it takes to reach one answer.
 
-    An answer joins a conversation at the end of it, and a thread long enough
-    to be paged would otherwise put what somebody just wrote on a page they are
-    not looking at — the count would move and the words would not appear.
+    An answer joins at the end: on a paged thread it would otherwise land off screen.
     """
     for index, row in enumerate(rows):
         if row.id == reply_id:
@@ -1971,20 +1723,11 @@ def _pages_reaching(rows, reply_id: int) -> int:
 
 
 def _thread_swap(request, note_id: str, actor, reply):
-    """Answer a sent reply with the thread it joined, and the count above it.
-
-    Two fragments in one response: the conversation, which is what the box was
-    aimed at, and the strip of controls beside it, marked to be swapped where
-    it stands. The box itself is folded and emptied by the page, which is the
-    one part of this that needs no server.
-
-    Which of the two threads is drawn — the preview under a card, or the whole
-    of it on the post's own page — is what the box was in, and the box says so.
-    """
+    """Answer a sent reply with the thread it joined, and the count above it."""
     full = request.POST.get("view") == "page"
     reader = actor_of(request.user)
     if full:
-        rows = flatten_thread(_reply_tree(note_id, actor, reader=reader))
+        rows = flatten_thread(_reply_tree(note_id, actor, reader=reader, reaches_out=True))
         pages = _pages_reaching(rows, reply.id)
         shown = rows[: THREAD_PAGE_SIZE * pages]
         next_page = pages + 1 if len(rows) > len(shown) else 0
@@ -2001,8 +1744,7 @@ def _thread_swap(request, note_id: str, actor, reply):
         .filter(parent_note_id=note_id, deleted_at__isnull=True)
         .count(),
     }
-    # The thread stays folded over a post past the reader, as it was drawn —
-    # but open, since they have just answered in it and want to see where.
+    # Folded over a post past the reader, but open: they just answered in it.
     about = build_card(post)
     guard([about], request.user)
     card["spoiler"] = about["spoiler"]
@@ -2029,8 +1771,8 @@ def delete_reply(request):
     if not form.is_valid():
         raise Http404
     reply = FediReply.objects.filter(id=form.cleaned_data["reply"]).first()
-    # One answer of somebody else's, or none at all: the same nothing either
-    # way. Whose it is, is decided from the answer and not from the form.
+    # Someone else's answer or none: the same nothing; whose it is comes from the answer, not the
+    # form.
     if reply is None or not withdraw_reply(actor, reply):
         raise Http404
 
@@ -2055,10 +1797,7 @@ def boost_post(request):
 def _answered_reply(reply_id, note_id: str, actor):
     """Return the answer this one hangs from, or ``None`` when it hangs from the post.
 
-    Only an answer already under the post being named, and one ``actor`` may
-    read, counts. A hidden field is the caller's to edit, and without this check
-    one could be pointed at any thread on the server — nesting an answer into a
-    conversation it was never part of.
+    Only one already under that post and readable by ``actor``: a hidden field could nest anywhere.
     """
     if not reply_id:
         return None
@@ -2072,14 +1811,10 @@ def _answered_reply(reply_id, note_id: str, actor):
     return answered
 
 
-def _reply_tree(note_id: str, viewer, *, reader) -> list:
+def _reply_tree(note_id: str, viewer, *, reader, reaches_out: bool) -> list:
     """Return what was said back to a note, as roots each carrying its answers.
 
-    Flat in the database and a tree on the page: a reply names the one it
-    answers, and the page has to nest them. A reply whose parent is missing —
-    it was taken down, or never reached us — is shown at the root rather than
-    dropped, because it is still something somebody said about this post. One a
-    moderator removed is kept in its place and drawn as removed.
+    An orphan shows at the root; a removed one is drawn as removed.
     """
     replies = list(
         FediReply.objects.readable_by(reader, removed_too=True)
@@ -2087,9 +1822,11 @@ def _reply_tree(note_id: str, viewer, *, reader) -> list:
         .select_related("parent_reply")
         .order_by("published", "id")
     )
-    again = read_again(replies)
-    schedule_revalidation([(r.ap_id, FediRemoteState.REPLY) for r in replies if r.ap_id in again])
-    # Counted for the whole thread at once, however deeply it nests.
+    if reaches_out:
+        again = read_again(replies)
+        schedule_revalidation(
+            [(r.ap_id, FediRemoteState.REPLY) for r in replies if r.ap_id in again]
+        )
     strip_replies(replies, viewer)
 
     nodes_by_id = {}
@@ -2109,43 +1846,34 @@ def _reply_tree(note_id: str, viewer, *, reader) -> list:
 def _thread_asked_for(request) -> int:
     """Return how many pages of the thread the reader has asked to see.
 
-    A number in the address rather than a cursor: the control that asks for
-    more is a link before it is a swap, and a link a reader can reload has to
-    say how far down the thread it is.
+    A number in the address, so a link a reader can reload says how far down it is.
     """
     try:
         wanted = int(request.GET.get("replies", 1))
     except (TypeError, ValueError):
         return 1
-    # A ceiling, because the number is the reader's to type: sixty is more of
-    # one conversation than the walk that goes and gets it will ever bring back.
+    # A ceiling, as the number is the reader's to type: more than the walk brings back anyway.
     return max(1, min(wanted, 20))
 
 
-def _thread_page(note_id: str, viewer, pages: int, *, reader) -> tuple[list, int]:
+def _thread_page(
+    note_id: str, viewer, pages: int, *, reader, reaches_out: bool
+) -> tuple[list, int]:
     """Return the conversation as far down as it was asked for, and what is left.
 
-    The whole thread is read and the page is cut from it. A thread is bounded
-    everywhere it is filled — nothing here fetches more than sixty answers to a
-    post — so this is a page of a list, not a window on a table.
+    The whole thread is read and cut: it holds sixty answers at most.
     """
     rows = []
     with costing_only_the_note(note_id):
-        rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader))
+        rows = flatten_thread(_reply_tree(note_id, viewer, reader=reader, reaches_out=reaches_out))
     shown = rows[: THREAD_PAGE_SIZE * pages]
     return shown, pages + 1 if len(rows) > len(shown) else 0
 
 
-def _answered_card(obj: dict, reader):
+def _answered_card(obj: dict, reader, *, reaches_out: bool = False):
     """Return the post this one answers, as a card, when ``reader`` may read it.
 
-    Above the post on its own page, the way every server of this kind shows a
-    conversation: a reply read on its own is a card a reader cannot place. One
-    step up and no further — the line the card already carries names the rest.
-
-    Nothing for an answer to an answer. What is above it is not a post and has
-    no card; drawing the post the whole thread hangs from instead would put one
-    author above a line naming another.
+    Nothing for an answer to an answer: it would put one author above a line naming another.
     """
     with costing_only_the_note(obj):
         target = answered_id(obj)
@@ -2155,8 +1883,7 @@ def _answered_card(obj: dict, reader):
         if not held:
             return None
         note = held["note"]
-        # Looked up and never created: the page is drawing context, and a post
-        # somebody answered is not a reason to take a film into the catalogue.
+        # Looked up, never created: a post somebody answered is not a reason to catalogue a film.
         movie_id = _movie_id_from_links(note)
         return build_card(
             note,
@@ -2164,7 +1891,9 @@ def _answered_card(obj: dict, reader):
             author=held["author"],
             visibility=held["visibility"],
             local_url=held["href"] if not is_local_iri(target) else "",
-            list_preview=list_previews([(held["by"], note)]).get((held["by"], target)),
+            list_preview=list_previews([(held["by"], note)], reaches_out=reaches_out).get(
+                (held["by"], target)
+            ),
         )
     return None
 
@@ -2177,19 +1906,7 @@ def _kept_off(card: dict | None) -> bool:
 def remote_note(request, activity_id):
     """Render a peer's post on a page of this server's own.
 
-    A post read here needs an address here: it is what "open on this server"
-    opens, and where anything this server has to say about the post hangs from.
-    The origin stays one click away, and is where the whole conversation
-    around the post actually is — we hold only the part that reached us.
-
-    A peer's post is stored once per activity and an edit arrives as a second
-    one, so the address minted for the first keeps leading to what the note
-    says now rather than to what it said then.
-
-    Opening it is also what asks its server for the rest of the conversation:
-    the answers were written to an audience that did not include us, so they
-    reach this one only by being fetched. Asked for and not waited on — the
-    page draws what it holds, and redraws the thread as the rest comes in.
+    Opening it queues a fetch of the answers, never waited on.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
@@ -2199,16 +1916,14 @@ def remote_note(request, activity_id):
     )
     act = standing_post(asked_for)
 
-    # An address is not a key: a post for its author's followers, or one naming
-    # its readers, answers here only to whoever it was written for, and as
-    # though it were not held to anyone else.
+    # An address is not a key: followers-only or named-readers posts answer only to those readers,
+    # else as though not held.
     if not may_read_post(request.user, act):
         raise Http404
 
     obj = act.payload.get("object") or {}
-    # The column, not the payload: it is the spelling every count is filed under.
     note_id = act.object_id or address_in(obj.get("id"))
-    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
+    ask_for_thread(note_id, may_walk=lambda: may_reach_out(request))
 
     peer = act.remote_actor
     author = {}
@@ -2230,14 +1945,17 @@ def remote_note(request, activity_id):
         local_url=reverse("remote_note", args=[act.id]),
     )
     rows, next_page = _thread_page(
-        note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
+        note_id,
+        acting_actor(request),
+        _thread_asked_for(request),
+        reader=actor_of(request.user),
+        reaches_out=may_reach_out(request),
     )
     card["thread"] = rows
     card["thread_next"] = next_page
-    # The walk asked for above is out fetching; the page redraws the thread as
-    # the answers come in rather than leaving them for the next visit.
+    # The walk asked for above is out fetching; the page redraws as answers come in.
     card["thread_walking"] = thread_walking(note_id)
-    answered_card = _answered_card(obj, request.user)
+    answered_card = _answered_card(obj, request.user, reaches_out=may_reach_out(request))
     guard([card, answered_card], request.user)
     response = render(
         request,
@@ -2249,9 +1967,8 @@ def remote_note(request, activity_id):
             "answered_card": answered_card,
         },
     )
-    # Kept off the timelines by its author is kept out of search engines too:
-    # pages here are numbered in sequence, and counting through them is easy.
-    # So is the post it answers, drawn above it.
+    # Kept off the timelines is kept out of search engines too (pages are numbered: counting through
+    # them is easy), and so is the post it answers, drawn above.
     if not act.listed or _kept_off(answered_card):
         response["X-Robots-Tag"] = "noindex"
     return response
@@ -2263,16 +1980,12 @@ def note_object(request, note_uuid):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    act = (
-        FediActivity.objects.filter(deleted_at__isnull=True, payload__object__id=note_id)
-        .order_by("-created_at")
-        .first()
-    )
+    note_id = note_address(note_uuid)
+    act = local_note_activity(note_id)
     if not act:
         raise Http404
-    # A post for fewer than everyone answers its readers here and nobody else:
-    # on a page, whoever is signed in; as a document, whoever signed the request.
+    # A post for fewer than everyone answers its readers only: the signed-in one on a page, the
+    # signer as a document.
     obj = act.payload.get("object", {})
     if wants_activitypub(request):
         signer = reader_for(
@@ -2282,10 +1995,9 @@ def note_object(request, note_uuid):
     if not may_read_ours(request.user, act):
         raise Http404
 
-    # A post of ours holds only the answers that were addressed here, and an
-    # answer to one of those was addressed to whoever wrote it. Opening the page
-    # is what asks for the rest — see :mod:`fedi.services.threads`.
-    ask_for_thread(note_id, may_walk=lambda: may_walk_a_thread(request))
+    # A post of ours holds only the answers addressed here; opening the page asks for the rest
+    # (:mod:`fedi.services.threads`).
+    ask_for_thread(note_id, may_walk=lambda: may_reach_out(request))
     movie = ensure_movie_from_note(obj)
     if not movie:
         mid = _movie_id_from_links(obj)
@@ -2296,7 +2008,11 @@ def note_object(request, note_uuid):
         .count()
     )
     rows, next_page = _thread_page(
-        note_id, acting_actor(request), _thread_asked_for(request), reader=actor_of(request.user)
+        note_id,
+        acting_actor(request),
+        _thread_asked_for(request),
+        reader=actor_of(request.user),
+        reaches_out=may_reach_out(request),
     )
 
     owner = getattr(act.actor, "user", None)
@@ -2315,12 +2031,12 @@ def note_object(request, note_uuid):
             reactions=reactions_for([note_id], acting_actor(request)).get(note_id),
             answering=answering([obj], reader=request.user).get(note_id),
             thread=rows,
-            list_preview=list_previews([("", obj)]).get(("", note_id)),
+            list_preview=list_previews([("", obj)], reaches_out=False).get(("", note_id)),
         ),
         "note_id": note_id,
         "owner": owner,
         "movie_id": getattr(movie, "id", None),
-        "answered_card": _answered_card(obj, request.user),
+        "answered_card": _answered_card(obj, request.user, reaches_out=may_reach_out(request)),
     }
     context["card"]["thread_next"] = next_page
     context["card"]["thread_walking"] = thread_walking(note_id)
@@ -2328,8 +2044,7 @@ def note_object(request, note_uuid):
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"
-    # Kept off the timelines, or kept to a few, is kept out of search engines,
-    # and so is the post it answers, drawn above it.
+    # Kept off the timelines or to a few: kept out of search engines, and so is the post it answers.
     if act.visibility != Visibility.PUBLIC or _kept_off(context["answered_card"]):
         response["X-Robots-Tag"] = "noindex"
     return response
@@ -2338,8 +2053,7 @@ def note_object(request, note_uuid):
 def _note_reader(request, note_id: str) -> str | None:
     """Return who the post of ours at ``note_id`` is read for, as :func:`reader_for` decides.
 
-    What a note's collections are served for: a collection is no more open than
-    the post it hangs from.
+    A note's collection is no more open than the post it hangs from.
     """
     act = local_note_activity(note_id)
     if act is None:
@@ -2351,10 +2065,7 @@ def _note_reader(request, note_id: str) -> str | None:
 
 @signed_reads_budgeted
 def note_likes(request, note_uuid):
-    """Return the ``likes`` Collection for a local Note.
-
-    See ActivityPub §5.7 "Likes Collection".
-    """
+    """Return the ``likes`` Collection for a local Note (ActivityPub §5.7)."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
@@ -2362,27 +2073,23 @@ def note_likes(request, note_uuid):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     signer = _note_reader(request, note_id)
 
-    likes_url = absolute_url(reverse("note_likes", args=[note_uuid]))
-    likes_qs = FediLike.objects.filter(parent_note_id=note_id).order_by("created_at")
+    likes = likes_of(note_id)
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": likes_url,
+        "id": absolute_url(reverse("note_likes", args=[note_uuid])),
         "type": "Collection",
-        "totalItems": likes_qs.count(),
-        "items": [like.raw for like in likes_qs],
+        "totalItems": len(likes),
+        "items": likes,
     }
     return as2(data, signer=signer)
 
 
 @signed_reads_budgeted
 def note_shares(request, note_uuid):
-    """Return the ``shares`` Collection for a local Note.
-
-    See ActivityPub §5.8 "Shares Collection".
-    """
+    """Return the ``shares`` Collection for a local Note (ActivityPub §5.8)."""
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
@@ -2390,21 +2097,13 @@ def note_shares(request, note_uuid):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     signer = _note_reader(request, note_id)
 
-    shares_url = absolute_url(reverse("note_shares", args=[note_uuid]))
-    # A boost for its author's followers was delivered to the author of the
-    # post, and is not ours to republish to anyone who asks. Judged by the
-    # boost's own addressing: one that embeds our note carries the note's too.
-    shares = [
-        share.raw
-        for share in FediShare.objects.filter(parent_note_id=note_id).order_by("created_at")
-        if audience_of({**share.raw, "object": None}) == PUBLIC_AUDIENCE
-    ]
+    shares = public_shares_of(note_id)
     data = {
         "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": shares_url,
+        "id": absolute_url(reverse("note_shares", args=[note_uuid])),
         "type": "Collection",
         "totalItems": len(shares),
         "items": shares,
@@ -2416,10 +2115,7 @@ def note_shares(request, note_uuid):
 def note_replies(request, note_uuid):
     """Return the ``replies`` Collection for a local Note.
 
-    What a server that has come across one of our notes follows to find the
-    conversation under it. The entries are addresses and not the answers
-    themselves: most of a thread was written on other servers, and serving
-    their words from ours would be republishing them under our name.
+    Entries are addresses: serving others' words from ours would republish them.
     """
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
@@ -2428,25 +2124,20 @@ def note_replies(request, note_uuid):
     if "application/activity+json" not in accept and "application/ld+json" not in accept:
         raise Http404
 
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
+    note_id = note_address(note_uuid)
     signer = _note_reader(request, note_id)
 
-    # What answers this note, rather than everything in its thread: an answer to
-    # an answer belongs to the collection of the answer it names.
-    # Served to anyone who asks, so public answers only.
-    answers = (
-        FediReply.objects.readable_by(None)
-        .filter(in_reply_to=note_id, deleted_at__isnull=True)
-        .order_by("published", "pk")
-        .values_list("ap_id", flat=True)
-    )
-    data = {
-        "@context": ["https://www.w3.org/ns/activitystreams"],
-        "id": absolute_url(reverse("note_replies", args=[note_uuid])),
-        "type": "Collection",
-        "totalItems": len(answers),
-        "items": list(answers),
-    }
+    # Open answers only, as the collection is the same for every reader.
+    answers = public_answers_of(note_id)
+    replies_url = absolute_url(reverse("note_replies", args=[note_uuid]))
+    if "page" in request.GET:
+        # The one page a note's ``replies`` names as its ``first``.
+        if page_number(request.GET["page"]) != 1:
+            raise Http404
+        data = {"id": f"{replies_url}?page=1", "type": "CollectionPage", "partOf": replies_url}
+    else:
+        data = {"id": replies_url, "type": "Collection", "totalItems": len(answers)}
+    data = {"@context": ["https://www.w3.org/ns/activitystreams"], **data, "items": answers}
     return as2(data, signer=signer)
 
 
@@ -2455,7 +2146,7 @@ def note(request, activity_id):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    activity_url = absolute_url(reverse("activity", args=[str(activity_id)]))
+    activity_url = activity_address(activity_id)
     try:
         activity = FediActivity.objects.get(ap_id=activity_url)
     except FediActivity.DoesNotExist:
@@ -2463,7 +2154,8 @@ def note(request, activity_id):
 
     if activity.deleted_at:
         return HttpResponse(status=410)
-    if not may_read_ours(request.user, activity):
+    # A withdrawal or a boost served here carries no note of ours to open.
+    if activity.type not in ("Create", "Update") or not may_read_ours(request.user, activity):
         raise Http404
 
     obj = activity.payload.get("object", {})
@@ -2481,40 +2173,40 @@ def _inbox_refusal(request):
         return HttpResponse(status=405)
     if not is_activitypub_media_type(request.headers.get("Content-Type", "")):
         return HttpResponse(status=415)
-    if len(request.body) > settings.FEDI_INBOX_MAX_BODY:
+    # Judged on the length declared: the body is read no further, and not before the rate limit.
+    try:
+        declared = int(request.headers.get("Content-Length") or 0)
+    except ValueError:
+        return HttpResponse(status=400)
+    if declared > settings.FEDI_INBOX_MAX_BODY:
         return HttpResponse(status=413)
     ip = client_address(request)
     if not within_budget("fedi:inbox", ip, settings.FEDI_INBOX_RATELIMIT):
         return HttpResponse(status=429)
     key_id = parse_signature_header(request.headers.get("Signature", "")).get("keyId")
     if not key_id:
-        # A signature in a scheme this server does not read is no signature: a
-        # sender trying the newer one first falls back on a 401, and never on
-        # a delivery taken and then dropped.
+        # A signature in a scheme not read is no signature: a sender trying the newer one falls back
+        # on a 401.
         return HttpResponse(status=401)
-    # The key's fragment off, so a key named after its account (Mastodon's are)
-    # finds that account's own suspension too.
+    # Fragment off, so a key named after its account (Mastodon's) finds its suspension.
     if is_suspended(key_id.split("#", 1)[0]):
-        # Nothing from a server or an account the moderators suspended is read,
-        # and a 4xx is what tells a sender not to try again.
+        # Nothing from a suspended server or account is read; a 4xx tells a sender not to retry.
         return HttpResponse(status=403)
+    # Read as it is kept and taken in later: UTF-8 text holding one JSON object.
     try:
-        json.loads(request.body)
-    except Exception:
+        activity = json.loads(request.body.decode())
+    except (ValueError, RecursionError):
+        return HttpResponse(status=400)
+    if not isinstance(activity, dict):
         return HttpResponse(status=400)
     return None
 
 
-def _record_delivery(request, username) -> bool:
+def _record_delivery(request, user) -> bool:
     """Store a delivery for one local account and queue its processing.
 
-    Returns False when no such account can receive it.
+    Returns False when the account cannot receive it.
     """
-    User = get_user_model()
-    try:
-        user = User.objects.get(username=username)
-    except User.DoesNotExist:
-        return False
     get_or_create_profile(user)
     actor = getattr(user, "fediactor", None)
     if not actor:
@@ -2535,10 +2227,7 @@ def _record_delivery(request, username) -> bool:
 def shared_inbox(request):
     """Hand a delivery meant for the whole server to each account it is for.
 
-    ActivityPub §7.1.3 sends one copy here for every local recipient, so the
-    routing decides who those are (see :mod:`fedi.services.addressing`). One
-    delivery costs the sender one turn of the rate limit however many accounts
-    it reaches, or a popular peer would lock itself out on a single post.
+    One copy (ActivityPub §7.1.3) costs one turn of the rate limit, whatever it reaches.
     """
     refusal = _inbox_refusal(request)
     if refusal is not None:
@@ -2546,7 +2235,9 @@ def shared_inbox(request):
 
     activity = json.loads(request.body)
     accounts = recipients(activity)
-    delivered = sum(_record_delivery(request, username) for username in accounts)
+    # An address spelled in another case names the same member: one delivery each.
+    members = {member.pk: member for member in members_named(accounts).values()}
+    delivered = sum(_record_delivery(request, member) for member in members.values())
     log_evt(
         "inbox.shared.routed",
         ap_type=activity.get("type", ""),
@@ -2562,7 +2253,9 @@ def inbox(request, username):
     refusal = _inbox_refusal(request)
     if refusal is not None:
         return refusal
-    if not _record_delivery(request, username):
+    # Taken in place, never redirected: the signature covers the path as it was sent.
+    member = _member_named(username)
+    if member is None or not _record_delivery(request, member):
         raise Http404
     return HttpResponse(status=202)
 

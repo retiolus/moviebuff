@@ -1,12 +1,5 @@
 {% load i18n %}
-{% comment %}
-The "Where to watch" row, above "More at" on a film or series page. Reads
-`where_to_watch` from context, built in moviebuff.where_to_watch: the reader's
-own media server first when they have one, then the services TMDB lists for
-their country. Every logo leads to TMDB's watch page for that country, which
-holds the links into each service; TMDB has the list from JustWatch and asks
-for that name beside it.
-{% endcomment %}
+{% comment %}The "Where to watch" row. Reads `where_to_watch` (moviebuff.where_to_watch): the reader's media server, then TMDB's services. TMDB's list comes from JustWatch and asks for that credit.{% endcomment %}
 {% if where_to_watch %}
 <div class="where-to-watch small">
   <span class="where-to-watch-label text-secondary">{% translate "Where to watch" %}</span>

@@ -15,10 +15,9 @@ from fedi.models import (
     FediRemoteActor,
     FediRemoteList,
 )
-from fedi.services.pieces import mark_in
+from fedi.services.pieces import content_warning, mark_in
 from fedi.services.remote_sync import record_remote_activity
 from fedi.services.replies import ingest_reply
-from fedi.spoilers import content_warning
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
 from fedi.tests.peer_lists import BOB, LATER, list_post

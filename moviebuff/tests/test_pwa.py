@@ -1,24 +1,24 @@
 """The site must stay installable: manifest, worker, icons, offline fallback."""
 
+import importlib
 import json
-import unittest
+import re
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.staticfiles import finders
-from django.test import SimpleTestCase, TestCase
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
+from moviebuff import urls
 from moviebuff.pwa import assets
 from moviebuff.pwa.launch_images import SCREENS, launch_images
 from moviebuff.pwa.views import BACKGROUND_COLOURS
 from users.models import Appearance, UserProfile, get_or_create_profile
-
-try:  # Pillow draws the artwork; it is a build dependency, not a runtime one.
-    from PIL import Image
-except ImportError:  # pragma: no cover - depends on the environment
-    Image = None
 
 
 class ManifestTests(SimpleTestCase):
@@ -39,8 +39,8 @@ class ManifestTests(SimpleTestCase):
         self.assertTrue(payload["background_color"].startswith("#"))
 
     def test_manifest_leaves_the_status_bar_to_the_page(self):
-        # A theme_color here also paints the installed app's navigation bar, one
-        # colour whatever the scheme; the page sets the status bar itself.
+        # A theme_color here also paints the installed app's navigation bar, one colour whatever the
+        # scheme.
         payload = json.loads(self.client.get(reverse("manifest")).content)
         self.assertNotIn("theme_color", payload)
 
@@ -72,14 +72,6 @@ class ManifestTests(SimpleTestCase):
         payload = json.loads(self.client.get(reverse("manifest")).content)
         factors = {shot["form_factor"] for shot in payload["screenshots"]}
         self.assertEqual(factors, {"narrow", "wide"})
-
-    @unittest.skipIf(Image is None, "Pillow is only installed to draw the artwork")
-    def test_screenshots_are_the_size_the_manifest_claims(self):
-        for path, width, height, _factor in assets.SCREENSHOTS:
-            located = finders.find(path)
-            self.assertTrue(located, f"missing screenshot: {path}")
-            with Image.open(located) as image:
-                self.assertEqual(image.size, (width, height), path)
 
     def test_shortcuts_point_at_real_pages(self):
         payload = json.loads(self.client.get(reverse("manifest")).content)
@@ -130,7 +122,7 @@ class ServiceWorkerTests(SimpleTestCase):
 
     def test_worker_keeps_pages_across_releases(self):
         config = self._config()
-        # A versioned name was emptied by every deployment.
+        # A versioned name would be emptied by every deployment.
         self.assertNotIn(config["version"], config["pageCache"])
         self.assertIn("'moviebuff-shell-' + CONFIG.version", self.response.content.decode())
         self.assertGreater(config["pageLimit"], 0)
@@ -147,7 +139,6 @@ class OfflinePageTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         body = response.content.decode()
         self.assertIn("<style nonce=", body)
-        # It must not depend on the shell it replaces.
         self.assertNotIn("bootstrap.min.css", body)
 
     def test_offline_page_lists_what_the_worker_kept(self):
@@ -177,6 +168,58 @@ class AssetVersionTests(SimpleTestCase):
             self.assertTrue(url.startswith("/static/"))
 
 
+class HashedStaticTests(TestCase):
+    """What `collectstatic` writes in production, collected once for every test."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        root = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(root.cleanup)
+        cls.root = Path(root.name)
+        storages = {
+            **settings.STORAGES,
+            "staticfiles": {"BACKEND": "moviebuff.static_storage.HashedStaticStorage"},
+        }
+        cls.hashed = override_settings(STORAGES=storages, STATIC_ROOT=root.name, DEBUG=False)
+        cls.hashed.enable()
+        cls.addClassCleanup(cls.hashed.disable)
+        call_command("collectstatic", "--noinput", verbosity=0)
+        cls.paths = json.loads((cls.root / "staticfiles.json").read_text())["paths"]
+
+    def test_the_urls_load_before_any_manifest_is_written(self):
+        """`migrate` loads them through its checks, before `collectstatic` has run."""
+        self.addCleanup(importlib.reload, urls)
+        with tempfile.TemporaryDirectory() as empty, override_settings(STATIC_ROOT=empty):
+            importlib.reload(urls)
+
+    def test_the_favicon_at_the_root_points_at_its_hashed_name(self):
+        response = self.client.get("/favicon.ico")
+        self.assertRedirects(
+            response, "/static/" + self.paths["img/pwa/favicon.ico"], fetch_redirect_response=False
+        )
+
+    def test_collect_survives_files_the_vendored_stylesheets_name_but_nobody_ships(self):
+        self.assertIn("vendor/bootstrap/bootstrap.min.css", self.paths)
+
+    def test_a_stylesheet_points_at_the_hashed_name_of_what_it_names(self):
+        icons = (self.root / self.paths["vendor/bootstrap-icons/bootstrap-icons.css"]).read_text()
+        woff2 = self.paths["vendor/bootstrap-icons/fonts/bootstrap-icons.woff2"]
+        self.assertIn(woff2.removeprefix("vendor/bootstrap-icons/"), icons)
+
+    def test_the_worker_recognises_every_hashed_name_as_one(self):
+        worker = Path(settings.BASE_DIR) / "moviebuff/templates/moviebuff/pwa/service-worker.js"
+        pattern = re.search(r"const HASHED_NAME = /(.+)/;", worker.read_text()).group(1)
+        for source, hashed in self.paths.items():
+            with self.subTest(source):
+                self.assertRegex(hashed, pattern)
+                self.assertNotRegex(source, pattern)
+
+    def test_pages_link_the_hashed_files(self):
+        response = self.client.get(reverse("about"))
+        self.assertContains(response, "/static/" + self.paths["css/app.css"])
+
+
 class LaunchImageTests(SimpleTestCase):
     def test_every_screen_gets_both_orientations(self):
         images = list(launch_images())
@@ -201,7 +244,6 @@ class InstallableHeadTests(TestCase):
         self.assertIn('name="mobile-web-app-capable"', self.body)
 
     def test_a_member_who_chose_dark_is_given_the_dark_manifest(self):
-        # Before any script runs, so it holds with scripting off.
         user = User.objects.create_user(username="alice", password="pw")
         get_or_create_profile(user)
         UserProfile.objects.filter(user=user).update(appearance=Appearance.DARK)

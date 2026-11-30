@@ -1,10 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static %}
 
-{% comment %}Turning two-step sign-in on: the app takes the secret, by the QR
-code, the link or by hand, and proves it with its first code. Until then nothing
-changes for signing in. Reads url, qr_svg, secret and form
-(users.two_factor.provisioning).{% endcomment %}
+{% comment %}Reads url, qr_svg, secret and form (users.two_factor.provisioning).{% endcomment %}
 
 {% block page_title %}{% translate "Turn on two-step sign-in" %}{% endblock %}
 
@@ -19,8 +16,7 @@ changes for signing in. Reads url, qr_svg, secret and form
 <ol class="mb-4">
   <li class="mb-3">
     {% translate "Open an authenticator app on your phone — Aegis, FreeOTP, Google Authenticator, 1Password… — and add an account with this QR code." %}
-    {% comment %}Generated here from the address below, which holds only the
-    server's name, the member's and the secret: no text from anyone else.{% endcomment %}
+    {% comment %}Generated here from the address below: only the server's name, the member's and the secret.{% endcomment %}
     <figure class="two-factor-qr mt-2 mb-2" role="img" aria-label="{% translate 'QR code holding the secret' %}">{{ qr_svg|safe }}</figure>
     <p class="small mb-1">{% translate "On this phone?" %} <a href="{{ url }}">{% translate "Open it in your app" %}</a></p>
     <p class="small mb-0">{% translate "Or type this key in by hand:" %} <code class="two-factor-secret">{{ secret }}</code></p>

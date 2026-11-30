@@ -1,16 +1,13 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One appeal: the decision it is against, the member and what they wrote. A moderator
-accepts it, which undoes the decision as far as it can be, or turns it down; the member
-is told the answer either way. Whoever made the decision, or may not act on the member,
-reads it but cannot answer it.{% endcomment %}
+{% comment %}Whoever made the decision, or may not act on the member, reads but cannot answer.{% endcomment %}
 
 {% block page_title %}{% blocktranslate with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_appeals' as appeals_url %}{% translate "Appeals" as appeals_label %}
 {% blocktranslate asvar here with name=member.username %}Appeal of @{{ name }}{% endblocktranslate %}
 {% crumbs home_url home_label appeals_url appeals_label as ancestors %}
@@ -48,7 +45,7 @@ reads it but cannot answer it.{% endcomment %}
   <h2 class="h6" id="answer-title">{% translate "Answer" %}</h2>
   <p class="small">
     {% if decision.kind == "warn" %}{% translate "Accepting marks the warning as overturned." %}
-    {% elif decision.kind == "remove" %}{% translate "Accepting marks the removal as overturned. What was removed is not put back: the member may post it again." %}
+    {% elif decision.kind == "remove" or decision.kind == "review" %}{% translate "Accepting marks the removal as overturned. What was removed is not put back: the member may post it again." %}
     {% else %}{% translate "Accepting marks the decision as overturned and, if the restriction it set is still on the account, lifts it." %}{% endif %}
     {% translate "The member is told your answer on their account page, and by e-mail when this server sends any." %}
   </p>

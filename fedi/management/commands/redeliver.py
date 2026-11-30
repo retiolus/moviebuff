@@ -10,8 +10,7 @@ from fedi.models import FediDelivery
 from fedi.tasks import deliver_activity
 from moviebuff.logs import log_evt
 
-# A queued row this old has no task behind it any more: the worker that held its
-# retry was restarted, or the broker lost the message.
+# A queued row this old has no task behind it: the worker restarted or the broker lost the message.
 STALE_AFTER_MINUTES = 90
 
 
@@ -64,14 +63,13 @@ class Command(BaseCommand):
             )
             if opts["dry_run"]:
                 continue
-            # A fresh count, so a re-drive gets a whole window rather than one
-            # attempt against a counter that is already spent.
+            # A fresh count, so a re-drive gets a whole window of attempts.
             delivery.status = FediDelivery.QUEUED
             delivery.retry_count = 0
             delivery.next_backoff_s = None
             delivery.save(update_fields=["status", "retry_count", "next_backoff_s"])
-            # This row and no other: re-driving the pile and writing the answer
-            # onto whichever row came first is what stranded these to begin with.
+            # This row only: re-driving the pile and writing the answer onto the first row is what
+            # stranded them.
             deliver_activity.delay(delivery.activity_id, delivery.follower_id, delivery.id)
             log_evt(
                 "delivery.redriven",

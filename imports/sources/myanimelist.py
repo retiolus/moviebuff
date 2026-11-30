@@ -1,11 +1,6 @@
-"""Turn a MyAnimeList export into entries.
+"""Turn a MyAnimeList export into entries, one per title.
 
-One entry per title, which is the shape the file already has — a member's list
-names each anime once, with their standing, their score and how far they got.
-The only reading it needs is arithmetic: a score out of ten becomes one out of
-five, and the number MyAnimeList knows the title by is carried across so the
-matcher can look it up in a correspondence table rather than guess from a title
-that is romanised differently everywhere.
+The MyAnimeList number is carried so the matcher uses the correspondence table, not titles.
 """
 
 from __future__ import annotations
@@ -15,9 +10,7 @@ from moviebuff.catalogues import MOVIE, TV
 
 from . import Entry, parse_date
 
-# MyAnimeList scores out of ten in whole numbers, and this project grades out of
-# five in halves — so the conversion is exact in both directions, and a zero
-# means the member gave no score rather than the lowest one.
+# Scores are whole numbers out of ten, so halving is exact; zero means no score given.
 SCORE_SCALE = 2.0
 
 
@@ -34,14 +27,13 @@ def _entry(row) -> Entry:
         source_ref=str(row.mal_id),
         kind=MOVIE if row.is_movie else TV,
         title=row.title,
-        # The list gives no year, and the number below is a better way in than a
-        # year would be.
+        # The list gives no year, and the number below is a better way in.
         year=None,
         ids={"mal": str(row.mal_id)},
+        link=f"https://myanimelist.net/anime/{row.mal_id}" if row.mal_id > 0 else "",
         shelf=row.shelf,
         rating=_rating(row.score),
-        # A comment on a list entry is what this project calls a review: the
-        # member's own words about the title, and the only ones the file holds.
+        # A comment on a list entry is what this project calls a review.
         review=row.comments,
         watched_date=parse_date(row.finish_date) or parse_date(row.start_date),
         rewatch=row.times_watched > 0,

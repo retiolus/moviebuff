@@ -1,11 +1,4 @@
-"""The page every hashtag we publish points at.
-
-A note ends on ``#Movie #Watched`` and each word links to ``/tags/<word>`` on
-this server. That address answered 404 — to a reader on a server that does not
-rewrite hashtags, and to anyone reading the note here. It now lists what is
-filed under the word: posts declaring it in their ``tag`` array, never a
-``#word`` that only appears in the text.
-"""
+"""The page every hashtag we publish points at."""
 
 import uuid
 

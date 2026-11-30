@@ -1,6 +1,4 @@
-{% comment %}A field drawn as a group of radio buttons or checkboxes, under its
-label as the group's legend, with its help and errors. Takes `field`, and
-optionally `hints`, a dict of words to show under each choice by its value.{% endcomment %}
+{% comment %}Takes `field` and optionally `hints`, a dict of words shown under each choice by value.{% endcomment %}
 <fieldset class="mb-3"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_helptext"{% endif %}>
   <legend class="form-label fs-6">{{ field.label }}</legend>
   {% for choice in field %}

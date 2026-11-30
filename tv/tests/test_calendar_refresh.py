@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from django.test import TestCase
 
 from tv.models import TvEpisode, TvSeason, TvShow
-from tv.services import CALENDAR_SEASONS, ensure_season, refresh_show_calendar
+from tv.services.catalogue import CALENDAR_SEASONS, ensure_season, refresh_show_calendar
 
 TODAY = datetime.date(2026, 9, 6)
 
@@ -120,7 +120,7 @@ class RefreshSeasonEpisodesTests(TestCase):
         self.assertEqual(asked, {3})
 
     def test_a_refresh_files_where_a_subscription_carries_the_series(self):
-        with patch("tv.services.served_countries", return_value={"FR"}):
+        with patch("tv.services.catalogue.served_countries", return_value={"FR"}):
             refresh_show_calendar(self.show, connector=a_connector(), today=TODAY)
 
         self.show.refresh_from_db()

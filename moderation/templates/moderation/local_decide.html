@@ -1,10 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}What a moderator tells a member and decides about their account: a warning, a
-limit, a freeze, a suspension, lifting one of them, or removing one entry. Takes `member`,
-`kind`, `form`, `replaces_limit` (a freeze or a suspension of a limited member) and, for a removal, `entry`, `entry_ref` and `entry_label`. A plain form:
-the member reads what is written here, so it is a page of its own.{% endcomment %}
+{% comment %}Takes `member`, `kind`, `form`, `replaces_limit` and, for a removal, `entry`, `entry_ref`, `entry_label`.{% endcomment %}
 
 {% block page_title %}@{{ member.username }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
@@ -18,6 +15,7 @@ the member reads what is written here, so it is a page of its own.{% endcomment 
   {% elif kind == "freeze" %}{% blocktranslate with name=member.username %}Freeze @{{ name }}{% endblocktranslate %}
   {% elif kind == "suspend" %}{% blocktranslate with name=member.username %}Suspend @{{ name }}{% endblocktranslate %}
   {% elif kind == "lift" %}{% blocktranslate with name=member.username %}Lift the restriction on @{{ name }}{% endblocktranslate %}
+  {% elif kind == "review" %}{% blocktranslate with name=member.username %}Remove a review of @{{ name }}{% endblocktranslate %}
   {% else %}{% blocktranslate with name=member.username %}Remove an entry of @{{ name }}{% endblocktranslate %}{% endif %}
 </h1>
 <p>
@@ -26,7 +24,9 @@ the member reads what is written here, so it is a page of its own.{% endcomment 
   {% elif kind == "freeze" %}{% translate "They can read, but cannot post, reply, react or follow." %}
   {% elif kind == "suspend" %}{% blocktranslate with days=grace_days %}They can only read why and sign out, and nobody can reach them. The account is erased in {{ days }} days unless you lift the suspension before.{% endblocktranslate %}
   {% elif kind == "lift" %}{% translate "The account is no longer restricted." %}
-  {% else %}{% translate "The entry is taken down as if they had deleted it for good: the post that told of it is withdrawn here and on other servers." %}{% endif %}
+  {% elif kind == "review" %}{% translate "The review is erased here, and its post is updated on other servers without it. The rest of the entry stays." %}
+  {% elif entry.kind == "list" or entry.kind == "answer" %}{% translate "The entry is taken down as if they had deleted it for good: the post that told of it is withdrawn here and on other servers." %}
+  {% else %}{% translate "Its post is withdrawn here and on other servers, and its review erased. The entry stays in their library." %}{% endif %}
   {% translate "They are told what you write below, on their account page and by e-mail when this server sends any." %}
 </p>
 {% if replaces_limit %}<p class="alert alert-warning">{% translate "This replaces the limit: lifting it later lifts everything." %}</p>{% endif %}
@@ -36,10 +36,11 @@ the member reads what is written here, so it is a page of its own.{% endcomment 
 <form method="post" novalidate>
   {% csrf_token %}
   {% if entry_ref %}<input type="hidden" name="entry" value="{{ entry_ref }}">{% endif %}
+  {% if kind == "review" %}<input type="hidden" name="what" value="review">{% endif %}
   {% include 'moderation/components/field.html' with field=form.reason %}
   {% if form.rules %}{% include 'moderation/components/choices.html' with field=form.rules %}{% endif %}
   {% if form.until %}{% include 'moderation/components/field.html' with field=form.until %}{% endif %}
-  <button class="btn {% if kind == 'suspend' or kind == 'remove' %}btn-danger{% else %}btn-primary{% endif %}" type="submit">
+  <button class="btn {% if kind == 'suspend' or kind == 'remove' or kind == 'review' %}btn-danger{% else %}btn-primary{% endif %}" type="submit">
     {% if kind == "warn" %}{% translate "Warn" %}{% elif kind == "limit" %}{% translate "Limit" %}{% elif kind == "freeze" %}{% translate "Freeze" %}{% elif kind == "suspend" %}{% translate "Suspend" %}{% elif kind == "lift" %}{% translate "Lift" %}{% else %}{% translate "Remove" %}{% endif %}
   </button>
   <a class="btn btn-link" href="{% url 'moderation_local_account' member.username %}">{% translate "Cancel" %}</a>

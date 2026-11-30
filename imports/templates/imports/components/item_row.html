@@ -1,79 +1,112 @@
-{% load i18n tv_tags %}
-{% comment %}One proposed entry. Takes `item`, and `nested` when it sits under a
-series. The tick is a plain checkbox in the page's one form, so the whole review
-works with no script at all.{% endcomment %}
-<li class="import-row d-flex gap-3 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}">
-  {% if item.state == 'unmatched' %}
+{% load i18n static tv_tags %}
+{% comment %}One entry: what the export said beside what was found here. Takes `item`, its `job`,
+`nested` under a series, `readonly` once written or left out; the tick works with no script.{% endcomment %}
+<li class="import-row d-flex gap-2 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}">
+  {% if readonly or item.state == 'unmatched' %}
   <span class="import-tick" aria-hidden="true"></span>
   {% else %}
   <input class="form-check-input import-tick mt-1" type="checkbox" name="keep" value="{{ item.pk }}"
          id="keep-{{ item.pk }}" {% if item.selected %}checked{% endif %}>
   {% endif %}
 
-  <div class="flex-grow-1">
-    {% comment %}Always what the export said, never what was found for it. On a
-    row the member is being asked about, the two are exactly what they need to
-    compare — and showing only the match leaves them agreeing to a title with
-    nothing to weigh it against.{% endcomment %}
-    <label class="fw-semibold d-block" {% if item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
-      {{ item.title }}
-      {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
-    </label>
-
-    {% if item.subject %}
-    <div class="small">
-      {% if item.season %}
-        {% blocktranslate with show=item.show.title %}Matched to {{ show }}{% endblocktranslate %} —
-        <a href="{{ item.season.get_absolute_url }}">{% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}</a>
-        {% episode_span item.spans as stretch %}{% if stretch %}· {{ stretch }}{% endif %}
-      {% else %}
-        {% translate "Matched to" %}
-        <a href="{{ item.subject.get_absolute_url }}">{{ item.subject.title }}{% if item.subject.release_date %} ({{ item.subject.release_date|date:"Y" }}){% elif item.subject.first_air_date %} ({{ item.subject.first_air_date|date:"Y" }}){% endif %}</a>
-      {% endif %}
-    </div>
-    {% endif %}
-
-    <div class="small text-body-secondary">
-      {% comment %}What this row is actually proposing, said in one line: the
-      standing, how far through a series it goes, the grade, the day.{% endcomment %}
-      {% if item.shelf == 'watched' %}{% translate "Watched" %}
-      {% elif item.shelf == 'watchlist' %}{% translate "Watchlist" %}
-      {% elif item.shelf == 'watching' %}{% translate "Watching" %}
-      {% elif item.shelf == 'dropped' %}{% translate "Dropped" %}
-      {% endif %}
-      {% if item.episodes_watched %}
-        ·
-        {% if item.episodes_total %}
-          {% blocktranslate with watched=item.episodes_watched total=item.episodes_total %}{{ watched }} of {{ total }} episodes{% endblocktranslate %}
-        {% else %}
-          {% blocktranslate count counter=item.episodes_watched %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}
+  <div class="import-row-body row g-2 mx-0 flex-grow-1 align-items-start">
+    <div class="col-12 col-md-5">
+      <div class="import-side">
+        <span class="import-side-label">
+          {% include 'moviebuff/components/source_icon.html' with source=service_key %}
+          <span class="import-side-name">{% if service_name %}{{ service_name }}{% else %}{% translate "Your export" %}{% endif %}</span>
+        </span>
+        <span>
+          <label class="fw-semibold" {% if not readonly and item.state != 'unmatched' %}for="keep-{{ item.pk }}"{% endif %}>
+            {{ item.title }}
+            {% if item.year %}<span class="text-body-secondary fw-normal">({{ item.year }})</span>{% endif %}
+          </label>
+          {% include 'imports/components/source_link.html' %}
+        </span>
+      </div>
+      <div class="small text-body-secondary">
+        {% if item.shelf == 'watched' %}{% translate "Watched" %}
+        {% elif item.shelf == 'watchlist' %}{% translate "Watchlist" %}
+        {% elif item.shelf == 'watching' %}{% translate "Watching" %}
+        {% elif item.shelf == 'dropped' %}{% translate "Dropped" %}
         {% endif %}
-      {% endif %}
-      {% if item.rating %} · {% blocktranslate with rating=item.rating %}rated {{ rating }}{% endblocktranslate %}{% endif %}
-      {% if item.review %} · {% translate "with a review" %}{% endif %}
-      {% if item.watched_date %} · {{ item.watched_date|date:"DATE_FORMAT" }}{% endif %}
+        {% if item.viewings|length > 1 %} · {% blocktranslate count counter=item.viewings|length %}{{ counter }} viewing{% plural %}{{ counter }} viewings{% endblocktranslate %}{% endif %}
+        {% if item.episodes_watched %}
+          ·
+          {% if item.episodes_total %}
+            {% blocktranslate with watched=item.episodes_watched total=item.episodes_total %}{{ watched }} of {{ total }} episodes{% endblocktranslate %}
+          {% else %}
+            {% blocktranslate count counter=item.episodes_watched %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}
+          {% endif %}
+        {% endif %}
+        {% if item.rating %} · {% blocktranslate with rating=item.rating %}rated {{ rating }}{% endblocktranslate %}{% endif %}
+        {% if item.review %} · {% translate "with a review" %}{% endif %}
+        {% if item.watched_date %} · {{ item.watched_date|date:"DATE_FORMAT" }}{% endif %}
+      </div>
     </div>
 
-    {% if item.is_partial %}
-    <div class="small text-warning-emphasis">
-      {% translate "Only part of it was watched, and only that part will be ticked off." %}
+    <div class="col-12 col-md">
+      <div class="d-flex gap-2 align-items-start">
+        {% if item.poster_url_thumb %}
+        <img src="{{ item.poster_url_thumb }}" alt="" class="import-row-poster rounded" loading="lazy" width="40" height="60">
+        {% else %}
+        <span class="import-row-poster media-placeholder" aria-hidden="true"></span>
+        {% endif %}
+        <div class="import-found">
+          <div class="import-side">
+            <span class="import-side-label">
+              <img class="source-icon" src="{% static 'img/pwa/icon.svg' %}" alt="" width="18" height="18">
+              {% if item.subject %}<span class="import-side-name">{% translate "Found on MovieBuff" %}</span>{% endif %}
+            </span>
+            {% if item.season %}
+              <span>
+                <a href="{{ item.season.get_absolute_url }}" target="_blank" rel="noopener noreferrer">{{ item.show.title }} — {% if item.season.name %}{{ item.season.name }}{% else %}{% blocktranslate with number=item.season.season_number %}Season {{ number }}{% endblocktranslate %}{% endif %}{% include 'imports/components/new_tab.html' %}</a>
+                {% episode_span item.spans as stretch %}{% if stretch %}· {{ stretch }}{% endif %}
+              </span>
+            {% elif item.subject %}
+              <span>
+                <a href="{{ item.subject.get_absolute_url }}" target="_blank" rel="noopener noreferrer">{{ item.subject.title }}{% include 'imports/components/new_tab.html' %}</a>
+                {% if item.subject.release_date %}<span class="text-body-secondary">({{ item.subject.release_date|date:"Y" }})</span>{% elif item.subject.first_air_date %}<span class="text-body-secondary">({{ item.subject.first_air_date|date:"Y" }})</span>{% endif %}
+              </span>
+            {% else %}
+              <span class="text-body-secondary">{% translate "Not found on MovieBuff" %}</span>
+            {% endif %}
+          </div>
+
+          {% if item.is_partial %}
+          <div class="small text-warning-emphasis">
+            {% translate "Only part of it was watched, and only that part will be ticked off." %}
+          </div>
+          {% endif %}
+
+          {% if item.review_cut %}
+          <div class="small text-warning-emphasis">
+            {% blocktranslate with limit=review_kept|floatformat:"g" %}Review over {{ limit }} characters: the rest is left out.{% endblocktranslate %}
+          </div>
+          {% endif %}
+
+          {% if item.note %}
+          <div class="small text-body-secondary fst-italic">{{ item.note }}</div>
+          {% endif %}
+
+          {% if item.outcome %}
+          <div class="small text-body-secondary">{{ item.outcome }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {% if item.needs_review and not readonly %}
+    {% comment %}Buttons of the review's form, so the ticks are kept before the page is left.{% endcomment %}
+    <div class="col-12 col-md-auto d-flex flex-wrap gap-1">
+      <button type="submit" class="btn btn-sm btn-outline-primary" formaction="{% url 'import_ticks' job.pk %}" name="find" value="{{ item.pk }}">{% translate "Find it" %}<span class="visually-hidden">: {{ item.title }}</span></button>
+      <button type="submit" class="btn btn-sm btn-link" formaction="{% url 'import_ticks' job.pk %}" name="leave_out" value="{{ item.pk }}">{% translate "Leave this one out" %}<span class="visually-hidden">: {{ item.title }}</span></button>
+    </div>
+    {% elif item.state == 'left_out' and job.state == 'review' %}
+    {% comment %}Drawn after the review's form, and sent with it so the ticks are kept.{% endcomment %}
+    <div class="col-12 col-md-auto">
+      <button type="submit" form="import-form" class="btn btn-sm btn-outline-secondary" formaction="{% url 'import_ticks' job.pk %}" name="take_back" value="{{ item.pk }}">{% translate "Take it back" %}<span class="visually-hidden">: {{ item.title }}</span></button>
     </div>
     {% endif %}
-
-    {% if item.note %}
-    <div class="small text-body-secondary fst-italic">{{ item.note }}</div>
-    {% endif %}
-
-    {% if item.outcome %}
-    <div class="small text-body-secondary">{{ item.outcome }}</div>
-    {% endif %}
   </div>
-
-  {% if item.needs_review %}
-  <div class="d-flex flex-column gap-1 flex-shrink-0">
-    <a class="btn btn-sm btn-outline-primary" href="{% url 'import_find' item.pk %}">
-      {% translate "Find it" %}
-    </a>
-  </div>
-  {% endif %}
 </li>

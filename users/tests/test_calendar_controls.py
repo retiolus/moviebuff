@@ -14,10 +14,7 @@ from users.models import UserProfile
 
 
 def _a_month_starting_mid_week():
-    """The first of a month from this one on that starts on neither of the days a
-    week opens on here (Sunday in English, Monday in French), so its grid always
-    draws days of the month before. Near today: the page refuses a month years off.
-    """
+    """The first month that starts mid-week in English and French: its grid draws prior days."""
     month = timezone.localdate().replace(day=1)
     while month.weekday() in (calendar.SUNDAY, calendar.MONDAY):
         month = (month + datetime.timedelta(days=32)).replace(day=1)
@@ -37,8 +34,7 @@ class CalendarControlsTests(TestCase):
         return self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar", **asked})
 
     def test_it_opens_naming_no_shape_and_draws_both(self):
-        # The server is never told how wide the screen is, so both shapes go out
-        # and the stylesheet keeps the one that fits.
+        # The server is never told the screen width: both shapes go out.
         response = self._page()
 
         self.assertEqual(response.context["calendar"]["view"], "auto")
@@ -52,12 +48,10 @@ class CalendarControlsTests(TestCase):
         self.assertEqual(response.context["calendar"]["view"], "agenda")
         self.assertContains(response, "cal-shape-agenda")
         self.assertNotContains(response, "cal-shape-month")
-        # Nothing to pick between, so nothing for the width to pick with.
         self.assertNotContains(response, "cal-auto")
 
     def test_the_month_asked_for_is_still_the_agenda_on_a_phone(self):
-        """A phone reads the calendar as the agenda: asking for the month is
-        asking for what a desk shows anyway, and the width still decides."""
+        """A phone reads the calendar as the agenda: the width still decides."""
         response = self._page(view="month")
 
         self.assertEqual(response.context["calendar"]["view"], "auto")
@@ -71,8 +65,7 @@ class CalendarControlsTests(TestCase):
         self.assertEqual(self._page(view="spiral").context["calendar"]["view"], "auto")
 
     def test_widening_the_scopes_keeps_the_shape_that_was_asked_for(self):
-        # And keeps "no shape asked for" too, or applying a filter on a phone
-        # would quietly pin the calendar to whichever shape the form named.
+        # Keeps "no shape asked for" too, or a filter on a phone would pin a shape.
         self.assertNotContains(self._page(), 'name="view"')
         self.assertContains(self._page(view="agenda"), 'name="view" value="agenda"')
 
@@ -94,17 +87,14 @@ class CalendarControlsTests(TestCase):
         self.assertContains(response, f'href="?tab=calendar&amp;month={following}"')
 
     def test_the_agenda_is_not_stretched_by_the_month_beside_it(self):
-        # Both shapes share one fetch, and the grid can be walked back to a
-        # month the agenda would never reach — it only ever opens a week in the
-        # past. The list must not quietly grow to the grid's window.
+        # Both shapes share one fetch; the list must not grow to the grid's window.
         long_ago = timezone.localdate().replace(day=1) - datetime.timedelta(days=120)
         movie = Movie.objects.create(
             tmdb_id=42, title="Back Then", overview="", release_date=long_ago
         )
         Watchlist.objects.create(user=self.user, movie=movie)
 
-        # The whole watchlist, or a film that already opened is dropped before
-        # either shape sees it and there is nothing to tell apart.
+        # The whole watchlist: a film already opened would be dropped before either shape sees it.
         how = self._page(month=long_ago.strftime("%Y-%m"), scope="watchlist").context["calendar"]
 
         self.assertEqual(how["view"], "auto")
@@ -129,18 +119,26 @@ class CalendarControlsTests(TestCase):
         self.assertContains(response, "🇧🇪")
 
     def test_the_scopes_are_a_plain_form_that_works_without_a_script(self):
-        # The button is what scripting hides, never what it adds.
         response = self._page()
 
         self.assertContains(response, 'name="scope"')
         self.assertContains(response, "shelf-controls-apply")
 
+    def test_the_folded_scopes_say_what_they_widen(self):
+        self.assertContains(self._page(), '<span class="shelf-settings-summary">Filter</span>')
+
+        how = self._page(scope=["watched", "watchlist"], kind="movie").context["calendar"]
+
+        self.assertEqual(
+            [str(part) for part in how["summary"]],
+            ["Movies", "All of my watchlist", "Things I have watched"],
+        )
+
     def test_an_empty_month_says_so_in_its_own_words(self):
         self.assertContains(self._page(view="month"), "Nothing this month")
 
     def test_the_month_only_covers_the_weeks_it_draws(self):
-        # The agenda rolls forward a year; the grid stops at its own edges, and
-        # the two must not be made to share a window.
+        # The agenda rolls forward a year; the grid stops at its edges: no shared window.
         movie = Movie.objects.create(
             tmdb_id=1,
             title="Later",
@@ -164,8 +162,6 @@ class CalendarControlsTests(TestCase):
 
 
 class SaidInMoreThanColourTests(TestCase):
-    """Nothing on this page may be carried by an ink and nothing else."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(username="alice", password="pw")
@@ -182,18 +178,14 @@ class SaidInMoreThanColourTests(TestCase):
         return self.client.get(reverse("actor", args=["alice"]), {"tab": "calendar", **asked})
 
     def test_a_pill_says_which_shelf_it_is_on_where_a_pointer_can_read_it(self):
-        # The agenda has a badge for this; a grid cell has no room for one, and
-        # a pill that said it only in ink would say nothing to a reader who
-        # cannot tell the three inks apart.
+        # A grid cell has no room for the agenda's badge: ink alone says nothing to some readers.
         response = self._page(view="month", month=self.soon.strftime("%Y-%m"))
 
         self.assertContains(response, "Dune: Part Three · In cinemas · Watchlist")
 
     def test_a_day_of_the_month_either_side_names_its_month(self):
-        # Otherwise the only thing separating the 30th of August from the 30th
-        # of September is a tint, and on a phone the cell is too small to spare
-        # anything else. A month that fills its weeks exactly has no such day,
-        # so the test reads one that starts mid-week whatever the language.
+        # Else only a tint separates the 30th of August from the 30th of September; a month that
+        # fills its weeks exactly has no such day, so start mid-week.
         response = self._page(view="month", month=_a_month_starting_mid_week().strftime("%Y-%m"))
         grid = response.context["calendar"]["grid"]
         outside = [day for week in grid["weeks"] for day in week if not day["in_month"]]
@@ -202,8 +194,7 @@ class SaidInMoreThanColourTests(TestCase):
         self.assertContains(response, outside[0]["day"].strftime("%b"))
 
     def test_the_agenda_marks_today(self):
-        # It opens a week in the past, so a reader scrolling it needs somewhere
-        # to come back to.
+        # It opens a week in the past: a reader needs somewhere to come back to.
         Movie.objects.filter(tmdb_id=1).update(release_date=timezone.localdate())
 
         response = self._page()
@@ -212,8 +203,6 @@ class SaidInMoreThanColourTests(TestCase):
 
 
 class CalendarKindTests(TestCase):
-    """Films or series, kept along whichever way the calendar is walked."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(username="alice", password="pw")

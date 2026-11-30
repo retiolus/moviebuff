@@ -632,8 +632,8 @@ class APeersListIsKeptTests(TestCase):
         def overtaken(remote_actor, payload):
             kept = absorb(remote_actor, payload)
             if payload["id"] == later["id"]:
-                # Another worker stores the next edit between this one's read
-                # of the list and its keeping of the post.
+                # Another worker stores the next edit between this one's read of the list and its
+                # keeping of the post.
                 remote_sync.record_remote_activity(BOB, latest)
             return kept
 
@@ -653,8 +653,8 @@ class APeersListIsKeptTests(TestCase):
         def raced(remote_actor, said):
             calls.append(said)
             if len(calls) == 1:
-                # The Create's worker inserted the list's row first: this one
-                # read no row, got as far as saving its own, and was refused.
+                # The Create's worker inserted the list's row first: this one read no row, tried
+                # to save its own, and was refused.
                 said.pop("entries")
                 raise IntegrityError("duplicate key value violates unique constraint")
             return absorb(remote_actor, said)
@@ -730,7 +730,6 @@ class APeersListIsKeptTests(TestCase):
 
     def test_a_late_create_of_the_superseded_post_is_not_kept_at_all(self):
         self.kept(self.re_addressed())
-        # As a server that did not keep lists yet stored it: a plain post.
         FediRemoteActivity.objects.create(
             remote_actor=self.bob,
             ap_id="https://remote.example/activities/list-1-before",

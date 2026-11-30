@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}One line of the log. Takes `line`, a ModerationAction carrying what
-moderation.views.log reads off it: `by_shown`, `target_shown` and `changes`.
-Names are what was copied at the time, so a line still reads after its author or
-its target is gone; once its retention has passed it has neither, and says so.{% endcomment %}
+{% comment %}Takes `line` with `by_shown`, `target_shown`, `changes` and, for a post's line, `post_url`, `post_removed`, `post_restorable`, `log_back`. Names are copies: past retention a line has neither.{% endcomment %}
 <li class="mod-log-line">
     <time class="mod-log-when text-secondary small" datetime="{{ line.created_at|date:'c' }}">{{ line.created_at|date:"DATETIME_FORMAT" }}</time>
     <p class="mb-0">
@@ -97,6 +94,8 @@ its target is gone; once its retention has passed it has neither, and says so.{%
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> erased the account of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "entry.removed" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed an entry of <strong>{{ target }}</strong>.{% endblocktranslate %}
+    {% elif line.kind == "review.removed" %}
+        {% blocktranslate trimmed %}<strong>{{ by }}</strong> removed a review of <strong>{{ target }}</strong>.{% endblocktranslate %}
     {% elif line.kind == "account.purged" %}
         {% blocktranslate trimmed %}<strong>{{ by }}</strong> purged what <strong>{{ target }}</strong> left here.{% endblocktranslate %}
     {% elif line.kind == "post.removed" %}
@@ -122,12 +121,21 @@ its target is gone; once its retention has passed it has neither, and says so.{%
     {% endif %}
     {% endwith %}
     {% if line.server_host and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_server' line.server_host %}">{% translate "Server page" %}</a>{% endif %}
-    {% if line.account_id and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_remote_account' %}?id={{ line.account_id|urlencode }}">{% translate "Account page" %}</a>{% endif %}
+    {% if line.post_url %}<a class="small ms-1" href="{{ line.post_url }}" rel="nofollow noopener noreferrer" target="_blank">{% translate "The post" %}</a>{% endif %}
+    {% if line.account_id and may_open_servers %}<a class="small ms-1" href="{% url 'moderation_remote_account' %}?id={{ line.account_id|urlencode }}{% if line.post_removed %}#removed{% endif %}">{% translate "Account page" %}</a>{% endif %}
     {% if line.report_id and may_open_reports %}<a class="small ms-1" href="{% url 'moderation_report' line.report_id %}">{% blocktranslate with number=line.report_id %}Report #{{ number }}{% endblocktranslate %}</a>{% endif %}
     </p>
     {% if line.changes %}
     <ul class="small text-secondary mb-0 mod-log-changes">
         {% for change in line.changes %}<li>{{ change }}</li>{% endfor %}
     </ul>
+    {% endif %}
+    {% if line.post_restorable and line.account_id and may_open_servers %}
+    <form class="mt-1" method="post" action="{% url 'moderation_remote_account_post' %}?id={{ line.account_id|urlencode }}">
+        {% csrf_token %}
+        <input type="hidden" name="note" value="{{ line.post_id }}">
+        {% if log_back %}<input type="hidden" name="back" value="{{ log_back }}">{% endif %}
+        <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="restore">{% translate "Restore" %}</button>
+    </form>
     {% endif %}
 </li>

@@ -1,8 +1,6 @@
 """What the server itself says to a member, in words drawn at read time.
 
-Rows of these kinds store a short code (``warn``, ``no_violation``…) and never
-a sentence: the page and the push each draw it in the reader's language, which
-the moderator who caused it does not share.
+Rows store a short code (``warn``…), never a sentence: the reader's language is not the moderator's.
 """
 
 from __future__ import annotations
@@ -17,7 +15,8 @@ DECISIONS = {
     "freeze": _("The moderators froze your account."),
     "suspend": _("The moderators suspended your account."),
     "lift": _("The moderators lifted the restriction on your account."),
-    "remove": _("The moderators removed one of your entries."),
+    "remove": _("The moderators removed one of your posts."),
+    "review": _("The moderators removed one of your reviews."),
 }
 # A decision kind this table does not know yet still has to say something.
 DECISION_OTHER = _("The moderators made a decision about your account.")

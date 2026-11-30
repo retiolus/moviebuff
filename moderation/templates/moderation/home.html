@@ -1,19 +1,15 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}
-What is waiting on a moderator, counted queue by queue, and only the queues the
-reader's role lets them handle. Nothing is pushed to anybody when something
-arrives: this page is where it is seen.
-{% endcomment %}
+{% comment %}Nothing is pushed when something arrives: this page is where it is seen.{% endcomment %}
 
-{% block page_title %}{% translate "Moderation" %}{% endblock %}
+{% block page_title %}{% translate "Administration" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 {% include 'moderation/components/sections.html' %}
 <div id="tab-panel">
-<h2 class="h5 mb-3">{% translate "Waiting" %}</h2>
+<h2 class="h5 mb-3">{% translate "Waiting" context "moderation" %}</h2>
 {% if waiting %}
 <ul class="list-unstyled mod-waiting">
     {% for queue in waiting %}

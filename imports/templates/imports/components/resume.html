@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}Start a stalled job again. Both steps skip what they have already
-settled, so pressing this is free whether or not anything was actually stuck —
-which is what makes it safe to offer without asking the member to diagnose
-anything.{% endcomment %}
+{% comment %}Start a stalled job again: both steps skip settled items, so it is safe unasked.{% endcomment %}
 <form method="post" action="{% url 'import_resume' job.pk %}">
   {% csrf_token %}
   <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Nothing is moving — start it again" %}</button>

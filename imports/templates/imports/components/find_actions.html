@@ -1,0 +1,9 @@
+{% load i18n %}
+{% comment %}`edge` is "top" or "bottom".{% endcomment %}
+<div class="d-flex flex-wrap gap-2 {% if edge == 'top' %}mb-3{% else %}mt-4 border-top pt-3{% endif %}">
+  <a class="btn btn-outline-secondary" href="{% url 'import_review' job.pk %}">{% translate "Back to the list" %}</a>
+  <form method="post" action="{% url 'import_skip' item.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-link">{% translate "Leave this one out" %}</button>
+  </form>
+</div>

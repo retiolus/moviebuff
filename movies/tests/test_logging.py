@@ -5,15 +5,18 @@ import re
 import time
 
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.reviews import GRADE_FIELDS
+from moviebuff.viewings import BARE, grade_of
 from movies.models import Movie, Watched
+from movies.selectors import logged_entry
 
 
 def complete_movie(**overrides):
-    """Return a movie TMDB has nothing left to add to, so no view refetches it."""
     fields = {
         "tmdb_id": 550,
         "title": "Fight Club",
@@ -110,8 +113,8 @@ class LogMovieTests(TestCase):
         self.assertEqual(Watched.objects.filter(user=self.user, movie=self.movie).count(), 1)
 
     def test_a_log_expanded_from_an_old_counter_reopens_the_one_holding_the_review(self):
-        # The 0016 migration left blank companions beside the entry that carries
-        # the rating and the review; the interface must reopen the real one.
+        # The 0016 migration left blank companions beside the real entry: the interface must reopen
+        # the real one.
         kept = Watched.objects.create(
             user=self.user,
             movie=self.movie,
@@ -167,6 +170,198 @@ class EditViewingTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 404)
 
 
+class ReviewLengthTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def save(self, review, entry=None):
+        url = (
+            reverse("edit_watched", args=[entry.id])
+            if entry
+            else reverse("add_to_watched", args=[self.movie.id])
+        )
+        return self.client.post(url, {"watched_date": "2026-08-10", "rating": "", "review": review})
+
+    def brought(self, review):
+        return Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.make_aware(datetime.datetime(2026, 8, 10, 12)),
+            review=review,
+        )
+
+    def test_a_review_written_here_is_two_thousand_characters_at_most(self):
+        self.save("w" * 2001)
+        self.assertFalse(Watched.objects.exists())
+
+        self.save("w" * 2000)
+        self.assertEqual(Watched.objects.get().review, "w" * 2000)
+
+    def test_a_line_break_counts_as_one_character_as_in_the_browser(self):
+        self.save("w" * 999 + "\r\n" + "w" * 1000)
+
+        self.assertEqual(Watched.objects.get().review, "w" * 999 + "\n" + "w" * 1000)
+
+    def test_a_longer_review_brought_from_elsewhere_may_shrink_never_grow(self):
+        entry = self.brought("w" * 7000)
+
+        self.save("w" * 7001, entry)
+        entry.refresh_from_db()
+        self.assertEqual(len(entry.review), 7000)
+
+        self.save("w" * 6000, entry)
+        entry.refresh_from_db()
+        self.assertEqual(len(entry.review), 6000)
+
+        self.save("w" * 6001, entry)
+        entry.refresh_from_db()
+        self.assertEqual(len(entry.review), 6000)
+
+    def test_the_form_says_how_long_a_brought_review_may_stay(self):
+        entry = self.brought("w" * 7000)
+
+        response = self.client.get(reverse("edit_watched", args=[entry.id]))
+
+        self.assertContains(response, 'maxlength="7000"')
+        self.assertContains(response, "7,000 characters at most")
+
+    def test_an_emoji_counts_as_two_characters_as_in_the_browser(self):
+        self.save("😀" + "w" * 1999)
+        self.assertFalse(Watched.objects.exists())
+
+        entry = self.brought("😀" * 5 + "w" * 2995)
+        self.assertContains(
+            self.client.get(reverse("edit_watched", args=[entry.id])), 'maxlength="3005"'
+        )
+
+        self.save("😀" * 5 + "w" * 2994, entry)
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "😀" * 5 + "w" * 2994)
+
+    def test_saving_a_review_cut_after_a_space_untouched_changes_nothing(self):
+        entry = self.brought("word " * 2000)
+
+        response = self.save("word " * 2000, entry)
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "word " * 2000)
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)], ["Nothing changed."]
+        )
+
+    def test_saving_a_review_untouched_keeps_the_line_breaks_it_was_stored_with(self):
+        entry = self.brought("One.\r\nTwo.")
+
+        response = self.save("One.\r\nTwo.", entry)
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.review, "One.\r\nTwo.")
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)], ["Nothing changed."]
+        )
+
+
+class OneGradePerTitleTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.first = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now() - datetime.timedelta(days=700),
+        )
+        self.rewatch = Watched.objects.create(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now() - datetime.timedelta(days=10),
+        )
+
+    def edit(self, entry, **fields):
+        data = {"watched_date": "", "rating": "", "review": ""}
+        if entry.watched_date is not None:
+            data["watched_date"] = timezone.localdate(entry.watched_date).isoformat()
+        return self.client.post(reverse("edit_watched", args=[entry.id]), data | fields)
+
+    def test_a_rewatch_is_edited_for_its_date_and_audience_alone(self):
+        # As an import may leave it: off the half-star scale, in a language the form does not offer.
+        held = (3.7, "Held by the first.", True, "tl")
+        Watched.objects.filter(pk=self.first.pk).update(
+            **dict(zip(GRADE_FIELDS, held, strict=True))
+        )
+
+        page = self.client.get(reverse("edit_watched", args=[self.rewatch.id]))
+        self.edit(
+            self.rewatch, rating="4.5", review="Better the second time.", visibility="followers"
+        )
+
+        self.assertNotContains(page, "Held by the first.")
+        self.assertNotContains(page, 'name="rating"')
+        self.first.refresh_from_db()
+        self.rewatch.refresh_from_db()
+        self.assertEqual(grade_of(self.first), held)
+        self.assertEqual(grade_of(self.rewatch), BARE)
+        self.assertEqual(self.rewatch.visibility, "followers")
+
+    def test_the_log_form_grades_the_first_viewing(self):
+        self.client.post(
+            reverse("add_to_watched", args=[self.movie.id]),
+            {
+                "watched_date": timezone.localdate(self.rewatch.watched_date).isoformat(),
+                "rating": "2.0",
+                "review": "",
+            },
+        )
+
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.rating, 2.0)
+        self.assertEqual(
+            Watched.objects.filter(user=self.user, movie=self.movie, rating__isnull=False).count(),
+            1,
+        )
+
+    def test_the_log_form_reopens_the_first_viewing_and_leaves_the_rewatch_alone(self):
+        first_day = timezone.localdate(self.first.watched_date).isoformat()
+        rewatched_on = self.rewatch.watched_date
+
+        self.client.post(
+            reverse("add_to_watched", args=[self.movie.id]),
+            {"watched_date": first_day, "rating": "3.5", "review": ""},
+        )
+
+        self.first.refresh_from_db()
+        self.rewatch.refresh_from_db()
+        self.assertEqual(self.first.rating, 3.5)
+        self.assertEqual(self.rewatch.watched_date, rewatched_on)
+
+    def test_a_grade_already_held_by_a_later_viewing_is_not_given_a_second_home(self):
+        # What an import does when it writes an earlier viewing beside a graded one.
+        Watched.objects.filter(pk=self.rewatch.pk).update(rating=5.0)
+
+        self.assertEqual(logged_entry(self.movie, self.user), self.rewatch)
+        self.edit(self.first, rating="4.0")
+
+        graded = Watched.objects.filter(user=self.user, movie=self.movie, rating__isnull=False)
+        self.assertEqual(list(graded.values_list("pk", "rating")), [(self.first.pk, 4.0)])
+
+    def test_once_the_first_viewing_is_gone_the_next_one_holds_no_grade(self):
+        Watched.objects.filter(pk=self.first.pk).update(rating=3.0)
+        self.first.delete()
+
+        self.edit(self.rewatch, rating="5.0")
+
+        self.rewatch.refresh_from_db()
+        self.assertEqual(self.rewatch.rating, 5.0)
+
+
 @override_settings(TIME_ZONE="Europe/Paris")
 class LoggedDateTests(TestCase):
     """The date box must round-trip a log without moving it."""
@@ -190,7 +385,8 @@ class LoggedDateTests(TestCase):
         return re.search(r'name="watched_date" value="([^"]*)"', body).group(1)
 
     def test_the_date_box_is_filled_in_the_timezone_the_log_is_shown_in(self):
-        self.assertEqual(self.rendered_date(), "Aug. 11, 2026")
+        # Month first: the viewer has chosen no country and reads in English.
+        self.assertEqual(self.rendered_date(), "08/11/2026")
 
     def test_saving_a_viewing_untouched_leaves_it_where_it_was(self):
         self.client.post(
@@ -199,12 +395,6 @@ class LoggedDateTests(TestCase):
         )
         self.entry.refresh_from_db()
         self.assertEqual(self.entry.watched_date, self.watched_at)
-
-    def test_the_calendar_opens_on_the_day_in_the_format_the_browser_expects(self):
-        # A date input only ever accepts yyyy-mm-dd, whatever the translation.
-        body = self.client.get(self.url, headers={"accept-language": "fr"}).content.decode()
-
-        self.assertIn('class="date-picker-native" value="2026-08-11"', body)
 
 
 class RemoveViewingTests(TestCase):

@@ -10,7 +10,8 @@ An **entry** (a viewing, a grade, a review, a watchlist entry, a series' standin
 server (Mastodon, Pixelfed, Misskey, Bookwyrm…) shows it as a post. Catalogue servers read the rest:
 the title in `tag` and the entry in `relatedWith`, in NeoDB's vocabulary (`Status`, `Rating`,
 `Comment`, `Shelf`). MovieBuff adds no activity type. Its own terms live in
-`https://moviebuff.social/ns#` and are declared in every `@context`.
+`https://moviebuff.social/ns#` and are declared in every `@context`, with Mastodon's `sensitive` and
+`Hashtag`.
 
 Specs: ActivityPub, ActivityStreams 2.0, WebFinger (RFC 7033), HTTP Signatures (draft-cavage-12, as
 Mastodon implements it), NodeInfo 2.0 and 2.1.
@@ -22,17 +23,18 @@ Every path answers HTML or JSON depending on `Accept`. JSON is served as
 
 | Path | Serves |
 | --- | --- |
-| `/.well-known/webfinger?resource=` | JRD (`application/jrd+json`). Takes `acct:name@domain` or an `https` actor URL. A member who opted out of discovery answers 404. |
-| `/.well-known/nodeinfo` | Links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. `software.name` is `moviebuff`, `protocols` is `["activitypub", "neodb"]`. CORS open. |
+| `/.well-known/webfinger?resource=` | JRD (`application/jrd+json`). Takes `acct:name@domain` or an `https` actor URL, in any case, and answers in the member's own spelling. A member who opted out of discovery answers 404. CORS open, a 404 included. |
+| `/.well-known/host-meta`, `/.well-known/host-meta.json` | The WebFinger address as an `lrdd` template (RFC 6415): XRD (`application/xrd+xml`), or JSON at `.json` and when `Accept` prefers it. CORS open. |
+| `/.well-known/nodeinfo` | Links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. `software.name` is `moviebuff`, `protocols` is `["activitypub", "neodb"]`. `usage.users.total` counts active accounts that are neither suspended nor awaiting erasure; `activeMonth` and `activeHalfyear` count those who used the site signed in within 30 and 180 days, noted once a day as Mastodon does; `localPosts` counts their standing posts, edited ones included and those kept to their author aside. CORS open. |
 | `/.well-known/moviebuff` | `{"software": "moviebuff"}` |
-| `/users/<name>` | `Person` with `publicKey` (`#main-key`), `endpoints.sharedInbox`, `manuallyApprovesFollowers`, `discoverable`, `indexable` |
+| `/users/<name>` | `Person` with `publicKey` (`#main-key`), `endpoints.sharedInbox`, `manuallyApprovesFollowers`, `discoverable`, `indexable`, and an `icon`: the member's picture, or for a member who chose none the MovieBuff mark, a 400×400 PNG at `/static/img/avatar-default.png` whose address does not change. Asked in another case, it and the pages under it answer `301` to the member's spelling; the inbox takes a delivery in any case, where it was sent. |
 | `/users/<name>/inbox`, `/inbox` | Personal and shared inbox (POST only) |
 | `/users/<name>/outbox` | `OrderedCollection`, newest first, pages of 10 (`?page=N`). Lists public and unlisted posts, plus followers-only ones when the GET is signed by an accepted follower. |
 | `/users/<name>/followers`, `/following` | `OrderedCollection` |
 | `/users/<name>/shelf/<state>` | Current standing as an unpaginated `OrderedCollection` of title URLs. `<state>` is `wishlist`, `progress`, `complete` or `dropped`. |
 | `/actor`, `/actor/outbox` | The instance actor: an `Application` named after the domain (`acct:<domain>@<domain>`). Its outbox is always empty. JSON only. |
-| `/notes/<uuid>` | A note, standalone with its own `@context`. Its `/likes`, `/shares` and `/replies` collections sit beside it. |
-| `/activities/<uuid>` | The activity that carried a note |
+| `/notes/<uuid>` | A note, standalone with its own `@context`. Its `/likes`, `/shares` and `/replies` collections sit beside it; `/replies?page=1` is the page its `replies` names as `first`. |
+| `/activities/<uuid>` | The `Create` that carried a note, serving the note as it stands; `410` once withdrawn. Also every activity kept on its own: a `Delete` written as one, an `Announce`, a `Remove`, an `Accept` or `Reject`, an actor's `Update`. |
 | `/movies/details/<id>/` | A film's catalogue document |
 | `/tv/show/<id>/`, `/tv/show/<id>/season/<n>/`, `/tv/episode/<id>/` | A series, season or episode document |
 | `/lists/<id>/`, `/lists/<id>/items` | A list's `Shelf`, and its titles: 100 `ShelfItem`s per page (`?page=N`) |
@@ -68,9 +70,10 @@ activity's) are trimmed:
       { "type": "Hashtag", "name": "#Movie", "href": "https://mb.example/tags/movie" }
     ],
     "attachment": [{ "type": "Document", "mediaType": "image/jpeg", "url": "https://image.tmdb.org/…", "name": "Poster: Stalker" }],
-    "likes":   { "id": "https://mb.example/notes/<uuid>/likes",   "type": "Collection" },
-    "shares":  { "id": "https://mb.example/notes/<uuid>/shares",  "type": "Collection" },
-    "replies": { "id": "https://mb.example/notes/<uuid>/replies", "type": "Collection" },
+    "likes":   { "id": "https://mb.example/notes/<uuid>/likes",   "type": "Collection", "totalItems": 0 },
+    "shares":  { "id": "https://mb.example/notes/<uuid>/shares",  "type": "Collection", "totalItems": 0 },
+    "replies": { "id": "https://mb.example/notes/<uuid>/replies", "type": "Collection",
+                 "first": "https://mb.example/notes/<uuid>/replies?page=1" },
     "relatedWith": [
       { "id": "https://mb.example/notes/<uuid>#status", "type": "Status", "status": "complete",
         "withRegardTo": "https://mb.example/movies/details/123/",
@@ -85,13 +88,37 @@ activity's) are trimmed:
 
 | Field | Meaning |
 | --- | --- |
-| `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`, `TVEpisode`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`). |
-| `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day, and `content` says "in March 2015" or "in 2015". Absent when undated. |
+| `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`), then the `Mention`s and `Hashtag`s of the review (see below). An episode's note names its season: a catalogue files no episode, and the `tv` object still says which episode it was. |
+| `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day. Absent when undated. |
+| `startTimePrecision` | `month` or `year` when `startTime` stands for no more than that; absent for a day. Read first; a note without it is read from an English `content` ("in March 2015", "in 2015"), so a MovieBuff that predates the field reads a translated note's month or year as its first day. |
+| `contentMap` | `{"<language>": <content>}`, one key, the same text as `content`, only when the entry has a review whose author said its language. The key is the bare primary subtag (`fr`, not `fr-FR`). The sentence before the review is then written in that language when this server is translated into it ("Vu … en mars 2015."), in English otherwise; without a review, it is always English. |
 | `movie` | `tmdb_id` (int) and `imdb_id` (string), each sent when known. Films only. |
 | `movieAction` | `watched` or `watchlist`. Films only. Older MovieBuff peers read this field. |
 | `rating` | 0.5 to 5 in half steps. Absent when no grade was given. |
-| `review` | Plain text, at most 500 characters sent (up to 2000 accepted). `content` carries the HTML. |
-| `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
+| `review` | Plain text: at most 2,000 characters written here, up to 10,000 brought by an import; up to 10,000 kept from a peer. `content` carries the HTML. |
+| `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), in the review's language like the sentence, and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
+| `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
+
+**Words written here** — a review, an answer — are marked up as Mastodon marks them up, paragraphs
+at blank lines and `<br>` at line breaks:
+
+| Typed | `content` | `tag` |
+| --- | --- | --- |
+| `https://…` | `<a href="…" target="_blank" rel="nofollow noopener" translate="no">`, with Mastodon's `invisible` and `ellipsis` spans hiding the scheme, `www.` and all past 30 characters | — |
+| `@name` (a member here), `@name@server` (an account this server already holds) | `<span class="h-card" translate="no"><a href="<actor url>" class="u-url mention">@<span>name</span></a></span>` | `{"type": "Mention", "href": <actor id>, "name": "@name@server"}` |
+| `#word` (holding a letter, after a space) | `<a href="https://<server>/tags/word" class="mention hashtag" rel="tag">#word</a>` | `{"type": "Hashtag", "name": "#word", "href": …}`, once per word with the entry's own |
+
+An account this server has never seen stays text: the post is sent at once, and the account is
+looked up by WebFinger afterwards, so the next mention of it links. Past 20 accounts or 20 hashtags, a
+new one stays text, which keeps a note with the entry's own three under the 32 Misskey files. Words brought by an import (until
+their author saves them here), an entry kept to its author, and an entry of a member whose federation is off name nobody. Nobody is
+named who blocks the author or is blocked by them; a limited member names only their followers, as
+Mastodon addresses a silenced account. Here, a review's names open the accounts' pages only when its
+note declares them, and a post or a review from elsewhere has its mentions and hashtags opened here. `review` and the NeoDB `Comment` keep the typed text.
+
+**A viewing that is not the member's first of the title**, film or TV, opens its `content` on
+`Rewatched` instead of `Watched` ("Rewatched S01E01–E03 of …" for part of a season); every field is
+a viewing's as usual, so a reader that ignores the sentence files it as one.
 
 **A film's watchlist entry** has `movieAction: "watchlist"`, `Status` `wishlist`, and no
 `startTime`, `rating`, `review` or hashtags.
@@ -107,12 +134,25 @@ object:
 
 - `type` is `show`, `season` or `episode`; `tmdb_id` is always the **series'**; an episode adds
   `episode_number`. `ids` (string values) appears only when the series has ids beyond TMDB: `imdb`,
-  `tvdb`, `tvmaze`, `trakt`, `mal`, `anidb`, `anilist`, `kitsu`.
+  `wikidata`, `tvdb`, `tvmaze`, `trakt`, `allocine`, `rottentomatoes`, `metacritic`, `mal`, `anidb`,
+  `anilist`, `kitsu`.
 - `watched` lists the episodes covered by one sitting, as runs within a season, at most 60 runs
-  (omitted beyond that). Never present on an episode's own note.
+  (omitted beyond that). A season or series logged with only some of its episodes ticked carries
+  them too; one seen whole does not. Never present on an episode's own note.
 - `stands` appears on an episode's note only: the `Status` word of its season or series.
-- A review marked as a spoiler adds `summary: "Spoiler: <Show> S01E09"` and `sensitive: true`.
+- `post` is `rating` or `review` on a season's or series' note for a grade or words given to it
+  after its finish was already told (an earlier note said `complete` to the same readers), and on
+  an episode's own note for a grade or words given to an episode watched in an evening: the
+  episode stays in the evening's note, and its grade is a note of its own beside it, dated as the
+  episode and sent only if the evening was, unless it carries words. Everything else is unchanged — `watchState` and `Status` stay `complete`, `Rating`
+  and `Comment` as usual — so a reader that ignores `post` files it as before. `content` opens on
+  `Rated <title> 3.5/5` or `Reviewed <title>`, without `#Watched`. A reader that knows `post`
+  shows the note as a rating or a review rather than as a second finish.
+- A review marked as a spoiler adds `summary: "Spoiler: <Show> S01E09"` and `sensitive: true`, named
+  by number, never by the episode's title.
 - A sitting that grows during an evening is one note, rewritten with `Update`.
+- A `progress` note about a season or series published less than an hour before a newer viewing
+  of it is withdrawn with a `Delete` when that viewing is delivered to at least the same readers.
 
 ## Identifying a title
 
@@ -125,8 +165,32 @@ servers agree on a title through these fields, cheapest first:
 | TV note | `tv.tmdb_id` (series), `tv.season_number`, `tv.episode_number`, `tv.ids` | see above |
 | Note | `href` of the catalogue item in `tag` (dereferenceable) | `/movies/details/123/` |
 | Title document | `tmdb_id`, `imdb` | `1398`, `"tt0079944"` |
-| Title document | `external_resources[].url`: TMDB, IMDb, Trakt, TVDB, TVmaze, MyAnimeList, AniDB, AniList, Kitsu, and every peer address already paired with the title | `https://www.themoviedb.org/movie/1398` |
-| Season/episode document | Its own TMDB season/episode URL first, then the series' URLs (no IMDb URL on an episode). `partOf`, plus `seasonNumber`/`season_number` and `episodeNumber`/`episode_number` in both spellings. | |
+| Title document | `external_resources[].url`: every catalogue below the title is known at, and every peer address already paired with the title | `https://www.themoviedb.org/movie/1398` |
+| Season/episode document | Its own TMDB season/episode URL first, then the series' URLs (no Wikidata URL on either, no IMDb URL on an episode). `partOf`, plus `seasonNumber`/`season_number` and `episodeNumber`/`episode_number` in both spellings. | |
+
+The catalogue addresses written into `external_resources`, and read back out of a peer's:
+
+| Catalogue | Film | Series |
+| --- | --- | --- |
+| TMDB | `https://www.themoviedb.org/movie/<id>` | `https://www.themoviedb.org/tv/<id>` |
+| IMDb | `https://www.imdb.com/title/<tt…>/` | same |
+| Wikidata | `https://www.wikidata.org/wiki/<Q…>` (`/entity/<Q…>` read too) | same |
+| TheTVDB | `https://thetvdb.com/dereferrer/movie/<id>` | `https://thetvdb.com/dereferrer/series/<id>` |
+| TVmaze | — | `https://www.tvmaze.com/shows/<id>` |
+| Trakt | `https://trakt.tv/movies/<slug>` | `https://trakt.tv/shows/<slug>` |
+| Letterboxd | `https://letterboxd.com/film/<slug>/` | — |
+| Douban | `https://movie.douban.com/subject/<id>/` | — |
+| Bangumi | `https://bgm.tv/subject/<id>` (`bangumi.tv` read too) | — |
+| AlloCiné | `https://www.allocine.fr/film/fichefilm_gen_cfilm=<id>.html` | `https://www.allocine.fr/series/ficheserie_gen_cserie=<id>.html` |
+| Rotten Tomatoes | `https://www.rottentomatoes.com/m/<slug>` | `https://www.rottentomatoes.com/tv/<slug>` |
+| Metacritic | `https://www.metacritic.com/movie/<slug>` | `https://www.metacritic.com/tv/<slug>` |
+| MyAnimeList, AniDB, AniList, Kitsu | `https://myanimelist.net/anime/<id>`, `https://anidb.net/anime/<id>`, `https://anilist.co/anime/<id>`, `https://kitsu.io/anime/<id>` | same |
+
+Douban and Bangumi number a series by season, so a series carries neither. The other identifiers
+read from Wikidata (some hundred on a well-known film) are kept to recognise a title by and are never
+published. Neither is an identifier only a peer gave: it is read and believed, never passed on. When a
+title holds two values at one catalogue, the one from the better source is published (by hand, then
+TMDB, then the anime correspondence tables, then Wikidata).
 
 ```json
 { "id": "https://mb.example/movies/details/123/", "type": "Movie", "category": "movie",
@@ -194,7 +258,8 @@ a server draws under it. The recap page itself is HTML only, sent with
 
 ## Visibility & addressing
 
-MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answer addresses.
+MovieBuff uses Mastodon's four visibilities. `named` means the accounts a post mentions, and for an
+answer the accounts it answers.
 
 | Visibility | `to` | `cc` |
 | --- | --- | --- |
@@ -203,8 +268,13 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 | followers | followers | named |
 | direct | named | — |
 
-- An entry names nobody, so a direct entry never leaves the server. An answer is never wider than
-  the post it answers.
+- A direct entry never leaves the server and names nobody. An answer is never wider than the post
+  it answers.
+- A post is sent to each account it mentions that its followers' delivery does not reach. An edit
+  goes to the accounts it mentions and those it mentioned before; one mentioned anew also gets it
+  as a `Create`. A `Delete` goes to them too, once to an account that also reacted. A member
+  here who is mentioned is notified; an edit rewrites the line's words without ringing, and takes
+  the line back from a member it stops mentioning.
 - A note keeps its addressing for life. A visibility change sends a `Delete` to the old audience,
   then a `Create` at a new id. A `Delete` or `Remove` is addressed like the post it withdraws.
 - A `Like` is addressed `to` the liked post's author only. An `Announce` is always public.
@@ -217,40 +287,69 @@ MovieBuff uses Mastodon's four visibilities. `named` means the accounts an answe
 
 | Verb | Sent | Accepted | Notes |
 | --- | --- | --- | --- |
-| `Create` / `Update` (Note) | yes | yes | Stored when a member follows the author, when it answers a post held here, or when it mentions a member (mentions are screened for spam). |
-| `Delete` (Note) | yes | yes | Accepted from the note's author, followed or not. Embedded object or bare id. |
-| `Delete` (actor) | yes | yes | Sent on account erasure, see Moderation. Accepted: the account and its entries are forgotten. |
+| `Create` / `Update` (Note) | yes | yes | Stored when a member follows the author, when it answers a post held here, or when it mentions a member (mentions are screened for spam). A member it mentions and addresses is notified, an answer included; one it answers is told once. |
+| `Delete` (Note) | yes | yes | Sent with a `Tombstone` object, as Mastodon does. Accepted from the note's author, followed or not. Embedded object or bare id. Addressed to the public alone at the shared inbox, it is taken in when this server holds a copy of a note from the author's own server. |
+| `Delete` (actor) | yes | yes | Sent on account erasure, see Moderation, with the actor id as `object`. Accepted: the account, its entries, its follows both ways and its held mentions are forgotten. Addressed to the public alone at the shared inbox, it is taken in when this server holds the account's key. |
 | `Update` (actor) | yes | yes | Sends the whole actor document. |
-| `Follow` | yes | yes | Answered with `Accept`. Stays pending without an answer when `manuallyApprovesFollowers` is set. Answered with `Reject` when the target is not ours, is blocked or is suspended. |
-| `Accept` / `Reject` | yes | yes | Sent with the whole `Follow` embedded. A `Reject` also ends an existing follow. Once a follow is accepted, MovieBuff reads the followed outbox once (see below). |
-| `Undo` | yes | yes | Of `Follow`, `Block`, `Like`, `Announce`. Undoing a `Follow` or `Block` requires the embedded object. A `Like` or `Announce` may be named by bare id. |
+| `Follow` | yes | yes | Answered with `Accept`. Stays pending without an answer when `manuallyApprovesFollowers` is set. Answered with `Reject` when the target is not ours, is blocked or is suspended. A new follower's server is sent the member's recent posts and lists it does not already hold; a `Follow` repeated by an accepted follower is answered with `Accept` alone. |
+| `Accept` / `Reject` | yes | yes | Sent with the whole `Follow` embedded. Accepted when the object is our `Follow`, embedded or by its id; one naming a `Like` or a reply settles nothing. A `Reject` also ends an existing follow. Once a follow is accepted, MovieBuff reads the followed outbox once (see below). |
+| `Undo` | yes | yes | Of `Follow`, `Block`, `Like`, `Announce`. Undoing a `Block` requires the embedded object. A `Follow`, `Like` or `Announce` may be named by bare id. |
 | `Like` | yes | yes | Kept for notes of this server and served in `/likes`. |
 | `Announce` | yes | yes | Kept for notes of this server (served in `/shares`, public boosts only), or shown as a boost when it comes from a followed account. |
-| `Remove` | yes | yes | A title leaving a shelf: `object` is the title URL, `target` is `/users/<name>/shelf/<state>`. Accepted for TV entries only. |
-| `Block` | yes | yes | Sent with id `<actor>/blocks/<uuid>`. Follows end both ways. Never answered. Undoing it does not restore follows. |
+| `Remove` | yes | yes | A title leaving a shelf: `object` is the title URL, `target` is `/users/<name>/shelf/<state>`. Sent once, only for an entry whose post still stands, and for a viewing only when no other viewing of the title is left. Accepted for TV entries only. Also sent when a viewing takes a title off the watchlist, unless the viewing's delivered note names that title: so for the series when an episode is seen. |
+| `Block` | yes | yes | Sent with id `<actor>#blocks/<uuid>`. Follows end both ways. Never answered. Undoing it does not restore follows. |
 | `Flag` | yes | yes | See Moderation. |
 | anything else | — | `202`, ignored | |
 
-**Replies** are ordinary `Note`s with `inReplyTo` and `Mention` tags. When a post is opened, its
-`replies` collections are walked out of band. Missing parents are fetched up to five levels up.
+**Replies** are ordinary `Note`s with `inReplyTo` and `Mention` tags, and a `contentMap` when their
+author said their language. When a post is opened, its `replies` collections are walked out of band.
+Missing parents are fetched up to five levels up.
+
+**Language** of a received entry or reply is the first key of its `contentMap`, else `nameMap`, else
+`summaryMap`, cut to the primary subtag (`fr-CA` is `fr`); `und` or no map is no language.
+`@language` in the context is not read, as Mastodon and NeoDB do not read it.
+
+**Collections of a note:** `likes` and `shares` carry `totalItems`, reactions from here and from
+elsewhere, counted when the note is served (as a document, in the outbox, by its activity, in an
+`Update`, or sent to a follower for the first time); a new note says `0`. `shares` counts public
+boosts only. A public or unlisted note's `replies` names its one page as `first`, by address, so a
+copy kept elsewhere still leads to the open answers as they stand. A note for fewer gives the
+collection's `id` alone: it is read signed by an account allowed to read the note. The collection
+itself lists its answers inline too.
+
+**Activity ids** answer when dereferenced, spelled as Mastodon spells them. A note's `Create` keeps
+`/activities/<uuid>` for the note's life; its edits are `<note>#updates/<uuid>` and its withdrawal
+`<note>#delete`. A reader who never received the note gets it as a `Create` under the original id.
+`Follow`, `Block` and `Like` are `<actor>#follows/<uuid>`, `<actor>#blocks/<uuid>` and
+`<actor>#likes/<uuid>`; the `Undo` of one is `<actor>#undo/<uuid>`, the same on every send of it.
+An account's erasure is `<actor>#delete/<uuid>`. A fragment resolves to its actor or note. Follows
+and blocks made earlier keep the ids they were sent with.
 
 **Outbox reading:** after an `Accept`, MovieBuff reads the followed account's outbox once, then at
 most every 6 hours. It reads only servers whose NodeInfo says `moviebuff` or lists `neodb`, at most
 3 pages, 60 items and 1 MiB per page. Items whose id is not on the actor's host are dropped.
 
-**Delivery:** a worker sends activities with exponential backoff and bounded retries. Deliveries to
-a server pause once it has failed on 7 distinct days, and resume after a success or a verified
-incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
+**Delivery:** a worker sends activities with exponential backoff and bounded retries. As on
+Mastodon, a `4xx` other than `401`, `408` and `429`, or a `501`, ends a delivery at once, and so
+does such an answer to reading the recipient's actor, or an actor that is refused, not an actor or
+too large; anything else, a host held back included, is retried. Deliveries to a
+server pause once it has failed on 7 distinct days, and resume after a success or a verified
+incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` count as failures.
 
 ## Signatures & fetching
 
 **Incoming deliveries**
 
 - At the door: `401` without a `Signature` `keyId` (an RFC 9421-only sender falls back to
-  draft-cavage), `415` for another media type, `413` over 64 KiB, `429` past the rate limit, `403`
-  from a suspended server or account, `400` for invalid JSON; otherwise `202`.
+  draft-cavage), `415` for another media type, `413` when `Content-Length` says over 1 MiB, `429`
+  past the rate limit, `403` from a suspended server or account, `400` for a body that is not one
+  JSON object in UTF-8; otherwise `202`.
 - The signature is verified after the `202` and before any side effect; a delivery that fails
-  verification is dropped.
+  verification is dropped, its body with it. When the signer's actor cannot be read for now (no
+  answer, a `5xx` other than `501`, `401`, `408`, `429`), the key last read from them is used. With
+  no key held, when their server does not answer or answers `429` or `502` and above, the delivery
+  is tried again for about an hour if that server delivered here before, and the server is not
+  asked again for a few minutes.
 - The signature must cover `(request-target)`, `digest` and `date`. `Digest` must be `SHA-256=…` and
   `Date` within 300 s of arrival. Only RSA keys up to 4096 bits are accepted. The body's `actor`
   must be the signer.
@@ -265,6 +364,7 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
 - GETs are signed over `(request-target) host date`, query included, by the member the fetch is for,
   otherwise by `/actor`. After a `401`, the GET is retried signed over the path alone.
 - WebFinger, NodeInfo and public list pages are fetched unsigned.
+- Every request says `User-Agent: MovieBuff/<version> (+https://<server>/)`.
 
 **Signed GETs to MovieBuff (authorized fetch)**
 
@@ -274,8 +374,13 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   fetched actor document. An unknown key reads as unsigned.
 - A signer blocked by or blocking the author, or a suspended one, gets refused, and sees empty
   collections.
-- Signed reads answer with `Vary: Accept, Signature` and `Cache-Control: private, no-store`, and are
+- An answer read for one signer says `Cache-Control: private, no-store`; signed reads are
   rate-limited per IP (`429` with `Retry-After`).
+- Anything read for nobody in particular (what is open, an actor, a title, a collection read
+  unsigned, WebFinger, NodeInfo) says `Cache-Control: public, max-age=60, stale-while-revalidate=60`,
+  so a reverse proxy can answer the servers a boost brings from one copy. The shipped nginx site
+  never keeps an outbox. A post deleted or narrowed can be served from it for two minutes, and an
+  open post to a refused signer, as an unsigned read always could.
 
 **What MovieBuff refuses to fetch**
 
@@ -299,6 +404,9 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   collections, shelves, notes and lists answer `404`. Followers receive an `Update` of the actor on
   suspension and on lift. While suspended, only withdrawals and `Reject`s go out.
 - **Limited member:** posts they make public go out unlisted.
+- **A member's entry removed by a moderator:** a whole post gets a `Delete` like any withdrawal and
+  the entry stays here, its next note at a new address; a review removed alone is an `Update` of
+  the note without it.
 - **Erasure:** a single `Delete` of the actor goes to every follower inbox, every inbox the member
   wrote to directly, and every account that reacted to their posts. It is signed before the key is
   destroyed, so it is abandoned if not delivered within an hour.
@@ -306,9 +414,18 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   for example for many mentions, listed words, or links from a new account. The sender is not told.
   Posts removed by moderators stay hidden, and their server is not told either.
 
+## Merged films
+
+When two films turn out to be one, every note a member wrote about the one that goes is rewritten
+in place to name the one kept: the same note `id`, stored as an `Update` with a new `updated`, and
+delivered to nobody. A peer reading the note again sees the film kept; the old film's address
+still resolves to it. A watchlist line on both films keeps the one on the film kept, and the other
+note gets a `Delete`.
+
 ## Known limits
 
-- NeoDB refuses `TVEpisode`, so episode entries are lost there. Show and season entries arrive.
+- NeoDB refuses `TVEpisode`, so an episode's grade and review are lost there; its note reaches NeoDB as where its season stands.
+- NeoDB keeps one mark per season and drops it when the latest post linked to it is deleted: taking back the newest episode removes the season's mark there until the next episode is logged. Editing an older episode's note re-dates the mark to that note's `published`.
 - Only films and series are kept: catalogue entries about books, music or games are dropped.
 - NeoDB treats an unlisted list (`as:Public` in `cc`) as public.
 - A followers-only list over 40 KiB reaches NeoDB without its titles (NeoDB fetches pages as its
@@ -318,10 +435,15 @@ incoming delivery. No answer, `5xx`, `401`, `408` and `429` count as failures.
   changed in the meantime can revert there until its next change.
 - Takahē/NeoDB lowercase `to` before matching followers. Followers-only posts by a username with
   capitals are visible only to their owner there.
-- Withdrawals and the erasure `Delete` reach followers and reactors only. Servers that got a copy
-  any other way keep it.
+- Withdrawals reach followers, reactors and the accounts a post mentions; the erasure `Delete`
+  reaches followers and reactors. Servers that got a copy any other way keep it.
 - NeoDB's outbox serves its 10 newest posts. A followed account's older collections arrive when they
   next change.
 - A list can be shared with accounts on this server only, not with named remote accounts.
 - The parent of an answer is fetched as the instance actor, so followers-only parents are not read.
 - NeoDB interoperability has been tested by hand, not by a test suite.
+- A mention of an account this server has never seen is sent as text: only a later post links it.
+- An account whose WebFinger domain differs from its actor's host never links, and is looked up
+  again at most once a day, as is a name that does not answer.
+- An account a later edit stops mentioning gets neither the following edits nor the `Delete`,
+  unless it follows the author; Mastodon keeps sending to it.

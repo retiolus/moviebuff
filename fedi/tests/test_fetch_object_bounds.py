@@ -1,10 +1,4 @@
-"""An address out of a payload is fetched under the same bounds a signer's is.
-
-Notes and the collections hanging off them redirect exactly as actors do — on a
-catalogue instance, every one of them answers the address written without the
-slash on the end that way — so the walk to a document is the same walk, and so
-are the refusals along it.
-"""
+"""An address out of a payload is fetched under the same bounds a signer's is."""
 
 import time
 from unittest.mock import patch

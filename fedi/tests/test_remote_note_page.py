@@ -1,7 +1,9 @@
 """A peer's post has an address on this server, and it keeps working."""
 
+import re
 import uuid
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
@@ -65,8 +67,33 @@ class RemoteNotePageTests(TestCase):
         row = self.store(url=f"https://{REMOTE_HOST}/@bob/1")
         response = self.client.get(reverse("remote_note", args=[row.id]))
         self.assertContains(response, f"https://{REMOTE_HOST}/@bob/1")
-        # A copy does not claim to be the version worth indexing.
         self.assertContains(response, 'rel="canonical"')
+
+    def test_the_conversation_is_said_to_be_partial_in_one_line_naming_its_server(self):
+        row = self.store(url=f"https://{REMOTE_HOST}/@bob/1")
+        response = self.client.get(reverse("remote_note", args=[row.id]))
+        line = re.search(
+            r'<p class="activity-thread-partial">\s*(.*?)\s*</p>', response.content.decode(), re.S
+        )
+        self.assertEqual(
+            line.group(1),
+            f'Partial conversation · <a href="https://{REMOTE_HOST}/@bob/1" '
+            'rel="nofollow noopener noreferrer">'
+            f'View on {REMOTE_HOST}<span aria-hidden="true"> &#x2197;&#xFE0E;</span></a>',
+        )
+        self.assertNotContains(response, "lives on its original server")
+
+    def test_the_line_names_the_server_the_original_is_read_on_in_french(self):
+        row = self.store(url=f"https://{REMOTE_HOST}/@bob/1")
+        reader = get_user_model().objects.create_user("lea", password="pw-for-a-test")
+        reader.userprofile.language = "fr"
+        reader.userprofile.save()
+        self.client.force_login(reader)
+        response = self.client.get(reverse("remote_note", args=[row.id]))
+        self.assertContains(
+            response, f'Conversation partielle · <a href="https://{REMOTE_HOST}/@bob/1"'
+        )
+        self.assertContains(response, f"Voir sur {REMOTE_HOST}")
 
     def test_an_edit_does_not_break_the_address_minted_before_it(self):
         first = self.store(content="first go")
@@ -86,9 +113,9 @@ class RemoteNotePageTests(TestCase):
     def test_the_menu_offers_both_places_a_peers_post_can_be_read(self):
         self.store(url=f"https://{REMOTE_HOST}/@bob/1")
         response = self.client.get(reverse("remote_profile", args=[REMOTE_HOST, "bob"]))
-        self.assertContains(response, "Open on this server")
+        self.assertContains(response, "Open here")
         self.assertContains(response, "Open the original post")
-        # Somebody else's post is not ours to take down.
+        self.assertNotContains(response, "Partial conversation")
         self.assertNotContains(response, "Delete")
 
 
@@ -104,7 +131,7 @@ class NoteAddressTests(SimpleTestCase):
         here = "https://example.com/notes/abc"
         self.assertEqual(
             note_addresses({"id": here}),
-            {"note_id": here, "permalink": here, "origin_url": ""},
+            {"note_id": here, "permalink": here, "origin_url": "", "origin_host": ""},
         )
 
     def test_a_peers_post_has_a_page_here_and_an_original_elsewhere(self):
@@ -117,6 +144,7 @@ class NoteAddressTests(SimpleTestCase):
                 "note_id": there,
                 "permalink": "/posts/7",
                 "origin_url": "https://peer.example/@bob/1",
+                "origin_host": "peer.example",
             },
         )
 

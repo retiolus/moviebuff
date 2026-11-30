@@ -1,15 +1,11 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One account of another server: who it is, whether it is kept away, what
-this server holds of it, the reports about it and its latest posts, with what a
-moderator can do about each.{% endcomment %}
-
 {% block page_title %}{{ handle }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_accounts' as accounts_url %}{% translate "Accounts" as accounts_label %}
 {% crumbs home_url home_label accounts_url accounts_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=handle %}
@@ -18,6 +14,16 @@ moderator can do about each.{% endcomment %}
 {% block content %}
 <div class="row justify-content-center">
 <div class="col-12 col-lg-9">
+{% if just_removed %}
+<div class="alert alert-success d-flex flex-wrap align-items-center gap-2" role="status">
+  <span class="me-auto">{% translate "The post is out of sight for everybody here." %}</span>
+  <form method="post" action="{% url 'moderation_remote_account_post' %}?id={{ account.address|urlencode }}">
+    {% csrf_token %}
+    <input type="hidden" name="note" value="{{ just_removed }}">
+    <button class="btn btn-sm btn-outline-success" type="submit" name="action" value="restore">{% translate "Restore" %}</button>
+  </form>
+</div>
+{% endif %}
 <div class="d-flex gap-3 align-items-start mb-3">
   {% if avatar %}<img class="mod-report-avatar rounded" src="{{ avatar }}" alt="" width="48" height="48" loading="lazy" referrerpolicy="no-referrer">{% endif %}
   <div>
@@ -59,6 +65,7 @@ moderator can do about each.{% endcomment %}
   <dl class="row small mb-0 mod-figures">
     <dt class="col-8 col-sm-5">{% translate "Posts held" %}</dt><dd class="col-4 col-sm-7">{{ figures.posts }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Answers held" %}</dt><dd class="col-4 col-sm-7">{{ figures.answers }}</dd>
+    <dt class="col-8 col-sm-5">{% translate "Removed posts" %}</dt><dd class="col-4 col-sm-7">{% if figures.removed %}<a href="#removed">{{ figures.removed }}</a>{% else %}0{% endif %}</dd>
     <dt class="col-8 col-sm-5">{% translate "Followed by members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.followed_by_members }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Following members here" %}</dt><dd class="col-4 col-sm-7">{{ figures.following_members }}</dd>
     <dt class="col-8 col-sm-5">{% translate "Reports about it" %}</dt><dd class="col-4 col-sm-7">{% if figures.reports_about and may_open_reports %}<a href="{% url 'moderation_reports' %}?state=all&amp;account={{ account.address|urlencode }}">{{ figures.reports_about }}</a>{% else %}{{ figures.reports_about }}{% endif %}</dd>
@@ -82,7 +89,7 @@ moderator can do about each.{% endcomment %}
   <h2 class="h6 mt-3" id="answers-title">{% translate "Latest answers" %}</h2>
   {% for post in answers %}{% include 'moderation/components/account_post.html' with action="remove" %}{% empty %}<p class="small text-secondary">{% translate "None held here." %}</p>{% endfor %}
   {% if removed %}
-  <h2 class="h6 mt-3" id="removed-title">{% translate "Removed" %}</h2>
+  <h2 class="h6 mt-3" id="removed">{% translate "Removed" %}</h2>
   {% for post in removed %}{% include 'moderation/components/account_post.html' with action="restore" %}{% endfor %}
   {% endif %}
 </section>

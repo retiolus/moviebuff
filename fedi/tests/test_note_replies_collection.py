@@ -4,11 +4,13 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediReply
-from fedi.services.notes import note_collections
+from fedi.models import FediActivity, FediLike, FediReaction, FediReply, FediShare
+from fedi.services.note_collections import note_collections, served
 from fedi.utils import absolute_url
+from movies.tests.factories import logged
 
 AP_ACCEPT = "application/activity+json"
+PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 NOTE_UUID = "11111111-1111-1111-1111-111111111111"
 CAROL = "https://remote.example/users/carol"
 
@@ -98,18 +100,136 @@ class NoteRepliesCollectionTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
-    def test_a_note_names_all_three_of_its_collections(self):
-        collections = note_collections(NOTE_UUID)
+    def react(self):
+        """Carol, elsewhere, likes and boosts twice, once for her followers; Bea, here, likes and
+        boosts.
+        """
+        FediLike.objects.create(
+            parent_note_id=self.note_id, ap_id=f"{CAROL}#likes/1", actor_id=CAROL
+        )
+        for number, to in ((1, [PUBLIC]), (2, [f"{CAROL}/followers"])):
+            FediShare.objects.create(
+                parent_note_id=self.note_id,
+                ap_id=f"{CAROL}/statuses/{number}/activity",
+                actor_id=CAROL,
+                raw={"type": "Announce", "actor": CAROL, "to": to, "object": self.note_id},
+            )
+        bea = get_user_model().objects.create_user(username="bea", password="pwd").fediactor
+        boost = {"id": absolute_url("/activities/b"), "type": "Announce", "object": self.note_id}
+        FediReaction.objects.create(
+            actor=bea, kind=FediReaction.LIKE, object_id=self.note_id, ap_id=f"{bea.actor_id}#l"
+        )
+        FediReaction.objects.create(
+            actor=bea,
+            kind=FediReaction.ANNOUNCE,
+            object_id=self.note_id,
+            ap_id=boost["id"],
+            activity=FediActivity.objects.create(
+                actor=bea, ap_id=boost["id"], type="Announce", payload=boost
+            ),
+        )
+        return bea
 
-        self.assertEqual(set(collections), {"likes", "shares", "replies"})
-        self.assertEqual(collections["replies"]["id"], absolute_url(f"/notes/{NOTE_UUID}/replies"))
-        self.assertEqual(collections["replies"]["type"], "Collection")
+    def test_a_note_names_its_collections_the_way_mastodon_reads_them(self):
+        replies = absolute_url(f"/notes/{NOTE_UUID}/replies")
+        self.react()
+
+        collections = note_collections(NOTE_UUID, {"to": [PUBLIC]})
+
+        self.assertEqual(
+            collections,
+            {
+                # Reactions from here count as much as those from elsewhere.
+                "likes": {"id": f"{self.note_id}/likes", "type": "Collection", "totalItems": 2},
+                # A boost kept to its author's followers is not one this server shows.
+                "shares": {"id": f"{self.note_id}/shares", "type": "Collection", "totalItems": 2},
+                # Mastodon reads a collection with neither ``first`` nor ``items`` as empty.
+                "replies": {"id": replies, "type": "Collection", "first": f"{replies}?page=1"},
+            },
+        )
+        for collection, size in (("likes", 2), ("shares", 2)):
+            with self.subTest(collection=collection):
+                served = self.get(f"/notes/{NOTE_UUID}/{collection}").json()
+                self.assertEqual((served["totalItems"], len(served["items"])), (size, size))
+
+    def test_a_note_kept_to_a_few_names_its_answers_by_address_only(self):
+        # Its first page is not served to Mastodon's own actor, which reads in the server's name.
+        collections = note_collections(NOTE_UUID, {"to": [self.user.fediactor.followers_url]})
+
+        self.assertEqual(
+            collections["replies"],
+            {"id": absolute_url(f"/notes/{NOTE_UUID}/replies"), "type": "Collection"},
+        )
+
+    def test_a_new_note_counts_nothing_and_asks_nothing(self):
+        self.react()
+
+        with self.assertNumQueries(0):
+            collections = note_collections(NOTE_UUID, {"to": [PUBLIC]}, new=True)
+
+        self.assertEqual(collections["likes"]["totalItems"], 0)
+
+    def test_the_first_page_of_answers_is_where_the_note_says(self):
+        self.answer(f"{CAROL}/notes/1")
+        replies = absolute_url(f"/notes/{NOTE_UUID}/replies")
+
+        page = self.get(f"/notes/{NOTE_UUID}/replies?page=1").json()
+
+        self.assertEqual(
+            {key: page[key] for key in ("id", "type", "partOf", "items")},
+            {
+                "id": f"{replies}?page=1",
+                "type": "CollectionPage",
+                "partOf": replies,
+                "items": [f"{CAROL}/notes/1"],
+            },
+        )
+        self.assertEqual(self.get(f"/notes/{NOTE_UUID}/replies?page=2").status_code, 404)
+
+    def test_a_note_served_counts_what_it_has_now_whatever_was_stored(self):
+        # Stored as notes were sent before: no count, and answers Mastodon read as none.
+        self.react()
+
+        for path, note_in in (
+            (f"/notes/{NOTE_UUID}", lambda data: data),
+            ("/activities/22222222-2222-2222-2222-222222222222", lambda data: data["object"]),
+            ("/users/alice/outbox?page=1", lambda data: data["orderedItems"][0]["object"]),
+        ):
+            with self.subTest(path=path):
+                note = note_in(self.get(path).json())
+
+                self.assertEqual(note["likes"]["totalItems"], 2)
+                self.assertEqual(note["shares"]["totalItems"], 2)
+                self.assertEqual(
+                    note["replies"]["first"], absolute_url(f"/notes/{NOTE_UUID}/replies?page=1")
+                )
+                self.assertEqual(note["content"], "Watched Heat.")
+        self.activity.refresh_from_db()
+        self.assertNotIn("likes", self.activity.payload["object"])
+
+    def test_serving_a_page_of_notes_counts_them_all_at_once(self):
+        self.react()
+        mine = [self.activity.payload] * 3
+        elsewhere = {
+            "type": "Create",
+            "object": {"id": f"https://peer.example/notes/{NOTE_UUID}", "type": "Note"},
+        }
+        withdrawn = {"type": "Delete", "object": {"id": self.note_id, "type": "Tombstone"}}
+        boosted = {"type": "Announce", "object": self.note_id}
+
+        with self.assertNumQueries(3):
+            notes = served([*mine, elsewhere, withdrawn, boosted])
+
+        self.assertEqual([note["object"]["likes"]["totalItems"] for note in notes[:3]], [2] * 3)
+        # Another MovieBuff's note has the same path, and is not ours to count; a tombstone and a
+        # boost carry no collections.
+        self.assertEqual(notes[3:], [elsewhere, withdrawn, boosted])
 
     def test_a_published_viewing_carries_them(self):
-        from movies.models import Movie, Watched
+        from movies.models import Movie
 
         movie = Movie.objects.create(title="Heat", tmdb_id=949)
-        watched = Watched.objects.create(user=self.user, movie=movie, watched_date=timezone.now())
+        watched = logged(user=self.user, movie=movie, watched_date=timezone.now())
         watched.refresh_from_db()
 
         note = watched.activity.payload["object"]

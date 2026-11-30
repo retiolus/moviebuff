@@ -4,7 +4,7 @@
 
 {% translate "What each file holds" %}
 {% translate "account.json: your username, e-mail address, the day you joined, your profile, and your settings, including which notifications may reach a device." %}
-{% translate "films.json: every film viewing with its grade, review and visibility, the ones you took back included (they have a removed_at date), and your film watchlist." %}
+{% translate "films.json: every movie viewing with its grade, review and visibility, the ones you took back included (they have a removed_at date), and your movie watchlist." %}
 {% translate "series.json: the same for series, seasons and episodes, the standings you set by hand, and your watching sessions. The standings counted from your viewings are not repeated: your viewings already say them." %}
 {% translate "lists.json: the lists you made, with their entries, notes and who they are shared with, and the lists shared with you." %}
 {% translate "recaps.json: the recaps of a year you made, their link and the facts each one keeps." %}
@@ -13,11 +13,11 @@
 {% translate "connections.json: the media servers you connected, without any address or secret, and the imports you made." %}
 {% translate "moderation.json: the decisions the moderators took about your account, with your appeal and its answer if you made one, and the reports you made." %}
 {% translate "outbox.json: what you posted to the Fediverse, as other servers read it (ActivityPub), including what you kept to your followers or to yourself." %}
-{% translate "letterboxd/: your films as the files Letterboxd imports (diary.csv, watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to Letterboxd. Series are not in Letterboxd's format: they are only in series.json." %}
-{% translate "In these files, a title or review that starts with =, + or @ has an apostrophe in front, so that a spreadsheet shows it rather than computing it. Take the apostrophe off before importing such a film, or it will not be recognised." %}
+{% translate "letterboxd/: your movies as the files Letterboxd imports (diary.csv, watched.csv, ratings.csv, reviews.csv, watchlist.csv), to take them to Letterboxd. Series are not in Letterboxd's format: they are only in series.json." %}
+{% translate "In these files, a title or review that starts with =, + or @ has an apostrophe in front, so that a spreadsheet shows it rather than computing it. Take the apostrophe off before importing such a movie, or it will not be recognised." %}
 
 {% translate "What is not in it" %}
 {% translate "Your password, your sessions, your second-step devices and codes, your account's private key, your notification subscriptions, the secrets and addresses of your media servers, the addresses you connected from, and what the moderators wrote for themselves. None of it is yours to take elsewhere, and some of it would let someone act as you." %}
 
-{% blocktranslate count days=kept_days trimmed %}This archive can be fetched for {{ days }} day from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most.{% plural %}This archive can be fetched for {{ days }} days from the moment it was ready, then it is deleted. Ask for another from Settings, once a day at most.{% endblocktranslate %}
+{% blocktranslate count days=kept_days trimmed %}This archive can be downloaded for {{ days }} day after it is ready, then it is deleted. Ask for another from Settings, once a day at most.{% plural %}This archive can be downloaded for {{ days }} days after it is ready, then it is deleted. Ask for another from Settings, once a day at most.{% endblocktranslate %}
 {% endautoescape %}

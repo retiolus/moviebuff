@@ -1,23 +1,16 @@
-"""Which addresses name a film or a series this server can open.
-
-A link is how somebody hands a title to somebody else, and a catalogue's link
-is the one they hold: NeoDB, TMDB, IMDb. Pasting one lands on the title here
-rather than on a search for a film called ``https``.
-
-The order matters as much as the answer. What this server already holds is
-answered out of its own tables — its own page, a pairing worked out when an entry
-came through, a catalogue number legible in the address itself — and only an
-address none of that recognises is asked what stands at it. Nothing that is not
-a film or a series comes back with a page, however many identifiers it carries.
-"""
+"""Which addresses name an account, a film or a series this server can open."""
 
 from unittest.mock import patch
 
 import requests
 from django.test import TestCase, override_settings
 
+from fedi.models import FediRemoteActor
 from fedi.services.links import FETCH_RATELIMIT, may_ask, page_for_address
+from fedi.utils import HttpSignatureError
+from fedi.utils_remote import remote_profile_url
 from movies.models import Movie, MovieAlias
+from notifications.tests.harness import a_member
 from tv.models import TvShow
 
 HERE = "https://example.com"
@@ -67,8 +60,8 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_called_once_with(WORK)
 
     def test_a_catalogues_address_opens_it_with_a_slash_on_the_end_too(self):
-        # The tidied spelling is asked for as well, which is the one such a
-        # document is usually served under.
+        # The tidied spelling is asked for as well, the one such a document is usually served
+        # under.
         with patch("fedi.services.links.fetch_ap_object") as fetch:
             fetch.side_effect = [None, catalogue_entry()]
             page = page_for_address(f"{WORK}/", reader=None)
@@ -146,7 +139,6 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_not_called()
 
     def test_an_address_already_paired_with_a_film_opens_it(self):
-        # Worked out once, when an entry from that catalogue came through.
         MovieAlias.objects.create(movie=self.movie, url="https://peer.example/movies/details/4/")
 
         page, fetch = self.ask("https://peer.example/movies/details/4/")
@@ -155,7 +147,6 @@ class FindATitleByItsLinkTests(TestCase):
         fetch.assert_not_called()
 
     def test_a_book_is_not_a_film_however_it_is_catalogued(self):
-        # A catalogue holds more kinds of thing than this one does.
         page, _ = self.ask(
             "https://neodb.social/book/1",
             document={"id": "https://neodb.social/book/1", "type": "Edition", "title": "Dune"},
@@ -169,8 +160,7 @@ class FindATitleByItsLinkTests(TestCase):
         self.assertIsNone(page)
 
     def test_nothing_is_asked_of_a_stranger_unless_a_link_was_pasted(self):
-        # A few words with a dot in them are a title, not an invitation to dial
-        # somebody's server.
+        # A few words with a dot in them are a title, not an invitation to dial somebody's server.
         page, fetch = self.ask("neodb.social/movie/0NWnd19YM31Ze9WBXt1m0i", allow_fetch=False)
 
         self.assertIsNone(page)
@@ -190,3 +180,71 @@ class FindATitleByItsLinkTests(TestCase):
             page, fetch = self.ask(query)
             self.assertIsNone(page, query)
             fetch.assert_not_called()
+
+
+PEER = "https://peer.test"
+
+
+def an_account(name: str, **overrides) -> dict:
+    """The document a peer serves for one of its accounts."""
+    return {
+        "id": f"{PEER}/users/{name}",
+        "type": "Person",
+        "preferredUsername": name,
+        "url": f"{PEER}/@{name}",
+        "inbox": f"{PEER}/users/{name}/inbox",
+        **overrides,
+    }
+
+
+@override_settings(ACTIVITYPUB_DOMAIN=HERE, ACTIVITYPUB_ENABLED=True)
+class FindAnAccountByItsLinkTests(TestCase):
+    def ask(self, address, *, document=None, actor=None):
+        with (
+            patch("fedi.services.links.fetch_ap_object", return_value=document) as fetch,
+            patch("fedi.services.links.fetch_actor", return_value=actor or document) as read,
+        ):
+            return page_for_address(address, reader=None), fetch, read
+
+    def test_a_member_s_address_opens_their_page(self):
+        a_member("alice")
+
+        page, fetch, _ = self.ask(f"{HERE}/users/alice")
+
+        self.assertEqual(page, "/users/alice")
+        fetch.assert_not_called()
+
+    def test_a_peer_s_account_kept_here_opens_by_either_of_its_addresses(self):
+        FediRemoteActor.objects.create(
+            id=f"{PEER}/users/bob", username="bob", host="peer.test", profile_url=f"{PEER}/@bob"
+        )
+        for address in (f"{PEER}/users/bob", f"{PEER}/@bob", f"{PEER}/@bob/"):
+            with self.subTest(address):
+                page, fetch, _ = self.ask(address)
+
+                self.assertEqual(page, remote_profile_url("peer.test", "bob"))
+                fetch.assert_not_called()
+
+    def test_a_profile_page_never_seen_is_read_from_its_account(self):
+        page, _, read = self.ask(f"{PEER}/@carol", document=an_account("carol"))
+
+        self.assertEqual(page, remote_profile_url("peer.test", "carol"))
+        read.assert_called_once_with(f"{PEER}/users/carol")
+        self.assertTrue(FediRemoteActor.objects.filter(id=f"{PEER}/users/carol").exists())
+
+    def test_an_account_another_server_speaks_for_is_refused(self):
+        document = an_account("carol", id="https://elsewhere.test/users/carol")
+
+        page, _, read = self.ask(f"{PEER}/@carol", document=document)
+
+        self.assertIsNone(page)
+        read.assert_not_called()
+
+    def test_an_account_that_cannot_be_read_opens_nothing(self):
+        with (
+            patch("fedi.services.links.fetch_ap_object", return_value=an_account("carol")),
+            patch("fedi.services.links.fetch_actor", side_effect=HttpSignatureError("gone")),
+        ):
+            page = page_for_address(f"{PEER}/@carol", reader=None)
+
+        self.assertIsNone(page)

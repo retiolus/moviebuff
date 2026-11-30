@@ -2,9 +2,10 @@
 
 from django.conf import settings
 from django.contrib import messages
+from django.db.models import Q
 from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
@@ -13,11 +14,8 @@ from users.selectors_restrictions import restriction_in_force
 
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 
-# What a held-back member can still do: leave, secure the account, read what the
-# moderators wrote them, take a copy of their data (it publishes nothing, and a
-# suspended account is erased within the month), and the settings that change
-# nothing for anyone else. The poll is here because every page carries it: refused,
-# a suspended member's own standing page would be sent to itself every 45 seconds.
+# What a held-back member can still do: leave, secure the account, read notices, export data,
+# change settings that affect nobody else. The poll is here: refused, it would loop every 45 s.
 STILL_ALLOWED = frozenset(
     {
         "logout",
@@ -54,18 +52,19 @@ STILL_ALLOWED_FROZEN = frozenset(
 )
 
 
-def profile_columns(request) -> tuple[str, str, object] | None:
-    """Return the signed-in member's language, restriction and its end, in one query per request."""
+def profile_columns(request) -> tuple[str, str, object, object] | None:
+    """Return the signed-in member's language, restriction, its end and the last day they were
+    seen, in one query per request.
+    """
     if hasattr(request, "_profile_columns"):
         return request._profile_columns
     user = getattr(request, "user", None)
     row = None
     if user is not None and user.is_authenticated:
-        # Read the columns rather than the profile: this runs on every
-        # authenticated request, and nothing else here needs the row.
+        # Columns, not the profile: this runs on every authenticated request.
         row = (
             UserProfile.objects.filter(user=user)
-            .values_list("language", "restriction", "restriction_ends_at")
+            .values_list("language", "restriction", "restriction_ends_at", "last_seen_on")
             .first()
         )
     request._profile_columns = row
@@ -75,9 +74,7 @@ def profile_columns(request) -> tuple[str, str, object] | None:
 class UserLanguageMiddleware:
     """Let a member's stored language outrank the browser's Accept-Language.
 
-    Runs after ``LocaleMiddleware``, so what it finds already reflects the cookie
-    and the header; a stored choice replaces that, and no stored choice leaves it
-    alone.
+    Runs after ``LocaleMiddleware``, so it replaces what the cookie and header chose.
     """
 
     def __init__(self, get_response):
@@ -97,25 +94,33 @@ class UserLanguageMiddleware:
         language = row[0] if row else ""
         if not language:
             return ""
-        # A language dropped from settings.LANGUAGES leaves the rows that chose it
-        # behind. Serving it anyway would mean serving a catalogue this server no
-        # longer ships.
+        # A language dropped from settings.LANGUAGES leaves rows behind: it is not shipped.
         if language not in dict(settings.LANGUAGES):
             return ""
         return language
 
 
+class MemberSeenMiddleware:
+    """Note the day a signed-in member uses the site, once a day, for NodeInfo's active users."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        row = profile_columns(request)
+        today = timezone.localdate()
+        # A tab left in the background still asks for news, saying so: nobody is there.
+        if row and row[3] != today and request.GET.get("away") != "1":
+            UserProfile.objects.filter(user=request.user).filter(
+                Q(last_seen_on__lt=today) | Q(last_seen_on__isnull=True)
+            ).update(last_seen_on=today)
+        return self.get_response(request)
+
+
 class MemberRestrictionMiddleware:
     """Keep a frozen member from writing, and a hidden one from everything but their notice.
 
-    Hidden is suspended, or leaving at the member's own request; a leaving member
-    also reaches the page that calls it off. Every one of them reaches the copy of
-    their data.
-
-    This is the guard on the member's own requests; what runs in their name
-    without a request (imports, the media-server hook, lists, push) stands down
-    where it runs. It is placed after the message middleware, because a refusal
-    says why.
+    After the message middleware, because a refusal says why; background work stands down itself.
     """
 
     def __init__(self, get_response):

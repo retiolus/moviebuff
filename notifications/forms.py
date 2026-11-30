@@ -18,24 +18,17 @@ class DeviceForm(forms.Form):
     def clean_endpoint(self):
         """Refuse an address that is not a public one on the open internet.
 
-        This field is written by the browser, which is to say by whoever is
-        signed in. Without this the send task would dial whatever they typed —
-        a machine on this network, a metadata service, the loopback interface —
-        once, out of band, and report the answer back through a device's error
-        column. It is the same guard the federation puts on a remote actor's
-        address, for the same reason.
+        SSRF guard, as for a remote actor: the send task would dial a LAN host or metadata service.
         """
         endpoint = self.cleaned_data["endpoint"]
         if not is_public_https_url(endpoint):
-            raise forms.ValidationError(_("That is not an address this server will write to."))
+            raise forms.ValidationError(_("Notifications cannot be sent to this device."))
         return endpoint
 
     def remember(self, user, *, described_as: str = "") -> PushDevice:
         """Store the browser, or bring what is stored about it up to date.
 
-        Keyed on the address, which is what the browser guarantees is its own
-        and hands back unchanged. Somebody signing in on a machine another
-        account used takes the row over, because the browser is now theirs.
+        Keyed on the address; signing in on a machine another account used takes the row over.
         """
         device, _created = PushDevice.objects.update_or_create(
             endpoint=self.cleaned_data["endpoint"],
@@ -64,8 +57,7 @@ class ForgetDeviceForm(forms.Form):
     def forget(self, user) -> int:
         """Drop it, and only if it is theirs. Returns how many rows went.
 
-        Scoped to the member either way: a row id is not an access control, and
-        the address is one anybody could have copied out of their own browser.
+        Scoped to the member: a row id is not an access control, and an address can be copied.
         """
         rows = PushDevice.objects.filter(user=user)
         if self.cleaned_data.get("device"):

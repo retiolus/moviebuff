@@ -1,0 +1,33 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% translate "Watched again" %} · {{ subject_label }}{% endblock %}
+
+
+{% block breadcrumb %}
+{% translate "Watched again" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static stylesheet %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="watch-again-title">
+        <h1 id="watch-again-title" class="h4 mb-1">{% translate "Watched again" %}</h1>
+        <p class="text-secondary mb-4">{{ subject_label }}</p>
+        <form method="post" action="{{ action }}">
+          {% csrf_token %}
+          {% include 'moviebuff/components/viewing_date_fields.html' %}
+          {% include 'moviebuff/components/visibility_field.html' with field=form.visibility %}
+          <div class="d-flex justify-content-end">
+            <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

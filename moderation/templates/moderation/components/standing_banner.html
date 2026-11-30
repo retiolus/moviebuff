@@ -1,9 +1,5 @@
 {% load i18n %}
-{% comment %}What the moderators decided about the signed-in member, at the top of every
-page until they have read it: the restriction that holds, or a decision not opened
-yet. A member who is leaving is reminded of the day, which is their own doing: the
-moderators are named only for a decision they have not read. Takes STANDING
-(moderation.context_processors). A link, so it works with scripting off.{% endcomment %}
+{% comment %}Takes STANDING (moderation.context_processors). A link, so it works without scripting.{% endcomment %}
 <div class="alert alert-warning d-flex align-items-start gap-2 mb-3" role="status">
   <i class="bi bi-shield-exclamation mt-1" aria-hidden="true"></i>
   <p class="mb-0">

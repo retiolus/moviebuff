@@ -49,8 +49,7 @@ def taken_off_meanwhile(entry):
 def deleted_before_sharing(lst):
     """Have ``lst`` deleted by its owner elsewhere once the share form was read.
 
-    Sharing takes no list lock of its own to hook, so the deletion lands on the
-    block check that every share passes before it writes.
+    Hooked on the block check: sharing takes no list lock of its own.
     """
 
     def blocked(*_):
@@ -551,7 +550,15 @@ class SharingAListTests(ListPagesTestCase):
 
     def test_the_owner_changes_a_role_and_removes_someone(self):
         viewer = self.lst.members.get(user=self.viewer)
+        # A face of their own, so the stand-in can only be the one on the row.
+        self.owner.userprofile.avatar_url = "https://example.com/owner.png"
+        self.owner.userprofile.save()
         self.client.force_login(self.owner)
+        page = self.client.get(reverse("list_share", args=[self.lst.pk]))
+        self.assertContains(page, reverse("list_member_role", args=[self.lst.pk, viewer.pk]))
+        self.assertContains(page, reverse("actor", args=[self.viewer.username]))
+        # Drawn as every other list of accounts is, face included.
+        self.assertContains(page, 'src="/static/img/avatar-default.png"')
         self.client.post(
             reverse("list_member_role", args=[self.lst.pk, viewer.pk]), {"role": "editor"}
         )

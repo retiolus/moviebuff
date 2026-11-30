@@ -1,29 +1,25 @@
-/* MovieBuff service worker.
- *
- * Rendered by moviebuff.pwa.views.service_worker: every path and version below
- * comes from the server, so nothing here has to be kept in sync by hand.
- */
+/* Rendered by moviebuff.pwa.views.service_worker: paths and versions come from the server. */
 'use strict';
 
 const CONFIG = {{ config|safe }};
 
 const SHELL_CACHE = 'moviebuff-shell-' + CONFIG.version;
-/* Pages outlive a release too. Tied to the version, they were thrown away at
- * every deployment, and "pages you have already opened" were almost never there
- * when the connection went. The session boundary still empties them. */
 const PAGE_CACHE = CONFIG.pageCache;
-/* Posters outlive a release: they are addressed by content and never change. */
 const IMAGE_CACHE = 'moviebuff-images';
-const CURRENT = [SHELL_CACHE, PAGE_CACHE, IMAGE_CACHE];
+const STATIC_CACHE = 'moviebuff-static';
+const HASHED_NAME = /\.[0-9a-f]{12}(\.[A-Za-z0-9]+)?$/;
+const CURRENT = [SHELL_CACHE, PAGE_CACHE, IMAGE_CACHE, STATIC_CACHE];
 
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
-        const cache = await caches.open(SHELL_CACHE);
+        const shell = await caches.open(SHELL_CACHE);
+        const hashed = await caches.open(STATIC_CACHE);
         const urls = [CONFIG.offlineUrl].concat(CONFIG.precache);
-        /* One missing file must not cost the whole installation. */
-        await Promise.all(urls.map((url) =>
-            cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined)
-        ));
+        await Promise.all(urls.map((url) => {
+            const cache = HASHED_NAME.test(url) ? hashed : shell;
+            return cache.add(new Request(url, { cache: 'reload' })).catch(() => undefined);
+        }));
+        await trimCache(hashed, CONFIG.staticLimit);
     })());
 });
 
@@ -46,40 +42,26 @@ self.addEventListener('message', (event) => {
     }
 });
 
-/* Something happened while nobody was looking.
- *
- * The words arrive already written, and already written in the reader's own
- * language: the server built them when it sealed the message, because a worker
- * has no session and no way to know which language to say them in. Nothing here
- * is translated, and nothing here may be — this file is byte-compared by the
- * browser to decide whether to install a new worker, so a string that varied
- * per reader would put every client in a permanent install loop.
- *
- * A push with a body that will not parse still shows something. A silent push
- * is one some browsers punish by taking the permission away. */
+/* A push arrives already written in the reader's language: a worker has no session.
+ * Nothing here may vary per reader: the browser byte-compares this file to decide on a new worker.
+ */
 self.addEventListener('push', (event) => {
     let said = {};
     try {
         said = event.data ? event.data.json() : {};
     } catch (error) {
+        /* Still shown: some browsers revoke the permission after a silent push. */
         said = {};
     }
     const title = said.title || 'MovieBuff';
     event.waitUntil(self.registration.showNotification(title, {
         body: said.body || '',
         icon: CONFIG.notificationIcon,
-        /* Its own id, so one notification never replaces another. Two things
-         * that happened are two things that happened. */
         tag: said.tag || undefined,
         data: { url: said.url || CONFIG.notificationsUrl },
     }));
 });
 
-/* Tapping one goes where it is about, in the window that is already open.
- *
- * A second window on the same site is the commonest way an installed app ends
- * up with two of itself, so an existing one is found, focused and steered
- * rather than added to. */
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     const data = event.notification.data || {};
@@ -112,7 +94,6 @@ function isPrivatePath(url) {
     return CONFIG.neverCache.some((prefix) => url.pathname.startsWith(prefix));
 }
 
-/* A page may be kept only if it is ours, final, public and still fresh. */
 function isCacheablePage(url, response) {
     if (!response || !response.ok || response.redirected) {
         return false;
@@ -130,16 +111,12 @@ function isCacheablePage(url, response) {
 
 async function cachedPage(request) {
     const pages = await caches.open(PAGE_CACHE);
-    /* The session cookie moves on its own (a CSRF token is enough); matching on
-     * it would throw away the page the reader is asking for. Emptying the cache
-     * at every sign-in and sign-out is what keeps one session out of another. */
+    /* The session cookie is not matched on: the cache is emptied at every sign-in and sign-out. */
     const cached = await pages.match(request, { ignoreVary: true });
     if (cached) {
         return cached;
     }
-    /* "/" sends a signed-in reader on to their feed, and a redirect is never
-     * kept: without this the installed app, launched offline, could only ever
-     * open on the offline page, and its "home page" link led back to it. */
+    /* "/" redirects a signed-in reader and a redirect is never kept: offline, the app could only open on the offline page. */
     const url = new URL(request.url);
     const standIns = CONFIG.standIns[url.pathname] || [];
     for (const path of standIns) {
@@ -172,8 +149,6 @@ async function fromNetwork(event) {
     if (isCacheablePage(url, response)) {
         const copy = response.clone();
         event.waitUntil(caches.open(PAGE_CACHE).then(async (cache) => {
-            /* Taken out first so a page read again moves to the end, and the
-             * trim takes the ones nobody has opened for longest. */
             await cache.delete(request, { ignoreVary: true });
             await cache.put(request, copy);
             await trimCache(cache, CONFIG.pageLimit);
@@ -184,9 +159,7 @@ async function fromNetwork(event) {
 
 async function handleNavigation(event) {
     const network = fromNetwork(event);
-    /* A phone with bars but no internet does not fail a request, it hangs on
-     * it. When a copy is kept, the reader gets it after a few seconds rather
-     * than a blank screen; the network answer, if it comes, still refreshes it. */
+    /* A phone with bars but no internet hangs rather than failing: a kept copy is served after a few seconds. */
     const cached = await cachedPage(event.request);
     if (!cached) {
         return network.catch(() => offlineResponse(event.request));
@@ -220,9 +193,9 @@ async function trimCache(cache, limit) {
     }
 }
 
-async function cacheFirstImage(event) {
-    const cache = await caches.open(IMAGE_CACHE);
-    const cached = await cache.match(event.request);
+async function cacheFirst(event, name, { limit = 0, ignoreSearch = false } = {}) {
+    const cache = await caches.open(name);
+    const cached = await cache.match(event.request, { ignoreSearch });
     if (cached) {
         return cached;
     }
@@ -230,8 +203,10 @@ async function cacheFirstImage(event) {
         const response = await fetch(event.request);
         /* status 0 is an opaque cross-origin image: still worth keeping. */
         if (response && (response.ok || response.status === 0)) {
-            await cache.put(event.request, response.clone());
-            event.waitUntil(trimCache(cache, CONFIG.imageLimit));
+            const copy = response.clone();
+            event.waitUntil(cache.put(event.request, copy).then(() => (
+                limit ? trimCache(cache, limit) : undefined
+            )));
         }
         return response;
     } catch (error) {
@@ -247,7 +222,6 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    /* Signing in or out ends the life of every page kept for the last session. */
     if (isSessionBoundary(url)) {
         event.waitUntil(caches.delete(PAGE_CACHE));
     }
@@ -263,11 +237,13 @@ self.addEventListener('fetch', (event) => {
 
     const sameOrigin = url.origin === self.location.origin;
     if (sameOrigin && url.pathname.startsWith(CONFIG.staticPrefix)) {
-        event.respondWith(staleWhileRevalidate(request));
+        event.respondWith(HASHED_NAME.test(url.pathname)
+            ? cacheFirst(event, STATIC_CACHE, { limit: CONFIG.staticLimit, ignoreSearch: true })
+            : staleWhileRevalidate(request));
         return;
     }
 
     if (request.destination === 'image' && CONFIG.imageHosts.indexOf(url.hostname) !== -1) {
-        event.respondWith(cacheFirstImage(event));
+        event.respondWith(cacheFirst(event, IMAGE_CACHE, { limit: CONFIG.imageLimit }));
     }
 });

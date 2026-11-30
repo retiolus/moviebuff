@@ -1,26 +1,8 @@
-/* A list that never ends still has to fit in a browser.
- *
- * Asking for what comes next is htmx's job: the marker closing a list requests
- * the following slice when the reader arrives at it. What is left is everything
- * already read. Past a few hundred entries a page holds far more than anybody
- * is looking at, and the weight of it — nodes, pictures, layout — is carried
- * again on every scroll. So entries left well off screen are emptied, the box
- * they filled staying at the height it had, and filled back in before they are
- * reached again. Nothing shifts under the reader, and the page stays about as
- * heavy as the part of it being read.
- *
- * Everything here is an enhancement. With scripting off the marker is a link
- * and the list is read one page at a time.
- */
+/* Empties far off-screen entries and refills them before they are reached; htmx requests the next slice. */
 (function () {
     'use strict';
 
-    /* Entries held whole at once: more than an ordinary read goes through,
-       fewer than what makes a page slow to scroll. */
     var KEEP = 240;
-    /* How far off screen an entry must be before it is worth emptying, and how
-       early it is filled back in. One distance for both, so a single scroll
-       cannot empty an entry and immediately want it back. */
     var MARGIN = 1500;
 
     var contents = new WeakMap();
@@ -69,23 +51,18 @@
         nearby().unobserve(entry);
         contents.delete(entry);
         entry.innerHTML = html;
-        /* Content comes back before the entry is on screen, and an entry that is
-           not on screen may be one the browser is still skipping. Handing it the
-           height it used to have is what keeps it from reserving a guess and
-           moving the list the reader is in the middle of. */
+        /* The entry gets its old height back before it is on screen, or the browser reserves a guess and moves the list. */
         entry.style.containIntrinsicSize = 'auto ' + entry.style.height;
         entry.style.height = '';
         entry.removeAttribute('data-page-aside');
         entry.removeAttribute('aria-hidden');
-        /* Markup that came back has to be introduced to htmx again: a follow
-           button is a button once more, not decoration. */
+        /* Markup that came back is introduced to htmx again. */
         if (window.htmx) {
             window.htmx.process(entry);
         }
         soon();
     }
 
-    /* Nothing while the entry is on screen; how far past an edge otherwise. */
     function beyondScreen(box) {
         if (box.bottom < 0) {
             return -box.bottom;
@@ -108,8 +85,7 @@
         whole.forEach(function (entry) {
             var box = entry.getBoundingClientRect();
             var away = beyondScreen(box);
-            /* Never the entry holding the cursor: emptying it would drop the
-               reader back to the top of the page. */
+            /* Never the entry holding the cursor: emptying it drops the reader to the top of the page. */
             if (away > MARGIN && !entry.contains(document.activeElement)) {
                 far.push({ entry: entry, away: away, height: box.height });
             }
@@ -130,9 +106,7 @@
                 return;
             }
             if (seen[key]) {
-                /* The list moved on the server between two slices — something
-                   posted, something taken down — and an entry came round a
-                   second time. The one already read is the one that stays. */
+                /* An entry that came round twice (the list moved on the server between two slices): the one already read stays. */
                 entry.remove();
             } else {
                 seen[key] = true;
@@ -147,9 +121,6 @@
         });
     }
 
-    /* A slice arriving is not one event but one per entry in it, and entries
-       come back from the observer in bursts. Once before the next paint covers
-       either, and covers it before the reader can see a duplicate. */
     function soon() {
         if (scheduled) {
             return;
@@ -195,10 +166,6 @@
     var resizing = 0;
     window.addEventListener('resize', function () {
         window.clearTimeout(resizing);
-        /* A held height was measured at the old width; at a new one it is
-           wrong, and a wrong height is a page that moves where nobody is
-           reading. Hand every entry its content back and let the next slice
-           put away whatever is too much again. */
         resizing = window.setTimeout(function () {
             document.querySelectorAll('[data-page-aside]').forEach(function (entry) {
                 restore(entry);

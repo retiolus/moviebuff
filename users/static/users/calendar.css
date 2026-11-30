@@ -1,15 +1,3 @@
-/* A member's release calendar: what is coming, as a list of days or a month.
-
-   Nothing here invents a colour. Which shelf a title is on is said with the
-   --mb-state-* tokens the theme defines, because that is what those colours
-   mean everywhere else on this site; what kind of release it is, and so whether
-   it is a film or an episode, is said entirely by the glyph. A fifth and sixth
-   colour for "cinema" and "streaming" would be two more things a reader has to
-   learn and two more that could come to mean something else.
-
-   The agenda is the shape of the notifications list — a fixed day column, a
-   fixed glyph gutter, then the words — so that two pages listing things in time
-   read as one site. */
 
 .cal-agenda {
     margin: 0;
@@ -29,9 +17,6 @@
 
 .cal-line:last-of-type { border-bottom: 0; }
 
-/* Where today is. The agenda opens a week in the past, so a reader scrolling it
-   needs somewhere to come back to — and the marker is a rule and a weight, not a
-   colour, because the colours on this page already mean something else. */
 .cal-line-today {
     border-left: 3px solid var(--mb-accent);
     padding-left: 0.5rem;
@@ -39,9 +24,6 @@
 
 .cal-line-today .cal-day-number { color: var(--mb-accent); }
 
-/* The day, held at one width so every title on the page starts at the same
-   place. Blank where it repeats the line above, which is what turns a flat list
-   into something that reads as grouped without being grouped in the markup. */
 .cal-day {
     flex-shrink: 0;
     width: 3rem;
@@ -55,8 +37,6 @@
 .cal-day-number { display: block; font-size: 1.25rem; font-weight: 600; color: var(--mb-ink-strong); }
 .cal-day-month { display: block; font-size: 0.7rem; }
 
-/* What kind of arrival it is, as the one glyph that says it — and, by saying
-   it, says whether this is a film or an episode. */
 .cal-mark {
     flex-shrink: 0;
     display: flex;
@@ -69,8 +49,7 @@
 }
 
 .cal-what {
-    /* A flex child sizes to its content, so a long title would push the badge
-       off the line instead of wrapping. */
+    /* A flex child sizes to its content: without this a long title pushes the badge off the line. */
     min-width: 0;
     flex-grow: 1;
 }
@@ -84,7 +63,6 @@
 .cal-title:hover,
 .cal-title:focus-visible { text-decoration: underline; }
 
-/* The episode, in the notation the whole site writes an episode in. */
 .cal-code {
     margin-left: 0.4rem;
     font-size: 0.8125rem;
@@ -102,8 +80,6 @@
     color: var(--mb-ink-muted);
 }
 
-/* Drawn, never typed: a line whose platform is unknown would otherwise end on a
-   separator with nothing after it. */
 .cal-sub > * + *::before {
     content: "·";
     margin-right: 0.35rem;
@@ -111,29 +87,18 @@
 
 .cal-note { color: var(--mb-ink-strong); }
 
-/* A date this server holds for nowhere in particular. Said in words rather than
-   left to a missing flag, because the one mistake this page must not invite is
-   reading a worldwide date as a date where the reader lives. */
+/* A worldwide date must not read as a local one: said in words, not by a missing flag. */
 .cal-anywhere { font-style: italic; }
 
-/* ---- The month, as a grid -------------------------------------------------
-   A desk's shape. A phone reads the calendar as the agenda: seven columns of
-   fifty pixels held a dot per day and nothing about what the dot was, so below
-   576px the grid is never shown (see "Which shape" below). The rules for that
-   width remain for a desk window made that narrow, which gets the agenda too.
-
-   The dots flow in a wrapping row under the day number rather than stacking,
-   which is what keeps a week from growing four lines tall for one busy day. */
+/* Month grid; never shown below 576px. */
 
 .cal-grid {
     display: grid;
-    /* minmax(0, 1fr) and never a bare 1fr: a column sized to its content's
-       minimum lets one long film title push the whole week sideways. */
+    /* minmax(0, 1fr), never a bare 1fr: one long film title would push the whole week sideways. */
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
 }
 
-/* The seven heads are grid items in their own right, not a row inside a row. */
 .cal-heads { display: contents; }
 
 .cal-head {
@@ -158,7 +123,6 @@
 }
 
 .cal-cell-number {
-    /* A line of its own, so the dots start under it and not beside it. */
     flex: 0 0 100%;
     font-size: 0.7rem;
     font-weight: 600;
@@ -174,17 +138,11 @@
 
 .cal-cell-today .cal-cell-number { color: var(--mb-accent); }
 
-/* A day belonging to the month either side. Drawn, because the weeks it sits in
-   belong to this month; faded, because it does not — and it prints its own
-   month beside the number, so the fading is never the only thing saying so. */
+/* The cell also prints its month: fading is never the only signal. */
 .cal-cell-outside { background-color: var(--mb-surface-sunken); }
 .cal-cell-outside .cal-cell-number { opacity: 0.6; }
 
-/* The shelf's own tint and ink, the pair .state-badge uses — and not the raw
-   ink the agenda's glyph wears. That one is the full colour, which passes on a
-   tint chosen for it and does not pass on a neutral ground: stock Bootstrap
-   warning on --bs-tertiary-bg is about 1.6:1, and in the grid this glyph is the
-   only thing saying what kind of arrival it is. */
+/* The raw ink fails contrast on a neutral ground (warning on tertiary-bg is ~1.6:1). */
 .cal-pill {
     display: flex;
     align-items: center;
@@ -205,9 +163,6 @@
 .cal-pill:hover,
 .cal-pill:focus-visible { filter: brightness(0.96); }
 
-/* Nothing to read it with at this width. The glyph says what kind of arrival it
-   is and the colour says which shelf; the title attribute and the
-   visually-hidden text carry the rest, and a tap opens the title itself. */
 .cal-pill-name { display: none; }
 
 .cal-more {
@@ -226,8 +181,6 @@
         font-size: 0.75rem;
     }
 
-    /* Room for names: the pills stop flowing side by side and stack, each one
-       the width of the day it belongs to. */
     .cal-cell {
         flex-direction: column;
         flex-wrap: nowrap;
@@ -264,16 +217,10 @@
     }
 }
 
-/* ---- Which shape, when the address names none ------------------------------
-   Both are in the page and one is kept. It is the stylesheet that decides
-   because the server is never told how wide the screen is, and display:none is
-   the right hiding: the shape that is not shown has no box, so the agenda's
-   sentinel cannot intersect and no continuation is ever requested for a list
-   nobody is reading, and a screen reader is offered exactly one calendar. */
+/* display:none keeps the hidden shape boxless, so its sentinel never requests more. */
 
 .cal-auto .cal-shape-month { display: none; }
 
-/* A phone has one shape, so nothing to switch between. */
 @media (max-width: 575.98px) {
     .cal-shape-toggle { display: none; }
 }
@@ -283,10 +230,6 @@
     .cal-auto .cal-shape-agenda { display: none; }
 }
 
-/* Which of the two links is current moves with the width, so it cannot be an
-   attribute. Bootstrap's own active tokens, so the mark is the one every other
-   toggle on this site wears. Paired ranges rather than a base rule and an undo:
-   there is nothing to unset if neither half claims the other's width. */
 @media (max-width: 575.98px) {
     .cal-auto .cal-shape-link-agenda {
         color: var(--bs-btn-active-color);
@@ -303,7 +246,6 @@
     }
 }
 
-/* Where the outline the browser draws is lost to a background of our own. */
 .cal-pill:focus-visible,
 .cal-title:focus-visible {
     outline: 2px solid var(--mb-accent);

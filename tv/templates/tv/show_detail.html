@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n people_tags static trail %}
+{% load i18n people_tags static %}
 
 {% block page_title %}{{ show.display_title }}{% endblock %}
 
@@ -15,25 +15,81 @@
 {% endif %}
 {% endblock %}
 
-{% comment %}A show is a top-level catalogue page, and hangs off the one search
-the way a movie does — the seasons and episodes below it carry the rest of the
-trail back up to here.{% endcomment %}
-{% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=show.display_title %}
-{% endblock %}
-
 {% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet"><link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 {% subject_credits show as credits %}
 <div class="tv-page container-lg">
-  <div class="row g-4 g-lg-5">
+  <div class="title-layout">
 
-    <div class="col-12 col-md-4 col-lg-3">
-      <div class="tv-poster tv-poster-rail mx-auto mx-md-0">
+    <div class="title-main">
+      <div class="title-head">
+        <h1 class="tv-title mb-3">
+          {{ show.display_title }}{% if show.first_air_date %}
+            <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
+          {% endif %}
+        </h1>
+        {% include 'people/components/byline.html' %}
+      </div>
+
+      <div class="title-about">
+        {% if show.display_overview %}
+          <p class="tv-synopsis mb-0">{{ show.display_overview }}</p>
+        {% else %}
+          <p class="tv-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+        {% endif %}
+
+        <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+          {% if seasons %}
+            <li class="list-inline-item">{% blocktranslate count counter=seasons|length %}{{ counter }} season{% plural %}{{ counter }} seasons{% endblocktranslate %}</li>
+          {% endif %}
+          {% if episode_count %}
+            <li class="list-inline-item">{% blocktranslate count counter=episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
+          {% endif %}
+          {% if show.original_language %}
+            <li class="list-inline-item">{{ show.original_language|upper }}</li>
+          {% endif %}
+        </ul>
+
+        {% include 'moviebuff/components/where_to_watch.html' %}
+        {% comment %}On a phone the row goes inside the folded details.{% endcomment %}
+        <div{% if facts %} class="d-none d-md-block"{% endif %}>{% include 'moviebuff/components/more_at.html' %}</div>
+      </div>
+
+      <div class="title-side">
+        {% include 'tv/components/log_card.html' %}
+        <div class="d-none d-md-block">{% include 'moviebuff/components/circle.html' %}</div>
+      </div>
+
+      <section class="mt-5" aria-labelledby="tv-seasons-title">
+        <h2 id="tv-seasons-title" class="section-label mb-2">{% translate "Seasons" %}</h2>
+        {% if seasons %}
+          <ul class="list-unstyled mb-0">
+            {% for season in seasons %}{% include 'tv/components/season_row.html' %}{% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-secondary py-3 mb-0">{% translate "No seasons are catalogued yet." %}</p>
+        {% endif %}
+      </section>
+
+      {% include 'people/components/credits.html' %}
+
+      {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
+      <div class="title-reviews">
+        <section class="mt-5" aria-labelledby="tv-reviews-title">
+          <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
+          {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
+          {% if not reviews and not remote_reviews %}
+            <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this yet." %}</p>
+          {% endif %}
+        </section>
+        {% include 'tv/components/remote_reviews.html' %}
+      </div>
+    </div>
+
+
+    <div class="title-rail">
+      <div class="tv-poster title-poster mx-auto mx-md-0">
         <div class="ratio ratio-2x3">
           {% if show.poster_url_large %}
             <img src="{{ show.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
@@ -45,80 +101,14 @@ trail back up to here.{% endcomment %}
           {% endif %}
         </div>
       </div>
+      {% include 'moviebuff/components/media_facts.html' with folded=True classes="title-facts-folded d-md-none" %}
+      {% include 'tv/components/rating_summary.html' with classes="title-ratings mt-3 mt-md-4" circle_folded=True %}
+      {% include 'moviebuff/components/media_facts.html' with classes="d-none d-md-block" %}
     </div>
 
-    <div class="col-12 col-md-8 col-lg-9">
-      <h1 class="tv-title mb-3">
-        {{ show.display_title }}{% if show.first_air_date %}
-          <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
-        {% endif %}
-      </h1>
-      {% include 'people/components/byline.html' %}
-
-      <div class="row g-4 g-lg-5">
-
-        <div class="col-12 col-lg-7 order-2 order-lg-1">
-          {% if show.display_overview %}
-            <p class="tv-synopsis mb-0">{{ show.display_overview }}</p>
-          {% else %}
-            <p class="tv-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
-          {% endif %}
-
-          <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
-            {% if seasons %}
-              <li class="list-inline-item">{% blocktranslate count counter=seasons|length %}{{ counter }} season{% plural %}{{ counter }} seasons{% endblocktranslate %}</li>
-            {% endif %}
-            {% if progress_total %}
-              <li class="list-inline-item">{% blocktranslate count counter=progress_total %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
-            {% endif %}
-            {% if show.original_language %}
-              <li class="list-inline-item">{{ show.original_language|upper }}</li>
-            {% endif %}
-          </ul>
-
-          {% include 'moviebuff/components/where_to_watch.html' %}
-          {% include 'moviebuff/components/more_at.html' %}
-
-          <section class="mt-5" aria-labelledby="tv-seasons-title">
-            <h2 id="tv-seasons-title" class="section-label mb-2">{% translate "Seasons" %}</h2>
-            {% if seasons %}
-              <ul class="list-unstyled mb-0">
-                {% for season in seasons %}{% include 'tv/components/season_row.html' %}{% endfor %}
-              </ul>
-            {% else %}
-              <p class="text-secondary py-3 mb-0">{% translate "No seasons are catalogued yet." %}</p>
-            {% endif %}
-          </section>
-
-          {% include 'people/components/credits.html' %}
-
-          {% comment %}The reader's own review, when they wrote one, leads
-          this list rather than standing in a section of its own above it —
-          see `review_row.html`. Their viewings without words are not reviews
-          and are not here: the card beside this says where the subject stands,
-          and the history under it says every gesture that got it there.
-          {% endcomment %}
-          <section class="mt-5" aria-labelledby="tv-reviews-title">
-            <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
-            {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
-            {% if not reviews and not remote_reviews %}
-              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this yet." %}</p>
-            {% endif %}
-          </section>
-          {% include 'tv/components/remote_reviews.html' %}
-        </div>
-
-        <div class="col-12 col-lg-5 order-1 order-lg-2">
-          {% include 'tv/components/log_card.html' %}
-          {% include 'moviebuff/components/circle.html' %}
-          {% include 'tv/components/rating_summary.html' %}
-          {% include 'moviebuff/components/media_facts.html' %}
-        </div>
-
-      </div>
-    </div>
   </div>
 </div>
 
 {% include 'tv/components/mark_watched_dialog.html' %}
+{% include 'tv/components/catch_up_dialog.html' %}
 {% endblock %}

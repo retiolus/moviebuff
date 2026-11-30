@@ -1,11 +1,4 @@
-"""Tracking through the views: the two standings a member sets, one log per subject.
-
-What a member means to watch and how far they have got are two tables now, not
-one ``state`` column — :class:`tv.models.TvWatchlist` and :class:`tv.models.TvProgress`
-— each written on its own route, neither reaching into the other. Below that, the
-log keeps its own invariant: one viewing per subject, edited in place rather than
-stacked, and a member touches nobody's viewing but their own.
-"""
+"""Tracking through the views."""
 
 from django.contrib.auth.models import User
 from django.test import TestCase
@@ -13,7 +6,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
-from tv.services import quick_watch, set_progress, set_watchlist
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch
+from tv.services.watchlist import set_watchlist
 
 
 class ProgressActionTests(TestCase):
@@ -21,9 +16,6 @@ class ProgressActionTests(TestCase):
     def setUpTestData(cls):
         cls.user = User.objects.create_user("member", password="pass-for-tests")
         cls.show = TvShow.objects.create(tmdb_id=1, title="Show")
-        # Three episodes, so that ticking one is genuinely partway through. A
-        # one-episode season would finish on the first tick and hide every rule
-        # about a run under way.
         cls.season = TvSeason.objects.create(show=cls.show, season_number=1, episode_count=3)
         cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
         TvEpisode.objects.create(season=cls.season, episode_number=2)
@@ -44,27 +36,25 @@ class ProgressActionTests(TestCase):
         # rewrites the row rather than stacking a second one beside it.
         url = reverse("tv_set_progress", args=["show", self.show.id])
         self.client.post(url, {"state": "watching"})
-        self.client.post(url, {"state": "watched"})
+        self.client.post(url, {"state": "dropped"})
         rows = TvProgress.objects.filter(user=self.user, show=self.show)
         self.assertEqual(rows.count(), 1)
-        self.assertEqual(rows.get().state, "watched")
+        self.assertEqual(rows.get().state, "dropped")
+
+    def test_watched_is_never_set_by_hand(self):
+        url = reverse("tv_set_progress", args=["show", self.show.id])
+        self.client.post(url, {"state": "watched"})
+        self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
     def test_recording_progress_leaves_the_watchlist_entry_standing(self):
-        # What the split was made for. One column holding both meant marking a
-        # series watched overwrote the intention to watch it; the two axes are
-        # independent now, so a series can be watched and set aside for a rewatch
-        # at the same time.
         set_watchlist(self.user, self.show)
         self.client.post(
-            reverse("tv_set_progress", args=["show", self.show.id]), {"state": "watched"}
+            reverse("tv_set_progress", args=["show", self.show.id]), {"state": "watching"}
         )
         self.assertTrue(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
-        self.assertEqual(TvProgress.objects.get(user=self.user, show=self.show).state, "watched")
+        self.assertEqual(TvProgress.objects.get(user=self.user, show=self.show).state, "watching")
 
     def test_a_count_never_lowers_a_standing_the_member_declared(self):
-        # A series marked watched from a list that named no episodes is one the
-        # member says they finished. Ticking one episode afterwards — a rewatch,
-        # a gap filled in — must not answer "you are one in and counting".
         set_progress(self.user, self.show, TvProgress.WATCHED)
         quick_watch(self.user, self.episode)
         show_row = TvProgress.objects.get(user=self.user, show=self.show)
@@ -72,8 +62,6 @@ class ProgressActionTests(TestCase):
         self.assertFalse(show_row.derived)
 
     def test_the_season_a_ticked_episode_belongs_to_is_counted(self):
-        # The other half of the same write: whatever the series says, the season
-        # holding the episode now has one seen, and that is a counted standing.
         set_progress(self.user, self.show, TvProgress.WATCHED)
         quick_watch(self.user, self.episode)
         season_row = TvProgress.objects.get(user=self.user, season=self.episode.season)
@@ -86,9 +74,6 @@ class ProgressActionTests(TestCase):
         self.assertFalse(TvProgress.objects.filter(user=self.user, show=self.show).exists())
 
     def test_clearing_leaves_behind_what_the_ticked_episodes_still_say(self):
-        # Unsaying one's own words is not unticking one's own episodes. The card
-        # read "not started" over a bar reading one of three, because clearing
-        # took the row away and nothing asked the count what was left.
         quick_watch(self.user, self.episode)
         set_progress(self.user, self.show, TvProgress.DROPPED)
         self.client.post(reverse("tv_clear_progress", args=["show", self.show.id]))
@@ -98,9 +83,6 @@ class ProgressActionTests(TestCase):
         self.assertTrue(row.derived)
 
     def test_an_unknown_state_and_the_watchlist_word_are_refused(self):
-        # The watchlist was a state of the single shelf column; it is an
-        # intention now, and the fact axis must not take it back in through its
-        # own form.
         for state in ("bogus", "watchlist"):
             with self.subTest(state=state):
                 self.client.post(
@@ -115,9 +97,6 @@ class ProgressActionTests(TestCase):
         self.assertFalse(TvProgress.objects.filter(show=self.show).exists())
 
     def test_an_episode_holds_no_progress_of_its_own(self):
-        # Replaces the old check that a viewing filed no episode-level shelf row:
-        # there is no episode column left to file one in, and both the route and
-        # the service refuse the level rather than write something unreadable.
         for name in ("tv_set_progress", "tv_clear_progress"):
             response = self.client.post(
                 reverse(name, args=["episode", self.episode.id]), {"state": "watching"}

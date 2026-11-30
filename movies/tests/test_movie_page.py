@@ -8,13 +8,14 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediFollowing, FediRemoteActor, FediRemoteReview
+from fedi.models import FediActivity, FediFollowing, FediRemoteActor, FediRemoteReview
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.pagination import REVIEWS_PER_PAGE
 from moviebuff.shelf_rows import CORRECTION_WINDOW
+from moviebuff.templatetags.ratings import stars
 from movies.models import Watched, Watchlist
 from movies.selectors import member_rating, movie_history, movie_reviews
-from movies.templatetags.movie_tags import stars
+from movies.tests.factories import logged
 from movies.tests.test_logging import complete_movie
 
 
@@ -25,9 +26,7 @@ class MemberRatingTests(TestCase):
 
     def rate(self, username, rating):
         user = User.objects.create_user(username, password="pass-for-tests")
-        Watched.objects.create(
-            user=user, movie=self.movie, watched_date=timezone.now(), rating=rating
-        )
+        logged(user=user, movie=self.movie, watched_date=timezone.now(), rating=rating)
 
     def test_a_movie_nobody_rated_has_no_average(self):
         average, count = member_rating(self.movie)
@@ -51,13 +50,11 @@ class MovieReviewsTests(TestCase):
         cls.reader = User.objects.create_user("reader", password="pass-for-tests")
 
     def test_a_log_without_a_review_is_not_a_review(self):
-        Watched.objects.create(
-            user=self.author, movie=self.movie, watched_date=timezone.now(), rating=4.0
-        )
+        logged(user=self.author, movie=self.movie, watched_date=timezone.now(), rating=4.0)
         self.assertEqual(movie_reviews(self.movie, viewer=None).count(), 0)
 
     def test_reviews_can_exclude_one_member(self):
-        Watched.objects.create(
+        logged(
             user=self.author,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -122,17 +119,14 @@ class MoviePageTests(TestCase):
         self.assertContains(response, f'href="{log_url}"')
 
     def test_the_readers_own_review_leads_the_reviews(self):
-        # It used to stand in a list of its own above them, called "Your
-        # viewings" — a review filed as a viewing, above a section of reviews it
-        # was not in.
         other = User.objects.create_user("other", password="pass-for-tests")
-        Watched.objects.create(
+        logged(
             user=other,
             movie=self.movie,
             watched_date=timezone.now(),
             review="Theirs.",
         )
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -141,20 +135,17 @@ class MoviePageTests(TestCase):
         self.client.force_login(self.user)
         body = self.client.get(self.url).content.decode()
         self.assertNotIn("movie-diary-title", body)
-        reviews = body[body.index("movie-reviews-title") : body.index("movie-log-dialog")]
+        reviews = body[body.index("movie-reviews-title") : body.index('id="movie-log-dialog"')]
         self.assertLess(reviews.index("Mine."), reviews.index("Theirs."))
 
     def test_a_viewing_the_reader_wrote_nothing_about_is_not_a_review(self):
-        # The panel beside the list says the film was seen and what it was given;
-        # a wordless row repeated in the reviews would be saying it a third time.
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-        )
+        # The panel says the film was seen and what it was given: no wordless row in the reviews.
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
         self.client.force_login(self.user)
         self.assertContains(self.client.get(self.url), "No one has reviewed this movie yet.")
 
     def test_the_readers_own_review_carries_what_can_be_done_with_it(self):
-        entry = Watched.objects.create(
+        entry = logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine."
         )
         self.client.force_login(self.user)
@@ -163,11 +154,8 @@ class MoviePageTests(TestCase):
         self.assertContains(response, reverse("remove_watched", args=[entry.id]))
 
     def test_a_review_that_carries_no_address_offers_no_way_into_a_conversation(self):
-        # A row written before this server kept the address of what it published,
-        # or one an import wrote: there is no post to like, answer or boost, so
-        # the row offers the menu alone rather than three controls that would
-        # answer nothing.
-        entry = Watched.objects.create(
+        # A row from before the address was kept, or an import: no post to like, answer or boost.
+        entry = logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Quiet."
         )
         Watched.objects.filter(pk=entry.pk).update(ap_object_id="", activity=None)
@@ -177,9 +165,7 @@ class MoviePageTests(TestCase):
 
     def test_nobody_elses_review_offers_the_controls_for_it(self):
         other = User.objects.create_user("other", password="pass-for-tests")
-        entry = Watched.objects.create(
-            user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs."
-        )
+        entry = logged(user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs.")
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertNotContains(response, reverse("edit_watched", args=[entry.id]))
@@ -188,9 +174,7 @@ class MoviePageTests(TestCase):
     def test_another_member_s_review_offers_to_report_it(self):
         other = User.objects.create_user("other", password="pass-for-tests")
         ensure_activitypub_identity(other)
-        entry = Watched.objects.create(
-            user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs."
-        )
+        entry = logged(user=other, movie=self.movie, watched_date=timezone.now(), review="Theirs.")
         entry.refresh_from_db()
         self.client.force_login(self.user)
 
@@ -200,9 +184,8 @@ class MoviePageTests(TestCase):
         self.assertContains(response, f"{reverse('report_account')}?post=")
 
     def test_a_peer_s_review_is_kept_apart_from_the_members(self):
-        # Two kinds of row read as one kind here and as two on a series' page.
-        # A review written elsewhere carries a handle, is answerable elsewhere and
-        # ends on a link back out; it gets the section that says so.
+        # Two kinds of row read as one here and two on a series' page: a review written elsewhere is
+        # answerable elsewhere.
         actor = FediRemoteActor.objects.create(
             id="https://peer.example/users/carol",
             username="carol",
@@ -217,14 +200,37 @@ class MoviePageTests(TestCase):
             review="Theirs, elsewhere.",
             url="https://peer.example/notes/1",
         )
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine, here."
-        )
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), review="Mine, here.")
         body = self.client.get(self.url).content.decode()
         reviews = body[body.index("movie-reviews-title") : body.index("movie-remote-reviews-title")]
         self.assertIn("Mine, here.", reviews)
         self.assertNotIn("Theirs, elsewhere.", reviews)
         self.assertIn("Theirs, elsewhere.", body[body.index("movie-remote-reviews-title") :])
+
+    def test_a_long_review_folds_behind_read_more_here_and_from_a_peer_spoiler_or_not(self):
+        words = " ".join(f"w{number}" for number in range(200))
+        actor = FediRemoteActor.objects.create(
+            id="https://peer.example/users/erin", username="erin", host="peer.example"
+        )
+        FediRemoteReview.objects.create(
+            audience="public",
+            ap_id="https://peer.example/notes/2",
+            remote_actor=actor,
+            movie=self.movie,
+            review=f"Theirs {words}",
+            url="https://peer.example/notes/2",
+        )
+        other = User.objects.create_user("other", password="pass-for-tests")
+        logged(
+            user=other, movie=self.movie, watched_date=timezone.now(), review=words, spoiler=True
+        )
+        body = self.client.get(self.url).content.decode()
+
+        local = body[body.index("movie-reviews-title") : body.index("movie-remote-reviews-title")]
+        spoiler = local[local.index('<details class="activity-spoiler') :]
+        self.assertIn("long-text-fold", spoiler)
+        self.assertIn("w199", spoiler)
+        self.assertIn("long-text-fold", body[body.index("movie-remote-reviews-title") :])
 
     def test_a_film_only_peers_have_reviewed_is_not_called_unreviewed(self):
         actor = FediRemoteActor.objects.create(
@@ -240,10 +246,10 @@ class MoviePageTests(TestCase):
         self.assertNotContains(self.client.get(self.url), "No one has reviewed this movie yet.")
 
     def test_every_viewing_of_the_viewer_is_listed_and_editable(self):
-        first = Watched.objects.create(
+        first = logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="First."
         )
-        second = Watched.objects.create(
+        second = logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Second."
         )
         self.client.force_login(self.user)
@@ -253,15 +259,13 @@ class MoviePageTests(TestCase):
             self.assertContains(response, reverse("remove_watched", args=[entry.id]))
 
     def test_a_rewatch_without_a_rating_keeps_the_one_already_given(self):
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now() - datetime.timedelta(days=30),
             rating=4.5,
         )
-        Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=None
-        )
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=None)
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertContains(response, "4.5")
@@ -290,22 +294,19 @@ class MovieDetailsWatchedTests(TestCase):
         self.assertNotIn("Watched on", card)
 
     def test_the_panel_states_the_date_once_the_movie_is_watched(self):
-        entry = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now()
-        )
+        entry = logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         card = self.card()
         self.assertIn("Watched on", card)
         self.assertIn(reverse("remove_watched", args=[entry.id]), card)
 
     def test_several_viewings_are_counted_and_come_off_from_the_history_only(self):
         entries = [
-            Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
-            for _ in range(2)
+            logged(user=self.user, movie=self.movie, watched_date=timezone.now()) for _ in range(2)
         ]
         card = self.card()
         self.assertIn("Last watched", card)
         self.assertIn("Viewings", card)
-        self.assertNotIn("standing-menu", card)
+        self.assertNotIn("Remove from watched", card)
         # The history under the card still offers each one.
         for entry in entries:
             self.assertIn(reverse("remove_watched", args=[entry.id]), card)
@@ -315,22 +316,17 @@ class MovieDetailsWatchedTests(TestCase):
         self.assertNotContains(response, "0 mins")
 
     def test_the_panel_names_the_two_states_in_the_colours_the_whole_site_uses(self):
-        # Green for seen and blue for on the list are shared with the badges on
-        # every activity card; a page picking its own would be saying something
-        # else by the same colour.
-        Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
+        # Green for seen and blue for on the list are shared with the activity cards' badges.
+        logged(user=self.user, movie=self.movie, watched_date=timezone.now())
         Watchlist.objects.create(user=self.user, movie=self.movie)
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
         self.assertContains(response, "state-badge state-watched")
         self.assertContains(response, "state-badge state-watchlist")
 
     def test_a_review_carries_the_band_a_post_carries(self):
-        # Logging publishes a note, and the row draws what a card draws under
-        # one: a like, an answer, a boost, each a glyph and a count, with the
-        # words there for whoever cannot see them. What it replaced was a line
-        # of prose — an age, a permalink, a count, the word "Public" — run
-        # together with bullets under the review.
-        watched = Watched.objects.create(
+        # Logging publishes a note, and the row draws what a card draws under one: glyph and count,
+        # with the words for screen readers.
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -344,18 +340,17 @@ class MovieDetailsWatchedTests(TestCase):
         self.assertContains(response, "0 replies")
         self.assertContains(response, 'class="activity-action activity-like')
         self.assertContains(response, 'class="activity-action activity-boost')
-        # The day it was watched is the way into the post, as the moment on a
-        # card is, and the menu beside it offers the same address.
+        # The day watched is the way into the post, as on a card; the menu offers the same address.
         self.assertContains(response, f'href="{watched.ap_object_id}"')
         self.assertNotContains(response, "Permalink")
 
     def test_an_old_published_review_is_taken_back_on_the_page_that_asks(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user, movie=self.movie, watched_date=timezone.now(), review="Said."
         )
-        Watched.objects.filter(pk=watched.pk).update(
-            created_at=timezone.now() - CORRECTION_WINDOW - datetime.timedelta(minutes=1)
-        )
+        long_ago = timezone.now() - CORRECTION_WINDOW - datetime.timedelta(minutes=1)
+        Watched.objects.filter(pk=watched.pk).update(created_at=long_ago)
+        FediActivity.objects.filter(pk=watched.activity_id).update(created_at=long_ago)
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
@@ -364,8 +359,6 @@ class MovieDetailsWatchedTests(TestCase):
 
 
 class MovieHistoryTests(TestCase):
-    """What the reader did to a movie, in the order they did it."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()
@@ -373,19 +366,18 @@ class MovieHistoryTests(TestCase):
         cls.url = reverse("movie_details", args=[cls.movie.id])
 
     def _watch(self, days_ago, **kwargs):
-        return Watched.objects.create(
+        return logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now() - datetime.timedelta(days=days_ago),
             **kwargs,
         )
 
-    def test_viewings_and_the_watchlist_are_one_history_oldest_first(self):
+    def test_viewings_and_the_watchlist_are_one_history_newest_first(self):
         older = self._watch(30)
         newer = self._watch(1)
         listed = Watchlist.objects.create(user=self.user, movie=self.movie)
-        # ``added_date`` is stamped on write, so a row that belongs in the
-        # middle of the story has to be put back where it happened.
+        # ``added_date`` is stamped on write, so a middle row is put back where it happened.
         Watchlist.objects.filter(pk=listed.pk).update(
             added_date=timezone.now() - datetime.timedelta(days=10)
         )
@@ -394,7 +386,7 @@ class MovieHistoryTests(TestCase):
 
         self.assertEqual(
             [(row["kind"], row["id"]) for row in rows],
-            [("watched", older.id), ("watchlist", listed.id), ("watched", newer.id)],
+            [("watched", newer.id), ("watchlist", listed.id), ("watched", older.id)],
         )
 
     def test_a_movie_nobody_touched_has_no_history(self):
@@ -402,7 +394,7 @@ class MovieHistoryTests(TestCase):
 
     def test_the_history_is_the_readers_own(self):
         other = User.objects.create_user("other", password="pass-for-tests")
-        Watched.objects.create(user=other, movie=self.movie, watched_date=timezone.now())
+        logged(user=other, movie=self.movie, watched_date=timezone.now())
         self.assertEqual(movie_history(self.movie, self.user), [])
 
     def test_the_card_offers_every_action_a_way_out(self):
@@ -420,8 +412,8 @@ class MovieHistoryTests(TestCase):
     def test_an_action_links_to_what_it_published_and_only_then(self):
         published = self._watch(2)
         silent = self._watch(1)
-        # What a viewing logged before this server kept note addresses looks
-        # like. Written past the model, so logging it again does not mint one.
+        # A viewing logged before note addresses were kept; written past the model so logging again
+        # mints none.
         Watched.objects.filter(pk=silent.pk).update(ap_object_id="")
         self.client.force_login(self.user)
 
@@ -457,17 +449,14 @@ class StarsTests(SimpleTestCase):
         self.assertEqual(stars(5.0)["icons"], ["star-fill"] * 5)
 
     def test_the_spoken_value_is_the_one_printed_beside_it(self):
-        # The page prints the average through `floatformat` and hands the same
-        # number to this; `round` went to the even neighbour on an exact half
-        # while `floatformat` went up, so a card read "3.3" and said "3.2".
+        # The page prints the average through `floatformat` and passes the same number here: `round`
+        # went to the even neighbour on a half.
         for average in (3.25, 4.25, 2.15, 3.75):
             with self.subTest(average=average):
                 self.assertEqual(str(stars(average)["rating"]), floatformat(average, 1))
 
 
 class TheBlockOfAccountsYouFollowTests(TestCase):
-    """What the film's page says about the people the reader follows."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()
@@ -496,7 +485,7 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 
     def test_the_block_names_somebody_the_reader_follows(self):
         bob = self._followed("bob")
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
 
         block = self._body().split('id="circle-title"')[1]
 
@@ -504,24 +493,24 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 
     def test_there_is_no_block_when_nobody_the_reader_follows_has_touched_it(self):
         stranger = self._member("stranger")
-        Watched.objects.create(user=stranger, movie=self.movie, watched_date=timezone.now())
+        logged(user=stranger, movie=self.movie, watched_date=timezone.now())
 
         self.assertNotIn('id="circle-title"', self._body())
 
     def test_a_visitor_who_is_not_signed_in_gets_no_block(self):
         bob = self._followed("bob")
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
         self.client.logout()
 
         self.assertNotIn('id="circle-title"', self._body())
 
     def test_a_followed_members_review_leads_the_others(self):
         stranger = self._member("stranger")
-        Watched.objects.create(
+        logged(
             user=stranger, movie=self.movie, watched_date=timezone.now(), review="By a stranger."
         )
         bob = self._followed("bob")
-        Watched.objects.create(
+        logged(
             user=bob, movie=self.movie, watched_date=timezone.now(), review="By somebody I follow."
         )
 
@@ -563,15 +552,13 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
 
     def test_the_reader_is_told_why_a_review_leads(self):
         bob = self._followed("bob")
-        Watched.objects.create(
-            user=bob, movie=self.movie, watched_date=timezone.now(), review="Mine, followed."
-        )
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), review="Mine, followed.")
 
         self.assertIn("You follow them", self._body())
 
     def test_one_grader_among_them_is_not_an_average(self):
         bob = self._followed("bob")
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
 
         block = self._body().split('id="circle-title"')[1]
 
@@ -580,19 +567,29 @@ class TheBlockOfAccountsYouFollowTests(TestCase):
     def test_two_graders_among_them_are(self):
         for name, rating in (("bob", 4.0), ("dana", 3.0)):
             member = self._followed(name)
-            Watched.objects.create(
-                user=member, movie=self.movie, watched_date=timezone.now(), rating=rating
-            )
+            logged(user=member, movie=self.movie, watched_date=timezone.now(), rating=rating)
 
         block = self._body().split('id="circle-title"')[1]
 
         self.assertIn("circle-average", block)
         self.assertIn("3.5", block)
 
+    def test_past_three_the_rest_wait_behind_and_n_more(self):
+        for name in ("bob", "dana", "erin", "finn", "gale"):
+            member = self._followed(name)
+            logged(user=member, movie=self.movie, watched_date=timezone.now())
+
+        body = self._body()
+        card = body.split('id="circle-title"')[1]
+        shown, waiting = card.split('class="circle-more"')
+
+        self.assertEqual(shown.count('class="circle-row"'), 3)
+        self.assertEqual(waiting.split("</details>")[0].count('class="circle-row"'), 2)
+        self.assertIn("and 2 more", waiting)
+        self.assertIn("5 accounts you follow", body)
+
 
 class ReviewsArriveAScreenfulAtATimeTests(TestCase):
-    """The film's page held every review ever written about it."""
-
     @classmethod
     def setUpTestData(cls):
         cls.movie = complete_movie()
@@ -602,7 +599,7 @@ class ReviewsArriveAScreenfulAtATimeTests(TestCase):
     def _reviews(self, count):
         for n in range(count):
             user = User.objects.create_user(f"member{n}", password="pass-for-tests")
-            Watched.objects.create(
+            logged(
                 user=user,
                 movie=self.movie,
                 watched_date=timezone.now() - datetime.timedelta(days=n),

@@ -1,45 +1,25 @@
 {% load i18n moment %}
-{% comment %}
-One pile: who did it, what they did, and — since this is a site about films —
-what they did it to. Takes `line`, as `notifications.selectors.lines_for`
-builds it.
-
-The names in the sentence are links, and so are the faces. Reaching a profile
-used to mean hitting one of the faces, which for an account with no picture is
-a grey disc and nothing that says it is a door.
-
-What they did it to is drawn under the sentence, not folded into it: in the
-sentence the link would have to be built as markup and handed to the
-translation, and no language would be free to put it anywhere but where English
-does. A film gets its poster, its title and its year — the three things that
-say which of four hundred posts this is about. An answer gets the words that
-were written, under the post they were written under. A mention gets the words
-alone: the post is on somebody else's server and this one keeps no copy.
-
-A follow has no post to show, so it offers the one thing worth doing from here
-instead — and only when the pile holds one person, since a button under a line
-naming three would be a button for whichever of them arrived last.
-{% endcomment %}
+{% comment %}One pile. Takes `line` (`notifications.selectors.lines_for`). The subject is drawn under the sentence:
+a link inside it would pin its place to English. An answer's like shows its words: "your post" would read as the entry.{% endcomment %}
 {% if line.first_seen %}
-{% comment %}Where the reader stopped last time. Drawn as a list item so that a
-list of them stays a list.{% endcomment %}
+{% comment %}Where the reader stopped last time; a list item so a list of them stays a list.{% endcomment %}
 <li class="notif-mark-read" aria-hidden="true"><span>{% translate "Seen up to here" %}</span></li>
 {% endif %}
 <li class="notif-line notif-line-{{ line.kind }}{% if line.unread %} notif-unread{% endif %}">
     <span class="notif-mark" aria-hidden="true"><i class="bi {{ line.icon }}"></i></span>
 
     <div class="notif-what">
-        {% if not line.said %}
+        {% if line.show_faces %}
         <p class="notif-faces">
             {% for face in line.faces %}
             {% if face.actor_url %}
             <a class="notif-face" href="{{ face.actor_url }}">
-                {% if face.actor_avatar_url %}<img src="{{ face.actor_avatar_url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="bi bi-person-fill" aria-hidden="true"></i>{% endif %}
+                {% include 'moviebuff/components/avatar.html' with src=face.actor_avatar_url of=face.actor_handle|default:face.actor_id size=32 %}
                 <span class="visually-hidden">{{ face.actor_handle }}</span>
             </a>
             {% else %}
             <span class="notif-face">
-                {% if face.actor_avatar_url %}<img src="{{ face.actor_avatar_url }}" alt="" width="32" height="32" loading="lazy">{% else %}<i class="bi bi-person-fill" aria-hidden="true"></i>{% endif %}
+                {% include 'moviebuff/components/avatar.html' with src=face.actor_avatar_url of=face.actor_handle|default:face.actor_id size=32 %}
             </span>
             {% endif %}
             {% endfor %}
@@ -49,8 +29,8 @@ list of them stays a list.{% endcomment %}
         <p class="notif-sentence">
             {% if line.unread %}<span class="visually-hidden">{% translate "Unread" %}</span>{% endif %}
             {% if line.said %}
-                {# The server speaks, so there is no one to name and no face: the line is drawn from the code the row keeps. #}
-                {{ line.said }}
+                {# The server speaks: the line is drawn from the code the row keeps, and names whoever an alert is about. #}
+                {{ line.said }}{% if line.badge %} <span class="badge text-bg-warning">{{ line.badge }}</span>{% endif %}
             {% elif line.kind == 'follow' %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} followed you.
@@ -70,23 +50,47 @@ list of them stays a list.{% endcomment %}
                 {{ who }} accepted your follow requests.
                 {% endblocktranslate %}
             {% elif line.kind == 'like' %}
+                {% if line.preview.on_answer %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} liked your reply.
+                {% plural %}
+                {{ who }} liked your reply.
+                {% endblocktranslate %}
+                {% else %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} liked your post.
                 {% plural %}
                 {{ who }} liked your post.
                 {% endblocktranslate %}
+                {% endif %}
             {% elif line.kind == 'boost' %}
+                {% if line.preview.on_answer %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} shared your reply.
+                {% plural %}
+                {{ who }} shared your reply.
+                {% endblocktranslate %}
+                {% else %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} shared your post.
                 {% plural %}
                 {{ who }} shared your post.
                 {% endblocktranslate %}
+                {% endif %}
             {% elif line.kind == 'reply' %}
+                {% if line.preview.on_answer %}
+                {% blocktranslate with who=line.who count total=line.total trimmed %}
+                {{ who }} answered your reply.
+                {% plural %}
+                {{ who }} answered your reply.
+                {% endblocktranslate %}
+                {% else %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} answered your post.
                 {% plural %}
                 {{ who }} answered your post.
                 {% endblocktranslate %}
+                {% endif %}
             {% else %}
                 {% blocktranslate with who=line.who count total=line.total trimmed %}
                 {{ who }} mentioned you.
@@ -96,10 +100,7 @@ list of them stays a list.{% endcomment %}
             {% endif %}
         </p>
 
-        {% comment %}The handle is worth a line of its own where the pile is one
-        person: it says which server they are on, which is half of who they
-        are. In a pile of several it would be one handle standing for three.
-        {% endcomment %}
+        {% comment %}One person's handle shows which server they are on; in a pile it would stand for three.{% endcomment %}
         {% if line.actor_handle and line.follow or line.actor_handle and line.kind == 'request' and line.total == 1 %}
         <p class="notif-handle">{{ line.actor_handle }}</p>
         {% endif %}
@@ -111,10 +112,7 @@ list of them stays a list.{% endcomment %}
             {% if preview.poster %}
             <img class="notif-poster" src="{{ preview.poster }}" alt="" width="40" height="60" loading="lazy">
             {% endif %}
-            {% comment %}Two rows and not one: what the post is about, then what
-            was said about it. Side by side they ran together — a title, a year
-            and an answer in one line reads as a film with three facts on it,
-            and the third one is somebody talking.{% endcomment %}
+            {% comment %}Two rows: side by side, a title, a year and an answer read as a film with three facts.{% endcomment %}
             <span class="notif-about-text">
                 {% if preview.title %}
                 <span class="notif-about-named">
@@ -128,6 +126,10 @@ list of them stays a list.{% endcomment %}
         {% endif %}
         {% endwith %}
 
+        {% if line.handled %}
+        <p class="notif-handle notif-handled"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>{{ line.handled }}</p>
+        {% endif %}
+
         {% if line.said_link %}
         <p class="notif-handle"><a href="{{ line.subject_url }}">{{ line.said_link }}</a></p>
         {% endif %}
@@ -138,8 +140,7 @@ list of them stays a list.{% endcomment %}
         </div>
         {% endif %}
 
-        {% comment %}A request is answered where it is read, when the pile is one
-        person; a pile of several is answered on the list, one by one.{% endcomment %}
+        {% comment %}A request is answered here for one person; a pile is answered on the list.{% endcomment %}
         {% if line.kind == 'request' %}
         <div class="notif-act d-flex flex-wrap gap-2">
             {% if line.total == 1 and line.actor_id %}

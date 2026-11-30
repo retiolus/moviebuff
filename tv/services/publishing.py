@@ -1,0 +1,198 @@
+"""Publishing a viewing of a series, a season or an episode, as whoever wrote it says it went.
+
+Writers pass what the viewing said before; nothing here guesses it from the rows.
+"""
+
+from __future__ import annotations
+
+from django.db import transaction
+from django.utils.translation import pgettext_lazy
+
+from fedi.models import FediActivity
+from fedi.services.entry_notes import (
+    announce_off_shelf,
+    take_down,
+    widest_standing,
+)
+from fedi.services.notes import forget_note, withdraw_note
+from fedi.services.tv import RATING_POST, REVIEW_POST, episodes_in
+from fedi.utils import may_deliver
+from moviebuff.viewing_dates import OLDEST_FIRST, Precision, is_news
+
+from ..models import TvWatch, subject_field
+from ..selectors import published_as
+from .notes import item_url, publish_tv_note, said
+from .progress import recompute_progress
+from .run_notes import unsay_watching_said_just_now
+from .runs import resettle_after_a_tick_went, unsay_runs_about, withdraw_run_emptied_by
+from .wording import (
+    episodes_named,
+    finish_told_before,
+    said_afterwards,
+    session_verb,
+    spans_said,
+    watch_wire_state,
+    watched_verb,
+)
+
+
+def watch_written(
+    watch: TvWatch,
+    *,
+    was: tuple | None,
+    sent: bool,
+    picked=None,
+    finished_before=None,
+    news=False,
+    quiet=False,
+) -> None:
+    """Publish what a viewing says after a write; ``was`` is :func:`said` before it.
+
+    ``sent`` counts only for a first note; ``news`` sends a rewrite; ``quiet`` delivers nothing.
+    """
+    spans = episodes_named(watch, picked)
+    if was is not None and was == said(watch) and spans == spans_said(watch):
+        return
+    if published_as(watch) and watch.rating is None and not watch.review:
+        # A rating or review emptied of grade and words says nothing; a rewrite would announce the
+        # finish again.
+        withdraw_note(watch.user, watch.activity, watch.ap_object_id)
+        forget_note(watch)
+        return
+    rewatch = is_a_rewatch(watch)
+    if (
+        not watch.episode_id
+        and watch.activity is None
+        and watch.rating is None
+        and not watch.review
+        and not rewatch
+        and finish_told_before(watch, finished_before)
+    ):
+        # Nothing graded or written about a season whose finish was told: saying it would post it
+        # twice.
+        return
+    # A bare tick inside a run is spoken for by the run's note. Grading, reviewing or an audience of
+    # its own takes it out (:func:`tv.services.viewings.speaks_on_its_own`).
+    if (
+        watch.session_id
+        and watch.rating is None
+        and not watch.review
+        and watch.visibility == watch.session.visibility
+    ):
+        return
+    if watch.episode_id:
+        # The note says where the series stands, counted from the viewings below, this one included.
+        recompute_progress(watch.user, watch.episode)
+    moved = was is not None and was[4] != watch.visibility
+    published = not quiet and may_deliver(watch.user)
+    post = ""
+    if said_afterwards(watch, moved=moved, finished_before=finished_before) or (
+        watch.session_id and (watch.rating is not None or watch.review)
+    ):
+        # A season graded after its finish was told, or an episode graded in an evening that said
+        # it: a rating or review.
+        post = REVIEW_POST if watch.review else RATING_POST
+    if watch.session_id and watch.activity is None:
+        # Said beside its evening, sent only if the evening was, and never by a writer that sends
+        # nothing.
+        sent = sent and evening_sent(watch.session)
+    if post == REVIEW_POST:
+        verb = pgettext_lazy("note sentence", "Reviewed")
+    elif post:
+        verb = pgettext_lazy("note sentence", "Rated")
+    elif spans:
+        verb = session_verb(watch.level, spans, episodes_in(spans), False, again=rewatch)
+    else:
+        verb = watched_verb(again=rewatch)
+    note = publish_tv_note(
+        watch,
+        wire_state=watch_wire_state(watch),
+        verb=verb,
+        watched_date=watch.watched_date,
+        watched_precision=watch.watched_precision,
+        delivered=published,
+        sent=sent,
+        watched=spans,
+        post=post,
+        news=news,
+    )
+    unsay_watching_said_just_now(watch, note, published=published)
+    if watch.episode_id and moved:
+        unsay_runs_about(watch)
+
+
+def evening_sent(session) -> bool:
+    """Whether a run's note went to the member's followers, or would if written now."""
+    if session.activity is not None:
+        return not session.activity.backfilled
+    return is_news(session.last_tick_at, Precision.DAY)
+
+
+def is_a_rewatch(watch: TvWatch) -> bool:
+    """Whether another viewing of the same subject still standing comes before this one."""
+    field = subject_field(watch.subject)
+    first = (
+        TvWatch.objects.filter(user=watch.user, **{field: watch.subject})
+        .order_by(*OLDEST_FIRST)
+        .first()
+    )
+    return first is not None and first.pk != watch.pk
+
+
+def watches_taken_back(*, destroyed=(), kept=(), forget=False) -> None:
+    """Say these viewings were taken back, rewriting each evening once.
+
+    ``forget`` takes down the post of an evening they leave empty, however old.
+    """
+    runs, subjects = {}, {}
+    for watch in destroyed:
+        if watch.activity_id:
+            take_down(watch.user, watch)
+        if watch.session_id is None and watch.episode_id:
+            transaction.on_commit(lambda watch=watch: withdraw_run_emptied_by(watch, forget=forget))
+    for watch in [*destroyed, *kept]:
+        if watch.session_id:
+            episode_id, arrived = runs.get(watch.session_id, (watch.episode_id, watch.created_at))
+            runs[watch.session_id] = (episode_id, max(arrived, watch.created_at))
+        # An episode in an evening is spoken for by the evening's post.
+        speaks = watch.activity_id or not watch.session_id
+        if speaks and (watch.removed_at is None or watch in kept):
+            subjects.setdefault((watch.show_id, watch.season_id, watch.episode_id), watch)
+    for watch in subjects.values():
+        _left_the_shelf_if_it_was_the_last(watch)
+    for session_id, (episode_id, arrived) in runs.items():
+        transaction.on_commit(
+            lambda session_id=session_id, episode_id=episode_id, arrived=arrived: (
+                resettle_after_a_tick_went(session_id, episode_id, arrived, forget=forget)
+            )
+        )
+
+
+def watches_rewritten(rewritten, *, quiet=False) -> None:
+    """Publish what each of these viewings says now; each comes with what it said before.
+
+    For viewings a write moved along, whose notes say the day too.
+    """
+    for watch, was in rewritten:
+        if watch.activity_id is None:
+            continue
+        watch_written(
+            watch, was=was, sent=is_news(watch.watched_date, watch.watched_precision), quiet=quiet
+        )
+
+
+def _left_the_shelf_if_it_was_the_last(watch: TvWatch) -> None:
+    """Tell, once, that a subject left the watched shelf when its last viewing there went.
+
+    To the readers of the furthest-reaching note still standing; nothing when none is left.
+    """
+    field = subject_field(watch.subject)
+    if TvWatch.objects.filter(user=watch.user, **{field: watch.subject}).exists():
+        return
+    told = TvWatch.all_viewings.filter(user=watch.user, **{field: watch.subject}).values("activity")
+    announce_off_shelf(
+        watch.user,
+        widest_standing(FediActivity.objects.filter(pk__in=told)),
+        item_url=item_url(watch),
+        wire_state=watch_wire_state(watch),
+    )

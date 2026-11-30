@@ -1,23 +1,17 @@
-"""The words a note is filed under, spelled the one way they are looked up.
-
-Kept apart from everything else about notes because the models read it while
-they are being defined, and nothing that imports a model can be imported then.
-"""
+"""Hashtag spelling, shared by the models, so it must not import any model."""
 
 from __future__ import annotations
 
 import unicodedata
 
-# How much of a note's hashtags is kept to find it by. A post stuffed with words
-# is filed under the first of them, not refused a place.
+# Hashtags kept to find a note by: a post stuffed with words keeps the first ones.
 HASHTAGS_MAX = 500
 
 
 def hashtag_key(name: str) -> str:
     """Return the one spelling a hashtag is filed and looked up under.
 
-    ``#Movie``, ``movie`` and a full-width ``ｍｏｖｉｅ`` are one word to whoever
-    typed them, and Mastodon files them together the same way.
+    ``#Movie``, ``movie`` and full-width ``ｍｏｖｉｅ`` are one word, as on Mastodon.
     """
     return unicodedata.normalize("NFKC", name).strip().lstrip("#").casefold()
 
@@ -25,9 +19,7 @@ def hashtag_key(name: str) -> str:
 def filed_under(note) -> str:
     """Return the hashtags a note declares, as the column that finds it by word.
 
-    Space-separated and space-framed, so a lookup for `` movie `` never matches
-    ``movies``. Read off the ``tag`` array only: a ``#word`` in the text that
-    nothing declares is filed nowhere, on this server as on any other.
+    Space-framed so `` movie `` never matches ``movies``; only the ``tag`` array counts.
     """
     tags = note.get("tag") if isinstance(note, dict) else None
     if isinstance(tags, dict):

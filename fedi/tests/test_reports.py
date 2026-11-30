@@ -481,7 +481,7 @@ class AFlagFromAnotherServerTests(TestCase):
             shared_inbox(request)
 
         recorded.assert_called_once()
-        self.assertEqual(recorded.call_args.args[1], "alice")
+        self.assertEqual(recorded.call_args.args[1], self.alice)
 
     def test_a_flag_keeps_a_copy_of_the_posts_it_names_and_says_it_came_from_a_server(self):
         note_id = a_post(self.alice)

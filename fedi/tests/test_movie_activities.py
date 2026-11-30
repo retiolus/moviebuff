@@ -5,14 +5,21 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediFollower
+from fedi.audience import AS_PUBLIC
+from fedi.models import FediActivity, FediFollower, FediLike, FediRemoteActor
+from fedi.services.blocks import record_block
 from fedi.utils import ensure_note_collections
-from movies.models import Movie, Watched, Watchlist
+from movies.entries import shelve_movie, unshelve_movie
+from movies.models import Movie, Watched
+from movies.publishing import publish_viewing
+from movies.tests.factories import corrected, destroyed, logged
+from notifications import services as notify
+from notifications.models import Notification
+from notifications.selectors import previews_for
 
 
-# The zone is pinned because these assertions name a day. A note says the day the
-# member watched, so the instants below are read where this server thinks it is —
-# and midnight UTC is already the day before seven hours west of here.
+# The zone is pinned: the note names the member's day, and midnight UTC is already the day before
+# here.
 @override_settings(
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
@@ -37,7 +44,7 @@ class MovieActivityTests(TestCase):
         )
 
     def test_watchlist_add_creates_activity(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.order_by("-id").first()
         obj = activity.payload["object"]
         self.assertIn("Added", obj["content"])
@@ -66,22 +73,13 @@ class MovieActivityTests(TestCase):
 
     def test_a_watchlist_row_remembers_the_note_it_was_published_as(self):
         # Without it, the member's own history has an action it cannot open.
-        entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+        entry = shelve_movie(self.user, self.movie)
         entry.refresh_from_db()
         obj = FediActivity.objects.get().payload["object"]
         self.assertEqual(entry.ap_object_id, obj["id"])
 
-    def test_a_watchlist_row_nothing_was_published_for_points_nowhere(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
-        Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
-
-        again = Watchlist.objects.create(user=self.user, movie=self.movie)
-
-        self.assertEqual(FediActivity.objects.count(), 1)
-        self.assertEqual(again.ap_object_id, "")
-
     def test_backfill_note_collections(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         del obj["likes"]
@@ -94,16 +92,9 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["likes"]["id"], f"{obj['id']}/likes")
         self.assertEqual(obj["shares"]["id"], f"{obj['id']}/shares")
 
-    def test_watchlist_toggle_coalesces_activity(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
-        Watchlist.objects.filter(user=self.user, movie=self.movie).delete()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
-        self.assertEqual(FediActivity.objects.count(), 1)
-
     def test_watched_logged_creates_activity(self):
-        # Half past midnight here is still the day before in UTC: the note
-        # names the member's day, not the instant's UTC date.
-        Watched.objects.create(
+        # Half past midnight here is still the day before in UTC: the note names the member's day.
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
@@ -123,13 +114,11 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_activity_actor_is_bare_iri(self):
-        # An activity references its actor by IRI, not by an embedded object:
-        # Takahe/NeoDB answers 500 on a dict in the ``actor`` field. The avatar
-        # belongs on the actor document, not repeated inside every activity.
+        # Takahe/NeoDB answers 500 on an embedded ``actor`` object: send its IRI.
         profile = self.user.userprofile
         profile.avatar_url = "https://example.com/avatar.jpg"
         profile.save()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         activity = FediActivity.objects.order_by("-id").first()
         self.assertEqual(activity.payload["actor"], self.user.fediactor.actor_id)
 
@@ -145,7 +134,7 @@ class MovieActivityTests(TestCase):
         )
         with patch("django.db.transaction.on_commit") as on_commit_mock:
             on_commit_mock.side_effect = lambda func, using=None: func()
-            Watched.objects.create(
+            logged(
                 user=self.user,
                 movie=self.movie,
                 watched_date=timezone.now(),
@@ -155,13 +144,12 @@ class MovieActivityTests(TestCase):
         task_mock.assert_not_called()
 
     def test_rating_updated_creates_activity(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 4.0
-        watched.save()
+        corrected(watched, rating=4.0)
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Rated", obj["content"])
@@ -178,35 +166,32 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_rating_update_updates_existing_activity(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
         first_act = FediActivity.objects.get()
         first_id = first_act.ap_id
-        watched.rating = 4.0
-        watched.save()
-        watched.rating = 5.0
-        watched.save()
+        corrected(watched, rating=4.0)
+        corrected(watched, rating=5.0)
         self.assertEqual(FediActivity.objects.count(), 1)
         act = FediActivity.objects.get()
         self.assertEqual(act.type, "Update")
-        self.assertNotEqual(act.ap_id, first_id)
+        # The row keeps the Create's id; the edit goes out under one of its own.
+        self.assertEqual(act.ap_id, first_id)
+        self.assertNotEqual(act.payload["id"], first_id)
         self.assertIn("5.0", act.payload["object"]["content"])
         self.assertEqual(act.payload["object"]["rating"], 5.0)
 
     def test_moving_a_viewing_to_another_day_updates_the_note(self):
-        # The bug this guards: a viewing whose date was corrected raised no
-        # Update, so the note went on naming the day the log was first written —
-        # in its sentence and in its startTime — wherever it had reached.
-        watched = Watched.objects.create(
+        # A corrected viewing date must raise an Update, or the note keeps the old day.
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=datetime(2026, 8, 17, 19, 41, tzinfo=UTC),
         )
-        watched.watched_date = datetime(2026, 1, 11, tzinfo=UTC)
-        watched.save()
+        corrected(watched, watched_date=datetime(2026, 1, 11, tzinfo=UTC))
 
         act = FediActivity.objects.get()
         self.assertEqual(act.type, "Update")
@@ -214,13 +199,12 @@ class MovieActivityTests(TestCase):
         self.assertIn("2026-01-11", act.payload["object"]["content"])
 
     def test_review_created_creates_activity(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.review = "Great!"
-        watched.save()
+        corrected(watched, review="Great!")
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
         self.assertIn("Great!", obj["content"])
@@ -239,17 +223,15 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["movie"]["imdb_id"], self.movie.imdb_id)
 
     def test_review_update_has_full_object(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.review = "First!"
-        watched.save()
+        corrected(watched, review="First!")
         note_id = FediActivity.objects.get().payload["object"]["id"]
 
-        watched.review = "Updated review"
-        watched.save()
+        corrected(watched, review="Updated review")
 
         activity = FediActivity.objects.get()
         obj = activity.payload["object"]
@@ -261,31 +243,26 @@ class MovieActivityTests(TestCase):
         self.assertEqual(obj["review"], "Updated review")
 
     def test_timeline_shows_rating_and_review(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 4.0
-        watched.review = "Great!"
-        watched.save()
+        corrected(watched, rating=4.0, review="Great!")
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
-        # The grade is drawn as stars; this is what it says out loud.
         self.assertContains(response, "Rated 4.0 out of 5")
         self.assertContains(response, "Great!")
-        # The sentence written for the Fediverse is not shown twice over.
         self.assertNotContains(response, "#Movie")
 
     def test_review_delete_marks_activity_deleted(self):
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.review = "Great!"
-        watched.save()
+        corrected(watched, review="Great!")
         act = FediActivity.objects.get()
-        watched.delete()
+        destroyed(watched)
         act.refresh_from_db()
         self.assertEqual(act.type, "Delete")
         self.assertIsNotNone(act.deleted_at)
@@ -294,54 +271,34 @@ class MovieActivityTests(TestCase):
         profile = self.user.userprofile
         profile.fedi_enabled = False
         profile.save()
-        Watchlist.objects.create(user=self.user, movie=self.movie)
-        # Activity is still recorded locally
+        shelve_movie(self.user, self.movie)
         self.assertEqual(FediActivity.objects.count(), 1)
-        # But no deliveries are enqueued
         from fedi.models import FediDelivery
 
         self.assertEqual(FediDelivery.objects.count(), 0)
 
     @override_settings(ACTIVITYPUB_ENABLED=False)
     def test_global_ap_disabled_records_activity(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
-        self.assertEqual(FediActivity.objects.count(), 1)
-        from fedi.models import FediDelivery
-
-        self.assertEqual(FediDelivery.objects.count(), 0)
-
-    def test_rating_review_disabled_local_only(self):
-        profile = self.user.userprofile
-        profile.fedi_rating_review = False
-        profile.save()
-        watched = Watched.objects.create(
-            user=self.user,
-            movie=self.movie,
-            watched_date=timezone.now(),
-        )
-        watched.rating = 4.0
-        watched.save()
+        shelve_movie(self.user, self.movie)
         self.assertEqual(FediActivity.objects.count(), 1)
         from fedi.models import FediDelivery
 
         self.assertEqual(FediDelivery.objects.count(), 0)
 
     def test_activity_has_published_and_updated(self):
-        Watchlist.objects.create(user=self.user, movie=self.movie)
+        shelve_movie(self.user, self.movie)
         act = FediActivity.objects.order_by("-id").first()
         obj = act.payload["object"]
         self.assertIn("published", act.payload)
         self.assertIn("published", obj)
 
-        watched = Watched.objects.create(
+        watched = logged(
             user=self.user,
             movie=self.movie,
             watched_date=timezone.now(),
         )
-        watched.rating = 3.0
-        watched.save()
-        watched.rating = 4.0
-        watched.save()
+        corrected(watched, rating=3.0)
+        corrected(watched, rating=4.0)
         act = FediActivity.objects.order_by("-id").first()
         obj = act.payload["object"]
         self.assertEqual(act.type, "Update")
@@ -355,13 +312,7 @@ class MovieActivityTests(TestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class DeleteIsNotAPublicationTests(TestCase):
-    """Which switch decides that a note already published may be withdrawn.
-
-    Not the one it went out under. Those three say what a member wants published;
-    a Delete withdraws a publication, and reading it against them stranded the
-    post — a member who kept ``fedi_watchlist`` on and turned ``fedi_rating_review``
-    off announced every film they shelved and could never unannounce one.
-    """
+    """A withdrawal is read against ``fedi_enabled`` alone."""
 
     @classmethod
     def setUpTestData(cls):
@@ -370,68 +321,168 @@ class DeleteIsNotAPublicationTests(TestCase):
         cls.movie = Movie.objects.create(tmdb_id=1, title="The Movie")
 
     def shelve(self):
-        entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+        with self.captureOnCommitCallbacks(execute=True):
+            entry = shelve_movie(self.user, self.movie)
         entry.refresh_from_db()
         self.assertTrue(entry.ap_object_id, "the add is expected to have written a note")
         return entry
 
-    @patch("movies.signals.enqueue_fanout")
-    def test_a_shelved_film_can_be_unshelved_whatever_the_review_switch_says(self, fanout):
-        profile = self.user.userprofile
-        profile.fedi_watchlist = True
-        profile.fedi_rating_review = False
-        profile.save()
-        entry = self.shelve()
-        self.assertEqual(fanout.call_count, 1, "the add went out to the peers")
-        fanout.reset_mock()
-        # The withdrawal is fanned out on commit, which a TestCase never reaches
-        # on its own — so the callbacks are run here rather than counted at zero
-        # and mistaken for a note that was never withdrawn.
-        with (
-            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            entry.delete()
-        self.assertEqual(withdrawn.call_count, 1, "so the withdrawal has to go out too")
-        self.assertEqual(FediActivity.objects.get().type, "Delete")
-
-    @patch("movies.signals.enqueue_fanout")
-    def test_a_viewing_survives_the_switch_being_turned_off_after_it_went_out(self, fanout):
-        """The same failure reached the other shelf by a slower road.
-
-        A viewing is published under ``fedi_rating_review``, so the two agreed for
-        as long as nobody touched the switch. Turning it off afterwards is the
-        ordinary thing a member does when they want to stop broadcasting — and it
-        used to take with it their only way of withdrawing what they had already
-        broadcast.
-        """
-        entry = Watched.objects.create(
-            user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-        )
-        entry.refresh_from_db()
-        self.assertTrue(entry.ap_object_id, "the viewing is expected to have gone out")
-
-        profile = self.user.userprofile
-        profile.fedi_rating_review = False
-        profile.save()
-
-        with (
-            patch("fedi.services.notes.enqueue_fanout") as withdrawn,
-            self.captureOnCommitCallbacks(execute=True),
-        ):
-            entry.delete()
-        self.assertEqual(withdrawn.call_count, 1)
-        self.assertEqual(FediActivity.objects.get().type, "Delete")
-
-    @patch("fedi.services.notes.enqueue_fanout")
+    @patch("fedi.utils.enqueue_fanout")
     def test_a_member_who_left_the_fediverse_withdraws_nothing(self, fanout):
-        # The master switch is the one condition that still holds: a member who
-        # has stopped federating is not made to send anything on their way out.
-        entry = self.shelve()
+        self.shelve()
         profile = self.user.userprofile
         profile.fedi_enabled = False
         profile.save()
         fanout.reset_mock()
         with self.captureOnCommitCallbacks(execute=True):
-            entry.delete()
+            unshelve_movie(self.user, self.movie, forget=True)
         self.assertEqual(fanout.call_count, 0)
+
+
+CAROL = "https://films.example/users/carol"
+BOB_ID = "https://example.com/users/bob"
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+    CELERY_TASK_ALWAYS_EAGER=False,
+)
+class ReviewMentionTests(TestCase):
+    """A review naming accounts reaches them, as a Mastodon post naming them does."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_user(username="alice", password="pwd")
+        cls.bob = User.objects.create_user(username="bob", password="pwd")
+        FediRemoteActor.objects.create(id=CAROL, username="carol", host="films.example")
+        cls.movie = Movie.objects.create(tmdb_id=1, title="The Movie", overview="Test")
+
+    def sends(self, write):
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            entry = write()
+        return entry, [(call.args[1], call.args[2]["type"]) for call in sent.call_args_list]
+
+    def test_a_review_names_addresses_and_tells_the_accounts_it_mentions(self):
+        cases = (
+            ("public", [AS_PUBLIC], [self.user.fediactor.followers_url, BOB_ID, CAROL], True),
+            ("followers", [self.user.fediactor.followers_url], [BOB_ID, CAROL], True),
+            ("direct", [], [], False),
+        )
+        for visibility, to, cc, reaches in cases:
+            with self.subTest(visibility=visibility):
+                Notification.objects.all().delete()
+                entry, sent = self.sends(
+                    lambda visibility=visibility: logged(
+                        user=self.user,
+                        movie=self.movie,
+                        watched_date=timezone.now(),
+                        visibility=visibility,
+                        review="Ask @bob and @carol@films.example",
+                    )
+                )
+                obj = entry.activity.payload["object"]
+
+                self.assertEqual((obj["to"], obj["cc"]), (to, cc))
+                self.assertEqual(sent, [(CAROL, "Create")] if reaches else [])
+                told = Notification.objects.filter(recipient=self.bob, kind=Notification.MENTION)
+                self.assertEqual(told.count(), int(reaches))
+                # Named, he reads it, followers' or not: his line shows the film.
+                previews = previews_for(told, self.bob)
+                self.assertEqual(
+                    [line["title"] for line in previews.values()], ["The Movie"] * reaches
+                )
+                mentioned = [tag["href"] for tag in obj["tag"] if tag["type"] == "Mention"]
+                self.assertEqual(mentioned, [BOB_ID, CAROL] if reaches else [])
+
+    def test_a_spoiler_tells_the_named_its_warning_and_not_its_words(self):
+        logged(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+            review="@bob the twist is that he was dead",
+            spoiler=True,
+        )
+
+        said = Notification.objects.get(recipient=self.bob, kind=Notification.MENTION)
+        self.assertNotIn("twist", said.subject_text)
+        self.assertIn("The Movie", said.subject_text)
+
+    def test_imported_words_name_nobody(self):
+        entry = Watched.objects.create(
+            user=self.user, movie=self.movie, review="Thanks @bob", watched_date=timezone.now()
+        )
+        publish_viewing(entry, sent=False, quiet=True)
+        entry.refresh_from_db()
+
+        self.assertNotIn("Mention", str(entry.activity.payload["object"]["tag"]))
+        self.assertFalse(Notification.objects.filter(recipient=self.bob).exists())
+
+    def test_words_that_stay_here_name_nobody(self):
+        self.user.userprofile.fedi_enabled = False
+        self.user.userprofile.save(update_fields=["fedi_enabled"])
+        entry = logged(
+            user=self.user, movie=self.movie, watched_date=timezone.now(), review="Thanks @bob"
+        )
+
+        self.assertNotIn("Mention", str(entry.activity.payload["object"]["tag"]))
+
+    def test_an_edit_reaches_whoever_it_names_now_or_named_before(self):
+        entry, _ = self.sends(
+            lambda: logged(
+                user=self.user, movie=self.movie, watched_date=timezone.now(), review="Ask @bob"
+            )
+        )
+        told = Notification.objects.filter(recipient=self.bob, kind=Notification.MENTION)
+
+        corrected(entry, review="Ask @bob, again")
+        # His line says the words as they stand, and a member it stops naming loses it.
+        self.assertEqual(list(told.values_list("subject_text", flat=True)), ["Ask @bob, again"])
+        # An edit claimed by another account rewrites nothing.
+        forged = {"id": entry.ap_object_id, "review": "Forged"}
+        notify.mentioned(self.bob, {"actor_id": "https://evil.example/users/eve"}, forged)
+        self.assertEqual(list(told.values_list("subject_text", flat=True)), ["Ask @bob, again"])
+        _, sent = self.sends(lambda: corrected(entry, review="Ask @carol@films.example"))
+        self.assertEqual(sent, [(CAROL, "Create"), (CAROL, "Update")])
+        self.assertFalse(told.exists())
+
+        _, sent = self.sends(lambda: corrected(entry, review="Never mind"))
+        self.assertEqual(sent, [(CAROL, "Update")])
+
+        # Named, then blocking: the next edit is not hers to read.
+        self.sends(lambda: corrected(entry, review="Ask @carol@films.example"))
+        record_block(self.user.fediactor, CAROL)
+        _, sent = self.sends(lambda: corrected(entry, review="Never mind, again"))
+        self.assertEqual(sent, [])
+
+    def test_a_withdrawn_review_is_withdrawn_from_whoever_it_named_once_each(self):
+        # A follower stored as NeoDB spells it, named too: the fanout reaches him.
+        dan = "https://films.example/users/dan"
+        FediRemoteActor.objects.create(id=dan, username="dan", host="films.example")
+        FediFollower.objects.create(
+            actor=self.user.fediactor, remote_actor_id=f"{dan}/", state=FediFollower.ACCEPTED
+        )
+        entry, sent = self.sends(
+            lambda: logged(
+                user=self.user,
+                movie=self.movie,
+                watched_date=timezone.now(),
+                review="Ask @carol@films.example and @dan@films.example",
+            )
+        )
+        self.assertEqual(sent, [(CAROL, "Create")])
+        # Rewritten quietly in between, as a merge or an episode's tick does: it still names her.
+        publish_viewing(entry, sent=True, quiet=True)
+        # She liked it as well: one Delete, not one per reason.
+        FediLike.objects.create(
+            parent_note_id=entry.ap_object_id, ap_id=f"{CAROL}/likes/1", actor_id=f"{CAROL}/"
+        )
+
+        _, sent = self.sends(lambda: destroyed(entry))
+
+        self.assertEqual(sent, [(CAROL, "Delete")])

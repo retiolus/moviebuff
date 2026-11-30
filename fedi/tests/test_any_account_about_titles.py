@@ -1,10 +1,4 @@
-"""An account elsewhere that keeps no shelves still has its words about titles here.
-
-A Mastodon account's page here showed its profile and nothing else, although
-this server held its answers in conversations about a film. It now shows what
-the account said here about a film or a series — its posts naming one, and its
-answers in threads that began from one — and nothing else it said.
-"""
+"""An account elsewhere that keeps no shelves still has its words about titles here."""
 
 import uuid
 
@@ -119,4 +113,4 @@ class AnyAccountAboutTitlesTests(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_it_says_what_it_shows_and_what_it_leaves_out(self):
-        self.assertContains(self.page(), "about films and series")
+        self.assertContains(self.page(), "about movies and series")

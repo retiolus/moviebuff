@@ -198,8 +198,8 @@ class TaskRunTests(HealthTestCase):
         )
         asked_at = datetime(2026, 11, 8, 2, 0, tzinfo=zone)
         for schedule, expected in rhythms:
-            # Celery reads its own clock a moment after ours, which used to land the
-            # second step on the same run as the first.
+            # Celery reads its own clock a moment after ours, which landed the second step on the
+            # first's run.
             ticking = type(schedule)(
                 *schedule.__reduce__()[1],
                 nowfun=lambda: asked_at + timedelta(microseconds=5),
@@ -235,10 +235,14 @@ class BacklogTests(HealthTestCase):
         self.actor = self.member.fediactor
         self.client.force_login(a_superuser())
 
-    def inbox_row(self, status, *, minutes_old):
-        row = FediInboxActivity.objects.create(actor=self.actor, body="{}", status=status)
+    def inbox_row(self, status, *, minutes_old, retry_count=0, tried_minutes_ago=None):
+        row = FediInboxActivity.objects.create(
+            actor=self.actor, body="{}", status=status, retry_count=retry_count
+        )
+        tried = minutes_old if tried_minutes_ago is None else tried_minutes_ago
         FediInboxActivity.objects.filter(pk=row.pk).update(
-            created_at=timezone.now() - timedelta(minutes=minutes_old)
+            created_at=timezone.now() - timedelta(minutes=minutes_old),
+            updated_at=timezone.now() - timedelta(minutes=tried),
         )
 
     def test_the_inbox_backlog_counts_only_what_has_waited_over_five_minutes(self):
@@ -251,6 +255,16 @@ class BacklogTests(HealthTestCase):
 
         self.assertEqual(counted["backlog"], {"n": 1, "more": False})
         self.assertEqual(counted["held"], {"n": 1, "more": False})
+
+    def test_a_delivery_waiting_for_its_senders_key_is_late_only_past_its_next_try(self):
+        self.inbox_row(
+            FediInboxActivity.RECEIVED, minutes_old=50, retry_count=6, tried_minutes_ago=4
+        )
+        self.inbox_row(
+            FediInboxActivity.RECEIVED, minutes_old=90, retry_count=6, tried_minutes_ago=40
+        )
+
+        self.assertEqual(selectors_health.inbox()["backlog"], {"n": 1, "more": False})
 
     def test_a_count_past_its_ceiling_says_there_is_more(self):
         for _ in range(3):
@@ -444,5 +458,7 @@ class ReportCacheTests(HealthTestCase):
         with CaptureQueriesContext(connection) as kept:
             the_page(self.client)
 
-        self.assertLessEqual(len(fresh), 30)
-        self.assertLessEqual(len(kept), 8)
+        # A savepoint per probe costs two statements each; deliveries read the last hour and the
+        # stalled.
+        self.assertLessEqual(len(fresh), 34 + 2 * len(selectors_health.PROBES) + 2)
+        self.assertLessEqual(len(kept), 13)

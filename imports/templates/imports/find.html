@@ -1,22 +1,33 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static %}
+{% load i18n static trail %}
 
 {% block page_title %}{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}{% endblock %}
 
 {% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% endblock %}
 
+{% block breadcrumb %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
+{% if service_key %}{% url 'bring_from' service_key as service_url %}{% endif %}
+{% url 'import_review' job.pk as review_url %}{% translate "Review your import" as review_label %}
+{% crumbs settings_url settings_label settings_url|add:'?tab=import' import_label service_url service_name review_url review_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=item.title %}
+{% endblock %}
+
 {% block content %}
-<div class="import-page container-lg">
-  <div class="row justify-content-center">
+<div class="import-page">
+  <div class="row">
     <div class="col-12 col-lg-8">
-      <h1 class="h4 mb-1">{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}</h1>
+      <div class="d-flex align-items-baseline gap-1 mb-1">
+        <h1 class="h4 mb-0">{% blocktranslate with title=item.title %}Find “{{ title }}”{% endblocktranslate %}</h1>
+        {% include 'imports/components/source_link.html' %}
+      </div>
       <p class="text-body-secondary">
         {% if item.is_movie %}
-          {% translate "Your export named this film, and this server was not sure which one it is." %}
+          {% translate "Your export named this movie, and MovieBuff wasn't sure which one it is." %}
         {% else %}
-          {% translate "Your export named this series, and this server was not sure which one it is." %}
+          {% translate "Your export named this series, and MovieBuff wasn't sure which one it is." %}
         {% endif %}
-        {% translate "Films and series are both offered: an export that files everything as a film is not the last word on it." %}
+        {% translate "Movies and series are both offered: an export that files everything as a movie is not the last word on it." %}
         {% if item.note %}<span class="d-block fst-italic">{{ item.note }}</span>{% endif %}
       </p>
 
@@ -27,6 +38,8 @@
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
       </form>
 
+      {% include 'imports/components/find_actions.html' with edge="top" %}
+
       {% if page_obj.paginator.count %}
       <ul class="list-unstyled" data-infinite-list>
         {% include 'imports/components/find_result_rows.html' %}
@@ -35,13 +48,9 @@
       <p class="text-body-secondary">{% translate "Nothing came back for that. Try another spelling, or the title in its own language." %}</p>
       {% endif %}
 
-      <div class="d-flex flex-wrap gap-2 mt-4 border-top pt-3">
-        <a class="btn btn-outline-secondary" href="{% url 'import_review' job.pk %}">{% translate "Back to the list" %}</a>
-        <form method="post" action="{% url 'import_skip' item.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-link">{% translate "Leave this one out" %}</button>
-        </form>
-      </div>
+      {% if page_obj.paginator.count or query %}
+      {% include 'imports/components/find_actions.html' with edge="bottom" %}
+      {% endif %}
     </div>
   </div>
 </div>

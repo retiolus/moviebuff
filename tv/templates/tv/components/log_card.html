@@ -1,39 +1,11 @@
 {% load i18n lists_tags tv_tags %}
-{% comment %}
-A member's standing on a subject and the ways to change it, shaped like the film
-tracking card.
-
-Two axes, and one control each, side by side on a single line so that the card
-says what it is about before it says what can be done: where the member stands
-(a chip that opens the states it can move to) and whether they mean to watch it
-(a chip that toggles the watchlist). Under them, the run so far, the grade, and
-the one action worth a button of its own — the watched picker, a dialog where
-there is script and its own page otherwise.
-
-The states that are not a shelf live in the chip's menu, not under the card.
-Giving up on a series and wiping a standing off used to sit at the foot as two
-bare links, at the same weight as each other and at no weight at all next to the
-buttons above them: one is a statement about the watching, the other takes the
-statement back, and neither is something a reader looks for often enough to
-spend a row of the card on. A menu on the thing they change is where they belong,
-which is also where the post card already keeps everything it does not show.
-
-`not_out` withdraws every way of claiming to have seen something the catalogue
-has not released. A season watched through its show carries no shelf of its own,
-so `is_watched` reads a complete progress as watched too.
-
-Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log,
-own_rating, progress_watched, progress_total, new_episodes and history, plus the
-flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
-`watched_asks` and `progress_is_typed`.
-{% endcomment %}
+{% comment %}A member's standing on a subject and the ways to change it. Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log, own_rating, progress_watched, progress_total, new_episodes, history, and `_retract_flags` (watchlist_asks, progress_asks, watched_asks, progress_is_typed).{% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
     <h2 id="tv-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
 
     {% if user.is_authenticated %}
-      {% comment %}An episode has neither axis: it is watched or it is not, which
-      the button below says on its own.{% endcomment %}
+      {% comment %}An episode has neither axis.{% endcomment %}
       {% if level != 'episode' %}
         <div class="standing mb-3">
           {% if is_watched %}{% translate "Watched" context "activity badge" as standing_label %}
@@ -41,13 +13,11 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
           {% elif state == 'dropped' %}{% translate "Dropped" context "activity badge" as standing_label %}
           {% else %}{% translate "Not started" context "activity badge" as standing_label %}{% endif %}
 
-          {% comment %}Nothing that has not come out can be under way, given up on
-          or seen, so there is no state to move to and the chip is the badge
-          alone. It still says where the member stands, which is the half of the
-          control that is never wrong.{% endcomment %}
+          {% comment %}Unreleased: the chip is the badge alone, under way only through an episode seen early.{% endcomment %}
           {% if not_out %}
             <span class="standing-chip">
               {% if is_watched %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
+              {% elif state == 'watching' %}{% include 'moviebuff/partials/state_badge.html' with state='watching' %}
               {% else %}{% include 'moviebuff/partials/state_badge.html' with state='untracked' %}{% endif %}
             </span>
           {% else %}
@@ -61,6 +31,19 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                 <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
               </summary>
               <div class="dropdown-menu">
+                {% if own_log %}
+                  {% if not watched_today %}
+                    <form method="post" action="{% url 'tv_quick_watch' level subject_id %}">{% csrf_token %}
+                      <button class="dropdown-item">
+                        <i class="bi bi-arrow-repeat state-ink-watched" aria-hidden="true"></i>{% translate "Watched again today" %}
+                      </button>
+                    </form>
+                  {% endif %}
+                  <a class="dropdown-item" href="{% url 'tv_watch_again' level subject_id %}">
+                    <i class="bi bi-calendar-plus" aria-hidden="true"></i>{% translate "Watched again" %}…
+                  </a>
+                  {% if not is_watched %}<div class="dropdown-divider"></div>{% endif %}
+                {% endif %}
                 {% if not is_watched %}
                   {% if state != 'watching' %}
                     <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
@@ -71,10 +54,7 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                       </button>
                     </form>
                   {% endif %}
-                  {% comment %}Only a run under way can be given up on. A bare
-                  "give up" on a series nobody has started is not a standing
-                  anybody holds, and the card refused to offer it long before the
-                  menu was where it lived.{% endcomment %}
+                  {% comment %}Only a run under way can be given up on.{% endcomment %}
                   {% if state == 'watching' %}
                     <form method="post" action="{% url 'tv_set_progress' level subject_id %}">{% csrf_token %}
                       <input type="hidden" name="state" value="dropped">
@@ -86,19 +66,12 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                   {% endif %}
                 {% endif %}
 
-                {% comment %}Taking a standing back, kept apart from moving to one:
-                a divider is the whole difference between saying something else and
-                saying nothing at all. `and` binds tighter than `or`, so the test
-                reads "watched, or standing in something they said themselves" —
-                and never draws a rule with nothing under it.{% endcomment %}
+                {% comment %}`and` binds tighter than `or`: never draw a divider with nothing under it.{% endcomment %}
                 {% if is_watched or state and progress_is_typed %}
                   <div class="dropdown-divider"></div>
                 {% endif %}
                 {% if is_watched %}
-                  {% comment %}A grade or a review would go with the sweep, so that
-                  case asks first, on its own page. A bare viewing comes off in one
-                  press.{% endcomment %}
-                  {% if own_log.rating is not None or own_log.review or watched_asks %}
+                  {% if watched_asks %}
                     <a class="dropdown-item text-danger" href="{% url 'tv_unmark_watched' level subject_id %}">
                       <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
                     </a>
@@ -110,12 +83,7 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
                     </form>
                   {% endif %}
                 {% elif state and progress_is_typed %}
-                  {% comment %}Only a standing the member typed is theirs to take
-                  back. One a count put there is not offered, because the ticked
-                  episodes would say it again the moment it went — see
-                  `_retract_flags`. A standing old enough to have been read by
-                  somebody asks what becomes of its post before it goes; a slip of
-                  the last hour takes its post with it in one press.{% endcomment %}
+                  {% comment %}Only a typed standing is offered for taking back: a count would come straight back (see `_retract_flags`).{% endcomment %}
                   {% if progress_asks %}
                     <a class="dropdown-item text-danger" href="{% url 'tv_retract' 'progress' level subject_id %}">
                       <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Clear your tracking" %}…
@@ -132,10 +100,6 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
             </details>
           {% endif %}
 
-          {% comment%}The other axis, and the reason it is a chip beside the first
-          rather than a button under it: a series can sit on the list and be under
-          way at once — right for a rewatch, baffling as a sentence — and two
-          chips side by side say so without a paragraph explaining it.{% endcomment %}
           {% url 'tv_watchlist_add' level subject_id as add_url %}
           {% url 'tv_watchlist_remove' level subject_id as remove_url %}
           {% url 'tv_retract' 'watchlist' level subject_id as retract_url %}
@@ -143,10 +107,7 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
         </div>
       {% endif %}
 
-      {% comment %}A bar is for a run under way. A subject the member marked
-      watched is not behind on anything unless something aired since, and drawing
-      "0 of 4" under a Watched badge contradicts the badge rather than adding to
-      it.{% endcomment %}
+      {% comment %}A bar is for a run under way: "0 of 4" under a Watched badge contradicts it.{% endcomment %}
       {% if new_episodes or progress_total and not is_watched %}
         <div class="mb-3">
           <div class="d-flex justify-content-between small mb-1">
@@ -162,25 +123,18 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
         {# A finished show that has aired more since: nudge, never a silent lie. #}
         <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="status">
           <i class="bi bi-stars flex-shrink-0" aria-hidden="true"></i>
-          <span class="me-auto">{% blocktranslate count counter=new_episodes %}{{ counter }} new episode since you marked this watched{% plural %}{{ counter }} new episodes since you marked this watched{% endblocktranslate %}</span>
-          <a class="fw-semibold text-nowrap" href="{% url 'tv_mark_watched' level subject_id %}"
-             data-bs-toggle="modal" data-bs-target="#tv-mark-dialog">{% translate "Catch up" %}</a>
+          <span class="me-auto">{% blocktranslate count counter=new_episodes %}{{ counter }} new episode{% plural %}{{ counter }} new episodes{% endblocktranslate %}</span>
+          {% url 'tv_catch_up' level subject_id as catch_up_url %}
+          <a class="btn btn-sm btn-info fw-semibold text-nowrap" href="{{ catch_up_url }}"
+             hx-get="{{ catch_up_url }}" hx-target="#tv-catch-up-dialog-body" hx-swap="innerHTML">{% translate "Catch up" %}</a>
         </div>
       {% endif %}
 
-      {% comment %}Their own grade folded up their own tree, not the one viewing
-      on this subject: somebody who graded every episode of a series had rated
-      it, and was told otherwise here while their poster card said 4.0.{% endcomment %}
+      {% comment %}Their grade folded up their own tree, not the one viewing on this subject.{% endcomment %}
       {% include 'moviebuff/components/own_rating_row.html' with rating=own_rating %}
 
       <div class="d-grid gap-2">
-        {% comment %}Nothing the catalogue has not released yet can be marked
-        watched — an air date in the future says plainly that nobody has seen it.
-        A member who logged one before the broadcaster moved the date keeps every
-        way back to their own entry, so the ways in are withdrawn only where there
-        is no entry to reach. The watchlist chip above stays either way: meaning to
-        watch something is exactly what one does with an episode still to
-        come.{% endcomment %}
+        {% comment %}Withdrawn only where no entry exists: a member who logged one before the date moved keeps every way back to it.{% endcomment %}
         {% if not_out and not own_log %}
           <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-0" role="status">
             <i class="bi bi-clock flex-shrink-0" aria-hidden="true"></i>
@@ -198,11 +152,20 @@ flags `_retract_flags` works out: `watchlist_asks`, `progress_asks`,
               {% csrf_token %}
               <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Mark watched today" %}</button>
             </form>
+          {% elif level == 'episode' %}
+            <div class="d-flex gap-2">
+              {% if not watched_today %}
+                <form class="flex-fill" method="post" action="{% url 'tv_quick_watch' level subject_id %}">
+                  {% csrf_token %}
+                  <button class="btn btn-outline-secondary btn-sm w-100">{% translate "Watched again today" %}</button>
+                </form>
+              {% endif %}
+              <a class="btn btn-outline-secondary btn-sm flex-fill" href="{% url 'tv_watch_again' level subject_id %}">{% translate "Watched again" %}…</a>
+            </div>
           {% endif %}
         {% endif %}
       </div>
-      {% comment %}A list holds a whole series, never a season or an episode of
-      one, so the way onto a list is on the series' own card only.{% endcomment %}
+      {% comment %}A list holds a whole series only: its way on is the series' own card.{% endcomment %}
       {% if level == 'show' %}{% lists_card show 'show' %}{% endif %}
 
       {% include 'moviebuff/components/log_history.html' with actions='tv/components/log_history_actions.html' %}

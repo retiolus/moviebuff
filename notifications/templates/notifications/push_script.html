@@ -1,15 +1,8 @@
-{% load static %}{% comment %}
-What a browser needs to subscribe itself, handed over as attributes on the tag
-rather than written into the script — the same channel `pwa.js` reads its
-worker address through, and the only one that keeps a server value out of a
-file served from the static directory.
-
-Absent entirely on a server with no key pair, so nothing is offered that
-cannot be honoured.
-{% endcomment %}{% if offered %}
+{% load static %}{% comment %}Attributes on the tag, not written into the script: the only channel that keeps a server value out of a static file. Absent without a key pair.{% endcomment %}{% if offered %}
 <script src="{% static 'notifications/push.js' %}"
         data-public-key="{{ public_key }}"
         data-remember-url="{% url 'remember_device' %}"
         data-forget-url="{% url 'forget_device' %}"
+        data-member="{{ member }}"
         data-csrf="{{ csrf_token }}" defer></script>
 {% endif %}

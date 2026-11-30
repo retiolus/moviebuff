@@ -1,42 +1,34 @@
-"""Catalogue, identity and tracking for TV shows, seasons and episodes.
+"""Catalogue, identity and tracking for TV shows, seasons and episodes, anchored on TMDB.
 
-The movie catalogue is anchored on TMDB, and so is this one: identity is the one
-thing two federated catalogues have to agree on. Everything a source numbers its
-own way — season and episode numbers, absolute ordering — is kept strictly apart
-from that identity, in :class:`TvSourceNumbering`, which only ever points back at
-it and never reaches the wire.
-
-Phase 0 lays the schema and the resolver. No URL, no signal and no ActivityPub
-type is wired to any of it yet; the federation-facing tables exist only so the
-whole shape settles in one migration.
+Source numberings live apart from identity in :class:`TvSourceNumbering` and never reach the wire.
 """
 
 from __future__ import annotations
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from fedi.audience import AUDIENCES, DIRECT_AUDIENCE, known_visibility, visibility_field
 from moviebuff.catalogue_language import in_language
 from moviebuff.catalogues import SOURCE_CHOICES as ID_SOURCE_CHOICES
 from moviebuff.catalogues import SOURCE_PEER as ID_SOURCE_PEER
+from moviebuff.catalogues import provider_pattern
+from moviebuff.languages import language_field
 
-# Aliased: this module already has a ``SOURCE_CHOICES``, for where a *viewing*
-# came from. Where the pairing of an *id* came from is a different question with
-# a different set of answers, and the two must not be spelled alike here.
+# Where a viewing came from is :func:`moviebuff.viewings.source_field`; an id's pairing is a
+# different question.
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
 from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
-from moviebuff.viewings import SOURCE_CHOICES, SOURCE_MANUAL, SOURCE_MAX_LENGTH
+from moviebuff.viewings import REVIEW_KEPT, source_field
 from movies.utils import tmdb_poster_url
 
-# The order an episode list is presented in. The token names a source and its
-# scheme together, because one source can expose several (TheTVDB aired vs DVD).
-# Only ``tmdb_aired`` is canonical; the rest are display projections laid over the
-# canonical episodes through TvSourceNumbering, and none of them reaches the wire.
+# One source can expose several schemes (TheTVDB aired vs DVD), so the token names both.
+# Only ``tmdb_aired`` is canonical; the rest are display projections that never reach the wire.
 TMDB_AIRED = "tmdb_aired"
 TMDB_SEASONS = "tmdb_seasons"
 TVDB_AIRED = "tvdb_aired"
@@ -52,42 +44,39 @@ ORDERING_SCHEME_CHOICES = [
     (SCENE, "Scene"),
 ]
 
-# Where a subject is catalogued outside this server. ``tmdb`` and ``tmdb_episode``
-# are the canonical anchors: they live on the rows themselves (TvShow.tmdb_id,
-# TvEpisode.tmdb_episode_id), and identity stays single-homed only if they never
-# also appear on :class:`TvExternalId`. They are kept as constants — the resolver
-# routes them to the row anchors — but they are NOT in PROVIDER_CHOICES, and a DB
-# constraint forbids them on the secondary table. Every other id is a secondary
-# one held there, serving dedup and the external scrobble seam at once.
+# ``tmdb`` and ``tmdb_episode`` live on the rows and a DB constraint keeps them off
+# :class:`TvExternalId`; they are not in NAMED_PROVIDERS. Other ids live there, Wikidata's included.
 PROVIDER_TMDB = "tmdb"
 PROVIDER_TMDB_EPISODE = "tmdb_episode"
 PROVIDER_IMDB = "imdb"
+PROVIDER_WIKIDATA = "wikidata"
 PROVIDER_TVDB = "tvdb"
 PROVIDER_TVDB_EPISODE = "tvdb_episode"
 PROVIDER_TVMAZE = "tvmaze"
 PROVIDER_TRAKT = "trakt"
+PROVIDER_ALLOCINE = "allocine"
+PROVIDER_ROTTEN_TOMATOES = "rottentomatoes"
+PROVIDER_METACRITIC = "metacritic"
 PROVIDER_MAL = "mal"
 PROVIDER_ANIDB = "anidb"
 PROVIDER_ANILIST = "anilist"
 PROVIDER_KITSU = "kitsu"
-# The canonical anchors are deliberately excluded (see above).
 CANONICAL_PROVIDERS = (PROVIDER_TMDB, PROVIDER_TMDB_EPISODE)
-PROVIDER_CHOICES = [
-    (PROVIDER_IMDB, "IMDb"),
-    (PROVIDER_TVDB, "TheTVDB"),
-    (PROVIDER_TVDB_EPISODE, "TheTVDB episode"),
-    (PROVIDER_TVMAZE, "TVmaze"),
-    (PROVIDER_TRAKT, "Trakt"),
-    (PROVIDER_MAL, "MyAnimeList"),
-    (PROVIDER_ANIDB, "AniDB"),
-    (PROVIDER_ANILIST, "AniList"),
-    (PROVIDER_KITSU, "Kitsu"),
-]
-
-# Where a viewing came from lives in :mod:`moviebuff.viewings`, shared with the
-# movie side: a viewing read out of one exported file is the same kind of fact
-# whether it names a film or a series, and two lists that happen to agree are
-# how a source ends up recorded under one name here and another name there.
+NAMED_PROVIDERS = (
+    PROVIDER_IMDB,
+    PROVIDER_WIKIDATA,
+    PROVIDER_TVDB,
+    PROVIDER_TVDB_EPISODE,
+    PROVIDER_TVMAZE,
+    PROVIDER_TRAKT,
+    PROVIDER_ALLOCINE,
+    PROVIDER_ROTTEN_TOMATOES,
+    PROVIDER_METACRITIC,
+    PROVIDER_MAL,
+    PROVIDER_ANIDB,
+    PROVIDER_ANILIST,
+    PROVIDER_KITSU,
+)
 
 
 def _exactly_one_subject():
@@ -102,12 +91,7 @@ def _exactly_one_subject():
 def _exactly_one_container():
     """Return the check that exactly one of show/season is set.
 
-    The two tables that stand for a *container* — what a member set aside to
-    watch, and how far they have got through it — name a show or a season and
-    never an episode. An episode is atomic: it is seen or it is not, and neither
-    an intention nor a progress has anything to say about one. Keeping the rule
-    in the database rather than in the templates is what stops a stray POST from
-    filing a standing nobody can read back.
+    An episode is atomic: an intention or a progress has nothing to say about one.
     """
     return models.Q(show__isnull=False, season__isnull=True) | models.Q(
         show__isnull=True, season__isnull=False
@@ -122,13 +106,7 @@ def _rating_range():
 class SubjectMixin:
     """Shared behaviour for a row that names exactly one show, season or episode.
 
-    The database enforces the rule with a CheckConstraint; this adds the reverse
-    reading — which level a row is about — and a guard that fails early with a
-    readable message rather than a raw constraint violation.
-
-    Two of the tables that use it name a container only, and carry no episode
-    column at all; the reads below reach for one through :func:`getattr` so the
-    same mixin serves both shapes rather than being copied for the second.
+    Two users name a container only and have no episode column: reads use :func:`getattr` for it.
     """
 
     @property
@@ -160,37 +138,32 @@ class TvShow(models.Model):
     title = models.CharField(max_length=255, blank=True, default="")
     original_title = models.CharField(max_length=255, blank=True, default="")
     overview = models.TextField(blank=True, default="")
-    # Title and summary in each language the site speaks — see
-    # ``Movie.translations``, which this is the series' side of.
+    # Title and summary per language; see ``Movie.translations``.
     translations = models.JSONField(null=True, blank=True, default=None)
     first_air_date = models.DateField(null=True, blank=True)
-    # What TMDB says is coming, not what is catalogued: a returning show has a
-    # next episode dated long before its season is opened here.
+    # What TMDB says is coming: a returning show has a next episode before its season is opened
+    # here.
     next_air_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=40, blank=True, default="")
     episode_runtime = models.PositiveIntegerField(null=True, blank=True)
     original_language = models.CharField(max_length=20, blank=True, default="")
-    # Read, never joined on — the same shape a film keeps its own in.
     production_countries = models.JSONField(default=list, blank=True)
     networks = models.JSONField(default=list, blank=True)
     genres = models.JSONField(default=list, blank=True)
     tmdb_poster_path = models.TextField(blank=True, default="")
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
-    # Where a subscription carries it, per country, the way a film's is kept.
-    # A show also carries the network that airs it in ``networks`` above; the
-    # two are different facts and a calendar shows whichever it has.
+    # Per country, as for a film; distinct from the network in ``networks`` above.
     watch_providers = models.JSONField(default=dict, blank=True)
-    # When the calendar last asked TMDB about this series' announced episodes.
-    # It has to be a column of its own: ``updated_at`` is ``auto_now`` and any
-    # save at all resets it, which would make every write look like a check.
+    # Its own column: ``updated_at`` is ``auto_now``, so any save would reset it.
     calendar_checked_at = models.DateTimeField(null=True, blank=True)
-    # The unified anime profile: a flag, not a separate type. NeoDB folds anime
-    # into a TV season, so a separate type would federate as one for no gain.
+    # Empty until first asked; a month on once answered, or once a too-recently edited item has
+    # settled.
+    wikidata_due_at = models.DateTimeField(null=True, blank=True)
+    # A flag, not a separate type: NeoDB folds anime into a TV season.
     is_anime = models.BooleanField(default=False)
-    # The scheme the canonical episode numbers are recorded in — almost always
-    # TMDB aired. A member may project a different one for display; that choice
-    # lives in a view setting, never here, and never changes what is stored.
+    # The scheme canonical episode numbers are recorded in, almost always TMDB aired; a member's
+    # display projection lives in a view setting and never changes it.
     ordering_scheme = models.CharField(
         max_length=20, choices=ORDERING_SCHEME_CHOICES, default=TMDB_AIRED
     )
@@ -223,17 +196,12 @@ class TvShow(models.Model):
 
     @property
     def poster_url_card(self):
-        # The size a poster grid draws at, matching ``Movie.poster_url_card`` so a
-        # show and a film sit the same on a shared shelf.
+        # The size a poster grid draws at, matching ``Movie.poster_url_card``.
         return tmdb_poster_url(self.tmdb_poster_path, size="w342")
 
 
 class TvSeason(models.Model):
-    """A season, anchored on ``(show, season_number)``.
-
-    TMDB gives a season no identifier that can be dereferenced on its own, and
-    never an IMDb one, so its identity is its place under its show.
-    """
+    """A season, anchored on ``(show, season_number)``: TMDB gives it no id of its own."""
 
     show = models.ForeignKey(TvShow, on_delete=models.CASCADE, related_name="seasons")
     season_number = models.PositiveIntegerField()
@@ -241,18 +209,14 @@ class TvSeason(models.Model):
     overview = models.TextField(blank=True, default="")
     air_date = models.DateField(null=True, blank=True)
     tmdb_poster_path = models.TextField(blank=True, default="")
-    # How many episodes TMDB says the season holds, kept apart from how many rows
-    # are catalogued. Episodes ingest lazily, so a member can watch what has been
-    # opened while more exist; progress must count against this, not the rows, or
-    # a half-browsed show reads as complete. Zero when TMDB has not said.
+    # TMDB's count, apart from catalogued rows (episodes ingest lazily): progress counts against
+    # this. Zero when TMDB has not said.
     episode_count = models.PositiveIntegerField(default=0)
-    # Name and summary in each other language the site speaks —
-    # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked.
-    # See ``TvShow.translations``; a page reads :attr:`display_name`.
+    # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked; see
+    # ``TvShow.translations``.
     translations = models.JSONField(null=True, blank=True, default=None)
-    # Whether the season was last read with its credits. One read before they
-    # were asked for looks complete and would never be read again; this has it
-    # read once more, the next time it is opened.
+    # Whether the season was last read with credits: one read before they were asked for is read
+    # again.
     credits_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -301,9 +265,8 @@ class TvEpisode(models.Model):
     overview = models.TextField(blank=True, default="")
     air_date = models.DateField(null=True, blank=True)
     tmdb_still_path = models.TextField(blank=True, default="")
-    # Name and summary in each other language the site speaks —
-    # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked.
-    # See ``TvShow.translations``; a page reads :attr:`display_name`.
+    # ``{"fr": {"title": …, "overview": …}}``, null until TMDB has been asked; see
+    # ``TvShow.translations``.
     translations = models.JSONField(null=True, blank=True, default=None)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -315,8 +278,7 @@ class TvEpisode(models.Model):
                 fields=["season", "episode_number"], name="uniq_tv_episode_per_season"
             ),
         ]
-        # What a calendar asks for, and the one date in this app nothing indexed:
-        # every episode airing between two days, across a shelf of shows.
+        # What a calendar asks for: the one date nothing else indexes, across a shelf of shows.
         indexes = [models.Index(fields=["air_date"], name="tv_episode_air_date")]
 
     def __str__(self):  # pragma: no cover - trivial
@@ -341,13 +303,7 @@ class TvEpisode(models.Model):
 
 
 def subject_field(subject):
-    """Return the trio-of-FK field naming a catalogue object's level.
-
-    The tracking tables (:class:`TvWatch` and the catalogue's own) reach a show,
-    season or episode through one of three nullable columns; a write or a read
-    keyed on a catalogue object needs to know which. ``"show"``, ``"season"``
-    or ``"episode"`` — the same words :attr:`SubjectMixin.level` reports.
-    """
+    """Return the field naming a catalogue object's level: show, season or episode."""
     if isinstance(subject, TvEpisode):
         return "episode"
     if isinstance(subject, TvSeason):
@@ -358,14 +314,7 @@ def subject_field(subject):
 
 
 def container_field(subject):
-    """Return the field naming a container's level — ``"show"`` or ``"season"``.
-
-    What :func:`subject_field` is to the three-level tables, for the two that
-    refuse an episode. Raising here rather than quietly filtering on a column
-    that does not exist is what keeps "an episode has no intention and no
-    progress of its own" a rule stated once, in the place every writer and
-    reader of those tables already goes through.
-    """
+    """Return the field naming a container's level, show or season; raise on an episode."""
     if isinstance(subject, TvEpisode):
         raise TypeError(f"{subject!r} is an episode: it holds no shelf of its own")
     return subject_field(subject)
@@ -374,11 +323,7 @@ def container_field(subject):
 class TvExternalId(SubjectMixin, models.Model):
     """A stable id another catalogue gives this show, season or episode.
 
-    Generalises :class:`~movies.models.MovieAlias`: two catalogues agree only on
-    an identifier neither of them owns, so recording a pairing once is what lets
-    it resolve without asking again. The same rows carry the ids an external
-    scrobble arrives numbered by, which is why identity is kept apart from the
-    display numbering in :class:`TvSourceNumbering`.
+    Recording a pairing once lets it resolve without asking again; scrobble ids live here too.
     """
 
     show = models.ForeignKey(
@@ -402,11 +347,13 @@ class TvExternalId(SubjectMixin, models.Model):
         on_delete=models.CASCADE,
         related_name="external_ids",
     )
-    provider = models.CharField(max_length=20, choices=PROVIDER_CHOICES)
+    provider = models.CharField(
+        max_length=20,
+        validators=[RegexValidator(provider_pattern(NAMED_PROVIDERS))],
+    )
     value = models.CharField(max_length=255)
-    # Who paired the id with this subject, which is what settles a disagreement —
-    # see :func:`moviebuff.catalogues.outranks`. Weakest by default, so a writer
-    # that does not say where it got a pairing cannot pin it down for good.
+    # Who paired the id settles a disagreement (:func:`moviebuff.catalogues.outranks`); weakest by
+    # default.
     source = models.CharField(max_length=20, choices=ID_SOURCE_CHOICES, default=ID_SOURCE_PEER)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -416,11 +363,9 @@ class TvExternalId(SubjectMixin, models.Model):
             models.CheckConstraint(
                 condition=_exactly_one_subject(), name="tv_external_id_one_subject"
             ),
-            # An id names one thing: filing the same (provider, value) against a
-            # second subject is refused, which is what makes resolution certain.
+            # An id names one thing: the same (provider, value) against a second subject is refused.
             models.UniqueConstraint(fields=["provider", "value"], name="uniq_tv_external_id"),
-            # The canonical anchors live on the rows; keeping them off the
-            # secondary table is what makes identity single-homed.
+            # The canonical anchors live on the rows: keeps identity single-homed.
             models.CheckConstraint(
                 condition=~models.Q(provider__in=CANONICAL_PROVIDERS),
                 name="tv_external_id_no_canonical_anchor",
@@ -437,11 +382,7 @@ class TvExternalId(SubjectMixin, models.Model):
 class TvSourceNumbering(models.Model):
     """One source's numbering of a canonical episode.
 
-    The tracked unit is always the canonical (TMDB) episode. This records what a
-    source calls it — TheTVDB S11E3 for what TMDB airs as S10E1 — so a view can
-    show either numbering without a second copy of the episode, and a scrobble
-    numbered a source's way resolves back to the same canonical row. It never
-    reaches the wire, and what a member tracks is always the row it points at.
+    TheTVDB S11E3 may be TMDB S10E1. Never reaches the wire; tracking uses the canonical row.
     """
 
     episode = models.ForeignKey(
@@ -451,9 +392,8 @@ class TvSourceNumbering(models.Model):
     season_number = models.PositiveIntegerField(null=True, blank=True)
     episode_number = models.PositiveIntegerField(null=True, blank=True)
     absolute_number = models.PositiveIntegerField(null=True, blank=True)
-    # A source may sit a fixed distance from the canonical numbering (TheTVDB's
-    # +1 day, an absolute-order offset). Stored so a projection can account for
-    # it; never used to match, so it can never pull a scrobble onto a neighbour.
+    # A source may sit a fixed distance from canonical (TheTVDB's +1 day, an absolute offset).
+    # Projects only, never matches: it cannot pull a scrobble onto a neighbour.
     offset = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -465,8 +405,7 @@ class TvSourceNumbering(models.Model):
             ),
         ]
         indexes = [
-            # How a positional last-resort resolve reads it: a scheme and its
-            # numbers, narrowed to a show through the episode.
+            # How a positional last-resort resolve reads it.
             models.Index(fields=["ordering_scheme", "season_number", "episode_number"]),
         ]
 
@@ -475,30 +414,9 @@ class TvSourceNumbering(models.Model):
 
 
 class TvWatchlist(SubjectMixin, models.Model):
-    """A show or a season a member means to watch — an intention, nothing more.
+    """A show or a season a member means to watch: an intention, nothing more.
 
-    One of the two axes a member's standing on a series is read along, and the
-    only one they write by hand. It says what they mean to do, never what they
-    have done: :class:`TvProgress` answers that, and the two are independent on
-    purpose — a series watched to the end can be set aside again to be rewatched,
-    which one column holding both could not express.
-
-    This is the shape :class:`~movies.models.Watchlist` already has for films,
-    brought back to the series after they were folded into a single ``state``
-    column. An episode is refused: one sets a series or a season aside, never a
-    single S3E7.
-
-    The note this addition was published as is remembered here so a member's own
-    history can open what the action produced. What was said was true when it was
-    said, and taking a series off a list is not a reason to reach into everybody
-    else's server and unsay it — so a row taken off the list is marked
-    ``removed_at`` and kept, rather than destroyed. The shelf reads the rows still
-    standing; the history reads them all, which is the only way a member's own page
-    can still show a gesture whose note is out there being read.
-
-    Taking it off and putting it back is therefore two gestures and two rows, not
-    one row resurrected: the uniqueness that matters is one *live* entry per member
-    and subject, which is what the constraints say.
+    A row taken off the list is kept with ``removed_at``: its note is still read.
     """
 
     user = models.ForeignKey(
@@ -519,10 +437,9 @@ class TvWatchlist(SubjectMixin, models.Model):
         related_name="watchlist_entries",
     )
     added_date = models.DateTimeField(auto_now_add=True)
-    # When the member took it back off, or null while it is still on the list.
+    # Null while still on the list.
     removed_at = models.DateTimeField(null=True, blank=True)
-    # Federation linkage, mirroring movies.Watchlist and TvWatch: the stable note
-    # a peer dereferences and the activity that carries it.
+    # Federation linkage, as movies.Watchlist and TvWatch.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
@@ -534,6 +451,7 @@ class TvWatchlist(SubjectMixin, models.Model):
         editable=False,
     )
     visibility = visibility_field()
+    source = source_field()
 
     objects = ShelfQuerySet.as_manager()
 
@@ -564,28 +482,9 @@ class TvWatchlist(SubjectMixin, models.Model):
 
 
 class TvProgress(SubjectMixin, models.Model):
-    """How far a member has got through a show or a season — a fact, not a wish.
+    """How far a member has got through a show or a season: a fact, kept in one column.
 
-    The other axis: where a member stands on a container, worked out from the
-    episode viewings underneath and kept in one column so every shelf, profile and
-    card reads it rather than counting episodes for each of two hundred series.
-    :func:`tv.services.recompute_progress` is the writer that derives it, after
-    every write that moves an episode; ``rebuild_tv_progress`` rebuilds the lot.
-
-    ``derived`` is what tells the two apart, and it earns its column at the moment
-    a member unticks their last episode. Without it the row left behind cannot say
-    whether ``watching`` was a count nobody is left to support — and so should go —
-    or a sentence the member typed, which nothing under it may take back.
-
-    A count always outranks the word once there is something to count: watching an
-    episode of a series set to ``dropped`` says plainly enough that it was not
-    dropped after all.
-
-    There is no ``watchlist`` here any more — that is an intention and lives in
-    :class:`TvWatchlist` — and no rating or review either: those sat on this table
-    unwritten by any code path while the federation read them onto the wire. A
-    grade is a thing said about a viewing, and :class:`TvWatch` is where a viewing
-    lives.
+    Derived by :func:`tv.services.progress.recompute_progress`; a count outranks a typed word.
     """
 
     WATCHING = "watching"
@@ -615,15 +514,12 @@ class TvProgress(SubjectMixin, models.Model):
         related_name="progress_entries",
     )
     state = models.CharField(max_length=10, choices=STATE_CHOICES)
-    # Whether a count wrote this or a member did — see the class docstring. A row
-    # written by hand is left alone until an episode moves under it.
+    # Whether a count wrote this or a member did: a hand-written row is left alone until an episode
+    # moves.
     derived = models.BooleanField(default=False)
-    # When the member took their own standing back, or null while it stands. Only
-    # ever set on a row they typed: a counted one is nobody's gesture, so it has
-    # no history to leave behind and goes when the count stops supporting it.
+    # Only set on a row the member typed: a counted standing is nobody's gesture and just goes.
     removed_at = models.DateTimeField(null=True, blank=True)
-    # Federation linkage. A derived standing never publishes: the viewing that got
-    # there is the statement, and saying it twice would be one note too many.
+    # A derived standing never publishes: the viewing that got there is the statement.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
@@ -635,6 +531,7 @@ class TvProgress(SubjectMixin, models.Model):
         editable=False,
     )
     visibility = visibility_field()
+    source = source_field()
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -669,10 +566,7 @@ class TvProgress(SubjectMixin, models.Model):
 class TvWatch(SubjectMixin, models.Model):
     """One viewing of a show, season or episode by one member.
 
-    The ``Watched`` contract at any level: a rewatch is another row, and a rating
-    is per-viewing. An imported or webhook'd viewing carries the provider event
-    it came from, so the same event replayed is a no-op; a viewing logged here by
-    hand carries none and stays free to repeat.
+    A rewatch is another row. A replayed provider event is a no-op; a manual log carries none.
     """
 
     user = models.ForeignKey(
@@ -703,21 +597,20 @@ class TvWatch(SubjectMixin, models.Model):
         blank=True,
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)],
     )
-    review = models.TextField(blank=True, default="", max_length=2000)
-    # The author saying the review gives the episode away. It travels as a
-    # content warning, and folds the words here for every reader but them.
+    review = models.TextField(blank=True, default="", max_length=REVIEW_KEPT)
+    # The review gives the episode away: it travels as a content warning and folds for every reader
+    # but the author.
     spoiler = models.BooleanField(default=False)
-    source = models.CharField(
-        max_length=SOURCE_MAX_LENGTH, choices=SOURCE_CHOICES, default=SOURCE_MANUAL
-    )
-    # The provider's own id for this viewing event, so a replay lands on the same
-    # row. Empty for a manual log, which is why the uniqueness below is partial.
+    # The language ``review`` is written in; empty without one, or when nobody said.
+    language = language_field()
+    source = source_field()
+    # The provider's id for this event, so a replay lands on the same row. Empty for a manual log
+    # (partial uniqueness).
     source_ref = models.CharField(max_length=255, blank=True, default="")
-    # Which scheme the source numbered the viewing by, kept as provenance.
+    # The scheme the source numbered the viewing by.
     source_numbering = models.CharField(max_length=20, blank=True, default="")
-    # The run this tick belongs to, when it was ticked off one at a time. A tick
-    # inside a run raises no note of its own — the run's note speaks for it — and
-    # a viewing that is graded or reviewed leaves the run to speak for itself.
+    # The run this tick belongs to, when ticked one at a time; the run's note speaks for it, a
+    # graded or reviewed tick leaves.
     session = models.ForeignKey(
         "tv.TvWatchSession",
         null=True,
@@ -726,11 +619,8 @@ class TvWatch(SubjectMixin, models.Model):
         related_name="ticks",
         editable=False,
     )
-    # The viewing that swept this tick in, when it was written by marking the season
-    # or the series above it rather than by anybody ticking it. Recorded rather
-    # than inferred from a shared date: a season finished weeks later is redated
-    # to the day it was finished, and a history that matched on the date would
-    # unfold every tick the moment that happened.
+    # The viewing that swept this tick in, when written by marking the season or series above.
+    # Recorded, not inferred from a shared date: a season finished later is redated.
     swept_by = models.ForeignKey(
         "self",
         null=True,
@@ -739,7 +629,7 @@ class TvWatch(SubjectMixin, models.Model):
         related_name="swept",
         editable=False,
     )
-    # Federation linkage, mirroring movies.Watched (see TvWatchlist above).
+    # Federation linkage, as movies.Watched.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
@@ -752,13 +642,11 @@ class TvWatch(SubjectMixin, models.Model):
     )
     visibility = visibility_field()
     created_at = models.DateTimeField(auto_now_add=True)
-    # When the member took this viewing back, or null while it counts. A viewing
-    # is kept rather than destroyed for the same reason a shelf entry is: the note
-    # it published is still being read, and their own history is the one page that
-    # has to go on showing it.
+    # Null while it counts. Kept rather than destroyed: the published note is still read, and the
+    # history shows it.
     removed_at = models.DateTimeField(null=True, blank=True)
 
-    # Forgetting is the default here — see ViewingManager for why.
+    # Forgetting is the default here; see ViewingManager.
     objects = ViewingManager()
     all_viewings = ShelfQuerySet.as_manager()
 
@@ -786,41 +674,55 @@ class TvWatch(SubjectMixin, models.Model):
         self._validate_subject()
 
 
+class TvWatchRemoval(SubjectMixin, models.Model):
+    """A viewing of a series, a season or an episode the member took back.
+
+    Counterpart of :class:`movies.models.WatchedRemoval`: the source must find it taken back.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_watch_removals"
+    )
+    show = models.ForeignKey(
+        TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="removals"
+    )
+    season = models.ForeignKey(
+        TvSeason, null=True, blank=True, on_delete=models.CASCADE, related_name="removals"
+    )
+    episode = models.ForeignKey(
+        TvEpisode, null=True, blank=True, on_delete=models.CASCADE, related_name="removals"
+    )
+    watched_date = models.DateTimeField(null=True, blank=True)
+    watched_precision = precision_field()
+    source = source_field()
+    removed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-removed_at", "-pk"]
+        constraints = [
+            dated_as_precise("tv_watch_removal"),
+            models.CheckConstraint(
+                condition=_exactly_one_subject(), name="tv_watch_removal_one_subject"
+            ),
+        ]
+
+    def __str__(self):  # pragma: no cover - trivial
+        return f"{self.user_id}:{self.level}:taken back"
+
+
 class TvWatchSession(SubjectMixin, models.Model):
     """A run of episodes a member ticked off in one sitting, and the note it raised.
 
-    Ticking episodes one at a time used to raise one note each, so an evening
-    spent on a season arrived at everybody else's server as ten posts. A film
-    watched the same evening is one. The difference was never anything anybody
-    meant; it fell out of each viewing carrying its own note.
-
-    A session is what a note is attached to instead. The first tick raises it; every
-    later tick inside a window rewrites the same note in place — the same address,
-    the same thread, whatever it has collected — until the window closes and the
-    next tick opens a session of its own. The post is published at once rather
-    than held back, because a journal that arrives three hours late is a worse
-    thing than a journal that grows.
-
-    Its subject is the nearest thing that holds everything ticked: one episode is
-    itself, and several in a season are the season. It never climbs past that —
-    a tick in another season opens a run of its own, because the season behind
-    has been said and what crosses is the start of something else. That is always
-    defined, and it is what the note's link opens — so a reader who follows a
-    post about finishing season one lands on season one.
-
-    Only bare ticks join. A member who grades or reviews an episode has said
-    something about that episode, and it leaves the run to carry its own note,
-    which can be answered on its own.
+    Later ticks inside a window rewrite the note in place; only bare ticks join.
     """
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tv_watch_sessions"
     )
-    # The series the window is scoped to, kept apart from the subject below: two
-    # series watched the same evening are two runs, and the subject moves as the
-    # run grows while this does not.
+    # The series the window is scoped to: two series in one evening are two runs, and ``subject``
+    # moves.
     series = models.ForeignKey(TvShow, on_delete=models.CASCADE, related_name="watch_sessions")
-    # What the run is about now — the nearest thing holding all of it.
+    # The nearest thing holding all of the run.
     show = models.ForeignKey(
         TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
@@ -831,19 +733,12 @@ class TvWatchSession(SubjectMixin, models.Model):
         TvEpisode, null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
     opened_at = models.DateTimeField(auto_now_add=True)
-    # What the window is measured from, and why it is stored rather than read off
-    # the newest tick: a tick can be deleted, and a run must not reopen because of
-    # it.
+    # Stored rather than read off the newest tick: a deleted tick must not reopen a run.
     last_tick_at = models.DateTimeField()
-    # When the run stopped taking ticks, or null while it is still taking them.
-    # The window is what decides it, but a window is a comparison and a comparison
-    # is not something a database can hold anybody to: this column is, and the
-    # constraint below leans on it so that one run per member and series stands
-    # open at a time. Written by the next tick to arrive rather than by a clock —
-    # nothing else is watching, and a run nobody has added to has not ended, it is
-    # merely over.
+    # Null while still taking ticks. Written by the next tick to arrive, not by a clock; the
+    # constraint below leans on it so only one run per member and series is open.
     closed_at = models.DateTimeField(null=True, blank=True)
-    # Federation linkage, as every other note-bearing row keeps it.
+    # Federation linkage, as every note-bearing row.
     fedi_review_uuid = models.UUIDField(null=True, blank=True, editable=False)
     ap_object_id = models.URLField(blank=True, default="", editable=False)
     activity = models.ForeignKey(
@@ -863,12 +758,8 @@ class TvWatchSession(SubjectMixin, models.Model):
             models.CheckConstraint(
                 condition=_exactly_one_subject(), name="tv_watch_session_one_subject"
             ),
-            # An evening is one run, and this is what makes that true of the
-            # database rather than of the code that reads it. A media server
-            # marking a season played sends an event per episode in the same
-            # second; two workers reading "no run open" at the same instant used
-            # to open one each and publish two posts for one evening, and nothing
-            # afterwards could tell they were the same sitting.
+            # One run per evening, enforced by the database: a media server marking a season played
+            # sends an event per episode in the same second, and two workers could each open a run.
             models.UniqueConstraint(
                 fields=["user", "series"],
                 condition=models.Q(closed_at__isnull=True),
@@ -876,8 +767,7 @@ class TvWatchSession(SubjectMixin, models.Model):
             ),
         ]
         indexes = [
-            # How a tick finds the run it belongs to: this member, this series,
-            # most recently touched first.
+            # How a tick finds its run: this member, this series, most recently touched first.
             models.Index(fields=["user", "series", "-last_tick_at"]),
         ]
 
@@ -889,13 +779,9 @@ class TvWatchSession(SubjectMixin, models.Model):
 
 
 class TvAlias(SubjectMixin, models.Model):
-    """Another address that names this subject — the TV analogue of MovieAlias.
+    """Another address that names this subject, the TV analogue of MovieAlias.
 
-    A catalogue numbers its own seasons, so the only durable way to know that
-    its page and ours are the same season is to remember the pairing once it has
-    been worked out. Without it, drawing a card would mean going and asking
-    again, and a page render never leaves this server — so every entry from a
-    catalogue drew a title that opened on somebody else's site.
+    Remembering the pairing keeps a page render from leaving this server.
     """
 
     url = models.URLField(unique=True)
@@ -926,10 +812,7 @@ class TvAlias(SubjectMixin, models.Model):
 class FediRemoteTvReview(SubjectMixin, models.Model):
     """An entry a peer published about a show, season or episode.
 
-    The TV analogue of :class:`~fedi.models.FediRemoteReview`, filed under the
-    canonical subject it is about and keyed on the note's id so an edit replaces
-    it (ActivityPub §6.3). Written by Phase 2 ingestion; the table exists now so
-    the schema settles in one migration. Nothing federates it yet.
+    Filed under the canonical subject, keyed on the note id so an edit replaces it.
     """
 
     ap_id = models.URLField(unique=True)
@@ -959,20 +842,19 @@ class FediRemoteTvReview(SubjectMixin, models.Model):
     )
     rating = models.FloatField(null=True, blank=True)
     review = models.TextField(blank=True, default="")
-    # {wishlist, progress, complete, dropped} — the watchState the entry carried.
+    language = language_field()
+    # The warning its author put over the note (``summary``), as plain text; the words fold behind
+    # it.
+    warning = models.TextField(blank=True, default="", db_default="")
+    # {wishlist, progress, complete, dropped}: the watchState the entry carried.
     watch_state = models.CharField(max_length=10, blank=True, default="")
-    # The same four words, but about the series rather than about the subject —
-    # the ``tv.stands`` a note carries. An episode is atomic, so its own
-    # ``watchState`` is "complete" whatever the series is doing, and without this
-    # a peer who only ever logged episodes could not be told apart from one who
-    # had given the series up. Empty on an entry about the series itself, whose
-    # ``watch_state`` already says it, and on every note that does not carry it.
+    # The same words about the series (``tv.stands``): an episode's own ``watchState`` is
+    # "complete" whatever the series is doing. Empty on an entry about the series itself.
     stands = models.CharField(max_length=10, blank=True, default="")
     watched_date = models.DateField(null=True, blank=True)
     published = models.DateTimeField(null=True, blank=True)
     url = models.URLField(blank=True)
-    # Who the note it was read from was written for — see :mod:`fedi.audience`.
-    # Only a public one is shown on a title's page or counted in its average.
+    # Who the note was written for (:mod:`fedi.audience`); only a public one is shown or averaged.
     audience = models.CharField(
         max_length=10,
         choices=[(value, value) for value in AUDIENCES],

@@ -1,10 +1,6 @@
 """A member's appeal against a decision, and the moderators' answer.
 
-Accepting applies the inverse of what the decision did: a restriction that still
-stands is lifted, a warning or a removal is only marked overturned (nothing is
-restored of a removed entry: the member may post it again). A restriction a later
-decision set is not the appealed one's to lift: it stays, and the member is told so.
-Turning down changes nothing. Either way the member is told, here and by e-mail.
+Accepting lifts a standing restriction; a warning or removal is only marked overturned.
 """
 
 from django.conf import settings
@@ -17,7 +13,7 @@ from django.utils.translation import gettext as _
 from fedi.utils import absolute_url
 from moviebuff.mail import send_later
 from notifications.models import Notification
-from notifications.services import tell_member
+from notifications.services import alert_handled, tell_member
 from users.models import Restriction, UserProfile, get_or_create_profile
 from users.services_restrictions import lift
 
@@ -30,6 +26,7 @@ from ..models import (
     ModerationAction,
 )
 from ..selectors_appeals import appeal_refusal
+from .alerts import alert_appeal, appeal_key
 from .local_accounts import RESTRICTION_OF, decide, may_act_on, member_ref
 from .log import record
 
@@ -54,12 +51,14 @@ def appeal_make(*, user, decision_id: int, text: str) -> Appeal:
     appeal = Appeal(decision=decision, text=text.strip())
     appeal.full_clean(exclude=["decision"])
     appeal.save()
+    alert_appeal(appeal)
     return appeal
 
 
 def may_answer(by, appeal: Appeal) -> bool:
-    """Whether ``by`` may answer ``appeal``: not about themselves, not against their own
-    decision, and not about somebody they may not act on."""
+    """Whether ``by`` may answer ``appeal``: not about or against themselves, nor about somebody out
+    of their reach.
+    """
     decision = appeal.decision
     member = decision.member
     if member is None or decision.by_id == by.pk:
@@ -73,10 +72,9 @@ KEPT_BACK = (Restriction.LIMITED, Restriction.FROZEN, Restriction.SUSPENDED)
 
 
 def _overturn(decision: AccountDecision, *, by) -> bool:
-    """Undo what the decision did, as far as it can be: see the module docstring.
+    """Undo what the decision did; return whether a later decision's restriction stays.
 
-    Returns whether a restriction a later decision set stays on the account. Read
-    under the profile's lock, which a moderator deciding meanwhile takes too.
+    Read under the profile's lock, which a deciding moderator takes too.
     """
     member = decision.member
     held = (
@@ -99,9 +97,7 @@ def _overturn(decision: AccountDecision, *, by) -> bool:
 def appeal_answer(*, by, appeal: Appeal, accept: bool, answer: str = "") -> Appeal:
     """Answer a waiting appeal, undoing the decision if accepted, and tell the member.
 
-    ``PermissionDenied`` when ``by`` may not answer it; :class:`AppealRefused`
-    when somebody answered first. The appeal returned carries ``restriction_kept``:
-    whether a restriction a later decision set stays on the account.
+    Raises ``PermissionDenied`` or :class:`AppealRefused` (answered first).
     """
     appeal = (
         Appeal.objects.select_for_update(of=("self",))
@@ -134,6 +130,7 @@ def appeal_answer(*, by, appeal: Appeal, accept: bool, answer: str = "") -> Appe
         target_ref=member_ref(member),
         data={"decision": decision.pk, "kind": decision.kind},
     )
+    alert_handled(appeal_key(appeal), by=by)
     _tell(appeal, member)
     return appeal
 
@@ -155,7 +152,7 @@ def _tell(appeal: Appeal, member) -> None:
             "decision": appeal.decision,
             "accepted": appeal.state == AppealState.ACCEPTED,
             "kept": appeal.restriction_kept,
-            "removal": appeal.decision.kind == DecisionKind.REMOVE,
+            "removal": appeal.decision.kind in (DecisionKind.REMOVE, DecisionKind.REVIEW),
             "link": absolute_url(url),
             "server": settings.ACTIVITYPUB_DOMAIN.removeprefix("https://"),
             "info": instance_info(),

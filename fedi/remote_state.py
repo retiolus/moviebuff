@@ -55,7 +55,6 @@ def mark_success(
     state.last_success_at = now
     state.error_count = 0
     state.next_retry_at = None
-    # Read again: whatever refused it before has stopped refusing.
     state.refused_since = state.last_refused_at = None
     state.refusals = 0
     fields = [
@@ -74,8 +73,7 @@ def mark_success(
     state.save(update_fields=fields)
 
 
-# A copy read as a member and refused to them is taken for gone only after this
-# many refusals, a day apart at least, the first of them this long ago.
+# A copy refused to a member is taken for gone only after this many refusals, a day apart at least.
 REFUSALS_BEFORE_GONE = 3
 REFUSAL_SPACING = timedelta(days=1)
 REFUSED_FOR = timedelta(days=7)
@@ -84,10 +82,7 @@ REFUSED_FOR = timedelta(days=7)
 def count_refusal(state: FediRemoteState, *, now: datetime | None = None) -> bool:
     """Record that a copy read as a member was refused to them, and say whether it is gone.
 
-    A server answers the same for a post deleted and for one no longer shown to
-    that reader, so one refusal proves nothing: it is gone once it has been
-    refused ``REFUSALS_BEFORE_GONE`` times, counted at most once a day so that
-    an evening of page views counts once, over ``REFUSED_FOR`` at least.
+    A server answers the same for deleted and no-longer-shown, so one refusal proves nothing.
     """
     now = now or timezone.now()
     if state.refused_since is None:
@@ -122,10 +117,7 @@ BACKOFF_ASKED_MAX = 24 * 60 * 60
 def mark_error(state: FediRemoteState, *, now=None, backoff_seconds: int | None = None) -> int:
     """Record an error, schedule a retry with exponential backoff, and return the delay.
 
-    If ``backoff_seconds`` is provided, it overrides the computed backoff
-    (used for ``Retry-After`` handling), up to ``BACKOFF_ASKED_MAX``; one that
-    is not ahead of now is not obeyed. Otherwise the delay follows an
-    exponential strategy: ``base * 2^error_count`` capped at ``max``.
+    ``backoff_seconds`` (``Retry-After``) overrides it up to ``BACKOFF_ASKED_MAX``.
     """
 
     now = now or timezone.now()

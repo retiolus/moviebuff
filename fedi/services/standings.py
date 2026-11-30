@@ -1,40 +1,25 @@
 """The shelves as ActivityPub collections, and the ``Remove`` that empties one.
 
-A note is a sentence somebody said on a day. A shelf is where they stand right
-now. Conflating the two is what made every retraction a choice between destroying
-history and leaving peers wrong: correcting the state meant deleting the sentence.
-
-So the two travel separately. The note stream is untouched — an entry still
-publishes exactly the ``Create`` a peer reads today, carrying its ``watchState``,
-which is what NeoDB and Mastodon already understand. What is added is the other
-half: each shelf is served as an ``OrderedCollection`` a peer can dereference to
-learn the whole of somebody's current standing, and a ``Remove`` says when
-something leaves one (ActivityStreams §Remove — actor removes object from target).
-
-Only ``Remove`` is emitted, never a matching ``Add``. The ``Create`` of an entry
-already *is* the addition, and it says so in the note it carries; a second
-activity for the same event would be the one note too many this codebase refuses
-elsewhere. The gap the note stream genuinely cannot express is the retraction,
-and that is what this fills.
-
-NeoDB describe their own shelves as add-to and remove-from a collection, so this
-is their vocabulary rather than a private dialect. Their ActivityPub surface is
-still unannounced, so a peer that ignores a ``Remove`` is no worse off than it is
-today: it keeps the last note it read, exactly as now.
+Only ``Remove`` is emitted, never ``Add``: the entry's ``Create`` is the addition.
 """
 
 from urllib.parse import urlparse
-from uuid import uuid4
 
-from django.conf import settings
-from django.db import transaction
 from django.urls import Resolver404, resolve, reverse
 
 from fedi.audience import OPEN_VISIBILITIES, Visibility, addressed_as
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.tv import WIRE_STATES
-from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, enqueue_fanout, normalize_ap_id
+from fedi.utils import (
+    AP_CONTEXT,
+    absolute_url,
+    ap_actor,
+    fan_out_after_commit,
+    may_deliver,
+    new_activity_id,
+    normalize_ap_id,
+)
 
 
 def shelf_url(username: str, wire_state: str) -> str:
@@ -45,13 +30,11 @@ def shelf_url(username: str, wire_state: str) -> str:
 def remove_payload(actor, *, item_url: str, wire_state: str, visibility: str) -> dict:
     """Build the ``Remove`` saying an item has left one of an actor's shelves.
 
-    ``object`` is the item, never the note: the note stays published and is not
-    what moved. ``target`` is the shelf it left, which is also the collection a
-    peer can refetch to see the standing this activity describes.
+    ``object`` is the item, never the note; ``target`` is the shelf, which a peer can refetch.
     """
     return {
         "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
+        "id": new_activity_id(),
         "type": "Remove",
         "actor": ap_actor(actor),
         "object": item_url,
@@ -63,13 +46,7 @@ def remove_payload(actor, *, item_url: str, wire_state: str, visibility: str) ->
 def publish_removal(user, *, item_url: str, wire_state: str, visibility: str):
     """Tell the peers an item has left a shelf, leaving every note where it was.
 
-    Said to whoever the entry was for, and only to them: telling anyone else that
-    something left a shelf tells them it was on it. An entry kept to its author
-    was on no shelf anybody else saw, so there is nothing to say.
-
-    Returns the activity, or ``None`` when there is no actor or nothing to say —
-    a member with no federated identity retracts an entry exactly as before, and
-    nobody hears about either half of it.
+    Only to whoever the entry was for: telling others reveals it was on a shelf.
     """
     actor = getattr(user, "fediactor", None)
     if not actor or not item_url or not wire_state or visibility == Visibility.DIRECT:
@@ -83,20 +60,14 @@ def publish_removal(user, *, item_url: str, wire_state: str, visibility: str):
         payload=payload,
         visibility=visibility,
     )
-    profile = getattr(user, "userprofile", None)
-    if settings.ACTIVITYPUB_ENABLED and profile and profile.fedi_enabled:
-        transaction.on_commit(lambda: enqueue_fanout(activity))
+    if may_deliver(user):
+        fan_out_after_commit(activity)
     return activity
 
 
 def shelf_items(user, shelf_state) -> list[str]:
-    """Every address on one of a member's shelves, films and series together.
-
-    One shelf, both catalogues, because that is what a shelf is here: the profile
-    stopped having a TV section long ago, and a peer reading somebody's standing
-    should not have to know this server keeps two tables.
-
-    Only what anybody may read: the collection is served to whoever asks.
+    """Every address on one of a member's shelves, films and series together; only what anybody
+    may read.
     """
     from movies.models import Watched, Watchlist
     from tv.selectors import shelf_subjects
@@ -125,13 +96,7 @@ def shelf_items(user, shelf_state) -> list[str]:
 def absorb_removal(remote_actor_id: str, activity: dict) -> int:
     """Take a peer's entry off the shelf it says it has left, keeping what they wrote.
 
-    The receiving half of the same idea. A ``Remove`` says where somebody stands
-    now; it says nothing about what they said, so their words and their grade are
-    left exactly where they are and only the standing is cleared. An entry that was
-    nothing *but* a standing has nothing left to be, and goes.
-
-    Returns how many entries were touched — nothing at all when the item is not one
-    this server knows, which is the ordinary case for a shelf full of books.
+    Only the standing is cleared; an entry that was only a standing goes.
     """
     from tv.models import FediRemoteTvReview, subject_field
 
@@ -150,7 +115,6 @@ def absorb_removal(remote_actor_id: str, activity: dict) -> int:
     touched = 0
     for entry in entries:
         if entry.rating is None and not entry.review:
-            # It only ever said where they stood, and they no longer stand there.
             entry.delete()
         else:
             entry.watch_state = ""
@@ -176,9 +140,7 @@ def _shelf_named_by(target) -> str:
 def _route(path: str):
     """Resolve a path against the URL map, restoring the slash an id drops.
 
-    An ActivityPub id is compared with its trailing slash stripped, and the
-    catalogue's addresses end in one — so the bare path resolves to nothing and
-    every ``Remove`` would quietly find no subject at all.
+    Ids compare without a trailing slash but catalogue addresses end in one.
     """
     for candidate in (path, f"{path}/"):
         try:
@@ -189,11 +151,9 @@ def _route(path: str):
 
 
 def _subject_at(item_url: str):
-    """The local catalogue subject a shelf item's address names, or ``None``.
+    """The local catalogue subject a shelf item's address names, or ``None``, via the URL map.
 
-    Read through the URL map rather than by matching addresses against rows: a
-    shelf can hold anything, and a peer's whole library must not cost a walk of
-    the catalogue to find the two titles this server happens to know.
+    Not row matching: a peer's whole library must not cost a walk of the catalogue.
     """
     from tv.models import TvEpisode, TvSeason, TvShow
 

@@ -7,10 +7,12 @@ from django.db import transaction
 
 from fedi.models import FediAccountBlock, FediSpamSettings
 from fedi.services.spam import reject_held, release_held
+from notifications.services import alert_handled
 
 from ..access import can
 from ..models import Capability, ModerationAction
 from ..selectors_spam import held_groups, held_notes_from
+from .alerts import held_key
 from .log import record
 from .remote_accounts import account_block
 
@@ -48,14 +50,17 @@ def _decide(*, by, group: dict, kind: str, act) -> int:
                 target_ref=f"account:{sender['address']}" if sender["address"] else "",
                 data={"rows": changed, "reasons": group["codes"]},
             )
+            for sender, note in {
+                (rec.held_sender, rec.held_note_id or f"#{rec.pk}") for rec in group["rows"]
+            }:
+                alert_handled(held_key(sender, note), by=by)
     return changed
 
 
 def held_decide(*, by, notes: list[str], action: str) -> Outcome:
-    """Release or reject the held notes, or reject them and suspend whoever sent them.
+    """Release or reject the held notes, or reject them and suspend their senders.
 
-    Suspending takes every other note of those senders still held with it: they
-    are the same wave, and nothing a suspended account sent is worth reading.
+    Suspending takes the senders' other held notes too: the same wave.
     """
     _may(by, Capability.MANAGE_REPORTS)
     if action == SUSPEND:
@@ -98,10 +103,9 @@ def spam_settings_change(
     keywords: str,
     kept_days: int,
 ) -> list[str]:
-    """Save how mentions are screened. Returns the names of the settings that changed.
+    """Save how mentions are screened; return the settings that changed.
 
-    The log keeps which settings changed and how many words the list holds,
-    never the words: they are what a spammer would want to read.
+    The log keeps which settings changed, never the words a spammer would want to read.
     """
     _may(by, Capability.MANAGE_SETTINGS)
     row = FediSpamSettings.objects.select_for_update().filter(pk=1).first() or FediSpamSettings(

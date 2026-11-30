@@ -1,7 +1,4 @@
-{% comment %}
-Who directed a film or an episode, or created a series, under its title. Reads
-`credits` from people_tags' `subject_credits`.
-{% endcomment %}
+{% comment %}Reads `credits` from people_tags' `subject_credits`.{% endcomment %}
 {% if credits.byline %}
   <p class="credits-byline">
     {{ credits.byline_label }}

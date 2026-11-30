@@ -1,4 +1,4 @@
-"""What a member no longer sees of an account they blocked or muted, or that blocked them."""
+"""What a member does not see of an account they blocked or muted, or that blocked them."""
 
 import uuid
 from unittest.mock import patch
@@ -388,6 +388,9 @@ class BlockPagesTests(TestCase):
         page = self.client.get(self.profile).content.decode()
         self.assertIn(reverse("unblock_account"), page)
         self.assertNotIn(reverse("follow_remote", args=["peer.example", "carol"]), page)
+        # Blocked, it can still be reported; muting it would change nothing.
+        self.assertIn(reverse("report_account"), page)
+        self.assertNotIn(reverse("mute_account"), page)
 
     def test_an_account_this_server_never_heard_of_is_refused(self):
         response = self.client.post(
@@ -410,10 +413,14 @@ class BlockPagesTests(TestCase):
         self.assertIn(reverse("login"), response["Location"])
 
     def test_settings_list_what_was_blocked_and_muted_and_take_each_back(self):
+        self.alice.userprofile.avatar_url = "https://example.com/alice.png"
+        self.alice.userprofile.save()
         mute(self.actor, CAROL)
         settings_page = f"{reverse('settings')}?tab=blocks"
 
-        self.assertContains(self.client.get(settings_page), "@carol@peer.example")
+        listed = self.client.get(settings_page)
+        self.assertContains(listed, "@carol@peer.example")
+        self.assertContains(listed, 'src="/static/img/avatar-fediverse.svg"')
 
         self.client.post(reverse("unmute_account"), {"account": CAROL, "next": settings_page})
 

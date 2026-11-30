@@ -1,8 +1,5 @@
-"""Hashtags the moderators took off this server's hashtag pages.
-
-Read on every hashtag page, written a few times a year: the keys are kept in
-the cache, and whoever writes a :class:`~fedi.models.FediHiddenHashtag` row
-forgets them once the write is committed (:func:`forget_hidden_hashtags`).
+"""Hashtags the moderators took off this server's hashtag pages (keys cached, forgotten on
+commit).
 """
 
 from __future__ import annotations
@@ -30,8 +27,7 @@ def hidden_hashtags() -> frozenset[str]:
 def forget_hidden_hashtags() -> None:
     """Drop the cached keys once the transaction writing them commits.
 
-    Not before: a page read in between would cache the list as it was and keep
-    it for a day.
+    Dropped sooner, a page read in between would cache the old list for a day.
     """
     transaction.on_commit(lambda: cache.delete(HIDDEN_HASHTAGS_KEY))
 

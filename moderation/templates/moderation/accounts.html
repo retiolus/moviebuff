@@ -1,8 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The accounts of other servers this one knows, with those it keeps away.{% endcomment %}
-
 {% block page_title %}{% translate "Accounts" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
@@ -29,7 +27,21 @@
     <label class="form-label" for="accounts-server">{% translate "Server" %}</label>
     <input class="form-control" id="accounts-server" name="server" value="{{ server }}" autocomplete="off">
   </div>
-  <div class="col-6 col-md-2 d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="accounts-sort">{% translate "Sort by" %}</label>
+    <select class="form-select" id="accounts-sort" name="sort">
+      <option value="seen"{% if sort == "seen" %} selected{% endif %}>{% translate "First seen" %}</option>
+      <option value="name"{% if sort == "name" %} selected{% endif %}>{% translate "Name" %}</option>
+      <option value="server"{% if sort == "server" %} selected{% endif %}>{% translate "Server" %}</option>
+    </select>
+  </div>
+  <div class="col-12 col-md-6">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="accounts-followed" name="followed" value="1"{% if followed %} checked{% endif %}>
+      <label class="form-check-label" for="accounts-followed">{% translate "Followed by a member here" %}</label>
+    </div>
+  </div>
+  <div class="col-12 col-md-3 ms-md-auto d-grid"><button class="btn btn-outline-secondary" type="submit">{% translate "Show" %}</button></div>
 </form>
 {% if not rows %}<p class="text-secondary">{% translate "No account matches." %}</p>{% endif %}
 <ul class="list-unstyled mod-servers">

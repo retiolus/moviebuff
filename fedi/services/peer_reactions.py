@@ -1,10 +1,6 @@
 """What a peer puts on one of our notes: a ``Like``, or the ``Announce`` that boosts it.
 
-ActivityPub §5.7 and §5.8 give a note a ``likes`` and a ``shares`` collection,
-and this is what fills them. A reaction is kept only when it names a note this
-server actually serves — otherwise anyone could fill the table with reactions on
-objects nobody here has ever published — and was not left by an account kept
-apart from the note's author.
+Kept only for a note this server serves, and not from an account kept apart from the author.
 """
 
 from fedi.models import FediLike, FediShare
@@ -25,11 +21,9 @@ def _reacted_note(activity: dict) -> str:
 
 
 def record_reaction(activity: dict, actor_id: str, *, reactor: dict | None = None) -> bool:
-    """Store a Like or an Announce a peer put on a local note.
+    """Store a Like or an Announce a peer put on a local note; return whether anything was kept.
 
-    Keyed on the activity id, so the same delivery twice leaves one row.
-    ``reactor`` is the actor document the signature was checked against, whose
-    server is then owed the author's farewell. Returns whether anything was kept.
+    Keyed on the activity id, so a repeated delivery leaves one row.
     """
     model = PEER_REACTIONS.get(activity.get("type", ""))
     ap_id = activity.get("id")
@@ -55,8 +49,7 @@ def record_reaction(activity: dict, actor_id: str, *, reactor: dict | None = Non
 def forget_reaction(undone, actor_id: str) -> bool:
     """Drop the Like or Announce an Undo takes back (ActivityPub §7.12).
 
-    The object may be the whole activity or only its id, so a bare id is looked
-    for under both kinds. Only the peer that left one can take it back.
+    The object may be the activity or only its id: a bare id is looked for under both kinds.
     """
     if isinstance(undone, dict):
         ap_id = undone.get("id")

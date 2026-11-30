@@ -1,12 +1,5 @@
 {% load i18n lists_tags %}
-{% comment %}
-One slice of a list, a row per work, read the way the controls above asked.
-The number is the work's place on the list — the order its editors chose —
-whatever it is being read by. Editors get the ways to say something about a row
-and take it off, and while the list is read in its own order, to move it; they
-are plain forms that come back to the same row and the same reading, so none of
-it needs a script.
-{% endcomment %}
+{% comment %}The number is the work's place in the editors' order, whatever the reading. Editors' forms return to the same row and reading: no script.{% endcomment %}
 {% for card in page_obj %}
 {% with entry=card.entry work=card.entry.work %}
 <li id="entry-{{ entry.pk }}" class="list-entry" data-item-key="entry-{{ entry.pk }}">

@@ -1,8 +1,6 @@
-"""The page policy: what runs is what the server wrote, and nothing else.
+"""The page policy: what runs is what the server wrote.
 
-A nonce only protects a page whose own scripts all carry it, so the rules here
-are as much about the templates as about the header: one inline handler or one
-style attribute added later is a feature the policy silently breaks.
+One inline handler or style attribute added later silently breaks it.
 """
 
 import re
@@ -19,7 +17,7 @@ REPORT_ONLY = "Content-Security-Policy-Report-Only"
 NONCE = re.compile(r"'nonce-([^']+)'")
 OPENING = re.compile(r"<(script|style)\b([^>]*)>", re.IGNORECASE)
 SRC = re.compile(r"\ssrc=")
-# Data blocks: the browser runs none of them, so the policy has nothing to say.
+# Data blocks: the browser runs none of them.
 DATA_TYPES = re.compile(r'\btype="application/(ld\+)?json"')
 
 TAG = r"<[a-zA-Z][^<>]*?"
@@ -32,13 +30,15 @@ FORBIDDEN = {
         r"""(href|src|action|formaction)\s*=\s*["']\s*javascript:""", re.IGNORECASE
     ),
 }
-OURS_ONLY = ("docs", "jellyfin-plugin", "static", ".venv", "venv", "node_modules")
+OURS_ONLY = ("docs", "jellyfin-plugin", "static", "venv", "node_modules")
 
 
 def our_templates():
     base = Path(settings.BASE_DIR)
     for path in sorted(base.glob("**/templates/**/*.html")):
-        if path.relative_to(base).parts[0] not in OURS_ONLY:
+        relative = path.relative_to(base)
+        # A hidden directory is not ours, and may hold another copy of the whole tree.
+        if relative.parts[0] not in OURS_ONLY and not relative.parts[0].startswith("."):
             yield path
 
 
@@ -60,7 +60,7 @@ class PolicyHeaderTests(TestCase):
             "frame-ancestors 'none'",
             "worker-src 'self'",
             "manifest-src 'self'",
-            "connect-src 'self'",
+            "connect-src 'self' https://plex.tv",
         ):
             self.assertIn(directive, policy)
         nonce = nonce_of(response)

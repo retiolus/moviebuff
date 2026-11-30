@@ -1,10 +1,4 @@
-"""The poster, named twice, because two kinds of reader look in two places.
-
-An ActivityStreams reader wants an ``Image`` object under ``image``; a
-catalogue importing the work reads a bare address off ``cover_image_url``, and a
-film or a show that arrives without its poster is one nobody recognises on a
-shelf. Neither spelling is private to this server, so both are served.
-"""
+"""The poster, named twice, because two kinds of reader look in two places."""
 
 from django.test import TestCase, override_settings
 

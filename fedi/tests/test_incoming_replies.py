@@ -1,8 +1,4 @@
-"""Somebody answering a note of ours has to end up under that note.
-
-The answer comes from a server nobody here follows and knows nothing about
-movies: what it says is a sentence, and where it belongs is the thread.
-"""
+"""Somebody answering a note of ours has to end up under that note."""
 
 import json
 from unittest.mock import patch
@@ -39,9 +35,8 @@ def actor_doc(actor_id=STRANGER, username="someone", name="Someone"):
 class IncomingReplyTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        # The inbox rate-limits per IP through the cache, and the cache outlives
-        # a test: without this, whether a delivery lands depends on how many
-        # other inbox tests ran first.
+        # The inbox rate-limits per IP through the cache, which outlives a test: delivery would
+        # depend on test order.
         User = get_user_model()
         cls.user = User.objects.create_user(username="alice", password="pwd")
         profile = cls.user.userprofile
@@ -81,7 +76,7 @@ class IncomingReplyTests(TestCase):
             queued.side_effect = lambda rec_id: process_inbox_activity(rec_id)
             return inbox(req, "alice")
 
-    def reply_activity(self, ap_id, in_reply_to, content="C VRAI.", type="Create"):
+    def reply_activity(self, ap_id, in_reply_to, content="C VRAI.", type="Create", **more):
         return {
             "id": f"{ap_id}/activity",
             "type": type,
@@ -94,11 +89,11 @@ class IncomingReplyTests(TestCase):
                 "inReplyTo": in_reply_to,
                 "published": "2026-08-11T18:10:26Z",
                 "to": ["https://www.w3.org/ns/activitystreams#Public"],
+                **more,
             },
         }
 
     def test_a_reply_from_a_stranger_is_kept_under_the_note(self):
-        # Nobody follows this account, and nobody needs to: it is answering us.
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
 
         reply = FediReply.objects.get()
@@ -117,6 +112,7 @@ class IncomingReplyTests(TestCase):
         self.assertContains(page, "C VRAI.")
         self.assertContains(page, "1 reply")
         self.assertNotContains(page, "No replies yet")
+        self.assertNotContains(page, "Partial conversation")
 
     def test_an_answer_to_an_answer_hangs_from_it(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
@@ -147,6 +143,25 @@ class IncomingReplyTests(TestCase):
         self.deliver(activity)
         self.assertEqual(FediReply.objects.count(), 1)
 
+    def test_a_reply_keeps_the_language_its_author_labelled_it_with(self):
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/1", NOTE_ID, contentMap={"fr": "C VRAI."}
+            )
+        )
+        self.assertEqual(FediReply.objects.get().language, "fr")
+
+        self.deliver(
+            self.reply_activity(
+                "https://mamot.example/notes/1",
+                NOTE_ID,
+                "true",
+                type="Update",
+                contentMap={"en": "true"},
+            )
+        )
+        self.assertEqual(FediReply.objects.get().language, "en")
+
     def test_an_edit_replaces_the_text(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
         self.deliver(
@@ -174,6 +189,19 @@ class IncomingReplyTests(TestCase):
         self.assertIsNotNone(FediReply.objects.get().deleted_at)
         page = self.client.get(reverse("note_object", args=[NOTE_ID.rsplit("/", 1)[-1]]))
         self.assertNotContains(page, "C VRAI.")
+
+    def test_its_author_is_the_same_whatever_their_trailing_slash(self):
+        self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))
+        self.deliver(
+            {
+                "id": "https://mamot.example/deletes/1",
+                "type": "Delete",
+                "actor": f"{STRANGER}/",
+                "object": {"id": "https://mamot.example/notes/1", "type": "Tombstone"},
+            }
+        )
+
+        self.assertIsNotNone(FediReply.objects.get().deleted_at)
 
     def test_nobody_else_may_delete_it(self):
         self.deliver(self.reply_activity("https://mamot.example/notes/1", NOTE_ID))

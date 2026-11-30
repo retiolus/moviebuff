@@ -104,6 +104,23 @@ class NarrowingTests(TestCase):
         self.assertEqual(how["decades"], [2000, 1990])
         self.assertNotIn("Undated", _titles(cards))
 
+    def test_the_button_names_only_what_the_reading_changed(self):
+        for query, summary in (
+            ("", []),
+            ("decade=1990", ["1990s"]),
+            ("genre=Crime", ["Crime"]),
+            ("decade=1990&genre=Crime", ["1990s", "Crime"]),
+            ("sort=title", ["Name"]),
+            ("sort=title&order=desc", ["Name ↓"]),
+            ("order=asc", ["Recently watched ↑"]),
+            ("sort=recent&order=desc", []),
+            ("decade=1960&genre=Western", []),
+        ):
+            with self.subTest(query=query):
+                _cards, how = self.read(query)
+
+                self.assertEqual([str(part) for part in how["summary"]], summary)
+
     def test_a_series_is_narrowed_by_the_same_two_things_a_film_is(self):
         show = TvShow.objects.create(
             tmdb_id=1,
@@ -112,8 +129,7 @@ class NarrowingTests(TestCase):
             first_air_date=date(2022, 2, 18),
             genres=["Mystery"],
         )
-        # The watched shelf reads the fact axis, not the intention one: since the
-        # shelf split in two, a series counts here through TvProgress alone.
+        # The watched shelf reads the fact axis: a series counts through TvProgress alone.
         TvProgress.objects.create(user=self.user, show=show, state=TvProgress.WATCHED)
 
         cards, how = self.read("decade=2020&genre=Mystery")
@@ -146,6 +162,13 @@ class NarrowedPageTests(TestCase):
         self.assertIn('value="1990"', body)
         self.assertIn('name="genre"', body)
         self.assertIn('value="Crime"', body)
+
+    def test_the_folded_controls_say_what_the_shelf_was_narrowed_to(self):
+        self.assertIn('<span class="shelf-settings-summary">Sort & filter</span>', self.page())
+        self.assertIn(
+            '<span class="shelf-settings-summary">1990s · Crime</span>',
+            self.page("decade=1990&genre=Crime"),
+        )
 
     def test_a_shelf_narrowed_to_nothing_says_so_and_offers_the_way_back(self):
         second = Movie.objects.create(
@@ -244,6 +267,13 @@ class KindTests(TestCase):
         self.assertEqual(len(cards), 2)
         self.assertEqual(how["kind"], "")
         self.assertFalse(how["narrowed"])
+
+    def test_the_kind_kept_is_named_first(self):
+        self.add_a_series()
+
+        _cards, how = self.read("kind=tv&sort=title")
+
+        self.assertEqual([str(part) for part in how["summary"]], ["Series", "Name"])
 
     def test_a_shelf_of_one_kind_is_not_kept_to_the_other(self):
         cards, how = self.read("kind=tv")

@@ -1,8 +1,6 @@
 """The command that puts Bootstrap and htmx where the pages look for them.
 
-What it downloads is pinned by checksum in settings, so the tests hand it a
-download of their own and a directory of their own: the real vendor directory
-is what the running pages read.
+The tests hand it their own download and directory.
 """
 
 import hashlib
@@ -47,8 +45,7 @@ class FetchFrontendAssetsTests(SimpleTestCase):
             call_command("fetch_frontend_assets", stdout=io.StringIO())
 
     def test_asked_for_by_name_it_fetches_even_where_runserver_may_not(self):
-        # AUTO_FETCH_ASSETS=False is what the production sample sets, and the
-        # upgrade steps run this command under it.
+        # The production sample sets AUTO_FETCH_ASSETS=False and upgrades run this command under it.
         self._fetch(AUTO_FETCH_ASSETS=False)
 
         self.assertEqual((self.vendor / "bootstrap/bootstrap.min.css").read_bytes(), BODY)

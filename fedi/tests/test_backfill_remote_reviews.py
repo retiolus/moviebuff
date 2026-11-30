@@ -120,8 +120,6 @@ class BackfillRemoteReviewsTests(TestCase):
         self.assertEqual(FediRemoteReview.objects.get().movie, self.movie)
         self.assertIn("1 waiting on TMDB or a server to answer", out.getvalue())
 
-    # A row stored before a post had to be its sender's own
-
     def forged_row(self):
         """A row whose note names another server's address and film, as old rows may."""
         self._store(

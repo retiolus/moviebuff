@@ -1,12 +1,6 @@
-"""What ends on its own for a member: a limit or a freeze that runs out, a suspension that erases.
+"""What ends on its own for a member: a limit or freeze running out, a suspension erasing.
 
-A member who asked for their account to be erased is erased the same way, when
-the time they had to call it off has passed.
-
-The member is free of a limit or a freeze the moment its time passes
-(:func:`users.selectors_restrictions.restriction_in_force`); this clears the row,
-tells the member and writes the log. Each account is handled under the lock of its
-profile, re-reading what a moderator may have changed since the list was drawn.
+Each account is handled under its profile lock, re-reading what a moderator may have changed.
 """
 
 import logging

@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% comment %}Where whoever sent a notice reads that it came and what was decided,
-at an address only they were given. What the Digital Services Act asks a server
-to tell them (art. 16(4) and 16(5)), whether or not it can send e-mail.{% endcomment %}
+{% comment %}DSA art. 16(4) and 16(5): told whether or not the server can send e-mail.{% endcomment %}
 
 {% block page_title %}{% blocktranslate with number=report.pk %}Notice #{{ number }}{% endblocktranslate %}{% endblock %}
 {% block head_extra %}<meta name="robots" content="noindex, nofollow">{% endblock %}

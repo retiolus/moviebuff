@@ -1,10 +1,4 @@
-"""The Deletes the fanout swallowed, and the pass that gets them out.
-
-Before `enqueue_fanout` learned that a withdrawal is not an announcement, a
-`Delete` of a note an import had written was dropped where it stood. The rows
-are still here and still undelivered; these are the rules the command that
-picks them up goes by.
-"""
+"""The Deletes the fanout swallowed, and the pass that gets them out."""
 
 import json
 from io import StringIO
@@ -65,7 +59,6 @@ class ResendWithdrawalsTests(TestCase):
         self.assertEqual(report["withdrawals"][0]["actor"], "alice")
 
     def test_listing_sends_nothing(self):
-        """The default has to be the harmless one: these post months late."""
         self.activity()
 
         report = self.run_command()
@@ -87,7 +80,6 @@ class ResendWithdrawalsTests(TestCase):
         )
 
     def test_a_second_run_finds_nothing_left(self):
-        """Safe to re-run, and by the query rather than by a promise."""
         self.activity()
 
         with patch("fedi.tasks.deliver_activity.delay") as delivering:
@@ -99,7 +91,6 @@ class ResendWithdrawalsTests(TestCase):
         self.assertEqual(FediDelivery.objects.count(), 1)
 
     def test_an_announcement_is_left_alone(self):
-        """A backfilled Create is held back on purpose, and stays held back."""
         self.activity(type_="Create")
 
         self.assertEqual(self.run_command()["count"], 0)

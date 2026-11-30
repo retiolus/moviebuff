@@ -1,37 +1,10 @@
-{% load i18n %}{% comment %}
-The Blocked and muted panel of Settings: every account a member blocked or
-muted, with the one button that takes each back.
-
-Reads sections (fedi.views_blocks.panel).
-{% endcomment %}{% url 'settings' as settings_url %}
+{% load i18n %}{% comment %}Reads sections (fedi.views_blocks.panel).{% endcomment %}{% url 'settings' as settings_url %}
 {% for section in sections %}
 <h2 class="h5">{{ section.title }}</h2>
 {% if section.rows %}
 <ul class="list-unstyled mb-4">
   {% for row in section.rows %}
-  <li class="follow-row d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
-    {% if row.avatar_url %}
-    <img src="{{ row.avatar_url }}" alt="" class="rounded-circle" width="40" height="40" loading="lazy">
-    {% endif %}
-    <div class="me-auto min-w-0">
-      {% if row.actionable %}
-        {% if row.is_local %}
-        <a class="fw-semibold" href="{% url 'actor' row.username %}">{{ row.display_name }}</a>
-        {% else %}
-        <a class="fw-semibold" href="{% url 'remote_profile' row.host row.username %}">{{ row.display_name }}</a>
-        {% endif %}
-      {% else %}
-        <span class="fw-semibold">{{ row.display_name }}</span>
-      {% endif %}
-      <div class="text-secondary small">{{ row.handle }}</div>
-    </div>
-    <form method="post" action="{{ section.action }}">
-      {% csrf_token %}
-      <input type="hidden" name="account" value="{{ row.actor_id }}">
-      <input type="hidden" name="next" value="{{ settings_url }}?tab=blocks">
-      <button type="submit" class="btn btn-outline-secondary btn-sm">{{ section.undo }}<span class="visually-hidden"> {{ row.handle }}</span></button>
-    </form>
-  </li>
+  {% include 'moviebuff/components/account_row.html' with name=row.display_name handle=row.handle url=row.url avatar=row.avatar_url actions='fedi/components/kept_apart_actions.html' %}
   {% endfor %}
 </ul>
 {% else %}

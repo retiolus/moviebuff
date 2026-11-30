@@ -1,9 +1,4 @@
-"""What a server says when a member is erased, and why it has to say it early.
-
-The whole of this feature rests on one thing being true: a request signed before
-the account went is still a request a peer will accept afterwards. So that is
-checked against the key itself here, not assumed.
-"""
+"""What a server says when a member is erased, and why it has to say it early."""
 
 import base64
 import json
@@ -90,7 +85,6 @@ class SayingGoodbyeTests(TestCase):
         self.assertFalse(FediFarewell.objects.exists())
 
     def test_a_request_still_waiting_is_told_the_account_is_gone(self):
-        """Otherwise their server shows the request as waiting for good."""
         FediFollower.objects.create(
             actor=self.actor,
             remote_actor_id="https://remote.example/users/eve",
@@ -280,7 +274,8 @@ class SayingGoodbyeTests(TestCase):
         self.assertEqual(payload["actor"], self.actor.actor_id)
         self.assertEqual(payload["object"], self.actor.actor_id)
         self.assertEqual(payload["to"], [PUBLIC])
-        self.assertTrue(payload["id"].startswith("https://example.com/"))
+        # A fragment of the actor, as Mastodon spells it, with a uuid: a name erased can come back.
+        self.assertTrue(payload["id"].startswith(f"{self.actor.actor_id}#delete/"))
 
 
 @override_settings(
@@ -304,10 +299,8 @@ class AFarewellOutlivesTheAccountTests(TestCase):
         )
 
     def erase(self):
-        # The patch is the outer one on purpose: a context manager exits before
-        # the ones around it, so the capture has to run its callbacks while the
-        # task is still stubbed. The other way round they run unstubbed, and the
-        # suite quietly posts to the network.
+        # The patch is the outer one: a context manager exits before the ones around it, so the
+        # capture must run its callbacks while the task is still stubbed.
         with patch("fedi.tasks.deliver_farewell.delay") as queued:
             with self.captureOnCommitCallbacks(execute=True):
                 self.user.delete()
@@ -337,7 +330,6 @@ class AFarewellOutlivesTheAccountTests(TestCase):
             f"content-type: {farewell.headers['Content-Type']}"
         )
         signature = farewell.headers["Signature"].split('signature="')[1].rstrip('"')
-        # Raises if the bytes were not signed by this key; returns None if they were.
         load_pem_public_key(self.public_key_pem.encode()).verify(
             base64.b64decode(signature),
             signed.encode(),
@@ -346,7 +338,6 @@ class AFarewellOutlivesTheAccountTests(TestCase):
         )
 
     def test_a_line_somebody_else_holds_about_them_goes_too(self):
-        """No cascade reaches it: the column naming them is an address, not a relation."""
         reader = get_user_model().objects.create_user(username="bob", password="pwd")
         kept = Notification.objects.create(
             recipient=reader,
@@ -409,7 +400,6 @@ class DeliveringAFarewellTests(TestCase):
         sent.assert_not_called()
 
     def test_nothing_naming_the_member_is_left_once_it_has_been_said(self):
-        """The row is the last thing here holding the address of somebody erased."""
         with self.sending(202):
             deliver_farewell(self.farewell.id)
 
@@ -436,8 +426,22 @@ class DeliveringAFarewellTests(TestCase):
         self.assertEqual(self.farewell.attempts, 1)
         self.assertEqual(self.farewell.last_error, "no")
 
+    def test_an_inbox_that_refused_it_for_good_is_not_asked_again(self):
+        for status in (403, 404, 410):
+            with (
+                self.subTest(status=status),
+                self.sending(status),
+                patch.object(deliver_farewell, "retry", side_effect=Retry()) as retry,
+            ):
+                farewell = FediFarewell.objects.create(
+                    actor_id=self.farewell.actor_id, inbox=f"https://gone{status}.example/inbox"
+                )
+                self.assertIs(deliver_farewell(farewell.id), False)
+
+                retry.assert_not_called()
+                self.assertFalse(FediFarewell.objects.filter(pk=farewell.pk).exists())
+
     def test_past_the_window_it_is_given_up_on_rather_than_retried(self):
-        """Nothing here can re-sign, so a stale signature is not worth another POST."""
         FediFarewell.objects.filter(pk=self.farewell.pk).update(
             created_at=timezone.now() - FAREWELL_WINDOW - timedelta(minutes=1)
         )

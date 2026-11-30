@@ -1,12 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n trail %}
 
-{% comment %}
-Who an account follows, and who follows it. The page used to name itself one
-way in the tab ("Accounts @alice follows") and another on the page (the handle
-alone, as a link styled specifically not to look like one) — which was the only
-way back anywhere on the site.
-{% endcomment %}
+{% comment %}Who an account follows, and who follows it.{% endcomment %}
 
 {% block page_title %}{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% elif active_tab == 'requests' %}{% blocktranslate with name=profile_user.username %}Requests to follow @{{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}{% endblock %}
 
@@ -18,8 +13,7 @@ way back anywhere on the site.
 {% endblock %}
 
 {% block content %}
-{% comment %}The trail above and the lit tab below both say which list this
-is; the name is written out once here for whoever can see neither.{% endcomment %}
+{% comment %}Written out once for whoever can see neither the trail nor the lit tab.{% endcomment %}
 <h1 class="visually-hidden" id="tab-heading">{% if active_tab == 'following' %}{% blocktranslate with name=profile_user.username %}Accounts @{{ name }} follows{% endblocktranslate %}{% elif active_tab == 'requests' %}{% blocktranslate with name=profile_user.username %}Requests to follow @{{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=profile_user.username %}Accounts following @{{ name }}{% endblocktranslate %}{% endif %}</h1>
 <ul class="nav app-tabs mb-4" id="tab-strip">
   <li class="nav-item">
@@ -34,9 +28,7 @@ is; the name is written out once here for whoever can see neither.{% endcomment 
       {% translate "Followers" %} <span class="quiet-badge">{{ counts.followers }}</span>
     </a>
   </li>
-  {% comment %}Only for the member asked, and only once there is anything to
-  answer or they have chosen to be asked: an empty tab nobody can fill is
-  furniture.{% endcomment %}
+  {% comment %}Only for the member asked, once there is something to answer or they chose to be asked.{% endcomment %}
   {% if is_owner and counts.requests or is_owner and approves_followers or active_tab == 'requests' %}
   <li class="nav-item">
     <a class="nav-link{% if active_tab == 'requests' %} active{% endif %}"

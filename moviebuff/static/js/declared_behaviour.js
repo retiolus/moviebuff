@@ -1,34 +1,16 @@
-/* What a template asks of the page through a data- attribute, because the
- * Content-Security-Policy refuses it inline: no onclick or onsubmit, no hx-on
- * and no filter in hx-trigger, the last two being run by htmx through Function.
- *
- *   data-confirm="…"        on a form: asked before it is sent, and a "no"
- *                           keeps it from being sent.
- *   data-poll="visible"     on an element that polls: no request while the tab
- *                           is not being looked at.
- *   data-poll="idle"        the same, and none while the reader has something
- *                           focused, ticked or unfolded inside it, which the
- *                           redraw would throw away.
- *   data-reset-on-success   on an HTMX form: emptied once the server took it,
- *                           and the switch named by data-reset-toggle turned off.
- *   data-modal-body         on the body of a modal HTMX fills: the modal opens
- *                           once it has.
- *   data-date-picker        around a typed date and a hidden native date input:
- *                           the calendar is shown, and the day picked in it is
- *                           written into the box in the reader's language.
- *
- * And the messages the server drew as toasts are set going, so they leave on
- * their own.
- */
+/* What templates ask of the page through data- attributes: the CSP refuses inline handlers, `hx-on` and `hx-trigger` filters.
+ * data-poll: "visible" asks only while the tab is seen, "hidden" only while not, "idle" as visible but never while something inside is focused, ticked or unfolded. */
 (function () {
     'use strict';
 
     var BUSY = ':focus, input[type=checkbox]:checked, details[open]';
 
-    /* Capturing, so the question is asked before any handler on the form itself
-       has sent anything. */
+    /* Capturing, so the question is asked before any handler on the form has sent anything.
+     * The button pressed may ask its own, as one of several in a form. */
     document.addEventListener('submit', function (event) {
-        var question = event.target.getAttribute('data-confirm');
+        var submitter = event.submitter;
+        var question = (submitter && submitter.getAttribute('data-confirm'))
+            || event.target.getAttribute('data-confirm');
         if (question && !window.confirm(question)) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -41,8 +23,9 @@
         if (!when) {
             return;
         }
-        if (document.visibilityState !== 'visible'
-                || (when === 'idle' && element.querySelector(BUSY))) {
+        var inView = document.visibilityState === 'visible';
+        if (when === 'hidden' ? inView
+                : !inView || (when === 'idle' && element.querySelector(BUSY))) {
             event.preventDefault();
         }
     });
@@ -59,45 +42,110 @@
         }
     });
 
+    function standIn(picture) {
+        var instead = picture.getAttribute('data-stand-in');
+        if (instead && picture.getAttribute('src') !== instead) {
+            picture.src = instead;
+        }
+    }
+
+    /* Capturing, because a picture's error does not bubble. */
+    document.addEventListener('error', function (event) {
+        var picture = event.target;
+        if (picture.tagName === 'IMG' && picture.hasAttribute('data-stand-in')) {
+            standIn(picture);
+        }
+    }, true);
+    document.querySelectorAll('img[data-stand-in]').forEach(function (picture) {
+        if (picture.complete && picture.naturalWidth === 0) {
+            standIn(picture);
+        }
+    });
+
+    var CAN_OPEN_CALENDARS = typeof HTMLInputElement.prototype.showPicker === 'function';
+
     function offerCalendars(root) {
-        root.querySelectorAll('[data-date-picker] [hidden]').forEach(function (button) {
+        if (!CAN_OPEN_CALENDARS) {
+            return;
+        }
+        root.querySelectorAll('[data-date-picker] button[hidden]').forEach(function (button) {
             button.hidden = false;
         });
     }
 
-    var spelled = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    function orderOf(group) {
+        return (group.getAttribute('data-date-order') || 'dmy').split('');
+    }
+
+    function dayIn(box, order) {
+        var figures = box.value.trim().split('/');
+        var day = {};
+        order.forEach(function (part, index) {
+            day[part] = figures[index] || '';
+        });
+        if (figures.length !== 3 || !/^\d{4}$/.test(day.y)
+                || !/^\d{1,2}$/.test(day.m) || !/^\d{1,2}$/.test(day.d)) {
+            return '';
+        }
+        return day.y + '-' + day.m.padStart(2, '0') + '-' + day.d.padStart(2, '0');
+    }
+
+    function followTheDate(part) {
+        var form = part.closest('form');
+        var group = form && form.querySelector('[data-date-picker]');
+        if (!group) {
+            return;
+        }
+        var day = dayIn(group.querySelector('input[type=text]'), orderOf(group));
+        part.hidden = day !== '' && day > part.getAttribute('data-news-after');
+    }
+
+    function followDates(root) {
+        root.querySelectorAll('[data-catch-up-only]').forEach(followTheDate);
+    }
+
+    document.addEventListener('input', function (event) {
+        var group = event.target.closest && event.target.closest('[data-date-picker]');
+        var form = group && group.closest('form');
+        if (form) {
+            followDates(form);
+        }
     });
 
     document.addEventListener('change', function (event) {
         var picker = event.target;
         var group = picker.closest && picker.closest('[data-date-picker]');
-        if (!group || picker.type !== 'date' || !picker.valueAsDate) {
+        if (!group || picker.type !== 'date' || !picker.value) {
             return;
         }
-        var box = group.querySelector('input:not([type=date])');
-        box.value = spelled.format(picker.valueAsDate);
+        var day = picker.value.split('-');
+        var parts = { y: day[0], m: day[1], d: day[2] };
+        var box = group.querySelector('input[type=text]');
+        box.value = orderOf(group).map(function (part) { return parts[part]; }).join('/');
         box.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    /* A click on the text part of a native date input opens nothing on a
-       desktop browser; asking it to is what makes the whole button a calendar. */
     document.addEventListener('click', function (event) {
-        var picker = event.target;
-        if (picker.classList && picker.classList.contains('date-picker-native')
-                && typeof picker.showPicker === 'function') {
-            try {
-                picker.showPicker();
-            } catch (error) {
-                /* Already open, or refused outside a gesture: the native click stands. */
-            }
+        var button = event.target.closest && event.target.closest('[data-date-picker] button');
+        if (!button) {
+            return;
+        }
+        var group = button.parentNode;
+        var calendar = group.querySelector('input[type=date]');
+        /* Set to the box's own day, or none, so the day picked is never the one the calendar held (no change fires). */
+        calendar.value = dayIn(group.querySelector('input[type=text]'), orderOf(group));
+        try {
+            calendar.showPicker();
+        } catch (error) {
         }
     });
 
     offerCalendars(document);
+    followDates(document);
 
     document.addEventListener('htmx:afterSwap', function (event) {
         offerCalendars(event.target);
+        followDates(event.target);
         if (event.target.hasAttribute('data-modal-body')) {
             window.bootstrap.Modal.getOrCreateInstance(event.target.closest('.modal')).show();
         }

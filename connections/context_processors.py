@@ -6,8 +6,7 @@ from .unplaced import titles_waiting_for
 def to_sort(request):
     """Give every page how many titles a member's servers sent that wait on them.
 
-    ``TO_SORT`` is read only where a template asks — the account menu and the
-    Connections tab — so a render that draws neither costs nothing.
+    ``TO_SORT`` is read only where a template asks, so other renders cost nothing.
     """
     return {
         "TO_SORT": SimpleLazyObject(

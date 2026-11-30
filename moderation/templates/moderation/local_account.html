@@ -1,15 +1,11 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One member of this server: who they are, how far they are kept back, what this
-server holds of them, the reports about them, what was decided and said to them, and
-their latest entries, with what a moderator can do about each.{% endcomment %}
-
 {% block page_title %}@{{ member.username }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_accounts' as accounts_url %}{% translate "Accounts" as accounts_label %}
 {% crumbs home_url home_label accounts_url accounts_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=member.username %}
@@ -101,7 +97,9 @@ their latest entries, with what a moderator can do about each.{% endcomment %}
       <time datetime="{{ entry.when|date:'c' }}">{{ entry.when|date:"DATETIME_FORMAT" }}</time> · {{ entry.label }}{% if entry.taken_back %} · {% translate "taken back by the member, its post still stands" %}{% endif %}
     </p>
     <p class="mb-2 text-break"><a href="{{ entry.url }}">{{ entry.title }}</a></p>
-    {% if may_act %}<a class="btn btn-sm btn-outline-danger" href="{% url 'moderation_local_entry_remove' member.username %}?entry={{ entry.ref|urlencode }}">{% translate "Remove" %}…</a>{% endif %}
+    {% if may_act %}{% url 'moderation_local_entry_remove' member.username as remove_url %}
+    {% if entry.reviewed %}<a class="btn btn-sm btn-outline-danger" href="{{ remove_url }}?entry={{ entry.ref|urlencode }}&amp;what=review">{% translate "Remove the review" %}…</a>{% endif %}
+    {% if entry.removable %}<a class="btn btn-sm btn-outline-danger" href="{{ remove_url }}?entry={{ entry.ref|urlencode }}">{% translate "Remove the post" %}…</a>{% endif %}{% endif %}
   </article>
   {% empty %}
   <p class="small text-secondary mb-0">{% translate "None." %}</p>

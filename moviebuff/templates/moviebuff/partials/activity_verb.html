@@ -1,46 +1,18 @@
 {% load i18n tv_tags %}
-{% comment %}
-What somebody did, in the words a reader is scanning a feed for. Takes `card`.
-
-The badge beside this says which shelf the title landed on and nothing more, so
-every card about a series used to read the same: "watched" whether that was one
-episode, a season or the whole run. The sentence is where that difference is,
-and it is the half of the card a reader actually reads.
-
-The sentence carries what kind of thing it was, which is why the facts stated
-under the title do not. Between them the card says "watched an episode" once
-rather than putting the word "episode" in three places.
-
-Where the shelf is the point, the badge beside it is what names the shelf, so
-the sentence stops at what was added. "Added a movie to their watchlist" beside
-a badge reading WATCHLIST says it twice and is long enough to push the moment
-onto a line of its own.
-
-An evening of episodes says which ones, in the notation the site writes an
-episode in everywhere: "watched S03E06–E07". Three evenings on one season used
-to read as three identical cards, because a shelf state is all a card had to go
-on and a season under way says the same thing every night. Bare numbers were not
-enough either — "watched episodes 6 and 7" beside a series title leaves out the
-one thing that would place them, and this line has room for no more words.
-
-Past a few stretches the numbers give way to the count: a byline is one line.
-
-A note from a server that logs no movies says nothing here. It is somebody
-talking, and the card lets them talk rather than inventing a verb for them.
-{% endcomment %}
+{% comment %}Takes `card`. A season graded after the day it was finished reads as rated, not as
+tonight's viewing.{% endcomment %}
 {% episode_span card.details.episode_spans as episodes_said %}
 {% if card.kind == 'movie' %}
     {% if card.state == 'watched' %}{% translate "watched a movie" context "what somebody did" as said %}
     {% elif card.state == 'watchlist' %}{% translate "added a movie" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'episode' %}
-    {% comment %}Which episode, not merely that there was one — the number is on
-    the card either way, and a sentence that leaves it out beside a sentence that
-    states it is two ways of saying one thing.{% endcomment %}
     {% if card.state == 'watchlist' %}{% translate "added an episode" context "what somebody did" as said %}
     {% elif card.details.episode_number and card.details.episode_code %}{% blocktranslate with episodes=card.details.episode_code context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
     {% else %}{% translate "watched an episode" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'season' %}
-    {% if card.state == 'watched' %}{% translate "finished a season" context "what somebody did" as said %}
+    {% if card.afterwards == 'review' %}{% translate "reviewed a season" context "what somebody did" as said %}
+    {% elif card.afterwards == 'rating' or card.state == 'watched' and card.rated_later %}{% translate "rated a season" context "what somebody did" as said %}
+    {% elif card.state == 'watched' %}{% translate "finished a season" context "what somebody did" as said %}
     {% elif card.state == 'watching' %}
         {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
         {% elif card.details.episodes_watched %}{% blocktranslate count counter=card.details.episodes_watched context "what somebody did" asvar said trimmed %}watched {{ counter }} episode{% plural %}watched {{ counter }} episodes{% endblocktranslate %}
@@ -48,7 +20,9 @@ talking, and the card lets them talk rather than inventing a verb for them.
     {% elif card.state == 'watchlist' %}{% translate "added a season" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a season" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'show' %}
-    {% if card.state == 'watched' %}{% translate "finished a series" context "what somebody did" as said %}
+    {% if card.afterwards == 'review' %}{% translate "reviewed a series" context "what somebody did" as said %}
+    {% elif card.afterwards == 'rating' or card.state == 'watched' and card.rated_later %}{% translate "rated a series" context "what somebody did" as said %}
+    {% elif card.state == 'watched' %}{% translate "finished a series" context "what somebody did" as said %}
     {% elif card.state == 'watching' %}
         {% if episodes_said %}{% blocktranslate with episodes=episodes_said context "what somebody did" asvar said trimmed %}watched {{ episodes }}{% endblocktranslate %}
         {% elif card.details.episodes_watched %}{% blocktranslate count counter=card.details.episodes_watched context "what somebody did" asvar said trimmed %}watched {{ counter }} episode{% plural %}watched {{ counter }} episodes{% endblocktranslate %}

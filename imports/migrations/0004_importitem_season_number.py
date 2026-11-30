@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('imports', '0003_alter_importjob_source'),
+        ("imports", "0003_alter_importjob_source"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='importitem',
-            name='season_number',
+            model_name="importitem",
+            name="season_number",
             field=models.PositiveSmallIntegerField(blank=True, null=True),
         ),
     ]

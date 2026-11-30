@@ -1,10 +1,6 @@
 {% load i18n %}
-{% comment %}What one row of a film's history offers. A viewing is edited or
-deleted on its own; a watchlist entry belongs to the film, so it names the film.
-Takes `row` and `movie`.{% endcomment %}
-{% comment %}A gesture the member has already taken back offers nothing: it has
-left the shelf, and the post it published is not this control's to touch.
-{% endcomment %}
+{% comment %}What one row of a film's history offers; a watchlist entry belongs to the film, so it names it. Takes `row` and `movie`.{% endcomment %}
+{% comment %}A gesture already taken back offers nothing: its post is not this control's to touch.{% endcomment %}
 {% if row.removed %}
 {% elif row.kind == 'watched' %}
   <a href="{% url 'edit_watched' row.id %}">{% translate "Edit" %}</a>

@@ -1,19 +1,7 @@
 {% load i18n %}
-{% comment %}
-Where a page is, for the pages the bar cannot honestly light: a movie, an
-episode, a permalink, somebody else's account, a form opened from one of them.
-
-The ancestors are fixed, never the page you happened to come from. A movie's
-address is also its name in the Fediverse — every server that dereferences it
-must get the same page back, so it cannot vary by who arrived from where.
-
-    crumbs  — the ancestors, root first, each one {url, label}; build the
-              list with the crumbs tag of moviebuff/templatetags/trail.py
-    current — the page itself, named but not linked, the way a trail ends. The
-              span around it is not decoration: a step is a box the height of
-              the trail, so that a click anywhere on the words counts and a
-              label too long for the line is cut — see app.css.
-{% endcomment %}
+{% comment %}Takes `crumbs` (root first, from the crumbs tag) and `current`.
+Ancestors are fixed, never where you came from: a movie's address must return the same page to every server.{% endcomment %}
+{% if crumbs %}
 <nav class="app-breadcrumb" id="app-breadcrumb" aria-label="{% translate 'Breadcrumb' %}">
     <div class="container">
         <ol class="breadcrumb mb-0">
@@ -24,3 +12,4 @@ must get the same page back, so it cannot vary by who arrived from where.
         </ol>
     </div>
 </nav>
+{% endif %}

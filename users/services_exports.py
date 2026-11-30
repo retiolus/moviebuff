@@ -1,8 +1,4 @@
-"""A member's archive of their data: asking for one, finishing it, and forgetting it.
-
-What goes into the archive is built by :func:`moviebuff.export.write_archive`; this
-holds only the life of the file and of the row that points at it.
-"""
+"""A member's archive of their data: asking for one, finishing it, and forgetting it."""
 
 from __future__ import annotations
 
@@ -26,8 +22,7 @@ from .models import EXPORT_EVERY, EXPORT_KEPT_FOR, DataExport
 
 logger = logging.getLogger(__name__)
 
-# How long a file nothing points at is left alone: a build in progress, or one that has
-# written its file and not yet its row, is younger than this.
+# How long a file nothing points at is left alone: its build may not have written the row yet.
 ORPHAN_AFTER = timedelta(days=1)
 
 
@@ -56,10 +51,7 @@ def is_available(export: DataExport, *, now: datetime | None = None) -> bool:
 
 
 def next_export_at(user, *, now: datetime | None = None) -> datetime | None:
-    """When the member may ask again, or ``None`` if they may ask now.
-
-    A build that failed does not count: it is the server's fault, not a use of the day.
-    """
+    """When the member may ask again, or ``None`` now; a failed build does not count."""
     now = now or timezone.now()
     recent = (
         user.data_exports.filter(failed_at__isnull=True, created_at__gt=now - EXPORT_EVERY)
@@ -73,8 +65,7 @@ def next_export_at(user, *, now: datetime | None = None) -> datetime | None:
 def ask_for_export(user) -> DataExport | None:
     """Record that ``user`` asks for an archive, or return ``None`` if one was asked for today.
 
-    The member's row is locked so that two taps on a slow phone make one archive, not two.
-    The caller queues the build once the row is committed.
+    The row is locked so two taps on a slow phone make one archive. The caller queues the build.
     """
     get_user_model().objects.select_for_update().get(pk=user.pk)
     if next_export_at(user) is not None:
@@ -109,8 +100,7 @@ def publish(part: Path, name: str) -> int:
 def build_export(export: DataExport) -> bool:
     """Build the archive ``export`` stands for, tell its member, and say whether it is ready.
 
-    A build that fails is marked and logged without the member's data: what went wrong is
-    named by the kind of error and the export's number, never by its message.
+    A failed build is logged by error kind and export number, never by message (member data).
     """
     # Imported here: the archive reads every app, which the users app may not at import time.
     from moviebuff.export import write_archive
@@ -158,7 +148,7 @@ def fail(export: DataExport) -> None:
 def drop_old_exports(*, now: datetime | None = None) -> int:
     """Delete the archives past their days, the rows whose file is gone, and stray files.
 
-    Returns how many rows went. A file goes with its row (``users.models.remove_the_archive``).
+    Returns how many rows went.
     """
     now = now or timezone.now()
     cutoff = now - EXPORT_KEPT_FOR

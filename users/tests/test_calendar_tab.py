@@ -35,7 +35,6 @@ class CalendarTabTests(TestCase):
         offered = self.client.get(reverse("actor", args=["bob"]))
         self.assertNotContains(offered, "?tab=calendar")
 
-        # Hiding the tab is decoration; the guard is what makes it private.
         asked = self._page(username="bob")
         self.assertEqual(asked.context["active_tab"], "activity")
 
@@ -54,7 +53,6 @@ class CalendarTabTests(TestCase):
 
         self.assertContains(response, "Dune: Part Three")
         self.assertContains(response, "In cinemas")
-        # No per-country row for it, so the page must not imply there is one.
         self.assertContains(response, "first anywhere")
 
     def test_a_date_for_the_reader_country_flies_its_flag_instead(self):
@@ -94,9 +92,7 @@ class CalendarTabTests(TestCase):
         self.assertContains(response, "state-badge state-watchlist")
 
     def test_a_continuation_reprints_the_day_it_starts_on(self):
-        # The agenda is a flat list and the day is blanked where it repeats the
-        # line above *within the slice*, so a second page must not open on a
-        # line with no date at all.
+        # The day is blanked where it repeats within the slice: a second page must not open undated.
         for number in range(35):
             movie = Movie.objects.create(
                 tmdb_id=number + 1, title=f"Film {number:02d}", overview="", release_date=self.soon
@@ -110,7 +106,6 @@ class CalendarTabTests(TestCase):
     def test_the_calendar_stylesheet_comes_with_every_page_that_offers_the_tab(self):
         User.objects.create_user(username="bob", password="pw")
 
-        # Opened in place from another tab, the calendar keeps the head it found.
         self.assertContains(self.client.get(reverse("actor", args=["alice"])), "users/calendar.css")
         self.assertNotContains(
             self.client.get(reverse("actor", args=["bob"])), "users/calendar.css"

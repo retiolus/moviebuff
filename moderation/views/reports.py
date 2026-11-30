@@ -47,7 +47,8 @@ from ..services.reports import (
     report_reopen,
     reports_close,
 )
-from .log import shown
+from .choices import NEWEST, OLDEST, newest_first, one_of
+from .log import lines_shown
 from .members import leaving_refusal
 
 PER_PAGE = 30
@@ -63,21 +64,18 @@ MEMBER_ACTIONS = (
 
 def _filters(request) -> dict:
     """What the queue is narrowed to, read off the address and kept to known values."""
-    asked = request.GET
-
-    def one_of(name, allowed, default=""):
-        value = asked.get(name, default)
-        return value if value in allowed else default
 
     def typed(name):
         # A NUL is no text anybody typed, and PostgreSQL refuses it in a query.
-        return asked.get(name, "").replace("\x00", "").strip()[:SEARCH_MAX]
+        return request.GET.get(name, "").replace("\x00", "").strip()[:SEARCH_MAX]
 
+    state = one_of(request, "state", REPORT_STATES, "open")
     return {
-        "state": one_of("state", REPORT_STATES, "open"),
-        "origin": one_of("origin", ReportOrigin.values),
-        "category": one_of("category", ReportCategory.values),
-        "place": one_of("place", REPORT_PLACES),
+        "state": state,
+        "newest_first": newest_first(request, OLDEST if state == "open" else NEWEST)[1],
+        "origin": one_of(request, "origin", ReportOrigin.values),
+        "category": one_of(request, "category", ReportCategory.values),
+        "place": one_of(request, "place", REPORT_PLACES),
         "server": typed("server").lower().removeprefix("https://").strip("/"),
         "account": typed("account"),
         "words": typed("q"),
@@ -98,6 +96,7 @@ def moderation_reports(request):
             "reports": page.object_list,
             "next_page_url": next_page_url,
             "filters": filters,
+            "default_newest": filters["state"] != "open",
             "origins": ReportOrigin.choices,
             "categories": ReportCategory.choices,
             "outcomes": ReportOutcome.choices,
@@ -152,7 +151,7 @@ def _member_form(report, data=None):
 
 def _report_page(request, report, *, close_form=None, note_form=None, category_form=None):
     who = described_account(report.account) if report.account else None
-    lines = [shown(line) for line in report_history(report)]
+    lines = lines_shown(report_history(report))
     snapshots = snapshots_as_drawn(report)
     copied = {snapshot.note_id for snapshot in snapshots}
     remote = bool(report.account) and not is_local_iri(report.account)
@@ -187,14 +186,15 @@ def _report_page(request, report, *, close_form=None, note_form=None, category_f
             "may_open_servers": can(request.user, Capability.MANAGE_FEDERATION),
             "others_open": open_reports_on(report),
             "snapshots": snapshots,
-            # Named by the report with no copy: reported before copies were
-            # kept, or kept past the time copies are.
+            # Named by the report with no copy: reported before copies were kept, or past their
+            # retention.
             "uncopied": [note_id for note_id in report.posts if note_id not in copied],
             "notes": [_signed(note) for note in report.notes.all()],
             "closed_by": _handle(report.resolved_by.get_username() if report.resolved_by else ""),
             "notice": getattr(report, "notice", None),
             "mail_on": can_send(),
             "history": lines,
+            "log_back": reverse("moderation_report", args=[report.pk]),
             "close_form": close_form
             or CloseForm(initial={"outcome": ReportOutcome.ACTION_TAKEN} if acted else None),
             "note_form": note_form or NoteForm(),
@@ -291,9 +291,8 @@ def moderation_report_forward(request, report_id):
 @staff_required(Capability.MANAGE_REPORTS)
 @require_POST
 def moderation_report_account(request, report_id):
-    """Limit or suspend the reported account, or remove the posts the report names.
-
-    The report is left open: the page offers to close it as acted on.
+    """Limit or suspend the reported account, or remove its posts the report names; the report stays
+    open.
     """
     report = _report(report_id)
     if not report.account or is_local_iri(report.account):
@@ -334,9 +333,8 @@ def moderation_report_account(request, report_id):
 @staff_required(Capability.MANAGE_REPORTS)
 @require_POST
 def moderation_report_member(request, report_id):
-    """Decide about the reported member, or remove the entries the report names.
-
-    The report is left open: the page offers to close it as acted on.
+    """Decide about the reported member, or remove the entries the report names; the report stays
+    open.
     """
     report = _report(report_id)
     member = member_for_actor(report.account) if report.account else None

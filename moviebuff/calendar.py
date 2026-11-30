@@ -1,21 +1,4 @@
-"""What a member's shelves have coming, as one list of days.
-
-The shelves say what somebody cares about; the catalogue says when each of those
-things arrives. This is the join, and its unit is the **release event** — a
-plain dict, minted here the way :mod:`moviebuff.shelves` mints a poster card,
-so that an agenda and a month grid draw one shape rather than two.
-
-An event is computed and never stored. It is a fact about a shelf, and a shelf
-changes under it every time somebody watches a title or adds one to a watchlist:
-the day a film opens is worth keeping, and "the day a film Alice is waiting for
-opens" is worth working out when she asks.
-
-Four things have to be legible at a glance, and each is carried by exactly one
-thing so none of them can drift: what kind of thing it is and what kind of
-release, both by the glyph — a ticket, a cloud, a disc and a broadcast tower say
-film-or-series by construction — which shelf it is on, by the colour the rest of
-the site already gives that shelf, and when, by the day it sits under.
-"""
+"""What a member's shelves have coming, as a list of release events (plain dicts, never stored)."""
 
 from __future__ import annotations
 
@@ -32,7 +15,15 @@ from fedi.services.tv import episode_code
 from moviebuff.facts import flag
 from moviebuff.iso_names import country_name
 from moviebuff.pagination import page_of
-from moviebuff.shelves import MOVIE, SERIES, WATCHED, WATCHING, WATCHLIST, asked_kind
+from moviebuff.shelves import (
+    KIND_NAMES,
+    MOVIE,
+    SERIES,
+    WATCHED,
+    WATCHING,
+    WATCHLIST,
+    asked_kind,
+)
 from moviebuff.where_to_watch import watch_offers
 from movies.models import MovieRelease, Watchlist
 from movies.selectors import films_dated_in, releases_between, watched_movies
@@ -46,35 +37,24 @@ from tv.selectors import (
 
 AGENDA = "agenda"
 MONTH = "month"
-# What an address that names no shape asks for. Not a shape of its own: both are
-# drawn and the stylesheet keeps the one the screen has room for, because the
-# server is never told how wide that screen is and the answer differs — a month
-# grid is the better overview on a desk and unreadable on a phone, where what a
-# calendar has to be is a list of days.
+# Both shapes are drawn and the stylesheet keeps the one the screen has room for: the server never
+# knows the width.
 AUTO = "auto"
 
-# What a member may add to the calendar beyond what it opens on. "Watching" is
-# not among them because it is not a choice: a calendar of what is coming that
-# left out the series somebody is in the middle of would be answering a
-# different question.
+# Optional additions to the calendar; "Watching" is not one: a series under way always belongs on
+# it.
 SCOPES = (WATCHED, WATCHLIST)
 
-# How far an agenda reaches. It is anchored on today and rolls with it — a
-# month's window would leave the agenda three days long on the 28th, which is
-# the one shape a list of what is coming must never take.
+# Anchored on today and rolling: a month window would leave the agenda three days long on the 28th.
 PAST_DAYS = 7
 AHEAD_DAYS = 365
 
 ENTRIES_PER_PAGE = 30
 
-# How many pills fit in a day of the month grid before it stops naming them and
-# says how many more there are. Four is what a phone-width cell holds.
+# Pills per day of the month grid before "N more"; four fit a phone-width cell.
 MONTH_CELL_PILLS = 4
 
-# The four kinds of arrival, and the one glyph each is known by. Three of them
-# already say film — nothing is broadcast to a cinema, and no series is pressed
-# to a disc — so the glyph carries the kind of thing as well as the kind of
-# release, and no second mark is needed to tell a film from an episode.
+# The four kinds of arrival and their glyph; the glyph also tells a film from an episode.
 BROADCAST = "broadcast"
 RELEASE_KINDS = {
     MovieRelease.CINEMA: ("ticket-perforated", _("In cinemas")),
@@ -83,38 +63,22 @@ RELEASE_KINDS = {
     BROADCAST: ("broadcast", _("On air")),
 }
 
-# Where a title stands, as one word. Carried on the entry rather than looked up
-# in a template, because it has to reach places a badge cannot go — the hover
-# text of a pill in the month grid, where the shelf would otherwise be said in
-# colour and nothing else. The same three msgids the badge uses, under the same
-# context, so a pill and a badge can never come to say it differently.
+# A title's standing as one word, on the entry because a pill's hover text has no badge; same msgids
+# as the badge.
 SHELF_WORDS = {
     WATCHING: pgettext_lazy("activity badge", "Watching"),
     WATCHLIST: pgettext_lazy("activity badge", "Watchlist"),
     WATCHED: pgettext_lazy("activity badge", "Watched"),
 }
 
-# Which shelf a title is said to be on when it is honestly on two. Progress and
-# intention are independent axes here, so a series can be under way and on a
-# watchlist at once; a calendar has one badge to give and gives it to the
-# strongest fact. Under way now beats meant to be watched, which beats finished.
+# One badge per title on two shelves: under way beats meant to be watched, which beats finished.
 _SHELF_ORDER = (WATCHING, WATCHLIST, WATCHED)
 
 
 def reading(request, today):
-    """Return how the address asks for the calendar to be read.
+    """Return how the address asks for the calendar to be read; unreadable values fall back.
 
-    Everything unreadable falls back rather than failing, the way
-    :func:`moviebuff.shelves.arrangement` does and for the same reason: an
-    address is typed, shared and kept in a bookmark long after the shelf it was
-    written for has changed under it.
-
-    An address that names none gets :data:`AUTO`, which is both shapes drawn
-    once and picked between by width. So does one that names the month: a phone
-    reads the calendar as the agenda and nothing else — seven columns of fifty
-    pixels drew a dot per day and said nothing about what the dot was — so the
-    month is a desk's shape, and asking for it is asking for what a desk shows
-    anyway. The agenda, asked for, is the agenda at every width.
+    The month is a desk's shape: asking for it gives :data:`AUTO`, which picks by width.
     """
     asked_view = request.GET.get("view", "")
     view = AGENDA if asked_view == AGENDA else AUTO
@@ -125,17 +89,19 @@ def reading(request, today):
     carried = [("scope", scope) for scope in scopes] + ([("kind", kind)] if kind else [])
     return {
         "view": view,
-        # Which shapes this reading draws. Both under AUTO, so a template asks
-        # these rather than comparing the view to a name it would get wrong.
+        # Which shapes this reading draws: both under AUTO.
         "shows_agenda": view in (AUTO, AGENDA),
         "shows_month": view in (AUTO, MONTH),
         "scopes": scopes,
         "shows_watched": WATCHED in scopes,
         "shows_watchlist": WATCHLIST in scopes,
         "kind": kind,
-        # What every link that walks or reshapes the calendar takes along, so
-        # that neither quietly changes what it covers. Appended to an address
-        # that already names the tab.
+        "summary": [
+            *([KIND_NAMES[kind]] if kind else []),
+            *([_("All of my watchlist")] if WATCHLIST in scopes else []),
+            *([_("Things I have watched")] if WATCHED in scopes else []),
+        ],
+        # What every link that walks or reshapes the calendar takes along.
         "carried": f"&{urlencode(carried)}" if carried else "",
         "today": today,
         "month": month,
@@ -152,8 +118,7 @@ def _asked_month(asked, today):
         wanted = datetime.date(int(year), int(month), 1)
     except (AttributeError, TypeError, ValueError):
         return today.replace(day=1)
-    # Five years either way. Past that it is a typo or a crawler, and a calendar
-    # of the year 900 is a page nobody meant to open.
+    # Five years either way; past that it is a typo or a crawler.
     if abs(wanted.year - today.year) > 5:
         return today.replace(day=1)
     return wanted
@@ -168,11 +133,7 @@ def _shift_month(month, by):
 def window(how, *, view=None):
     """The first and last day a shape of the reading covers.
 
-    The agenda rolls with today and the grid covers the weeks it draws, so the
-    two ask for different windows out of the same reading. Under :data:`AUTO`
-    both are drawn, so what is fetched has to cover both — and each shape is
-    then held to its own window, or an agenda would silently start five weeks
-    back because the grid sharing its page draws that far.
+    Under :data:`AUTO` the fetch covers both shapes, each held to its own window.
     """
     view = view or how["view"]
     if view == MONTH:
@@ -187,12 +148,7 @@ def window(how, *, view=None):
 
 
 def month_days(month):
-    """Every day the grid for ``month`` draws, whole weeks included.
-
-    The week starts where the reader's language starts it — Monday in French,
-    Sunday in English — which Django already knows and no page here should
-    hardcode.
-    """
+    """Every day the grid for ``month`` draws, whole weeks included."""
     first_weekday = int(get_format("FIRST_DAY_OF_WEEK"))
     last = stdlib_calendar.monthrange(month.year, month.month)[1]
     lead = (_weekday(month) - first_weekday) % 7
@@ -205,31 +161,18 @@ def month_days(month):
 def _weekday(day):
     """Which day of the week it is, counted the way Django counts.
 
-    Two conventions meet here and they are off by one: Python numbers a week
-    from Monday, and ``FIRST_DAY_OF_WEEK`` numbers it from Sunday. Mixing them
-    silently draws a grid one day out, which reads as a working calendar until
-    somebody notices their Saturday film is on a Friday.
+    Python counts from Monday, ``FIRST_DAY_OF_WEEK`` from Sunday: mixing them is a day out.
     """
     return (day.weekday() + 1) % 7
 
 
 def weekday_heads(month):
-    """The seven column heads, starting on the day the language starts on.
-
-    Days rather than words: the template writes each in the reader's language
-    with the date filter, so no list of weekday names is spelled here and none
-    becomes a string somebody has to translate.
-    """
+    """The seven column heads, as days: the template writes each in the reader's language."""
     return month_days(month)[:7]
 
 
 def entries(user, *, how, country):
-    """Every release on ``user``'s shelves inside the window, in order.
-
-    Ten queries whatever the shelves hold: the shelves themselves, then one
-    query for the films' dates and one for the episodes. Fewer when the reading
-    keeps one kind: the other kind's shelves are not read at all.
-    """
+    """Every release on ``user``'s shelves inside the window, in order, in ten queries at most."""
     start, end = window(how)
     films, film_shelf = _films(user, how) if how["kind"] != SERIES else ({}, {})
     shows, show_shelf = _shows(user, how) if how["kind"] != MOVIE else ({}, {})
@@ -258,8 +201,7 @@ def _shows(user, how):
     shows, shelf = {}, {}
     reading_order = [(WATCHED, watched_shows if how["shows_watched"] else None)]
     reading_order.append((WATCHLIST, watchlist_shows if how["shows_watchlist"] else None))
-    # Last, so that it wins: a series under way is the strongest thing a shelf
-    # says about it, and the badge says one thing.
+    # Last, so that it wins: a series under way is the strongest fact a shelf holds.
     reading_order.append((WATCHING, watching_shows))
     for state, read in reading_order:
         if read is None:
@@ -280,10 +222,7 @@ def _stronger(held, offered):
 def _film_entries(films, film_shelf, how, *, country, start, end):
     """One entry per release of each film, per kind, inside the window.
 
-    Where this server holds no date at all for a film in the reader's country,
-    the three worldwide columns stand in — otherwise a calendar is empty until
-    a warming pass has been round, which is days on a long watchlist. It is
-    marked as the guess it is rather than being flown under the reader's flag.
+    Without a date for the reader's country the worldwide columns stand in, marked as a guess.
     """
     if not films:
         return []
@@ -300,9 +239,8 @@ def _film_entries(films, film_shelf, how, *, country, start, end):
             if start <= day <= end:
                 found.append(_film_entry(movie, film_shelf[movie_id], kind, day, country=""))
     if not how["shows_watchlist"]:
-        # What the calendar opens on: a film is on it because it is still to
-        # come. Asking for the watchlist in full is what brings back the ones
-        # that already opened.
+        # The calendar opens on films still to come; the full watchlist brings back those already
+        # opened.
         found = [
             entry for entry in found if entry["shelf"] != WATCHLIST or entry["day"] >= how["today"]
         ]
@@ -347,11 +285,7 @@ def _film_entry(movie, shelf, kind, day, *, country):
 def _episode_entries(user, shows, show_shelf, *, start, end):
     """One entry per episode airing in the window, and a stand-in where none is.
 
-    A series nobody has opened a season of has no episode rows at all, and its
-    ``next_air_date`` is the only forward date it carries. That stand-in is the
-    difference between a useful calendar and an empty one for exactly the series
-    this page exists for, so it is drawn — without an episode number, because
-    there is none to give.
+    A series with no episode rows has only ``next_air_date``, drawn without an episode number.
     """
     if not shows:
         return []
@@ -398,7 +332,6 @@ def _episode_entry(show, shelf, day, *, key, detail, name):
         "href": show.get_absolute_url(),
         "poster_url": show.poster_url_card,
         "detail": detail,
-        # An episode named after its own number says nothing twice.
         "name": "" if not name or name.strip() == detail else name,
         "where": _where(show.watch_providers, "") or _first(show.networks),
         "country": "",
@@ -423,19 +356,15 @@ def _first(names):
 def agenda(request, found, *, today):
     """One screenful of the agenda, and the address that continues it.
 
-    A flat list of entries, each carrying its own day — never nested day
-    groups. What continues the list swaps a slice in beside what is already
-    there, and a repeated day heading arriving as the parent of the entries
-    under it is a heading that takes them away with it.
+    A flat list, never nested day groups: a continuation swaps a slice in beside what is there.
     """
     page_obj, next_page_url = page_of(request, found, ENTRIES_PER_PAGE)
     shown = list(page_obj)
     for before, entry in zip([None, *shown], shown, strict=False):
-        # Blanked where it repeats the line above *within this slice*, so the
-        # first entry of every continuation prints the day it starts on.
+        # Blanked where it repeats the line above within this slice, so a continuation prints its
+        # first day.
         entry["repeats_day"] = before is not None and before["day"] == entry["day"]
         # The agenda opens a week in the past, so where today is has to be said.
-        # The grid marks its own cell; this is the list's half of that.
         entry["today"] = entry["day"] == today
     return page_obj, next_page_url, shown
 
@@ -459,8 +388,7 @@ def month_grid(found, how):
     return {
         "weeks": [days[start : start + 7] for start in range(0, len(days), 7)],
         "heads": weekday_heads(how["month"]),
-        # What this month holds, not what was fetched: under AUTO the fetch
-        # covered the agenda's year as well, and "Nothing this month" has to
-        # mean this month.
+        # What this month holds, not what was fetched: under AUTO the fetch covers the agenda's year
+        # too.
         "holds": sum(len(by_day.get(day, [])) for day in drawn),
     }

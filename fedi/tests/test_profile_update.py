@@ -83,8 +83,8 @@ class ProfileUpdateTests(TestCase):
         self.assertIn("https://www.w3.org/ns/activitystreams#Public", payload["to"])
         self.assertIn(self.user.fediactor.followers_url, payload["cc"])
         self.assertIn("https://www.w3.org/ns/activitystreams", payload["@context"])
-        # The context belongs to the activity; the object inside does not carry
-        # a second copy of it.
+        # The context belongs to the activity; the object inside does not carry a second copy of
+        # it.
         self.assertNotIn("@context", payload["object"])
 
     def test_something_that_never_left_this_server_tells_nobody(self):

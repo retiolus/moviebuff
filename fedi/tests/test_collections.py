@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import requests
 import urllib3
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase
 
 from fedi.services.collections import (
     MAX_BODY_BYTES,
@@ -51,13 +51,9 @@ class DrippingResponse(FakeResponse):
         return self.raw.read()
 
 
-@override_settings(ACTIVITYPUB_USER_AGENT="MovieBuff")
 class CollectionWalkTests(SimpleTestCase):
     def setUp(self):
-        # A page is dialled at an address that was judged, so the names these
-        # walks are written against have to be ones this server would dial. The
-        # check is stood in for rather than the resolver, so that no test here
-        # reaches for a name at all — what it refuses is its own test, below.
+        # The address check is stood in for, not the resolver, so no test here reaches for a name.
         judged = patch(
             "fedi.services.collections.checked_addresses", return_value=[A_PUBLIC_ADDRESS]
         )
@@ -259,7 +255,6 @@ class CollectionWalkTests(SimpleTestCase):
                     start_url="https://remote.example/outbox?page=2",
                 )
             )
-        # Resumed where it was told to, and read no page above it.
         self.assertEqual(walked, [([{"id": "b"}], "")])
 
     def test_a_cursor_pointing_off_the_host_is_refused(self):
@@ -275,11 +270,6 @@ class CollectionWalkTests(SimpleTestCase):
         get.assert_not_called()
 
     def test_a_collection_given_by_reference_is_dereferenced(self):
-        """A note hangs its replies off itself as an id and a type, and no more.
-
-        Read as a page that is an empty one, and every conversation came back
-        empty with its address sitting right there in the object.
-        """
         pages = {
             "https://remote.example/notes/1/replies": {
                 "type": "Collection",
@@ -295,7 +285,6 @@ class CollectionWalkTests(SimpleTestCase):
         self.assertEqual(items, ["https://mamot.example/notes/answer"])
 
     def test_a_collection_that_says_it_is_empty_is_believed(self):
-        """Carrying nothing and saying nothing are told apart by the key, not the list."""
         with patch("fedi.services.collections.signed_get") as asked:
             items = collection_items(
                 {"id": "https://remote.example/notes/1/replies", "type": "Collection", "items": []},

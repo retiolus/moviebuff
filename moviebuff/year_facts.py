@@ -1,10 +1,6 @@
-"""The facts a member's year is drawn from, gathered once and kept as they were.
+"""A member's year's facts, gathered once and kept as they were for a recap shared by link.
 
-The year tab gathers them afresh on every read. A recap shared by link keeps
-them: which titles were seen when, the grades given and the grades of everyone
-else on the day it was made. What a title is called and what its poster looks
-like are read from the catalogue again, so a recap follows a corrected title
-rather than freezing a typo.
+Titles and posters are read again from the catalogue, so a recap follows a corrected title.
 """
 
 from __future__ import annotations
@@ -81,11 +77,7 @@ def _viewing(pk: int, viewing: Viewing) -> list:
 
 
 def revive(data: dict) -> Facts:
-    """Facts read back from :func:`snapshot`, titles fetched in two queries.
-
-    A title gone from the catalogue since is left out, the way a deleted film
-    leaves every shelf it was on.
-    """
+    """Facts read back from :func:`snapshot`; a title gone from the catalogue since is left out."""
     movies = Movie.objects.in_bulk(
         {row[0] for row in data["films"]}
         | set(data["caught"])

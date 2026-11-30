@@ -22,8 +22,7 @@ from .services.servers import noticed
 def _first_seen(server: str) -> None:
     """Have the servers kept read again when one under a blocked domain is new here.
 
-    Once the row is committed: forgotten before, the list could be read again
-    by another process without it, and kept so for as long as it is cached.
+    Runs once committed, or another process could read the list without it and cache that.
     """
     if server and server not in kept_servers() and domain_block_of(server):
         transaction.on_commit(forget_domain_blocks)
@@ -42,8 +41,8 @@ def _answer_held(sender, instance, created, **kwargs):
         _first_seen(instance.author_server)
 
 
-# A peer's title that named the work is pending again once it is gone, and
-# nothing else would have its list read: the list itself did not change.
+# A peer's title that named the work is pending again once it is gone; the list itself did not
+# change.
 @receiver(pre_delete, sender=Movie)
 def _film_leaves_peers_lists(sender, instance, **kwargs):
     schedule_reads(FediRemoteList.objects.filter(items__movie=instance))

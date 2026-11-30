@@ -16,6 +16,6 @@ class ImportItemAdmin(admin.ModelAdmin):
     list_display = ("id", "job", "kind", "title", "year", "state", "selected")
     list_filter = ("kind", "state", "selected")
     search_fields = ("title", "source_ref")
-    # A job holds hundreds of rows and each one names three catalogue objects;
-    # drawing them as selects would fetch the whole catalogue per page.
+    # Selects would fetch the whole catalogue per page: a job holds hundreds of rows with three
+    # objects each.
     raw_id_fields = ("job", "movie", "show", "season")

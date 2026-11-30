@@ -8,7 +8,6 @@
 
 {% block content %}
 <section aria-labelledby="home-title">
-  <!-- Hero -->
   <div class="home-hero p-4 p-md-5 mb-4">
     <div class="col-lg-10">
       <h1 id="home-title" class="display-6 mb-2 home-hero-title">{% trans "Welcome to MovieBuff" %}</h1>
@@ -16,7 +15,6 @@
         {% blocktrans %}Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface.{% endblocktrans %}
       </p>
 
-      <!-- Quick search -->
       <form class="input-group mb-3 home-hero-search" method="get" action="{% url 'search' %}" role="search" aria-label="{% trans 'Search for a movie or series' %}">
         <input type="text" name="q" class="form-control" placeholder="{% trans 'Search for a movie or series…' %}" aria-label="{% trans 'Movie or series title' %}">
         <button class="btn btn-primary" type="submit">
@@ -24,8 +22,7 @@
         </button>
       </form>
 
-      {% comment %}This page only ever answers a guest: whoever is signed in
-      is sent to their own movies before it renders.{% endcomment %}
+      {% comment %}A guest only: whoever is signed in is sent to their own movies before it renders.{% endcomment %}
       <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-primary" href="{% url 'register' %}"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% trans "Register" %}</a>
         <a class="btn btn-outline-secondary" href="{% url 'local_timeline' %}"><i class="bi bi-broadcast me-1" aria-hidden="true"></i>{% trans "See what people are watching" %}</a>
@@ -33,7 +30,6 @@
     </div>
   </div>
 
-  <!-- Features -->
   <div class="row g-3 g-md-4 mb-4" aria-label="{% trans 'Key features' %}">
     <div class="col-12 col-md-4">
       <div class="card h-100">
@@ -74,7 +70,7 @@
   <div class="alert alert-warning" role="alert">
     <h2 class="h6 mb-2">{% trans "Disclaimer" %}</h2>
     <p class="mb-1 small">
-      {% blocktrans %}This server is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information.{% endblocktrans %}
+      {% blocktrans %}This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information.{% endblocktrans %}
     </p>
     <p class="mb-0 small">
       {% blocktrans %}For more information, visit the{% endblocktrans %}

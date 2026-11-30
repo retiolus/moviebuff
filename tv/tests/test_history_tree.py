@@ -1,23 +1,6 @@
-"""A page's history answers for everything under it, folded into gestures.
+"""A page's history answers for everything under it, folded into gestures."""
 
-The series page used to draw two lines however much had happened: the history
-filtered on one column, so a season marked whole and its ten episodes ticked off
-left the series with its own row and nothing else. It reads downwards now — a
-series answers for its seasons and their episodes, a season for its episodes, an
-episode for itself.
-
-Reading downwards forces two things that were free before. A row from below has
-to name what it is about, or rows drawn from three levels are indistinguishable
-— and a row about the page itself must not, or its own page repeats its heading
-down every line. And every control has to aim at the row's own subject: a Delete
-that assumed the page's subject was right exactly once and wrong on every row
-beneath it.
-
-What is listed is gestures, not writes. The ten episodes a viewing swept in are
-that viewing, and the six ticked off in a run are that run; both fold into the
-row that caused them rather than burying it.
-"""
-
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -27,15 +10,21 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from notifications.tests.harness import a_member
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.selectors import subject_history
-from tv.services import (
-    quick_watch,
-    set_progress,
-    set_watched,
-    set_watchlist,
-    settle_watch_session,
+from tv.models import (
+    TvEpisode,
+    TvProgress,
+    TvSeason,
+    TvShow,
+    TvWatch,
+    TvWatchlist,
+    TvWatchSession,
 )
+from tv.selectors import subject_history
+from tv.services.progress import set_progress
+from tv.services.runs import settle_watch_session
+from tv.services.viewings import quick_watch, set_watched
+from tv.services.watchlist import set_watchlist
+from tv.tests.factories import rewritten
 
 
 class HistoryReadsDownwardsTests(TestCase):
@@ -57,14 +46,20 @@ class HistoryReadsDownwardsTests(TestCase):
     def kinds(self, subject):
         return [row["kind"] for row in subject_history(subject, self.user)]
 
+    def test_the_latest_gesture_is_on_top(self):
+        set_watchlist(self.user, self.show)
+        TvWatchlist.objects.filter(user=self.user).update(
+            added_date=timezone.now() - timedelta(days=30)
+        )
+        set_watched(self.user, self.s2, episodes_watched=self.e2)
+
+        self.assertEqual(self.kinds(self.show), ["watch", "watchlist"])
+
     def labels(self, subject):
         return [row["label"] for row in subject_history(subject, self.user)]
 
     def test_a_series_answers_for_what_happened_in_its_seasons(self):
         set_watched(self.user, self.s1, episodes_watched=self.e1)
-        # The viewing of season one is a gesture of the member's, and reaches the
-        # series' page named — unlike the standing it settled, which the count
-        # wrote and nobody said.
         self.assertIn("Season 1", self.labels(self.show))
 
     def test_a_season_answers_only_for_itself(self):
@@ -80,9 +75,6 @@ class HistoryReadsDownwardsTests(TestCase):
         quick_watch(self.user, self.e1[0])
         quick_watch(self.user, self.e1[1])
         rows = subject_history(self.e1[0], self.user)
-        # The run reaches this page because one of its ticks is this episode, and
-        # is drawn as that episode. So it neither names it — the heading has —
-        # nor unfolds a list holding only it.
         self.assertEqual([row["kind"] for row in rows], ["session"])
         self.assertEqual(rows[0]["label"], "")
         self.assertEqual(rows[0]["children"], [])
@@ -146,9 +138,6 @@ class GesturesNotWritesTests(TestCase):
         set_watchlist(self.user, self.season)
         set_progress(self.user, self.show, TvProgress.DROPPED)
         rows = self.rows(self.show)
-        # The standing is about the series, which is the page: named by the
-        # heading, so the row leaves it out. The intention is about a season
-        # under it, and has to say which.
         self.assertEqual(
             {(row["kind"], row["label"]) for row in rows},
             {("watchlist", "Season 1"), ("progress", "")},
@@ -156,14 +145,7 @@ class GesturesNotWritesTests(TestCase):
 
 
 class NothingIsSaidTwiceTests(TestCase):
-    """A row, and under it the same row again.
-
-    Two ways a history repeated itself. A run of one episode is drawn as that
-    episode and then unfolded a list holding only it. And a standing the count
-    wrote — nobody's gesture, and never published — was drawn beside the run that
-    caused it, under the same badge and the same date, offering a Delete that
-    cleared a row the recount wrote straight back.
-    """
+    """A row, and under it the same row again."""
 
     @classmethod
     def setUpTestData(cls):
@@ -237,16 +219,21 @@ class EveryControlAimsAtItsOwnRowTests(TestCase):
             response, reverse("tv_watchlist_remove", args=["show", self.show.id])
         )
 
+    def test_a_viewing_already_taken_back_offers_no_edit_or_delete(self):
+        watch = TvWatch.objects.create(
+            user=self.user,
+            season=self.season,
+            watched_date=timezone.now() - timedelta(days=3),
+            removed_at=timezone.now() - timedelta(days=2),
+        )
+        response = self.client.get(self.season.get_absolute_url())
+
+        self.assertNotContains(response, reverse("tv_edit_watch", args=[watch.id]))
+        self.assertNotContains(response, reverse("tv_delete_watch", args=[watch.id]))
+
 
 class TheFoldSurvivesARedatingTests(TestCase):
-    """Folding by a shared date would come undone the moment a season is redated.
-
-    A season marked part-way through is dated the day it was started; finishing it
-    weeks later moves that date to the day it was finished, here and on every
-    server holding the note. A history that matched a viewing to its episodes by
-    their dates would unfold ten rows at exactly that moment. The column says it
-    instead.
-    """
+    """Folding by a shared date would come undone the moment a season is redated."""
 
     @classmethod
     def setUpTestData(cls):
@@ -265,7 +252,6 @@ class TheFoldSurvivesARedatingTests(TestCase):
         watches = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
         self.assertEqual(len(watches[0]["children"]), 2)
 
-        # Finishing it now drags the viewing forward, away from its episodes' day.
         quick_watch(self.user, self.episodes[2])
 
         watches = [row for row in subject_history(self.show, self.user) if row["kind"] == "watch"]
@@ -275,13 +261,7 @@ class TheFoldSurvivesARedatingTests(TestCase):
 
 
 class TheHistoryNeverReadsUpwardTests(TestCase):
-    """A page answers for what is under it, and never points at what is above.
-
-    Two ways it did. A run that reached a second season is *about* the series, so
-    a season page drew it labelled with the series and linked to the series' page.
-    And an episode swept in by a season's viewing was folded into that viewing — which
-    an episode page cannot draw — so the episode's own history came out empty.
-    """
+    """A page answers for what is under it, and never points at what is above."""
 
     @classmethod
     def setUpTestData(cls):
@@ -299,12 +279,7 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
         ]
 
     def _a_run_holding_both_seasons(self):
-        """A run about the series, as one opened before runs stopped crossing.
-
-        Assembled rather than ticked: a tick in another season opens a run of its
-        own now, and the rows that predate that rule are exactly what this page
-        still has to know how to draw.
-        """
+        """A run about the series, as one opened before runs stopped crossing."""
         quick_watch(self.user, self.e1[0])
         run = TvWatchSession.objects.get(user=self.user)
         quick_watch(self.user, self.e2[0])
@@ -329,8 +304,6 @@ class TheHistoryNeverReadsUpwardTests(TestCase):
         self.assertEqual([(row["kind"], row["level"]) for row in rows], [("watch", "episode")])
 
     def test_a_run_wears_the_badge_it_actually_reached(self):
-        # Two episodes of a three-episode season is a run under way, not a season
-        # finished; every run row used to wear the same green "watched".
         TvEpisode.objects.create(season=self.s1, episode_number=3)
         TvSeason.objects.filter(pk=self.s1.pk).update(episode_count=3)
         quick_watch(self.user, self.e1[0])
@@ -368,8 +341,7 @@ class ASweptEpisodeThatSpokeTests(TestCase):
 
     def test_an_episode_given_an_audience_of_its_own_keeps_its_row(self):
         spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
-        spoke.visibility = "followers"
-        spoke.save()
+        rewritten(spoke, visibility="followers")
 
         rows = subject_history(self.show, self.user)
 
@@ -381,8 +353,7 @@ class ASweptEpisodeThatSpokeTests(TestCase):
 
     def test_one_whose_note_was_taken_down_folds_back_under_the_viewing(self):
         spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[1])
-        spoke.visibility = "followers"
-        spoke.save()
+        rewritten(spoke, visibility="followers")
         FediActivity.objects.filter(pk=spoke.activity_id).update(deleted_at=timezone.now())
 
         rows = subject_history(self.show, self.user)

@@ -1,10 +1,14 @@
 """Other servers, for whoever moderates them: the list, a server's page, its block and its purge."""
 
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.models import FediDomainBlock, FediFollowing, FediRemoteActor, FediReport, FediServer
 from moderation.models import Capability, ModerationAction, ServerNote
@@ -66,6 +70,79 @@ class ListTests(ServersTestCase):
 
         self.assertContains(page, "bad.example")
         self.assertContains(page, "Spam")
+
+
+class SortTests(ServersTestCase):
+    def setUp(self):
+        super().setUp()
+        FediRemoteActor.objects.create(
+            id="https://bad.example/users/eve", username="eve", host="bad.example"
+        )
+        FediServer.objects.get_or_create(host="quiet.example")
+        now = timezone.now()
+        known = {
+            "bad.example": (3, 2, "mastodon"),
+            "fine.example": (1, None, "neodb"),
+            "quiet.example": (2, 1, "mastodon"),
+        }
+        for host, (first, last, software) in known.items():
+            FediServer.objects.filter(host=host).update(
+                first_seen_at=now - timedelta(days=first),
+                last_seen_at=None if last is None else now - timedelta(days=last),
+                software=software,
+            )
+
+    def hosts(self, **asked):
+        page = self.client.get(reverse("moderation_servers"), asked)
+        return [row.host for row in page.context["rows"]]
+
+    def test_servers_come_most_accounts_first_and_sort_by_name_first_seen_or_contact(self):
+        self.assertEqual(self.hosts(), ["bad.example", "fine.example", "quiet.example"])
+        self.assertEqual(self.hosts(sort="name"), ["bad.example", "fine.example", "quiet.example"])
+        self.assertEqual(self.hosts(sort="seen"), ["fine.example", "quiet.example", "bad.example"])
+        self.assertEqual(
+            self.hosts(sort="contact"), ["quiet.example", "bad.example", "fine.example"]
+        )
+
+    def test_the_list_narrows_to_a_software_offered_from_those_known(self):
+        page = self.client.get(reverse("moderation_servers"))
+
+        self.assertEqual(page.context["softwares"], ["mastodon", "neodb"])
+        self.assertEqual(self.hosts(software="neodb"), ["fine.example"])
+        self.assertEqual(
+            self.hosts(software="mastodon", sort="name"), ["bad.example", "quiet.example"]
+        )
+
+    def test_an_unknown_sort_or_software_reads_as_the_default(self):
+        everything = ["bad.example", "fine.example", "quiet.example"]
+
+        self.assertEqual(self.hosts(sort="nonsense"), everything)
+        self.assertEqual(self.hosts(software="pleroma"), everything)
+
+    def test_the_next_page_keeps_the_sort_and_the_software(self):
+        FediServer.objects.bulk_create(
+            FediServer(host=f"s{n:02d}.example", software="akkoma") for n in range(51)
+        )
+        asked = {"sort": "name", "software": "akkoma"}
+
+        page = self.client.get(reverse("moderation_servers"), asked)
+        rest = self.client.get(page.context["next_page_url"])
+
+        self.assertIn("software=akkoma", page.context["next_page_url"])
+        self.assertEqual([row.host for row in rest.context["rows"]], ["s50.example"])
+
+    def test_reading_the_list_costs_the_same_however_long_it_is(self):
+        url = reverse("moderation_servers")
+        self.client.get(url, {"sort": "contact"})
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(url, {"sort": "contact"})
+        FediServer.objects.bulk_create(
+            FediServer(host=f"more{n}.example", software=f"soft{n}") for n in range(8)
+        )
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(url, {"sort": "contact"})
+
+        self.assertEqual(len(many), len(few))
 
 
 class BlockTests(ServersTestCase):

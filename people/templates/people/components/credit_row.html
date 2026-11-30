@@ -1,5 +1,4 @@
 {% load i18n people_tags %}
-{% comment %}One person on a title's full credits: who, and the part or the job.{% endcomment %}
 <a href="{{ credit.person.get_absolute_url }}" class="credits-roster-person">
   {% if credit.person.portrait_url %}
     <img src="{{ credit.person.portrait_url }}" class="credits-portrait credits-portrait-small" alt="" loading="lazy">

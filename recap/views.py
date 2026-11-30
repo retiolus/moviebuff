@@ -63,7 +63,7 @@ def manage(request, year):
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
             "publish": PublishForm(
                 initial={
-                    "text": _("My %(year)s in films and series 🎬") % {"year": year},
+                    "text": _("My %(year)s in movies and series 🎬") % {"year": year},
                     "visibility": shareable(default_for(request.user)),
                 }
             ),
@@ -142,17 +142,13 @@ def card(request, key):
 
 
 def shared(request, key):
-    """A recap read by whoever was given its link, signed in or not.
-
-    Kept out of search engines: a link handed to some is not a page for all.
-    """
+    """A recap read by whoever was given its link, signed in or not; kept out of search engines."""
     recap = get_object_or_404(Recap.objects.select_related("user").defer("card"), key=key)
     if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
     card_url = absolute_url(recap.get_card_url()) if recap.card_drawn_at else ""
     year = draw(revive(recap.facts))
-    # A recap of public entries counts what a visitor reads on the member's shelf,
-    # so its blocks lead there; one that counts more would lead to fewer titles.
+    # A recap of public entries leads to the member's shelves, which show a visitor the same titles.
     if recap.audience == Recap.Audience.PUBLIC:
         year["shelf"] = reverse("actor", args=[recap.user.username]) + "?tab=watched"
     response = render(

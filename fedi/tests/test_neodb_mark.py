@@ -1,11 +1,6 @@
 """A mark as NeoDB actually publishes one, read here as an entry of ours.
 
-The payload below is not invented: it is what neodb.social served for one of
-its own posts on 2026-08-18, kept whole because every field that broke was a
-field nobody would have thought to write down. ``tag`` is a bare object rather
-than a list, the work carries its cover there rather than as an attachment, the
-catalogue entry spells its title ``title`` and not ``name``, and the grade is
-given out of ten starting at one.
+The payload is what neodb.social served on 2026-08-18, kept whole on purpose.
 """
 
 from unittest.mock import patch
@@ -115,7 +110,6 @@ class NeodbMarkTests(TestCase):
         mark = mark_in(neodb_note())
 
         self.assertEqual(mark.status, "complete")
-        # Nine out of ten on a scale starting at one is four and a half here.
         self.assertEqual(mark.rating, 4.5)
         self.assertEqual(mark.work, WORK)
         self.assertEqual(note_action(neodb_note()), WATCHED)
@@ -126,13 +120,12 @@ class NeodbMarkTests(TestCase):
 
         self.assertEqual(card["title"], TITLE)
         self.assertEqual(card["poster"], self.movie.poster_url_small)
-        self.assertEqual(card["local_href"], f"/movies/details/{self.movie.id}/")
+        self.assertEqual(card["href"], f"/movies/details/{self.movie.id}/")
         self.assertEqual(card["rating"], 4.5)
         self.assertEqual(card["state"], WATCHED)
 
     def test_a_card_falls_back_to_the_cover_the_tag_carries(self):
-        # A catalogue attaches nothing to the post: the only picture it sends
-        # hangs on the work, and without it the card is a hole where a film goes.
+        # A catalogue attaches nothing to the post: the only picture hangs on the work.
         card = build_card(neodb_note())
 
         self.assertEqual(card["poster"], COVER)
@@ -164,7 +157,6 @@ class NeodbMarkTests(TestCase):
         self.assertEqual(found.tmdb_poster_path, "/pirates.jpg")
 
     def test_a_book_is_not_a_film_however_it_is_catalogued(self):
-        # A catalogue holds more kinds of thing than this one does.
         book = {"type": "Edition", "href": "https://neodb.social/book/1", "name": "Dune"}
 
         with patch("fedi.services.movies.fetch_ap_object") as fetch:
@@ -178,14 +170,8 @@ class CatalogueFetchTests(TestCase):
     """What this server asks for when it goes and looks at a peer's document."""
 
     def test_a_document_is_asked_for_in_both_spellings_and_no_parameters(self):
-        # NeoDB matches the header it receives against a handful of exact
-        # strings. ``application/activity+json`` is answered with a catalogue
-        # entry; the same thing carrying ``profile=`` is answered with a web
-        # page, so every film we went to look at came back as HTML.
-        # The name is answered here rather than by the resolver: this test used
-        # to pass only on a machine where neodb.social really resolves, and the
-        # patch it carried for that — of a function this fetch stopped calling —
-        # had been doing nothing for a while.
+        # NeoDB answers ``application/activity+json`` with the entry, ``profile=`` with HTML.
+        # The name is answered here, not by the resolver: no network needed.
         with (
             resolving_publicly(),
             patch("fedi.utils.signed_get") as get,
@@ -239,8 +225,6 @@ def season_entry(**overrides) -> dict:
         "external_resources": [
             {"url": "https://movie.douban.com/subject/34885342/"},
             {"url": "https://bgm.tv/subject/375024"},
-            # The series and the season in one address, which is the whole of
-            # what this server resolves a season by.
             {"url": "https://www.themoviedb.org/tv/95396/season/1"},
         ],
     }
@@ -266,14 +250,11 @@ class NeodbTvMarkTests(TestCase):
     def resolve(self, note: dict, entry=None):
         with (
             patch("fedi.services.tv.fetch_ap_object", return_value=entry),
-            # Nothing here goes to TMDB: the series is already catalogued.
-            patch("tv.services.TMDbConnector"),
+            patch("tv.services.catalogue.TMDbConnector"),
         ):
             return ensure_subject_from_note(note, allow_fetch=True)
 
     def test_a_season_is_resolved_by_the_address_its_catalogue_lists(self):
-        # It used to resolve to nothing, so the card sent the reader to
-        # neodb.social for a season this server holds.
         found = self.resolve(neodb_tv_note(), season_entry())
 
         self.assertEqual(found, self.season)
@@ -293,8 +274,8 @@ class NeodbTvMarkTests(TestCase):
         self.assertIsNone(self.resolve(neodb_tv_note(), impostor))
 
     def test_an_episode_stays_unresolved_rather_than_guessed_at(self):
-        # Its document names no series — only the season above it, by an
-        # identifier of the peer's own.
+        # Its document names no series, only the season above it, by an identifier of the peer's
+        # own.
         entry = {
             "id": EPISODE,
             "type": "TVEpisode",
@@ -309,5 +290,5 @@ class NeodbTvMarkTests(TestCase):
         self.resolve(neodb_tv_note(), season_entry())
         card = build_card(neodb_tv_note())
 
-        self.assertEqual(card["local_href"], self.season.get_absolute_url())
+        self.assertEqual(card["href"], self.season.get_absolute_url())
         self.assertEqual(card["state"], "watchlist")

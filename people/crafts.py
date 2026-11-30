@@ -1,16 +1,8 @@
-"""What the jobs TMDB credits are called here, and which of them a page names first.
-
-TMDB credits a crew in English, under a dozen departments and a few hundred
-jobs. A page names five crafts by themselves — who directed, wrote, scored,
-shot and cut the thing — and folds the rest away by department. French names
-are activities rather than titles ("Réalisation", not "Réalisateur"), which
-reads the same whoever holds the job.
-"""
+"""What TMDB's credited jobs are called here, and which a page names first."""
 
 from django.utils.translation import gettext_lazy as _
 
-# Each craft a page names on its own: its key, its label, and the TMDB jobs it
-# gathers, the first of them ranking first.
+# Each craft a page names on its own: key, label, and the TMDB jobs it gathers, first ranking first.
 KEY_CRAFTS = (
     ("directing", _("Directing"), ("Director",)),
     (
@@ -58,8 +50,7 @@ DEPARTMENTS = {
     "Creator": _("Creation"),
 }
 
-# The jobs common enough to be worth a translation; any other one is shown in
-# TMDB's own word.
+# The jobs common enough to translate; any other is shown in TMDB's own word.
 JOBS = {
     "Creator": _("Creation"),
     "Director": _("Directing"),

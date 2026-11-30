@@ -2,44 +2,31 @@
 {% load i18n %}
 
 {% comment %}
-What people are watching. One page, three ways of reading it — the accounts you
-follow, everyone posting here, and every server this one has heard from —
-because to a reader it is one destination that answers one question, and it was
-two entries in the bar and two templates differing by their title.
-
-The strip below is the only place the site ever explains what "this server"
-means, which is why the scopes are named in full rather than by the words the
-fediverse uses among itself.
+One page, three ways of reading it: followed accounts, everyone posting here, every server heard from.
+The strip is the only place the site explains "this server", so the scopes are named in full.
 {% endcomment %}
 
-{% comment %}The tab names the scope being read, not the section it lives
-under: "Feed" is what the bar already says, and a browser tab saying it back
-locates nothing.{% endcomment %}
+{% comment %}The tab names the scope being read, not the section.{% endcomment %}
 {% block page_title %}{% if scope == 'tag' %}#{{ tag }}{% elif scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}{% endblock %}
 
 {% block content %}
 {% if scope == 'tag' %}
 {% comment %}
-A word, not one of the three feeds: no tab of the strip is what is being read,
-so the strip stays off and the page says what it holds instead.
+No tab of the strip is being read: the strip stays off and the page says what it holds.
 {% endcomment %}
 <h1 class="h4 mb-1">#{{ tag }}</h1>
 <p class="text-secondary small mb-4">
   {% if hidden %}
-    {% translate "This hashtag is not listed on this server." %}
+    {% translate "This hashtag is not listed here." %}
   {% else %}
-    {% translate "Posts about films and series filed under this word, from this server and the ones it has heard from." %}
+    {% translate "Posts about movies and series filed under this word." %}
   {% endif %}
 </p>
 {% else %}
-{% comment %}The strip below says which of the three is being read, so the name
-of the page is here for whoever cannot see which tab is lit.{% endcomment %}
+{% comment %}The name of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 <h1 class="visually-hidden" id="tab-heading">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
 <ul class="nav app-tabs {% if scope == 'subscribed' %}mb-2{% else %}mb-4{% endif %}" id="tab-strip">
-    {% comment %}
-    A guest follows nobody, so of the three they are offered the two that hold
-    only what was written for everyone.
-    {% endcomment %}
+    {% comment %}A guest follows nobody: offered the two scopes that hold only what was written for everyone.{% endcomment %}
     {% if user.is_authenticated %}
     <li class="nav-item">
         <a class="nav-link{% if scope == 'subscribed' %} active{% endif %}" href="{% url 'subscribed_timeline' %}"{% if scope == 'subscribed' %} aria-current="page"{% endif %}>
@@ -52,11 +39,7 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
             <i class="bi bi-house me-1" aria-hidden="true"></i>{% translate "This server" %}
         </a>
     </li>
-    {% comment %}
-    Last, because it is the widest and because the two before it are the ones
-    read every day: what was written here, and what any other server has sent
-    us — followed or not, this reader's own posts included.
-    {% endcomment %}
+    {% comment %}Last, as the widest: this server's posts and any other's received, followed or not, the reader's own included.{% endcomment %}
     <li class="nav-item">
         <a class="nav-link{% if scope == 'network' %} active{% endif %}" href="{% url 'network_timeline' %}"{% if scope == 'network' %} aria-current="page"{% endif %}>
             <i class="bi bi-globe me-1" aria-hidden="true"></i>{% translate "Every server" %}
@@ -67,21 +50,12 @@ of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 
 <div id="tab-panel">
 {% comment %}
-Nobody follows themselves, so this feed is everyone but its reader. The switch
-puts them back into it, and stays where it was put — it is kept on the account,
-not in this browser, so a feed reads the same on the phone as on the desktop. It
-is here and not in Settings because it changes what is on the page below it, and
-only the page below it. On the other two there is nothing to switch: both
-already hold every post written here.
-
-Under the strip rather than in it: a fourth thing among three tabs read as a
-fourth tab, and on a phone it was the one pushed off the edge. A switch and not
-a button that looks pressed, because what it says is a state.
+Nobody follows themselves, so this feed is everyone but its reader; the switch puts them back, kept on the account.
+Under the strip, not in it: a fourth item reads as a fourth tab and overflows on a phone.
 {% endcomment %}
 {% if scope == 'subscribed' %}
 <form action="{% url 'set_feed_own_posts' %}" method="post" class="feed-own-posts">
     {% csrf_token %}
-    {# Back to the feed as it is being read, page and all. #}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button type="submit" name="show_own" value="{% if shows_own_posts %}0{% else %}1{% endif %}"
             class="feed-switch" role="switch" aria-checked="{% if shows_own_posts %}true{% else %}false{% endif %}">
@@ -101,12 +75,10 @@ a button that looks pressed, because what it says is a state.
       {% translate "Nobody here has logged a movie yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% elif scope == 'network' %}
-      {% translate "Nothing has been posted here, and no other server has sent anything." %}
-      {# Nothing arrives from a server nobody here has ever spoken to. #}
+      {% translate "Nothing has been posted yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
     {% else %}
       {% translate "The accounts you follow have not posted anything." %}
-      {# A subscribed feed is empty for exactly one reason worth acting on. #}
       <a href="{% url 'local_timeline' %}">{% translate "See who is here" %}</a>
     {% endif %}
   </p>

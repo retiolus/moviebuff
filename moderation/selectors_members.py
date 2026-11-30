@@ -2,30 +2,35 @@
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce, Lower
 from django.urls import reverse
-from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 
 from fedi.models import FediFollower, FediReply, FediReport
+from fedi.services.spam import quoted_text
 from fedi.services.tv import episode_code
 from fedi.utils import absolute_url, actor_spellings
 from lists.models import List
 from movies.models import Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvWatch, TvWatchlist, TvWatchSession
+from tv.selectors import published_as
 from users.models import Restriction, UserProfile
 from users.selectors_restrictions import restriction_in_force
 
-from .models import AccountDecision, AccountNote, ModerationAction
+from .models import AccountDecision, AccountNote, ModerationAction, Role
 
 MEMBER_STATES = tuple(Restriction.values)
+MEMBER_SORTS = ("joined", "name", "seen", "entries")
+# Superusers hold no role row, yet stand above every role.
+OWNER = "owner"
 RECENT = 10
 SNIPPET = 160
 
 # What each kind of entry is called, which is also what a removal keeps of it.
 ENTRY_LABELS = {
-    "film": _("Film viewing"),
-    "film_watchlist": _("Film on the watchlist"),
+    "film": _("Movie viewing"),
+    "film_watchlist": _("Movie on the watchlist"),
     "show_viewing": _("Series viewing"),
     "show_watchlist": _("Series on the watchlist"),
     "show_standing": _("Series standing"),
@@ -35,14 +40,55 @@ ENTRY_LABELS = {
 }
 
 
-def member_list(*, state: str = "", words: str = ""):
-    """Return the members of this server, or those kept back, by name."""
-    members = get_user_model().objects.select_related("userprofile").order_by("username")
+def _entry_sources():
+    """What a member's entries are counted from: viewings, and what stands on the watchlists."""
+    return (
+        Watched.objects.all(),
+        TvWatch.objects.all(),
+        Watchlist.objects.live(),
+        TvWatchlist.objects.live(),
+    )
+
+
+def _entries_counted():
+    """How many entries each member made, one subquery per kind of entry."""
+    total = Value(0)
+    for source in _entry_sources():
+        counted = (
+            source.filter(user=OuterRef("pk")).order_by().values("user").annotate(n=Count("pk"))
+        )
+        total = total + Coalesce(
+            Subquery(counted.values("n"), output_field=IntegerField()), Value(0)
+        )
+    return total
+
+
+def member_list(*, state: str = "", words: str = "", role: str = "", sort: str = "joined"):
+    """Return the members of this server, newest first unless ``sort`` says otherwise.
+
+    ``role`` is :data:`OWNER` or a role's pk; an unknown ``sort`` reads as the default.
+    """
+    members = get_user_model().objects.select_related("userprofile")
     if state in MEMBER_STATES:
         members = members.filter(userprofile__restriction=state)
     if words:
         members = members.filter(username__icontains=words)
-    return members
+    if role == OWNER:
+        members = members.filter(is_superuser=True)
+    elif role.isdigit():
+        members = members.filter(staff_membership__role_id=int(role))
+    if sort == "name":
+        return members.order_by(Lower("username"), "pk")
+    if sort == "seen":
+        return members.order_by(F("last_login").desc(nulls_last=True), "-pk")
+    if sort == "entries":
+        return members.annotate(entries=_entries_counted()).order_by("-entries", "-pk")
+    return members.order_by("-date_joined", "-pk")
+
+
+def role_choices() -> list[tuple[str, str]]:
+    """The roles a list of members can be narrowed to, highest first, keyed as the address is."""
+    return [(str(pk), name) for pk, name in Role.objects.values_list("pk", "name")]
 
 
 def member_of(username: str):
@@ -61,10 +107,9 @@ def restriction_of(user) -> str:
 
 
 def actor_id_of(user) -> str:
-    """Return the member's account address, whether or not an actor row exists for it.
+    """Return the member's account address, whether or not an actor row exists.
 
-    A server with federation off has no actor rows, yet its members are still
-    reported, noted and found by the address they would have.
+    With federation off there are no actor rows, yet members are still reported and noted.
     """
     actor = getattr(user, "fediactor", None)
     if actor is not None:
@@ -102,12 +147,7 @@ def member_figures(user) -> dict:
     )
     here = f"{settings.ACTIVITYPUB_DOMAIN.rstrip('/')}/"
     return {
-        "entries": (
-            Watched.objects.filter(user=user).count()
-            + TvWatch.objects.filter(user=user).count()
-            + Watchlist.objects.live().filter(user=user).count()
-            + TvWatchlist.objects.live().filter(user=user).count()
-        ),
+        "entries": sum(source.filter(user=user).count() for source in _entry_sources()),
         "lists": List.objects.filter(owner=user).count(),
         "answers": FediReply.objects.filter(
             author_actor_id__in=actor_spellings(actor.actor_id), deleted_at__isnull=True
@@ -135,7 +175,7 @@ def member_history(user):
     )
 
 
-# --- The entries a moderator may take down ------------------------------------------------
+# --- The entries a moderator may take down ---
 
 
 def _subject_title(subject) -> str:
@@ -149,7 +189,7 @@ def _subject_title(subject) -> str:
 
 
 def _text(html: str) -> str:
-    return " ".join(strip_tags(html or "").split())[:SNIPPET]
+    return quoted_text(html)[:SNIPPET]
 
 
 def _described(kind: str, entry) -> dict:
@@ -164,6 +204,19 @@ def _described(kind: str, entry) -> dict:
         subject = entry.subject
         title, url = _subject_title(subject), subject.get_absolute_url()
     return {"kind": kind, "title": title, "url": url}
+
+
+# The kinds of entry that carry a review of their own.
+REVIEWED = ("film", "show_viewing")
+
+
+def removable(kind: str, entry, *, review_only: bool = False) -> bool:
+    """Whether a moderator has something to remove from ``entry``: its review, or its post."""
+    review = getattr(entry, "review", "")
+    if review_only:
+        whole_post = kind == "show_viewing" and entry.rating is None and published_as(entry)
+        return kind in REVIEWED and bool(review) and not whole_post
+    return kind in ("list", "answer") or bool(entry.ap_object_id or review)
 
 
 def entry_label(kind: str) -> str:
@@ -195,7 +248,9 @@ def _entries_of(user):
         (
             "show_viewing",
             _live_or_kept(
-                TvWatch.all_viewings.filter(user=user, session__isnull=True, swept_by__isnull=True)
+                TvWatch.all_viewings.filter(user=user, swept_by__isnull=True).filter(
+                    Q(session__isnull=True) | ~Q(ap_object_id="") | ~Q(review="")
+                )
             ).select_related("show", "season__show", "episode__season__show"),
         ),
         (
@@ -249,6 +304,8 @@ def latest_entries(user) -> list[dict]:
                     "label": str(entry_label(kind)),
                     "when": _when(kind, entry),
                     "taken_back": getattr(entry, "removed_at", None) is not None,
+                    "removable": removable(kind, entry),
+                    "reviewed": removable(kind, entry, review_only=True),
                 }
             )
     found.sort(key=lambda item: item["when"], reverse=True)
@@ -268,7 +325,7 @@ def entry_found(user, ref: str):
 
 
 def entry_description(kind: str, entry) -> dict:
-    return _described(kind, entry)
+    return {**_described(kind, entry), "ref": f"{kind}:{entry.pk}"}
 
 
 def _spellings(note_ids) -> set[str]:
@@ -279,9 +336,8 @@ def _spellings(note_ids) -> set[str]:
 
 
 def entries_named(user, note_ids) -> list[tuple[str, object]]:
-    """Return the member's entries the notes ``note_ids`` stand for, one per entry, in order.
-
-    Notes this server holds no entry of, or of somebody else's, are left out.
+    """Return the member's entries the notes ``note_ids`` stand for, one each, in order; foreign or
+    unknown notes are left out.
     """
     wanted = list(dict.fromkeys(note_ids))
     spellings = _spellings(wanted)
@@ -300,15 +356,13 @@ def entries_named(user, note_ids) -> list[tuple[str, object]]:
     return found
 
 
-# --- What the member reads of their own standing -------------------------------------------
+# --- What the member reads of their own standing ---
 
 
 def standing_notice(user, columns) -> dict | None:
-    """Say what a signed-in member is to be told on every page, or ``None`` for nothing.
+    """Say what a signed-in member is told on every page, or ``None``.
 
-    ``columns`` is what ``users.middleware.profile_columns`` read of their profile:
-    language, restriction, and when it ends. A restriction counts only while it
-    holds; a decision counts until the member has opened the page that lists it.
+    A restriction counts while it holds; a decision until the member opens the page listing it.
     """
     if columns is None:
         return None

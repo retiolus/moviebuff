@@ -2,14 +2,8 @@
 {% load i18n trail %}
 
 {% comment %}
-A list an account on another server made, drawn from what this server kept of
-it: the same reading a list of ours is given, and nothing that could change it.
-What could not be read, or was not a film or a series, is counted rather than
-left to pass for the whole of the list. A warning its author put over the post
-keeps the name out of the title and the trail, and folds the page, as the post's
-card and the row on their Lists tab are. A reader who chose how to read it or
-went past the first page has been through the fold, and each of those is a new
-page.
+A list a peer made, drawn from what this server kept of it, as one of ours is. What could not be read
+or was not a film or series is counted. A warning over the post hides the name and folds the page.
 {% endcomment %}
 
 {% block page_title %}{% if remote_list.warning %}{% blocktranslate with name=account %}A list by @{{ name }}{% endblocktranslate %}{% else %}{{ remote_list }}{% endif %}{% endblock %}
@@ -46,16 +40,15 @@ page.
   {% endif %}
   {% if read.left_out or read.unreadable or read.reading or read.capped %}
   <ul class="list-unstyled small text-secondary mt-3 mb-0">
-    {% if read.left_out %}<li>{% blocktranslate count counter=read.left_out with host=peer.host %}{{ counter }} other item on this list is not a film or a whole series and stays on {{ host }}.{% plural %}{{ counter }} other items on this list are not films or whole series and stay on {{ host }}.{% endblocktranslate %}</li>{% endif %}
+    {% if read.left_out %}<li>{% blocktranslate count counter=read.left_out with host=peer.host %}{{ counter }} other item on this list is not a movie or a whole series and stays on {{ host }}.{% plural %}{{ counter }} other items on this list are not movies or whole series and stay on {{ host }}.{% endblocktranslate %}</li>{% endif %}
     {% if read.unreadable %}<li>{% blocktranslate count counter=read.unreadable with host=peer.host %}{{ counter }} title could not be read from {{ host }}.{% plural %}{{ counter }} titles could not be read from {{ host }}.{% endblocktranslate %}</li>{% endif %}
-    {% if read.reading %}<li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {% translate "Still reading this list from its server. Reload in a moment." %}</li>{% endif %}
-    {% if read.capped %}<li>{% blocktranslate count counter=read.total with kept=read.kept %}This list holds {{ counter }} item on its server; the first {{ kept }} were read.{% plural %}This list holds {{ counter }} items on its server; the first {{ kept }} were read.{% endblocktranslate %}</li>{% endif %}
+    {% if read.reading %}<li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {% translate "Still loading this list. Reload in a moment." %}</li>{% endif %}
+    {% if read.capped %}<li>{% blocktranslate count counter=read.total with kept=read.kept %}This list holds {{ counter }} item; only the first {{ kept }} were loaded.{% plural %}This list holds {{ counter }} items; only the first {{ kept }} were loaded.{% endblocktranslate %}</li>{% endif %}
   </ul>
   {% endif %}
 </header>
 
-{% comment %}Read by the controls a shelf is read by, over two titles: one title
-has no order to choose.{% endcomment %}
+{% comment %}One title has no order to choose.{% endcomment %}
 {% if shelf.holds > 1 %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 {% if page_obj.object_list %}
 <ol class="list-entries" data-infinite-list>

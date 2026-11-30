@@ -1,0 +1,8 @@
+{% comment %}In view it polls every fifteen seconds, which also tells the server the member is here; in a background tab (`away`) once a minute, only to know when to ring.
+Takes `query`, for a page that wants more than the counts back.{% endcomment %}{% if away %}<span class="visually-hidden" aria-hidden="true"
+      hx-get="{% url 'notification_count' %}?away=1"
+      hx-trigger="every 60s" data-poll="hidden"
+      hx-swap="none"></span>{% else %}<span class="visually-hidden" aria-hidden="true"
+      hx-get="{% url 'notification_count' %}{{ query }}"
+      hx-trigger="load, every 15s, visibilitychange from:document" data-poll="visible"
+      hx-swap="none"></span>{% endif %}

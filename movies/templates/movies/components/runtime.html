@@ -1,7 +1,1 @@
-{% load i18n %}{% comment %}
-How long a film runs, from the two numbers `runtime` split it into.
-
-Whole in each case rather than assembled from an hours piece and a minutes
-piece: a language that writes the minutes first, or puts nothing between them,
-cannot be reached by concatenating two fragments translated apart.
-{% endcomment %}{% if hours and minutes %}{% blocktranslate %}{{ hours }}h {{ minutes }}m{% endblocktranslate %}{% elif hours %}{% blocktranslate %}{{ hours }}h{% endblocktranslate %}{% elif minutes %}{% blocktranslate %}{{ minutes }}m{% endblocktranslate %}{% endif %}
+{% load i18n %}{% comment %}A runtime from the two numbers `runtime` split it into, whole per case: translated fragments cannot be concatenated across languages.{% endcomment %}{% if hours and minutes %}{% blocktranslate %}{{ hours }}h {{ minutes }}m{% endblocktranslate %}{% elif hours %}{% blocktranslate %}{{ hours }}h{% endblocktranslate %}{% elif minutes %}{% blocktranslate %}{{ minutes }}m{% endblocktranslate %}{% endif %}

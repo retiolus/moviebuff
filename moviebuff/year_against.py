@@ -1,10 +1,4 @@
-"""Where a member's grades of the year part from everyone else's, film or series.
-
-"Everyone else" is every grade this server can read of a film: its members',
-and those of accounts on other servers that reached it. A film few people here
-graded leans on TMDB for the rest, so that the comparison is never with what
-two strangers happened to think.
-"""
+"""Where a member's grades of the year part from everyone else's, film or series."""
 
 from __future__ import annotations
 
@@ -21,8 +15,7 @@ from moviebuff.viewing_dates import NEWEST_FIRST
 from movies.models import Watched
 from tv.selectors import others_show_grades
 
-# How many grades of other people a film needs before their average is read as
-# it stands. Below it, TMDB's figure fills the missing places.
+# Fewer grades of others than this, and TMDB's figure fills the missing places.
 OTHERS_ENOUGH = 5
 # A gap smaller than half a star is a matter of rounding, not of taste.
 GAP_WORTH_NAMING = 0.5
@@ -31,8 +24,7 @@ GAP_WORTH_NAMING = 0.5
 def _latest_per(model, grader: str, **filters):
     """A subquery picking each grader's latest standing grade of each film.
 
-    A peer's note a moderator removed is not one of them, so the grade before
-    it counts, as on the film's own page.
+    A peer's note a moderator removed is not one of them, as on the film's own page.
     """
     candidates = model.objects.filter(
         rating__isnull=False,
@@ -49,13 +41,9 @@ def _latest_per(model, grader: str, **filters):
 
 
 def others_grades(user, movies) -> dict[int, float | None]:
-    """What everyone else gave each film: members here, other servers, then TMDB.
+    """What everyone else gave each film, one readable grade per account; TMDB fills in when few.
 
-    One grade per account, its latest, and only grades anyone may read — the
-    figure a film's own page shows, without the member whose year it is and
-    without the accounts they or the moderators keep away.
-    Below :data:`OTHERS_ENOUGH` grades, TMDB's average stands in for the
-    missing ones, so a film nobody here graded still has a place to stand.
+    None from the member, nor from accounts they or the moderators keep away.
     """
     ids = [movie.pk for movie in movies]
     sums: dict[int, list[float]] = defaultdict(lambda: [0.0, 0])
@@ -117,10 +105,7 @@ def others_for(user, rows: list[dict]) -> dict[tuple[str, int], float]:
 
 
 def against_others(graded: list[dict], others: dict[tuple[str, int], float]) -> dict:
-    """Where the member's grades part from everyone else's, widest gap first.
-
-    ``others`` is :func:`others_for` of at least the titles graded.
-    """
+    """Where the member's grades part from everyone else's, widest gap first."""
     rows = []
     for row in graded:
         theirs = others.get((row["kind"], row["title"].pk))
@@ -142,7 +127,7 @@ def best_by_others(
 ) -> list[dict]:
     """The year's titles everyone else graded highest, for a member who graded none.
 
-    Each row carries the others' grade as its own ``mine`` is empty.
+    Each row's ``mine`` carries the others' grade.
     """
     rows = [
         {**row, "others": others[(row["kind"], row["title"].pk)]}

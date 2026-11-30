@@ -1,11 +1,4 @@
-"""An entry is read, and sent, only as far as its author chose.
-
-Four degrees, the ones Mastodon writes on the wire: public, unlisted, followers
-and direct — an entry names nobody, so a direct one is its author's alone. The
-note an entry publishes is addressed that way, delivered that way, served that
-way, and every page that shows the entry to somebody else asks it first. An entry
-whose visibility moves has its note withdrawn and published anew.
-"""
+"""An entry is read, and sent, only as far as its author chose."""
 
 from unittest.mock import patch
 
@@ -32,6 +25,7 @@ from fedi.utils import enqueue_fanout
 from moviebuff.visibility import FOR_A_FOLLOWER, sayable_in
 from movies.models import Movie, Watched, Watchlist
 from movies.selectors import member_rating, movie_reviews
+from movies.tests.factories import corrected, destroyed, logged
 from notifications.tests.harness import a_member
 
 FOLLOWERS = "https://example.com/users/alice/followers"
@@ -117,7 +111,7 @@ class AnEntryKeptToAFewTests(TestCase):
         self.addCleanup(delivery.stop)
 
     def viewing(self, visibility, **extra):
-        return Watched.objects.create(
+        return logged(
             user=self.alice,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -152,8 +146,7 @@ class AnEntryKeptToAFewTests(TestCase):
         entry.refresh_from_db()
         first, first_note = entry.activity, entry.ap_object_id
 
-        entry.visibility = "followers"
-        entry.save()
+        corrected(entry, visibility="followers")
 
         first.refresh_from_db()
         entry.refresh_from_db()
@@ -168,7 +161,7 @@ class AnEntryKeptToAFewTests(TestCase):
         entry.refresh_from_db()
         activity = entry.activity
 
-        entry.delete()
+        destroyed(entry)
 
         activity.refresh_from_db()
         self.assertEqual(activity.type, "Delete")
@@ -221,7 +214,7 @@ class AnEntryKeptToAFewTests(TestCase):
 
     def test_a_title_s_average_counts_only_what_anyone_may_read(self):
         self.viewing("followers", rating=1.0)
-        Watched.objects.create(
+        logged(
             user=self.carol,
             movie=self.movie,
             watched_date=timezone.now(),
@@ -276,7 +269,7 @@ class AnEntryKeptToAFewTests(TestCase):
 
     def test_the_outbox_holds_what_is_unlisted_and_never_what_is_kept_to_one(self):
         unlisted = self.viewing("unlisted")
-        kept = Watched.objects.create(
+        kept = logged(
             user=self.alice,
             movie=Movie.objects.create(tmdb_id=2, title="Heat"),
             watched_date=timezone.now(),
@@ -430,7 +423,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
             state=FediFollower.ACCEPTED,
         )
 
-        post_reply(self.dave.fediactor, self.post.object_id, "Psst", visibility="direct")
+        with self.captureOnCommitCallbacks(execute=True):
+            post_reply(self.dave.fediactor, self.post.object_id, "Psst", visibility="direct")
 
         published = FediActivity.objects.get(type="Create")
         self.assertEqual(published.payload["to"], [BOB])
@@ -450,7 +444,6 @@ class AnAnswerReachesNoWiderTests(TestCase):
         reply = post_reply(self.dave.fediactor, self.post.object_id, "Same!")
         self.client.force_login(self.dave)
 
-        # The sweep left to run later, as it does outside tests.
         with patch("fedi.swr._sweep_soon"):
             page = self.client.get(reverse("remote_note", args=[self.post.id]))
 
@@ -463,7 +456,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
         reply.refresh_from_db()
         self.sent.reset_mock()
 
-        self.assertTrue(withdraw_reply(self.dave.fediactor, reply))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(withdraw_reply(self.dave.fediactor, reply))
 
         notice = FediActivity.objects.get(type="Delete")
         self.assertIn(BOB, notice.payload["cc"])
@@ -473,7 +467,7 @@ class AnAnswerReachesNoWiderTests(TestCase):
         )
 
     def test_a_note_to_self_under_one_s_own_post_is_kept_to_its_author(self):
-        viewing = Watched.objects.create(
+        viewing = logged(
             user=self.dave,
             movie=Movie.objects.create(tmdb_id=3, title="Ran"),
             watched_date=timezone.now(),
@@ -495,7 +489,8 @@ class AnAnswerReachesNoWiderTests(TestCase):
         self.sent.reset_mock()
         self.client.force_login(self.dave)
 
-        self.client.post(reverse("delete_activity", args=["dave"]), {"note_id": reply.ap_id})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("delete_activity", args=["dave"]), {"note_id": reply.ap_id})
 
         reply.refresh_from_db()
         self.assertIsNotNone(reply.deleted_at)

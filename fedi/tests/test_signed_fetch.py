@@ -1,8 +1,4 @@
-"""Every fetch of ours is signed: by the server's own actor, unless a member's key is given.
-
-The server's actor is an ``Application`` at ``/actor``, found by WebFinger under
-the domain's own name, and its key is what a peer checks our fetches against.
-"""
+"""Every fetch of ours is signed: by the server's own actor, unless a member's key is given."""
 
 import base64
 from unittest.mock import Mock, patch

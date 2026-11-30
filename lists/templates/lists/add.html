@@ -7,9 +7,7 @@
 
 {% block breadcrumb %}
 {% translate "Add to a list" as here %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label work.get_absolute_url work.display_title as ancestors %}
+{% crumbs work.get_absolute_url work.display_title as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
 {% endblock %}
 
@@ -25,10 +23,7 @@
     {% endif %}
     <form method="post" novalidate>
       {% csrf_token %}
-      {% comment %}One card per choice. The new list's fields sit inside its own
-      card and unfold when it is the one picked — by the stylesheet alone, so
-      without a script they are simply always there, and read only when that
-      card is the one sent.{% endcomment %}
+      {% comment %}The new list's fields unfold by the stylesheet alone: without a script they are always there.{% endcomment %}
       <fieldset class="mb-4">
         <legend class="form-label fs-6">{{ form.list.label }}</legend>
         {% for radio, lst in form.options %}

@@ -1,9 +1,6 @@
-"""Resolve a TV page address to the local subject it names — this host only.
+"""Resolve a TV page address to the local subject it names, this host only.
 
-The TV analogue of the movie half of :mod:`fedi.utils_remote`. Every instance
-numbers its catalogue its own way, so the same path on a peer names a different
-show here; a foreign address therefore yields nothing rather than a plausible
-wrong answer, and identity travels through the ``tv`` extension instead.
+A foreign address yields nothing: every instance numbers its catalogue its own way.
 """
 
 from __future__ import annotations
@@ -20,8 +17,6 @@ SEASON_PATH = re.compile(r"^/tv/show/(?P<show>\d{1,18})/season/(?P<number>\d{1,1
 SHOW_PATH = re.compile(r"^/tv/show/(?P<id>\d{1,18})/?$")
 EPISODE_PATH = re.compile(r"^/tv/episode/(?P<id>\d{1,18})/?$")
 
-_HREF = re.compile(r'href="([^"]*)"')
-
 
 def _local_path(url: str | None) -> str | None:
     """Return the path of ``url`` when it is an address of this server's, else ``None``."""
@@ -35,17 +30,6 @@ def _local_path(url: str | None) -> str | None:
     if host and host != _local_host():
         return None
     return parsed.path
-
-
-def local_show_id(url: str | None) -> int | None:
-    """Return the id of the series ``url`` names, when this server serves it.
-
-    The series twin of :func:`fedi.utils_remote.local_movie_id`: read off the
-    address alone, so a page of addresses costs one query for all of them.
-    """
-    path = _local_path(url)
-    match = SHOW_PATH.match(path) if path is not None else None
-    return int(match.group("id")) if match else None
 
 
 def local_tv_subject(url: str | None):

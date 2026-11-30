@@ -1,11 +1,6 @@
 {% comment %}
-One slice of a peer's list, a row per work, read the way the controls above
-asked. The number is the work's place on the list, counted over the titles this
-server could show; the note is the peer's, folded where its author folded it.
-Nothing here changes the list: it is the peer's to change. Under a warning the
-marker waits to be seen: htmx's revealed takes one with no box for one on screen,
-which is what a closed fold can leave it, and would read the rest of the list
-behind the fold.
+One slice of a peer's list, a row per work, numbered over the titles this server could show.
+Under a warning the marker waits: htmx's revealed fires on a closed fold's empty box and would read the rest behind it.
 {% endcomment %}
 {% for card in page_obj %}
 <li class="list-entry" data-item-key="{{ card.key }}">

@@ -1,8 +1,6 @@
 .ratio-2x3 { --bs-aspect-ratio: 150%; } /* 2:3 => 3/2 * 100 = 150% */
 .object-fit-cover { object-fit: cover; }
 
-/* A grade is drawn the same way wherever it is read — on a movie page, in a
-   feed — so the stars live here rather than in the stylesheet of any one page. */
 .movie-stars {
     color: var(--mb-star);
     white-space: nowrap;
@@ -12,12 +10,6 @@
     color: var(--mb-star-empty);
 }
 
-/* What a title is to somebody, said the same way everywhere it is said, in the
-   colours the theme gives each shelf (--mb-state-*). Naming them once is what
-   stops the next page from picking its own and meaning something else by them.
-
-   Gold is not a state — it belongs to the grade, and lives on .movie-stars above,
-   which every page can already reach. */
 .state-badge {
     display: inline-flex;
     align-items: center;
@@ -30,12 +22,10 @@
     font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.5;
-    /* Two words about one movie: breaking them apart would read as two badges. */
     white-space: nowrap;
 }
 
-/* The glyph keeps the full colour; the words step back to a darker shade of it,
-   which is the only way the label passes contrast on a tint this light. */
+/* Darker shade for the words: the only way the label passes contrast on a light tint. */
 .state-badge .bi { color: var(--state-icon); }
 
 .state-watched {
@@ -45,8 +35,6 @@
     --state-ink: var(--mb-state-watched-ink);
 }
 
-/* Drawn all along by the badge, which named a class nothing defined: an
-   activity saying "is watching a season" wore the shape and none of the colour. */
 .state-watching {
     --state-icon: var(--mb-state-watching);
     --state-tint: var(--mb-state-watching-tint);
@@ -68,9 +56,6 @@
     --state-ink: var(--mb-state-dropped-ink);
 }
 
-/* Not a shelf but the absence of one, which the tracking card still has to name
-   so that the control saying where a member stands says something in every
-   state instead of disappearing in one of them. */
 .state-untracked {
     --state-icon: var(--mb-state-untracked);
     --state-tint: var(--mb-state-untracked-tint);
@@ -78,36 +63,37 @@
     --state-ink: var(--mb-state-untracked-ink);
 }
 
-/* The same colours where there is no room for a badge — a tab label, a line in a
-   panel — so an icon on its own still says which state it names. */
+.state-rating {
+    --state-icon: var(--mb-state-rating);
+    --state-tint: var(--mb-state-rating-tint);
+    --state-edge: var(--mb-state-rating-edge);
+    --state-ink: var(--mb-state-rating-ink);
+}
+
+.state-review {
+    --state-icon: var(--mb-state-review);
+    --state-tint: var(--mb-state-review-tint);
+    --state-edge: var(--mb-state-review-edge);
+    --state-ink: var(--mb-state-review-ink);
+}
+
 .state-ink-watched { color: var(--mb-state-watched); }
 .state-ink-watching { color: var(--mb-state-watching); }
 .state-ink-watchlist { color: var(--mb-state-watchlist); }
 .state-ink-dropped { color: var(--mb-state-dropped); }
 
-/* One activity, as a card. The border is faint and the corners are wide,
-   because a feed is twenty of these in a column and a hard frame around each
-   turns a page of posts into a page of boxes.
-
-   Nothing inside it is padded by the card: the conversation under a post runs
-   to these edges on a ground of its own, and a padded card would leave it
-   floating inside a frame with the post instead of sitting beneath it. */
 .activity-card {
     background-color: var(--mb-surface);
     border: 1px solid var(--mb-border-faint);
     border-radius: 1rem;
-    /* Barely there, and that is the point: enough that a card reads as sitting
-       on the page rather than as cut out of it, not enough to be noticed. */
     box-shadow: var(--mb-shadow-sm);
-    /* The band at the foot goes edge to edge; the corners have to cut it. */
     overflow: hidden;
 }
 
 .activity-post { padding: 1rem; }
 
-/* Why the post is here, above who wrote it. Quiet on purpose: it is a note
-   about the card and not part of it, and it is set in the column the avatar
-   below occupies so the two names never line up as one. */
+[data-scripted] .activity-post:has(a.moment-link) { cursor: pointer; }
+
 .activity-shared {
     display: flex;
     align-items: center;
@@ -123,14 +109,6 @@
     font-weight: 600;
 }
 
-/* What a reply answers, in the same register and the same indent as the line
-   above: both are notes about the card rather than parts of it. The whole line
-   is the link, because there is one thing to reach from it and a name that
-   linked somewhere else would leave two.
-
-   Held to one line and cut short where it will not fit. A title is as long as
-   somebody else made it, and a reference that wraps to three lines is taller
-   than the card it is a footnote to. */
 .activity-answering {
     display: flex;
     align-items: center;
@@ -154,30 +132,16 @@
 .activity-answering a:hover,
 .activity-answering a:focus { text-decoration: underline; }
 
-/* The head of an activity: who posted it and what they did, on one line, with
-   the moment held against the right edge. The badge follows that sentence
-   rather than the far edge, where it used to land in a different place on every
-   card and move again whenever a long title wrapped. */
 .activity-byline {
     display: flex;
     align-items: flex-start;
     gap: 0.625rem;
 }
 
-.activity-avatar,
-.activity-avatar img,
-.activity-avatar-blank {
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 50%;
-}
-
 .activity-avatar {
-    display: block;
+    display: flex;
     flex-shrink: 0;
 }
-
-.activity-avatar img { object-fit: cover; }
 
 .activity-avatar-blank {
     display: flex;
@@ -187,26 +151,17 @@
     color: var(--mb-ink-muted);
 }
 
-/* The name, what they did, and the handle underneath: one line where there is
-   room for the first two and a wrapped one where there is not.
-
-   The three are laid out together rather than as a sentence stacked on a
-   sub-line, because where the sentence goes when it will not fit depends on the
-   handle — it goes under it, not between the two halves of who posted this. */
 .activity-byline-text {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: 0.35em;
     row-gap: 0.15rem;
-    /* A flex child sizes to its content, so a long display name would push the
-       moment off the card instead of being cut short. */
+    /* A flex child sizes to its content: without this a long name pushes the moment off the card. */
     min-width: 0;
     flex-grow: 1;
 }
 
-/* What they did, in one piece: a flex item is never split across lines, so the
-   badge cannot be left behind on its own. The words inside it still wrap. */
 .activity-what {
     display: inline-flex;
     flex-wrap: wrap;
@@ -215,8 +170,7 @@
     min-width: 0;
 }
 
-/* Said by byline_fit.js when the sentence did not fit beside the name: it drops
-   below the handle, and who posted this is read as one block. */
+/* Set by byline_fit.js when the sentence did not fit beside the name. */
 .activity-byline-text.is-split > .activity-what {
     order: 1;
     flex-basis: 100%;
@@ -224,17 +178,6 @@
 
 .activity-verb { color: var(--mb-ink-muted); }
 
-/* A column of its own at the far edge, out of the way of the words. It used to
-   wrap with them, and on a narrow card that put it on the badge's line with the
-   width of the card between the two; below with the handle it pushed the handle
-   onto a line of its own and left the separator dangling at the front of it.
-
-   A column is only affordable because the moment is short — "3h", "8 août" —
-   which is what a full date never was. It costs the sentence the same few
-   characters at every width, and the whole moment is on its title.
-
-   Nudged down to sit on the name's baseline: the two are set at different sizes
-   and aligning their boxes leaves the smaller one riding high. */
 .activity-when {
     flex-shrink: 0;
     padding-top: 0.1rem;
@@ -243,11 +186,6 @@
     white-space: nowrap;
 }
 
-/* The moment as the way into the post. It looks like what it looked like before
-   it was a link — a date at the end of a byline, not a call to action — and says
-   so on hover, which is where a reader finds out that a quiet thing is
-   clickable. The anchor takes over as the flex item, so it inherits the column
-   the time held. */
 a.moment-link {
     flex-shrink: 0;
     color: inherit;
@@ -263,8 +201,6 @@ a.moment-link:focus { text-decoration: underline; }
     font-size: 1rem;
     color: var(--mb-ink-strong);
     text-decoration: none;
-    /* One line: a display name is anything its owner typed, and a card is not
-       the place to find out how long that was. */
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -277,14 +213,7 @@ a.moment-link:focus { text-decoration: underline; }
     display: flex;
     align-items: baseline;
     margin: 0;
-    /* Always a line of its own: it is the other half of who posted this, and it
-       is what the sentence drops below when the sentence has to drop. */
     flex-basis: 100%;
-    /* One line, whatever happens. The glyph after the handle is a few pixels
-       wide and allowed to wrap it landed alone on the line below, with the
-       separator drawn in front of it and nothing before it to separate. The
-       handle is what gives way instead, and a shortened handle still starts
-       with the name. */
     flex-wrap: nowrap;
     gap: 0.4em;
     font-size: 0.8125rem;
@@ -307,10 +236,6 @@ a.moment-link:focus { text-decoration: underline; }
 
 .activity-reach { flex-shrink: 0; }
 
-/* Set as a marker rather than as a word: it is the one thing on the card that
-   is read without being read, and small capitals are what make it scan as a
-   state and not as more of the sentence beside it. Only here — the same badge
-   under a poster on a shelf is a label, and labels are read. */
 .activity-what .state-badge {
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -319,20 +244,14 @@ a.moment-link:focus { text-decoration: underline; }
     padding: 0.2em 0.5em;
 }
 
-/* The badge keeps its word at every width. It used to lose it on a phone, back
-   when it shared the line with the name and the menu and there was nothing left
-   to name anybody with; the sentence takes that line now and the badge wraps
-   under it, where a lone glyph in a pill says nothing at all. */
 
-/* What the activity is about: the poster, and the words beside it. */
 .activity-body {
     display: flex;
     gap: 0.875rem;
     margin-top: 0.875rem;
 }
 
-/* A flex child is as wide as its content by default, so a long unbroken word in
-   a review would push the card past the edge of the screen instead of wrapping. */
+/* A flex child sizes to its content: a long unbroken word would push the card past the screen. */
 .activity-about {
     min-width: 0;
     flex-grow: 1;
@@ -353,18 +272,13 @@ a.moment-link:focus { text-decoration: underline; }
 .activity-title a:hover,
 .activity-title a:focus { text-decoration: underline; }
 
-/* The year is not part of the name and is no longer set as though it were: the
-   title carries the weight and the year steps back beside it. */
 .activity-year {
     margin-left: 0.4em;
     color: var(--mb-ink-muted);
     font-weight: 400;
-    /* A year is a fact about the film, not part of what it is called. */
     font-size: 0.9375rem;
 }
 
-/* What the thing is, what it was given, and when it was seen: one row, and one
-   that wraps rather than making the card wider. */
 .activity-facts {
     display: flex;
     flex-wrap: wrap;
@@ -374,15 +288,9 @@ a.moment-link:focus { text-decoration: underline; }
     font-size: 0.875rem;
 }
 
-/* The facts about the title, held on a ground of their own so they read as one
-   statement about it rather than as loose words trailing off the name. Filled
-   rather than outlined: an outline is a second frame inside a card that already
-   has one, and at this size it reads as a control the reader may press. */
 .activity-chip {
     display: inline-flex;
     align-items: center;
-    /* A narrow card runs out of room for the whole statement, and the facts
-       give way one at a time rather than the last one being cut in half. */
     flex-wrap: wrap;
     gap: 0.4em;
     padding: 0.3rem 0.6rem;
@@ -393,13 +301,8 @@ a.moment-link:focus { text-decoration: underline; }
     line-height: 1.4;
 }
 
-/* Each fact is one thing and breaks nowhere: "2h 46" split across two lines is
-   read as two numbers, and "S03E07" as anything at all. */
 .activity-chip > span { white-space: nowrap; }
 
-/* On a show, the chip is the way to the season or the episode — the title above
-   it names the series and goes there. Not underlined at rest: it sits on a
-   ground of its own, which is what a reader reads as something to press. */
 a.activity-chip { text-decoration: none; }
 
 a.activity-chip:hover,
@@ -408,15 +311,11 @@ a.activity-chip:focus-visible {
     color: var(--mb-ink-strong);
 }
 
-/* Which episode, which season, how long: the piece a reader is actually looking
-   for. The rest of the chip qualifies it and steps back. */
 .activity-chip > span:first-of-type {
     font-weight: 600;
     color: var(--mb-ink-strong);
 }
 
-/* Drawn by whichever piece has something before it, never typed into the chip:
-   which facts a title has depends on what kind of title it is. */
 .activity-chip > span + span::before {
     content: '·';
     margin-right: 0.4em;
@@ -424,13 +323,32 @@ a.activity-chip:focus-visible {
 
 .activity-review { margin: 0; }
 
-/* A peer's sentence arrives as paragraphs of its own, and the last of them
-   would otherwise hang a margin off the bottom of the card. */
 .activity-review > :last-child { margin-bottom: 0; }
 
-/* Words past the episode the reader has reached, folded under one line. The
-   line is a control and looks like one; the words, once shown, read as they
-   would have unfolded. */
+.words > :last-child { margin-bottom: 0; }
+
+/* A long address drawn as Mastodon draws it: no scheme, cut after thirty characters. */
+a > .invisible { display: none; }
+
+a > .ellipsis::after { content: "…"; }
+
+.long-text-fold > summary {
+    color: var(--mb-link);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.long-text-whole { margin-top: .5rem; }
+
+.long-text-head > :last-child,
+.long-text-whole > :last-child { margin-bottom: 0; }
+
+.long-text:has(.long-text-fold[open]) .long-text-head,
+.long-text-fold[open] .long-text-closed,
+.long-text-fold:not([open]) .long-text-open {
+    display: none;
+}
+
 .activity-spoiler > .spoiler-summary {
     display: flex;
     align-items: center;
@@ -455,18 +373,10 @@ a.activity-chip:focus-visible {
 .activity-spoiler[open] > .spoiler-summary .spoiler-hide { display: inline; }
 .activity-spoiler[open] > .spoiler-summary { margin-bottom: .5rem; }
 .activity-thread > .activity-spoiler { margin: .5rem .75rem; }
-/* The author's own line is theirs to be read, not a caption of ours. */
 .spoiler-summary .spoiler-warning { color: var(--mb-ink); overflow-wrap: anywhere; }
 
-/* A post and the conversation under it are one entry in a feed, so the space
-   between entries belongs to the pair rather than to the card. */
 .activity-entry { margin-bottom: 1rem; }
 
-/* What was said back, on a ground of its own at the foot of the card. An answer
-   is not part of the post, and a reader scrolling a feed has to tell the two
-   apart without reading either — the change of ground says it before a word is
-   read, which a margin never did. Edge to edge, because a band that stopped
-   short would read as one more block inside the post. */
 .activity-thread {
     display: flex;
     flex-direction: column;
@@ -475,12 +385,8 @@ a.activity-chip:focus-visible {
     background-color: var(--mb-surface-sunken);
 }
 
-/* Drawn under every post so that a sent answer has somewhere to land, and taken
-   off the page until there is one to put in it. */
 .activity-thread.is-empty { display: none; }
 
-/* A conversation is a list and is marked up as one; the numbers it would carry
-   say nothing a reader wants. */
 .activity-thread-list {
     display: flex;
     flex-direction: column;
@@ -490,10 +396,6 @@ a.activity-chip:focus-visible {
     list-style: none;
 }
 
-/* How many were said, at the head of the band, on the one page that holds them
-   all. Set as a caption on the thread rather than as a heading over it: it is
-   the band's own first line, and a page heading here would compete with the
-   post above it. */
 .activity-thread-count {
     margin: 0;
     font-size: 0.8125rem;
@@ -524,24 +426,17 @@ a.activity-chip:focus-visible {
     gap: 0.5rem;
 }
 
-.activity-reply-avatar,
-.activity-reply-avatar img,
+.activity-reply-avatar {
+    display: flex;
+    flex-shrink: 0;
+}
+
 .activity-reply-avatar > .activity-avatar-blank {
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
 }
 
-.activity-reply-avatar {
-    display: block;
-    flex-shrink: 0;
-}
-
-.activity-reply-avatar img { object-fit: cover; }
-
-/* What was said and what has been put on it, stacked. Held to the width of the
-   words rather than the width of the thread, so the shape below sits under the
-   bubble and not off in the space beside it. */
 .activity-reply-column {
     display: flex;
     flex-direction: column;
@@ -549,10 +444,6 @@ a.activity-chip:focus-visible {
     min-width: 0;
 }
 
-/* The words sit in a shape of their own, which is what says "somebody said
-   this" without a label saying it. A shade off the band behind it: two greys
-   this close are read as a bubble on a ground, and any more contrast would make
-   the thread the loudest thing on the card. */
 .activity-reply-body {
     min-width: 0;
     padding: 0.5rem 0.8rem;
@@ -571,8 +462,6 @@ a.activity-chip:focus-visible {
     color: var(--mb-ink-muted);
 }
 
-/* Drawn by whichever piece has something before it, the way the handle line
-   above does it, so a name with no moment beside it ends on nothing. */
 .activity-reply-said > * + *::before {
     content: '·';
     margin-right: 0.4em;
@@ -589,10 +478,6 @@ a.activity-chip:focus-visible {
 
 .activity-reply-text > :last-child { margin-bottom: 0; }
 
-/* Which server the name above belongs to. Two accounts can hold one name on two
-   servers, and a thread that mixes both is where telling them apart matters —
-   so it is said, and said quietly, and cut rather than allowed to push the
-   moment beside it onto a line of its own. */
 .activity-reply-handle {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -600,17 +485,12 @@ a.activity-chip:focus-visible {
     max-width: 14ch;
 }
 
-/* An answer to an answer, one column in. Two levels and no more: past that the
-   words get a column narrower than the words, and the line below says in words
-   what the indent has stopped being able to say. */
 .activity-reply.is-nested {
     margin-left: 1.25rem;
     padding-left: 0.75rem;
     border-left: 1px solid var(--mb-border);
 }
 
-/* What a flattened answer hangs from, above the words, in the register the line
-   above a card uses for the same job. */
 .activity-reply-answering {
     margin: 0 0 0.15rem 0.35rem;
     font-size: 0.75rem;
@@ -619,37 +499,23 @@ a.activity-chip:focus-visible {
 
 .activity-reply-answering > .bi { margin-right: 0.3em; }
 
-/* What may be put on an answer, under the answer. Tighter than the strip under
-   a post: it belongs to the smaller thing and must not compete with it. */
 .activity-reply-acts {
     display: flex;
     align-items: center;
     gap: 0.15rem;
-    /* Level with the words above, not with the face beside them. */
     margin-left: 0.35rem;
 }
 
 .activity-reply-acts form { margin: 0; }
 
-/* The menu is one of the controls in the strip, not a block under them. */
 .activity-reply-acts .menu-disclosure { display: flex; }
 
-/* What may be done with a review, under it on a film's or a series' page. A
-   review is a post and carries what a post carries: the same band as under a
-   card, the three answers taking the room on the left and the menu against the
-   far edge.
-
-   Pulled back by a control's own padding so the first glyph lines up with the
-   words above it rather than sitting in from them. The row itself is laid out
-   with Bootstrap's flex utilities too, so the band stays on one line even
-   before this sheet is read. */
 .review-acts {
     display: flex;
     align-items: center;
     margin-left: -0.6rem;
 }
 
-/* The menu is one of the controls in the band, not a block under them. */
 .review-acts .menu-disclosure { display: flex; }
 
 .activity-action-sm {
@@ -660,27 +526,21 @@ a.activity-chip:focus-visible {
 
 .activity-action-sm > .bi { font-size: 0.9375rem; }
 
-/* The switch behind the reply control. Hidden from the eye and not from the
-   keyboard: it is the control, and the label in the strip is only its face. */
+/* Visually hidden, not removed: stays reachable by keyboard. */
 .say-toggle { cursor: pointer; }
 
 .activity-say-toggle { cursor: pointer; }
 
-/* The ring the keyboard leaves lands on the face, because the switch itself has
-   no size to draw one around. */
+/* The switch has no size to draw a focus ring around: the ring lands on the face. */
 .say-toggle:focus-visible ~ .activity-actions .activity-say-toggle,
 .say-toggle:focus-visible ~ .activity-reply-acts .activity-say-toggle {
     outline: 2px solid var(--mb-accent);
     outline-offset: 1px;
 }
 
-/* The box an answer is written in, folded shut until the control beside it is
-   pressed. A sibling of that control and not a child of the thread: a checkbox
-   can only show what stands beside it, and a box that opens without a script is
-   worth more than a tidier tree. */
+/* A sibling of the control: a checkbox only reveals what stands beside it. */
 .activity-say {
     display: none;
-    /* A line of its own under the controls, whatever else shares the band. */
     flex-basis: 100%;
     flex-direction: column;
     gap: 0.5rem;
@@ -700,10 +560,9 @@ a.activity-chip:focus-visible {
     background-color: var(--mb-surface);
 }
 
-/* The send and the way out, held against the far edge the way a form's buttons
-   are everywhere else on the site. */
 .activity-say-send {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
 }
@@ -714,20 +573,11 @@ a.activity-chip:focus-visible {
     color: var(--mb-danger);
 }
 
-/* A menu that is a disclosure rather than a scripted dropdown, so it opens with
-   scripting off; Bootstrap's menu classes are worn for their look, and these few
-   rules are what stand in for the script that usually shows and places them.
-
-   Two of them exist — everything that can be done to a post, and where a member
-   stands on a series — and they were one shape drawn twice before this became a
-   name of its own. What differs is only the control they hang from and the
-   direction they open in, so that is all a caller adds. */
 .menu-disclosure { position: relative; }
 
 .menu-disclosure > summary {
     cursor: pointer;
-    /* Both spellings: one browser draws the triangle through the list marker,
-       the other through a pseudo-element of its own. */
+    /* Both spellings: browsers draw the triangle through the list marker or a pseudo-element. */
     list-style: none;
 }
 
@@ -742,9 +592,6 @@ a.activity-chip:focus-visible {
     min-width: max(100%, 12rem);
 }
 
-/* Upwards and right-aligned, for a control that is the last thing on a card:
-   opening downwards would put the menu over the card below, or off the bottom of
-   the screen on the last one. */
 .menu-disclosure-up[open] > .dropdown-menu {
     top: auto;
     bottom: 100%;
@@ -752,12 +599,17 @@ a.activity-chip:focus-visible {
     right: 0;
 }
 
-/* A submit inside the menu is one of its entries, not a button sitting in it. */
+.menu-disclosure-end[open] > .dropdown-menu {
+    left: auto;
+    right: 0;
+}
+
+.account-controls { margin-left: auto; }
+
 .menu-disclosure .dropdown-item { cursor: pointer; }
 
 .menu-disclosure .dropdown-item .bi { margin-right: 0.35em; }
 
-/* The three dots a post's menu hangs from. */
 .menu-toggle-dots {
     display: flex;
     align-items: center;
@@ -774,25 +626,16 @@ a.activity-chip:focus-visible {
     color: var(--mb-ink-strong);
 }
 
-/* The same menu under an answer, at the size the strip under an answer is. */
 .menu-toggle-dots-sm {
     width: 1.6rem;
     height: 1.6rem;
     font-size: 0.8125rem;
 }
 
-/* The clipboard is reachable from script and from nowhere else, so without it
-   this entry is never drawn rather than drawn and dead. */
 .activity-copy { display: none; }
 
 [data-scripted] .activity-copy { display: block; }
 
-/* The whole moment, on the post's own page and nowhere else. Under the card and
-   held against its far corner: it is not one of the things the post says, so it
-   is not set among them — it is a fact about the post, sitting where a caption
-   sits, and the card is what it captions. The byline still carries the short
-   form; a weekday, an hour and a named timezone were never going to fit at the
-   end of a sentence. */
 .activity-posted {
     margin: 0.375rem 0.25rem 0;
     text-align: right;
@@ -800,25 +643,15 @@ a.activity-chip:focus-visible {
     color: var(--mb-ink-muted);
 }
 
-/* What may be done with the post. Ruled off from it edge to edge, so a strip of
-   controls is not read as more of what was written above it. */
 .activity-bar {
     display: flex;
     align-items: center;
-    /* The box an answer is written in is the fourth thing in this band and is
-       as wide as the band; everything else shares one line. */
     flex-wrap: wrap;
     gap: 0.25rem;
     padding: 0.25rem 0.75rem;
     border-top: 1px solid var(--mb-border-faint);
 }
 
-/* The strip under a post: like it, answer it, boost it. Each is a glyph and a
-   number, because three verbs spelled out under every card would be more
-   reading than most of the cards. Wide targets rather than tight ones: this is
-   tapped with a thumb far more often than it is clicked.
-
-   It takes the room in the band, which is what pushes the menu to the far edge. */
 .activity-actions {
     display: flex;
     align-items: center;
@@ -826,7 +659,6 @@ a.activity-chip:focus-visible {
     flex-grow: 1;
 }
 
-/* Each control is its own form, so that it still works as one without script. */
 .activity-actions form { margin: 0; }
 
 .activity-action {
@@ -843,8 +675,6 @@ a.activity-chip:focus-visible {
     text-decoration: none;
 }
 
-/* The glyph is what the control is recognised by, so it is the part that gets
-   the size; the number beside it is a caption on it. */
 .activity-action > .bi { font-size: 1.125rem; }
 
 a.activity-action:hover,
@@ -853,12 +683,8 @@ button.activity-action:hover { background-color: var(--mb-surface-hover); }
 a.activity-action:hover,
 button.activity-action:hover { color: var(--mb-ink-strong); }
 
-/* Nobody signed in: the numbers are worth reading, and nothing here is a
-   control, so nothing here behaves like one. */
 .activity-action.is-idle { cursor: default; }
 
-/* A count keeps its room whether or not there is one, so that the three
-   controls do not shift sideways as a post is liked or boosted. */
 .activity-action-count {
     min-width: 1ch;
     font-variant-numeric: tabular-nums;
@@ -870,10 +696,6 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
 .activity-like.is-on,
 .activity-like.is-on:hover { color: var(--mb-danger); }
 
-/* The post this one answers, above it on its own page. Quieter and set in, so
-   that it reads as where the conversation came from rather than as the post
-   that was opened — and joined to it, because two cards with nothing between
-   them are two posts. */
 .activity-ancestor {
     margin-bottom: 0.75rem;
     padding-left: 0.75rem;
@@ -883,8 +705,6 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
 
 .activity-ancestor .activity-card { box-shadow: none; }
 
-/* The poster of an activity is there to be recognised, not read; on a phone the
-   words beside it need the width more than it does. */
 .activity-poster {
     flex-shrink: 0;
     width: 4.5rem;
@@ -894,8 +714,6 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     .activity-poster { width: 6rem; }
 }
 
-/* A list's first titles, side by side: six share the card's width on a phone,
-   and stop growing once each is as wide as a film card's poster there. */
 .activity-list-posters {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -911,16 +729,12 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     background-color: var(--mb-surface-hover);
 }
 
-/* Rounded to the same hand as the card, and lifted just enough to read as a
-   thing sitting on the card rather than a hole cut into it. */
 .activity-poster img,
 .activity-poster .ratio > a > div {
     border-radius: 0.6rem;
     box-shadow: var(--mb-shadow-sm);
 }
 
-/* A list read in order: one row per work, its place, its poster, what it is,
-   what its editors said about it, and — for them — the ways to move it. */
 .list-entries {
     container-type: inline-size;
     margin: 0;
@@ -938,7 +752,6 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     border-bottom: 1px solid var(--mb-border);
 }
 
-/* Anchored to after an edit, so the row that moved is found again. */
 .list-entry:target {
     background-color: var(--mb-accent-tint);
 }
@@ -975,8 +788,6 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     white-space: pre-line;
 }
 
-/* What a peer's author folded in a list's note or description, shown on asking.
-   The line is a control and looks like one. */
 details.spoiler > summary {
     width: fit-content;
     color: var(--mb-link);
@@ -998,7 +809,6 @@ details.spoiler > summary:focus-visible {
     margin: 0;
 }
 
-/* On a phone the controls go under what the row says rather than squeezing it. */
 @container (max-width: 30rem) {
     .list-entry {
         grid-template-areas:
@@ -1009,9 +819,6 @@ details.spoiler > summary:focus-visible {
     }
 }
 
-/* The small capitals over a section of a page — "Reviews", "Details", "Your
-   log". One look for every such heading, film or series, page or sidebar: four
-   copies of it had drifted into four stylesheets. */
 .section-label {
     padding-bottom: 0.4rem;
     border-bottom: 1px solid var(--mb-border-faint);
@@ -1022,9 +829,6 @@ details.spoiler > summary:focus-visible {
     text-transform: uppercase;
 }
 
-/* A number or a word set beside a label on a quiet ground of its own: how many
-   are on a shelf, which kind of title a result is. Never a state — those have
-   .state-badge and their own colours. */
 .quiet-badge {
     display: inline-flex;
     align-items: center;
@@ -1042,9 +846,6 @@ details.spoiler > summary:focus-visible {
     white-space: nowrap;
 }
 
-/* What stands where a poster or a still has not arrived, or never will: a quiet
-   ground in the poster's own shape, so a page still loading reads as a page
-   being filled rather than as a page of blank frames. */
 .media-placeholder {
     border-radius: var(--mb-radius);
     background-color: var(--mb-surface-hover);
@@ -1061,12 +862,8 @@ details.spoiler > summary:focus-visible {
 
 .search-result-poster { border-radius: var(--mb-radius); }
 
-/* What a poster on a grid says beyond its title, where a grid has more to say:
-   the reader's standing over its corner, the part somebody played under it. */
 .poster-card-shelf .state-badge { box-shadow: var(--mb-shadow-sm); }
 
-/* Three posters to a phone's row leave no room for the word beside the kind's
-   mark in the other corner: the glyph stays, and still says it to a reader. */
 @media (max-width: 767.98px) {
     .poster-card-shelf .state-badge-label {
         position: absolute;
@@ -1085,13 +882,7 @@ details.spoiler > summary:focus-visible {
     line-height: 1.25;
 }
 
-/* A strip of tabs read as a row of words with the current one underlined, not
-   as folder tabs. On a phone it scrolls sideways under the thumb rather than
-   breaking onto a second row, where the lit tab could land on either line.
-
-   The rule under the strip is a shadow and not a border: the strip scrolls,
-   and a scroller clips whatever reaches past its padding, which is where an
-   underline overlapping a border would have to sit. */
+/* The rule under the strip is a shadow, not a border: a scroller clips what reaches past its padding. */
 .app-tabs {
     flex-wrap: nowrap;
     gap: 0.25rem;
@@ -1134,16 +925,57 @@ details.spoiler > summary:focus-visible {
     box-shadow: none;
 }
 
-/* A flex child is as wide as its content by default, so a long unbroken word in
-   a review would push the card past the edge of the screen instead of wrapping. */
+/* js/tab_strip.js frames an overflowing strip: a mask, not a gradient, fades the edge with tabs beyond it. */
+.app-tabs-frame {
+    --app-tabs-fade: 2.75rem;
+    position: relative;
+}
+
+.app-tabs-frame > .app-tabs { scroll-padding-inline: var(--app-tabs-fade); }
+
+.app-tabs-frame:is([data-more-before], [data-more-after]) > .app-tabs {
+    -webkit-mask-image: linear-gradient(to right,
+        transparent, #000 var(--app-tabs-fade-before, 0px),
+        #000 calc(100% - var(--app-tabs-fade-after, 0px)), transparent);
+    mask-image: linear-gradient(to right,
+        transparent, #000 var(--app-tabs-fade-before, 0px),
+        #000 calc(100% - var(--app-tabs-fade-after, 0px)), transparent);
+}
+
+.app-tabs-frame[data-more-before] { --app-tabs-fade-before: var(--app-tabs-fade); }
+.app-tabs-frame[data-more-after] { --app-tabs-fade-after: var(--app-tabs-fade); }
+
+.app-tabs-arrow {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid var(--mb-border);
+    border-radius: 50%;
+    background-color: var(--mb-surface);
+    box-shadow: var(--mb-shadow-sm);
+    color: var(--mb-ink-strong);
+    transform: translateY(-50%);
+}
+
+.app-tabs-arrow[hidden] { display: none; }
+.app-tabs-arrow-before { left: 0; }
+.app-tabs-arrow-after { right: 0; }
+
+.app-tabs-arrow:hover { background-color: var(--mb-surface-hover); }
+
+.app-tabs-arrow:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+}
+
+/* A flex child sizes to its content: a long unbroken word would push the card past the screen. */
 .min-w-0 { min-width: 0; }
 
-/* How tall the fixed bar is, said once. Three things need the number and used to
-   guess it separately: the room the page leaves for the bar, where a toast may
-   start, and how far an anchor must stop short so its target is not under it.
-
-   The tab bar along the bottom is the same arrangement upside down, and the
-   inset it clears is the home indicator rather than the notch. */
 :root {
     --app-navbar-height: 3.5rem;
     --app-navbar-clearance: calc(var(--app-navbar-height) + env(safe-area-inset-top, 0px));
@@ -1151,22 +983,16 @@ details.spoiler > summary:focus-visible {
     --app-tabbar-clearance: calc(var(--app-tabbar-height) + env(safe-area-inset-bottom, 0px));
 }
 
-/* The navigation bar is fixed, and on a notched screen it sits under the status bar.
-   The page is also a column at least a screen tall, so the footer's own `mt-auto` has
-   slack to take up: a page with little on it ends against the bottom edge of the
-   window instead of floating halfway up it. */
+/* The fixed bar sits under the status bar on a notched screen; `mt-auto` needs a screen-tall column. */
 .app-body {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    /* Follows the browser chrome as it hides; vh above is the fallback. */
     min-height: 100dvh;
     padding-top: var(--app-navbar-clearance);
     background-color: var(--mb-bg);
 }
 
-/* The chrome is a surface of its own, ruled off from the page it frames, so
-   cards on the page and the bar above them are never the same white. */
 .app-navbar {
     border-bottom: 1px solid var(--mb-border-faint);
     background-color: var(--mb-surface);
@@ -1177,7 +1003,9 @@ details.spoiler > summary:focus-visible {
     letter-spacing: var(--mb-heading-tracking);
 }
 
-.app-navbar .navbar-brand > .bi { color: var(--mb-accent); }
+.app-navbar-mark-dark,
+[data-bs-theme=dark] .app-navbar-mark-light { display: none; }
+[data-bs-theme=dark] .app-navbar-mark-dark { display: block; }
 
 .app-footer {
     border-top: 1px solid var(--mb-border-faint);
@@ -1186,63 +1014,34 @@ details.spoiler > summary:focus-visible {
     font-size: 0.875rem;
 }
 
-/* The room above is exactly the height of the bar, which leaves the first thing
-   on a page starting on the line where the bar ends. The gap that separates
-   chrome from content is said once, here, rather than by whichever page
-   remembered to open with a margin — which is why some pages had one and most
-   did not. Below is the same account, so a short page is not lopsided. */
 .app-main {
     padding-top: 1.5rem;
     padding-bottom: 3rem;
 }
 
-/* A fixed bar hides whatever an in-page link jumps to, so anything scrolled to
-   by its address stops short of the bar instead of landing under it. */
+/* A fixed bar hides an in-page anchor's target, so scrolling stops short of it. */
 html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
-/* Toasts sit above the bar in the stacking order, so without this the first one
-   covers the account menu for as long as it is shown. */
+/* Toasts sit above the bar, or the first one covers the account menu. */
 .app-toasts { top: var(--app-navbar-clearance); }
 
-/* The one control in the bar that may take whatever room the others leave, down
-   to the width of a couple of words on the narrowest phone.
-
-   The basis is zero rather than the field's own width: a flex line wraps before
-   it shrinks, so a field asking for its content width first took the login and
-   register buttons onto a second line, and the bar grew to 86px against the
-   56px the page reserves for it — which put the top of every guest page under
-   the bar.
-
-   The floor is what the field keeps once the room runs out, and it only ever
-   binds on a 320px screen reading French, where "Connexion" and "Inscription"
-   together are 50px wider than the English pair. Anywhere above that the field
-   takes the remainder and the floor never comes up. */
+/* Flex-basis 0: a flex line wraps before it shrinks, which put the login buttons on a second line. */
 .app-navbar-search {
     flex: 1 1 0;
     min-width: 5.25rem;
     max-width: 22rem;
 }
 
-/* Said outright, so that a longer word in another language cannot put the bar
-   on two lines again. Above lg the bar has room to spare and Bootstrap's own
-   nowrap already applies. */
 @media (max-width: 991.98px) {
     .app-navbar > .container { flex-wrap: nowrap; }
 }
 
-/* Bootstrap's glow would ring the field and leave out the icon joined to it, so
-   it goes, and the ring is drawn around the pair instead. It has to be drawn:
-   without it, the only sign a keyboard had reached the field was its border
-   turning a pale blue, well under the 3:1 a focus indicator needs (WCAG
-   1.4.11). The primary colour on the bar clears it in both themes. */
+/* Bootstrap's glow skips the joined icon, so the ring is drawn around the pair (WCAG 1.4.11, 3:1). */
 .app-navbar-search .form-control:focus,
 .app-navbar-search .form-control:focus + .input-group-text {
     box-shadow: none;
 }
 
-/* What the field suggests hangs under it, over the page, as wide as the form.
-   Shown only while the form holds the focus — the field, or one of the
-   suggestions a keyboard moved to — and only when there is something in it. */
 .app-navbar-search {
     position: relative;
 }
@@ -1260,9 +1059,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     overflow: hidden;
 }
 
-/* Safari never gives the focus to a link it is tapped or clicked on: the field
-   loses it first, and a list hidden on that alone is gone before the tap lands.
-   Under the finger or the pointer, it stays. */
+/* Safari never focuses a tapped link: the field loses focus first, so the list stays shown under the pointer. */
 .app-search-suggestions:empty,
 .app-navbar-search:not(:focus-within) .app-search-suggestions:not(:hover) {
     display: none;
@@ -1311,18 +1108,86 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     border-radius: var(--mb-radius-sm);
 }
 
-.app-avatar { object-fit: cover; }
+.app-avatar {
+    display: inline-block;
+    flex-shrink: 0;
+    border-radius: 50%;
+    object-fit: cover;
+}
 
-/* The icon standing in for an account with no picture, at the picture's size. */
-.app-avatar-blank-lg { font-size: 4rem; line-height: 1; }
-.app-avatar-blank-md { font-size: 3rem; line-height: 1; }
+.app-avatar-blank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mb-ink-muted);
+    line-height: 1;
+}
+
+/* A block, so the icon font's baseline shift does not push it off centre. */
+.app-avatar-blank > .bi,
+.app-avatar-blank > .bi::before { display: block; }
+
+.app-avatar-32 { width: 2rem; height: 2rem; font-size: 2rem; }
+.app-avatar-40 { width: 2.5rem; height: 2.5rem; font-size: 2.5rem; }
+.app-avatar-44 { width: 2.75rem; height: 2.75rem; font-size: 2.75rem; }
+.app-avatar-48 { width: 3rem; height: 3rem; font-size: 3rem; }
+.app-avatar-64 { width: 4rem; height: 4rem; font-size: 4rem; }
+
+.account-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.account-row-who {
+    display: flex;
+    flex: 1 1 10rem;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.account-row-name {
+    font-weight: 600;
+    color: var(--mb-ink-strong);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+a.account-row-name:hover,
+a.account-row-name:focus-visible { text-decoration: underline; }
+
+.account-row-handle {
+    font-size: 0.875rem;
+    color: var(--mb-ink-muted);
+    overflow-wrap: anywhere;
+}
+
+.account-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.profile-counts a {
+    color: var(--mb-ink-muted);
+    text-decoration: none;
+}
+
+.profile-counts a:hover,
+.profile-counts a:focus-visible { text-decoration: underline; }
+
+.profile-counts strong { color: var(--mb-ink-strong); }
 
 .app-narrow { max-width: 42rem; }
 
 .text-pre-line { white-space: pre-line; }
 
-/* Hidden until a keyboard reaches it, and then over everything, including the
-   fixed bar it is offering to skip. */
 .app-skip-link {
     position: absolute;
     z-index: 1100;
@@ -1332,11 +1197,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     background-color: var(--mb-surface);
 }
 
-/* The trail is chrome, not content: it belongs to the bar above it rather than
-   to the page below, and is read at the size of a caption. Stacked over the
-   page, because a Bootstrap row's vertical gutter is a negative top margin: the
-   first row of a detail page reached up over the lower half of the trail and
-   took the clicks meant for it. */
+/* A Bootstrap row's negative top margin would cover the trail and take its clicks. */
 .app-breadcrumb {
     position: relative;
     z-index: 1;
@@ -1348,45 +1209,35 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .app-breadcrumb .breadcrumb {
     --bs-breadcrumb-divider: '›';
     --bs-breadcrumb-item-padding-x: 0.4rem;
+    flex-wrap: nowrap;
 }
 
-/* Loud enough to be read as a step, quiet enough not to be read as a word. */
 .app-breadcrumb .breadcrumb-item + .breadcrumb-item::before {
     color: var(--mb-ink-muted);
     opacity: 0.7;
 }
 
-/* Underlined by every other rule on the site, four of them in a row read as a
-   sentence somebody struck through rather than as a path. The colour still says
-   they are links, and the underline comes back the moment one is aimed at. */
 .app-breadcrumb .breadcrumb-item a { text-decoration: none; }
 
 .app-breadcrumb .breadcrumb-item a:hover,
 .app-breadcrumb .breadcrumb-item a:focus-visible { text-decoration: underline; }
 
-/* A step is a word, and a link around a word is exactly as tall as its letters:
-   at this size that is a band fifteen pixels high to aim a mouse at, with the
-   room the bar kept above and below it taking every click that landed a hair
-   off the glyphs. So the bar keeps no padding of its own and hands it to the
-   steps, each of which is a box the full height of the trail — the words sit on
-   the same line as before and the trail is the same height as before, but all
-   of it belongs to the step it is drawn under.
-
-   A step is a flex row rather than a block because the '\2039' before it is a
-   float, and a float aligns to the top of the box rather than to the line it is
-   read on: against a step this tall the dividers would ride above the words. As
-   a flex item the divider sits on the line with them. */
+/* The '\2039' divider is a float: a flex row keeps it on the words' line. */
 .app-breadcrumb .breadcrumb-item {
     display: flex;
     align-items: center;
+    min-width: 0;
     max-width: 22rem;
 }
 
-/* A title long enough to fill the line is cut rather than allowed to push the
-   step that names this page out of sight. The cut is made on what the step
-   holds and no longer on the step itself: `text-overflow` names text, and the
-   text of a flex row is not a box it can reach. Which is why the one step that
-   is not a link — the name of this page — is still wrapped in an element. */
+.app-breadcrumb .breadcrumb-item::before { flex-shrink: 0; }
+
+.app-breadcrumb .breadcrumb-item.active {
+    flex-shrink: 0;
+    max-width: 55%;
+}
+
+/* `text-overflow` needs a text box, so the current page's name stays wrapped in an element. */
 .app-breadcrumb .breadcrumb-item > a,
 .app-breadcrumb .breadcrumb-item > span {
     padding: 0.5rem 0;
@@ -1396,82 +1247,213 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     white-space: nowrap;
 }
 
-/* Everything above a shelf that says how it is being read: which of its two
-   views, and — under the posters — what it is narrowed to and ordered by. */
+/* Floated, not flex, so the opened panel clears the views. */
 .shelf-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
     margin-bottom: 1rem;
 }
 
-/* The two views sit apart from the settings that only apply to one of them. */
-.shelf-bar-views { flex: 0 0 auto; }
-/* Three words that make one choice: wrapping them would break the control in two. */
-.shelf-controls-kinds { flex: 0 0 auto; }
+/* Scrolls sideways: a second row would push the watchlist out of sight on a phone. */
+.shelf-common { margin-bottom: 1rem; }
 
-/* How a shelf is read, above the shelf. One row of controls that wraps onto a
-   second rather than shrinking past what a thumb can hit, and that never grows
-   into the width of a desktop: they are a setting, not the content. */
-.shelf-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0;
+.shelf-common-title {
+    margin: 0 0 0.375rem;
+    font-size: 1rem;
+    font-weight: 600;
 }
 
-/* A label and the field it names wrap as one: on a phone the row used to break
-   between them, leaving "Genre" at the end of one line and its menu at the
-   start of the next. */
+.shelf-common-sides {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.875rem;
+}
+
+.shelf-common-sides a[aria-current] {
+    color: var(--mb-ink-strong);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.shelf-common-strip {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0 0 0.25rem;
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.shelf-common-poster {
+    position: relative;
+    flex: 0 0 6rem;
+}
+
+@media (min-width: 768px) {
+    .shelf-common-poster { flex-basis: 7rem; }
+}
+
+.shelf-bar::after {
+    content: "";
+    display: block;
+    clear: both;
+}
+
+.shelf-bar-views {
+    float: left;
+    margin-right: 0.5rem;
+}
+
+.shelf-bar-word { margin-left: 0.35rem; }
+
+@media (max-width: 575.98px) {
+    .shelf-bar-word {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
+
+.shelf-controls { margin: 0; }
+
+/* Flex, not fit-content: a long summary would drop under the floated views. */
+.shelf-settings-toggle {
+    display: flex;
+    justify-content: flex-end;
+    list-style: none;
+    /* Only the button opens it, not the empty room beside it. */
+    pointer-events: none;
+}
+
+.shelf-settings-toggle::-webkit-details-marker { display: none; }
+
+.shelf-settings-toggle:focus-visible { outline: none; }
+
+.shelf-settings-toggle:focus-visible > .shelf-settings-button {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+}
+
+.shelf-settings-button {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+.shelf-settings-button::after {
+    content: "\F282";
+    font-family: bootstrap-icons;
+    font-size: 0.7em;
+}
+
+.shelf-settings[open] .shelf-settings-button::after { content: "\F286"; }
+
+.shelf-settings-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.shelf-settings-panel {
+    clear: both;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--mb-border);
+    border-radius: var(--bs-border-radius);
+}
+
+.shelf-controls-kinds { align-self: flex-start; }
+
 .shelf-controls-pair {
     display: flex;
     flex: 1 1 auto;
-    align-items: center;
+    min-width: 0;
+}
+
+.shelf-controls-field { min-width: 0; }
+
+.shelf-controls-sort {
+    display: flex;
     gap: 0.5rem;
-    max-width: 100%;
 }
 
-.shelf-controls-label {
-    flex-shrink: 0;
-    margin: 0;
-    color: var(--mb-ink-muted);
-    font-size: 0.8125rem;
-}
-
-.shelf-controls-field {
-    flex: 1 1 9rem;
-    width: auto;
-    min-width: 9rem;
-    max-width: 14rem;
-}
-
-/* Scripting sends the choice as it is made, so the button that would have sent
-   it has nothing left to do. Hidden on the attribute the document sets before
-   anything is drawn, so it is never shown and then taken away. */
+/* Hidden on the attribute set before first paint, so it never flashes. */
 [data-scripted] .shelf-controls-apply { display: none; }
 
-/* Now that the footer really reaches the bottom edge, it has to clear the home
-   indicator of a phone running the installed app. Below lg the tab bar stands
-   between the two and clears it instead — see the rule that hands the room back. */
+.shelf-controls-apply { align-self: flex-start; }
+
+/* Unfolded on one line where a closed <details> can show its content. */
+@supports selector(::details-content) {
+    @media (min-width: 992px) {
+        .shelf-bar {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem 1rem;
+        }
+
+        .shelf-bar::after { content: none; }
+
+        .shelf-bar-views {
+            float: none;
+            flex: 0 0 auto;
+            margin: 0;
+        }
+
+        .shelf-controls { flex: 1 1 auto; }
+
+        .shelf-settings,
+        .shelf-settings::details-content { display: contents; }
+
+        .shelf-settings::details-content { content-visibility: visible; }
+
+        .shelf-settings-toggle { display: none; }
+
+        .shelf-settings-panel {
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+
+        .shelf-controls-kinds,
+        .shelf-controls-apply { align-self: auto; }
+
+        .shelf-controls-pair { flex: 0 1 auto; }
+
+        .shelf-controls-field {
+            width: auto;
+            max-width: 14rem;
+        }
+
+        .shelf-controls-sort { margin-left: auto; }
+    }
+}
+
+/* The footer clears the home indicator of the installed app; below lg the tab bar does. */
 .app-body > footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 
-/* The destinations, on a screen too narrow to keep them in the bar at the top.
-   Fixed to the foot rather than collapsed behind a control, because a menu that
-   has to be opened to say what it holds is a menu nobody opens twice. */
 .app-tabbar {
     position: fixed;
     right: 0;
     bottom: 0;
     left: 0;
-    /* Level with the bar at the top: both are chrome, and neither may cover a
-       toast or the offer to install. */
     z-index: 1030;
     border-top: 1px solid var(--mb-border-faint);
     background-color: var(--mb-surface);
-    /* The bar's own colour reaches the bottom edge; its contents stop above the
-       home indicator rather than sitting under it. */
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -1484,8 +1466,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     list-style: none;
 }
 
-/* Each entry takes an equal share, up to a width past which a bar holding one
-   or two of them reads as a banner rather than as a row of tabs. */
 .app-tabbar-item {
     flex: 1 1 0;
     max-width: 12rem;
@@ -1507,22 +1487,16 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 .app-tabbar-link.active { color: var(--mb-accent); }
 
-/* Inside the bar, so the ring is not clipped by the screen edge the bar sits on. */
+/* Inside the bar: the ring would be clipped by the screen edge. */
 .app-tabbar-link:focus-visible {
     outline: 2px solid var(--mb-ink);
     outline-offset: -2px;
     border-radius: var(--mb-radius);
 }
 
-/* Which entry is being read, said in the shape the app is drawn from: the pair
-   of sprocket holes the icon is punched along, at the ratio the icon punches
-   them. Not in the gold of the mark — that belongs to the grade, and a bar that
-   borrowed it would make "where you are" look like a rating. */
 .app-tabbar-mark {
     display: flex;
     gap: 0.25rem;
-    /* Hidden rather than absent: the row keeps the height either way, so a tab
-       does not jump as it becomes the current one. */
     visibility: hidden;
 }
 
@@ -1542,10 +1516,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     line-height: 1;
 }
 
-/* The icon and whatever is waiting behind it, as one piece: the count is pinned
-   to the icon's corner, so it cannot widen the tab or move the label under it.
-   Every tab carries the wrapper whether or not it has a count, or the tabs with
-   one would sit a hair lower than the rest. */
+/* Every tab carries the wrapper, or tabs with a count sit lower. */
 .app-tabbar-glyph {
     position: relative;
     display: flex;
@@ -1567,9 +1538,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     text-align: center;
 }
 
-/* The same count in the wide bar, where it follows the word instead of riding
-   on the icon: there is room for it there, and a number pinned to a glyph in a
-   row of words would read as part of the next one. */
 .app-nav-badge {
     display: inline-block;
     min-width: 1.125rem;
@@ -1585,8 +1553,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     vertical-align: 1px;
 }
 
-/* Something waits on the member behind the account menu: a dot on the face,
-   with the count kept for the menu it opens. */
 .app-account-dot {
     position: absolute;
     top: 0;
@@ -1598,28 +1564,27 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     background-color: var(--mb-danger);
 }
 
+.app-account-menu > summary:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 2px;
+}
+
+.app-account-menu[open] > .dropdown-menu { margin-top: 0.5rem; }
+
 .app-tabbar-label {
     font-size: 0.6875rem;
     line-height: 1;
 }
 
 @media (max-width: 991.98px) {
-    /* The room the tab bar stands in, taken out of the page the way the bar at
-       the top takes its own — so the licence line at the foot ends above it
-       instead of behind it. */
     .app-body { padding-bottom: var(--app-tabbar-clearance); }
 
-    /* Handed back: the clearance above already counts the home indicator, and
-       the footer counting it a second time left a band of empty page under the
-       last line of text. */
+    /* The clearance above already counts the home indicator: counting it twice left an empty band. */
     .app-body > footer { padding-bottom: 1.5rem; }
 
-    /* An anchor jumped to from its address stops short of the tab bar, the same
-       way `scroll-padding-top` keeps it clear of the bar at the top. */
     html { scroll-padding-bottom: calc(var(--app-tabbar-clearance) + 1rem); }
 }
 
-/* A person found by a search is a face, not a poster. */
 .search-result-portrait {
     width: 3.5rem;
     height: 3.5rem;
@@ -1630,23 +1595,16 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     font-size: 1.5rem;
 }
 
-/* The other names of a movie explain why it turned up in the results; nobody is
-   reading the line for them. Smaller and paler than the rest, so the eye lands on the
-   title and the director and only then wanders. */
 .search-result-aside {
     font-size: 0.8125rem;
     line-height: 1.35;
     color: var(--mb-ink-faint);
 }
 
-/* A search result is read by its title; the poster is there to be recognised at a
-   glance, not to take the width a phone needs for the words next to it. */
 .search-result-poster {
     width: 3.5rem;
     aspect-ratio: 2 / 3;
-    /* A flex child stretches to the height of its row by default, and a stretched
-       height beats the aspect ratio: a result with many alternative titles would
-       hand its poster the shape of the paragraph next to it. */
+    /* A flex child stretches to its row's height, and a stretched height beats the aspect ratio. */
     align-self: flex-start;
 }
 
@@ -1654,12 +1612,10 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     .search-result-poster { width: 5rem; }
 }
 
-/* In a list the follow button keeps to its own column; left to itself the note
-   under a pending request would stretch the panel across the whole row. */
-.follow-row .follow-panel { max-width: 24rem; justify-content: flex-end; }
+.account-row-actions .follow-panel { max-width: 24rem; justify-content: flex-end; }
 
-/* Lists are read by scrolling them, so every list on the site ends the same
-   way: with the marker below, which is what asks for the rest. */
+.account-row-actions .follow-panel > p { text-align: right; }
+
 .page-sentinel {
     position: relative;
     display: flex;
@@ -1669,10 +1625,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     padding: 1rem 0;
 }
 
-/* Asking starts a screenful before the marker is reached, so what comes next is
-   usually already there when the reader arrives. This is what watches for it:
-   it takes no room, it lies over the last stretch of the list, and it lets
-   everything through to what it lies over. */
+/* Lets every event through to what it lies over. */
 .page-sentinel-lead {
     position: absolute;
     left: 0;
@@ -1682,9 +1635,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     pointer-events: none;
 }
 
-/* Exactly one of the three words is shown, according to what the marker is
-   doing: waiting to be reached, fetching, or unable to. Never none of them —
-   what is written inside the link is the whole of its name. */
 .page-sentinel-spinner,
 .page-sentinel-waiting,
 .page-sentinel-again { display: none; }
@@ -1695,13 +1645,9 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .page-sentinel[data-page-error] .page-sentinel-waiting { display: none; }
 .page-sentinel[data-page-error] .page-sentinel-again { display: inline; }
 
-/* A grid gives every one of its children the width of a cell, and this is not a
-   cell: it closes the row. Bootstrap's .row-cols-* rules are declared after
-   .col-12, so the class alone would size the marker like a poster. */
+/* Bootstrap's .row-cols-* rules come after .col-12, so the class alone would size the marker like a poster. */
 .row > .page-sentinel { width: 100%; }
 
-/* Written into by the script when a request fails, and empty the rest of the
-   time — which is when it must take up no room. */
 .page-sentinel-error {
     margin: 0;
     font-size: 0.875rem;
@@ -1710,107 +1656,98 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 
 .page-sentinel-error:empty { display: none; }
 
-/* An entry nobody has scrolled to is laid out and painted all the same, and
-   down a long enough list that is most of what a scroll costs. Saying it may be
-   skipped lets the browser do neither until the entry is about to be read, and
-   the reserved size keeps the scrollbar meaning roughly what it says until then
-   — after which the browser remembers the real one.
-
-   Reserved for entries that draw nothing outside their own edges. Asking to
-   skip an entry contains it, and a contained entry clips whatever crosses its
-   boundary — a card's shadow, and, worse, the ring a browser draws around a
-   button sitting flush against that edge to say the keyboard is on it. So a row
-   whose control reaches its edge keeps every entry it holds, and is kept in
-   hand by the count instead. */
+/* Skipping contains the entry and clips a shadow or the focus ring of a flush button: only entries drawing inside their edges use it. */
 .page-entry-deferred {
     content-visibility: auto;
     contain-intrinsic-size: auto 10rem;
 }
 
-/* An entry put away while it is far off screen keeps the height it had, so the
-   list around it does not move. */
 [data-page-aside] { overflow: hidden; }
 
-/* The grade a title stands at, read three ways on one line: members here, other
-   servers, then both counted together. Equal columns, because the point of the
-   line is the comparison and unequal ones would weigh the numbers by their
-   width rather than by their graders.
+.card-body:has(> .rating-scopes) {
+    container-type: inline-size;
+}
 
-   Three rows the columns share, so a label wrapping to two lines carries no
-   figure down with it and the numbers stay on one line across the strip. Where
-   subgrid is not understood each column simply stacks its own three, which is
-   the old behaviour and not a broken one. */
 .rating-scopes {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: auto auto auto;
-    column-gap: 0.5rem;
+    grid-template-columns: 1fr 1fr;
     margin: 0;
 }
 
 .rating-scope {
-    display: grid;
-    grid-row: span 3;
-    grid-template-rows: subgrid;
-    row-gap: 0.15rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
     min-width: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--mb-border-faint);
+    text-align: center;
 }
 
-/* A rule between the columns rather than around them: it separates the three
-   readings without boxing each one into a card of its own. */
-.rating-scope + .rating-scope {
-    padding-left: 0.5rem;
+.rating-scope + .rating-scope + .rating-scope {
     border-left: 1px solid var(--mb-border-faint);
 }
 
-/* The label names a population and the figure under it is what the eye is
-   after, so it stays quiet: small, unbolded, and balanced across its lines
-   rather than leaving one word alone on the second. */
+.rating-scope--lead {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-areas: "figure figure" "stars stars" "label count";
+    justify-content: center;
+    column-gap: 0.4rem;
+    padding: 0 0 0.85rem;
+    border-top: 0;
+}
+
 .rating-scope-label {
-    /* Sat at the bottom of the row it shares, so a label that fits on one line
-       and one that wraps to two both end just above their figure. */
-    align-self: end;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.2;
     color: var(--mb-ink-muted);
-    text-wrap: balance;
 }
 
 .rating-scope-figure {
     display: flex;
     align-items: baseline;
+    justify-content: center;
     gap: 0.1em;
     margin: 0;
     line-height: 1.1;
 }
 
 .rating-scope-value {
-    font-size: 1.25rem;
+    font-size: 1.15rem;
     font-weight: 600;
-    letter-spacing: -0.01em;
-    /* Three figures read against each other, so their digits line up. */
     font-variant-numeric: tabular-nums;
 }
 
-/* Nothing to say rather than a bad grade: the dash keeps the row's height and
-   the column's place, and carries none of a figure's weight. */
 .rating-scope-value--none {
     font-weight: 400;
     color: var(--mb-ink-faint);
 }
 
-/* Said three times over on one line, so it recedes: the scale is context, not
-   part of the number. */
 .rating-scope-scale {
-    font-size: 0.7rem;
+    font-size: 0.85rem;
     color: var(--mb-ink-faint);
 }
 
-/* How many people stand behind the figure: a person and a number, because
-   three columns in the width of a card have no room for the words and a number
-   is the one thing that stays inside its column in every language. The words
-   are still said, to a screen reader. */
+.rating-scope-stars {
+    grid-area: stars;
+    margin: 0.3rem 0 0.35rem;
+    font-size: 1.1rem;
+    text-align: center;
+}
+
+.rating-scope--lead .rating-scope-figure { grid-area: figure; }
+.rating-scope--lead .rating-scope-label { grid-area: label; justify-self: end; }
+.rating-scope--lead .rating-scope-graders { grid-area: count; }
+
+.rating-scope--lead .rating-scope-value {
+    font-size: 2.75rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
 .rating-scope-graders {
     display: flex;
     align-items: center;
@@ -1826,10 +1763,50 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     font-size: 0.9em;
 }
 
-/* The external rating strip, drawn on a movie or show page: each source's mark
-   beside its score, the way the sites themselves show them. Shared, so a film
-   and a series read the same. The scores come from moviebuff.ratings; the strip
-   fills itself in through HTMX and never holds up the page. */
+@container (min-width: 17rem) {
+    .rating-scopes {
+        grid-template-columns: auto 1fr;
+        grid-template-rows: 1fr 1fr;
+        column-gap: 1.25rem;
+    }
+
+    .rating-scope--lead {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        align-content: center;
+        padding: 0 1.25rem 0 0;
+        border-right: 1px solid var(--mb-border-faint);
+    }
+
+    .rating-scope--lead .rating-scope-value {
+        font-size: 2.25rem;
+    }
+
+    .rating-scope--lead .rating-scope-stars {
+        font-size: 0.95rem;
+    }
+
+    .rating-scope:not(.rating-scope--lead) {
+        flex-direction: row;
+        align-self: center;
+        align-items: baseline;
+        gap: 0.5rem;
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .rating-scope:not(.rating-scope--lead) .rating-scope-label {
+        flex: 1;
+        font-size: 0.85rem;
+    }
+
+    .rating-scope:not(.rating-scope--lead) .rating-scope-graders {
+        min-width: 2.25em;
+        justify-content: flex-end;
+    }
+}
+
 .rating-badges {
     display: flex;
     flex-wrap: wrap;
@@ -1837,8 +1814,6 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     align-items: center;
 }
 
-/* Only a strip that actually carries a badge draws its separator, so an empty
-   one — a season, or a title no source knew — leaves no rule hanging. */
 .rating-badges:has(.rating-badge) {
     margin-top: 1rem;
     padding-top: 1rem;
@@ -1856,13 +1831,9 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
     font-size: 0.9rem;
     font-weight: 600;
     line-height: 1.4;
-    /* Icon and score are one reading of one source; a wrap between them would
-       read as two things. */
     white-space: nowrap;
 }
 
-/* A badge that knows its source page is a link; it must not read as body-text
-   underlined blue, only invite the click a pointer and a lifting border promise. */
 a.rating-badge {
     color: inherit;
     text-decoration: none;
@@ -1874,21 +1845,16 @@ a.rating-badge:focus-visible {
     background-color: var(--mb-surface-hover);
 }
 
-/* A source's mark, shared by the rating strip and the "More at" row. */
 .source-icon {
     height: 1.25em;
     width: auto;
     flex-shrink: 0;
 }
 
-/* A wordmark (IMDb, TMDB, TVDB) is wider than tall; sitting it a touch shorter
-   lines its cap height up with the pictorial marks beside it. */
 .source-icon--wide { height: 1.05em; }
 
 .rating-badge-score { font-variant-numeric: tabular-nums; }
 
-/* The "More at" row: a label and a line of source marks that link out. It sits
-   under the meta line on a film or show page, small and quiet. */
 .more-at {
     display: flex;
     flex-wrap: wrap;
@@ -1909,12 +1875,9 @@ a.rating-badge:focus-visible {
 
 .more-at-link .source-icon { height: 1.4em; }
 
-/* Keep the wordmarks' shorter height in the row too: the descendant selector
-   above would otherwise out-rank .source-icon--wide and stretch them tall. */
+/* Keeps the shorter wordmark height: the descendant selector above would out-rank .source-icon--wide. */
 .more-at-link .source-icon--wide { height: 1.18em; }
 
-/* "Where to watch", the row above "More at": the reader's own server, then the
-   services' square logos, at the size a thumb can hit on a phone. */
 .where-to-watch {
     display: flex;
     flex-wrap: wrap;
@@ -1939,7 +1902,6 @@ a.rating-badge:focus-visible {
     box-shadow: 0 0 0 1px var(--mb-border);
 }
 
-/* A row refreshed before logos were kept has only the name to show. */
 .where-to-watch-name {
     padding: 0.2rem 0.5rem;
     border: 1px solid var(--mb-border);
@@ -1949,9 +1911,6 @@ a.rating-badge:focus-visible {
 
 .where-to-watch-credit { font-size: 0.75rem; }
 
-/* The facts panel: what a title is, as a flat record. Label on the left, what
-   it says on the right, a hairline between rows. It is a description list drawn
-   as two columns, because that is what it is. */
 .media-facts-list {
     font-size: 0.875rem;
 }
@@ -1966,8 +1925,6 @@ a.rating-badge:focus-visible {
     border-bottom: 1px solid var(--mb-border);
 }
 
-/* The card's own edge closes the list; a second line there would read as a
-   row with nothing in it. */
 .media-facts-row:last-child {
     padding-bottom: 0;
     border-bottom: 0;
@@ -1978,20 +1935,15 @@ a.rating-badge:focus-visible {
     flex-shrink: 0;
 }
 
-/* Five studios or three release dates read as a column, not as a paragraph:
-   one per line, aligned on the edge they share with the label opposite. */
-/* Pushed to the far edge even once a long label has sent them to a line of
-   their own, and free to break inside a name: a column only so wide holds
-   "United States of America" or it spills past the card. */
+/* Free to break inside a name, or "United States of America" spills past the card. */
 .media-facts-values {
     min-width: 0;
-    margin-left: auto;
+    margin: 0 0 0 auto;
     overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.15rem;
-    margin: 0;
     text-align: right;
     color: var(--mb-ink-muted);
 }
@@ -2006,16 +1958,90 @@ a.rating-badge:focus-visible {
     color: var(--mb-ink-faint);
 }
 
-/* An emoji flag is drawn taller than the words it sits with and would push the
-   line apart; hold it to the size of the text beside it. */
+/* An emoji flag is drawn taller than the text: hold it to the text's size. */
 .media-facts-flag {
     font-size: 0.95em;
     line-height: 1;
 }
 
-/* The history a film page and a series page both draw — one component, so one
-   rule, in the stylesheet both of them already load. It lived twice, once under
-   each app's own class name, saying exactly the same thing. */
+.media-facts .card-body {
+    container-type: inline-size;
+}
+
+@container (max-width: 16rem) {
+    .media-facts-row {
+        display: block;
+    }
+
+    .media-facts-label {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--mb-ink-muted);
+    }
+
+    .media-facts-values {
+        align-items: flex-start;
+        margin: 0.1rem 0 0;
+        text-align: left;
+    }
+}
+
+.media-facts-fold-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    list-style: none;
+    cursor: pointer;
+}
+
+.media-facts-fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.media-facts-fold-summary .section-label {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.media-facts-teaser {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    font-size: 0.8125rem;
+    color: var(--mb-ink-muted);
+}
+
+.media-facts-teaser > span + span::before {
+    content: " · ";
+}
+
+.media-facts-caret {
+    color: var(--mb-ink-faint);
+    font-size: 0.8rem;
+    transition: transform 0.15s;
+}
+
+.media-facts-fold[open] .media-facts-caret {
+    transform: rotate(180deg);
+}
+
+.media-facts-fold[open] .media-facts-teaser {
+    visibility: hidden;
+}
+
+.media-facts-fold .media-facts-list {
+    margin-top: 1rem;
+}
+
+.media-facts-fold .more-at {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--mb-border);
+}
+
 .log-history-toggle {
     cursor: pointer;
     color: var(--mb-ink-muted);
@@ -2030,9 +2056,6 @@ a.rating-badge:focus-visible {
     border-top: 1px solid var(--mb-border);
 }
 
-/* A gesture the member has taken back, in the one place that still shows it.
-   Quiet on purpose: the history is read for what happened, and a line saying
-   something stopped being true should not be louder than the lines that are. */
 .log-history-undone {
     display: inline-flex;
     align-items: center;
@@ -2041,10 +2064,6 @@ a.rating-badge:focus-visible {
     color: var(--mb-ink-muted);
 }
 
-/* Where a member stands, and whether they mean to watch it: the two axes as two
-   chips on one line, at opposite ends of it, because they are independent and a
-   column of buttons says the opposite. They wrap rather than shrink on a narrow
-   card — a chip that has lost its word is a chip that has lost its point. */
 .standing {
     display: flex;
     align-items: center;
@@ -2056,16 +2075,10 @@ a.rating-badge:focus-visible {
     display: flex;
 }
 
-/* Whatever draws the second axis goes to the far end — a form when it comes off
-   in one press, a link when it asks about its post first. */
 .standing > :last-child {
     margin-left: auto;
 }
 
-/* A chip is the badge with a hand on it. The colour, the glyph and the wording
-   stay the badge's, so a standing reads here exactly as it does on a card in a
-   feed; this adds the room a finger needs and the answer to a hover, and nothing
-   else. No second fill behind a shape that already has one. */
 .standing-chip {
     display: inline-flex;
     align-items: center;
@@ -2107,9 +2120,6 @@ button.standing-chip:hover .state-badge,
     transform: rotate(180deg);
 }
 
-/* Who among the people a reader follows has touched this title. A sidebar card
-   like the facts panel beside it, so it borrows that panel's quiet rules rather
-   than inventing a second look for the same slot. */
 .circle-list {
     container-type: inline-size;
 }
@@ -2125,7 +2135,6 @@ button.standing-chip:hover .state-badge,
     font-size: 0.875rem;
 }
 
-/* The card's own edge closes the list, as it does on the facts panel. */
 .circle-row:last-child {
     padding-bottom: 0;
     border-bottom: 0;
@@ -2133,22 +2142,9 @@ button.standing-chip:hover .state-badge,
 
 .circle-avatar {
     grid-area: face;
-    width: 2rem;
-    height: 2rem;
-    object-fit: cover;
+    display: flex;
 }
 
-.circle-avatar-none {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background-color: var(--mb-surface-hover);
-    color: var(--mb-ink-muted);
-}
-
-/* A name and a handle hold one line each and end in an ellipsis, with the whole
-   of it on hover: broken mid-word over three lines, a handle reads as nothing at
-   all, and pushes the badge the row is read for into a column of its own. */
 .circle-who {
     grid-area: who;
     min-width: 0;
@@ -2178,9 +2174,6 @@ button.standing-chip:hover .state-badge,
     text-decoration: underline;
 }
 
-/* The arrow says the follow goes both ways, which is why this row is above the
-   others. Kept to the weight of punctuation: it explains an order, it is not a
-   thing about the person. */
 .circle-mutual {
     flex-shrink: 0;
     color: var(--mb-ink-faint);
@@ -2205,8 +2198,6 @@ button.standing-chip:hover .state-badge,
     gap: 0.2rem;
 }
 
-/* In a sidebar or on a phone the badge goes under the name rather than beside
-   it, so the name keeps the width of the card. */
 @container (max-width: 24rem) {
     .circle-row {
         grid-template-columns: 2rem minmax(0, 1fr);
@@ -2249,14 +2240,79 @@ button.standing-chip:hover .state-badge,
     margin-left: 0.35rem;
 }
 
-/* On a review, why it leads the ones under it. Punctuation weight, like the
-   arrow in the block: it explains an order, it is not a fact about the person. */
+.circle-more-summary,
+.circle-fold-summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.circle-more-summary::-webkit-details-marker,
+.circle-fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.circle-more-summary {
+    padding-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--mb-link);
+}
+
+
+.circle-more .circle-list {
+    border-top: 1px solid var(--mb-border);
+}
+
+.circle-fold {
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--mb-border-faint);
+}
+
+.circle-fold-summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.circle-faces {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.circle-faces .app-avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--bs-card-bg, var(--bs-body-bg));
+}
+
+.circle-faces .app-avatar + .app-avatar {
+    margin-left: -0.5rem;
+}
+
+.circle-fold-label {
+    flex: 1;
+    font-size: 0.9rem;
+}
+
+.circle-fold-caret {
+    color: var(--mb-ink-faint);
+    font-size: 0.8rem;
+    transition: transform 0.15s;
+}
+
+.circle-fold[open] .circle-fold-caret {
+    transform: rotate(180deg);
+}
+
+.circle-fold[open] .circle-list {
+    margin-top: 0.75rem;
+}
+
 .review-followed {
     color: var(--mb-ink-faint);
 }
 
-/* A name in a toast leads to what it names: underlined in the toast's own ink,
-   since the link colour is not made for a coloured ground. */
 .app-toasts .toast-body a {
     color: inherit;
     font-weight: 600;
@@ -2264,9 +2320,6 @@ button.standing-chip:hover .state-badge,
     text-underline-offset: 0.15em;
 }
 
-/* Whether the reader's own posts are in the feed of accounts they follow: a
-   switch under the strip of feeds, at its end, where it qualifies the feed
-   being read rather than posing as another one. */
 .feed-own-posts {
     display: flex;
     justify-content: flex-end;
@@ -2332,42 +2385,22 @@ button.standing-chip:hover .state-badge,
     .feed-switch-thumb { transition: none; }
 }
 
-/* Moving from one page to the next. Every page is a full load, and a phone
-   shows the blank between two of them as a flash; where the browser can hold
-   the old page until the new one is drawn, it fades one into the other
-   instead, and where it cannot, nothing changes.
-
-   The two bars are named so that they are carried across as they are rather
-   than faded with the page: they are the same on both sides, and chrome that
-   blinks on every tap reads as a page that reloaded.
-
-   A touch screen only: with a mouse, a link opens at once, as everywhere else
-   on the desktop (js/touch_navigation.js holds its own movement back alike). */
+/* A full load flashes blank on a phone: the browser holds the old page and fades. The bars are named so they are carried across.
+   Touch screens only (js/touch_navigation.js holds its movement back alike). */
 @media (prefers-reduced-motion: no-preference) and (pointer: coarse) {
     @view-transition { navigation: auto; }
 }
 
-/* A tab slid towards the right reaches past the edge of the screen, and a phone
-   answers anything past its edge by widening the page: the fixed bars would
-   stretch with it and move under a finger that is only changing tabs. The body
-   does the clipping, because set on the body alone the rule is handed up to
-   the window, which Chrome on Android widens all the same; the root taking it
-   is what leaves the body its own. Clipped, not hidden, so neither becomes a
-   scroller and the window still scrolls the page. */
+/* A tab slid past the screen's edge makes a phone widen the page. Set on the body alone the rule goes up to the window,
+   which Chrome on Android widens anyway, so the root takes it; clipped, not hidden, so the window still scrolls. */
 html,
 .app-body { overflow-x: clip; }
 
-/* Bootstrap holds the page still behind a dialog by hiding the body's overflow,
-   which only reaches the window while the root leaves it alone: the root has
-   to take it itself. */
+/* Bootstrap's dialog hides the body's overflow, which only reaches the window while the root leaves it alone. */
 html:has(> body.modal-open) { overflow: hidden; }
 
-/* iOS zooms the whole page onto any field typed into whose text is under 16px,
-   and leaves it zoomed: the installed app suddenly reads as a web page. Every
-   small field (Bootstrap's -sm, the bar's search) is brought up to 16px on a
-   touch screen rather than the viewport forbidding zoom, which would also take
-   pinch-zoom away from those who need it. :root outranks Bootstrap's
-   .input-group-sm > .form-control. */
+/* iOS zooms onto any field under 16px and stays zoomed: raised to 16px on touch, never by forbidding zoom.
+   :root outranks .input-group-sm > .form-control. */
 @media (pointer: coarse) {
     :root :is(input:not([type=checkbox], [type=radio], [type=range], [type=color],
         [type=file], [type=submit], [type=button], [type=reset], [type=image]),
@@ -2381,9 +2414,7 @@ html:has(> body.modal-open) { overflow: hidden; }
 
 ::view-transition-group(root) { animation-duration: 0.18s; }
 
-/* A page opened by sliding across a strip of tabs comes in from the side the
-   finger pushed towards, so the content seems to have been moved and not
-   replaced. The direction is set by js/touch_navigation.js. */
+/* The direction is set by js/touch_navigation.js. */
 html:active-view-transition-type(swipe-next)::view-transition-old(root) {
     animation: 0.2s ease-in both app-page-out-left;
 }
@@ -2405,9 +2436,36 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
 @keyframes app-page-in-right { from { opacity: 0; transform: translateX(30%); } }
 @keyframes app-page-in-left { from { opacity: 0; transform: translateX(-30%); } }
 
-/* Shown under the strip while a tab opened in place is still on its way. It
-   takes no room, so the panel that arrives does not push anything, and it
-   fades in late enough that a tab which comes quickly never shows it. */
+/* Installed app only: a browser shows its own (js/page_wait.js). */
+.pwa-standalone.app-page-wait::after {
+    content: "";
+    position: fixed;
+    z-index: 1100;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--mb-accent);
+    pointer-events: none;
+    transform-origin: left;
+    animation:
+        app-page-wait-in 0s 0.2s both,
+        app-page-wait-fill 8s 0.2s cubic-bezier(0.1, 0.6, 0.2, 1) both;
+}
+
+@keyframes app-page-wait-in { from { opacity: 0; } }
+@keyframes app-page-wait-fill {
+    from { transform: scaleX(0.05); }
+    to { transform: scaleX(0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pwa-standalone.app-page-wait::after {
+        transform: none;
+        animation: app-page-wait-in 0s 0.2s both;
+    }
+}
+
 .app-tab-wait {
     position: relative;
     height: 0;
@@ -2420,16 +2478,110 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
 
 @keyframes app-tab-wait-in { from { opacity: 0; } }
 
-/* The calendar beside a typed date: the native picker lies invisibly over the
-   button, so a tap anywhere on it opens the system's own calendar. */
+/* The button opens the browser's own calendar, drawn from the native input lying unseen under it. */
 .date-picker-button {
-    position: relative;
     cursor: pointer;
 }
-.date-picker-native {
+.date-picker-anchor {
     position: absolute;
-    inset: 0;
-    width: 100%;
+    right: 0;
+    bottom: 0;
+    width: 2.75rem;
+    height: 100%;
+    padding: 0;
+    border: 0;
     opacity: 0;
-    cursor: pointer;
+    pointer-events: none;
+}
+
+/* The rail comes last in the document, so a screen reader meets the title first. */
+.title-layout {
+    display: flex;
+    flex-direction: column;
+}
+
+.title-rail,
+.title-main,
+.title-side {
+    display: contents;
+}
+
+/* A poster whose height comes from its width shrinks to nothing when centred by auto margins in a column. */
+.title-poster {
+    width: 100%;
+}
+
+.title-head {
+    margin-top: 1.5rem;
+}
+
+.title-poster { order: -1; }
+.title-facts-folded { order: 1; }
+.title-ratings { order: 2; }
+.title-reviews { order: 3; }
+
+@media (max-width: 991.98px) {
+    .title-side > :first-child {
+        margin-top: 1.5rem;
+    }
+}
+
+@media (min-width: 768px) {
+    .title-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        column-gap: 1.5rem;
+        align-items: start;
+    }
+
+    .title-rail,
+    .title-main,
+    .title-side {
+        display: block;
+    }
+
+    .title-rail {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .title-main {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .title-head {
+        margin-top: 0;
+    }
+}
+
+@media (min-width: 992px) {
+    .title-layout {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+        column-gap: 2rem;
+    }
+
+    .title-main {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        grid-template-rows: repeat(6, auto) 1fr;
+        column-gap: 2rem;
+        align-items: start;
+    }
+
+    .title-main > * {
+        grid-column: 1;
+    }
+
+    .title-main > .title-side {
+        grid-column: 2;
+        grid-row: 1 / -1;
+    }
+}
+
+@media (min-width: 1200px) {
+    .title-layout,
+    .title-main {
+        column-gap: 3rem;
+    }
 }

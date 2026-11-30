@@ -1,9 +1,6 @@
 """A media server's season and episode numbers, crossed onto TMDB's.
 
-The groups below keep the shapes TMDB publishes for real series, because the traps
-are in the shapes: The Apothecary Diaries also has a "Cours" group whose third part
-would put S03E05 on S01E29, Jujutsu Kaisen has two groups named "Seasons" of which
-one is cut differently, and Dragon Ball's "DVD Seasons" numbers a season its own way.
+The groups keep TMDB's real shapes: Apothecary Diaries' "Cours", Jujutsu Kaisen's two "Seasons".
 """
 
 from unittest.mock import Mock, patch
@@ -14,7 +11,7 @@ from requests import HTTPError
 
 from tv.models import TMDB_SEASONS, TvEpisode, TvSeason, TvShow, TvSourceNumbering
 from tv.numbering import episode_at, stretch_at
-from tv.services import TmdbUnreachable
+from tv.services.catalogue import TmdbUnreachable
 
 
 def status(code):

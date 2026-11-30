@@ -1,11 +1,6 @@
-"""Work the site queues for itself, out of band.
+"""Work the site queues for itself, out of band: calendar dates, Wikidata ids, housekeeping."""
 
-Bringing the dates a release calendar reads up to date: behind a member, once
-they have opened it, and every night for everybody's shelves at once. It is
-deliberately not the page's job — a page that fetches is a page that waits on
-TMDB.
-"""
-
+import dataclasses
 import smtplib
 
 from celery import shared_task
@@ -15,18 +10,18 @@ from django.core.cache import caches
 from django.core.cache.backends.filebased import FileBasedCache
 from django.core.management import call_command
 
+from moviebuff import wikidata_ids
 from moviebuff.calendar_freshness import warm
 from moviebuff.logs import log_evt
 
-# Tries at one message, and the wait before the first retry, doubled after each:
-# a mail server down for maintenance is usually back within the hour.
+# Tries at one message and the first wait, doubled each time: a mail server in maintenance is back
+# within the hour.
 MAIL_TRIES = 4
 MAIL_RETRY_AFTER = 5 * 60
 
 
 @shared_task
 def warm_calendar_for(user_id, limit):
-    """Ask TMDB about the dates on one member's shelves that are due."""
     user = get_user_model().objects.filter(pk=user_id).first()
     if user is None:
         return {}
@@ -35,16 +30,21 @@ def warm_calendar_for(user_id, limit):
 
 @shared_task
 def warm_calendar(limit):
-    """Ask TMDB about the dates due on every shelf, as ``manage.py warm_calendar`` does."""
     return warm(limit=limit)
 
 
 @shared_task
-def clear_expired_sessions() -> None:
-    """Delete the sessions past their end, which Django leaves in the table for ever.
+def sweep_wikidata_ids(limit):
+    """Ask Wikidata about up to ``limit`` due titles of each kind, as the command does.
 
-    Each holds who was signed in where; one that ended has no reason to stay.
+    A busy service ends the run rather than holding a worker; what is left stays due.
     """
+    return dataclasses.asdict(wikidata_ids.sweep(limit=limit))
+
+
+@shared_task
+def clear_expired_sessions() -> None:
+    """Delete the sessions past their end, which Django leaves in the table for ever."""
     call_command("clearsessions")
 
 
@@ -52,11 +52,7 @@ def clear_expired_sessions() -> None:
 def forget_expired_cache_entries() -> int:
     """Delete the file cache's entries past their expiry. Returns how many went.
 
-    The file cache deletes an expired entry only when the same key is read
-    again, and the per-address counters of moviebuff.throttle are keyed by their
-    window, so they never are: each would stay on disk, named after an address.
-    Uses the backend's own listing and expiry check, which are private to it;
-    other backends expire their entries themselves.
+    Per-window counters are never read again, so the file cache never expires them.
     """
     backend = caches["default"]
     if not isinstance(backend, FileBasedCache):
@@ -75,8 +71,7 @@ def forget_expired_cache_entries() -> int:
 def send_mail(self, to: str, subject: str, body: str, purpose: str) -> bool:
     """Hand one message to the operator's mail server; retry while it does not answer.
 
-    An address the server refuses outright is not tried again. The log names
-    the purpose and the failure, never the address.
+    A refused address is not retried. The log names the purpose and failure, never the address.
     """
     try:
         mail.send_mail(subject, body, None, [to])

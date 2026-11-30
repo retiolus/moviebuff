@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The notice form, for anybody, with an account here or not: where the
-content is, why it is reported, who is sending the notice, and that they believe
-it accurate — what the Digital Services Act asks of one (art. 16(2)).{% endcomment %}
+{% comment %}What the DSA asks of a notice (art. 16(2)).{% endcomment %}
 
 {% block page_title %}{% translate "Report content" %}{% endblock %}
 {% block head_extra %}<meta name="robots" content="noindex"><link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

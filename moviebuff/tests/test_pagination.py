@@ -1,9 +1,6 @@
-"""A long list is read by scrolling it, and the scroll asks for the rest.
+"""A long list is read by scrolling, and the scroll asks for the rest.
 
-Two things have to hold for that. The address of what comes next has to be the
-address of *this* list — the tab being read, the words searched for — and one
-address has to answer both a reader arriving at the page and a reader arriving
-at the bottom of it.
+One address answers both a reader arriving at the page and one arriving at its bottom.
 """
 
 import uuid
@@ -13,7 +10,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.urls import reverse
 
 from fedi.models import FediActivity, FediFollower
-from moviebuff.pagination import page_of
+from moviebuff.pagination import FEED_DEPTH, merge_newest_first, page_of
 from movies.models import Movie, Watchlist
 
 
@@ -35,8 +32,8 @@ class WhatComesNextTests(SimpleTestCase):
 
         _page, next_page_url = page_of(request, list(range(30)), 10)
 
-        # Written for a browser to follow, not for a page to print: the space is
-        # encoded, and the separator is an ampersand rather than an entity.
+        # Written for a browser to follow: the space is encoded, the separator an ampersand, not an
+        # entity.
         self.assertIn("q=le+cercle+rouge", next_page_url)
         self.assertNotIn("&amp;", next_page_url)
 
@@ -54,6 +51,24 @@ class WhatComesNextTests(SimpleTestCase):
         page, next_page_url = page_of(request, list(range(30)), 12)
 
         self.assertEqual(page.number, 3)
+        self.assertEqual(next_page_url, "")
+
+    def test_a_feed_far_past_its_depth_reads_no_further_and_ends_on_its_last_page(self):
+        class Stream(list):
+            def __getitem__(self, index):
+                self.read = index.stop
+                return super().__getitem__(index)
+
+        streams = [Stream({"at": n * 2 + side} for n in range(FEED_DEPTH)) for side in (0, 1)]
+        request = self.factory.get("/network/", {"page": "1000000"})
+
+        combined = merge_newest_first(streams, request, 20, key="at")
+        page, next_page_url = page_of(request, combined, 20)
+
+        self.assertEqual([stream.read for stream in streams], [FEED_DEPTH, FEED_DEPTH])
+        self.assertEqual(len(combined), FEED_DEPTH)
+        self.assertEqual(page.number, FEED_DEPTH // 20)
+        self.assertEqual(page.object_list[-1]["at"], FEED_DEPTH)
         self.assertEqual(next_page_url, "")
 
 
@@ -102,9 +117,8 @@ class ScrollingAListTests(TestCase):
         self.assertNotContains(response, "data-page-sentinel")
 
     def test_the_marker_says_what_it_is_in_every_state_it_can_be_in(self):
-        # Whichever of the three the stylesheet is showing, the link has words
-        # in it: a control whose only content is a spinner has nothing to
-        # announce to somebody who cannot see it turning.
+        # Whichever of the three the stylesheet shows, the link has words: a spinner alone announces
+        # nothing.
         response = self.client.get(self.url)
 
         self.assertContains(response, "Show more")
@@ -169,7 +183,6 @@ class ScrollingAFeedTests(TestCase):
         self.assertContains(response, 'role="article"')
         self.assertContains(response, "Watched movie")
         self.assertNotContains(response, "<html")
-        # Twenty at a time, five left over, and nothing after them.
         self.assertNotContains(response, "data-page-sentinel")
 
     def test_a_feed_still_says_what_it_is_to_a_peer_asking_for_the_actor(self):
@@ -182,8 +195,7 @@ class ScrollingAFeedTests(TestCase):
     def test_a_list_of_accounts_continues_inside_its_own_list(self):
         response = self.scroll(reverse("followers", args=["alice"]))
 
-        self.assertContains(response, "follow-row")
+        self.assertContains(response, "account-row")
         self.assertNotContains(response, "<html")
-        # Twenty-four at a time: the marker closing the list is an <li>, because
-        # the list it closes is a <ul>.
+        # The marker closing the list is an <li>, because the list it closes is a <ul>.
         self.assertContains(response, '<li class="page-sentinel')

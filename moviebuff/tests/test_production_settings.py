@@ -1,11 +1,6 @@
-"""What settings make of the environment they are given.
+"""What settings make of the environment they are given, each case built in a child process.
 
-No environment starts without being told which PostgreSQL database to use, a
-directory left blank in a templated ``.env`` stays where it would be unset, and
-a mail server's certificate is checked against another name only on this machine.
-Settings are read once per interpreter, so each case builds them in a child of
-its own. The child never reads a ``.env``: one beside the checkout would hand
-it a ``DATABASE_URL`` and the refusal would never be reached.
+The child reads no ``.env``: one beside the checkout would supply a ``DATABASE_URL``.
 """
 
 import os

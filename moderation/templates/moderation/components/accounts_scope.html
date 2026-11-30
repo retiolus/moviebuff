@@ -1,6 +1,4 @@
-{% load i18n %}{% comment %}The switch between the members of this server and the accounts of other
-servers, drawn for whoever may open both. Takes `scope` ("local" or "remote"), `may_local` and
-`may_remote`.{% endcomment %}
+{% load i18n %}{% comment %}Takes `scope` ("local" or "remote"), `may_local`, `may_remote`.{% endcomment %}
 {% if may_local and may_remote %}
 <ul class="nav nav-pills mb-3" aria-label="{% translate 'Which accounts' %}">
   <li class="nav-item"><a class="nav-link{% if scope == 'local' %} active{% endif %}"{% if scope == 'local' %} aria-current="page"{% endif %} href="{% url 'moderation_accounts' %}?scope=local">{% translate "This server" %}</a></li>

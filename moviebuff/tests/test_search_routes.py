@@ -14,6 +14,8 @@ class HashtagSearchTests(TestCase):
     """A ``#word`` is what posts are filed under, and opens that page."""
 
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
 
     def ask(self, query):
@@ -63,38 +65,56 @@ class AccountByNameTests(TestCase):
         response = self.client.get(reverse("search"), {"q": q, **params})
         return [account["handle"] for account in response.context["accounts"]], response
 
-    def test_a_member_is_found_by_handle(self):
-        found, response = self.members("alicewon")
+    def found_either_way(self, q):
+        """Yield what the words name beside the titles, then what ``@`` + the words lists."""
+        for query in (q, f"@{q}"):
+            with self.subTest(query=query):
+                response = self.client.get(reverse("search"), {"q": query})
+                rows = response.context["results" if query.startswith("@") else "accounts"]
+                yield [account["handle"] for account in rows], response
 
-        self.assertEqual(found, ["@alicewonder@example.com"])
-        self.assertContains(response, reverse("user_profile_legacy", args=["alicewonder"]))
+    def test_a_member_is_found_by_handle(self):
+        for found, response in self.found_either_way("alicewon"):
+            self.assertEqual(found, ["@alicewonder@example.com"])
+            self.assertContains(response, reverse("user_profile_legacy", args=["alicewonder"]))
 
     def test_a_member_is_found_by_name(self):
-        found, _ = self.members("liddell")
-
-        self.assertEqual(found, ["@alicewonder@example.com"])
+        for found, _ in self.found_either_way("liddell"):
+            self.assertEqual(found, ["@alicewonder@example.com"])
 
     def test_a_member_who_asked_not_to_be_found_is_not_offered(self):
         profile = self.alice.userprofile
         profile.fedi_discoverable = False
         profile.save()
 
-        found, _ = self.members("liddell")
+        for found, _ in self.found_either_way("liddell"):
+            self.assertEqual(found, [])
 
-        self.assertEqual(found, [])
+    def test_a_member_who_asked_not_to_be_found_is_still_found_by_their_exact_handle(self):
+        # As on Mastodon: whoever knows the address can reach them.
+        profile = self.alice.userprofile
+        profile.fedi_discoverable = False
+        profile.save()
+
+        for found, _ in self.found_either_way("AliceWonder"):
+            self.assertEqual(found, ["@alicewonder@example.com"])
 
     def test_a_closed_account_is_not_offered(self):
         self.alice.is_active = False
         self.alice.save()
 
-        found, _ = self.members("liddell")
-
-        self.assertEqual(found, [])
+        for found, _ in self.found_either_way("liddell"):
+            self.assertEqual(found, [])
 
     def test_two_letters_name_nobody(self):
-        found, _ = self.members("al")
+        for found, _ in self.found_either_way("al"):
+            self.assertEqual(found, [])
 
-        self.assertEqual(found, [])
+    def test_two_letters_find_the_account_with_exactly_that_handle(self):
+        get_user_model().objects.create_user("al", password="pwd")
+
+        for found, _ in self.found_either_way("al"):
+            self.assertEqual(found, ["@al@example.com"])
 
     def test_a_search_narrowed_to_films_names_nobody(self):
         found, _ = self.members("liddell", type="movie")
@@ -117,19 +137,17 @@ class AccountByNameTests(TestCase):
     def test_an_account_elsewhere_this_server_knows_is_named(self):
         self.known_elsewhere("thelazymoviegoer", host="moviebuff.social")
 
-        found, response = self.members("thelazymoviegoer")
-
-        self.assertEqual(found, ["@thelazymoviegoer@moviebuff.social"])
-        self.assertContains(
-            response, reverse("remote_profile", args=["moviebuff.social", "thelazymoviegoer"])
-        )
+        for found, response in self.found_either_way("thelazymoviegoer"):
+            self.assertEqual(found, ["@thelazymoviegoer@moviebuff.social"])
+            self.assertContains(
+                response, reverse("remote_profile", args=["moviebuff.social", "thelazymoviegoer"])
+            )
 
     def test_an_account_elsewhere_is_found_by_its_name(self):
         self.known_elsewhere("bob", name="Robert Liddell")
 
-        found, _ = self.members("liddell")
-
-        self.assertEqual(found, ["@alicewonder@example.com", "@bob@peer.example"])
+        for found, _ in self.found_either_way("liddell"):
+            self.assertEqual(found, ["@alicewonder@example.com", "@bob@peer.example"])
 
     def test_members_here_come_before_accounts_elsewhere_and_three_at_most(self):
         for n in range(4):
@@ -139,3 +157,20 @@ class AccountByNameTests(TestCase):
 
         self.assertEqual(found[0], "@alicewonder@example.com")
         self.assertEqual(len(found), 3)
+
+    def test_the_at_search_lists_them_all_an_exact_handle_first(self):
+        for n in range(4):
+            self.known_elsewhere(f"liddell{n}")
+        self.known_elsewhere("liddell", host="zz.example")
+
+        response = self.client.get(reverse("search"), {"q": "@liddell"})
+
+        found = [account["handle"] for account in response.context["results"]]
+        self.assertEqual(
+            found,
+            [
+                "@liddell@zz.example",
+                "@alicewonder@example.com",
+                *(f"@liddell{n}@peer.example" for n in range(4)),
+            ],
+        )

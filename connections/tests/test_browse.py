@@ -1,16 +1,6 @@
 """The address a member reads their own server at, and the link built from it.
 
-This is the one address in the whole app that nothing here ever dials, and every
-test below is some consequence of that. It is refused by the guard that protects
-the fetching road — plain http, a private range, a name no resolver outside the
-house knows — and all three of those are what a home media server actually is. So
-it has a guard of its own, asking the only question left: whether the string can
-be put in an ``href`` without running as script in the member's own page.
-
-The link it builds carries no identifier belonging to their server, because there
-is none to carry. It carries what this catalogue knows, and the resolving happens
-on the far side inside the member's own session — which is why a button can be
-offered for a title nobody here knows is there.
+Never dialled, so it needs only to go in an ``href`` without running as script.
 """
 
 import json
@@ -25,30 +15,26 @@ from connections.models import MediaServerConnection
 from movies.tests.test_logging import complete_movie
 from tv.models import TvEpisode, TvSeason, TvShow
 
-PANEL = f"{reverse('settings')}?tab=connections"
+PANEL = reverse("bring_from", args=["jellyfin"])
 CLAIM = reverse("plugin_claim")
 HOME = "http://192.168.1.10:8096"
 
 
 class SafeBrowseUrlTests(SimpleTestCase):
     def test_a_home_address_the_fetching_guard_would_refuse_is_kept(self):
-        # The whole reason this guard exists. Plain http, a private range and a
-        # port: refused outright where a token would travel, and the ordinary
-        # case here, where nothing does.
+        # Plain http, a private range and a port: refused where a token would travel, ordinary here.
         self.assertEqual(safe_browse_url(HOME), HOME)
 
     def test_a_single_label_name_is_kept(self):
         self.assertEqual(safe_browse_url("http://jellyfin:8096/"), "http://jellyfin:8096")
 
     def test_a_scheme_that_runs_rather_than_navigates_is_refused(self):
-        # Drawn into a link on the member's own page, so this is not a matter of
-        # taste: the alternative is script running as them.
+        # Drawn into a link on the member's page: the alternative is script running as them.
         for hostile in ("javascript:alert(1)", "data:text/html,<script>", "vbscript:x"):
             self.assertEqual(safe_browse_url(hostile), "")
 
     def test_an_address_without_a_scheme_is_refused(self):
-        # "//evil.example" would inherit whichever scheme the page was served
-        # over and point at somebody else entirely.
+        # "//evil.example" would inherit the page's scheme and point elsewhere.
         for shapeless in ("//evil.example", "jellyfin.example.org", ""):
             self.assertEqual(safe_browse_url(shapeless), "")
 
@@ -56,8 +42,7 @@ class SafeBrowseUrlTests(SimpleTestCase):
         self.assertEqual(safe_browse_url("http://casey:hunter2@192.168.1.10:8096"), "")
 
     def test_a_query_and_a_fragment_are_dropped(self):
-        # What comes back is a base the open link appends to, so anything already
-        # hanging off it would put the parameters where nothing looks for them.
+        # A base the open link appends to: anything hanging off it would misplace the parameters.
         self.assertEqual(safe_browse_url(f"{HOME}/web/#/home.html?x=1"), f"{HOME}/web")
 
     def test_something_longer_than_the_column_is_refused(self):
@@ -74,17 +59,14 @@ class OpenLinkTests(SimpleTestCase):
         self.assertIn("imdb=tt0133093", link["url"])
 
     def test_an_episode_is_asked_for_by_its_show_and_its_place_under_it(self):
-        # Never by a number of its own: TMDB gives a season nothing that can be
-        # dereferenced, and media servers file episodes under whichever provider
-        # the library was built from. Both sides already agree what S02E05 means.
+        # Never by a number of its own: TMDB gives a season nothing dereferenceable.
         link = open_link(HOME, "episode", ids={"tmdb": 1668}, season=2, episode=5)
         self.assertIn("moviebuff_open=episode", link["url"])
         self.assertIn("season=2", link["url"])
         self.assertIn("episode=5", link["url"])
 
     def test_a_title_with_nothing_to_ask_with_gets_no_link(self):
-        # A button that could only ever fail teaches a member the feature is
-        # broken, which is worse than no button.
+        # A button that can only fail teaches the feature is broken.
         self.assertIsNone(open_link(HOME, "movie", ids={"tmdb": None, "imdb": ""}))
 
     def test_no_address_means_no_link(self):
@@ -110,8 +92,7 @@ class BindingRemembersTheAddressTests(TestCase):
         return self.client.post(CLAIM, data=json.dumps(body), content_type="application/json")
 
     def test_the_server_says_where_it_was_reached_and_it_is_kept(self):
-        # Nobody types this: the binding is pressed in the member's own browser,
-        # so their server reads the address off the request it is answering.
+        # Nobody types this: the plugin reads the address off the request its server is answering.
         self.assertEqual(self.claim(browse_url=f"{HOME}/").status_code, 200)
         self.connection.refresh_from_db()
         self.assertEqual(self.connection.browse_url, HOME)
@@ -123,8 +104,8 @@ class BindingRemembersTheAddressTests(TestCase):
         self.assertEqual(self.connection.browse_url, HOME)
 
     def test_what_a_claim_says_is_judged_before_it_is_kept(self):
-        # The caller here has proved nothing but eight characters, and what is
-        # done with this later is to draw it into a link on the member's page.
+        # The caller proved only eight characters, and the address is drawn into a link on the
+        # member's page.
         self.assertEqual(self.claim(browse_url="javascript:alert(1)").status_code, 200)
         self.connection.refresh_from_db()
         self.assertEqual(self.connection.browse_url, "")
@@ -136,7 +117,10 @@ class SayingWhereYouWatchTests(TestCase):
         cls.member = get_user_model().objects.create_user(username="casey", password="secret")
 
     def setUp(self):
-        self.connection = MediaServerConnection.objects.create(user=self.member)
+        # Where a member watches is set from a server that has spoken.
+        self.connection = MediaServerConnection.objects.create(
+            user=self.member, remote_user_name="kaonashi"
+        )
         self.client.force_login(self.member)
 
     def saving(self, said):
@@ -174,12 +158,9 @@ class SayingWhereYouWatchTests(TestCase):
 
 
 class TheLinkOnAPageTests(TestCase):
-    """Whose link it is, and what it says on the four pages that draw one.
+    """Whose link it is: the reader's own, on the four pages that draw one.
 
-    The reader is the whole question. A link to a machine in somebody's living
-    room means nothing to anybody else, and drawing it for a visitor would
-    publish, on the strength of a film they logged, the fact that this member
-    runs a media server at that address.
+    Drawing it for a visitor would publish that this member runs a media server at that address.
     """
 
     @classmethod
@@ -224,8 +205,7 @@ class TheLinkOnAPageTests(TestCase):
         self.assertContains(response, "themoviedb.org/movie/550")
 
     def test_a_connection_with_no_address_offers_nothing(self):
-        # Which is every connection made with an API key: nothing is running on
-        # the far side to answer what the link asks, so no link is drawn.
+        # An API-key connection has nothing on the far side to answer: no link.
         MediaServerConnection.objects.filter(user=self.member).update(browse_url="")
         self.client.force_login(self.member)
         self.assertNotContains(self.client.get(self.movie.get_absolute_url()), "moviebuff_open")

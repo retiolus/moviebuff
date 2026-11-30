@@ -18,7 +18,9 @@ from ..forms_reports import NoteForm
 from ..models import Capability, DecisionKind
 from ..sections import sections_for
 from ..selectors_members import (
+    MEMBER_SORTS,
     MEMBER_STATES,
+    OWNER,
     actor_id_of,
     decisions_of,
     entry_description,
@@ -31,11 +33,14 @@ from ..selectors_members import (
     member_of,
     notes_on,
     open_reports_about_member,
+    removable,
     restriction_of,
+    role_choices,
 )
 from ..services.local_accounts import (
     EraseRefused,
     MemberLeaving,
+    NothingToRemove,
     entry_remove,
     may_act_on,
     member_decide,
@@ -43,6 +48,7 @@ from ..services.local_accounts import (
     member_note_add,
     member_two_factor_off,
 )
+from .choices import one_of
 from .log import shown
 from .standing import drawn
 
@@ -58,12 +64,15 @@ DECISIONS = (
 
 
 def member_accounts(request):
-    """The members of this server, narrowed to those kept back and by name."""
-    asked = request.GET
-    state = asked.get("state", "") if asked.get("state", "") in MEMBER_STATES else ""
+    """The members of this server, narrowed by standing, role and name, in the order asked."""
+    state = one_of(request, "state", MEMBER_STATES)
     # A NUL is no text anybody typed, and PostgreSQL refuses it in a query.
-    words = asked.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
-    page, next_page_url = page_of(request, member_list(state=state, words=words), PER_PAGE)
+    words = request.GET.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
+    roles = role_choices()
+    role = one_of(request, "role", {OWNER, *(pk for pk, _name in roles)})
+    sort = one_of(request, "sort", MEMBER_SORTS, "joined")
+    members = member_list(state=state, words=words, role=role, sort=sort)
+    page, next_page_url = page_of(request, members, PER_PAGE)
     return paged_render(
         request,
         "moderation/local_accounts.html",
@@ -77,6 +86,9 @@ def member_accounts(request):
             "next_page_url": next_page_url,
             "state": state,
             "words": words,
+            "roles": roles,
+            "role": role,
+            "sort": sort,
         },
     )
 
@@ -204,25 +216,30 @@ def leaving_refusal() -> str:
 
 @staff_required(Capability.MANAGE_USERS)
 def moderation_local_entry_remove(request, username):
-    """Take one entry of the member down, as if they had deleted it, and tell them which."""
+    """Take the post of one entry of the member down, or only its review, and tell them which."""
     member = _member(username)
     _may_act_or_refuse(request, member)
-    found = entry_found(member, request.GET.get("entry") or request.POST.get("entry", ""))
-    if found is None:
+    asked = request.POST if request.method == "POST" else request.GET
+    found = entry_found(member, asked.get("entry", ""))
+    review_only = asked.get("what") == "review"
+    if found is None or not removable(*found, review_only=review_only):
         raise Http404
     kind, entry = found
-    form = DecisionForm(
-        request.POST if request.method == "POST" else None, kind=DecisionKind.REMOVE
-    )
+    decision_kind = DecisionKind.REVIEW if review_only else DecisionKind.REMOVE
+    form = DecisionForm(request.POST if request.method == "POST" else None, kind=decision_kind)
     if request.method == "POST" and form.is_valid():
-        entry_remove(
-            by=request.user,
-            user=member,
-            kind=kind,
-            entry=entry,
-            reason=form.cleaned_data["reason"],
-            rules=form.cleaned_data.get("rules", ()),
-        )
+        try:
+            entry_remove(
+                by=request.user,
+                user=member,
+                kind=kind,
+                entry=entry,
+                reason=form.cleaned_data["reason"],
+                rules=form.cleaned_data.get("rules", ()),
+                review_only=review_only,
+            )
+        except NothingToRemove as gone:
+            raise Http404 from gone
         messages.success(request, _("Removed, and the member is told which entry."))
         return redirect(_page_url(member, "#entries"))
     described = entry_description(kind, entry)
@@ -231,7 +248,7 @@ def moderation_local_entry_remove(request, username):
         "moderation/local_decide.html",
         {
             "member": member,
-            "kind": DecisionKind.REMOVE,
+            "kind": decision_kind,
             "form": form,
             "entry": described,
             "entry_ref": f"{kind}:{entry.pk}",

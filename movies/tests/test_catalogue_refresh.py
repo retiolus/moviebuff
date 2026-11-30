@@ -1,10 +1,10 @@
-"""How a film enters the catalogue, what a refresh keeps off a TMDB payload, and
-what either does when TMDB is out."""
+"""How a film enters the catalogue, what a refresh keeps off a TMDB payload, and TMDB out."""
 
 import datetime
 from unittest.mock import Mock, patch
 
 import requests
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -51,13 +51,16 @@ PAYLOAD = {
                     {"type": 4, "release_date": "2008-12-01T00:00:00.000Z"},
                 ],
             },
+            {
+                "iso_3166_1": "IT",
+                "release_dates": [{"type": 1, "release_date": "2000-05-01T00:00:00.000Z"}],
+            },
         ]
     },
 }
 
 
-# What TMDB answers for a film it has only announced: a title, and nulls where
-# the summary, the poster and the release date will go.
+# What TMDB answers for a film it has only announced: a title, and nulls elsewhere.
 ANNOUNCED = {
     "id": 1241132,
     "title": "Johnny English 4",
@@ -104,14 +107,15 @@ class RefreshMovieTests(TestCase):
         # A company TMDB lists without a name is not a studio anyone can read.
         self.assertEqual(self.movie.studios, ["Universal Pictures", "Scott Free Productions"])
 
-    def test_the_home_releases_are_the_earliest_of_their_kind_anywhere(self):
-        # France pressed the disc first and streamed it first; the page has no
-        # idea which country its reader is in, so it says when it happened at all.
+    def test_the_home_releases_and_the_first_showing_are_the_earliest_anywhere(self):
+        # France pressed the disc and streamed it first; the page does not know its reader's
+        # country.
         refresh_movie(self.movie, connector=a_connector())
 
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.physical_release_date, datetime.date(2000, 10, 10))
         self.assertEqual(self.movie.digital_release_date, datetime.date(2008, 12, 1))
+        self.assertEqual(self.movie.first_shown_date, datetime.date(2000, 5, 1))
 
     def test_a_film_with_no_home_release_keeps_none(self):
         connector = a_connector({**PAYLOAD, "release_dates": {"results": []}})
@@ -121,13 +125,22 @@ class RefreshMovieTests(TestCase):
         self.movie.refresh_from_db()
         self.assertIsNone(self.movie.digital_release_date)
         self.assertIsNone(self.movie.physical_release_date)
+        self.assertIsNone(self.movie.first_shown_date)
+
+    def test_a_film_read_today_is_not_read_again_for_what_tmdb_has_not_got(self):
+        # Most films have no budget on TMDB: asking at every visit would not give them one.
+        connector = a_connector({**PAYLOAD, "budget": 0, "imdb_id": None, "runtime": None})
+
+        refresh_movie(self.movie, connector=connector)
+        refresh_movie(Movie.objects.get(pk=self.movie.pk), connector=connector)
+
+        connector.get_movie_details.assert_called_once()
 
     def test_tmdb_being_unreachable_leaves_the_row_alone(self):
         connector = a_connector()
         connector.get_movie_details.side_effect = requests.Timeout
 
-        # The page renders what is already known rather than failing on a third
-        # party that did not answer in time.
+        # The page renders what is known rather than failing on a third party that did not answer.
         self.assertEqual(refresh_movie(self.movie, connector=connector), self.movie)
         self.movie.refresh_from_db()
         self.assertEqual(self.movie.overview, "")
@@ -162,6 +175,7 @@ class RefreshMovieTests(TestCase):
     @patch("movies.services.TMDbConnector")
     def test_what_was_kept_reaches_the_page(self, connector_cls):
         connector_cls.return_value = a_connector()
+        self.client.force_login(get_user_model().objects.create_user(username="alice"))
 
         response = self.client.get(reverse("movie_details", args=[self.movie.id]))
 
@@ -171,7 +185,9 @@ class RefreshMovieTests(TestCase):
 
 
 class FirstVisitTests(TestCase):
-    """Opening a search result TMDB knows and this catalogue does not."""
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     @patch("movies.services.TMDbConnector")
     def test_an_announced_film_is_catalogued_and_opened(self, connector_cls):

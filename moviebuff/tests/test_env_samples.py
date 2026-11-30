@@ -1,7 +1,6 @@
 """The sample environment files can be copied as they are.
 
-django-environ reads everything after ``=`` as the value, a trailing comment
-included, so a comment on a value line ends up inside the setting.
+django-environ keeps a trailing comment on a value line inside the setting.
 """
 
 import re

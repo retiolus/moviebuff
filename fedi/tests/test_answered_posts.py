@@ -1,10 +1,4 @@
-"""What a card says above a reply, and how it gets what it needs to say it.
-
-Three cases, and a card for each: the post is one of ours, the post is a peer's
-that we hold, and the post is one this server has never seen. The third is the
-common one — following somebody is not following everybody they talk to — and it
-is what sends a task off to fetch the one post the reference is about.
-"""
+"""What a card says above a reply, and how it gets what it needs to say it."""
 
 import time
 import uuid
@@ -60,8 +54,6 @@ class AnsweredPostTests(TestCase):
         cls.user = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = cls.user.userprofile
         profile.fedi_enabled = True
-        # Nobody follows themselves, and it is the reader's own answers this
-        # feed has to be able to show.
         profile.feed_shows_own_posts = True
         profile.save()
         cls.actor = cls.user.fediactor
@@ -78,8 +70,6 @@ class AnsweredPostTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.user)
-
-    # --- what the tests write -------------------------------------------------
 
     def peer_post(self, content="<p>Gladiator was worth it</p>", tag=None):
         """Store a post of the followed peer's and return its note address."""
@@ -155,13 +145,10 @@ class AnsweredPostTests(TestCase):
     def feed(self):
         return self.client.get(reverse("subscribed_timeline")).content.decode()
 
-    # --- the line above a reply ----------------------------------------------
-
     def test_a_post_that_answers_nothing_gets_no_reference(self):
         self.assertEqual(answering([{"id": "https://example.com/notes/1"}], reader=None), {})
 
     def test_a_page_handed_over_as_it_is_read_is_answered_all_the_same(self):
-        """A peer's page passes a generator, and the second walk found it empty."""
         written = self.answer_note(self.own_answer(self.peer_post(tag=gladiator_tag())))
 
         said = answering((note for note in [written]), reader=self.user)
@@ -169,7 +156,6 @@ class AnsweredPostTests(TestCase):
         self.assertEqual(next(iter(said.values()))["title"], "Gladiator (2000)")
 
     def test_an_answer_written_here_reaches_the_feed(self):
-        """It used to be filtered out, while a peer's answer was not."""
         self.own_answer(self.peer_post())
 
         self.assertIn("OUI !", self.feed())
@@ -204,7 +190,6 @@ class AnsweredPostTests(TestCase):
         self.assertEqual(said["href"], answered)
 
     def test_a_post_nobody_here_holds_leaves_the_name_and_the_server(self):
-        """All a card can honestly say when the conversation is elsewhere."""
         written = self.own_answer(STRANGER_NOTE, named=STRANGER, handle="@someone@mamot.example")
 
         said = next(iter(answering([self.answer_note(written)], reader=None).values()))
@@ -237,18 +222,15 @@ class AnsweredPostTests(TestCase):
         said = next(iter(answering([answer], reader=self.user).values()))
 
         self.assertEqual(said["author"]["name"], "Someone")
-        # Straight to the words answered, not to the top of the thread.
         self.assertTrue(said["href"].endswith(f"#reply-{under.id}"))
         self.assertEqual(said["title"], "Gladiator (2000)")
 
     def test_a_card_about_no_title_draws_no_poster(self):
-        """The placeholder read as a hole in the card, not as a missing cover."""
         self.own_answer(self.peer_post())
 
         self.assertNotIn("activity-poster", self.feed())
 
     def test_an_unlisted_post_of_ours_is_named_only_to_a_signed_in_reader(self):
-        """An answer to it may be mirrored on a page anybody, a search engine too, can open."""
         answered = self.own_post("<p>Gladiator</p>", tag=gladiator_tag())
         FediActivity.objects.filter(object_id=answered).update(visibility=UNLISTED)
         answer = self.answer_note(self.own_answer(answered))
@@ -434,8 +416,6 @@ class ChaseAnsweredPostTests(TestCase):
 
         dial.assert_called_once()
 
-    # --- keeping what came back ----------------------------------------------
-
     def stranger_note(self, attributed=STRANGER):
         return {
             "id": STRANGER_NOTE,
@@ -475,7 +455,6 @@ class ChaseAnsweredPostTests(TestCase):
         self.assertTrue(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
 
     def test_a_post_claiming_an_author_on_another_server_is_refused(self):
-        """A post is published by the server that serves it, and by no other."""
         self.assertFalse(self.absorb(self.stranger_note(attributed=PEER)))
         self.assertFalse(FediRemoteActivity.objects.filter(object_id=STRANGER_NOTE).exists())
 
@@ -489,7 +468,6 @@ class ChaseAnsweredPostTests(TestCase):
         self.assertFalse(self.absorb(None))
 
     def test_a_post_about_a_film_ends_the_walk_up_its_thread(self):
-        """What the conversation is about is known: nothing above it is needed."""
         answered_answer = {**self.stranger_note(), "inReplyTo": "https://mamot.example/notes/top"}
 
         with patch("fedi.tasks._queue") as queued:
@@ -498,7 +476,6 @@ class ChaseAnsweredPostTests(TestCase):
         queued.assert_not_called()
 
     def test_a_post_about_nothing_sends_somebody_after_the_one_it_answers(self):
-        """The film a conversation is about is at its top, and that is further up."""
         top = "https://mamot.example/notes/top"
         chatter = {**self.stranger_note(), "tag": [], "inReplyTo": top}
 
@@ -508,7 +485,6 @@ class ChaseAnsweredPostTests(TestCase):
         self.assertEqual(queued.call_args.args[1:], (top, 2, STRANGER_NOTE))
 
     def test_the_walk_up_a_thread_stops_at_its_bound(self):
-        """Past that it is somebody else's server paying for a thread of any depth."""
         chatter = {**self.stranger_note(), "tag": [], "inReplyTo": "https://mamot.example/notes/1"}
 
         with patch("fedi.tasks._queue") as queued:
@@ -591,7 +567,6 @@ class AnswerUnderItsPostTests(TestCase):
         )
 
     def test_the_post_it_answers_has_it_in_its_thread(self):
-        """The page said nobody had answered while the answer sat two tables away."""
         answered = self.stranger_post()
 
         self.peer_answers(answered)
@@ -674,7 +649,6 @@ class AnswerUnderItsPostTests(TestCase):
         self.assertFalse(Notification.objects.exists())
 
     def test_an_answer_drawn_as_a_card_is_not_also_read_under_the_post(self):
-        """Both are on the same screenful, and the words were met twice."""
         answered = self.stranger_post()
         self.peer_answers(answered)
 
@@ -737,7 +711,6 @@ class PeerPagesAreReadHereTests(TestCase):
             author_actor_id=PEER,
             author_display_name="Bob",
             author_username="bob",
-            # What their own server says, which is not where a reader goes.
             author_profile_url=f"{PEER}/page",
             content_html="<p>and the sequel too</p>",
             in_reply_to="https://peer.example/notes/a-post",
@@ -766,7 +739,6 @@ class PeerPagesAreReadHereTests(TestCase):
         self.assertNotIn(f'href="{PEER}/page"', html)
 
     def test_an_author_this_server_has_never_held_still_gets_a_page_here(self):
-        """The page goes and finds them; one address serves known and unknown."""
         FediReply.objects.create(
             parent_note_id="https://peer.example/notes/a-post",
             ap_id="https://mamot.example/notes/said-so",
@@ -797,7 +769,6 @@ class PeerPagesAreReadHereTests(TestCase):
         self.assertIn(reverse("actor", args=["alice"]), self.post_page())
 
     def test_the_page_of_an_account_holds_the_answers_it_wrote(self):
-        """They were readable only by whoever thought to open the right post."""
         self.peer_answer()
 
         html = self.peer_page()
@@ -822,7 +793,6 @@ class PeerPagesAreReadHereTests(TestCase):
         self.assertNotIn("and the sequel too", html)
 
     def test_the_moment_on_a_card_opens_the_post(self):
-        """It names one post and nothing else, and was three taps deep in a menu."""
         html = self.peer_page()
 
         self.assertIn("moment-link", html)

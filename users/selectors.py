@@ -6,71 +6,98 @@ from urllib.parse import urlparse
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
 from django.urls import reverse
 
-from fedi.models import FediAccountBlock, FediRemoteActor, blocked_accounts, suspended_servers
-from fedi.utils_remote import remote_profile_url
+from fedi.models import (
+    FediAccountBlock,
+    FediRemoteActor,
+    blocked_accounts,
+    suspended_servers,
+)
+from fedi.utils_remote import peer_link, remote_profile_url
 
 from .models import HIDDEN_RESTRICTIONS
 
-# How short a search can be before it stops naming anyone in particular: two
-# letters match half the members of a server.
+# Below this length only an exact handle is found: two letters match half a server.
 NAME_MIN_LENGTH = 3
 
 
-def accounts_named(words, *, limit=3) -> list[dict]:
-    """Return the accounts whose handle or name holds these words, for a title search.
+def accounts_named(words, *, host=None, limit=3) -> list[dict]:
+    """Return the accounts whose handle or name holds these words.
 
-    Members of this server first, then accounts elsewhere that this server
-    already knows — somebody here follows them, or read them — since a friend
-    looked for by name is as likely to be on another server as on this one.
-    Nothing is fetched: an account this server has never seen is the ``@``
-    search's to find.
-
-    Offered unasked, beside the titles a search found, so members are held to
-    more than the ``@`` search holds them to: active, and letting themselves be
-    found (``fedi_discoverable``). An account elsewhere is shown as its page
-    here already shows it to anyone, so never one suspended, on its own or with
-    its server, which has no page here. Each is a dict of ``name``, ``handle``
-    and ``url``.
+    Nothing is fetched. A non-``fedi_discoverable`` member is found by exact handle, as on Mastodon.
     """
     words = " ".join((words or "").split())
-    if len(words) < NAME_MIN_LENGTH:
+    if not words:
         return []
     here = urlparse(settings.ACTIVITYPUB_DOMAIN).hostname or ""
+    host = (host or "").lower()
+    found = []
+    if not host or host == here:
+        found += _members_named(words, here, limit=limit)
+    if host != here:
+        found += _known_elsewhere(words, host, here, limit=limit)
+    # Each list holds its exact handle first; across the two, so does the whole.
+    found.sort(key=lambda account: account["handle"].split("@")[1].lower() != words.lower())
+    return found[:limit]
+
+
+def _matching(words, *, handle, names) -> Q:
+    """Match ``words`` against a handle field, and against names once they are long enough."""
+    exact = Q(**{f"{handle}__iexact": words})
+    if len(words) < NAME_MIN_LENGTH:
+        return exact
+    return exact | Q(**{f"{handle}__icontains": words}) | Q(**{f"{names}__icontains": words})
+
+
+def _exact_first(handle, words) -> Case:
+    return Case(When(**{f"{handle}__iexact": words}, then=Value(0)), default=Value(1))
+
+
+def _members_named(words, here, *, limit) -> list[dict]:
+    exact = Q(username__iexact=words)
     members = (
         get_user_model()
-        .objects.filter(is_active=True, userprofile__fedi_discoverable=True)
+        .objects.filter(is_active=True)
         .exclude(userprofile__restriction__in=HIDDEN_RESTRICTIONS)
-        .filter(Q(username__icontains=words) | Q(userprofile__display_name__icontains=words))
-        .select_related("userprofile")
-        .order_by("username")[:limit]
+        .filter(_matching(words, handle="username", names="userprofile__display_name"))
+        .filter(exact | Q(userprofile__fedi_discoverable=True))
+        .select_related("userprofile", "fediactor")
+        .order_by(_exact_first("username", words), "username")
     )
-    found = [
+    return [
         {
+            "actor_id": getattr(getattr(member, "fediactor", None), "actor_id", ""),
             "name": member.userprofile.name,
             "handle": f"@{member.username}@{here}" if here else f"@{member.username}",
             "url": reverse("user_profile_legacy", args=[member.username]),
+            "avatar_url": member.userprofile.avatar_url or "",
+            "is_local": True,
         }
-        for member in members
+        for member in members[:limit]
     ]
-    if len(found) < limit:
-        elsewhere = (
-            FediRemoteActor.objects.filter(
-                Q(username__icontains=words) | Q(display_name__icontains=words)
-            )
-            .exclude(host="")
-            .exclude(server__in=suspended_servers())
-            .exclude(id__in=blocked_accounts(FediAccountBlock.Severity.SUSPEND))
-            .order_by("username", "host")[: limit - len(found)]
-        )
-        found += [
-            {
-                "name": actor.display_name or actor.username,
-                "handle": f"@{actor.username}@{actor.host}",
-                "url": remote_profile_url(actor.host, actor.username),
-            }
-            for actor in elsewhere
-        ]
-    return found
+
+
+def _known_elsewhere(words, host, here, *, limit) -> list[dict]:
+    actors = (
+        FediRemoteActor.objects.filter(_matching(words, handle="username", names="display_name"))
+        .exclude(host="")
+        .exclude(host__iexact=here)
+        .exclude(server__in=suspended_servers())
+        .exclude(id__in=blocked_accounts(FediAccountBlock.Severity.SUSPEND))
+    )
+    if host:
+        actors = actors.filter(host__iexact=host)
+    actors = actors.order_by(_exact_first("username", words), "username", "host")[:limit]
+    return [
+        {
+            "actor_id": actor.id,
+            "name": actor.display_name or actor.username,
+            "handle": f"@{actor.username}@{actor.host}",
+            "url": remote_profile_url(actor.host, actor.username),
+            "avatar_url": peer_link(actor.avatar_url),
+            "is_local": False,
+        }
+        for actor in actors
+    ]

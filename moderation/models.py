@@ -1,9 +1,6 @@
-"""Who on this server may moderate it, and the record of what they did.
+"""Moderation roles and the log of what moderators did.
 
-Roles are Mastodon's: named, ranked by position, each granting a set of
-capabilities. Whoever holds one can only manage the roles ranked below it, and
-only hand out the capabilities it holds, so nobody can raise themselves or
-anybody else above their own station. Superusers stand above every role.
+A holder manages only roles ranked below its own and grants only capabilities it holds.
 """
 
 from django.conf import settings
@@ -46,8 +43,8 @@ class Capability(models.TextChoices):
 
 class Role(models.Model):
     name = models.CharField(max_length=ROLE_NAME_MAX_LENGTH)
-    # Higher outranks lower. A holder manages only the roles strictly below
-    # their own, which is what keeps two administrators from undoing each other.
+    # Higher outranks lower: a holder manages only strictly lower roles, so admins cannot undo each
+    # other.
     position = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(LOWEST_POSITION), MaxValueValidator(HIGHEST_POSITION)]
     )
@@ -107,9 +104,9 @@ class StaffMember(models.Model):
 
 
 class ServerRule(models.Model):
-    """One of this server's rules, shown on the About page and at sign-up.
+    """One of this server's rules, shown on the About page.
 
-    Retired rather than deleted, so that the log's account of it still reads.
+    Retired, not deleted, so the log still reads.
     """
 
     position = models.PositiveSmallIntegerField(default=0)
@@ -130,12 +127,9 @@ class ServerRule(models.Model):
 
 
 class InstanceInfo(models.Model):
-    """What this server says about itself: who runs it, how to reach them, its terms.
+    """What this server says about itself: operator, contact, terms. One row, every field optional.
 
-    One row. Every field may stay empty: a page then says nothing, or says that
-    nothing was published, and the server runs as it would anyway. Written once,
-    in whatever language the server speaks: the catalogues translate the pages
-    around it, never what the staff writes.
+    Staff text is written once, in the server's language, and never translated.
     """
 
     description = models.TextField(blank=True)
@@ -265,6 +259,7 @@ class ActionKind(models.TextChoices):
     ACCOUNT_FROZEN = "account.frozen", _("Account frozen")
     ACCOUNT_ERASED = "account.erased", _("Account erased")
     ENTRY_REMOVED = "entry.removed", _("Entry removed")
+    REVIEW_REMOVED = "review.removed", _("Review removed")
     APPEAL_ACCEPTED = "appeal.accepted", _("Appeal accepted")
     APPEAL_REJECTED = "appeal.rejected", _("Appeal turned down")
     HASHTAG_HIDDEN = "hashtag.hidden", _("Hashtag hidden")
@@ -277,9 +272,7 @@ class ActionKind(models.TextChoices):
 class ModerationAction(models.Model):
     """One thing a moderator did, written by the service that did it.
 
-    Rows are added and never changed, except by the retention sweep that strips
-    who and what from the old ones. The labels are copies taken at the time, so
-    an entry still reads after its target or its author is gone.
+    Append-only; labels are copies, so an entry reads after its target or author is gone.
     """
 
     Kind = ActionKind
@@ -340,14 +333,9 @@ class ReportNote(models.Model):
 
 
 class Notice(models.Model):
-    """A notice sent through the public form, by somebody who may have no account here.
+    """A notice sent through the public form, possibly by somebody with no account.
 
-    What the Digital Services Act (art. 16) asks a notice to carry: where the
-    content is, why it is reported, who sends it and that they believe it
-    accurate. The name and address may be left out for the sexual abuse of a
-    child, where the law does not ask for them. Whoever sent it reads where it
-    stands at a private address, and is written to as well when the server can
-    send e-mail.
+    Carries what DSA art. 16 asks; name and address may be omitted for child sexual abuse.
     """
 
     report = models.OneToOneField(FediReport, on_delete=models.CASCADE, related_name="notice")
@@ -358,8 +346,7 @@ class Notice(models.Model):
     child_abuse = models.BooleanField(default=False)
     # Each address as it was pasted.
     locations = models.JSONField(default=list, blank=True)
-    # The private address's key. Empty once the notice is old enough to be
-    # kept without whom it came from.
+    # The private address's key; emptied once the notice is old enough to be kept anonymously.
     token = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     receipt_sent_at = models.DateTimeField(null=True, blank=True)
@@ -404,14 +391,13 @@ class ServerNote(models.Model):
 
 
 class AccountNote(models.Model):
-    """What a moderator wrote about an account for the others: never shown to anybody else.
+    """What a moderator wrote about an account for the others.
 
-    Keyed by the account's address, bare, not by its row: a purge deletes that row
-    and the note stays.
+    Keyed by bare address, not by row: a purge deletes the row, the note stays.
     """
 
-    # A text field: a host such as ``my_host.example``, which other servers use and
-    # Django's URL check refuses, is still an account somebody may write about.
+    # A text field: hosts such as ``my_host.example`` fail Django's URL check but may be written
+    # about.
     actor_id = models.CharField(max_length=500, db_index=True)
     by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -437,7 +423,8 @@ class DecisionKind(models.TextChoices):
     FREEZE = "freeze", _("Frozen")
     SUSPEND = "suspend", _("Suspended")
     LIFT = "lift", _("Restriction lifted")
-    REMOVE = "remove", _("Entry removed")
+    REMOVE = "remove", _("Post removed")
+    REVIEW = "review", _("Review removed")
 
 
 # How long a moderator's reason to a member may run.
@@ -447,10 +434,7 @@ DECISION_REASON_MAX = 2000
 class AccountDecision(models.Model):
     """What the moderators decided about a member of this server, as the member is told it.
 
-    One row per decision, never changed but for when the member saw it and when
-    it was mailed: the restriction it sets lives on the member's profile
-    (``users.models.UserProfile.restriction``); this is the account of it. Copies
-    of the names keep it readable once the member or the moderator is gone.
+    Never changed but for seen/mailed; the restriction itself lives on ``UserProfile.restriction``.
     """
 
     member = models.ForeignKey(
@@ -483,7 +467,7 @@ class AccountDecision(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     seen_at = models.DateTimeField(null=True, blank=True)
     mailed_at = models.DateTimeField(null=True, blank=True)
-    # When an appeal against it was accepted: it no longer counts against the member.
+    # When an appeal was accepted: the decision stops counting against the member.
     overturned_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -494,14 +478,14 @@ class AccountDecision(models.Model):
         return f"{self.kind} for {self.username} on {self.created_at:%Y-%m-%d}"
 
 
-# How long after a decision its member may appeal it, and how much they may say.
+# How long after a decision its member may appeal, and how much they may say.
 APPEAL_WITHIN_DAYS = 30
 APPEAL_TEXT_MAX = 2000
 
 
 class AppealState(models.TextChoices):
-    # One appeal's state: "Turned down" is also a tab of refused sign-ups, which French
-    # words in the plural and the feminine.
+    # "Turned down" is also a tab of refused sign-ups, which French words in the plural and
+    # feminine.
     PENDING = "pending", pgettext_lazy("appeal state", "Waiting")
     ACCEPTED = "accepted", pgettext_lazy("appeal state", "Accepted")
     REJECTED = "rejected", pgettext_lazy("appeal state", "Turned down")
@@ -541,3 +525,65 @@ class Appeal(models.Model):
 
     def __str__(self):
         return f"Appeal on decision {self.decision_id} ({self.state})"
+
+
+HEALTH_PROBLEM_KEY_MAX = 150
+
+
+class HealthProblem(models.Model):
+    """Something the health watch found wrong and told the staff of once.
+
+    The row goes when the problem does, so a return is told afresh.
+    """
+
+    # ``deliveries:stalled``, ``check:security.W004``: read back by
+    # ``notifications.alerts.problem_named``.
+    key = models.CharField(max_length=HEALTH_PROBLEM_KEY_MAX, unique=True)
+    since = models.DateTimeField()
+
+    class Meta:
+        ordering = ["since", "key"]
+
+    def __str__(self):
+        return self.key
+
+
+class ReleaseCheck(models.Model):
+    """What the official repository last said about this server's version: one row.
+
+    Health page and admin banner read it; they never ask Codeberg themselves.
+    """
+
+    # When Codeberg was last asked and for which version: another version is asked again at once.
+    asked_at = models.DateTimeField(null=True, blank=True)
+    asked_for = models.CharField(max_length=80, blank=True)
+    answered = models.BooleanField(default=False)
+    # Whether that version's code is in the official repository; unknown until it answers.
+    official = models.BooleanField(null=True, blank=True)
+    # The newest release, and whether it or one between carries a security fix or an upgrade step.
+    latest = models.CharField(max_length=20, blank=True)
+    security = models.BooleanField(default=False)
+    upgrading = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(condition=Q(pk=1), name="moderation_release_check_one_row"),
+        ]
+
+    def __str__(self):
+        return f"Release check for {self.asked_for or 'nothing yet'}: {self.latest or '-'}"
+
+
+class AnnouncedRelease(models.Model):
+    """A release the staff has been told of: told once, never again."""
+
+    version = models.CharField(max_length=20, unique=True)
+    security = models.BooleanField(default=False)
+    announced_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-announced_at", "-pk"]
+
+    def __str__(self):
+        return self.version

@@ -1,12 +1,4 @@
-{% comment %}One screenful of a film's reviews, and the way to the next.
-
-Drawn by the film's page for the first screenful and by `movies.views
-.movie_review_page` for every one after it, so a list continued is the same list
-— same rows, same order — rather than a second reading of it.
-
-The sentinel takes `next_page_url`: on the film's page that is the address of
-the page holding the rest, and from there it is that page one slice further.
-{% endcomment %}
+{% comment %}One screenful of a film's reviews, and the way to the next; the sentinel takes `next_page_url`.{% endcomment %}
 {% for review in reviews %}
   {% include 'movies/components/review_row.html' %}
 {% endfor %}

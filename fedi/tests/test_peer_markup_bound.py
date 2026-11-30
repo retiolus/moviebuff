@@ -1,7 +1,6 @@
 """A stranger's markup is parsed while a page is drawn, so only so much of it is parsed.
 
-bleach takes quadratic time over repeated tags, and a note stores in no time at
-all: the cost lands on whoever opens the feed, in a web worker, on every view.
+bleach takes quadratic time over repeated tags, so the cost lands on whoever opens the feed.
 """
 
 from html.parser import HTMLParser
@@ -15,7 +14,7 @@ from django.urls import reverse
 from django.utils.html import strip_tags
 
 from fedi.models import FediActivity
-from fedi.services.movies import MAX_REVIEW_CHARS, review_of
+from fedi.services.movies import review_of
 from fedi.services.pieces import MARK_PIECES_MAX, mark_in, markup_stripped
 from fedi.services.remote_lists import DESCRIPTION_MAX, _description
 from fedi.services.remote_sync import actor_defaults, sync_remote_actor
@@ -30,13 +29,13 @@ from fedi.utils_remote import (
     holds_too_much_in_tags,
     markup_within_reach,
 )
+from moviebuff.viewings import REVIEW_KEPT
 
 MAL = "https://mal.example/users/mallory"
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 MOVIE = {"type": "Movie", "href": "https://mal.example/m/1", "name": "A film"}
 UNNAMED_SEASON = {"type": "TVSeason", "href": "https://mal.example/s/1"}
 TWO_HUNDRED_KB = "<p><b>" * (200_000 // 6)
-# The ellipsis that says it was cut.
 MOST_PARSED = PEER_MARKUP_MAX_CHARS + 1
 
 
@@ -145,13 +144,13 @@ class TheFeedStripsABoundedNoteTests(TestCase):
         self.assertLessEqual(max(lengths), MOST_PARSED)
 
 
-# At each new paragraph the parser rebuilds every formatting element still open, and
-# distinct attributes get past its limit of three alike.
+# At each new paragraph the parser rebuilds every formatting element still open; distinct
+# attributes get past its limit of three alike.
 FORMATTING_REBUILT_AT_EACH_PARAGRAPH = (
     "<p>" + "".join(f"<b a{n}>" for n in range(700)) + "<p>x" * 3000
 )[:PEER_MARKUP_MAX_CHARS]
-# Uncut this comes out as about 9.5 MB. Words alone come out as at most this, every
-# character a ``&gt;``.
+# Uncut this comes out as about 9.5 MB. Words alone come out as at most this, every character a
+# ``&gt;``.
 MOST_DRAWN = 4 * MOST_PARSED
 
 
@@ -307,7 +306,7 @@ class WhatTheCutLeavesTests(SimpleTestCase):
         words = "<p>" + "word " * 8000 + "</p>"
         note = {"relatedWith": [{"type": "Review", "content": words}]}
 
-        self.assertEqual(review_of(note), ("word " * 400)[:MAX_REVIEW_CHARS])
+        self.assertEqual(review_of(note), ("word " * 8000)[:REVIEW_KEPT].strip())
 
     def test_a_long_list_description_keeps_all_a_description_is_kept_to(self):
         words = "<p>" + "word " * 8000 + "</p>"

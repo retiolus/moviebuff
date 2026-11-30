@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n lists_tags people_tags static movie_tags trail viewing_dates %}
+{% load i18n lists_tags people_tags static movie_tags viewing_dates %}
 
 {% block page_title %}{{ movie.display_title }}{% endblock %}
 
@@ -15,22 +15,176 @@
 {% endif %}
 {% endblock %}
 
-{% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
-{% crumbs search_url search_label as ancestors %}
-{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=movie.display_title %}
-{% endblock %}
-
 {% block head_extra %}<link href="{% static 'movies/movie_details.css' %}" rel="stylesheet"><link href="{% static 'people/people.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 {% subject_credits movie as credits %}
 <div class="movie-page container-lg">
-  <div class="row g-4 g-lg-5">
+  <div class="title-layout">
 
-    <div class="col-12 col-md-4 col-lg-3">
-      <div class="movie-poster movie-poster-rail mx-auto mx-md-0">
+    <div class="title-main">
+      <div class="title-head">
+        <h1 class="movie-title mb-4">
+          {{ movie.display_title }}{% if movie.release_date %}
+            <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
+          {% endif %}
+        </h1>
+        {% include 'people/components/byline.html' %}
+      </div>
+
+      <div class="title-about">
+        {% if movie.display_overview %}
+          <p class="movie-synopsis mb-0">{{ movie.display_overview }}</p>
+        {% else %}
+          <p class="movie-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+        {% endif %}
+
+        <ul class="movie-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+          {# TMDB sends "0" for a runtime it does not know. #}
+          {% if movie.runtime and movie.runtime != '0' %}
+            <li class="list-inline-item">{% blocktranslate with minutes=movie.runtime %}{{ minutes }} mins{% endblocktranslate %}</li>
+          {% endif %}
+          {% if movie.original_language_name %}
+            <li class="list-inline-item">{{ movie.original_language_name }}</li>
+          {% endif %}
+          {% if movie.release_date %}
+            <li class="list-inline-item">{% blocktranslate with released=movie.release_date|date:"DATE_FORMAT" %}Released {{ released }}{% endblocktranslate %}</li>
+          {% endif %}
+        </ul>
+        {% include 'moviebuff/components/where_to_watch.html' %}
+        {% comment %}On a phone the row goes inside the folded details; here it stays under where to watch.{% endcomment %}
+        <div{% if facts %} class="d-none d-md-block"{% endif %}>{% include 'moviebuff/components/more_at.html' %}</div>
+      </div>
+
+      <div class="title-side">
+        <section class="card" aria-labelledby="movie-log-title">
+          <div class="card-body">
+            <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
+
+            {% if user.is_authenticated %}
+              {% comment %}The series card's shape, so the same controls sit in the same places on a film and a show.{% endcomment %}
+              <div class="standing mb-3">
+                {% if diary %}{% translate "Watched" context "activity badge" as standing_label %}
+                {% else %}{% translate "Not watched" context "activity badge" as standing_label %}{% endif %}
+                {% comment %}Several viewings come off one at a time, from the history.{% endcomment %}
+                {% if not_out and not diary %}
+                  <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='unwatched' %}</span>
+                {% else %}
+                  <details class="menu-disclosure standing-menu">
+                    <summary class="standing-chip" title="{% translate 'Change where you stand' %}">
+                      {% if diary %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
+                      {% else %}{% include 'moviebuff/partials/state_badge.html' with state='unwatched' %}{% endif %}
+                      <i class="bi bi-chevron-down standing-caret" aria-hidden="true"></i>
+                      <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
+                    </summary>
+                    <div class="dropdown-menu">
+                      {% if not diary %}
+                        <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                          <button class="dropdown-item">
+                            <i class="bi bi-eye state-ink-watched" aria-hidden="true"></i>{% translate "Mark watched today" %}
+                          </button>
+                        </form>
+                      {% else %}
+                        {% if not watched_today %}
+                          <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
+                            <button class="dropdown-item">
+                              <i class="bi bi-arrow-repeat state-ink-watched" aria-hidden="true"></i>{% translate "Watched again today" %}
+                            </button>
+                          </form>
+                        {% endif %}
+                        <a class="dropdown-item" href="{% url 'watch_again' movie.id %}">
+                          <i class="bi bi-calendar-plus" aria-hidden="true"></i>{% translate "Watched again" %}…
+                        </a>
+                        {% if diary|length == 1 %}
+                          <div class="dropdown-divider"></div>
+                          {% if watched_asks %}
+                            <a class="dropdown-item text-danger" href="{% url 'retract_watched' last_watched.id %}">
+                              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
+                            </a>
+                          {% else %}
+                            <form method="post" action="{% url 'remove_watched' last_watched.id %}">{% csrf_token %}
+                              <button class="dropdown-item text-danger">
+                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}
+                              </button>
+                            </form>
+                          {% endif %}
+                        {% endif %}
+                      {% endif %}
+                    </div>
+                  </details>
+                {% endif %}
+
+                {% url 'add_watchlist' movie.id as add_url %}
+                {% url 'remove_watchlist' movie.id as remove_url %}
+                {% url 'retract_watchlist' movie.id as retract_url %}
+                {% include 'moviebuff/components/watchlist_chip.html' with is_watched=diary %}
+              </div>
+
+              {% comment %}Where a series shows how far the run has got, a film shows when it was seen.{% endcomment %}
+              {% if last_watched %}
+                <dl class="small mb-0">
+                  <div class="d-flex justify-content-between gap-2">
+                    <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% elif last_watched.watched_precision == "day" %}{% translate "Watched on" %}{% else %}{% translate "Watched" context "one viewing" %}{% endif %}</dt>
+                    <dd class="mb-0">{% viewing_time last_watched.watched_date last_watched.watched_precision %}</dd>
+                  </div>
+                  {% if diary|length > 1 %}
+                    <div class="d-flex justify-content-between gap-2 mt-1">
+                      <dt class="fw-normal text-secondary">{% translate "Viewings" %}</dt>
+                      <dd class="mb-0">{{ diary|length }}</dd>
+                    </div>
+                  {% endif %}
+                </dl>
+              {% endif %}
+
+              {% include 'moviebuff/components/own_rating_row.html' with rating=last_rating %}
+
+              <div class="d-grid gap-2">
+                {% if not_out and not diary %}
+                  <div class="alert alert-light border d-flex align-items-center gap-2 py-2 px-3 small mb-0" role="status">
+                    <i class="bi bi-clock flex-shrink-0" aria-hidden="true"></i>
+                    <span>{% translate "This is not out yet, so there is nothing to mark watched." %}</span>
+                  </div>
+                {% else %}
+                  <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
+                     data-bs-toggle="modal" data-bs-target="#movie-log-dialog">
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+                    {% if diary %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
+                  </a>
+                {% endif %}
+              </div>
+              {% lists_card movie 'movie' %}
+
+              {% include 'moviebuff/components/log_history.html' with actions='movies/components/log_history_actions.html' %}
+            {% else %}
+              <p class="small text-secondary">{% translate "Log in to track this movie, rate it and write a review." %}</p>
+              <div class="d-grid gap-2">
+                <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% translate "Log in" %}</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">{% translate "Create an account" %}</a>
+              </div>
+            {% endif %}
+          </div>
+        </section>
+        <div class="d-none d-md-block">{% include 'moviebuff/components/circle.html' %}</div>
+      </div>
+
+      {% include 'people/components/credits.html' %}
+
+      <div class="title-reviews">
+        {% comment %}The reader's own review leads this list (`review_row.html`); viewings without words are not reviews.{% endcomment %}
+        <section class="mt-5" aria-labelledby="movie-reviews-title">
+          <h2 id="movie-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
+          {% include 'movies/components/review_rows.html' with next_page_url=reviews_next %}
+          {% if not reviews and not fedi_reviews %}
+            <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this movie yet." %}</p>
+          {% endif %}
+        </section>
+        {% include 'movies/components/remote_reviews.html' %}
+      </div>
+    </div>
+
+
+    <div class="title-rail">
+      <div class="movie-poster title-poster mx-auto mx-md-0">
         <div class="ratio ratio-2x3">
           {% if movie.poster_url_large %}
             <img src="{{ movie.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
@@ -42,171 +196,22 @@
           {% endif %}
         </div>
       </div>
+      {% include 'moviebuff/components/media_facts.html' with folded=True classes="title-facts-folded d-md-none" %}
+      <section class="card title-ratings mt-3 mt-md-4" aria-labelledby="movie-ratings-title">
+        <div class="card-body">
+          <h2 id="movie-ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>
+          {% include 'moviebuff/components/rating_scopes.html' %}
+          {% include 'moviebuff/components/rating_badges.html' %}
+          {% if not ratings_warm %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mt-2 mb-0" %}{% endif %}
+          {% if circle %}<div class="d-md-none">{% include 'moviebuff/components/circle.html' with folded=True %}</div>{% endif %}
+        </div>
+      </section>
+      {% include 'moviebuff/components/media_facts.html' with classes="d-none d-md-block" %}
     </div>
 
-    <div class="col-12 col-md-8 col-lg-9">
-      <h1 class="movie-title mb-4">
-        {{ movie.display_title }}{% if movie.release_date %}
-          <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
-        {% endif %}
-      </h1>
-      {% include 'people/components/byline.html' %}
-
-      <div class="row g-4 g-lg-5">
-
-        <div class="col-12 col-lg-7 order-2 order-lg-1">
-          {% if movie.display_overview %}
-            <p class="movie-synopsis mb-0">{{ movie.display_overview }}</p>
-          {% else %}
-            <p class="movie-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
-          {% endif %}
-
-          <ul class="movie-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
-            {# TMDB sends "0" for a runtime it does not know. #}
-            {% if movie.runtime and movie.runtime != '0' %}
-              <li class="list-inline-item">{% blocktranslate with minutes=movie.runtime %}{{ minutes }} mins{% endblocktranslate %}</li>
-            {% endif %}
-            {% if movie.original_language_name %}
-              <li class="list-inline-item">{{ movie.original_language_name }}</li>
-            {% endif %}
-            {% if movie.release_date %}
-              <li class="list-inline-item">{% blocktranslate with released=movie.release_date|date:"DATE_FORMAT" %}Released {{ released }}{% endblocktranslate %}</li>
-            {% endif %}
-          </ul>
-
-          {% include 'moviebuff/components/where_to_watch.html' %}
-          {% include 'moviebuff/components/more_at.html' %}
-
-          {% include 'people/components/credits.html' %}
-
-          {% comment %}The reader's own review, when they wrote one, leads this
-          list rather than standing in a section of its own above it — see
-          `review_row.html`. Their viewings without words are not reviews and are
-          not here: the panel beside this says where the film stands, and the
-          history under it says every gesture that got it there.{% endcomment %}
-          <section class="mt-5" aria-labelledby="movie-reviews-title">
-            <h2 id="movie-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
-            {% include 'movies/components/review_rows.html' with next_page_url=reviews_next %}
-            {% if not reviews and not fedi_reviews %}
-              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this movie yet." %}</p>
-            {% endif %}
-          </section>
-          {% include 'movies/components/remote_reviews.html' %}
-        </div>
-
-        <div class="col-12 col-lg-5 order-1 order-lg-2">
-          <section class="card" aria-labelledby="movie-log-title">
-            <div class="card-body">
-              <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
-
-              {% if user.is_authenticated %}
-                {% comment %}The series card's shape, so a reader moving between a
-                film and a show finds the same controls in the same places: where
-                they stand and whether they mean to watch it as two chips, the
-                grade, then the one button that logs.{% endcomment %}
-                <div class="standing mb-3">
-                  {% if diary %}{% translate "Watched" context "activity badge" as standing_label %}
-                  {% else %}{% translate "Not watched" context "activity badge" as standing_label %}{% endif %}
-                  {% comment %}A film is seen or not, so the menu holds one way
-                  across: in, a viewing of today; out, the one viewing there is.
-                  Several viewings come off one at a time, from the history, which
-                  is where they can be told apart.{% endcomment %}
-                  {% if diary|length > 1 %}
-                    <span class="standing-chip">{% include 'moviebuff/partials/state_badge.html' with state='watched' %}</span>
-                  {% else %}
-                    <details class="menu-disclosure standing-menu">
-                      <summary class="standing-chip" title="{% translate 'Change where you stand' %}">
-                        {% if diary %}{% include 'moviebuff/partials/state_badge.html' with state='watched' %}
-                        {% else %}{% include 'moviebuff/partials/state_badge.html' with state='unwatched' %}{% endif %}
-                        <i class="bi bi-chevron-down standing-caret" aria-hidden="true"></i>
-                        <span class="visually-hidden">{% blocktranslate %}Where you stand: {{ standing_label }}. Change it{% endblocktranslate %}</span>
-                      </summary>
-                      <div class="dropdown-menu">
-                        {% if not diary %}
-                          <form method="post" action="{% url 'add_watched' movie.id %}">{% csrf_token %}
-                            <button class="dropdown-item">
-                              <i class="bi bi-eye state-ink-watched" aria-hidden="true"></i>{% translate "Mark watched today" %}
-                            </button>
-                          </form>
-                        {% elif watched_asks %}
-                          <a class="dropdown-item text-danger" href="{% url 'retract_watched' last_watched.id %}">
-                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}…
-                          </a>
-                        {% else %}
-                          <form method="post" action="{% url 'remove_watched' last_watched.id %}">{% csrf_token %}
-                            <button class="dropdown-item text-danger">
-                              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>{% translate "Remove from watched" %}
-                            </button>
-                          </form>
-                        {% endif %}
-                      </div>
-                    </details>
-                  {% endif %}
-
-                  {% url 'add_watchlist' movie.id as add_url %}
-                  {% url 'remove_watchlist' movie.id as remove_url %}
-                  {% url 'retract_watchlist' movie.id as retract_url %}
-                  {% include 'moviebuff/components/watchlist_chip.html' with is_watched=diary %}
-                </div>
-
-                {% comment %}Where a series shows how far the run has got, a film
-                shows when it was seen.{% endcomment %}
-                {% if last_watched %}
-                  <dl class="small mb-0">
-                    <div class="d-flex justify-content-between gap-2">
-                      <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% elif last_watched.watched_precision == "day" %}{% translate "Watched on" %}{% else %}{% translate "Watched" context "one viewing" %}{% endif %}</dt>
-                      <dd class="mb-0">{% viewing_time last_watched.watched_date last_watched.watched_precision %}</dd>
-                    </div>
-                    {% if diary|length > 1 %}
-                      <div class="d-flex justify-content-between gap-2 mt-1">
-                        <dt class="fw-normal text-secondary">{% translate "Viewings" %}</dt>
-                        <dd class="mb-0">{{ diary|length }}</dd>
-                      </div>
-                    {% endif %}
-                  </dl>
-                {% endif %}
-
-                {% include 'moviebuff/components/own_rating_row.html' with rating=last_rating %}
-
-                <div class="d-grid gap-2">
-                  <a class="btn btn-primary" href="{% url 'add_to_watched' movie.id %}"
-                     data-bs-toggle="modal" data-bs-target="#movie-log-dialog">
-                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
-                    {% if diary %}{% translate "Edit what you watched" %}{% else %}{% translate "Mark as watched…" %}{% endif %}
-                  </a>
-                </div>
-                {% lists_card movie 'movie' %}
-
-                {% include 'moviebuff/components/log_history.html' with actions='movies/components/log_history_actions.html' %}
-              {% else %}
-                <p class="small text-secondary">{% translate "Log in to track this movie, rate it and write a review." %}</p>
-                <div class="d-grid gap-2">
-                  <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">{% translate "Log in" %}</a>
-                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">{% translate "Create an account" %}</a>
-                </div>
-              {% endif %}
-            </div>
-          </section>
-
-          {% include 'moviebuff/components/circle.html' %}
-
-          <section class="card mt-3" aria-labelledby="movie-ratings-title">
-            <div class="card-body">
-              <h2 id="movie-ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>
-              {% include 'moviebuff/components/rating_scopes.html' %}
-              {% include 'moviebuff/components/rating_badges.html' %}
-            </div>
-          </section>
-
-          {% include 'moviebuff/components/media_facts.html' %}
-        </div>
-
-      </div>
-    </div>
   </div>
 </div>
-
-{% if user.is_authenticated %}
+{% if user.is_authenticated and not not_out or diary %}
   <div class="modal fade" id="movie-log-dialog" tabindex="-1" aria-labelledby="movie-log-dialog-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content movie-page">

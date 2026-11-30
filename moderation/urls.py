@@ -152,6 +152,11 @@ urlpatterns = [
         name="moderation_remote_account_purge",
     ),
     path(
+        "accounts/remote/post/remove/",
+        accounts.moderation_remote_account_post_remove,
+        name="moderation_remote_account_post_remove",
+    ),
+    path(
         "accounts/remote/post/",
         accounts.moderation_remote_account_post,
         name="moderation_remote_account_post",

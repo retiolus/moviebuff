@@ -15,8 +15,6 @@
     <h1 class="h4 mb-2">{% blocktranslate with name=lst.title %}Share {{ name }}{% endblocktranslate %}</h1>
     <p class="small text-secondary mb-4">
       {% include 'moviebuff/components/list_visibility.html' with visibility=lst.visibility %}
-      {% comment %}What sharing adds depends on who can already read it: on an
-      open list only the right to edit is anything new.{% endcomment %}
       {% if lst.visibility == 'public' or lst.visibility == 'unlisted' %}
         {% translate "Anyone can already see it. Sharing lets someone edit it, or keeps them on it if you make it private later." %}
       {% else %}
@@ -46,24 +44,8 @@
     {% if members %}
     <ul class="list-unstyled mb-4">
       {% for member in members %}
-      <li class="d-flex flex-wrap align-items-center gap-2 py-2 border-bottom">
-        <a class="me-auto text-truncate" href="{% url 'actor' member.user.username %}">@{{ member.user.username }}</a>
-        <form method="post" action="{% url 'list_member_role' lst.pk member.pk %}" class="d-flex gap-2">
-          {% csrf_token %}
-          <label class="visually-hidden" for="role-{{ member.pk }}">{% blocktranslate with name=member.user.username %}What @{{ name }} can do{% endblocktranslate %}</label>
-          <select id="role-{{ member.pk }}" name="role" class="form-select form-select-sm w-auto">
-            <option value="viewer"{% if member.role == 'viewer' %} selected{% endif %}>{% translate "Can view" %}</option>
-            <option value="editor"{% if member.role == 'editor' %} selected{% endif %}>{% translate "Can edit" %}</option>
-          </select>
-          <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Change" %}</button>
-        </form>
-        <form method="post" action="{% url 'list_member_remove' lst.pk member.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-danger" title="{% translate 'Remove' %}">
-            <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">{% blocktranslate with name=member.user.username %}Remove @{{ name }}{% endblocktranslate %}</span>
-          </button>
-        </form>
-      </li>
+      {% url 'actor' member.user.username as member_url %}
+      {% include 'moviebuff/components/account_row.html' with name=member.user.userprofile.name|default:member.user.username handle='@'|add:member.user.username url=member_url avatar=member.user.userprofile.avatar_url actions='lists/components/member_actions.html' %}
       {% endfor %}
     </ul>
     {% else %}

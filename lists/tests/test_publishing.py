@@ -1,8 +1,6 @@
-"""A list is published once it has been still for a minute, by the sweep, and only then.
+"""A list is published by the sweep once it has been still for a minute, and only then.
 
-Time is passed in rather than waited for: ``list_publish`` takes ``now``, and the
-sweep reads the clock of each list, so a list is made quiet by moving its clock
-back.
+``list_publish`` takes ``now``: a list is made quiet by moving its clock back.
 """
 
 from datetime import timedelta
@@ -23,7 +21,7 @@ from django.utils import timezone
 from fedi import tasks as fedi_tasks
 from fedi.models import FediActivity, FediDelivery, FediFollower, FediFollowing
 from fedi.services import list_notes
-from fedi.utils import ap_time
+from fedi.utils import ap_time, note_address
 from lists.models import List, ListMember, Role
 from lists.selectors import lists_due
 from lists.services import (
@@ -122,7 +120,7 @@ class PublishingTests(ListsOnTheWire):
         row = self.row(self.lst)
         act = self.posts().get()
         self.assertEqual(row.activity_id, act.pk)
-        self.assertEqual(act.payload["object"]["id"], list_notes.note_url(row.fedi_note_uuid))
+        self.assertEqual(act.payload["object"]["id"], note_address(row.fedi_note_uuid))
         self.assertEqual(row.note_updated_at, row.updated_at)
 
     def test_nothing_is_published_while_the_list_is_still_changing(self):
@@ -174,8 +172,10 @@ class PublishingTests(ListsOnTheWire):
 
         second = self.posts().get()
         self.assertEqual(second.pk, first.pk)
-        self.assertNotEqual(second.ap_id, first.ap_id)
-        self.assertEqual(second.payload["id"], second.ap_id)
+        # The row keeps answering as the Create; the Update is a fragment of the note.
+        self.assertEqual(second.ap_id, first.ap_id)
+        note_id = second.payload["object"]["id"]
+        self.assertTrue(second.payload["id"].startswith(f"{note_id}#updates/"))
         self.assertEqual(FediActivity.objects.count(), 1)
 
     def test_the_note_keeps_its_address_across_updates(self):

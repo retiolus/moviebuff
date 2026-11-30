@@ -1,9 +1,6 @@
 """Who made a title, as the document a catalogue peer fetches names them.
 
-NeoDB copies ``director``, ``playwright`` and ``actor`` off the document behind
-an entry's tag, as lists of plain names checked against a list-of-strings
-schema; anything richer fails the reading of the whole document. What goes into
-each list is what its own TMDB reader would have put there.
+NeoDB copies ``director``, ``playwright`` and ``actor`` as plain names; richer fails the document.
 """
 
 from django.test import TestCase, override_settings

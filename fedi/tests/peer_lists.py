@@ -43,11 +43,7 @@ def list_post(
     cc: list | None = None,
     **envelope,
 ) -> dict:
-    """Return a ``verb`` of the ``index``-th post carrying a list, inline unless ``first``.
-
-    ``items`` left out with no ``first`` says nothing of the titles; extra
-    keywords replace or add envelope fields (``None`` removes one).
-    """
+    """Return a ``verb`` of the ``index``-th post carrying a list, inline unless ``first``."""
     shelf = {
         "id": list_id,
         "type": SHELF_TYPE,

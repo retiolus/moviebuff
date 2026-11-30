@@ -11,6 +11,7 @@ from django.utils import timezone
 from fedi.audience import Visibility
 from moviebuff.shelves import GRADE_STEPS, grade_step
 from movies.models import Movie, Watched, Watchlist
+from recap.models import Recap
 
 
 def at(year, month=1, day=1):
@@ -99,7 +100,7 @@ class YearTabTests(TestCase):
         self.assertTrue(response.context["year"]["starting"])
         self.assertEqual(response.context["year"]["missing"], 3)
         self.assertContains(response, "3 more viewings")
-        self.assertNotContains(response, "Every film of the year")
+        self.assertNotContains(response, "Every movie of the year")
         self.assertContains(response, "/search/")
 
         Watchlist.objects.create(user=starting, movie=Movie.objects.create(title="Someday"))
@@ -118,7 +119,7 @@ class YearTabTests(TestCase):
             )
         self.client.force_login(member)
         response = self.client.get(reverse("actor", args=["patient"]), {"tab": "year"})
-        self.assertContains(response, "Every film of the year")
+        self.assertContains(response, "Every movie of the year")
         self.assertContains(response, "arrives on 1 January")
         for verdict in ("year-podium", "year-ribbon", "year-grades", "year-world", "year-ends"):
             self.assertNotContains(response, verdict)
@@ -127,7 +128,23 @@ class YearTabTests(TestCase):
         self.client.force_login(self.user)
         response = self._page(year=self.year - 3)
         self.assertFalse(response.context["year"]["starting"])
-        self.assertContains(response, "Every film of the year")
+        self.assertContains(response, "Every movie of the year")
+        # Too little for a recap: nothing offers to share one.
+        share = reverse("recap_manage", args=[self.year - 3])
+        self.assertNotContains(response, share)
+        # A recap made of it stays within reach, to be taken back.
+        recap = Recap.objects.create(
+            user=self.user, year=self.year - 3, key="k", facts={}, made_at=timezone.now()
+        )
+        self.assertContains(self._page(year=self.year - 3), share)
+        recap.delete()
+        for n in range(4):
+            Watched.objects.create(
+                user=self.user,
+                movie=Movie.objects.create(title=f"Back then {n}"),
+                watched_date=at(self.year - 3, 2),
+            )
+        self.assertContains(self._page(year=self.year - 3), share)
 
     def test_anybody_else_is_sent_back_to_the_activity_tab(self):
         self.client.force_login(User.objects.get(username="bob"))
@@ -165,18 +182,16 @@ class YearTabTests(TestCase):
         self.assertContains(response, "year-grades")
         self.assertContains(response, f'href="?tab=watched&amp;year={self.year}&amp;grade=4.5"')
 
-    def test_a_grade_is_read_as_given_in_the_year_asked_for(self):
-        changed = Movie.objects.create(title="Changed my mind")
+    def test_a_rewatch_is_found_in_its_year_by_the_title_s_one_grade(self):
+        changed = Movie.objects.create(title="Seen again")
         Watched.objects.create(
             user=self.user, movie=changed, watched_date=at(self.year, 2), rating=3.0
         )
-        Watched.objects.create(
-            user=self.user, movie=changed, watched_date=at(self.year + 1, 2), rating=5.0
-        )
+        Watched.objects.create(user=self.user, movie=changed, watched_date=at(self.year + 1, 2))
         self.client.force_login(self.user)
-        self.assertIn("Changed my mind", self._shelf(year=self.year, grade="3.0")[0])
-        self.assertNotIn("Changed my mind", self._shelf(year=self.year, grade="5.0")[0])
-        self.assertIn("Changed my mind", self._shelf(grade="5")[0])
+        self.assertIn("Seen again", self._shelf(year=self.year + 1, grade="3.0")[0])
+        self.assertIn("Seen again", self._shelf(year=self.year, grade="3.0")[0])
+        self.assertNotIn("Seen again", self._shelf(grade="5")[0])
 
     def test_every_step_of_grade_is_offered_and_no_other(self):
         self.client.force_login(self.user)

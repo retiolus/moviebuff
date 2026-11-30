@@ -1,10 +1,6 @@
 """Which note an activity carries, recorded as a column rather than looked up.
 
-An edit federates as a second activity holding the first one's object
-(ActivityPub §6.3), so telling two activities about the same note apart is what
-every feed does before it draws anything. The answer lives in ``object_id``,
-settled when the activity is stored — and these tests hold it to that, because
-the failure is quiet: an activity that names no note belongs to no feed.
+An edit federates as a second activity holding the first one's object.
 """
 
 from django.contrib.auth import get_user_model
@@ -12,7 +8,8 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import FediActivity, note_id_of
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import corrected, destroyed, logged
 
 
 class ReadingTheNoteOutOfAPayloadTests(SimpleTestCase):
@@ -36,12 +33,7 @@ class ReadingTheNoteOutOfAPayloadTests(SimpleTestCase):
     ROOT_URLCONF="moviebuff.urls",
 )
 class TheColumnFollowsThePayloadTests(TestCase):
-    """Whatever rewrites an activity rewrites what the feeds group it by.
-
-    Both places that edit an activity in place name the columns they touched,
-    and a column left out of that list is a column that never reaches the
-    database. The note is derived from the payload, so it travels with it.
-    """
+    """Whatever rewrites an activity rewrites what the feeds group it by."""
 
     @classmethod
     def setUpTestData(cls):
@@ -49,7 +41,6 @@ class TheColumnFollowsThePayloadTests(TestCase):
         cls.actor = cls.user.fediactor
         profile = cls.user.userprofile
         profile.fedi_enabled = True
-        profile.fedi_rating_review = True
         profile.save()
         cls.movie = Movie.objects.create(title="The Movie", overview="", tmdb_poster_path="")
 
@@ -57,22 +48,17 @@ class TheColumnFollowsThePayloadTests(TestCase):
         return FediActivity.objects.get(actor=self.actor)
 
     def test_a_viewing_names_the_note_it_carries(self):
-        Watched.objects.create(
-            user=self.user, movie=self.movie, rating=4, watched_date=timezone.now()
-        )
+        logged(user=self.user, movie=self.movie, rating=4, watched_date=timezone.now())
 
         row = self.stored()
         self.assertEqual(row.object_id, row.payload["object"]["id"])
         self.assertNotEqual(row.object_id, "")
 
     def test_correcting_a_grade_leaves_the_note_where_it_was(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, rating=4, watched_date=timezone.now()
-        )
+        watched = logged(user=self.user, movie=self.movie, rating=4, watched_date=timezone.now())
         before = self.stored().object_id
 
-        watched.rating = 5
-        watched.save()
+        corrected(watched, rating=5)
 
         row = self.stored()
         self.assertEqual(row.type, "Update")
@@ -80,14 +66,11 @@ class TheColumnFollowsThePayloadTests(TestCase):
         self.assertEqual(row.object_id, row.payload["object"]["id"])
 
     def test_a_withdrawal_still_names_the_note_it_withdraws(self):
-        watched = Watched.objects.create(
-            user=self.user, movie=self.movie, rating=4, watched_date=timezone.now()
-        )
+        watched = logged(user=self.user, movie=self.movie, rating=4, watched_date=timezone.now())
         before = self.stored().object_id
 
-        watched.delete()
+        destroyed(watched)
 
-        # A Delete names its target as a bare IRI rather than as an object.
         row = self.stored()
         self.assertEqual(row.type, "Delete")
         self.assertEqual(row.object_id, before)

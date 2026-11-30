@@ -29,10 +29,9 @@ def _counted() -> list[tuple[str, int]]:
 
 
 def used_lately() -> list[tuple[str, int]]:
-    """The hashtags the latest posts declare most, here and elsewhere, hidden ones left out.
+    """The hashtags the latest posts declare most, hidden ones left out; cached ten minutes.
 
-    Read over the latest rows only and kept ten minutes: it tells a moderator what
-    is going around, not how often it was ever used.
+    Read over the latest rows only: what is going around, not lifetime use.
     """
     counted = cache.get(CACHE_KEY)
     if counted is None:

@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}What a linked media server may write here, at the top of its folded
+settings. Takes `row`, from `connections.rows.row`.{% endcomment %}
+
+{% if row.switches %}
+<form method="post" action="{% url 'connection_save' row.connection.pk %}" class="mb-3">
+  {% csrf_token %}
+  <fieldset>
+    <legend class="h6">{% translate "What it may write here" %}</legend>
+    {% for switch in row.switches %}
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" id="id_{{ switch.field }}_{{ row.service.key }}"
+             name="{{ switch.field }}" {% if switch.on %}checked{% endif %}>
+      <label class="form-check-label" for="id_{{ switch.field }}_{{ row.service.key }}">
+        {{ switch.label }}{% if switch.help_text %} <span class="text-body-secondary">— {{ switch.help_text }}</span>{% endif %}
+      </label>
+    </div>
+    {% endfor %}
+  </fieldset>
+  <button type="submit" class="btn btn-primary btn-sm mt-2">{% translate "Save" %}</button>
+</form>
+{% endif %}

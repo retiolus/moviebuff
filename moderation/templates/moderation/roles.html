@@ -1,11 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}
-The roles of this server, highest first, under the superusers who stand above
-all of them. A role ranked at or above the reader's own is listed and not
-offered for change.
-{% endcomment %}
+{% comment %}A role ranked at or above the reader's is listed, never offered for change.{% endcomment %}
 
 {% block page_title %}{% translate "Roles" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

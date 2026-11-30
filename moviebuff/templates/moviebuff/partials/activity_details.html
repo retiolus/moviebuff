@@ -1,29 +1,6 @@
 {% load catalogue i18n movie_tags %}
-{% comment %}
-The few facts a card states about a title beside its name. Takes `card`.
-
-Which episode of which season, how long a season is, how long a movie runs and
-what sort of movie it is — the things that decide whether a reader taps through,
-and the things a title alone does not say.
-
-What kind of thing it is is not among them: the sentence in the byline says
-that already, and a card reading "watched an episode" beside a badge reading
-"Episode" is the repetition this whole shape exists to be rid of.
-
-An episode is written the way an episode is written everywhere — S02E07, with
-the numbers padded — because that is the form a reader recognises without
-reading it. It is composed once, in `fedi.services.tv.episode_code`, because the
-sentence above the card writes the same thing.
-
-The episode's name is dropped when it only repeats that number: a catalogue
-fills an untitled episode in as "Episode 8", and "S03E08 · Episode 8" is one
-number said twice.
-
-A TV chip is a link, and it is the one thing on the card that opens the season
-or the episode: the title above it names the series and goes there. A movie's
-chip states a runtime and a genre, which are facts and not places, so it stays
-what it was.
-{% endcomment %}
+{% comment %}The facts a card states beside a title. Takes `card`.
+An untitled episode's catalogue name ("Episode 8") is dropped: it repeats the S03E08 code.{% endcomment %}
 {% with d=card.details %}
 {% if card.kind == 'episode' and d.season_number %}
     <a class="activity-chip"{% if card.href %} href="{{ card.href }}"{% endif %}>
@@ -35,14 +12,7 @@ what it was.
     <a class="activity-chip"{% if card.href %} href="{{ card.href }}"{% endif %}>
         <i class="bi bi-collection-play" aria-hidden="true"></i>
         <span>{% blocktranslate with number=d.season_number %}Season {{ number }}{% endblocktranslate %}</span>
-        {% comment %}Counted with the name the rest of the site counts episodes
-        by, so this reads from the catalogue entry that already exists rather
-        than opening a second one saying the same thing.
-
-        Dropped when the sentence above says which episodes were watched: "100
-        episodes" beside "watched episodes 10 to 19" is two counts of two
-        different things a line apart, and the one nobody asked for wins the
-        eye.{% endcomment %}
+        {% comment %}Dropped when the sentence already says which episodes were watched.{% endcomment %}
         {% if d.episode_count and not d.episodes_watched %}<span>{% blocktranslate count counter=d.episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</span>{% endif %}
     </a>
 {% elif d.runtime or d.genre %}

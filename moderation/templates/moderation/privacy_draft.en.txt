@@ -1,12 +1,11 @@
-{% comment %}MovieBuff's draft privacy policy, put in the staff's form for them to
-complete and publish; never shown to anybody as it stands. It says what the
-software keeps, sends and for how long, and must change whenever that does.
-A line alone at the head of a block is drawn as a heading, "- " lines as a list
-(moderation/templatetags/moderation_text.py).{% endcomment %}Who is responsible
+{% comment %}Draft policy for the staff's form: update it whenever what the software keeps, sends or retains changes.
+A lone line heads a block, "- " lines a list.{% endcomment %}
+Who is responsible
 This server is run by [name of the person or organisation], who can be reached at [contact address]. It is hosted by [host's name and address].
 
 What is kept about you, why, and on what basis
 - Your account: your username, your email address, your password (only in a form that cannot be read back), what you write on your profile, your language, country and appearance settings, when you agreed to the rules and terms, and who invited you if you joined through an invitation. It is what lets you sign in and what others see of you. Basis: the contract you agreed to when you signed up.
+- The last day you used the site signed in, replaced each day and erased with your account, to count the active members in the figures this server publishes for other servers. Basis: the legitimate interest of describing this server to the network.
 - A sign-up request, until the account is made: the username, e-mail address and password (in the same unreadable form) you chose, why you want to join if you said, the language you read the form in, when you confirmed your address, the invitation you came with, the address the request came from (kept with the request, one turned down included, until it is deleted, and carried to the record of the account's origin if an account is made), and, if a moderator turned it down, when and why. Basis: the steps you asked for before the contract.
 - What you record and share: viewings, grades, reviews, watchlists, lists, follows, likes, boosts, replies, and the notifications they raise, each with the visibility you chose. It is the service itself. Basis: the contract.
 - If you turn on two-step sign-in: the secret your authenticator app shares with this server, your unused backup codes, and the time of each wrong app code. Basis: the legitimate interest of keeping your account safe.

@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
@@ -21,12 +22,9 @@ TMDB_PAYLOAD = {
 
 
 class MovieDetailsTmdbRefreshTests(TestCase):
-    """A visit that refreshes TMDB data must render it with the model's types."""
-
     @classmethod
     def setUpTestData(cls):
-        # An empty overview marks the record as incomplete, which is what sends
-        # the view down the TMDB refresh path.
+        # An empty overview marks the record incomplete, which sends the view down the refresh path.
         cls.movie = Movie.objects.create(
             tmdb_id=9323,
             title="Ghost in the Shell",
@@ -34,6 +32,10 @@ class MovieDetailsTmdbRefreshTests(TestCase):
             release_date="1995-11-18",
             tmdb_poster_path="",
         )
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     @patch("movies.services.TMDbConnector")
     def test_release_year_is_rendered_on_the_refreshing_request(self, connector_cls):
@@ -79,10 +81,8 @@ class MovieDetailsTmdbRefreshTests(TestCase):
     @patch("movies.services.TMDbConnector")
     def test_complete_record_without_last_updated_still_renders(self, connector_cls):
         connector_cls.return_value.get_movie_details.return_value = TMDB_PAYLOAD
-        # Every field is populated except the freshness stamp, so the staleness
-        # comparison is the only thing left to decide whether to refresh. The
-        # record ``setUp`` left incomplete is filled in rather than catalogued a
-        # second time under the same TMDB id, which now names one row.
+        # Every field but the freshness stamp is populated: staleness alone decides whether to
+        # refresh.
         Movie.objects.filter(pk=self.movie.pk).update(
             overview="Complete",
             original_language="ja",

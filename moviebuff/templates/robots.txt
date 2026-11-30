@@ -1,0 +1,22 @@
+# Crawlers that gather pages for AI models, and the SEO crawlers that swept
+# this server's catalogue in November 2026, are kept off the whole site.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: PerplexityBot
+User-agent: meta-externalagent
+User-agent: ElevenlabsCrawler
+User-agent: DataForSeoBot
+User-agent: SERankingBacklinksBot
+User-agent: SemrushBot
+Disallow: /
+
+# A person's page and the links that open a title by its TMDB number lead to
+# titles this server does not hold: a graph with no end.
+User-agent: *
+Disallow: /people/
+Disallow: /movies/search/tmdb/
+Disallow: /tv/tmdb/

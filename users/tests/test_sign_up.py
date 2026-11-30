@@ -13,8 +13,9 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from fedi.models import FediActor
+from moderation.models import ServerRule
 from users.forms import RegisterForm
-from users.models import SIGN_UP_KEPT_FOR, SignUpRequest
+from users.models import SIGN_UP_KEPT_FOR, SignUpRequest, SignUpSettings
 from users.selectors_sign_ups import sign_up_standing
 from users.services import NameTaken, accept, ask_to_join, expire_sign_ups
 from users.tasks import expire_unanswered_sign_ups
@@ -34,9 +35,10 @@ def sign_up(username):
 
 
 class SigningUpTests(TestCase):
-    @override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
+    # A domain without a dot is the one the new names' rule lets through.
+    @override_settings(ACTIVITYPUB_DOMAIN="https://moviebuffhost")
     def test_nobody_takes_the_server_s_own_name_however_it_is_spelled(self):
-        for name in ("Example.com", "\uff45xample.com"):
+        for name in ("MovieBuffHost", "\uff4dovieBuffHost"):
             with self.subTest(name=name):
                 form = sign_up(name)
 
@@ -50,6 +52,25 @@ class SigningUpTests(TestCase):
 
                 self.assertFalse(form.is_valid())
                 self.assertEqual(form.errors.as_data()["username"][0].code, "reserved")
+
+    def test_a_new_name_is_up_to_thirty_letters_digits_and_underscores(self):
+        for name, valid in (
+            ("Dora_1984", True),
+            ("d" * 30, True),
+            ("d" * 31, False),
+            ("dora@elsewhere.example", False),
+            ("dora.explorer", False),
+            ("dora-explorer", False),
+            ("dora explorer", False),
+            ("élodie", False),
+        ):
+            with self.subTest(name=name):
+                self.assertIs(sign_up(name).is_valid(), valid)
+
+    def test_a_name_taken_before_the_rule_still_signs_in(self):
+        get_user_model().objects.create_user(username="dora.explorer", password=A_PASSPHRASE)
+
+        self.assertTrue(self.client.login(username="dora.explorer", password=A_PASSPHRASE))
 
     def test_nobody_signs_up_without_agreeing_to_the_rules_and_terms(self):
         form = RegisterForm(
@@ -102,6 +123,8 @@ class RegistrationModeTests(TestCase):
 
     @override_settings(REGISTRATION_MODE="approval")
     def test_a_server_that_approves_makes_nothing_but_the_request(self):
+        SignUpSettings.objects.create(pk=1, reason_required=True)
+
         response = asking(self.client, note="I log every film I see.")
 
         self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
@@ -237,7 +260,7 @@ class RegistrationModeTests(TestCase):
         for number in range(SIGN_UPS_PER_HOUR):
             self.assertEqual(asking(self.client, f"bob{number}").status_code, 302)
 
-        refused = asking(self.client, "one-too-many")
+        refused = asking(self.client, "one_too_many")
 
         self.assertEqual(refused.status_code, 429)
         self.assertContains(refused, "Try again later", status_code=429)
@@ -249,7 +272,7 @@ class RegistrationModeTests(TestCase):
             for number in range(SIGN_UPS_PER_HOUR):
                 self.assertEqual(asking(self.client, f"bob{number}").status_code, 302)
         with patch("moviebuff.throttle.time.time", return_value=7210.0):
-            refused = asking(self.client, "just-past-the-hour")
+            refused = asking(self.client, "just_past_the_hour")
 
         self.assertEqual(refused.status_code, 429)
 
@@ -278,6 +301,47 @@ class SignUpPageWordsTests(TestCase):
 
         self.assertIn('placeholder="Email"', page)
         self.assertNotIn('placeholder="None"', page)
+
+    def test_each_field_says_what_it_takes_in_one_line(self):
+        page = self.client.get(reverse("register"))
+
+        self.assertContains(
+            page, '<div class="form-text" id="id_username_helptext">Letters, digits'
+        )
+        self.assertContains(page, 'aria-describedby="id_username_helptext"')
+        self.assertContains(page, "At least 8 characters")
+        self.assertNotContains(page, "150 characters")
+        self.assertNotContains(page, "too similar")
+        self.assertNotContains(page, "Enter the same password")
+
+    def test_the_rules_are_agreed_to_by_one_box_that_links_to_them(self):
+        ServerRule.objects.create(text="Be kind")
+
+        page = self.client.get(reverse("register"))
+
+        self.assertContains(page, f'href="{reverse("about")}#rules-title"')
+        self.assertContains(page, f'href="{reverse("about_terms")}"')
+        self.assertNotContains(page, "Be kind")
+
+    @override_settings(EMAIL_HOST="smtp.example.org")
+    def test_the_confirmation_link_is_announced_under_the_address_it_goes_to(self):
+        page = self.client.get(reverse("register"))
+
+        self.assertContains(
+            page,
+            '<div class="form-text" id="id_email_helptext">We will send a confirmation link',
+        )
+
+    @override_settings(EMAIL_HOST="")
+    def test_no_link_is_announced_by_a_server_that_sends_no_mail(self):
+        self.assertNotContains(self.client.get(reverse("register")), "confirmation link")
+
+    def test_the_moderators_approving_each_account_is_said_only_where_they_do(self):
+        for mode, said in (("approval", True), ("open", False)):
+            with self.subTest(mode=mode), override_settings(REGISTRATION_MODE=mode):
+                page = self.client.get(reverse("register")).content.decode()
+
+                self.assertIs("A moderator approves each new account." in page, said)
 
     def test_the_way_between_signing_in_and_signing_up_is_in_the_reader_s_language(self):
         sign_up_page = self.client.get(reverse("register"), HTTP_ACCEPT_LANGUAGE="fr")

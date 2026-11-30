@@ -87,6 +87,8 @@ Each shelf a title can be on has four tokens: `--mb-state-<shelf>` (its glyph),
 `-tint` (badge fill), `-edge` (badge border) and `-ink` (badge text, at least
 4.5:1 on its tint). The shelves are `watched`, `watching`, `watchlist`,
 `dropped` and `untracked`. Gold is never a shelf colour: it belongs to the grade.
+Two more sets badge a post that grades or reviews something already finished:
+`rating` (a gold of the grade's family) and `review`.
 
 ### Shape and depth
 

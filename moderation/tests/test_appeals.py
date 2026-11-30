@@ -25,7 +25,8 @@ from moderation.services.appeals import appeal_answer
 from moderation.services.local_accounts import entry_remove, member_decide, member_erase
 from moderation.services.local_endings import erase_due_suspensions
 from moderation.services.log import anonymise_old_actions
-from movies.models import Movie, Watched
+from movies.models import Movie
+from movies.tests.factories import logged
 from notifications.models import Notification
 from users.services import erase_account
 
@@ -253,7 +254,7 @@ class AnswerTests(AppealTestCase):
 
     def test_accepting_a_removal_restores_nothing_and_says_so(self):
         film = Movie.objects.create(tmdb_id=1, title="Dune", overview="")
-        entry = Watched.objects.create(user=self.alice, movie=film, watched_date=timezone.now())
+        entry = logged(user=self.alice, movie=film, watched_date=timezone.now(), rating=3.0)
         decision = entry_remove(by=self.mod, user=self.alice, kind="film", entry=entry)
         self.appeal(decision)
         appeal = Appeal.objects.get()
@@ -262,7 +263,8 @@ class AnswerTests(AppealTestCase):
 
         decision.refresh_from_db()
         self.assertIsNotNone(decision.overturned_at)
-        self.assertFalse(Watched.objects.filter(pk=entry.pk).exists())
+        entry.refresh_from_db()
+        self.assertEqual((entry.ap_object_id, entry.rating), ("", 3.0))
         self.assertFalse(AccountDecision.objects.filter(kind=DecisionKind.LIFT).exists())
         self.client.force_login(self.alice)
         page = self.client.get(self.standing)
@@ -464,7 +466,7 @@ class StaffAccessTests(AppealTestCase):
         appeal.refresh_from_db()
         self.assertEqual(appeal.state, AppealState.PENDING)
 
-    def test_the_queue_lists_the_waiting_oldest_first_and_the_answered_apart(self):
+    def test_the_queue_lists_the_waiting_oldest_first_or_newest_and_the_answered_apart(self):
         first = self.appealed(DecisionKind.WARN, reason="One")
         self.client.force_login(self.alice)
         second = self.appealed(DecisionKind.LIMIT, reason="Two")
@@ -485,6 +487,12 @@ class StaffAccessTests(AppealTestCase):
         )
         self.assertNotIn(reverse("moderation_appeal", args=[second.pk]), waiting)
         self.assertIn(reverse("moderation_appeal", args=[second.pk]), answered)
+
+        newest = self.client.get(reverse("moderation_appeals"), {"sort": "newest"})
+        unknown = self.client.get(reverse("moderation_appeals"), {"sort": "nonsense"})
+        self.assertEqual(list(newest.context["rows"]), [third, first])
+        self.assertEqual(list(unknown.context["rows"]), [first, third])
+        self.assertContains(newest, '<option value="newest" selected>')
 
     def test_the_appeal_page_shows_the_decision_and_what_the_member_wrote(self):
         decision = self.decision_about_alice(

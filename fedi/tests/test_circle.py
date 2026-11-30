@@ -18,7 +18,7 @@ from fedi.models import (
 )
 from fedi.services.blocks import mute
 from fedi.utils_actor import ensure_activitypub_identity
-from movies.models import Watched, Watchlist
+from movies.tests.factories import logged, shelved
 from movies.tests.test_logging import complete_movie
 from tv.models import (
     FediRemoteTvReview,
@@ -27,8 +27,8 @@ from tv.models import (
     TvSeason,
     TvShow,
     TvWatch,
-    TvWatchlist,
 )
+from tv.services.watchlist import set_watchlist
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True)
@@ -113,15 +113,13 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_an_account_nobody_follows_is_not_on_the_block(self):
         stranger = self._member("stranger")
-        Watched.objects.create(
-            user=stranger, movie=self.movie, watched_date=timezone.now(), rating=5.0
-        )
+        logged(user=stranger, movie=self.movie, watched_date=timezone.now(), rating=5.0)
 
         self.assertEqual(circle_on(self.movie, self.reader), [])
 
     def test_a_member_the_reader_follows_is(self):
         bob = self.follow(self._member("bob"))
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), rating=4.0)
 
         (row,) = circle_on(self.movie, self.reader)
 
@@ -132,38 +130,34 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_a_film_only_meant_to_be_watched_says_so(self):
         bob = self.follow(self._member("bob"))
-        Watchlist.objects.create(user=bob, movie=self.movie)
+        shelved(user=bob, movie=self.movie)
 
         self.assertEqual(self.states(self.movie), {"@bob": "watchlist"})
 
     def test_a_film_taken_off_a_list_is_no_longer_on_it(self):
         bob = self.follow(self._member("bob"))
-        Watchlist.objects.create(user=bob, movie=self.movie, removed_at=timezone.now())
+        shelved(user=bob, movie=self.movie, removed_at=timezone.now())
 
         self.assertEqual(circle_on(self.movie, self.reader), [])
 
     def test_watching_it_outranks_meaning_to(self):
         bob = self.follow(self._member("bob"))
-        Watchlist.objects.create(user=bob, movie=self.movie)
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        shelved(user=bob, movie=self.movie)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
 
         self.assertEqual(self.states(self.movie), {"@bob": "watched"})
 
     def test_a_rewatch_without_a_grade_keeps_the_grade_that_was_given(self):
-        # The rule the film's own panel already follows: logging a second
-        # viewing and saying nothing about it does not unsay the first.
         bob = self.follow(self._member("bob"))
         older = timezone.now() - datetime.timedelta(days=30)
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=older, rating=5.0)
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        logged(user=bob, movie=self.movie, watched_date=older, rating=5.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
 
         (row,) = circle_on(self.movie, self.reader)
 
         self.assertEqual(row["rating"], 5.0)
 
     def test_a_peers_last_entry_is_where_the_film_stands(self):
-        # Wished for, then watched: it has left the watchlist. What settles the
-        # order is the moment each entry names, not the order they arrived in.
         carol = self.peer("carol")
         self.entry(
             carol,
@@ -207,9 +201,9 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
         # A one-way follow that watched it, and a mutual one that only means to:
         # the mutual leads, because the block is sorted by who before by what.
         watcher = self.follow(self._member("watcher"))
-        Watched.objects.create(user=watcher, movie=self.movie, watched_date=timezone.now())
+        logged(user=watcher, movie=self.movie, watched_date=timezone.now())
         friend = self.follow(self._member("friend"), mutual=True)
-        Watchlist.objects.create(user=friend, movie=self.movie)
+        shelved(user=friend, movie=self.movie)
 
         self.assertEqual(
             [row["handle"] for row in circle_on(self.movie, self.reader)], ["@friend", "@watcher"]
@@ -217,7 +211,7 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_an_account_the_reader_muted_is_not_on_the_block(self):
         bob = self.follow(self._member("bob"))
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now(), rating=1.0)
+        logged(user=bob, movie=self.movie, watched_date=timezone.now(), rating=1.0)
 
         mute(self.actor, bob.fediactor.actor_id)
 
@@ -225,7 +219,7 @@ class AFilmSaysWhoYouFollowHasSeenItTests(CircleTestCase):
 
     def test_a_reader_following_nobody_is_told_nothing(self):
         bob = self._member("bob")
-        Watched.objects.create(user=bob, movie=self.movie, watched_date=timezone.now())
+        logged(user=bob, movie=self.movie, watched_date=timezone.now())
 
         self.assertEqual(circle_on(self.movie, self.reader), [])
 
@@ -294,9 +288,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
     def test_a_peer_whose_entries_say_nothing_of_the_series_is_watching_it(self):
-        # Every server that is not one of ours, and every note of ours written
-        # before an episode said how its series was going: the episode watched is
-        # all there is, and nothing more is claimed than that they watched it.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -312,9 +303,8 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(row["reached"], "S02E05")
 
     def test_a_peer_who_gave_up_after_watching_episodes_says_so(self):
-        # It used to read as somebody still watching: an episode is atomic, so
-        # its own standing is "complete" whatever the series is doing, and the
-        # series' rode in the note unread. They watched two and stopped.
+        # An episode is atomic: its own standing is "complete" whatever the series is doing; the
+        # series' standing rides beside it.
         carol = self.peer("carol")
         for n, episode in enumerate(self.episodes):
             FediRemoteTvReview.objects.create(
@@ -329,14 +319,11 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         (row,) = circle_on(self.show, self.reader)
 
         self.assertEqual(row["state"], "dropped")
-        # Still the furthest they got — giving up is where they stand, not how
-        # far they went.
         self.assertEqual(row["reached"], "S02E05")
 
     def test_the_entry_published_last_is_where_the_series_stands(self):
-        # A collection is read newest first, so backfilling a peer files their
-        # oldest entry under the highest id. Reading the row stored last had
-        # somebody who gave up and came back to finish still abandoning it.
+        # A collection is read newest first, so backfilling a peer files their oldest entry under
+        # the highest id.
         carol = self.peer("carol")
         now = timezone.now()
         self._stood(carol, self.episodes[1], "complete", now)
@@ -345,8 +332,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
 
     def test_an_entry_naming_no_moment_stands_behind_one_that_does(self):
-        # Notes written before an entry carried the moment it was published: the
-        # dated one is the only one that can be placed, so it is the one read.
         carol = self.peer("carol")
         self._stood(carol, self.episodes[1], "complete", timezone.now())
         self._stood(carol, self.episodes[0], "dropped", None)
@@ -361,8 +346,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "dropped"})
 
     def test_two_entries_naming_the_same_instant_leave_the_last_stored_standing(self):
-        # Neither was published after the other, so nothing but the order they
-        # were written in is left to settle it.
         carol = self.peer("carol")
         instant = timezone.now()
         self._stood(carol, self.episodes[1], "complete", instant)
@@ -391,8 +374,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(self.states(self.show), {"@carol@peer.example": "watched"})
 
     def test_a_series_standing_this_server_does_not_know_is_ignored(self):
-        # Remote data, read as remote data — and what is left is the reading the
-        # watched episodes support on their own.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -408,8 +389,6 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
         self.assertEqual(row["state"], "watching")
 
     def test_an_episode_page_is_not_told_how_the_series_is_going(self):
-        # The question an episode's page asks is about that episode. The series
-        # has a page of its own, and that is where its standing belongs.
         carol = self.peer("carol")
         FediRemoteTvReview.objects.create(
             audience="public",
@@ -424,7 +403,7 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
     def test_a_series_only_meant_to_be_watched_says_so(self):
         bob = self.follow(self._member("bob"))
-        TvWatchlist.objects.create(user=bob, show=self.show)
+        set_watchlist(bob, self.show)
 
         self.assertEqual(self.states(self.show), {"@bob": "watchlist"})
 
@@ -434,6 +413,45 @@ class ASeriesSaysWhereTheyHaveGotToTests(CircleTestCase):
 
         self.assertEqual(self.states(self.episodes[0]), {"@bob": "watched"})
         self.assertEqual(circle_on(self.episodes[1], self.reader), [])
+
+    def test_how_far_is_always_counted_on_the_whole_series(self):
+        # "Up to S02E05" of somebody already into season three reads as someone who stopped there:
+        # count on the whole series.
+        later = TvSeason.objects.create(show=self.show, season_number=3, episode_count=8)
+        further = TvEpisode.objects.create(season=later, episode_number=1)
+        bob = self.follow(self._member("bob"))
+        carol = self.peer("carol")
+        for n, episode in enumerate((self.episodes[0], further)):
+            TvWatch.objects.create(user=bob, episode=episode, watched_date=timezone.now())
+            FediRemoteTvReview.objects.create(
+                audience="public",
+                ap_id=f"https://peer.example/notes/9{n}",
+                remote_actor=carol,
+                episode=episode,
+                watch_state="complete",
+            )
+
+        for page, state in (
+            (self.show, "watching"),
+            (self.season, "watching"),
+            (self.episodes[0], "watched"),
+        ):
+            with self.subTest(page=page):
+                rows = {row["handle"]: row for row in circle_on(page, self.reader)}
+                self.assertEqual(set(rows), {"@bob", "@carol@peer.example"})
+                for row in rows.values():
+                    self.assertEqual((row["state"], row["reached"]), (state, "S03E01"))
+
+    def test_somebody_who_saw_nothing_of_a_season_is_not_on_its_page(self):
+        later = TvSeason.objects.create(show=self.show, season_number=3, episode_count=8)
+        further = TvEpisode.objects.create(season=later, episode_number=1)
+        bob = self.follow(self._member("bob"))
+        TvWatch.objects.create(user=bob, episode=further, watched_date=timezone.now())
+
+        self.assertEqual(circle_on(self.season, self.reader), [])
+        self.assertEqual(circle_on(self.episodes[0], self.reader), [])
+        (row,) = circle_on(later, self.reader)
+        self.assertEqual(row["reached"], "S03E01")
 
     def test_a_four_figure_episode_number_does_not_wrap_into_the_season(self):
         # An absolute-numbered series really does reach four figures, and the
@@ -456,9 +474,7 @@ class TheGradeThoseAccountsGaveTests(CircleTestCase):
 
     def _graded(self, name, rating):
         member = self.follow(self._member(name))
-        Watched.objects.create(
-            user=member, movie=self.movie, watched_date=timezone.now(), rating=rating
-        )
+        logged(user=member, movie=self.movie, watched_date=timezone.now(), rating=rating)
 
     def test_an_average_of_one_person_is_not_an_average(self):
         self._graded("bob", 4.0)
@@ -474,7 +490,7 @@ class TheGradeThoseAccountsGaveTests(CircleTestCase):
     def test_somebody_who_only_meant_to_watch_it_is_not_counted(self):
         self._graded("bob", 4.0)
         self._graded("dana", 3.0)
-        Watchlist.objects.create(user=self.follow(self._member("eve")), movie=self.movie)
+        shelved(user=self.follow(self._member("eve")), movie=self.movie)
 
         self.assertEqual(circle_rating(circle_on(self.movie, self.reader))[1], 2)
 
@@ -489,9 +505,7 @@ class TheBlockCostsTheSameHoweverManyTests(CircleTestCase):
     def _watchers(self, count, start=0):
         for n in range(start, start + count):
             member = self.follow(self._member(f"member{n}"))
-            Watched.objects.create(
-                user=member, movie=self.movie, watched_date=timezone.now(), rating=4.0
-            )
+            logged(user=member, movie=self.movie, watched_date=timezone.now(), rating=4.0)
 
     def _queries(self):
         with CaptureQueriesContext(connection) as captured:

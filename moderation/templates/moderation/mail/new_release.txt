@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% if security %}{% blocktranslate with version=version server=server running=running %}MovieBuff {{ version }} is out, with security fixes. {{ server }} runs {{ running }}.{% endblocktranslate %}{% else %}{% blocktranslate with version=version server=server running=running %}MovieBuff {{ version }} is out. {{ server }} runs {{ running }}.{% endblocktranslate %}{% endif %}
+
+{% translate "Release notes:" %}
+{{ notes }}
+{% if upgrading %}
+{% translate "Before upgrading, read what it asks of a server:" %}
+{{ upgrading }}
+{% endif %}
+{% blocktranslate with server=server %}You are told because you manage {{ server }}. Which versions you hear of is set in Settings › Notifications:{% endblocktranslate %}
+{{ settings_link }}
+{% endautoescape %}

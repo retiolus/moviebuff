@@ -1,28 +1,31 @@
 """Accounts of other servers, for whoever moderates them: the list, one account, its block."""
 
 import re
-from urllib.parse import urlencode
+from urllib.parse import unquote, urlencode, urlsplit
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from fedi.models import FediAccountBlock
 from fedi.selectors import described_account
+from fedi.services.accounts import is_removed
 from fedi.utils_remote import is_local_iri
 from fedi.views_blocks import page_of as member_page
 from moviebuff.pagination import page_of, paged_render
 
 from ..access import can, staff_required
-from ..forms_accounts import AccountBlockForm
+from ..forms_accounts import AccountBlockForm, PostRemoveForm
 from ..forms_reports import NoteForm
 from ..models import Capability
 from ..sections import sections_for
 from ..selectors_accounts import (
+    ACCOUNT_SORTS,
     ACCOUNT_STATES,
     account_figures,
     account_handle,
@@ -32,6 +35,7 @@ from ..selectors_accounts import (
     account_notes,
     account_of,
     account_rows,
+    held_post,
     open_reports_about,
     recent_answers,
     recent_posts,
@@ -47,13 +51,16 @@ from ..services.remote_accounts import (
     post_restore,
 )
 from ..services.servers import PurgeRefused
-from .log import shown
+from .choices import one_of
+from .log import lines_shown
 from .members import member_accounts
 
 PER_PAGE = 50
 SEARCH_MAX = 200
 ID_MAX = 500
 ADDRESS = re.compile(r"https://[^\s\x00]+")
+# The post a moderator just removed, offered back once on the account's page.
+JUST_REMOVED = "moderation_post_removed"
 
 
 def _account(request):
@@ -87,14 +94,15 @@ def moderation_accounts(request):
     if not can(request.user, Capability.MANAGE_FEDERATION):
         raise PermissionDenied
     asked = request.GET
-    state = asked.get("state", "") if asked.get("state", "") in ACCOUNT_STATES else ""
+    state = one_of(request, "state", ACCOUNT_STATES)
     # A NUL is no text anybody typed, and PostgreSQL refuses it in a query.
     words = asked.get("q", "").replace("\x00", "").strip()[:SEARCH_MAX]
     server = asked.get("server", "").replace("\x00", "").strip().lower()[:SEARCH_MAX]
     server = server.removeprefix("https://").strip("/")
-    page, next_page_url = page_of(
-        request, account_list(state=state, words=words, server=server), PER_PAGE
-    )
+    followed = asked.get("followed") == "1"
+    sort = one_of(request, "sort", ACCOUNT_SORTS, "seen")
+    accounts = account_list(state=state, words=words, server=server, followed=followed, sort=sort)
+    page, next_page_url = page_of(request, accounts, PER_PAGE)
     return paged_render(
         request,
         "moderation/accounts.html",
@@ -109,6 +117,8 @@ def moderation_accounts(request):
             "state": state,
             "words": words,
             "server": server,
+            "followed": followed,
+            "sort": sort,
         },
     )
 
@@ -121,7 +131,7 @@ def moderation_remote_account(request):
 def _account_page(request, account, *, note_form=None):
     who = described_account(account.address)
     figures = account_figures(account)
-    history = [shown(line) for line in account_history(account.address)]
+    history = lines_shown(account_history(account.address))
     return render(
         request,
         "moderation/account.html",
@@ -138,6 +148,7 @@ def _account_page(request, account, *, note_form=None):
             "posts": recent_posts(account),
             "answers": recent_answers(account),
             "removed": removed_posts(account),
+            "just_removed": _just_removed(request, account),
             "notes": list(account_notes(account.address)),
             "note_form": note_form or NoteForm(),
             "history": history,
@@ -227,29 +238,85 @@ def moderation_remote_account_purge(request):
     )
 
 
+def _just_removed(request, account) -> str:
+    """The post this moderator removed a moment ago from the account, if it still is."""
+    asked = request.session.pop(JUST_REMOVED, None)
+    if not isinstance(asked, dict) or asked.get("account") != account.address:
+        return ""
+    note_id = asked.get("note")
+    return note_id if isinstance(note_id, str) and is_removed(note_id) else ""
+
+
+@staff_required(Capability.MANAGE_FEDERATION)
+def moderation_remote_account_post_remove(request):
+    """Show a post or an answer of the account, then put it out of sight once asked to."""
+    account = _account(request)
+    note_id = request.GET.get("post", "")[:ID_MAX]
+    post = held_post(account, note_id)
+    if post is None:
+        raise Http404
+    if is_removed(note_id):
+        messages.info(request, _("That post was already out of sight."))
+        return redirect(_page_url(account, "#removed"))
+    form = PostRemoveForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        done = post_remove(
+            by=request.user,
+            actor_id=account.address,
+            note_id=note_id,
+            note=form.cleaned_data["note"],
+        )
+        if done:
+            request.session[JUST_REMOVED] = {"account": account.address, "note": note_id}
+        elif done is None:
+            messages.error(request, _("This server holds no such post of that account."))
+        else:
+            messages.info(request, _("That post was already out of sight."))
+        return redirect(_page_url(account))
+    return render(
+        request,
+        "moderation/account_post_remove.html",
+        {
+            "account": account,
+            "account_url": _page_url(account),
+            "handle": account_handle(account),
+            "post": post,
+            "form": form,
+        },
+        status=400 if form.errors else 200,
+    )
+
+
+def _back(request, account) -> str:
+    """Where a restore made from a log line goes back to: a page of this area, or the account's."""
+    asked = request.POST.get("back", "")
+    # A browser reads "..", spelled however, as a step out of the area.
+    steps = unquote(urlsplit(asked).path).replace("\\", "/").split("/")
+    if (
+        asked.startswith(reverse("moderation_home"))
+        and "." not in steps
+        and ".." not in steps
+        and url_has_allowed_host_and_scheme(
+            asked, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        )
+    ):
+        return asked
+    return _page_url(account, "#posts")
+
+
 @staff_required(Capability.MANAGE_FEDERATION)
 @require_POST
 def moderation_remote_account_post(request):
-    """Put a post or an answer of the account out of sight, or show it again."""
+    """Show a removed post or answer of the account again."""
     account = _account(request)
-    note_id = request.POST.get("note", "")[:ID_MAX]
-    action = request.POST.get("action")
-    if action == "remove":
-        done = post_remove(by=request.user, actor_id=account.address, note_id=note_id)
-        if done is None:
-            messages.error(request, _("This server holds no such post of that account."))
-        elif done:
-            messages.success(request, _("The post is out of sight for everybody here."))
-        else:
-            messages.info(request, _("That post was already out of sight."))
-    elif action == "restore":
-        if post_restore(by=request.user, actor_id=account.address, note_id=note_id):
-            messages.success(request, _("The post can be seen again."))
-        else:
-            messages.info(request, _("That post was not removed."))
-    else:
+    if request.POST.get("action") != "restore":
         raise Http404
-    return redirect(_page_url(account, "#posts"))
+    note_id = request.POST.get("note", "")[:ID_MAX]
+    if post_restore(by=request.user, actor_id=account.address, note_id=note_id):
+        messages.success(request, _("The post can be seen again."))
+    else:
+        messages.info(request, _("That post was not removed."))
+    return redirect(_back(request, account))
 
 
 @staff_required(Capability.MANAGE_FEDERATION)

@@ -51,7 +51,6 @@ class AppearanceSettingTests(TestCase):
 
 class AppearanceOnThePageTests(TestCase):
     def test_a_chosen_scheme_is_written_into_the_page(self):
-        # So that it holds with scripting off.
         user = User.objects.create_user(username="alice", password="pw")
         get_or_create_profile(user)
         UserProfile.objects.filter(user=user).update(appearance=Appearance.DARK)

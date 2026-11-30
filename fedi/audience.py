@@ -1,15 +1,9 @@
 """Whether a peer's post was meant for everyone's feeds.
 
-A post held here is not a post anyone may read: it reached this server because
-somebody here follows whoever wrote it, and it can be addressed to that
-account's followers alone. Mastodon also writes "unlisted" posts — public to
-whoever has the link, kept off every public timeline — by naming the public
-collection in ``cc`` instead of ``to``. Only a post with it in ``to`` is one its
-author put on the timelines, and only such a post goes on a feed read by people
-who do not follow its author.
-
-Kept free of model imports: the models read it while they are being defined.
+Mastodon's "unlisted" names the public collection in ``cc``: only ``to`` lists a post.
 """
+
+# Imports no model: the models read this module while they are being defined.
 
 from __future__ import annotations
 
@@ -18,10 +12,9 @@ from collections.abc import Iterable
 from django.db import models
 from django.utils.translation import pgettext_lazy
 
-# The public collection, as this server writes it.
 AS_PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 
-# The public collection, plus the compact forms older servers still write.
+# The public collection, plus the compact forms older servers write.
 PUBLIC = frozenset(
     {
         AS_PUBLIC,
@@ -56,25 +49,19 @@ def is_listed(payload) -> bool:
     return bool(addressed & PUBLIC)
 
 
-# Who a peer's post was written for, in Mastodon's three degrees. "Unlisted" is
-# public here: whoever has the link may read it, and only the timelines are
-# kept from it — see ``is_listed`` for those.
+# Who a peer's post was written for, in Mastodon's three degrees; "unlisted" is public here
+# and only kept off timelines (``is_listed``).
 PUBLIC_AUDIENCE = "public"
 FOLLOWERS_AUDIENCE = "followers"
 DIRECT_AUDIENCE = "direct"
 AUDIENCES = (PUBLIC_AUDIENCE, FOLLOWERS_AUDIENCE, DIRECT_AUDIENCE)
-# Not an audience of a peer's post: who reads an unlisted one is everyone. How
-# one is labelled beside the three, and the fourth degree a post of ours takes.
 UNLISTED = "unlisted"
 
 
 class Visibility(models.TextChoices):
     """Who may read a post of ours, or the entry it carries, in Mastodon's four degrees.
 
-    Public is on every timeline; unlisted is public kept off them; followers is
-    for the accounts that follow its author; direct is for the accounts it
-    names — and an entry names nobody, so a direct one is its author's alone and
-    never leaves this server.
+    An entry names nobody, so a direct one is its author's alone and never leaves this server.
     """
 
     PUBLIC = PUBLIC_AUDIENCE, pgettext_lazy("who may read a post", "Public")
@@ -83,15 +70,13 @@ class Visibility(models.TextChoices):
     DIRECT = DIRECT_AUDIENCE, pgettext_lazy("who may read a post", "Only me")
 
 
-# The degrees anybody may read without being anyone in particular.
 OPEN_VISIBILITIES = (Visibility.PUBLIC, Visibility.UNLISTED)
 
 
 def visibility_field() -> models.CharField:
     """The column an entry keeps who may read it in.
 
-    Public unless its author says otherwise: an entry held before there was a choice
-    was published to everyone, and the database default says the same of it.
+    Public by default.
     """
     return models.CharField(
         max_length=10,
@@ -108,8 +93,7 @@ def known_visibility(prefix: str) -> models.CheckConstraint:
     )
 
 
-# From the widest to the narrowest: what an answer is capped by, and what is
-# offered beneath a cap.
+# From the widest to the narrowest: what an answer is capped by.
 WIDEST_FIRST = (Visibility.PUBLIC, Visibility.UNLISTED, Visibility.FOLLOWERS, Visibility.DIRECT)
 
 
@@ -140,10 +124,7 @@ def up_to(widest: str) -> tuple[str, ...]:
 def addressed_as(visibility: str, followers_url: str, named: Iterable[str] = ()) -> dict:
     """Return the ``to`` and ``cc`` a post of ours is written with, the way Mastodon writes them.
 
-    ``named`` is who the post names — the person an answer answers — and each of
-    them is addressed whatever the degree: a direct post is for them alone, and
-    one for followers still reaches somebody it speaks to. A direct post naming
-    nobody is addressed to nobody, and so goes nowhere.
+    ``named`` is addressed whatever the degree; a direct post naming nobody goes nowhere.
     """
     named = [address for address in dict.fromkeys(named) if address]
     if visibility == Visibility.PUBLIC:
@@ -155,7 +136,6 @@ def addressed_as(visibility: str, followers_url: str, named: Iterable[str] = ())
     return {"to": named, "cc": []}
 
 
-# Every field an activity or its note may name a recipient in.
 ADDRESSING_FIELDS = ("to", "cc", "bto", "bcc", "audience")
 
 
@@ -174,8 +154,7 @@ def addressed(payload) -> set[str]:
 def addressees_of(payload: dict) -> str:
     """Return every address the post names, the public collection aside.
 
-    Space-framed, so that one account is found by ``contains`` without matching
-    a longer address that begins with it.
+    Space-framed, so ``contains`` never matches a longer address starting with it.
     """
     named = sorted(addressed(payload) - PUBLIC)
     return f" {' '.join(named)} " if named else ""
@@ -184,10 +163,7 @@ def addressees_of(payload: dict) -> str:
 def carrying_addressing(activity: object, obj: object) -> object:
     """Return ``obj`` addressed as the activity that carried it, if it names nobody itself.
 
-    ActivityPub §6.2 has a ``Create`` and its object carry the same recipients,
-    and nothing makes a sender honour it: a Note can arrive bare inside a Create
-    addressed to its author's followers alone. Whatever reads the Note on its
-    own — a review, an answer — would then take it for public.
+    A bare Note inside a Create addressed to followers would pass for public read alone.
     """
     if not isinstance(obj, dict) or not isinstance(activity, dict) or addressed({"object": obj}):
         return obj
@@ -198,15 +174,7 @@ def carrying_addressing(activity: object, obj: object) -> object:
 def delivered_to(activity: object, recipient: str, held: Iterable[str] = ()) -> object:
     """Name ``recipient`` on a post that reached its own inbox naming nobody.
 
-    The sender strips ``bto`` and ``bcc`` before delivering (ActivityPub §6), so
-    a post sent blind arrives addressed to no one; one that arrived so at a
-    member's own inbox was for that member. It is written back as the ``bto``
-    it was stripped of, beside ``held`` — whoever an earlier copy was delivered
-    to — and so reads as direct to them and to nobody else. A blind post sent
-    to the shared inbox names nobody the routing could hand it to, and is lost
-    rather than shown.
-
-    A post naming nobody that was *fetched* is the business of ``as_fetched``.
+    ``bto``/``bcc`` are stripped on delivery (ActivityPub §6): written back as ``bto``.
     """
     if not isinstance(activity, dict) or not recipient or addressed(activity):
         return activity
@@ -216,12 +184,7 @@ def delivered_to(activity: object, recipient: str, held: Iterable[str] = ()) -> 
 def as_fetched(document: object, signer: str | None) -> object:
     """Name ``signer`` on a post it fetched that names nobody.
 
-    A server answers a signed request with what it lets the signer read, so a
-    post handed over naming nobody was handed to them: it is written back as
-    the ``bto`` it would have carried, the way a post delivered blind is, and
-    reads as theirs alone. Fetched unsigned it is left as it is, since what a
-    server shows anybody is public. Only a post or an activity — something
-    somebody wrote or did — is a thing addressed at all.
+    A signed fetch gets what the signer may read, so such a post is theirs alone.
     """
     if not signer or not isinstance(document, dict) or addressed(document):
         return document
@@ -233,43 +196,31 @@ def as_fetched(document: object, signer: str | None) -> object:
 def audience_of(payload) -> str:
     """Say who a peer's post was written for.
 
-    Public when the public collection is named anywhere; for the author's
-    followers when a followers collection is — every server that has one serves
-    it under ``…/followers``; direct when it names accounts and nothing else.
-
-    A post naming nobody at all is public: one delivered blind, or fetched by
-    a signed request, has its reader written back first (see ``delivered_to``
-    and ``as_fetched``), so one naming nobody even so was read off its author's
-    server by asking without a signature — which is to say, as anyone may.
+    Naming nobody is public: blind or signed reads had their reader written back first.
     """
     to_whom = addressed(payload)
     if not to_whom or to_whom & PUBLIC:
         return PUBLIC_AUDIENCE
+    # A server with a followers collection serves it under ``…/followers``.
     if any(address.rstrip("/").endswith("/followers") for address in to_whom):
         return FOLLOWERS_AUDIENCE
     return DIRECT_AUDIENCE
 
 
 def reach_of(audience: str, *, listed: bool) -> str:
-    """Say who may read a peer's post in the words a post of ours is labelled with.
-
-    The four degrees a list takes, and that a card's byline draws: public,
-    unlisted — public kept off the timelines — followers, and direct.
-    """
+    """Say who may read a peer's post in the words a post of ours is labelled with."""
     if audience == PUBLIC_AUDIENCE:
         return PUBLIC_AUDIENCE if listed else UNLISTED
     return audience
 
 
-# How a post naming nobody is labelled: a direct entry is its author's alone.
 ONLY_ME = "only_me"
 
 
 def shown_as(visibility: str, note: dict | None, *, ours: bool) -> str:
     """Say who may read a post in the words its card is labelled with.
 
-    One of ours that names nobody but its author is its author's alone. A peer's
-    naming nobody was delivered to its reader blind: a message, not a note to self.
+    A peer's post naming nobody was delivered blind to its reader: a message, not a note to self.
     """
     note = note or {}
     named = addressed({"object": note}) - _addresses(note.get("attributedTo"))

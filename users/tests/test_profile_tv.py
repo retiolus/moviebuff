@@ -36,28 +36,21 @@ class ProfileHoldsBothKindsTests(TestCase):
         self.assertContains(response, self.show.get_absolute_url())
 
     def test_a_show_under_way_has_a_shelf_of_its_own(self):
-        # It used to sit with the things they had seen. Now that a series is only
-        # watched once every announced episode has been, that would have put
-        # almost every series still coming out among the finished ones.
+        # A series is watched only once every announced episode has been: not among the finished.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
 
         self.assertContains(self.client.get(self.url("watching")), self.show.get_absolute_url())
         self.assertNotContains(self.client.get(self.url("watched")), self.show.get_absolute_url())
 
     def test_a_wished_show_sits_on_the_watchlist_and_not_the_watched_tab(self):
-        # Meaning to watch is written on the intention axis alone: it puts the
-        # show on the list without ever claiming any of it has been seen.
+        # Meaning to watch is written on the intention axis alone: it claims nothing as seen.
         TvWatchlist.objects.create(user=self.user, show=self.show)
 
         self.assertContains(self.client.get(self.url("watchlist")), self.show.get_absolute_url())
         self.assertNotContains(self.client.get(self.url("watched")), self.show.get_absolute_url())
 
     def test_a_watched_show_put_back_on_the_list_sits_on_both_tabs(self):
-        # The regression the split of TvShelf was made for: one column could not
-        # hold an intention and a fact at once, so the list hid what had been
-        # watched and a wish held a series off the watched grid. Two tables, two
-        # independent answers — a series finished and set aside to rewatch is on
-        # both shelves at the same time.
+        # Two tables, two answers: a series finished and set aside to rewatch is on both shelves.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
         TvWatchlist.objects.create(user=self.user, show=self.show)
 
@@ -65,8 +58,7 @@ class ProfileHoldsBothKindsTests(TestCase):
         self.assertContains(self.client.get(self.url("watchlist")), self.show.get_absolute_url())
 
     def test_a_dropped_show_sits_on_neither_grid(self):
-        # Giving up on a series is the one standing that still holds it off the
-        # watched grid, and it says nothing about the list either.
+        # Giving up on a series holds it off the watched grid and says nothing about the list.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.DROPPED)
 
         self.assertNotContains(self.client.get(self.url("watched")), self.show.get_absolute_url())
@@ -78,11 +70,9 @@ class ProfileHoldsBothKindsTests(TestCase):
 
         response = self.client.get(self.url("watched"))
 
-        # The tab badge counts both: one film and one show.
         self.assertEqual(response.context["counts"]["watched"], 2)
 
     def test_the_grids_order_films_and_shows_together_by_recency(self):
-        # The film is marked first, the show after it, so the show leads.
         Watched.objects.create(user=self.user, movie=self.movie, watched_date=timezone.now())
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
 

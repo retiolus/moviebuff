@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}Tautulli has no export: the file is its API's answer for one member's plays. Takes `road`.{% endcomment %}
+<h3 class="h6">{% translate "With Tautulli" %}</h3>
+<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ road.form.source }}
+  <ol class="svc-steps">
+    <li>
+      <label class="svc-step-title" for="id_tautulli_history">{% translate "Open this after your Tautulli's address" %}</label>
+      <input type="text" readonly class="form-control form-control-sm font-monospace mb-1" id="id_tautulli_history"
+             value="/api/v2?apikey=YOUR-KEY&amp;cmd=get_history&amp;user=YOUR-PLEX-USERNAME&amp;length=1000000">
+      <p class="small text-body-secondary mb-0">{% translate "The key is under Settings → Web Interface." %}</p>
+    </li>
+    <li>
+      <label class="svc-step-title" for="{{ road.form.export.id_for_label }}">{% translate "Save what it shows, then choose the file" %}</label>
+      <input type="file" name="{{ road.form.export.html_name }}" id="{{ road.form.export.id_for_label }}"
+             class="form-control mb-3" accept="{{ road.source.accepts }}" required>
+      {% for error in road.form.export.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+      <button type="submit" class="btn btn-primary">{% translate "Read the file" %}</button>
+    </li>
+  </ol>
+</form>

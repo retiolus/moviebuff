@@ -1,0 +1,15 @@
+{% load i18n static %}
+{% comment %}The grid a member picks a service from. Takes `tiles` (`moviebuff.service_tiles.Tile`)
+and `origin`, the tab the service's page leads back to.{% endcomment %}
+<div class="svc-tiles">
+  {% for tile in tiles %}
+  <a class="svc-tile" href="{% url 'bring_from' tile.key %}?from={{ origin }}">
+    {% if tile.logo %}<img class="svc-logo" src="{% static tile.logo %}" alt="" width="40" height="40">{% else %}<span class="svc-logo svc-initial" aria-hidden="true">{{ tile.name|first|upper }}</span>{% endif %}
+    <span class="svc-tile-text">
+      <span class="svc-tile-name">{{ tile.name }}</span>
+      {% if tile.line %}<span class="svc-tile-line{% if tile.waiting %} is-waiting{% endif %}">{{ tile.line }}</span>{% endif %}
+    </span>
+    {% if tile.linked %}<span class="svc-on"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>{% translate "Linked" %}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>

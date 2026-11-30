@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}The staff's running announcements, at the top of every page until the
-reader closes them. Takes ANNOUNCEMENTS (moderation.context_processors). Closing
-is a form, so it works with scripting off; with htmx it is done in place.{% endcomment %}
+{% comment %}Takes ANNOUNCEMENTS (moderation.context_processors). Closing is a form: it works without scripting.{% endcomment %}
 <section class="mb-3" aria-label="{% translate 'Announcements' %}">
   {% for announcement in ANNOUNCEMENTS %}
   <div class="alert alert-info d-flex align-items-start gap-2 mb-2" id="announcement-{{ announcement.pk }}">

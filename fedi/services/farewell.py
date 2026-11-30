@@ -1,33 +1,25 @@
 """The one thing a server says on its own behalf when a member is erased.
 
-Every other activity here is about something a member did. This one is about
-them no longer existing, and it is the only activity that has to be written
-before the rows it is made of are destroyed — see
-:class:`fedi.models.FediFarewell` for why it cannot travel the ordinary way.
+Written before the rows it is made of are destroyed: :class:`fedi.models.FediFarewell`.
 """
 
 import json
-import uuid
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
-from django.urls import reverse
 from django.utils import timezone
 
 from moviebuff.logs import log_evt
 
 from ..audience import AS_PUBLIC
 from ..models import FediAddressedInbox, FediFarewell, FediFollower, server_of
-from ..utils import AP_CONTEXT, absolute_url, ap_actor, build_signed_headers
+from ..utils import AP_CONTEXT, ap_actor, build_signed_headers, fragment_id
 from .domains import is_suspended
 
-# How long a farewell may go untouched before nothing is running for it any
-# more. A retry chain that is alive comes back at most ``MAX_BACKOFF_S`` apart —
-# thirty minutes, where the backoff is capped — so the threshold sits above it:
-# below, a worker running a few minutes behind would be read as a dead one and
-# the same inbox posted to twice.
+# A live retry chain returns at most ``MAX_BACKOFF_S`` apart; the threshold sits above it, or a
+# slow worker is read as dead and the same inbox is posted to twice.
 STRANDED_AFTER = timedelta(minutes=35)
 
 INBOX_MAX_LENGTH = FediAddressedInbox._meta.get_field("inbox").max_length
@@ -36,19 +28,11 @@ INBOX_MAX_LENGTH = FediAddressedInbox._meta.get_field("inbox").max_length
 def remember_addressed(actor, target_inbox: str, document: dict) -> bool:
     """Note the server ``actor`` is about to post to at ``target_inbox``, for its farewell.
 
-    The account's shared inbox stands in for it, the way a follower's does, so a
-    server reached both ways is told once — but only one on the same server as
-    ``target_inbox``. The document is the far side's to write, and a shared inbox
-    anywhere else would let it choose where an erased member's farewell is sent.
-    Noted before the post rather than after it: a farewell to an inbox that got
-    nothing is harmless, a missing one is not.
-
-    Returns ``False`` when the account is gone — erased while this send waited on
-    the network. Nothing may go out in its name then: its farewell is written
-    already, and this server is not in it.
+    ``False`` when the account was erased meanwhile: nothing may go out in its name.
     """
     endpoints = document.get("endpoints")
     shared = endpoints.get("sharedInbox") if isinstance(endpoints, dict) else None
+    # A shared inbox elsewhere would let the far side choose where the farewell goes.
     on_the_same_server = (
         isinstance(shared, str)
         and len(shared) <= INBOX_MAX_LENGTH
@@ -70,11 +54,7 @@ def remember_addressed(actor, target_inbox: str, document: dict) -> bool:
 def remember_reactor(actor, document: dict) -> None:
     """Note the server of an account that liked, boosted or answered a post of ``actor``'s.
 
-    Its server fetched the post to show the reaction and keeps it, whether or
-    not anybody there follows the member, so it is owed the farewell too — and
-    the farewell cannot fetch anything at the erasure. ``document`` is the actor
-    document the reaction's signature was checked against; an inbox it names on
-    another server than the account's own is not taken.
+    An inbox the actor ``document`` names on another server than the account's own is not taken.
     """
     inbox = document.get("inbox")
     owner = document.get("id")
@@ -88,22 +68,7 @@ def remember_reactor(actor, document: dict) -> None:
 def inboxes_holding(actor) -> list[str]:
     """Every inbox known to hold something of this actor's, once each.
 
-    Its followers', first: they are who the posts were delivered to. Those still
-    waiting for an answer too — a member who approves their followers may leave
-    requests unanswered, and the account they asked to follow is about to stop
-    existing. A shared inbox stands in for everybody behind it, so a server with
-    forty of this member's followers is told once rather than forty times.
-
-    Then every inbox the member posted to directly, which may hold no follower
-    at all: an answer to an account it named, a reaction told to a post's author,
-    a follow, a block; and that of every account that liked, boosted or answered
-    one of the member's posts. A blocked account is told too — its server holds the
-    block, and drops it with the account. Only sends made since these inboxes
-    were first remembered: an older one left no address to sign for.
-
-    Never a server the moderators suspended: nothing is delivered there, and a
-    farewell written for it would only be given up on, and logged as a server
-    left believing the account is still there.
+    Never a suspended server: nothing is delivered there.
     """
     seen = []
     followers = actor.followers.filter(state__in=[FediFollower.ACCEPTED, FediFollower.PENDING])
@@ -118,9 +83,7 @@ def inboxes_holding(actor) -> list[str]:
 def say_goodbye(user) -> int:
     """Write and sign the ``Delete`` of ``user``'s actor, and return how many were written.
 
-    Called while the account still exists — the key it signs with is about to be
-    destroyed. Delivery happens afterwards, out of band, from what this leaves
-    behind.
+    Called while the account still exists: the signing key is about to be destroyed.
     """
     actor = getattr(user, "fediactor", None)
     if not actor or not settings.ACTIVITYPUB_ENABLED:
@@ -129,11 +92,12 @@ def say_goodbye(user) -> int:
     if not inboxes:
         return 0
 
-    # Read as bytes once and stored as written: the digest in every set of
-    # headers below is of these exact bytes, so nothing may re-serialize them.
+    # Read as bytes once and stored as written: the digest in every set of headers below is of
+    # these exact bytes, so nothing may re-serialize them.
     payload = {
         "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid.uuid4()])),
+        # Mastodon's spelling, made unique: a name erased can be taken again.
+        "id": fragment_id(actor, "delete"),
         "type": "Delete",
         "actor": ap_actor(actor),
         "object": ap_actor(actor),
@@ -157,8 +121,7 @@ def say_goodbye(user) -> int:
 def deliver_when_the_account_is_gone(actor_id: str) -> None:
     """Queue the farewells for ``actor_id`` once the deletion has committed.
 
-    After the commit, deliberately: before it, the account is still there to be
-    read, and a peer that acted on the ``Delete`` quickly enough would find it.
+    Before the commit the account is still readable, and a quick peer would find it.
     """
 
     def queue():
@@ -171,11 +134,8 @@ def deliver_when_the_account_is_gone(actor_id: str) -> None:
 
 
 def stranded(now=None):
-    """The farewells nobody is holding any more, oldest first.
-
-    Pending and untouched for longer than a live retry chain ever goes quiet.
-    A row still being retried is not in here, and that is the whole point of the
-    threshold: the sweep must not post to an inbox a worker is already posting to.
+    """The farewells nobody is holding, oldest first: pending and untouched past a live retry
+    chain.
     """
     now = now or timezone.now()
     idle_since = now - STRANDED_AFTER
@@ -192,9 +152,7 @@ def stranded(now=None):
 def _claimed(farewell, now) -> bool:
     """Take the row, or leave it to whoever took it first.
 
-    Two sweeps can overlap — a timer and an operator, or two ticks over a slow
-    one — and both would otherwise hand the same farewell to a worker. The stamp
-    they compete for is the one they are about to write, so exactly one wins.
+    Overlapping sweeps compete for the stamp they write, so exactly one wins.
     """
     return bool(
         FediFarewell.objects.filter(
@@ -206,18 +164,7 @@ def _claimed(farewell, now) -> bool:
 def pick_up_the_stranded() -> dict:
     """Come back for the farewells whose delivery task never ran, and clear the rest.
 
-    A farewell travels on one Celery retry chain and on nothing else: the row
-    carries no schedule of its own. A broker that drops the message, or a worker
-    killed between two retries, therefore strands it — pending for ever, saying
-    nothing to the server it was written for, and still holding the address of
-    somebody who asked to stop existing here.
-
-    What to do about one depends only on the clock. Inside the window the
-    request is still a request a peer will take, so the row is handed to a worker
-    again. Past it there is nothing left to send and nothing here that could sign
-    a fresh one, so the row goes the same way
-    :func:`fedi.tasks.deliver_farewell` retires one: the log line survives, the
-    row does not.
+    A farewell lives on one Celery retry chain: a dropped message strands it.
     """
     from ..tasks import FAREWELL_WINDOW, deliver_farewell
 
@@ -227,8 +174,8 @@ def pick_up_the_stranded() -> dict:
         if not _claimed(farewell, now):
             continue
         if now - farewell.created_at >= FAREWELL_WINDOW:
-            # Read off the row first: deleting it clears the primary key, and
-            # this line is the only thing left saying which server was never told.
+            # Read off the row first: deleting it clears the primary key, and this line is the
+            # only thing left saying which server was never told.
             farewell_id, inbox, attempts = farewell.id, farewell.inbox, farewell.attempts
             farewell.delete()
             log_evt(

@@ -1,10 +1,5 @@
 {% load i18n %}
-{% comment %}
-The watched picker as a dialog, opened from the tracking card. It is a progressive
-enhancement over the picker page the same button falls back to, so it only needs
-to exist for a signed-in member. Reads mark_form and mark_children, plus the
-subject the page is about (level, subject_id).
-{% endcomment %}
+{% comment %}Reads mark_form and mark_children, plus level and subject_id.{% endcomment %}
 {% if user.is_authenticated %}
   <div class="modal fade" id="tv-mark-dialog" tabindex="-1" aria-labelledby="tv-mark-dialog-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">

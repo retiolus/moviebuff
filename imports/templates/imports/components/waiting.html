@@ -1,0 +1,31 @@
+{% load i18n import_tally %}
+{% comment %}The import a member has on the go. Takes `import_job`; once it waits on them, `OPEN_IMPORT` counts it.{% endcomment %}
+{% with open=OPEN_IMPORT %}
+{% with started=open.started %}
+<div class="svc-card mb-4">
+  <h2 class="h6">{% translate "An import is waiting for you" %}</h2>
+  <p class="small text-body-secondary mb-3">
+    {{ import_job.get_source_display }} —
+    {% if open %}{% import_tally open.imported open.ready open.to_check open.set_aside %}
+    {% else %}{% blocktranslate count counter=import_job.total %}{{ counter }} title{% plural %}{{ counter }} titles{% endblocktranslate %}{% endif %}
+  </p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'import_review' import_job.pk %}">
+      {% if import_job.state == 'scanning' or import_job.state == 'applying' %}{% translate "See how it is going" %}{% elif started %}{% translate "Carry on" %}{% else %}{% translate "Look at what was found" %}{% endif %}
+    </a>
+    {% if open and started and import_job.state == 'review' %}
+    {% translate "Finish this import? Titles not imported yet stay out." as finish_question %}
+    <form method="post" action="{% url 'import_finish' import_job.pk %}" data-confirm="{{ finish_question }}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary">{% translate "Finish the import" %}</button>
+    </form>
+    {% elif not started and import_job.state != 'applying' %}
+    <form method="post" action="{% url 'import_discard' import_job.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary">{% translate "Discard it" %}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endwith %}
+{% endwith %}

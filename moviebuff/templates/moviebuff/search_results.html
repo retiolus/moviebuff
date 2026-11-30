@@ -1,12 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% comment %}
-The results of one search across the whole catalogue — movies and series in a
-single list — and, when nothing has been searched for yet, the invitation to
-make one. The words searched for stay in the field at the top of every page, so
-the heading here counts what came back rather than repeating them.
-{% endcomment %}
+{% comment %}Results of one search across movies and series, or the invitation to search; the heading counts results.{% endcomment %}
 
 {% block page_title %}{% if query %}{{ query }}{% else %}{% translate "Search" %}{% endif %}{% endblock %}
 
@@ -17,11 +12,11 @@ the heading here counts what came back rather than repeating them.
     <form class="input-group mb-2" method="get" action="{% url 'search' %}" role="search">
         <label class="visually-hidden" for="search-q">{% translate "Search" %}</label>
         <input id="search-q" type="search" name="q" class="form-control" autofocus
-               placeholder="{% translate 'a title, a person, or @account' %}">
+               placeholder="{% translate 'a movie, a series, an actor…' %}">
         <button class="btn btn-primary" type="submit">{% translate "Search" %}</button>
     </form>
     <p class="text-secondary small">
-        {% blocktranslate %}Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> on this server, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the film or the series it names.{% endblocktranslate %}
+        {% blocktranslate %}Type a movie or series title, or the name of someone who acted in or made one. To look for accounts instead, begin with @ — <code>@alice</code> here, <code>@alice@example.social</code> anywhere else. Paste a link to open the post, the movie or the series it names.{% endblocktranslate %}
     </p>
     <p class="text-secondary small">
         {% blocktranslate %}Begin with # to read what is filed under a word — <code>#movie</code>, <code>#watched</code>.{% endblocktranslate %}
@@ -43,10 +38,7 @@ the heading here counts what came back rather than repeating them.
             {% blocktranslate %}Nothing found for “{{ query }}”{% endblocktranslate %}
         {% endif %}
     </h1>
-    {% comment %}Unified by default; the reader may narrow it to one kind. The
-    words are carried on every pill so switching kind keeps the same search.
-    Narrowing an address to films or to series asks a question about it that has
-    no answer, so a link is not offered them at all.{% endcomment %}
+    {% comment %}Unified by default; each pill carries the words so switching kind keeps the search. An address search is not narrowed: it has no per-kind answer.{% endcomment %}
     {% if not asked_for_a_link %}
     <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="{% translate 'Filter by kind' %}">
         <a class="btn {% if active_type == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
@@ -60,11 +52,9 @@ the heading here counts what came back rather than repeating them.
     </div>
     {% endif %}
 </div>
+{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mb-4" %}
 {% if accounts %}
-{% comment %}Accounts whose name the words also match — here first, then the
-ones elsewhere this server already knows — for a reader who typed a friend's
-name without the @. Above the titles because it is short, and closed by the way
-to the full account search.{% endcomment %}
+{% comment %}Accounts the words also match, local then known remote, for a reader who typed a name without the @.{% endcomment %}
 <section class="mb-4" aria-labelledby="search-accounts">
     <h2 id="search-accounts" class="h6 text-secondary mb-2">{% translate "Accounts" %}</h2>
     <ul class="list-unstyled d-flex flex-wrap gap-3 mb-1">
@@ -81,15 +71,13 @@ to the full account search.{% endcomment %}
 </section>
 {% endif %}
 {% if people %}
-{% comment %}The people the words plainly name, for a reader who typed an actor
-or a director: above the titles, which would only be the films with that name in
-them, and closed by the way to everyone the search finds.{% endcomment %}
+{% comment %}People the words plainly name, above the titles, which would only be the films with that name in them.{% endcomment %}
 <section class="mb-4" aria-labelledby="search-people">
     <h2 id="search-people" class="h6 text-secondary mb-2">{% translate "People" context "film people" %}</h2>
     <ul class="list-unstyled mb-1 border-top">
         {% for card in people %}{% include 'moviebuff/components/search_person_row.html' with heading_level=3 %}{% endfor %}
     </ul>
-    <a class="small" href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=person">{% translate "Look for everyone in film instead" %}</a>
+    <a class="small" href="{% url 'search' %}?q={{ query|urlencode }}&amp;type=person">{% translate "Look for everyone in movies instead" %}</a>
 </section>
 {% endif %}
 {% if page_obj.paginator.count %}
@@ -98,7 +86,7 @@ them, and closed by the way to everyone the search finds.{% endcomment %}
 </ul>
 {% elif asked_for_a_link %}
 <p class="text-secondary">
-    {% blocktranslate %}A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a film or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name.{% endblocktranslate %}
+    {% blocktranslate %}A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a movie or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name.{% endblocktranslate %}
 </p>
 {% elif not people %}
 <p class="text-secondary">

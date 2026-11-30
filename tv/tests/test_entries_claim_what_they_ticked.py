@@ -1,8 +1,4 @@
-"""Migration tv.0029 gives a season or series viewing the episodes it ticked.
-
-A viewing logged in one tap never recorded them, so narrowing who may read it left
-its episodes, and the standing counted from them, where they were.
-"""
+"""Migration tv.0029 gives a season or series viewing the episodes it ticked."""
 
 import datetime
 import importlib
@@ -12,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import quick_watch
+from tv.services.viewings import quick_watch
 
 claim = importlib.import_module("tv.migrations.0029_what_a_series_mark_ticked").claim
 

@@ -1,8 +1,4 @@
-"""What the merge in ``movies.0020`` keeps, moves and drops.
-
-The one migration in this project that deletes rows, so it is exercised rather
-than trusted: it runs once against a database nobody can inspect afterwards.
-"""
+"""What the merge in ``movies.0020`` keeps, moves and drops (the migration that deletes rows)."""
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -52,8 +48,7 @@ class CollapseDuplicateTmdbIdsTests(TransactionTestCase):
         self.assertEqual(Watched.objects.get().movie_id, kept.pk)
 
     def test_two_viewings_of_a_merged_film_both_survive(self):
-        # A rewatch is another row, and merging two catalogue entries must not
-        # decide that one of the viewings never happened.
+        # A rewatch is another row: merging must not decide a viewing never happened.
         Movie = self.old_apps.get_model("movies", "Movie")
         Watched = self.old_apps.get_model("movies", "Watched")
         kept = Movie.objects.create(tmdb_id=550, title="Fight Club")
@@ -92,8 +87,8 @@ class CollapseDuplicateTmdbIdsTests(TransactionTestCase):
         self.assertEqual(Watchlist.objects.count(), 2)
 
     def test_the_addresses_peers_use_all_come_across(self):
-        # An address is unique across the table, so a peer that reached the film
-        # through the merged row has to keep reaching it through the survivor.
+        # An address is unique across the table: a peer must keep reaching the film through the
+        # survivor.
         Movie = self.old_apps.get_model("movies", "Movie")
         MovieAlias = self.old_apps.get_model("movies", "MovieAlias")
         kept = Movie.objects.create(tmdb_id=550, title="Fight Club")

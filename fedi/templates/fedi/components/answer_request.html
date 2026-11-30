@@ -1,7 +1,5 @@
 {% load i18n %}
-{% comment %}A request to follow ``owner``, answered where it is shown: on the list
-of requests and on its notification. The way back keeps the filter the
-notifications page carries, the one page that has one.{% endcomment %}
+{% comment %}A request to follow ``owner``, answered where shown; the way back keeps the notifications filter.{% endcomment %}
 {% url 'answer_follow_request' owner as answer_url %}
 <form method="post" action="{{ answer_url }}" class="d-flex flex-wrap gap-2">
   {% csrf_token %}

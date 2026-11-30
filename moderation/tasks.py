@@ -56,3 +56,27 @@ def erase_suspended_accounts() -> int:
     from .services.local_endings import erase_due_suspensions
 
     return erase_due_suspensions()
+
+
+@shared_task
+def watch_health() -> dict:
+    """Alert the staff to what went wrong on the health page; see :mod:`.services.health_watch`."""
+    from .services.health_watch import watch_health as watch
+
+    return watch()
+
+
+@shared_task
+def settle_vanished_alerts() -> int:
+    """Settle the staff's alerts whose subject went away with nobody dealing with it."""
+    from .services.alerts import settle_vanished_alerts as settle
+
+    return settle()
+
+
+@shared_task
+def check_for_release() -> str:
+    """Ask Codeberg about a newer MovieBuff when due; see :func:`check_for_release`."""
+    from .services.releases import check_for_release as check
+
+    return check()

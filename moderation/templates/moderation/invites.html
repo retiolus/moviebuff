@@ -1,9 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}Invitations: each link makes accounts without a moderator, whatever the
-server's mode, until it runs out of uses or time, or is withdrawn.{% endcomment %}
-
 {% block page_title %}{% translate "Invitations" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

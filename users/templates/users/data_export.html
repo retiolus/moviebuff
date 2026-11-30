@@ -15,15 +15,15 @@
 <div class="col-12 col-md-8 col-lg-6">
 <h1 class="h4 mb-3">{% translate "Export my data" %}</h1>
 
-<p>{% translate "Get a copy of what is yours here, in one zip file: your account, your films and series, your lists, who you follow and who follows you, what you posted to the Fediverse, and your films as files Letterboxd can import. A README inside says what each file holds." %}</p>
+<p>{% translate "Get a copy of what is yours here, in one zip file: your account, your movies and series, your lists, who you follow and who follows you, what you posted, and your movies as files Letterboxd can import. A README inside says what each file holds." %}</p>
 <p class="text-secondary small">{% translate "Left out: your password, sessions, two-step codes, private keys, notification subscriptions and the secrets of your media servers." %}</p>
 
 <section aria-labelledby="archive-title" class="mb-4">
   <h2 class="h5" id="archive-title">{% translate "Your archive" %}</h2>
   {% if state == 'ready' %}
   <p><span class="badge text-bg-success">{% translate "Ready" %}</span>
-    {% blocktranslate trimmed with size=export.size|filesizeformat until=expires_at|date:"DATETIME_FORMAT" %}Made for you, {{ size }}. You can fetch it until {{ until }}, then it is deleted.{% endblocktranslate %}</p>
-  <a class="btn btn-primary" href="{% url 'data_export_download' export.pk %}">{% translate "Download my archive" %}</a>
+    {% blocktranslate trimmed with size=export.size|filesizeformat until=expires_at|date:"DATETIME_FORMAT" %}{{ size }}, available until {{ until }}, then deleted.{% endblocktranslate %}</p>
+  <a class="btn btn-primary" href="{% url 'data_export_download' export.pk %}" download>{% translate "Download my archive" %}</a>
   {% elif state == 'preparing' %}
   <p><span class="badge text-bg-secondary">{% translate "Being prepared" %}</span>
     {% translate "It is being made. Come back to this page in a few minutes: you will also be told in your notifications when it is ready." %}</p>
@@ -44,7 +44,7 @@
 <form method="post" action="{% url 'data_export' %}">
   {% csrf_token %}
   <button type="submit" class="btn btn-primary">{% translate "Prepare my archive" %}</button>
-  <p class="form-text mt-2">{% blocktranslate trimmed count days=kept_days %}It is made in the background, kept {{ days }} day for you alone to fetch, then deleted.{% plural %}It is made in the background, kept {{ days }} days for you alone to fetch, then deleted.{% endblocktranslate %}</p>
+  <p class="form-text mt-2">{% blocktranslate trimmed count days=kept_days %}Kept {{ days }} day, for you only, then deleted.{% plural %}Kept {{ days }} days, for you only, then deleted.{% endblocktranslate %}</p>
 </form>
 {% endif %}
 

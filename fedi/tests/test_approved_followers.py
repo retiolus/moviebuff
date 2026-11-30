@@ -1,9 +1,4 @@
-"""A member who approves their followers is asked, and answers each request.
-
-The Follow that reaches them waits; it is let in with an ``Accept`` or turned
-away with a ``Reject``, both quoting the Follow they answer, and the same holds
-for a member of this server asking another. Those already following stay.
-"""
+"""A member who approves their followers is asked, and answers each request."""
 
 import json
 from unittest.mock import patch
@@ -29,6 +24,7 @@ from fedi.tests.fakes import A_SIGNATURE, actor_response, resolving_publicly
 from fedi.utils import save_activity
 from notifications.models import Notification
 from notifications.tests.harness import a_member
+from users.selectors import accounts_named
 
 BOB = "https://remote.example/users/bob"
 FOLLOW_ID = "https://remote.example/users/bob#follows/1"
@@ -95,6 +91,16 @@ class ARemoteFollowerAsksTests(TestCase):
             Notification.objects.filter(recipient=self.alice, kind=Notification.REQUEST).exists()
         )
 
+    def test_an_account_that_follows_is_one_the_account_search_finds(self):
+        # It may never post a thing this server reads, and the search reads the
+        # accounts this server knows.
+        self.follow()
+
+        self.assertEqual(FediRemoteActor.objects.get(id=BOB).username, "bob")
+        self.assertEqual(
+            [found["handle"] for found in accounts_named("bob")], ["@bob@remote.example"]
+        )
+
     def test_accepting_sends_the_accept_of_that_follow(self):
         self.follow()
 
@@ -129,18 +135,29 @@ class ARemoteFollowerAsksTests(TestCase):
         self.assertEqual(follower.state, FediFollower.PENDING)
         self.assertEqual(self.answers("Accept"), [])
 
-    def test_a_follower_already_let_in_is_answered_as_before(self):
-        FediFollower.objects.create(
-            actor=self.actor,
-            remote_actor_id=BOB,
-            inbox="https://remote.example/inbox",
-            state=FediFollower.ACCEPTED,
-        )
+    def test_a_follower_already_let_in_is_answered_as_before_and_sent_nothing_more(self):
+        # Its server asking again: the posts it was handed then are not handed again.
+        profile = self.alice.userprofile
+        for approves in (True, False):
+            with self.subTest(approves=approves):
+                profile.approves_followers = approves
+                profile.save(update_fields=["approves_followers"])
+                FediActivity.objects.filter(type="Accept").delete()
+                FediFollower.objects.all().delete()
+                FediFollower.objects.create(
+                    actor=self.actor,
+                    remote_actor_id=BOB,
+                    inbox="https://remote.example/inbox",
+                    state=FediFollower.ACCEPTED,
+                )
 
-        self.follow()
+                with patch("fedi.tasks.start_reading") as read:
+                    self.follow()
 
-        self.assertEqual(FediFollower.objects.get().state, FediFollower.ACCEPTED)
-        self.assertEqual(len(self.answers("Accept")), 1)
+                self.assertEqual(FediFollower.objects.get().state, FediFollower.ACCEPTED)
+                self.assertEqual(len(self.answers("Accept")), 1)
+                read.assert_not_called()
+                self.assertFalse(Notification.objects.filter(recipient=self.alice).exists())
 
     def test_removing_a_follower_sends_them_a_reject(self):
         FediFollower.objects.create(

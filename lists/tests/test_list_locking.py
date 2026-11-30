@@ -1,7 +1,6 @@
-"""Two writers on one list at once take its locks in one order, and neither waits forever.
+"""Two writers on one list take its locks in one order, and neither waits forever.
 
-One connection cannot stage this: each test opens two, holds the list in the
-first, and lets the second start its write before the first finishes.
+Each test opens two connections: one connection cannot stage this.
 """
 
 import threading
@@ -44,9 +43,8 @@ class TwoWritersOnOneListTests(TransactionTestCase):
         self.second, _ = entry_add(lst=self.lst, work=self.other_film, by=self.owner)
 
     def race(self, other_write, *, first_write=None):
-        """Run ``first_write`` holding the list while ``other_write`` runs; return what raised.
-
-        ``first_write`` reorders the list unless another is given.
+        """Run ``first_write`` holding the list while ``other_write`` runs; return what raised
+        (default: reorder).
         """
         holding = threading.Event()
         raised = []
@@ -110,8 +108,8 @@ class TwoWritersOnOneListTests(TransactionTestCase):
 
         return publish
 
-    # The page asking for the deletion or the narrowing read the list before the
-    # publication committed, so the post it holds is not the one standing when its turn comes.
+    # The page read the list before the publication committed, so its post is not the one standing
+    # now.
     def test_a_deletion_waiting_on_a_publication_withdraws_what_it_wrote(self):
         stale = List.objects.get(pk=self.lst.pk)
 

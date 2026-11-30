@@ -1,0 +1,7 @@
+{% load static %}{% comment %}A slower poll that asks only from a background tab; its answer leaves the newest line worth a sound.{% endcomment %}{% if signed_in %}
+{% include 'notifications/partials/poll.html' with away=True %}
+{% include 'notifications/partials/ring.html' %}
+{% if sound %}<audio id="notif-sound" preload="none" src="{{ sound }}"></audio>{% endif %}
+<script src="{% static 'notifications/live.js' %}" defer
+        data-left-url="{% url 'notification_page_left' %}" data-csrf="{{ csrf_token }}"></script>
+{% endif %}

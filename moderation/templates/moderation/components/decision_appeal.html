@@ -1,8 +1,5 @@
 {% load i18n %}
-{% comment %}What comes of a decision's appeal: the form while the member may still make one, then
-its text, its state and the moderators' answer. Takes `decision` (with `appeal_row`,
-`can_appeal` and `appeal_closes_at` set by the view), `staff`, `may_open_appeals`,
-and `appeal_max`. Plain HTML: it works without JavaScript.{% endcomment %}
+{% comment %}Takes `decision` (with `appeal_row`, `can_appeal`, `appeal_closes_at`), `staff`, `may_open_appeals`, `appeal_max`.{% endcomment %}
 {% with appeal=decision.appeal_row %}
 {% if appeal %}
 <div class="mt-2" id="appeal-{{ appeal.pk }}">
@@ -15,7 +12,7 @@ and `appeal_max`. Plain HTML: it works without JavaScript.{% endcomment %}
   {% if appeal.answered_at %}
   <p class="small mb-1">{% blocktranslate with when=appeal.answered_at|date:"DATE_FORMAT" %}Answered on {{ when }}.{% endblocktranslate %}{% if staff and appeal.answered_by_label %} @{{ appeal.answered_by_label }}{% endif %}</p>
   {% if appeal.answer %}<blockquote class="mod-report-quote mb-1">{{ appeal.answer|linebreaksbr }}</blockquote>{% endif %}
-  {% if appeal.state == "accepted" and decision.kind == "remove" and not staff %}<p class="small mb-0">{% translate "What was removed is not put back, but you may post it again." %}</p>{% endif %}
+  {% if appeal.state == "accepted" and not staff %}{% if decision.kind == "remove" or decision.kind == "review" %}<p class="small mb-0">{% translate "What was removed is not put back, but you may post it again." %}</p>{% endif %}{% endif %}
   {% endif %}
 </div>
 {% elif decision.can_appeal and not staff %}

@@ -144,6 +144,7 @@ class CreditsOnTitlePagesTests(TestCase):
     def test_an_episode_whose_season_was_read_before_credits_reads_it_again(self):
         TvShow.objects.filter(pk=self.show.pk).update(tmdb_id=95396)
         TvSeason.objects.filter(pk=self.season.pk).update(credits_read=False)
+        self.client.force_login(get_user_model().objects.create_user(username="alice"))
         with patch("tv.views.ensure_season") as ensure:
             self.client.get(self.episode.get_absolute_url())
         ensure.assert_called_once()
@@ -235,6 +236,8 @@ class PersonPageTests(TestCase):
         cls.person = Person.objects.create(tmdb_id=7399, name="Ben Stiler")
 
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         self.connector = Mock()
         self.connector.get_person.return_value = BEN_STILLER
         patcher = patch("people.filmography.TMDbConnector", return_value=self.connector)
@@ -253,8 +256,7 @@ class PersonPageTests(TestCase):
         # No biography in the language asked: the English one stands in.
         self.assertContains(response, "Born.")
         self.assertEqual(Person.objects.get(pk=self.person.pk).name, "Ben Stiller")
-        # Talk shows are left out, appearances kept apart and last, and a title
-        # with no date comes after every dated one.
+        # Talk shows are left out, appearances last, undated titles after dated ones.
         self.assertNotIn("Late Night", body)
         self.assertLess(body.index("Zoolander"), body.index("A Rumour"))
         self.assertLess(body.index("Directing"), body.index("Appearances"))
@@ -354,6 +356,7 @@ class PersonPageTests(TestCase):
         user = get_user_model().objects.create_user(username="alice", password="pwd")
         zoolander = Movie.objects.create(tmdb_id=9522, title="Zoolander", overview="")
         Watched.objects.create(user=user, movie=zoolander, watched_date=timezone.now(), rating=2)
+        self.client.logout()
         self.assertNotIn("rating", [o["key"] for o in self.page().context["shelf"]["options"]])
         self.client.force_login(user)
 

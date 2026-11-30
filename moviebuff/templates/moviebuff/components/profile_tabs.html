@@ -1,27 +1,6 @@
 {% load i18n %}
-{% comment %}
-What a page of somebody's movies is read by. One strip, included by every page
-that shows an account — your own, another member's, an account on another
-server — because when the local page and the remote page each wrote their own,
-they ended up naming the same things in two different orders, with the counts on
-only one of them.
-
-"Watching" sits before "Watched" because it is the shelf somebody opens to pick
-up where they left off, and because a series only reaches "Watched" once every
-announced episode has been seen. Films never appear on it.
-
-Activity comes first: it is the one tab that says what the person has been
-doing lately, and it is the only one a server that is not MovieBuff can fill.
-
-    counts        — a number per key; a tab with none is drawn without one
-    active_tab    — which of them is being read
-    show_lists    — whether the account can hold lists here: a local one can,
-                    and so can one elsewhere whose entries this server reads;
-                    each list says who may read it
-    show_calendar — so is a calendar: it is built from somebody's shelves and
-                    read in the country they set, and both of those are theirs;
-                    the same goes for the year, which counts private entries too
-{% endcomment %}
+{% comment %}Takes `counts` (a number per key), `active_tab`, `show_lists`, `show_calendar` (which also shows the year).
+"Watching" comes before "Watched": a series reaches Watched only once every announced episode is seen.{% endcomment %}
 <ul class="nav app-tabs mb-4" id="tab-strip">
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'activity' %} active{% endif %}" href="?tab=activity"{% if active_tab == 'activity' %} aria-current="page"{% endif %}>
@@ -47,9 +26,7 @@ doing lately, and it is the only one a server that is not MovieBuff can fill.
             {% if counts.watchlist %}<span class="quiet-badge">{{ counts.watchlist }}</span>{% endif %}
         </a>
     </li>
-    {% comment %}Last, and without a count. It holds no shelf of its own — it
-    is a reading of the four to its left — so a number here would be a number
-    for something the strip has already counted.{% endcomment %}
+    {% comment %}Last, without a count: it reads the four shelves to its left.{% endcomment %}
     {% if show_calendar %}
     <li class="nav-item">
         <a class="nav-link{% if active_tab == 'calendar' %} active{% endif %}" href="?tab=calendar"{% if active_tab == 'calendar' %} aria-current="page"{% endif %}>

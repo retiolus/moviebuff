@@ -68,12 +68,18 @@ class YearCountsTests(TestCase):
         self.assertEqual(films, [self.old, self.new])
         self.assertEqual([m for m, _ in read_year(self.user, 2020).films], [self.old])
 
-    def test_the_grade_kept_is_the_last_one_given_that_year(self):
+    def test_the_grade_kept_is_the_title_s_one_grade(self):
         self.watch(self.new, at(2026, 2), rating=3)
-        self.watch(self.new, at(2026, 9), rating=4.5)
+        self.watch(self.new, at(2026, 9))
         ((_, viewing),) = read_year(self.user, 2026).films
-        self.assertEqual(viewing.rating, 4.5)
+        self.assertEqual(viewing.rating, 3)
         self.assertEqual(viewing.month, 2)
+
+    def test_a_rewatch_carries_the_grade_given_on_the_first_viewing(self):
+        self.watch(self.old, at(2020), rating=4)
+        self.watch(self.old, at(2026, 3))
+        ((_, viewing),) = read_year(self.user, 2026).films
+        self.assertEqual(viewing.rating, 4)
 
     def test_an_undated_viewing_is_in_no_year_and_is_counted_apart(self):
         self.watch(self.new, None, watched_precision=Precision.UNKNOWN)
@@ -183,6 +189,11 @@ class SeriesYearTests(TestCase):
         self.assertEqual(row.months, {3, 4, 6})
         self.assertTrue(row.finished)
         self.assertEqual(longest, (self.show, datetime.date(2026, 3, 14), 3))
+
+    def test_one_episode_a_day_makes_no_longest_evening(self):
+        for day, episode in enumerate(self.episodes, start=1):
+            self.tick(episode, at(2026, 3, day))
+        self.assertIsNone(series(read_year(self.user, 2026), set())[1])
 
     def test_a_series_graded_stands_beside_the_films_and_is_compared_too(self):
         for episode in self.episodes:
@@ -299,6 +310,12 @@ class ChartGeometryTests(SimpleTestCase):
         tall, short = year_charts.columns([(1990, 4), (2000, 1)])
         self.assertTrue(tall["top"])
         self.assertEqual((tall["height"], short["height"]), (100, 25))
+        self.assertTrue(tall["labelled"] and short["labelled"])
+
+    def test_many_columns_label_one_in_so_many_from_the_tallest(self):
+        laid = year_charts.columns([(1880 + 10 * n, 1) for n in range(14)] + [(2020, 9)])
+        labelled = [column["label"] for column in laid if column["labelled"]]
+        self.assertEqual(labelled, [1900, 1930, 1960, 1990, 2020])
 
     def test_the_wall_draws_a_few_films_large_and_a_long_year_small(self):
         self.assertEqual(

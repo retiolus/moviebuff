@@ -1,0 +1,29 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n trail %}
+
+{% block page_title %}{% blocktranslate %}Remove a post of {{ handle }}{% endblocktranslate %}{% endblock %}
+{% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
+
+{% block breadcrumb %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
+{% url 'moderation_accounts' as accounts_url %}{% translate "Accounts" as accounts_label %}
+{% translate "Remove a post" as here %}
+{% crumbs home_url home_label accounts_url accounts_label account_url handle as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-10 col-lg-8">
+<h1 class="h4 mb-3 text-break">{% blocktranslate %}Remove a post of {{ handle }}{% endblocktranslate %}</h1>
+<p>{% translate "Nobody here sees it any more, until it is restored. Nothing is sent to its server." %}</p>
+<article class="mod-snapshot mb-3">{% include 'moderation/components/post_quote.html' %}</article>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% include 'moderation/components/field.html' with field=form.note %}
+  <button class="btn btn-danger" type="submit">{% translate "Remove" %}</button>
+  <a class="btn btn-link" href="{{ account_url }}#posts">{% translate "Cancel" %}</a>
+</form>
+</div>
+</div>
+{% endblock %}

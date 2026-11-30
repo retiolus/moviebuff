@@ -1,16 +1,4 @@
-"""A grade for a series is the mean of its seasons, not of all its episodes.
-
-Every figure a page shows is one measurement of a population: each grader's own
-grade for the subject, averaged over the graders who have one. What makes a series
-unlike a film is that somebody may never have graded the series itself and still
-have said plenty about it, so their grade for it is worked out from what they said
-underneath — and the shape of that working is what this module pins.
-
-Two rules do all the work. A direct grade is never averaged away by the grades
-below it. And a level nobody graded is the mean of the levels **directly** under
-it, so a twenty-four-episode season does not outvote a six-episode one in what
-somebody thinks of the show.
-"""
+"""A grade for a series is the mean of its seasons, not of all its episodes."""
 
 from datetime import timedelta
 
@@ -55,9 +43,6 @@ class TreeShapeTests(TestCase):
         )
 
     def test_a_series_is_the_mean_of_its_seasons_not_of_its_episodes(self):
-        # One episode at 5 in a one-episode season, nine at 1 in a nine-episode
-        # one. Pooling every episode gives 1.4 and lets the long season shout the
-        # short one down; the seasons weigh alike, so it is 3.0.
         self.grade(self.short.episodes.get(), 5.0)
         for episode in self.long.episodes.all():
             self.grade(episode, 1.0)
@@ -80,9 +65,6 @@ class TreeShapeTests(TestCase):
         self.assertAlmostEqual(value, 2.0)
 
     def test_a_grade_on_a_season_settles_that_season_within_the_series(self):
-        # The series was never graded, so it is the mean of its two seasons: the
-        # short one through its only episode, the long one through what was said
-        # of the season itself, whatever its episodes came to.
         self.grade(self.short.episodes.get(), 4.0)
         self.grade(self.long, 2.0)
         for episode in self.long.episodes.all():
@@ -210,13 +192,7 @@ class ShelfGridReadsTheSameTreeTests(TestCase):
 
 
 class YourRatingIsTheSameFoldTests(TestCase):
-    """The three places a grade is shown must agree about the same member.
-
-    The card's "Your rating" read the viewing on the subject itself, so somebody
-    who had graded every episode of a series was told they had not rated it —
-    while the poster card on their own shelf, and the public figure in the panel
-    beside it, both said 4.0.
-    """
+    """The three places a grade is shown must agree about the same member."""
 
     @classmethod
     def setUpTestData(cls):
@@ -248,12 +224,7 @@ class YourRatingIsTheSameFoldTests(TestCase):
 
 
 class APeersCardAndPageAgreeTests(TestCase):
-    """A peer's shelf card is the same fold as the series page beside it.
-
-    The shelf read whichever grade had arrived last, and every TV note names its
-    show whatever level it is about — so a peer who graded a series 2 and then one
-    of its episodes 5 had a card reading 5 next to a page reading 2.
-    """
+    """A peer's shelf card is the same fold as the series page beside it."""
 
     @classmethod
     def setUpTestData(cls):

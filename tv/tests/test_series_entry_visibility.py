@@ -1,10 +1,4 @@
-"""A series entry is read, and sent, only as far as its author chose.
-
-A season, an episode, an evening of episodes and the standing they add up to
-each carry one of the four degrees. A tick takes the account's default; a
-standing counted from viewings is as visible as they let it be; and narrowing
-one takes along whatever it ticked, or withdraws the evening that told of it.
-"""
+"""A series entry is read, and sent, only as far as its author chose."""
 
 from unittest.mock import patch
 from urllib.parse import urlparse
@@ -19,7 +13,8 @@ from fedi.models import FediActivity
 from fedi.services.standings import shelf_items
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
-from tv.services import quick_watch, set_progress, set_watched, tick_episodes
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch, set_watched, tick_episodes
 
 
 @override_settings(

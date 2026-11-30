@@ -1,17 +1,11 @@
-"""The same precedence rule over a show, a season or an episode.
-
-A series has one wrinkle a film does not: the same id can be paired with any of
-three levels, and exactly one column may hold it. Taking an id over therefore has
-to put the other two down, or the row breaks the constraint that keeps a subject
-single.
-"""
+"""The same precedence rule over a show, a season or an episode."""
 
 from django.test import TestCase
 
 from moviebuff.catalogues import SOURCE_MAPPING, SOURCE_PEER, SOURCE_TMDB
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
 from tv.selectors import resolve_subject
-from tv.services import remember_external_id
+from tv.services.external_ids import remember_external_id
 
 
 class TvIdProvenanceTests(TestCase):
@@ -23,8 +17,6 @@ class TvIdProvenanceTests(TestCase):
         cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=1)
 
     def test_what_tmdb_says_beats_a_peer_that_got_there_first(self):
-        # The regression provenance exists to stop: a show's own TMDB record is
-        # the best word there is on its IMDb id, and it used to lose the race.
         remember_external_id(self.other, "imdb", "tt0903747", source=SOURCE_PEER)
 
         remember_external_id(self.show, "imdb", "tt0903747", source=SOURCE_TMDB)
@@ -76,9 +68,6 @@ class TvIdProvenanceTests(TestCase):
         self.assertIsNone(resolve_subject("mal", "999"))
 
     def test_a_season_may_carry_its_own_number_beside_the_series(self):
-        # The normal shape of an anime: one number for the series, another for
-        # each season. They are claims about different subjects, so neither
-        # contradicts the other.
         remember_external_id(self.show, "mal", 290, source=SOURCE_MAPPING)
 
         remember_external_id(self.season, "mal", 396, source=SOURCE_MAPPING)

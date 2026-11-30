@@ -1,8 +1,4 @@
-"""When each task on a clock last finished, kept in the cache for the health page.
-
-Cache only, so recording costs no query and no broker call; the price is that a
-cleared cache forgets the history until each task runs again.
-"""
+"""When each beat task last finished, cached for the health page (a cleared cache forgets)."""
 
 import logging
 from datetime import datetime
@@ -22,10 +18,7 @@ def beat_task_names() -> set[str]:
 
 
 def record_run(task_name: str, *, ok: bool) -> None:
-    """Remember that a task on the beat schedule has just finished, and how.
-
-    Never raises: a cache that cannot be written must not fail the task.
-    """
+    """Remember that a task on the beat schedule has just finished, and how; never raises."""
     if task_name not in beat_task_names():
         return
     try:
@@ -35,7 +28,6 @@ def record_run(task_name: str, *, ok: bool) -> None:
 
 
 def last_run(task_name: str) -> tuple[datetime, bool] | None:
-    """Return when ``task_name`` last finished and whether it succeeded, or ``None``."""
     recorded = cache.get(KEY % task_name)
     if not isinstance(recorded, dict):
         return None

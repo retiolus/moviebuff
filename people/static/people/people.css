@@ -1,4 +1,3 @@
-/* Credits on a title's page, and a person's own page. */
 
 .credits-byline {
     margin: -0.5rem 0 1rem;
@@ -17,7 +16,6 @@
     font-weight: 600;
 }
 
-/* The section's label and the way to everything else, on one line. */
 .credits-head {
     display: flex;
     align-items: baseline;
@@ -40,15 +38,9 @@
     white-space: nowrap;
 }
 
-/* One row of portraits at every width, sliding sideways under a thumb or a
-   trackpad: a second row of faces would push the reviews off the screen. The
-   next portrait is cut at the edge, which is what says there is more to slide
-   to. */
 .credits-cast {
     display: grid;
     grid-auto-flow: column;
-    /* Four portraits and a bit of the fifth on a phone, as many as fit a wider
-       column; never so narrow that a name has no room. */
     grid-auto-columns: clamp(4.25rem, calc((100% - 2rem) / 4.4), 5.5rem);
     gap: 0.5rem;
     margin: 0 0 1rem;
@@ -86,8 +78,6 @@
     text-decoration: underline;
 }
 
-/* A long name or a list of parts keeps to two lines, so one actor's row of
-   characters does not make every portrait's box taller. */
 .credits-cast .credits-name,
 .credits-cast .credits-character {
     display: -webkit-box;
@@ -146,7 +136,6 @@
     font-size: 0.6875rem;
 }
 
-/* The crafts a reader looks for, a line each, their names lined up. */
 .credits-crafts {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -164,7 +153,6 @@
     margin: 0;
 }
 
-/* A title's full credits. */
 
 .credits-department {
     margin: 1.25rem 0 0.5rem;
@@ -203,11 +191,7 @@
     text-decoration: underline;
 }
 
-/* A person's own page. */
 
-/* A person's page opens the way a title's does: the portrait where the poster
-   would be. On a phone it sits beside the name, and what follows runs the full
-   width under both; past that, everything sits beside it. */
 .person-hero {
     display: grid;
     grid-template-columns: 6.5rem minmax(0, 1fr);
@@ -276,55 +260,21 @@
     font-size: 0.9375rem;
 }
 
-/* Separators trail their item, so a wrap never starts a line with a dot. */
 .person-meta .list-inline-item:not(:last-child)::after {
     content: "·";
     margin-left: 0.5rem;
     color: var(--mb-ink-faint);
 }
 
-.person-bio,
-.person-bio-text {
+.person-bio {
     max-width: 62ch;
+    margin: 0 0 1.25rem;
     line-height: 1.65;
 }
 
-.person-bio,
-.person-hero-body > .person-bio-text {
-    margin: 0 0 1.25rem;
-}
-
-.person-bio-teaser {
-    margin: 0;
-}
-
-.person-bio-text {
-    white-space: pre-line;
-}
-
-.person-bio-fold > summary {
-    color: var(--mb-link);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.person-bio-fold .person-bio-text {
-    margin: 0.5rem 0 0;
-}
-
-/* Opened, the whole text takes the place of its head, and the control says it
-   folds it back. */
-.person-bio:has(.person-bio-fold[open]) .person-bio-teaser,
-.person-bio-fold[open] .person-bio-closed,
-.person-bio-fold:not([open]) .person-bio-open {
-    display: none;
-}
-
-/* The tally, in the tiles the rating card draws its figures with. */
-/* Four to a row on a phone, none wider than its figure needs on a screen. */
 .person-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
     gap: 0.5rem;
     margin: 0 0 1rem;
 }
@@ -366,11 +316,9 @@ a.person-stat-box:focus-visible {
 }
 
 .person-stat-label {
-    overflow: hidden;
     color: var(--mb-ink-muted);
     font-size: 0.75rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
 }
 
 .person-seen-bar {

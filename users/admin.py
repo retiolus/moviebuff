@@ -12,29 +12,13 @@ from .services import erase_account
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = (
-        "user",
-        "fedi_enabled",
-        "fedi_discoverable",
-        "fedi_watchlist",
-        "fedi_watched",
-        "fedi_rating_review",
-    )
-    list_filter = (
-        "fedi_enabled",
-        "fedi_discoverable",
-        "fedi_watchlist",
-        "fedi_watched",
-        "fedi_rating_review",
-    )
+    list_display = ("user", "fedi_enabled", "fedi_discoverable")
+    list_filter = ("fedi_enabled", "fedi_discoverable")
 
 
 @admin.register(SignUpRequest)
 class SignUpRequestAdmin(admin.ModelAdmin):
-    """Sign-ups, to read: they are answered at /moderation/sign-ups/, and logged there.
-
-    The password is nobody's to read, and a link's secret is never kept.
-    """
+    """Sign-ups, to read: they are answered at /moderation/sign-ups/, and logged there."""
 
     list_display = ("username", "email", "note", "created_at", "refused_at")
     search_fields = ("username", "email", "note")
@@ -61,9 +45,8 @@ class SignUpRequestAdmin(admin.ModelAdmin):
         return False
 
 
-# The devices hold the secret behind every code a member's app shows, and their
-# backup codes in clear; neither is anybody's to read here. Turning a member's
-# second step off is `manage.py disable_two_factor`, which the log records.
+# The devices hold the secret behind every code and the backup codes in clear: nobody reads them
+# here. Turning off a member's second step is `manage.py disable_two_factor`, which the log records.
 for _device in (TOTPDevice, StaticDevice):
     if admin.site.is_registered(_device):
         admin.site.unregister(_device)
@@ -72,12 +55,7 @@ for _device in (TOTPDevice, StaticDevice):
 class OwnAccountGuardedUserAdmin(auth_admin.UserAdmin):
     """Django's user admin, minus what it lets anybody do to their own account.
 
-    A staff session that somebody else got hold of could otherwise set the
-    account's password with neither the old one nor a code, rename it, switch it
-    off or delete it — each of them shuts the owner out. The password goes
-    through the site's own form, which asks for both; the rest stays as it is.
-    The account is found the way the admin finds it, so no other spelling of
-    the same id slips past.
+    A stolen staff session could reset the password without old one or code and lock the owner out.
     """
 
     own_fixed_fields = ("username", "is_active", "is_staff", "is_superuser")
@@ -110,8 +88,7 @@ class OwnAccountGuardedUserAdmin(auth_admin.UserAdmin):
             erase_account(user)
 
 
-# Imported first so that its registration of the user model is already made
-# when it is replaced here: autodiscovery reaches this app before django.contrib.auth.
+# Imported first so its user-model registration is made before it is replaced here.
 if admin.site.is_registered(get_user_model()):
     admin.site.unregister(get_user_model())
 admin.site.register(get_user_model(), OwnAccountGuardedUserAdmin)

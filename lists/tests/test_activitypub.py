@@ -1,7 +1,6 @@
 """A list as another server reads it: its address as a ``Shelf``, and its titles.
 
-Alice's lists, read by Bob, who follows her from afar, by Carol, who does not,
-and by servers that sign as themselves or not at all.
+Read by a follower from afar, a stranger, and servers signing as themselves or not at all.
 """
 
 from django.contrib.auth.models import User
@@ -151,7 +150,8 @@ class AListAsAnotherServerReadsItTests(TestCase):
 
         self.assertEqual(signed.status_code, 200)
         self.assertEqual(signed.content, unsigned.content)
-        self.assertNotIn("Cache-Control", signed)
+        self.assertEqual(signed["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
+        self.assertEqual(unsigned["Cache-Control"], signed["Cache-Control"])
         self.assert_not_found(self.lists[Visibility.FOLLOWERS].pk, BOB)
 
     def test_a_blocked_account_signing_reads_nothing_and_is_not_cached(self):
@@ -233,7 +233,9 @@ class AListAsAnotherServerReadsItTests(TestCase):
                 self.assertEqual(answer.status_code, 200)
                 self.assertIn("Accept", varies_on(answer))
                 self.assertIn("Signature", varies_on(answer))
-                self.assertNotIn("Cache-Control", answer)
+                self.assertEqual(
+                    answer["Cache-Control"], "public, max-age=60, stale-while-revalidate=60"
+                )
 
     def test_a_followers_list_read_is_private_no_store_and_varies_on_signature(self):
         for path in self.addresses(self.lists[Visibility.FOLLOWERS].pk):

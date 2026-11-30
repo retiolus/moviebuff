@@ -1,17 +1,18 @@
 {% load i18n %}
-{% comment %}
-The facts panel, shared by the film and series pages: what the title is, as a
-flat record. Reads `facts` from context — rows of {key, label, values} built in
-moviebuff.facts out of what is already on the row, so it needs no fetch and
-draws on the first paint.
-
-A value is a name, a date, or a date with an icon saying which kind of release
-it is. Rows arrive already pruned: whatever is here has something to say.
-{% endcomment %}
+{% comment %}The facts panel of film and series pages. Reads `facts` (rows of {key, label, values} from moviebuff.facts); `folded` for phones; `classes` go on the card.{% endcomment %}
 {% if facts %}
-<section class="card mt-3 media-facts" aria-labelledby="media-facts-title">
+<section class="card mt-3 media-facts{% if classes %} {{ classes }}{% endif %}" aria-labelledby="media-facts-{{ folded|yesno:'folded-title,title' }}">
   <div class="card-body">
+    {% if folded %}
+    <details class="media-facts-fold">
+      <summary class="media-facts-fold-summary">
+        <h2 id="media-facts-folded-title" class="section-label mb-0">{% translate "Details" %}</h2>
+        <span class="media-facts-teaser">{% for row in facts %}{% if row.key == 'series_type' or row.key == 'status' or row.key == 'countries' %}{% with value=row.values.0 %}<span>{% if value.flag %}<span aria-hidden="true">{{ value.flag }}</span> {% endif %}{{ value.text }}</span>{% endwith %}{% endif %}{% endfor %}</span>
+        <i class="bi bi-chevron-down media-facts-caret" aria-hidden="true"></i>
+      </summary>
+    {% else %}
     <h2 id="media-facts-title" class="section-label mb-3">{% translate "Details" %}</h2>
+    {% endif %}
     <dl class="media-facts-list mb-0">
       {% for row in facts %}
         <div class="media-facts-row" data-fact="{{ row.key }}">
@@ -31,6 +32,10 @@ it is. Rows arrive already pruned: whatever is here has something to say.
         </div>
       {% endfor %}
     </dl>
+    {% if folded %}
+      {% include 'moviebuff/components/more_at.html' %}
+    </details>
+    {% endif %}
   </div>
 </section>
 {% endif %}

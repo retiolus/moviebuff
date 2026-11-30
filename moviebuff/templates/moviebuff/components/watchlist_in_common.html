@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}comparison — what moviebuff.watchlist_comparison.compared() returned.{% endcomment %}
+<section class="shelf-common" aria-labelledby="shelf-common-title">
+  <h2 class="shelf-common-title" id="shelf-common-title">
+    <i class="bi bi-people-fill me-1" aria-hidden="true"></i>{% translate "In common with you" %}
+    <span class="text-secondary">{{ comparison.counts.common }}</span>
+  </h2>
+  <nav class="shelf-common-sides" aria-label="{% translate 'Compare with your watchlist' %}">
+    {% if comparison.asked %}
+    <a href="{{ comparison.links.whole }}">{% translate "Whole watchlist" %} {{ comparison.counts.common|add:comparison.counts.theirs }}</a>
+    {% endif %}
+    <a href="{{ comparison.links.common }}"{% if comparison.asked == 'common' %} aria-current="page"{% endif %}>{% if comparison.asked %}{% translate "In common" %}{% else %}{% translate "See all" %}{% endif %} {{ comparison.counts.common }}</a>
+    {% if comparison.counts.theirs %}
+    <a href="{{ comparison.links.theirs }}"{% if comparison.asked == 'theirs' %} aria-current="page"{% endif %}>{% translate "Only theirs" %} {{ comparison.counts.theirs }}</a>
+    {% endif %}
+    {% if comparison.counts.yours %}
+    <a href="{{ comparison.links.yours }}"{% if comparison.asked == 'yours' %} aria-current="page"{% endif %}>{% translate "Only yours" %} {{ comparison.counts.yours }}</a>
+    {% endif %}
+  </nav>
+  {% if not comparison.asked %}
+  <ul class="shelf-common-strip">
+    {% for card in comparison.strip %}
+    <li class="shelf-common-poster">
+      {% include 'partials/poster_card.html' with href=card.href poster_url=card.poster_url title=card.title year=card.year %}
+      {% include 'moviebuff/partials/kind_badge.html' with kind=card.kind %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% if not comparison.asked %}
+<h2 class="shelf-common-title">{% translate "Their watchlist" %}</h2>
+{% endif %}

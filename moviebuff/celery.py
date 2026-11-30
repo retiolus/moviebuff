@@ -12,21 +12,17 @@ app = Celery("moviebuff")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
-# The failure signal comes first and the post-run one, which carries the final state,
-# has the last word: both say the same thing for a task that failed.
+# The failure signal comes first and the post-run one, with the final state, has the last word.
 task_failure.connect(on_task_failure)
 task_postrun.connect(on_task_postrun)
 
-# What reads from a peer on this server's own initiative, however slowly that peer
-# answers. Not the inbox or a delivery, which read a key or an inbox as part of their
-# work, and which this queue exists to keep from waiting. ``read_peer_lists`` dials
-# nobody and is here all the same: a claim lasts ten minutes, so a sweep running ahead
-# of the reads it queued would see them lapse, and claim an honest list anew at the
-# tail each time it nears the head.
+# Reads from a peer on this server's initiative, kept off the inbox and deliveries' queue.
+# ``read_peer_lists`` dials nobody but is here: a sweep ahead of its reads would see claims lapse.
 PEER_READS = frozenset(
     {
         "fedi.tasks.fetch_answered_note_task",
         "fedi.tasks.fetch_thread_task",
+        "fedi.tasks.learn_accounts",
         "fedi.tasks.file_held_entry_task",
         "fedi.tasks.read_peer_lists",
         "fedi.tasks.read_remote_list_task",
@@ -38,10 +34,6 @@ PEER_READS = frozenset(
 
 
 def route_peer_reads(name: str, args, kwargs, options, task=None, **rest) -> dict | None:
-    """Send a read from a peer to the queue named for those, when one is.
-
-    Asked of each message as it is sent (``CELERY_TASK_ROUTES``), and ``None`` leaves
-    it on the default queue.
-    """
+    """Route a read from a peer to its own queue when one is set; ``None`` keeps the default."""
     queue = settings.CELERY_PEER_READS_QUEUE
     return {"queue": queue} if queue and name in PEER_READS else None

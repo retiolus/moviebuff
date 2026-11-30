@@ -3,10 +3,14 @@
 import datetime
 from unittest.mock import Mock
 
+from django.core.cache import cache
 from django.test import TestCase
 
+from moviebuff.catalogue_language import spoken
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
-from tv.services import _upsert_episodes, ensure_episode, ensure_season, ensure_show
+from tv.services.catalogue import _upsert_episodes, ensure_episode, ensure_season, ensure_show
+
+OTHER_LANGUAGES = [code for code in spoken() if code != "en"]
 
 SHOW_DETAILS = {
     "id": 1399,
@@ -69,10 +73,6 @@ class EnsureShowTests(TestCase):
         )
 
     def test_the_ingesting_request_gets_a_date_and_not_the_string_tmdb_sent(self):
-        # The very first visitor to a show used to be handed the row exactly as
-        # it was written, air date included — a string, which the page's date
-        # filter silently drops. The year vanished from the title on that one
-        # request and appeared for everyone after.
         show = ensure_show(1399, connector=a_connector())
 
         self.assertEqual(show.first_air_date, datetime.date(2011, 4, 17))
@@ -97,6 +97,10 @@ class EnsureSeasonTests(TestCase):
         cls.connector = a_connector()
         cls.show = ensure_show(1399, connector=cls.connector)
 
+    def setUp(self):
+        # When a season was last read is kept in the cache, which no test rolls back.
+        cache.clear()
+
     def test_a_season_gets_its_episodes_on_first_open(self):
         season = ensure_season(self.show, 1, connector=self.connector)
         self.assertEqual(season.episodes.count(), 2)
@@ -105,9 +109,6 @@ class EnsureSeasonTests(TestCase):
         self.assertEqual(episode.tmdb_episode_id, 63056)
 
     def test_the_ingesting_request_gets_a_season_air_date_and_not_a_string(self):
-        # The show's own dates were fixed first; a season kept the fault, so the
-        # first visitor to one saw "First aired" with nothing after it. Its
-        # episodes never did — the page reads those back out of the database.
         season = ensure_season(self.show, 1, connector=self.connector)
 
         self.assertEqual(season.air_date, datetime.date(2011, 4, 17))
@@ -118,14 +119,24 @@ class EnsureSeasonTests(TestCase):
         ensure_season(self.show, 1, connector=self.connector)
         self.connector.get_tv_season_details.assert_not_called()
 
+    def test_a_season_tmdb_lists_no_episodes_for_is_read_once_an_hour_on_its_page(self):
+        self.connector.get_tv_season_details.return_value = {"season_number": 2, "episodes": []}
+        ensure_season(self.show, 2, connector=self.connector, opened=True)
+        self.connector.get_tv_season_details.reset_mock()
+
+        ensure_season(self.show, 2, connector=self.connector, opened=True)
+        self.connector.get_tv_season_details.assert_not_called()
+
+        # A hook or an import placing an episode still reads it at once.
+        ensure_season(self.show, 2, connector=self.connector)
+        self.connector.get_tv_season_details.assert_called()
+
     def test_ensure_episode_returns_the_canonical_episode(self):
         episode = ensure_episode(self.show, 1, 2, connector=self.connector)
         self.assertEqual(episode.episode_number, 2)
         self.assertEqual(episode.tmdb_episode_id, 63057)
 
     def test_a_season_short_of_its_episodes_is_refetched(self):
-        # A still-airing season: catalogued with two episodes, but TMDB now says
-        # it holds four (a show refresh having bumped the count).
         season = ensure_season(self.show, 1, connector=self.connector)
         self.assertEqual(season.episodes.count(), 2)
         TvSeason.objects.filter(pk=season.pk).update(episode_count=4)
@@ -144,7 +155,7 @@ class EnsureSeasonTests(TestCase):
             call.kwargs.get("language")
             for call in self.connector.get_tv_season_details.call_args_list
         ]
-        self.assertEqual(asked, [None, "fr"])
+        self.assertEqual(asked, [None, *OTHER_LANGUAGES])
         self.assertEqual(refreshed.episodes.count(), 4)
 
 

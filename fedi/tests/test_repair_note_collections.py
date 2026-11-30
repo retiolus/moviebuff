@@ -1,10 +1,4 @@
-"""Notes raised before a collection existed have to be told about it.
-
-Every note this server builds names where its likes, its boosts and its answers
-live. ``replies`` was added last, and a note is rewritten only when the entry
-behind it changes — so what was already published says nothing about the
-conversation under it, and reads elsewhere as a post nobody has ever answered.
-"""
+"""Notes raised before a collection existed have to be told about it."""
 
 from io import StringIO
 from uuid import uuid4
@@ -65,7 +59,11 @@ class RepairNoteCollectionsTests(TestCase):
 
         self.assertEqual(
             self.note_of(activity)["replies"],
-            {"id": f"{note_id}/replies", "type": "Collection"},
+            {
+                "id": f"{note_id}/replies",
+                "type": "Collection",
+                "first": f"{note_id}/replies?page=1",
+            },
         )
 
     def test_what_it_already_named_is_left_exactly_as_it_was(self):

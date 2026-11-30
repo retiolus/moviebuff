@@ -1,0 +1,16 @@
+{% load i18n %}
+{% comment %}Disconnected through Plex, which takes the webhook off, or here only. Takes `row`.{% endcomment %}
+<div class="d-flex flex-wrap column-gap-4 mt-3">
+  {% translate "Disconnect Plex? Its webhook is taken off your Plex account. What it already wrote here stays." as confirm_leave %}
+  <form method="post" action="{% url 'plex_sign_in' row.connection.pk %}" data-confirm="{{ confirm_leave }}"
+        data-plex-client="{{ row.plex_client }}" data-plex-device="{{ request.get_host }}">
+    {% csrf_token %}
+    <input type="hidden" name="leaving" value="1">
+    <button type="submit" class="btn btn-link text-danger px-0">{% blocktranslate with name=row.service.name %}Disconnect {{ name }}{% endblocktranslate %}</button>
+  </form>
+  {% translate "Disconnect here only? Plex keeps calling an address that no longer answers until you remove it there." as confirm_delete %}
+  <form method="post" action="{% url 'connection_delete' row.connection.pk %}" data-confirm="{{ confirm_delete }}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-link px-0">{% translate "Disconnect here only" %}</button>
+  </form>
+</div>

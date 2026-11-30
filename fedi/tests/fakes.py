@@ -1,7 +1,6 @@
 """Stand-ins for what a peer answers, so no test reaches the network.
 
-`fetch_actor` checks the address it is about to dial and reads the answer as a
-bounded stream, so a mock that only knows how to `.json()` is not enough.
+`fetch_actor` reads a bounded stream, so a mock with only `.json()` is not enough.
 """
 
 import base64
@@ -26,7 +25,6 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.x509.oid import NameOID
 
-# Any address that is neither private nor loopback will do.
 A_PUBLIC_ADDRESS = "93.184.216.34"
 
 # What a delivery carries when the test stands in for its verification: shaped
@@ -149,11 +147,7 @@ class APeer:
         }
 
     def signs(self, target, *, covered="(request-target) host date", host="example.com", **sent):
-        """Return what a GET to ``target`` carries, signed over ``covered``.
-
-        ``sent`` overrides a header as sent — a stale ``date``, say — and
-        ``signature`` replaces the signature itself.
-        """
+        """Return what a GET to ``target`` carries, signed over ``covered``."""
         values = {"host": host, "date": formatdate(usegmt=True), **sent}
         return {
             "HTTP_ACCEPT": "application/activity+json",
@@ -196,10 +190,7 @@ class APeer:
 class HeaderDrip:
     """A TLS server on this machine that answers, then sends its headers a byte at a time.
 
-    Each byte comes well inside any read timeout, so only a bound on the whole
-    exchange stops a fetch before the headers end, ``seconds`` after they begin.
-    The server is trusted through ``REQUESTS_CA_BUNDLE`` while the context is
-    held; dial it as ``https://drip.test:<port>/...`` at ``127.0.0.1``.
+    Each byte arrives inside any read timeout: only a bound on the whole exchange stops the fetch.
     """
 
     STEP = 0.05
@@ -274,11 +265,7 @@ def answer(status: bytes, body: bytes, *headers: bytes) -> bytes:
 
 
 class AnsweringPeer(HeaderDrip):
-    """A TLS server on this machine that takes a request whole, then sends an answer as is.
-
-    ``answer`` by default and what ``at`` holds for the path asked; the paths it was
-    asked for pile up in ``asked``.
-    """
+    """A TLS server on this machine that takes a request whole, then sends an answer as is."""
 
     def __init__(self, answer: bytes, *, at: dict[str, bytes] | None = None):
         super().__init__(0)

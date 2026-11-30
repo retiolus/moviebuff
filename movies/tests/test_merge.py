@@ -1,17 +1,14 @@
-"""What ``merge_movies`` keeps, moves, collapses and adopts.
-
-The only destructive operation in the running code, so it is exercised rather
-than trusted: it is meant to run against a live catalogue, where what it drops
-cannot be got back.
-"""
+"""What ``merge_movies`` keeps, moves, collapses and adopts (destructive, so exercised)."""
 
 import datetime
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from fedi.models import (
+    FediActivity,
     FediRemoteActivity,
     FediRemoteActor,
     FediRemoteList,
@@ -19,7 +16,9 @@ from fedi.models import (
     FediRemoteReview,
 )
 from fedi.services.movies import movie_from_reference
+from fedi.services.notes import withdraw_note
 from fedi.utils_remote import local_movie, local_movie_url
+from movies.merging import merge_movies
 from movies.models import (
     Movie,
     MovieAlias,
@@ -27,19 +26,18 @@ from movies.models import (
     Watched,
     Watchlist,
 )
-from movies.services import merge_movies
+from movies.tests.factories import logged, shelved
 
 
 def day(month):
-    """A viewing date, as the model wants it rather than as a string."""
     return datetime.datetime(2026, month, 1, tzinfo=datetime.UTC)
 
 
 class MergeMoviesTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        # The case that motivates the whole thing: a film known here only from an
-        # anime list, and the same film catalogued from TMDB by another delivery.
+        # A film known only from an anime list, and the same film catalogued from TMDB by another
+        # delivery.
         cls.keep = Movie.objects.create(title="Ghost in the Shell")
         cls.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
         cls.ana = User.objects.create(username="ana")
@@ -120,8 +118,7 @@ class MergeMoviesTests(TestCase):
         self.assertEqual(FediRemoteListItem.objects.get().movie, self.keep)
 
     def test_two_viewings_of_the_merged_film_both_survive(self):
-        # A rewatch is another row, and a merge must not decide that one of the
-        # viewings never happened.
+        # A rewatch is another row: a merge must not decide a viewing never happened.
         Watched.objects.create(user=self.ana, movie=self.keep, watched_date=day(1))
         Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(2))
 
@@ -136,6 +133,14 @@ class MergeMoviesTests(TestCase):
         merge_movies(keep=self.keep, drop=self.drop)
 
         self.assertEqual(Watchlist.objects.filter(user=self.ana).count(), 1)
+
+    def test_a_film_still_on_the_watchlist_stays_on_it_through_a_merge(self):
+        Watchlist.objects.create(user=self.ana, movie=self.keep, removed_at=timezone.now())
+        Watchlist.objects.create(user=self.ana, movie=self.drop)
+
+        merge_movies(keep=self.keep, drop=self.drop)
+
+        self.assertEqual(Watchlist.objects.live().filter(user=self.ana, movie=self.keep).count(), 1)
 
     def test_two_members_keep_their_own_watchlist_row(self):
         bo = User.objects.create(username="bo")
@@ -152,14 +157,13 @@ class MergeMoviesTests(TestCase):
 
         merge_movies(keep=self.keep, drop=self.drop)
 
-        # Both ways a peer can reach it: by our own address, and as the reference
-        # a note carries.
+        # Both ways a peer can reach it: by our own address, and as the reference a note carries.
         self.assertEqual(local_movie(old_id), self.keep)
         self.assertEqual(movie_from_reference(old_url, allow_fetch=False), self.keep)
 
     def test_a_peer_s_entry_stored_again_after_a_merge_keeps_its_film(self):
-        # ``FediRemoteActivity.save`` re-reads the payload every time, so an edit
-        # arriving after a merge must not leave the entry without a title.
+        # ``FediRemoteActivity.save`` re-reads the payload: an edit after a merge must keep the
+        # title.
         peer = self.peer()
         old_url = local_movie_url(self.drop.pk)
         activity = FediRemoteActivity.objects.create(
@@ -195,3 +199,77 @@ class MergeMoviesTests(TestCase):
             ["anidb", "mal"],
         )
         self.assertTrue(all(e.movie == self.keep for e in MovieExternalId.objects.all()))
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class MergedPostsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.keep = Movie.objects.create(title="Ghost in the Shell")
+        cls.drop = Movie.objects.create(tmdb_id=9323, title="Ghost in the Shell")
+        cls.ana = User.objects.create_user("ana", password="pass-for-tests")
+
+    def merged(self):
+        with (
+            patch("fedi.utils.enqueue_fanout") as fanout,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            merge_movies(keep=self.keep, drop=self.drop)
+        fanout.assert_not_called()
+
+    def test_a_viewings_post_names_the_film_kept_at_its_own_address_unsent(self):
+        entry = logged(user=self.ana, movie=self.drop, watched_date=day(1), rating=4.0)
+        note_id = entry.ap_object_id
+
+        self.merged()
+
+        activity = FediActivity.objects.get(pk=entry.activity_id)
+        self.assertEqual(activity.type, "Update")
+        self.assertEqual(activity.payload["object"]["id"], note_id)
+        self.assertIn(f"/movies/details/{self.keep.pk}/", str(activity.payload["object"]))
+        self.assertNotIn(f"/movies/details/{self.drop.pk}/", str(activity.payload["object"]))
+
+    def test_a_watchlist_post_names_the_film_kept_unsent(self):
+        entry = shelved(user=self.ana, movie=self.drop)
+
+        self.merged()
+
+        activity = FediActivity.objects.get(object_id=entry.ap_object_id)
+        self.assertEqual(activity.type, "Update")
+        self.assertEqual(activity.payload["object"]["id"], entry.ap_object_id)
+        self.assertIn(f"/movies/details/{self.keep.pk}/", activity.payload["object"]["content"])
+
+    def test_two_grades_become_one_the_latest_on_the_first_viewing(self):
+        first = logged(user=self.ana, movie=self.keep, watched_date=day(1), rating=2.0)
+        later = logged(
+            user=self.ana, movie=self.drop, watched_date=day(3), rating=5.0, review="Better."
+        )
+
+        self.merged()
+
+        first.refresh_from_db()
+        later.refresh_from_db()
+        self.assertEqual((first.rating, first.review), (5.0, "Better."))
+        self.assertEqual((later.rating, later.review), (None, ""))
+
+    def test_a_viewing_taken_back_moves_with_its_post_still_standing(self):
+        entry = logged(user=self.ana, movie=self.drop, watched_date=day(1))
+        Watched.all_viewings.filter(pk=entry.pk).update(removed_at=timezone.now())
+
+        self.merged()
+
+        entry.refresh_from_db()
+        self.assertEqual(entry.movie, self.keep)
+        activity = FediActivity.objects.get(pk=entry.activity_id)
+        self.assertIn(f"/movies/details/{self.keep.pk}/", str(activity.payload["object"]))
+
+    def test_a_post_taken_down_or_never_written_stays_as_it_is(self):
+        gone = logged(user=self.ana, movie=self.drop, watched_date=day(1))
+        withdraw_note(self.ana, gone.activity, gone.ap_object_id)
+        Watched.objects.create(user=self.ana, movie=self.drop, watched_date=day(2))
+        notes = FediActivity.objects.count()
+
+        self.merged()
+
+        self.assertEqual(FediActivity.objects.count(), notes)
+        self.assertEqual(FediActivity.objects.get(pk=gone.activity_id).type, "Delete")

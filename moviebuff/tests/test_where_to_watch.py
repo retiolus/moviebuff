@@ -7,7 +7,7 @@ from django.urls import reverse
 from connections.models import MediaServerConnection
 from moviebuff.where_to_watch import watch_offers
 from movies.tests.test_logging import complete_movie
-from tv.models import TvShow
+from tv.models import TvEpisode, TvSeason, TvShow
 from users.models import UserProfile
 
 HOME = "http://192.168.1.10:8096"
@@ -43,6 +43,13 @@ class WhereToWatchRowTests(TestCase):
         cls.show = TvShow.objects.create(
             tmdb_id=1399, title="Game of Thrones", watch_providers=PROVIDERS
         )
+        cls.season = TvSeason.objects.create(show=cls.show, season_number=2)
+        cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=5)
+        cls.series_pages = (
+            reverse("tv_show", args=[cls.show.id]),
+            cls.season.get_absolute_url(),
+            cls.episode.get_absolute_url(),
+        )
 
     def test_a_film_page_shows_the_reader_s_country_and_leads_to_tmdb(self):
         self.client.force_login(self.member)
@@ -57,20 +64,24 @@ class WhereToWatchRowTests(TestCase):
         self.assertContains(response, "Data by JustWatch")
         self.assertNotContains(response, "Hulu")
 
-    def test_a_series_page_draws_the_same_row(self):
+    def test_a_series_season_and_episode_draw_the_series_row(self):
+        # TMDB lists services for a whole series, so a season and an episode are
+        # offered where their series streams.
         self.client.force_login(self.member)
 
-        response = self.client.get(reverse("tv_show", args=[self.show.id]))
-
-        self.assertContains(response, "https://www.themoviedb.org/tv/1399/watch?locale=FR")
-        self.assertContains(response, 'alt="arte.tv, free"')
+        for page in self.series_pages:
+            with self.subTest(page=page):
+                response = self.client.get(page)
+                self.assertContains(response, "https://www.themoviedb.org/tv/1399/watch?locale=FR")
+                self.assertContains(response, 'alt="arte.tv, free"')
 
     def test_a_visitor_is_shown_the_country_of_their_language(self):
         # The suite reads English, which stands for the United States.
-        response = self.client.get(self.movie.get_absolute_url())
-
-        self.assertContains(response, 'alt="Hulu, with a subscription"')
-        self.assertNotContains(response, "Netflix")
+        for page in (self.movie.get_absolute_url(), *self.series_pages):
+            with self.subTest(page=page):
+                response = self.client.get(page)
+                self.assertContains(response, 'alt="Hulu, with a subscription"')
+                self.assertNotContains(response, "Netflix")
 
     def test_a_title_on_nothing_here_has_no_row(self):
         self.client.force_login(self.member)
@@ -84,12 +95,19 @@ class WhereToWatchRowTests(TestCase):
         MediaServerConnection.objects.create(user=self.member, browse_url=HOME)
         self.client.force_login(self.member)
 
-        for page in (self.movie.get_absolute_url(), reverse("tv_show", args=[self.show.id])):
+        pages = zip(
+            (self.movie.get_absolute_url(), *self.series_pages),
+            ("movie", "show", "season", "episode"),
+            strict=True,
+        )
+        for page, level in pages:
             with self.subTest(page=page):
                 body = self.client.get(page).content.decode()
                 row = body[body.index('class="where-to-watch small"') :]
                 self.assertEqual(body.count(f"{HOME}/web/index.html"), 1)
                 self.assertLess(row.index(HOME), row.index("image.tmdb.org"))
+                self.assertLess(row.index(HOME), row.index('class="more-at small"'))
+                self.assertIn(f"moviebuff_open={level}", row[: row.index("image.tmdb.org")])
 
     def test_the_reader_s_own_server_is_offered_where_nothing_streams_it(self):
         MediaServerConnection.objects.create(user=self.member, browse_url=HOME)
@@ -106,7 +124,7 @@ class WhereToWatchRowTests(TestCase):
         stranger = get_user_model().objects.create_user(username="alex", password="secret")
         self.client.force_login(stranger)
 
-        for page in (self.movie.get_absolute_url(), reverse("tv_show", args=[self.show.id])):
+        for page in (self.movie.get_absolute_url(), *self.series_pages):
             with self.subTest(page=page):
                 self.assertNotContains(self.client.get(page), HOME)
 

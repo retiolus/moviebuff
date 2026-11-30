@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from tv.models import TvShow
-from tv.services import SHOW_SECTIONS, ensure_show
+from tv.services.catalogue import SHOW_SECTIONS, ensure_show
 
 ONE_PIECE = {
     "id": 37854,
@@ -114,3 +114,21 @@ class ShowPanelTests(TestCase):
         self.assertContains(response, "Anime")
         self.assertContains(response, "Fuji TV")
         self.assertContains(response, "24 minutes")
+
+    def test_folded_on_a_phone_it_says_what_the_show_is_in_one_line(self):
+        show = TvShow.objects.create(
+            tmdb_id=37854,
+            title="One Piece",
+            status="Ended",
+            is_anime=True,
+            networks=["Fuji TV"],
+            production_countries=[{"code": "JP", "name": "Japan"}],
+        )
+
+        body = self.client.get(reverse("tv_show", args=[show.id])).content.decode()
+
+        teaser = body.split('class="media-facts-teaser"')[1].split("</span>\n")[0]
+        self.assertIn("Anime", teaser)
+        self.assertIn("Ended", teaser)
+        self.assertIn("Japan", teaser)
+        self.assertNotIn("Fuji TV", teaser)

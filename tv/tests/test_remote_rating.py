@@ -1,10 +1,4 @@
-"""What accounts elsewhere gave a series has to count somewhere.
-
-A film's page has always shown two figures — what members gave it, and what
-accounts on other servers did — and a series' page showed only the first. The
-peers' entries were stored, listed under "from other servers", and averaged
-nowhere: a grade from a peer counted for nothing the moment it was about a show.
-"""
+"""What accounts elsewhere gave a series has to count somewhere."""
 
 from datetime import UTC, datetime
 

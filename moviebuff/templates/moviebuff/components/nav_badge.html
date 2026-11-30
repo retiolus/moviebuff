@@ -1,11 +1,2 @@
-{% load i18n %}{% comment %}
-What is waiting behind an entry of the bar. One element for both bars and for
-the answer that refreshes them, because all three have to agree on its id.
-
-Always drawn, and hidden when it is empty. What refreshes it swaps it by that
-id, and an element that is only in the page while the number is not zero is one
-nothing can swap into — the count would climb off zero and land nowhere.
-
-Takes `dom_id`, `css_class`, `count`, `label`, and `oob` when it is an answer
-replacing an element that is already on the page.
-{% endcomment %}<span id="{{ dom_id }}" class="{{ css_class }}{% if not count %} d-none{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>{{ label }}<span class="visually-hidden"> {% blocktranslate count total=count %}unread notification{% plural %}unread notifications{% endblocktranslate %}</span></span>
+{% load i18n %}{% comment %}What waits behind a bar entry. Takes `dom_id`, `css_class`, `count`, `label`, `oob`.
+Always drawn, hidden when empty: the refresh swaps by id and cannot swap into an absent element.{% endcomment %}<span id="{{ dom_id }}" class="{{ css_class }}{% if not count %} d-none{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>{{ label }}<span class="visually-hidden"> {% blocktranslate count total=count %}unread notification{% plural %}unread notifications{% endblocktranslate %}</span></span>

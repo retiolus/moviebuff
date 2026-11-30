@@ -39,7 +39,7 @@
     {% if y.eras %}
     <section class="card shadow-sm year-flex"><div class="card-body">
       <h3 class="h6 mb-3">{% translate "Eras" %}</h3>
-      {% localize off %}<svg class="year-eras" width="100%" height="120" role="img" aria-label="{% translate 'Films by decade of release' %}">{% for era in y.eras %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect>{% if y.shelf %}<a href="{{ y.shelf }}&amp;year={{ y.year }}&amp;kind=movie&amp;decade={{ era.label }}">{% endif %}<text x="{{ era.centre }}%" y="116" text-anchor="middle" class="era-label{% if era.top %} is-top{% endif %}">{{ era.label }}</text>{% if y.shelf %}</a>{% endif %}{% endfor %}</svg>{% endlocalize %}
+      {% localize off %}<svg class="year-eras" width="100%" height="120" role="group" aria-label="{% translate 'Movies by decade of release' %}">{% for era in y.eras %}{% if y.shelf %}<a href="{{ y.shelf }}&amp;year={{ y.year }}&amp;kind=movie&amp;decade={{ era.label }}" aria-label="{{ era.label }} · {{ era.count }}">{% endif %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect>{% if era.labelled %}<text x="{{ era.centre }}%" y="116" text-anchor="middle" class="era-label{% if era.top %} is-top{% endif %}">{{ era.label }}</text>{% endif %}{% if y.shelf %}</a>{% endif %}{% endfor %}</svg>{% endlocalize %}
     </div></section>
     {% endif %}
   </div>

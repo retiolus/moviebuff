@@ -67,13 +67,7 @@ class OutboxBackfillTests(TestCase):
         )
 
     def _sync_pages(self, pages, *, moviebuff=True, catalogue=False, actor=None, dies_after=None):
-        """Sync an actor whose outbox walks ``[(items, next_url), ...]``.
-
-        The walk is replayed from wherever it is asked to start, so a run that
-        resumes at a cursor sees what a real outbox would hand it there.
-        ``dies_after`` stops one stretch dead once it has served that many
-        pages, which is what a worker killed mid-walk does to it.
-        """
+        """Sync an actor whose outbox walks ``[(items, next_url), ...]``."""
 
         def walk_from(_outbox, *, start_url="", max_pages, **_kw):
             starts = [""] + [following for _items, following in pages]
@@ -120,7 +114,6 @@ class OutboxBackfillTests(TestCase):
         walk.assert_not_called()
         self.assertFalse(result["read_outbox"])
         self.assertEqual(FediRemoteActivity.objects.count(), 0)
-        # The profile is still worth keeping.
         self.assertTrue(FediRemoteActor.objects.filter(id=ACTOR_ID).exists())
 
     def test_it_refuses_a_note_attributed_to_another_host(self):
@@ -142,9 +135,7 @@ class OutboxBackfillTests(TestCase):
         self.assertEqual(result["stored"], 1)
 
     def test_it_reads_an_outbox_deeper_than_one_pass(self):
-        # The bug this guards: the walk was capped at a few pages off the top and
-        # started there every time, so an account that had logged more than that
-        # — an imported list is hundreds — was never known past its newest few.
+        # The walk must not stop at the newest few pages: an imported list is hundreds long.
         pages = [([note_activity(i)], f"page={i + 1}") for i in range(6)]
         pages[-1] = (pages[-1][0], "")
         with (
@@ -174,7 +165,6 @@ class OutboxBackfillTests(TestCase):
         self.assertEqual(actor.outbox_cursor, "page=2")
         self.assertFalse(actor.outbox_complete)
 
-        # Reading it again picks up below the cursor rather than at the top.
         with budget[0], budget[1]:
             self._sync_pages(pages)
         with budget[0], budget[1]:
@@ -186,8 +176,8 @@ class OutboxBackfillTests(TestCase):
         self.assertEqual(actor.outbox_cursor, "")
 
     def test_it_picks_up_what_an_account_posted_since(self):
-        # No delivery ever reaches this server for an entry an import wrote, so
-        # looking at the profile is the only thing that can find it.
+        # No delivery ever reaches this server for an entry an import wrote, so looking at the
+        # profile is the only way to find it.
         self._sync([note_activity(1)])
         result, _ = self._sync([note_activity(2), note_activity(1)])
 
@@ -202,19 +192,16 @@ class OutboxBackfillTests(TestCase):
 
         _result, walk = self._sync_pages(pages)
 
-        # One walk, off the top, abandoned at the first page holding nothing new.
         self.assertEqual(walk.call_count, 1)
 
     def test_a_second_import_on_the_peer_reopens_the_history(self):
-        # An account read to the bottom is read off the top after that. If it
-        # then imports another list, the top holds more than one pass can carry,
-        # and what is under it has to be read again rather than declared known.
+        # An account read to the bottom is read off the top after that; a second import leaves
+        # more above than one pass carries.
         first = [([note_activity(0)], "")]
         with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1):
             self._sync_pages(first)
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
 
-        # The import pushed two pages of new entries above the one already stored.
         grown = [
             ([note_activity(10)], "page=2"),
             ([note_activity(11)], "page=3"),
@@ -231,17 +218,12 @@ class OutboxBackfillTests(TestCase):
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
 
     def test_a_run_that_dies_halfway_is_not_one_that_finished(self):
-        # The bug this guards: how far the walk got was written only once it had
-        # got there, so a run killed partway left the account exactly as it
-        # found it — complete — with the notes it had already stored in. The
-        # next run's catch-up then met a top it knew, stopped at it, and the
-        # stretch between the two was never read again.
+        # Progress is saved while walking: a run killed partway must not leave a gap unread.
         first = [([note_activity(0)], "")]
         with patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1):
             self._sync_pages(first)
         self.assertTrue(FediRemoteActor.objects.get(id=ACTOR_ID).outbox_complete)
 
-        # An import writes three pages of entries above the one already stored.
         grown = [
             ([note_activity(10)], "page=2"),
             ([note_activity(11)], "page=3"),
@@ -259,7 +241,6 @@ class OutboxBackfillTests(TestCase):
         self.assertFalse(actor.outbox_complete)
         self.assertEqual(actor.outbox_cursor, "page=3")
 
-        # So the pages nobody read are read by the next run, not written off.
         with budget[0], budget[1]:
             self._sync_pages(grown)
 
@@ -273,7 +254,6 @@ class OutboxBackfillTests(TestCase):
             patch("fedi.services.remote_sync.CATCHUP_MAX_PAGES", 1),
             patch("fedi.services.remote_sync.HISTORY_MAX_PAGES", 5),
         ):
-            # The walk from "page=2" yields nothing, as an unreachable page does.
             result, _ = self._sync_pages(pages)
 
         actor = FediRemoteActor.objects.get(id=ACTOR_ID)
@@ -418,8 +398,8 @@ class SyncScheduleTests(TestCase):
         self.assertFalse(sync_is_due(actor))
 
     def test_another_servers_account_is_due_too(self):
-        # Its posts are out of reach, but its name and its avatar are ours to
-        # keep current, and nothing else on the site does it.
+        # Its posts are out of reach, but its name and avatar are ours to keep current, and
+        # nothing else does it.
         actor = FediRemoteActor.objects.create(
             id=ACTOR_ID, username="bob", host="remote.example", is_moviebuff=False
         )

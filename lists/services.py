@@ -1,12 +1,8 @@
-"""Every write to a list: making one, what goes on it, its order, who shares it, its post.
+"""Every write to a list: its creation, entries, order, sharing and post.
 
-Every write takes the list row's lock before it touches the list's entries or its
-post: one order everywhere. Two writers taking them the other way round deadlock
-on PostgreSQL, one holding an entry and waiting for the list, the other holding
-the list and waiting for the entry.
+Take the list row's lock before its entries or post, everywhere: the reverse order deadlocks.
 """
 
-from contextlib import nullcontext
 from datetime import datetime, timedelta
 
 from django.conf import settings
@@ -14,7 +10,6 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from fedi.backfill import backfilling
 from fedi.services.list_notes import withdraw_list_note, write_list_note
 from movies.models import Movie
 from users.selectors_restrictions import is_held_back
@@ -31,12 +26,9 @@ CLOCK_TICK = timedelta(microseconds=1)
 
 
 def _locked(list_id: int) -> List | None:
-    """Return the list row, locked until the transaction ends.
+    """Return the list row, locked until the transaction ends, with nothing joined.
 
-    Nothing is joined to it. On PostgreSQL a FOR UPDATE that waits re-reads the row it
-    locks but not the rows joined to it, so a joined row could be one another writer
-    has just replaced. What hangs off the row is read afterwards, each in a statement
-    of its own, which sees what was committed when it runs.
+    A waiting FOR UPDATE does not re-read joined rows, so they could be stale.
     """
     return List.objects.select_for_update().filter(pk=list_id).first()
 
@@ -48,17 +40,16 @@ def _locked_holding(**work) -> list[List]:
 
 
 def hold_lists_of(owner) -> None:
-    """Lock every list of ``owner``, in id order, until the transaction ends.
-
-    For erasing the account: nothing publishes one of them meanwhile.
+    """Lock every list of ``owner`` in id order, so nothing publishes one while the account is
+    erased.
     """
     list(List.objects.select_for_update().filter(owner=owner).order_by("pk").values_list("pk"))
 
 
 def _changed(locked: List) -> None:
     """Move the clock of what a locked list says, never backwards."""
-    # A peer drops an envelope whose updated is not later than the copy it holds
-    # (NeoDB, List.update_by_ap_envelope), whatever this server's clock did meanwhile.
+    # A peer drops an envelope not later than its copy (NeoDB ``update_by_ap_envelope``), whatever
+    # this clock did.
     moment = max(timezone.now(), locked.updated_at + CLOCK_TICK)
     List.objects.filter(pk=locked.pk).update(updated_at=moment, news=True)
     locked.updated_at = moment
@@ -85,10 +76,7 @@ def list_create(
 def list_update(*, lst: List, title: str, description: str, visibility: str | None = None) -> List:
     """Rename and redescribe ``lst``; change who reads it only when ``visibility`` is given.
 
-    An editor's form carries no visibility, so leaving it out is how the view
-    keeps that decision with the owner. What was there is read from the locked
-    row, never from ``lst``: a bound form has already written the posted values
-    onto its instance, so ``lst`` would always look unchanged.
+    Compare against the locked row, never ``lst``: a bound form already wrote onto it.
     """
     locked = _locked(lst.pk)
     if locked is None:
@@ -108,11 +96,9 @@ def list_update(*, lst: List, title: str, description: str, visibility: str | No
 
 
 def _readdressed(locked: List) -> None:
-    """Withdraw the post of a locked list whose readers changed, now rather than at the sweep.
+    """Withdraw the post of a locked list whose readers changed, without waiting for the sweep.
 
-    A post keeps its addressing for life: waiting for the next publication would
-    leave the list readable, for up to a minute, by an audience its owner just
-    removed. The next sweep finds no post and writes one at a new address.
+    A post keeps its addressing for life; waiting would leave removed readers an audience.
     """
     act = locked.activity
     if act is not None and act.deleted_at is None:
@@ -128,11 +114,7 @@ def _work_field(work) -> str:
 
 @transaction.atomic
 def entry_add(*, lst: List, work, by) -> tuple[ListEntry, bool]:
-    """Put ``work`` at the end of ``lst``, or return the entry already holding it.
-
-    The list row is locked so two people adding at once each get their own
-    place at the end rather than the same one.
-    """
+    """Put ``work`` at the end of ``lst``, or return the entry already holding it."""
     locked = _locked(lst.pk)
     if locked is None:
         raise List.DoesNotExist
@@ -178,14 +160,9 @@ DOWN = "down"
 
 @transaction.atomic
 def entry_move(*, entry: ListEntry, direction: str) -> int:
-    """Swap ``entry`` with its neighbour, numbering the whole run afresh; return its place.
+    """Swap ``entry`` with its neighbour, renumbering the whole run; return its place.
 
-    Renumbering rather than swapping two numbers: positions are not unique, and
-    entries that arrived together, or through a merge of two films, can share
-    one, which would make a plain swap move nothing.
-
-    Raises ``List.DoesNotExist`` or ``ListEntry.DoesNotExist`` when somebody else
-    deleted the list, or took the entry off it, since the page was read.
+    Positions are not unique (arrivals together, film merges), so a plain swap could move nothing.
     """
     locked = _locked(entry.list_id)
     if locked is None:
@@ -206,11 +183,32 @@ def entry_move(*, entry: ListEntry, direction: str) -> int:
 
 
 @transaction.atomic
-def member_share(*, lst: List, user, role: str) -> tuple[ListMember, bool]:
-    """Give ``user`` a place on ``lst`` with ``role``, or change the one they have.
+def entries_in_order(*, lst: List, works: list) -> None:
+    """Put the entries of ``works`` in that order, in the places they already take."""
+    locked = _locked(lst.pk)
+    if locked is None:
+        raise List.DoesNotExist
+    run = list(ListEntry.objects.filter(list_id=lst.pk).order_by("position", "pk"))
+    held = {(_work_field(work), work.pk): rank for rank, work in enumerate(works)}
 
-    Raises ``List.DoesNotExist`` when the list was deleted since the page read it.
-    """
+    def key(entry):
+        return ("movie", entry.movie_id) if entry.movie_id else ("show", entry.show_id)
+
+    slots = [at for at, entry in enumerate(run) if key(entry) in held]
+    ranked = sorted((run[at] for at in slots), key=lambda entry: held[key(entry)])
+    if [run[at] for at in slots] == ranked:
+        return
+    for at, entry in zip(slots, ranked, strict=True):
+        run[at] = entry
+    for position, entry in enumerate(run):
+        entry.position = position
+    ListEntry.objects.bulk_update(run, ["position"])
+    _changed(locked)
+
+
+@transaction.atomic
+def member_share(*, lst: List, user, role: str) -> tuple[ListMember, bool]:
+    """Give ``user`` a place on ``lst`` with ``role``, or change the one they have."""
     if user.pk == lst.owner_id:
         raise ListError("owner")
     if role not in Role.values:
@@ -231,10 +229,8 @@ def member_remove(*, member: ListMember) -> None:
 
 @transaction.atomic
 def list_delete(*, lst: List) -> None:
-    """Delete ``lst`` and withdraw the post it stands in.
-
-    The post is read from the locked row, not from ``lst``: a publication may
-    have replaced it since the page holding ``lst`` read it.
+    """Delete ``lst`` and withdraw its post, read from the locked row: a publication may have
+    replaced it.
     """
     locked = _locked(lst.pk)
     if locked is None:
@@ -249,8 +245,7 @@ def list_delete(*, lst: List) -> None:
 def entries_follow_merged_movie(*, keep: Movie, drop: Movie) -> None:
     """Move every entry naming ``drop`` onto ``keep``, once per list.
 
-    A list that held both keeps the entry it already had for ``keep``, and takes
-    the other's note when its own had none.
+    A list holding both keeps its entry for ``keep`` and takes the other's note if it had none.
     """
     holding = _locked_holding(movie=drop)
     for entry in ListEntry.objects.filter(movie=drop).select_for_update():
@@ -289,11 +284,7 @@ PUBLISHED, UNCHANGED, CHANGING, GONE, OFF, NO_IDENTITY = (
 def list_publish(*, list_id: int, now: datetime) -> str:
     """Write the post ``list_id`` is published in, once nothing has changed for ``QUIET``.
 
-    It reads the list as it stands when it runs, so a second run with nothing new
-    writes nothing, and one racing it waits on the lock and then does the same.
-    The post is delivered once this commits (:func:`write_list_note`). A list that
-    existed before lists federated, and has not changed since, is written as a
-    record (:mod:`fedi.backfill`); any change makes it news.
+    Idempotent: reads the list as it stands. A list predating federation is written as a record.
     """
     lst = _locked(list_id)
     if lst is None:
@@ -309,16 +300,14 @@ def list_publish(*, list_id: int, now: datetime) -> str:
         return UNCHANGED
     if now - lst.updated_at < QUIET:
         return CHANGING
-    silently = lst.note_updated_at is None and not lst.news
-    with backfilling() if silently else nullcontext():
-        activity, note_uuid = write_list_note(
-            owner=owner,
-            header=list_header(lst),
-            works=listed_works(lst),
-            activity=lst.activity,
-            note_uuid=lst.fedi_note_uuid,
-            announce=not silently,
-        )
+    activity, note_uuid = write_list_note(
+        owner=owner,
+        header=list_header(lst),
+        works=listed_works(lst),
+        activity=lst.activity,
+        note_uuid=lst.fedi_note_uuid,
+        announce=lst.note_updated_at is not None or lst.news,
+    )
     List.objects.filter(pk=lst.pk).update(
         activity=activity, fedi_note_uuid=note_uuid, note_updated_at=lst.updated_at
     )

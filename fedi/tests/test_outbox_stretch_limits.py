@@ -146,7 +146,6 @@ class ANoteNobodyCanWaitOnTests(OutboxStretchTestCase):
 
         result = self.sync(page, budget=HostBudget(10, 300))
 
-        # The page itself took one of the ten.
         self.assertEqual(self.dial.call_count, 9)
         self.assertTrue(result["more"])
         self.assertFalse(self.actor.outbox_complete)
@@ -258,7 +257,7 @@ class AStretchPastItsDeadlineTests(OutboxStretchTestCase):
 
     def setUp(self):
         super().setUp()
-        # The time goes on filing, a TMDB timing out, say: no host's answer took it.
+        # The time goes on filing, a TMDB timing out say: no host's answer took it.
         charged = patch.object(HostBudget, "charge")
         charged.start()
         self.addCleanup(charged.stop)

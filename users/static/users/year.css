@@ -1,11 +1,5 @@
-/* A member's year: figures, a calendar of days, and a handful of charts.
-
-   Every colour is a theme token, so the dark theme needs nothing of its own.
-   The shades of the calendar and of the genre ribbon are the accent at several
-   strengths rather than new colours: they say "more" and "less" of one thing.
-   Two colours mean something on their own — the accent for a grade above the
-   others', the danger ink for one below — and the star colour marks the one
-   evening or the two days a chart wants the eye to find. */
+/* A member's year. Every colour is a theme token; the accent marks a grade above the others',
+   the danger ink one below, and the star colour the evening or days a chart points at. */
 
 .year-tile { position: relative; }
 .year-tile-icon { position: absolute; right: 1rem; top: 0.9rem; font-size: 1.4rem; color: var(--mb-accent-edge); }
@@ -68,7 +62,7 @@
 /* The best rated, the first a step taller. */
 .year-podium { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 1rem; align-items: end; }
 .year-podium li { position: relative; }
-.year-podium b { position: absolute; left: -0.35rem; top: -0.6rem; width: 2rem; height: 2rem; border-radius: 50%; background: var(--mb-ink-strong); color: var(--mb-inverse-ink); display: grid; place-items: center; box-shadow: var(--mb-shadow-sm); }
+.year-podium b { position: absolute; left: -0.35rem; top: -0.6rem; width: 2rem; height: 2rem; border-radius: 50%; background: var(--mb-inverse-surface); color: var(--mb-inverse-ink); display: grid; place-items: center; box-shadow: var(--mb-shadow-sm); }
 .year-podium li:first-child b { background: var(--mb-star); width: 2.5rem; height: 2.5rem; font-size: 1.15rem; }
 
 /* Faces of the people seen most. */

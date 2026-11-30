@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}Takes back a block or a mute. Reads `section`, `row` and `settings_url`.{% endcomment %}<form method="post" action="{{ section.action }}">
+  {% csrf_token %}
+  <input type="hidden" name="account" value="{{ row.actor_id }}">
+  <input type="hidden" name="next" value="{{ settings_url }}?tab=blocks">
+  <button type="submit" class="btn btn-outline-secondary btn-sm">{{ section.undo }}<span class="visually-hidden"> {{ row.handle }}</span></button>
+</form>

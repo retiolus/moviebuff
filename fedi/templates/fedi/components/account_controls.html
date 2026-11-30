@@ -1,48 +1,57 @@
 {% load i18n %}{% comment %}
-Block, Mute and Report, under the follow button on an account's page. Plain forms: each
-one is a full page load without scripting. Blocking goes through a page of its
-own first, because it ends every follow between the two accounts and unblocking
-gives none of them back.
-
-Reads `controls` (see fedi.selectors.account_controls).
-{% endcomment %}{% if controls.can_act %}
-<div class="account-controls d-flex flex-wrap align-items-center gap-2 w-100">
-  {% if controls.blocked %}
-    <p class="small text-body-secondary mb-0 me-auto">
-      <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "You blocked this account. Neither of you sees the other here, and it can't follow you." %}
-    </p>
-    <form method="post" action="{% url 'unblock_account' %}">
-      {% csrf_token %}
-      <input type="hidden" name="account" value="{{ controls.account }}">
-      <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Unblock" %}</button>
-    </form>
-  {% else %}
+The follow button, and Mute, Block and Report in a menu (blocking asks on its own page first).
+Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere); a visitor gets only the follow button.
+{% endcomment %}<div class="account-controls d-flex flex-wrap align-items-center gap-2">
+{% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
+{% if controls.can_act %}
+{% if controls.blocked %}
+<form method="post" action="{% url 'unblock_account' %}">
+  {% csrf_token %}
+  <input type="hidden" name="account" value="{{ controls.account }}">
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Unblock" %}</button>
+</form>
+{% endif %}
+<details class="menu-disclosure menu-disclosure-end">
+  {% translate "More" context "account menu" as more_label %}
+  <summary class="btn btn-outline-secondary btn-sm" aria-label="{{ more_label }}" title="{{ more_label }}">
+    <i class="bi bi-three-dots" aria-hidden="true"></i>
+  </summary>
+  <div class="dropdown-menu">
+    {% if not controls.blocked %}
     <form method="post" action="{% if controls.muted %}{% url 'unmute_account' %}{% else %}{% url 'mute_account' %}{% endif %}">
       {% csrf_token %}
       <input type="hidden" name="account" value="{{ controls.account }}">
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       {% if controls.muted %}
-      <button type="submit" class="btn btn-link btn-sm text-secondary px-0">
-        <i class="bi bi-volume-up me-1" aria-hidden="true"></i>{% translate "Unmute" %}
-      </button>
+      <button type="submit" class="dropdown-item"><i class="bi bi-volume-up" aria-hidden="true"></i> {% translate "Unmute" %}</button>
       {% else %}
-      <button type="submit" class="btn btn-link btn-sm text-secondary px-0">
-        <i class="bi bi-volume-mute me-1" aria-hidden="true"></i>{% translate "Mute" %}
-      </button>
+      <button type="submit" class="dropdown-item"><i class="bi bi-volume-mute" aria-hidden="true"></i> {% translate "Mute" %}</button>
       {% endif %}
     </form>
-    <a class="btn btn-link btn-sm text-secondary px-0" href="{% url 'block_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
-      <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "Block…" %}
+    <a class="dropdown-item" href="{% url 'block_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
+      <i class="bi bi-slash-circle" aria-hidden="true"></i> {% translate "Block…" %}
     </a>
-    <a class="btn btn-link btn-sm text-secondary px-0" href="{% url 'report_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
-      <i class="bi bi-flag me-1" aria-hidden="true"></i>{% translate "Report…" %}
-    </a>
-    {% if controls.blocked_by %}
-    <p class="small text-body-secondary w-100 mb-0">{% translate "This account blocked you. Neither of you sees the other here, and you can't follow it." %}</p>
-    {% elif controls.muted %}
-    <p class="small text-body-secondary w-100 mb-0">{% translate "Muted: what it posts, shares and answers stays out of your feeds, and it no longer notifies you. It doesn't know." %}</p>
     {% endif %}
-  {% endif %}
+    <a class="dropdown-item" href="{% url 'report_account' %}?account={{ controls.account|urlencode:'' }}&amp;next={{ request.get_full_path|urlencode:'' }}">
+      <i class="bi bi-flag" aria-hidden="true"></i> {% translate "Report…" %}
+    </a>
+    {% if moderate_url %}
+    <div class="dropdown-divider"></div>
+    <a class="dropdown-item" href="{{ moderate_url }}{% if moderate_id %}?id={{ moderate_id|urlencode:'' }}{% endif %}">
+      <i class="bi bi-shield-check" aria-hidden="true"></i> {% translate "Moderate this account" %}
+    </a>
+    {% endif %}
+  </div>
+</details>
+{% endif %}
 </div>
+{% if controls.blocked %}
+<p class="small text-body-secondary w-100 mb-0">
+  <i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% translate "You blocked this account. Neither of you sees the other here, and it can't follow you." %}
+</p>
+{% elif controls.blocked_by %}
+<p class="small text-body-secondary w-100 mb-0">{% translate "This account blocked you. Neither of you sees the other here, and you can't follow it." %}</p>
+{% elif controls.muted %}
+<p class="small text-body-secondary w-100 mb-0">{% translate "Muted: what it posts, shares and answers stays out of your feeds, and it no longer notifies you. It doesn't know." %}</p>
 {% endif %}

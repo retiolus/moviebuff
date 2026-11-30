@@ -1,6 +1,4 @@
-/* Installed app: notch-safe layout, install offer, update notice. */
 
-/* A phone in landscape puts its camera cut-out over the page gutters. */
 @supports (padding: env(safe-area-inset-left)) {
     .container,
     .container-fluid {
@@ -9,8 +7,6 @@
     }
 }
 
-/* The footer clearing the home indicator is declared once, in app.css, beside
-   the rule that makes the footer reach the bottom edge in the first place. */
 
 .pwa-offer,
 .pwa-update {
@@ -83,10 +79,7 @@
     box-shadow: var(--mb-shadow-lg);
 }
 
-/* Both are fixed to the edge the tab bar occupies on a phone, and would open
-   across it. The clearance already counts the home indicator, so it replaces the
-   inset here rather than adding to it. Above lg there is no tab bar and the
-   inset on its own is the whole of what has to be cleared. */
+/* The clearance already counts the home indicator, so it replaces the inset. */
 @media (max-width: 991.98px) {
     .pwa-offer,
     .pwa-update {
@@ -99,7 +92,7 @@
         animation: pwa-rise 220ms ease-out;
     }
 
-    /* The notice is centred by a transform, so it may only fade. */
+    /* Centred by a transform, so it may only fade. */
     .pwa-update:not([hidden]) {
         animation: pwa-fade 220ms ease-out;
     }

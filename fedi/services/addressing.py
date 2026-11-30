@@ -1,19 +1,6 @@
-"""Who a delivery to the shared inbox belongs to.
+"""Who a delivery to the shared inbox belongs to (ActivityPub §7.1.3).
 
-ActivityPub §7.1.3 hands the shared inbox one copy of an activity for the whole
-server and leaves it to the receiver to work out which local accounts it is
-for. Three questions answer that, and a delivery can be for the accounts any of
-them names:
-
-* who the activity **addresses** — a local account written in ``to`` or ``cc``;
-* whose **audience** it addresses — the public collection, or the sender's own
-  followers, which stand for every local account that follows them;
-* what the activity is **about** — a Follow and the answers to one carry no
-  addressing at all, a Like or an Announce names the note it is put on rather
-  than the account that wrote it, and a Flag names an account and posts.
-
-Nothing here dereferences a remote address: this runs inside a request cycle,
-where a peer's collection URL is a name to read, never one to dial.
+Nothing here dereferences a remote address: this runs inside a request cycle.
 """
 
 import re
@@ -23,11 +10,27 @@ from django.conf import settings
 from django.db.models import Q
 
 from fedi.audience import PUBLIC
-from fedi.models import FediActivity, FediFollowing, FediReply
-from fedi.utils import normalize_ap_id
+from fedi.models import (
+    NOTE_ID_MAX,
+    FediActivity,
+    FediActor,
+    FediFollower,
+    FediFollowing,
+    FediInboxActivity,
+    FediRemoteActivity,
+    FediRemoteKey,
+    FediRemoteList,
+    FediRemoteReview,
+    FediReply,
+    note_spellings,
+    server_of,
+)
+from fedi.utils import actor_spellings, address_in, normalize_ap_id, same_actor
+from notifications.models import Notification
+from tv.models import FediRemoteTvReview
 
-# ``bto`` and ``bcc`` are stripped before delivery, but a peer that leaves them
-# in is naming a recipient all the same.
+# ``bto`` and ``bcc`` are stripped before delivery, but a peer that leaves them in is naming a
+# recipient all the same.
 ADDRESSING_FIELDS = ("to", "cc", "bto", "bcc", "audience")
 
 ACCOUNT_PATH = re.compile(r"^/users/([^/]+)$")
@@ -70,7 +73,6 @@ def author_of(url) -> str | None:
 
 
 def followers_of(actor_id) -> set[str]:
-    """Return the local accounts that follow ``actor_id``."""
     if not actor_id:
         return set()
     return set(
@@ -96,10 +98,7 @@ def addressed_in(activity: dict) -> list[str]:
 def _speaks_to_the_senders_audience(addresses: list[str], sender: str | None) -> bool:
     """Return True when the activity addresses a collection the sender owns.
 
-    The public collection is one, and so is anything hanging off the sender's
-    own actor URL — which is where every implementation puts their followers.
-    Reading it that way costs no request, and a peer's followers collection is
-    not something to fetch while a request is waiting on the answer.
+    The public collection or anything under the sender's actor URL counts; none is fetched.
     """
     prefix = f"{sender.rstrip('/')}/" if sender else None
     return any(
@@ -114,15 +113,14 @@ def _subjects(activity: dict) -> list[str]:
         # A Flag names the account it reports and the posts it is about.
         return [url for item in obj if (url := _id_of(item))]
     if isinstance(obj, dict):
-        # An Accept or a Reject quotes the Follow *we* sent, and that Follow
-        # names us as its actor; an Undo quotes what it undoes.
+        # An Accept or a Reject quotes the Follow *we* sent, and that Follow names us as its
+        # actor; an Undo quotes what it undoes.
         return [url for url in (_id_of(obj.get("object")), _id_of(obj.get("actor"))) if url]
     url = _id_of(obj)
     return [url] if url else []
 
 
 def recipients(activity: dict) -> set[str]:
-    """Return the local accounts a shared-inbox delivery is for."""
     sender = _id_of(activity.get("actor"))
     addresses = addressed_in(activity)
 
@@ -130,15 +128,80 @@ def recipients(activity: dict) -> set[str]:
     if _speaks_to_the_senders_audience(addresses, sender):
         accounts |= followers_of(sender)
     for url in _subjects(activity):
-        # A Follow names the account it asks for; a Like or an Announce names a
-        # note, and it is that note's author the reaction belongs to.
+        # A Follow names the account it asks for; a Like or an Announce names a note, and it is
+        # that note's author the reaction belongs to.
         if name := (account_named(url) or author_of(url)):
             accounts.add(name)
     if activity.get("type") == "Flag":
-        # A report of a peer's answer to one of ours, which Mastodon passes on
-        # to the server the answer was written to (see fedi.services.reports).
+        # A report of a peer's answer to one of ours, which Mastodon passes on to the server
+        # the answer was written to (see fedi.services.reports).
         accounts |= _answered_here(_subjects(activity))
+    if not accounts and activity.get("type") == "Delete":
+        # Mastodon addresses a Delete to the public alone: whoever holds a copy takes it down.
+        holder = _holder_of(sender, _id_of(activity.get("object")))
+        accounts |= {holder} if holder else set()
     return accounts
+
+
+def _holder_of(sender: str | None, deleted: str | None) -> str | None:
+    """Return one account here holding what ``sender`` deletes; taking it down runs once."""
+    if not sender or not deleted:
+        return None
+    if same_actor(deleted, sender):
+        # Only an account whose key is held can be verified once its server stops serving it.
+        if not FediRemoteKey.objects.filter(owner__in=actor_spellings(sender)).exists():
+            return None
+        followed = FediFollower.objects.filter(remote_actor_id__in=actor_spellings(sender))
+        return _first(followed.values_list("actor__user__username", flat=True)) or _anyone(sender)
+    # As Mastodon: an account deletes only what its own server published.
+    spellings = note_spellings(deleted)
+    if not spellings or not server_of(sender) or server_of(deleted) != server_of(sender):
+        return None
+    address = address_in(deleted)[:NOTE_ID_MAX]
+    for named in (_thread_owner(address, sender), _held_for(sender, deleted), _told(spellings)):
+        if named:
+            return named
+    kept = (
+        FediRemoteActivity.objects.filter(object_id=address),
+        FediRemoteReview.objects.filter(ap_id__in=spellings),
+        FediRemoteTvReview.objects.filter(ap_id__in=spellings),
+        FediRemoteList.objects.filter(note_id=address),
+    )
+    return _anyone(sender) if any(rows.exists() for rows in kept) else None
+
+
+def _first(names) -> str | None:
+    return next(iter(names[:1]), None)
+
+
+def _anyone(sender: str) -> str | None:
+    """Return a member following ``sender``, else the first account here."""
+    following = FediFollowing.objects.filter(remote_actor_id__in=actor_spellings(sender))
+    return _first(following.values_list("actor__user__username", flat=True)) or _first(
+        FediActor.objects.order_by("pk").values_list("user__username", flat=True)
+    )
+
+
+def _thread_owner(address: str, sender: str) -> str | None:
+    if not FediReply.objects.filter(ap_id=address).exists():
+        return None
+    return next(iter(_answered_here([address])), None) or _anyone(sender)
+
+
+def _held_for(sender: str, deleted: str) -> str | None:
+    from fedi.services.spam import held_address
+
+    held = FediInboxActivity.objects.filter(
+        held_sender=held_address(sender),
+        held_note_id=held_address(deleted),
+        status__in=[FediInboxActivity.HELD, FediInboxActivity.RECEIVED],
+    )
+    return _first(held.values_list("actor__user__username", flat=True))
+
+
+def _told(spellings: list[str]) -> str | None:
+    told = Notification.objects.filter(object_id__in=spellings)
+    return _first(told.values_list("recipient__username", flat=True))
 
 
 def _answered_here(addresses: list[str]) -> set[str]:

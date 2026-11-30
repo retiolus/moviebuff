@@ -11,10 +11,11 @@ from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, Exists, F, Max, Q, QuerySet, Window
-from django.db.models.functions import RowNumber
+from django.db.models.functions import RowNumber, Upper
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -55,29 +56,25 @@ from fedi.models import (
 from fedi.services.accounts import SUSPEND, is_removed, without_removed
 from fedi.services.blocks import kept_apart, unseen_by
 from fedi.services.domains import is_suspended
-from fedi.spoilers import content_warning
+from fedi.services.markup import mentioned_names
+from fedi.services.pieces import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import address_spellings, is_local_iri, peer_link, remote_profile_url
 from moviebuff.visibility import may_read_ours, readable
 
-# How long a pending request keeps refreshing itself before the page gives up
-# and waits for the member to come back. An Accept normally lands in seconds;
-# a locked account can sit pending for days and must not poll forever.
+# How long a pending request keeps refreshing: a locked account can sit pending for days.
 FOLLOW_SETTLE_SECONDS = 120
 
 FOLLOW_LIST_PAGE_SIZE = 24
 
 FOLLOWING = "following"
 FOLLOWERS = "followers"
-# Who asked to follow and is waiting for an answer: shown to the member asked.
 REQUESTS = "requests"
 
-# Distinguishes "nobody looked it up yet" from "looked it up, there is none".
 _UNKNOWN = object()
 
-# The two shapes a post of ours is addressed by: the note itself, and the
-# activity that published it. Both are minted from a UUID (see ``fedi.urls``).
+# The two shapes a post of ours is addressed by: the note and its activity, both minted from a UUID.
 _OUR_NOTE = re.compile(r"^/notes/([0-9a-fA-F-]{36})$")
 _OUR_ACTIVITY = re.compile(r"^/activities/([0-9a-fA-F-]{36})$")
 
@@ -94,9 +91,7 @@ def _our_path(url: str) -> str:
 def _minted(name: str, raw: str) -> str:
     """Return the address this server would mint for that identifier, or "".
 
-    An address is looked up under the spelling this server wrote, never under
-    the one that was pasted: a note's identifier is minted from a UUID, and a
-    UUID has one canonical spelling however it was copied.
+    A UUID has one canonical spelling however it was pasted; look it up under ours.
     """
     try:
         canonical = uuid_module.UUID(raw)
@@ -133,33 +128,16 @@ def _ours(path: str, reader) -> str | None:
     if not published or not may_read_ours(reader, published):
         return None
     note = urlparse(published.object_id).path.rstrip("/")
-    # An activity carrying no note of ours — a Like, a Follow — is not a post,
-    # whatever else it names.
+    # An activity carrying no note of ours (a Like, a Follow) is not a post.
     return note if _OUR_NOTE.match(note) else None
 
 
 def post_page_for(url: str, *, reader: AbstractBaseUser | AnonymousUser | None) -> str | None:
     """Return the page here that opens the post at ``url`` for ``reader``, if there is one.
 
-    A post has an address wherever it was written, and pasting that address is
-    how somebody asks to read it here. Ours answers at the address itself; a
-    peer's answers at the page this server minted for it when the post arrived,
-    with the origin one click from there.
-
-    A peer's post is looked for by the identifier it carries and by the address
-    it says a reader should open, because those differ on most servers and the
-    one in a reader's clipboard is the second. Both are looked for under every
-    spelling of what was pasted (see :func:`fedi.utils_remote.address_spellings`),
-    so a link that came back from a browser's bar with a slash on the end, or
-    from a share sheet with words added to it, still names the post it names.
-
-    Nothing is dereferenced: a post this server never received has no page here,
-    and dialling a stranger's server from a search box is not how it should get
-    one. Nor does a post ``reader`` may not read, which is how its page answers
-    them too: a search is not a way to learn what this server holds.
+    Nothing is fetched; an unreadable post has no page, so a search reveals nothing held.
     """
-    # Both pages this could name are served only where federation is on, so a
-    # server with it off has no post to open rather than one that 404s.
+    # Both pages are served only where federation is on.
     if not settings.ACTIVITYPUB_ENABLED:
         return None
     spellings = address_spellings(url)
@@ -173,8 +151,7 @@ def post_page_for(url: str, *, reader: AbstractBaseUser | AnonymousUser | None) 
         FediRemoteActivity.objects.filter(Q(object_id__in=spellings) | Q(ap_id__in=spellings))
         .order_by("-created_at")
         .first()
-        # Unindexed and asked last: what a note says to open is written inside
-        # the payload, and only a post neither identifier matched needs it.
+        # Unindexed and asked last: the address is inside the payload.
         or FediRemoteActivity.objects.filter(payload__object__url__in=spellings)
         .order_by("-created_at")
         .first()
@@ -188,9 +165,7 @@ def post_page_for(url: str, *, reader: AbstractBaseUser | AnonymousUser | None) 
 def standing_post(row: FediRemoteActivity) -> FediRemoteActivity:
     """Return the post that stands for ``row``'s note: the last one stored about it.
 
-    Whoever may read the note is decided on that one, by the page that opens it
-    and by every link that offers to: an author who narrowed a post narrowed it
-    for both.
+    Who may read the note is decided on that one: a narrowed post is narrowed for both.
     """
     if not row.object_id:
         return row
@@ -206,20 +181,10 @@ def standing_post(row: FediRemoteActivity) -> FediRemoteActivity:
 def newest_per_note(qs):
     """Narrow ``qs`` to one activity per note: the last one stored about it.
 
-    An edit federates as a second activity carrying the same object
-    (ActivityPub §6.3), so a feed that showed every activity would show the
-    viewing once for the grade and once for the correction. Which of the two
-    wins is settled here, and settled in SQL: what the page reads is the twenty
-    rows it is going to draw, not every row the account ever posted so that
-    Python can throw all but twenty of them away.
-
-    The last one stored, not the latest ``published`` — that is what walking the
-    rows newest-first and keeping the first of each note came to, and a peer is
-    free to send us an edit before the post it edits.
+    The last stored, not the latest ``published``: a peer may send an edit before its post.
     """
     known = qs.exclude(object_id="")
-    # values() before annotate() is what makes this a GROUP BY; the trailing
-    # values() is what makes it usable as the right-hand side of an IN.
+    # values() before annotate() makes the GROUP BY; the trailing values() makes it usable in an IN.
     keep = known.order_by().values("object_id").annotate(newest=Max("id")).values("newest")
     return known.filter(id__in=keep)
 
@@ -229,24 +194,7 @@ def posts_held(
 ) -> dict[str, dict]:
     """Return what this server holds about each of those posts that ``reader`` may read.
 
-    ``note`` is the post as its author wrote it, ``author`` how a card names
-    them, ``href`` the page this server opens it on, ``by`` the peer who sent
-    it, ``""`` for one of ours, and ``visibility`` who it is for, in the four
-    degrees a card is labelled with. Read for a whole page
-    of notes at once, and shared with whoever else needs to point at a post —
-    an answer, for one, has no page of its own and is read at an anchor on the
-    page of what it answers.
-
-    Both tables, peers' first and ours second: a post of ours is one we are sure
-    of, and a peer's row claiming the same address — which the host check on the
-    way in already makes impossible — would not be allowed to stand for it.
-
-    Oldest first in each, so that an edit stored beside the post it supersedes
-    is the one left in the mapping.
-
-    A peer's post ``reader`` may not read — a user, or ``None`` for nobody in
-    particular — is left out as though it were not held: whatever points at it
-    then says no more than what points at it already said.
+    Peers' table first, ours second (ours wins); oldest first, so a later edit is kept.
     """
     note_ids = {note_id for note_id in note_ids if note_id}
     if not note_ids:
@@ -277,7 +225,6 @@ def posts_held(
                 display_name=row["remote_actor__display_name"] or "",
                 avatar=row["remote_actor__avatar_url"] or "",
             ),
-            # A peer's post is read on the page this server minted for it.
             "href": reverse("remote_note", args=[row["id"]]),
             "by": row["remote_actor__id"],
             "visibility": reach_of(row["audience"], listed=row["listed"]),
@@ -290,7 +237,6 @@ def posts_held(
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
-    # Nobody reaches a suspended member, whatever of theirs a peer's post points at.
     if suspended := blocked_accounts(SUSPEND):
         ours = ours.exclude(actor__actor_id__in=suspended)
     for row in ours.order_by("created_at").values(
@@ -308,7 +254,6 @@ def posts_held(
                 display_name=row["actor__user__userprofile__display_name"] or "",
                 avatar=row["actor__user__userprofile__avatar_url"] or "",
             ),
-            # A post of ours is at home under its own address.
             "href": row["object_id"],
             "by": "",
             "visibility": row["visibility"],
@@ -319,10 +264,7 @@ def posts_held(
 def panel_id_for(target_actor_id: str) -> str:
     """Return the DOM id of the button that acts on ``target_actor_id``.
 
-    A page may carry one button per account, and HTMX swaps whatever the id
-    selects: sharing a single id would redraw the first row whichever one the
-    reader clicked. Deriving it from the target also keeps the id stable across
-    the reply to the POST, which is rendered by a different view.
+    One id per account: a shared id makes HTMX redraw the first row; stable across the POST.
     """
     digest = hashlib.blake2s(target_actor_id.encode("utf-8"), digest_size=6).hexdigest()
     return f"follow-{digest}"
@@ -349,18 +291,11 @@ def follow_offer(
 ):
     """Return the follow button for an account named only by its id and handle.
 
-    Where a page holds accounts rather than rows of a collection — the
-    notifications list — this is what turns the two strings such a row carries
-    into the three addresses the button posts to. A follow list has richer rows
-    and builds them from those; see ``_row_follow_panel`` in ``fedi/views.py``.
-
-    ``None`` when there is nobody to offer it to, or when the handle says
-    nothing this server can address.
+    ``None`` when there is nobody to offer it to or the handle cannot be addressed.
     """
     if viewer is None or not getattr(viewer, "is_authenticated", False) or not actor_id:
         return None
-    # "@name" for one of ours, "@name@host" for a peer's. The handle is what a
-    # row stores; the id is what says which of the two it is.
+    # "@name" for one of ours, "@name@host" for a peer's; the id says which.
     parts = (handle or "").lstrip("@").split("@")
     username = parts[0] if parts and parts[0] else ""
     if not username:
@@ -387,7 +322,6 @@ def follow_offer(
         state_url=state_url,
         handle=handle,
         next_url=next_url,
-        # A list of them would otherwise be a list of polls.
         live=False,
         relation=relation,
         approves=approves,
@@ -407,12 +341,9 @@ def relations_of(viewer, target_actor_ids) -> dict:
     }
 
 
-# What each reason a request is stuck comes to, said to the person who sent it.
-# A reader wants to know whose side the trouble is on and whether to wait, not
-# which address answered what — so nothing here names a host or a status code,
-# and none of it says "error".
+# Said to the sender of a stuck request: whose side the trouble is on, never a host or status code.
 FOLLOW_TROUBLE = {
-    FediFollowing.NO_SUCH_ACCOUNT: _("Their server says it has no account by that name."),
+    FediFollowing.NO_SUCH_ACCOUNT: _("There is no account by that name."),
     FediFollowing.SERVER_SILENT: _("Their server has not answered."),
     FediFollowing.SERVER_REFUSED: _("Their server would not take the request."),
     FediFollowing.DELIVERY_STOPPED: _(
@@ -424,9 +355,7 @@ FOLLOW_TROUBLE = {
 def follow_trouble(last_error: str) -> dict:
     """Say what is wrong with a stuck request, and whether it is still running.
 
-    Anything not in the vocabulary is nothing to show. Rows written before there
-    was one hold the text of an exception, which is precisely what a reader is
-    not being handed any more.
+    Anything outside the vocabulary shows nothing: a row may hold free text.
     """
     if not last_error:
         return {"trouble": "", "still_trying": False}
@@ -450,11 +379,7 @@ def follow_panel(
 ) -> dict:
     """Return the context the follow button needs to render its three states.
 
-    ``live`` is turned off where a page shows many buttons at once: one poll
-    per pending row would multiply a page into a burst of requests. ``relation``
-    lets such a page hand over the row it already read, so the buttons cost one
-    query between them rather than one each; ``approves``, whether the account
-    answers each follow itself, likewise.
+    ``live`` is off on pages of many buttons; ``relation`` and ``approves`` save queries.
     """
     if relation is _UNKNOWN:
         following = following_for(viewer, target_actor_id)
@@ -478,8 +403,7 @@ def follow_panel(
         "handle": handle,
         "next_url": next_url,
         "can_act": viewer is not None and viewer.is_authenticated,
-        # Asked of an account only where the button says something about it:
-        # following it, there is nothing left to ask.
+        # Asked only where the button says something about it.
         "approves": (
             False
             if state == FediFollowing.ACCEPTED
@@ -493,10 +417,7 @@ def follow_panel(
 def account_controls(viewer, target_actor_id: str) -> dict:
     """Return what the Block and Mute controls on an account's page need, in one query.
 
-    Nothing to offer to a visitor, nor to a member on their own page.
-    ``blocked_by`` is whether that account blocked the viewer, here or from its
-    own server; ``apart``, whether a block stands either way, which is what
-    empties the page.
+    ``blocked_by``: that account blocked the viewer; ``apart``: a block either way.
     """
     actor = actor_of(viewer)
     if actor is None or not target_actor_id or same_actor(target_actor_id, actor.actor_id):
@@ -548,17 +469,23 @@ def described_account(actor_id: str) -> dict:
     return _describe([SimpleNamespace(remote_actor_id=actor_id)])[0]
 
 
+def moviebuff_hosts() -> frozenset[str]:
+    """Return the servers of the accounts known here that run MovieBuff."""
+    return frozenset(
+        FediRemoteActor.objects.filter(is_moviebuff=True)
+        .order_by()
+        .values_list("host", flat=True)
+        .distinct()
+    )
+
+
 def approves_followers(actor_id: str) -> bool:
     """Whether the account at ``actor_id`` answers each follow itself."""
     return approvals_of([actor_id]).get(actor_id, False)
 
 
 def approvals_of(actor_ids: Iterable[str]) -> dict[str, bool]:
-    """Say, for each of those accounts, whether it answers each follow itself.
-
-    Two queries whatever the count — this server's members, and everyone else's —
-    for a page that draws a follow button per account.
-    """
+    """Say, for each of those accounts, whether it answers each follow itself."""
     ids = set(actor_ids)
     local = {actor_id for actor_id in ids if is_local_iri(actor_id)}
     found = dict(
@@ -575,8 +502,7 @@ def approvals_of(actor_ids: Iterable[str]) -> dict[str, bool]:
 def follow_counts(actor, *, include_pending: bool = False) -> dict:
     """Return how many accounts ``actor`` follows, is followed by, and is asked by.
 
-    The requests are counted only with ``include_pending``: they are the
-    member's own business, like the requests they sent.
+    Requests are counted only with ``include_pending``: they are the member's own business.
     """
     if actor is None:
         return {FOLLOWING: 0, FOLLOWERS: 0, REQUESTS: 0}
@@ -594,9 +520,7 @@ def follow_counts(actor, *, include_pending: bool = False) -> dict:
 def _without_the_suspended(actor) -> tuple[QuerySet, QuerySet]:
     """Return whom ``actor`` follows and who follows them, suspended accounts left out.
 
-    A follow is kept through the weeks before a suspended account goes, and no
-    page names the account meanwhile, the member's own included: there is
-    nothing of it left to open.
+    A follow is kept through the weeks before a suspended account goes, but no page names it.
     """
     suspended = blocked_accounts(SUSPEND)
     return (
@@ -608,10 +532,7 @@ def _without_the_suspended(actor) -> tuple[QuerySet, QuerySet]:
 def follow_rows(actor, kind: str, *, include_pending: bool = False) -> list[dict]:
     """Describe the accounts on one side of ``actor``'s relationships.
 
-    ``kind`` is :data:`FOLLOWING`, :data:`FOLLOWERS` or :data:`REQUESTS`. A
-    request nobody has accepted yet is shown to the member who made it, or who
-    was asked, and to no one else, which is also what the ActivityPub
-    collections publish.
+    ``kind`` is :data:`FOLLOWING`, :data:`FOLLOWERS` or :data:`REQUESTS`; the latter show to both.
     """
     if actor is None:
         return []
@@ -653,11 +574,13 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
         return {
             "actor_id": actor_id,
             "is_local": True,
+            "known": True,
             "actionable": True,
             "username": user.username,
             "host": "",
             "handle": f"@{user.username}",
-            "display_name": user.username,
+            "display_name": profile.name if profile else user.username,
+            "url": reverse("actor", args=[user.username]),
             "avatar_url": getattr(profile, "avatar_url", "") or "",
             "approves": bool(getattr(profile, "approves_followers", False)),
         }
@@ -670,20 +593,23 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
         host = remote_actor.host or host
         display_name = remote_actor.display_name
         avatar_url = remote_actor.avatar_url
-    # A follower row carries what the other server said about itself when it
-    # subscribed, which is all we have for an account nobody here looked up.
+    # A follower row carries what the other server said of itself, all we have for an unknown
+    # account.
     display_name = display_name or getattr(row, "display_name", "") or username
     avatar_url = avatar_url or getattr(row, "avatar_url", "")
+    # An IRI with no name, or a name no address can hold, has no follow URL; removal needs neither.
+    url = remote_profile_url(host, username) if username and host else ""
     return {
         "actor_id": actor_id,
         "is_local": False,
-        # An IRI with no name in it cannot be turned back into a follow URL, and
-        # neither can a name no address can hold. Removing them needs neither.
-        "actionable": bool(username and host and remote_profile_url(host, username)),
+        "known": remote_actor is not None,
+        "actionable": bool(url),
         "username": username,
         "host": host,
-        "handle": f"@{username}@{host}" if username and host else actor_id,
-        "display_name": display_name or actor_id,
+        # An account with no name is known by its server alone: its address is digits nobody reads.
+        "handle": f"@{username}@{host}" if username and host else host or actor_id,
+        "display_name": display_name or (_("Unknown account") if host else actor_id),
+        "url": url,
         "avatar_url": peer_link(avatar_url),
         "approves": bool(getattr(remote_actor, "approves_followers", False)),
     }
@@ -692,26 +618,19 @@ def _describe_one(row, local_actor, remote_actor) -> dict:
 def _handle_of(actor_id: str) -> tuple[str, str]:
     """Return the handle an actor IRI implies, for an account never cached here.
 
-    The host comes off the name as well as the front of it: Takahē, and so every
-    NeoDB instance, writes an actor's address as ``/@alice@their.host/``, and the
-    whole of that last segment read as a name gives ``alice@their.host``. No
-    fediverse name may hold an ``@``, so what follows the first one is the host
-    saying itself twice.
+    Takahē and NeoDB write ``/@alice@their.host/``; a digits-only segment (Mastodon) is no name.
     """
     parsed = urlparse(actor_id)
-    username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
-    return username.split("@", 1)[0], parsed.hostname or ""
+    username = parsed.path.rstrip("/").rsplit("/", 1)[-1].lstrip("@").split("@", 1)[0]
+    return ("" if username.isdigit() else username), parsed.hostname or ""
 
 
-# How many answers a card shows before it gives up and points at the thread.
-# Two is what fits under a post without the post becoming the smaller half of
-# what is drawn.
+# How many answers a card shows before pointing at the thread.
 REPLY_PREVIEW = 2
 
 
-# Who reads a page and who acts on it are one account, except for a member who
-# turned federation off: they read as themselves and act as nobody (see
-# fedi.views.acting_actor). What takes both says so with ``reader``.
+# Reader and actor are one account, except for a member who turned federation off: reads as
+# themselves, acts as nobody (``fedi.views.acting_actor``). What takes both says so with ``reader``.
 AS_VIEWER = object()
 
 
@@ -724,19 +643,7 @@ def replies_under(
 ) -> dict:
     """Return the last few answers to each post on a page, oldest first.
 
-    Read for the whole screenful at once, and cut to size in the database
-    rather than in Python: a feed of twenty posts, one of which has four
-    hundred answers, must not load four hundred rows to draw two of them.
-
-    Picked newest first because the end of a conversation is the part worth
-    showing, and handed back oldest first because that is the order a
-    conversation is read in.
-
-    An answer that is itself one of the posts on the page is left out of the
-    thread under the post it answers. Both are drawn from the same screenful —
-    a followed account's answer is a card of its own and a line under what it
-    answers — and a reader met the same words twice, a few centimetres apart.
-    The card is the one that stays, because it is why the page holds either.
+    Cut to size in the database; an answer that is itself a post on the page is left out.
     """
     ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
     if not ids:
@@ -764,18 +671,7 @@ def replies_under(
 def reply_author(reply) -> dict:
     """How an answer names whoever wrote it: name, handle, avatar, and page.
 
-    The same four fields a byline reads off a post, built the same way, because
-    an answer is drawn by the same shape a post is and one of them saying
-    "bob" while the other says "bob@peer.example" is two components, not one.
-
-    The page is on this server, always. A peer's account has one — the one a
-    byline already points at — and the address stored beside the answer is the
-    one on *their* server, which is where the words came from and not where a
-    reader of this site should be sent. An account this server has never heard
-    of resolves to the same address: the page discovers it when it is opened,
-    so one link serves the known and the unknown alike.
-
-    One of ours is left as it is: what was stored for it is already a page here.
+    The page is always on this server, never the peer's stored address; one of ours stays as stored.
     """
     actor_id = reply.author_actor_id or ""
     name = reply.author_display_name or reply.author_username or ""
@@ -787,8 +683,7 @@ def reply_author(reply) -> dict:
             "avatar": reply.author_avatar_url,
             "is_local": True,
         }
-    # The last segment of the address, which is what every server minting an
-    # actor id out of a username puts there.
+    # The last segment, as every server minting an actor id from a username puts it.
     username = reply.author_username or urlparse(actor_id).path.rstrip("/").rsplit("/", 1)[
         -1
     ].lstrip("@")
@@ -808,14 +703,11 @@ def reply_author(reply) -> dict:
 def post_pages(note_ids) -> dict[str, str]:
     """Return this server's page for each of those posts, whoever published one.
 
-    One query for a whole thread. Every answer needs it — an answer has no page
-    of its own and is read at an anchor on the page of what it answers — and
-    resolved one at a time it was a query per answer drawn.
+    One query for a whole thread: an answer has no page and is read at an anchor on its parent's.
     """
     wanted = {note_id for note_id in note_ids if note_id}
     if not wanted:
         return {}
-    # A post of ours is at home under its own address, which is already a page.
     pages = {note_id: note_id for note_id in wanted if is_local_iri(note_id)}
     elsewhere = wanted - set(pages)
     if elsewhere:
@@ -829,11 +721,7 @@ def post_pages(note_ids) -> dict[str, str]:
 
 
 def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
-    """Return how many live answers hang from each of those posts, that the viewer may read.
-
-    One query for a whole page of them. A count per row is a query per row, and
-    a film with a dozen entries from elsewhere draws a dozen rows.
-    """
+    """Return how many live answers hang from each of those posts, that the viewer may read."""
     wanted = {note_id for note_id in note_ids if note_id}
     if not wanted:
         return {}
@@ -846,27 +734,18 @@ def reply_counts(note_ids, viewer_actor=None) -> dict[str, int]:
     return _tallied(counted, "parent_note_id")
 
 
-# What a row shows for a post nobody has touched, and for a viewing that never
-# published one at all — a row with no address to count anything under. Every
-# key a strip reads is here, because a count the template cannot resolve is not
-# a blank on the screen but a template error.
+# What a row shows for a post nobody touched, or a viewing that published none.
+# Every key a strip reads is here: a count the template cannot resolve is a template error.
 NO_STRIP = {**NO_REACTIONS, "note_id": "", "permalink": "", "replies": 0}
 
 
 def strips_for(note_ids, viewer_actor=None, *, reader=AS_VIEWER) -> dict[str, dict]:
     """Return everything a row needs to draw a post's strip, by note id.
 
-    The three readings a page of posts wants — what has been put on them, how
-    many answers hang from them, and the page this server opens each on —
-    gathered in three queries for the whole page rather than three per row.
-
-    A list of reviews on a film's page is a list of posts and offers what a post
-    offers, which is where this is wanted: the film page and a series' page draw
-    the same strip the feed does, without building the whole card.
+    Reactions, answer counts and pages.
     """
-    # Asked under whatever spelling the caller holds — a review row keeps the
-    # id as the peer minted it, slash and all — and read under the one every
-    # table is keyed on. Answered under the caller's, so the row finds its strip.
+    # Asked under the caller's spelling (a review row keeps the peer's id, slash and all), read
+    # under the keyed one.
     asked = {note_id: normalize_ap_id(note_id) for note_id in dict.fromkeys(note_ids) if note_id}
     ids = list(dict.fromkeys(asked.values()))
     if not ids:
@@ -889,14 +768,7 @@ def strips_for(note_ids, viewer_actor=None, *, reader=AS_VIEWER) -> dict[str, di
 def strip_replies(replies, viewer_actor=None) -> None:
     """Hang on each answer what has been put on it, for the whole page at once.
 
-    An answer is a post and can be liked like one, so it needs the same tally
-    the post above it carries. Counted here rather than by the template, which
-    would ask once per answer drawn.
-
-    Whose it is comes with it, because that is what decides whether it may be
-    taken back — and it is read off the answer's own author rather than off
-    anything the page sends back later. So does whether a moderator removed it,
-    which a thread draws in its place instead of the answer.
+    Whose it is, and whether a moderator removed it, are read off the answer's own author and row.
     """
     if not replies:
         return
@@ -914,48 +786,33 @@ def strip_replies(replies, viewer_actor=None) -> None:
         reply.mine = bool(reader) and reply.author_actor_id == reader
         reply.author = reply_author(reply)
         page = pages.get(reply.parent_note_id, "")
-        # An answer has no page of its own: it is read at an anchor on the page
-        # of the post it hangs from, which is what its menu and its moment open
-        # and what a card in a feed sends whoever wants to answer it.
+        # An answer has no page: it is read at an anchor on the page of the post it hangs from.
         reply.permalink = f"{page}#reply-{reply.id}" if page else ""
-        # Ours was published here, so there is no elsewhere to offer.
         reply.origin_url = "" if is_local_iri(reply.ap_id) else peer_link(reply.ap_id)
-        # Where a preview is being drawn there is no thread to be a level of.
-        # :func:`flatten_thread` says otherwise for the pages that have one.
+        # A preview has no thread to be a level of; :func:`flatten_thread` says otherwise.
         reply.level = 1
         reply.answers = ""
         reply.warning = content_warning(reply.raw)
 
 
-# How deep a thread is drawn before it comes back to the margin. Past two, the
-# column left for the words is narrower than the words, and an exchange nobody
-# can read is not an exchange that was kept. What the shape stops saying, the
-# answer says in a line of its own.
+# How deep a thread is drawn before it returns to the margin: past two the words column is narrower
+# than the words.
 THREAD_INDENT_MAX = 2
 
-# How many answers one page of a thread holds. A conversation this long is rare
-# and a page of three hundred avatars is not; the walk that goes and gets a
-# peer's thread is capped well under this already.
+# Answers per thread page; the walk that fetches a peer's thread is capped well under this.
 THREAD_PAGE_SIZE = 50
 
 
 def flatten_thread(roots) -> list:
     """Return a thread as one list, depth first, each answer knowing its level.
 
-    A tree in the database and a list on the page. Two levels are drawn as two
-    columns and everything under them comes back to the second, carrying the
-    name of whoever it answers so that nothing is lost by not indenting it.
-
-    Depth first, so an answer is followed by what was said back to it rather
-    than by the next answer to the post — which is the order the conversation
-    happened in, and the only order in which a flattened level reads.
+    Two levels are indented; deeper ones return to the second, naming whom they answer.
     """
     flat: list = []
     stack = [(reply, 1, "") for reply in reversed(list(roots))]
     while stack:
         reply, depth, answered = stack.pop()
         reply.level = min(depth, THREAD_INDENT_MAX)
-        # Named only where the indent ran out: above that the shape says it.
         reply.answers = answered if depth > THREAD_INDENT_MAX else ""
         flat.append(reply)
         # A removed answer says nothing of itself, its author's name included.
@@ -970,14 +827,30 @@ def flatten_thread(roots) -> list:
     return flat
 
 
+def names_in_peer_entries(entries) -> dict[str, frozenset[str]]:
+    """The accounts each peer's entry names in its note's ``Mention`` tags, keyed by its ``ap_id``.
+
+    Read from the notes kept, the latest edit last, in one query for a page.
+    """
+    wanted = {normalize_ap_id(entry.ap_id): entry for entry in entries if entry.ap_id}
+    if not wanted:
+        return {}
+    named = {}
+    for object_id, author, tags in (
+        FediRemoteActivity.objects.filter(object_id__in=wanted)
+        .order_by("created_at")
+        .values_list("object_id", "remote_actor_id", "payload__object__tag")
+    ):
+        entry = wanted[object_id]
+        if same_actor(author, entry.remote_actor_id):
+            named[entry.ap_id] = mentioned_names({"tag": tags})
+    return named
+
+
 def note_address(row) -> str:
     """Return the address of the note a shelf row published, or an empty string.
 
-    A viewing of a film and a viewing of an episode both publish one and both
-    keep its address, so the reading is here rather than once per app. Empty
-    where the row published nothing — federation off, an import, or a row older
-    than this server keeping the address — and a page with nothing to point at
-    offers no way into a conversation rather than a dead link into one.
+    Empty for federation off, an import or an old row: no dead link into a conversation.
     """
     note_id = getattr(row, "ap_object_id", "")
     if note_id:
@@ -994,8 +867,7 @@ def _tallied(rows, key: str) -> dict:
 def reply_choices(cap: str) -> list[tuple[str, str]]:
     """The visibilities an answer may take beneath ``cap``, with what each is called.
 
-    An answer always names somebody, so the narrowest degree is the accounts it
-    names rather than a note to oneself.
+    An answer always names somebody: its narrowest degree is its named accounts, not a note to self.
     """
     labels = {
         **dict(Visibility.choices),
@@ -1007,9 +879,7 @@ def reply_choices(cap: str) -> list[tuple[str, str]]:
 def _reach_of_posts(note_ids) -> dict[str, tuple[str, str]]:
     """Map each post, and the post its thread hangs from, to who it was written for.
 
-    ``(visibility, root)`` per note, in three queries whatever the count — a post
-    of ours, a peer's, and an answer held as nothing else — read the way
-    :func:`fedi.services.reactions._holding` reads one.
+    ``(visibility, root)`` per note in three queries.
     """
     answers = {
         ap_id: (audience, root, to)
@@ -1038,17 +908,14 @@ def _reach_of_posts(note_ids) -> dict[str, tuple[str, str]]:
 def reactions_for(note_ids, viewer_actor=None) -> dict:
     """Return, for each post on a page, what has been put on it and by whom.
 
-    Reactions come from two directions — peers Like ours, and accounts here
-    Like theirs — and a card shows one number for each kind, so both tables are
-    counted and added. Read for the whole screenful at once: a count per card
-    would be four queries a card, and a feed draws twenty of them.
+    Peers Like ours and accounts here Like theirs: both tables are counted and added.
     """
     ids = [note_id for note_id in dict.fromkeys(note_ids) if note_id]
     if not ids:
         return {}
 
-    # An account that cannot post to the fediverse cannot like or boost anything
-    # on it either, and is shown the numbers rather than controls that would refuse.
+    # An account that cannot post to the fediverse cannot like or boost: it is shown numbers, not
+    # controls.
     empty = {
         "likes": 0,
         "shares": 0,
@@ -1061,24 +928,22 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
     }
     tally = {note_id: dict(empty) for note_id in ids}
 
-    # A post written for fewer than everyone takes no boost, and an answer to it
-    # reaches no wider than it does: see fedi.services.reactions, whose rules
-    # these are, read for a whole page.
+    # A post written for fewer than everyone takes no boost, and an answer reaches no wider
+    # (``fedi.services.reactions``).
     reach = _reach_of_posts(ids)
     for note_id in ids:
         own, root = reach.get(note_id, (Visibility.PUBLIC, ""))
         cap = narrower(own, reach[root][0]) if root in reach else own
         tally[note_id]["open_to_all"] = own in OPEN_VISIBILITIES
         tally[note_id]["reply_choices"] = reply_choices(cap)
-        # An answer starts as wide as it may be, the way Mastodon's starts at
-        # its parent's: the account's default is about its entries.
+        # An answer starts as wide as it may be, as on Mastodon; the account's default is about its
+        # entries.
         tally[note_id]["reply_default"] = cap
 
     from_peers = (
         (FediLike, "likes"),
         (FediShare, "shares"),
     )
-    # Nor a reaction of a suspended account: what it did is out of sight here.
     gone = blocked_accounts(SUSPEND)
     for model, field in from_peers:
         counted = _tallied(
@@ -1118,16 +983,7 @@ def reactions_for(note_ids, viewer_actor=None) -> dict:
 def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=False) -> list[dict]:
     """Return a peer's answers, shaped like the posts on their page.
 
-    An answer is not a post and is not kept as one — see
-    :func:`fedi.services.replies.keep_answer_in_thread` — so the query that
-    reads a peer's posts cannot read it. It is shaped here into the same keys
-    instead, the way :func:`shared_rows` shapes a boost, so that the loop
-    drawing the cards need know nothing about which table a row came from.
-
-    A page of an account is the whole of what this server knows they said, and
-    their answers were the half of it with nowhere to appear: kept under the
-    posts they answer, they were readable only by whoever thought to open the
-    right one.
+    Not kept as posts (``keep_answer_in_thread``), so shaped like :func:`shared_rows`.
     """
     held = FediReply.objects.readable_by(viewer_actor).filter(
         author_actor_id=actor_id, deleted_at__isnull=True
@@ -1142,16 +998,13 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=Fa
     )
     return [
         {
-            # The note as its author wrote it, wrapped in the activity that
-            # would have carried it, because that is the shape a card is read
-            # from either way.
+            # The note wrapped in the activity that would have carried it: the shape a card is read
+            # from.
             "payload": {"type": "Create", "object": reply.raw or {}},
             "at": reply.published,
             "audience": reply.audience,
             "listed": is_listed({"object": reply.raw or {}}),
-            # An answer has no page of its own here. It is read where it was
-            # said: on the page of the post it hangs from, at the anchor its own
-            # id makes.
+            # Read where it was said: on its parent's page, at its own anchor.
             "local_url": _anchor_in(pages.get(reply.parent_note_id), reply.id),
         }
         for reply in answers
@@ -1161,8 +1014,7 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=Fa
 def under_a_post_about_a_title() -> Q:
     """Answers in a conversation that began from a post naming a film or a series.
 
-    An answer is kept under the post its thread hangs from, and that post —
-    ours or a peer's — already says whether it is about a title.
+    An answer is kept under the post its thread hangs from, which says whether it is about a title.
     """
     return Q(
         parent_note_id__in=FediActivity.objects.filter(about_a_title=True).values("object_id")
@@ -1182,26 +1034,7 @@ def shared_rows(
 ) -> list[dict]:
     """Return the posts those accounts passed on, shaped like their own posts.
 
-    A boost is a row in a table of its own — the post it carries belongs to
-    whoever wrote it — so it cannot be read by the query that reads the rest of
-    a feed. It is shaped here into the same keys instead, so that the merge
-    below and the loop that draws the cards need know nothing about it beyond
-    who passed it on.
-
-    A post by an account the reader already follows is left out: it reaches
-    them attributed to its author anyway, and a boost of it would be the same
-    post twice on one screen.
-
-    An answer passed on is a post passed on. It used to be dropped here for the
-    reason the feeds dropped one — that half a conversation reads as nothing —
-    and it now arrives carrying the line that says what it answers, so a card
-    reads as an answer somebody thought worth sharing rather than as a stray
-    remark. See :mod:`fedi.answers`.
-
-    A boost carries the post as it was when it was passed on, and the post is
-    drawn as it stands — its newest version, and only if ``reader`` may read
-    that one: an author who narrowed a post since it was boosted is believed.
-    Nor is a boost shown that either account is kept from ``reader`` by.
+    Left out when the reader follows the author.
     """
     standing = readable_posts(
         newest_per_note(
@@ -1235,8 +1068,7 @@ def shared_rows(
             "payload": now[boost.activity.object_id].payload,
             "audience": now[boost.activity.object_id].audience,
             "listed": now[boost.activity.object_id].listed,
-            # When the boost reached us, not when the post was written: it is
-            # the passing on that is new, and a feed is ordered by what is new.
+            # When the boost reached us: the passing on is what is new.
             "at": boost.created_at,
             "remote_actor__id": boost.activity.remote_actor_id,
             "remote_actor__username": boost.activity.remote_actor.username,
@@ -1254,12 +1086,7 @@ def shared_rows(
 def audiences_readable_by(user, remote_actor_id: str) -> tuple[str, ...]:
     """Say which of a peer's posts ``user`` may read outside a feed.
 
-    Everyone reads what was written for everyone. What was written for the
-    author's followers is read here by a member who follows them — it reached
-    this server for that member — and by nobody else. A post naming its readers
-    one by one is not in either; see :func:`may_read_direct`. ``user`` may be
-    ``None``: nobody in particular. None of it, to a member a block stands
-    between them and the author, nor to anybody from a suspended server.
+    Everyone's, plus followers-only ones for a follower; direct ones: :func:`may_read_direct`.
     """
     actor = actor_of(user)
     if is_suspended(remote_actor_id) or kept_apart(actor, remote_actor_id):
@@ -1283,10 +1110,7 @@ def may_read_direct(user, payload) -> bool:
 def may_read_post(user: AbstractBaseUser | AnonymousUser | None, post: FediRemoteActivity) -> bool:
     """Whether ``user`` may read ``post``, a :class:`FediRemoteActivity`.
 
-    What :func:`readable_posts` decides, for one post: written for everyone,
-    for the followers of an account the reader follows, or naming the reader —
-    whatever its audience, since a post names whoever it was delivered to. Never
-    one a moderator removed.
+    What :func:`readable_posts` decides for one post; never one a moderator removed.
     """
     if is_removed(post.object_id):
         return False
@@ -1300,14 +1124,7 @@ def readable_posts(
 ) -> QuerySet[FediRemoteActivity] | QuerySet[FediRemoteList]:
     """Narrow ``qs``, peers' posts or the lists they carry, to the ones ``user`` may read.
 
-    Held here is not readable by all: a post reaches this server for whoever
-    follows its author or is named in it, and is stored once for all of them.
-    A list is read by the rule the post carrying it is.
-    Narrow after picking a note's standing post (:func:`newest_per_note`), not
-    before — or an edit that narrowed a post leaves the version it replaced
-    standing in its place. ``user`` may be ``None``: nobody in particular. None
-    by an account a block stands between ``user`` and, nor from a suspended
-    server or account, nor one a moderator removed, as :func:`may_read_post`.
+    Narrow after :func:`newest_per_note`, or an edit that narrowed a post leaves the old version.
     """
     actor = actor_of(user)
     if suspended := suspended_servers():
@@ -1325,3 +1142,30 @@ def readable_posts(
         addressees__contains=f" {actor.actor_id} "
     )
     return qs.filter(readable).exclude(out_of_sight(actor, "remote_actor__id", muted_too=False))
+
+
+def members_named(names: Iterable[str]) -> dict[str, AbstractBaseUser]:
+    """Map each name to the member it names, whatever its case: the exact one, else the one only.
+
+    Sign-ups refuse a name differing only by case; between older ones, nobody answers.
+    """
+    names = {name for name in names if isinstance(name, str) and name}
+    members = get_user_model().objects
+    named = {member.username: member for member in members.filter(username__in=names)}
+    unmatched = names - named.keys()
+    # Python and the database fold ASCII alike; anything else is folded by the database alone.
+    plain = {name for name in unmatched if name.isascii()}
+    found: dict[str, list] = {}
+    if plain:
+        uppers = {name.upper() for name in plain}
+        for member in members.annotate(upper=Upper("username")).filter(upper__in=uppers):
+            found.setdefault(member.upper, []).append(member)
+    for name in unmatched:
+        candidates = (
+            found.get(name.upper(), [])
+            if name in plain
+            else list(members.filter(username__iexact=name)[:2])
+        )
+        if len(candidates) == 1:
+            named[name] = candidates[0]
+    return named

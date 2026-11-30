@@ -1,9 +1,6 @@
 """The one catalogue search: movies and series in a single ranked list.
 
-Unified by default over TMDB's ``/search/multi``; narrowable to one kind, which
-asks that kind's own endpoint instead. A movie carries its directors and the
-other titles it was sold under, fetched from TMDB for the shown page only; a
-show carries neither.
+Unified by default over TMDB's ``/search/multi``; narrowing asks that kind's own endpoint.
 """
 
 import uuid
@@ -22,9 +19,7 @@ from moviebuff.tests.tmdb_answers import by_endpoint
 from movies.models import Movie
 from movies.services import MAX_ALTERNATIVE_TITLES
 
-# Shaped like a real TMDB multi-search response: two movies, one of them under a
-# title translated from its own, and a series between them. Each hit says which
-# kind it is, the way the multi endpoint tags them.
+# Shaped like a TMDB multi-search response: each hit says its kind.
 MULTI_RESULTS = [
     {
         "media_type": "movie",
@@ -53,8 +48,7 @@ MULTI_RESULTS = [
     },
 ]
 
-# One request per movie, with `credits` and `alternative_titles` folded in, which
-# is how TMDB answers `append_to_response`.
+# One request per movie with `credits` and `alternative_titles` folded in (`append_to_response`).
 DETAILS = {
     550: {
         "title": "Fight Club",
@@ -110,6 +104,10 @@ class SearchResultsTests(TestCase):
             response = self.client.get(self.url, {"q": "fight", **(params or {})}, **meta)
         return response, search_connector, lookup
 
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
+
     def test_a_movie_result_names_who_directed_it(self):
         response, _, _ = self.search()
 
@@ -126,6 +124,27 @@ class SearchResultsTests(TestCase):
         response, _, _ = self.search()
 
         self.assertContains(response, reverse("handle_movie_redirect", args=[550]))
+
+    @patch("connectors.tmdb_connector.tmdb")
+    def test_titles_tmdb_flags_adult_are_never_listed(self, tmdb):
+        flagged = {**MULTI_RESULTS[1], "id": 9, "name": "Breaking Flesh", "adult": True}
+        search = tmdb.Search.return_value
+        for endpoint, found in (
+            ("movie", []),
+            ("person", []),
+            ("tv", [{**MULTI_RESULTS[1], "adult": False}, flagged]),
+        ):
+            getattr(search, endpoint).side_effect = lambda found=found, **asked: {
+                "results": list(found),
+                "total_pages": 1,
+                "total_results": len(found),
+            }
+
+        response = self.client.get(self.url, {"q": "breaking"})
+
+        self.assertContains(response, "Breaking Bad")
+        self.assertNotContains(response, "Breaking Flesh")
+        self.assertIs(search.tv.call_args.kwargs["include_adult"], True)
 
     def test_a_result_shows_the_original_title_when_it_differs(self):
         response, _, _ = self.search()
@@ -175,9 +194,7 @@ class SearchResultsTests(TestCase):
         self.assertEqual(second_lookup.call_count, 0)
 
     def test_a_client_sweeping_words_is_stopped_before_it_spends_the_key(self):
-        # The budget is over a minute and a reader never reaches it; a robot
-        # working through a word list does so in seconds, and every search it
-        # makes is a fresh one — a call for the list, and one per movie shown.
+        # The budget is over a minute: a robot working through a word list reaches it in seconds.
         for word in range(SEARCH_RATELIMIT):
             self.search({"q": f"word {word}"})
 
@@ -198,9 +215,8 @@ class SearchResultsTests(TestCase):
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
     def test_a_reader_sweeping_words_stops_only_themselves(self):
-        # Behind nginx every request reaches gunicorn from the same address, so
-        # without the forwarded address to tell readers apart this is one counter
-        # for the whole site: whoever searches first that minute refuses the rest.
+        # Behind nginx every request comes from one address: without the forwarded one, the first
+        # searcher refuses the rest.
         for word in range(SEARCH_RATELIMIT):
             self.search({"q": f"word {word}"}, HTTP_X_FORWARDED_FOR="203.0.113.7")
 
@@ -221,9 +237,7 @@ class SearchResultsTests(TestCase):
 
     @override_settings(TRUSTED_PROXIES=["127.0.0.1"])
     def test_a_reader_cannot_buy_a_fresh_budget_by_writing_the_header(self):
-        # What a caller sends arrives to the left of what nginx appends, and only
-        # what nginx appended is read, so inventing an address every request
-        # gains nothing.
+        # Only what nginx appended is read: an invented address gains nothing.
         for spent in range(SEARCH_RATELIMIT):
             self.search(
                 {"q": f"word {spent}"}, HTTP_X_FORWARDED_FOR=f"192.0.2.{spent}, 203.0.113.7"
@@ -272,6 +286,10 @@ class SearchFilterTests(TestCase):
 
     def endpoints(self, instance):
         return [call.args[0] for call in instance.search_page.call_args_list]
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_the_default_asks_films_and_series_apart(self):
         """Not the blended endpoint: its people crowd out titles. They are asked apart too."""
@@ -346,6 +364,10 @@ class SearchByLinkTests(TestCase):
         )
         return note_id
 
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
+
     def test_a_post_written_here_opens_from_its_link(self):
         note_id = self.our_note()
 
@@ -395,6 +417,26 @@ class SearchByLinkTests(TestCase):
         )
         connector.assert_not_called()
 
+    def test_a_link_to_an_account_opens_its_page(self):
+        account = {
+            "id": "https://peer.example/users/carol",
+            "type": "Person",
+            "preferredUsername": "carol",
+            "inbox": "https://peer.example/users/carol/inbox",
+        }
+
+        with (
+            patch("fedi.services.links.fetch_ap_object", return_value=account),
+            patch("fedi.services.links.fetch_actor", return_value=account),
+        ):
+            response, _ = self.ask("https://peer.example/@carol")
+
+        self.assertRedirects(
+            response,
+            reverse("remote_profile", args=["peer.example", "carol"]),
+            fetch_redirect_response=False,
+        )
+
     def test_a_link_naming_nothing_here_says_so_without_asking_tmdb(self):
         with patch("fedi.services.links.fetch_ap_object", return_value=None):
             response, connector = self.ask(f"https://peer.example/notes/{uuid.uuid4()}")
@@ -411,8 +453,7 @@ class SearchByLinkTests(TestCase):
         connector.return_value.search_page.assert_called()
 
     def test_a_title_that_looks_like_an_address_is_still_searched_for(self):
-        # Reading a query generously may gain a reader a post; it may never cost
-        # them a search.
+        # Reading a query generously may gain a post, never cost a search.
         with patch("moviebuff.catalogue_search.TMDbConnector") as connector:
             connector.return_value.search_page.return_value = answer([])
             response = self.client.get(self.url, {"q": "S.W.A.T."})

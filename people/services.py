@@ -1,11 +1,4 @@
-"""Keeping who made a title: the people TMDB credits on it, and what each did.
-
-The catalogue asks for credits in the same call as everything else about a
-title and says what it read (:data:`movies.services.movie_read`,
-:data:`tv.services.show_read`, :data:`tv.services.season_read`); this keeps
-them. A title's credits are replaced whole on each read: TMDB's list is the
-truth about who worked on it, and a name it drops is a credit it took back.
-"""
+"""Store a title's TMDB credits, replaced whole on each read: a name TMDB drops is a credit gone."""
 
 from functools import reduce
 from operator import or_
@@ -17,12 +10,9 @@ from django.utils import timezone
 from .crafts import key_rank
 from .models import Credit, Person
 
-# Billing goes on far past anybody a reader would look for; a page shows the
-# head of it and keeps the rest a click away.
 MAX_CAST = 50
 
-# A blockbuster credits a thousand people. The jobs a page names first are
-# always kept, and the rest fill up to this.
+# The key jobs are always kept; the rest fill up to this.
 MAX_CREW = 200
 
 
@@ -49,12 +39,7 @@ def store_show_credits(show, payload) -> None:
 
 
 def store_season_credits(season, payload) -> None:
-    """Replace a season's credits, and those of each episode the same answer carries.
-
-    TMDB lists every episode of a season with its own crew and guests, so one read
-    of the season files all of them; an episode it lists without either keeps what
-    it had.
-    """
+    """Replace a season's credits, and those of each episode the same answer carries."""
     filings = []
     section = _section(payload, "aggregate_credits")
     if section is not None:
@@ -72,25 +57,15 @@ def store_season_credits(season, payload) -> None:
 
 
 def _section(payload, name):
-    """Return a section TMDB was asked for, or ``None`` when the answer has none.
-
-    A call made without it says nothing about the credits, and must not erase the
-    ones an earlier call stored.
-    """
+    """Return a requested TMDB section, or ``None``: a call without it must erase nothing."""
     section = payload.get(name) if isinstance(payload, dict) else None
     return section if isinstance(section, dict) else None
 
 
 def _replace(lock, filings) -> None:
-    """Write each ``(field, subject, rows)`` filing in place of what it held.
+    """Write each ``(field, subject, rows)`` filing in place of what it held, unless unchanged.
 
-    Nothing is written when TMDB says what is already stored: a film this server
-    knows too little about ever looks stale, is read again at every visit, and
-    would otherwise rewrite its whole cast each time.
-
-    ``lock`` is the row two readers of the same title would both be writing
-    under: held for the length of the write, so two pages opened at once cannot
-    interleave their deletes and inserts into one list holding both.
+    ``lock`` is held for the write, so two concurrent reads cannot interleave their lists.
     """
     by_field: dict[str, list] = {}
     for field, subject, _rows in filings:
@@ -147,10 +122,7 @@ def _as_read(filings) -> set[tuple]:
 def _people(entries) -> dict[int, int]:
     """Make sure each person credited has a row, and map their TMDB id to it.
 
-    Only somebody new is inserted, and only a changed name or portrait updates a
-    row, in TMDB-id order: a person is never locked for nothing. An import files
-    several seasons in one transaction, calling TMDB in between, while pages read
-    the same actors; a lock on all of them held that long is a deadlock waiting.
+    Writes only new or changed people, in TMDB-id order: locking them all deadlocks imports.
     """
     found: dict[int, dict] = {}
     for entry in entries:
@@ -178,8 +150,7 @@ def _people(entries) -> dict[int, int]:
         ],
         ignore_conflicts=True,
     )
-    # What a person is known for is read from their own page as well, and a list
-    # of creators does not say: an answer that leaves it out keeps it.
+    # A list of creators omits known_for_department: never overwrite it here.
     now = timezone.now()
     changed = [
         Person(pk=stored[tmdb_id][0], name=entry["name"], tmdb_profile_path=entry["profile_path"])

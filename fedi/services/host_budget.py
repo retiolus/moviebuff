@@ -1,13 +1,6 @@
 """How many requests this server may make of one site in a window, shared by every reader.
 
-A token bucket per site, kept in the cache so that every worker draws on the same
-one: the refresher, the revalidation sweep and the reading of a peer's lists all
-ask the same server, and a budget each would multiply what it is asked. A site
-and not a host, since a name below one's own costs nothing to mint.
-
-What another site's words name is read from a second, smaller bucket of the named
-site's (:data:`NAMED_BUDGET`), so that naming an address spends nothing that site's
-own accounts need, and it is still asked only so much whoever does the naming.
+A site, not a host (a subdomain is free to mint); named addresses use :data:`NAMED_BUDGET`.
 """
 
 from __future__ import annotations
@@ -21,21 +14,18 @@ from django.core.cache import cache
 
 from fedi.models import host_name
 
-# How long an address that could not answer for a document is left alone: a walk over
-# a page of notes naming it would otherwise find out once per note. It may ask for
-# longer, up to what the slowest retry of a held entry waits, or that entry would run
-# out of tries inside one answer.
+# An address that could not answer is left alone, or a page of notes naming it retries per
+# note; up to the slowest retry of a held entry.
 HOLD_SECONDS = 2 * 60
 HOLD_ASKED_MAX = 30 * 60
 
-# How much of a site another site's words may ask for: no more than a few a minute,
-# however many senders there are, since a name to send from costs nothing to mint.
+# How much of a site another site's words may ask for: no more than a few a minute, however
+# many senders there are, since a name to send from costs nothing to mint.
 NAMED_TOKENS = 10
 NAMED_WINDOW = 5 * 60
 
-# Every second an answer holds a worker past this one costs a request more. Tokens
-# alone count requests, and a server answering each just inside its time limit spends
-# ten a minute, its refill for ever, holding a worker all the while.
+# Every second an answer holds a worker past this costs a request more: a server answering just
+# inside its time limit would otherwise spend its refill for ever.
 ANSWER_FREE_SECONDS = 1
 
 
@@ -46,12 +36,7 @@ _SOLD_UNDER = frozenset({"ac", "co", "com", "edu", "gov", "ne", "net", "or", "or
 def site_of(host: str) -> str:
     """Return the name ``host`` is registered under, or near enough to it.
 
-    Its last two labels, or three under a country's ``co.uk`` or ``com.au``:
-    what one operator holds every name below of, so that minting hosts does not
-    mint shares. Without a list of public suffixes this is a guess, and one that
-    errs towards grouping: two servers under one shared suffix share a site.
-    Spelled as :func:`fedi.models.host_name` spells a server, so that a dot on
-    the end, a capital or a name in Unicode is the same site as its plain form.
+    Without a public-suffix list this errs towards grouping servers.
     """
     host = host_name(host)
     try:
@@ -67,8 +52,7 @@ def site_of(host: str) -> str:
 def authority_of(url: str) -> str:
     """Return the host and port a request to ``url`` dials, or ``""`` when it names none.
 
-    What a hold is on: a closed port or a dead name below a site says nothing about
-    the rest of it, and on a shared suffix what one customer asks is for that customer.
+    What a hold is on: a dead name below a site says nothing about the rest of it.
     """
     try:
         parsed = urlparse(url)
@@ -90,8 +74,7 @@ def site_at(url: str) -> str:
 class HostBudget:
     """A token bucket per site; ``capacity`` and ``window`` default to the settings.
 
-    ``namespace`` keeps one budget's keys from another's, and an address on hold in
-    ``beside`` is on hold in this one as well.
+    ``namespace`` separates budgets' keys; an address on hold in ``beside`` is on hold here too.
     """
 
     def __init__(
@@ -130,9 +113,8 @@ class HostBudget:
         tokens, last = cache.get(key, (self.capacity, now))
         elapsed = now - last
         if elapsed < 0:
-            # The monotonic clock starts again at boot and the file cache keeps its
-            # keys across one: read as time owed, a whole uptime puts a host off by
-            # as long, and a read refused then writes the far date on its row.
+            # The monotonic clock restarts at boot but the file cache keeps its keys: read as
+            # time owed, it would put a host off for a whole uptime.
             return self.capacity
         return max(0.0, min(self.capacity, tokens + elapsed * self.rate))
 
@@ -204,8 +186,7 @@ NAMED_BUDGET = HostBudget(NAMED_TOKENS, NAMED_WINDOW, namespace="fedi:hb-named",
 def budget_for(url: str, named_from: str) -> HostBudget:
     """Return what a read of ``url`` draws on, when the words at ``named_from`` named it.
 
-    A site's own bucket only for what that site's own words name: anybody else's, and
-    words nobody can place, draw on the bucket for naming.
+    Only what a site's own words name draws on its own bucket.
     """
     site = site_at(url)
     return HOST_BUDGET if site and site == site_at(named_from) else NAMED_BUDGET

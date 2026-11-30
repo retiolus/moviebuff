@@ -1,14 +1,6 @@
-"""How a list a post carries is drawn here: the card in a feed, a peer's lists on their page,
-one of them read like a shelf.
+"""How a list a post carries is drawn: feed card, a peer's lists, one read like a shelf.
 
-A post carrying a list is drawn as the list — its name, how many titles it
-holds, the first few posters — and never from a link its author supplied: what
-is drawn is what this server can vouch for. One of ours is drawn from the
-envelope its post carries, which this server wrote, and its posters from the
-list itself, which most envelopes name by reference only
-(:data:`works_on_our_lists`), for the whole page at once. A peer's is drawn from
-what this server kept of it (:class:`fedi.models.FediRemoteList`), and only once
-it holds the list.
+Drawn only from what this server can vouch for, never from a link the author supplied.
 """
 
 from __future__ import annotations
@@ -42,12 +34,10 @@ from .swr import schedule_list_checks
 from .utils import normalize_ap_id
 from .utils_remote import is_local_iri
 
-# As many as a list's row on a profile shows.
 PREVIEW_POSTERS = 6
 
-# Asked of the app that keeps this server's lists, which this one cannot know:
-# sent with ``paths``, the pages here of the lists a page draws, and answered
-# with the first works on each, ``{path: [Movie | TvShow, ...]}``, in their order.
+# Asked of the app keeping the lists, which this one cannot know: ``paths`` in, ``{path: [work,
+# ...]}`` out.
 works_on_our_lists = Signal()
 
 
@@ -65,18 +55,12 @@ class ListPreview:
     host: str = ""  # the peer's server, where those stay
 
 
-def list_previews(posts: Iterable[tuple[str, dict]]) -> dict[tuple[str, str], ListPreview]:
+def list_previews(
+    posts: Iterable[tuple[str, dict]], *, reaches_out: bool
+) -> dict[tuple[str, str], ListPreview]:
     """Return what each card shows of the list its post carries, by ``(author, note id)``.
 
-    ``posts`` pairs each note with the peer who sent it, or with ``""`` for one
-    of ours. Whose a post is comes from the row that holds it and never from the
-    note, which says whatever its sender wrote: a peer's post is drawn as the
-    list this server holds under the same author and address, and as no other.
-
-    Notes carrying no list cost nothing: a page without lists asks no query, and
-    one with lists a fixed number, whatever its size. A peer's list whose author
-    nobody here follows is asked after by a worker as it is drawn
-    (:func:`fedi.swr.schedule_list_checks`).
+    Whose a post is comes from the row, never from the note; no list costs no query.
     """
     ours, theirs = {}, set()
     for author, obj in posts:
@@ -97,7 +81,8 @@ def list_previews(posts: Iterable[tuple[str, dict]]) -> dict[tuple[str, str], Li
         drawn = [
             row for row in _with_previews(held) if (row.remote_actor_id, row.note_id) in theirs
         ]
-        schedule_list_checks(drawn)
+        if reaches_out:
+            schedule_list_checks(drawn)
         for row in drawn:
             reading, unreadable = how_far_read(row)
             previews[row.remote_actor_id, row.note_id] = ListPreview(
@@ -124,8 +109,7 @@ def _poster(work: Movie | TvShow) -> dict:
 def _our_previews(envelopes: dict[str, dict]) -> dict[str, ListPreview]:
     """Draw our own lists from the envelopes their posts carry, which this server wrote.
 
-    The posters are the first works on the list as it stands: an envelope names
-    the titles inline only for a list kept for followers.
+    An envelope names titles inline only for a list kept for followers.
     """
     paths = {note_id: our_list_href(envelope) for note_id, envelope in envelopes.items()}
     works = {}
@@ -144,15 +128,13 @@ def _our_previews(envelopes: dict[str, dict]) -> dict[str, ListPreview]:
     }
 
 
-# The items that name a work here; the others are pending, left out or unreadable.
 _SHOWN = Q(movie__isnull=False) | Q(show__isnull=False)
 
 
 def _with_previews(lists: QuerySet[FediRemoteList]) -> QuerySet[FediRemoteList]:
     """Count the works each list names and fetch the few a row draws, in two queries.
 
-    Counted as works rather than items: two spellings of one work, or two films
-    since merged, are one title on the list's page.
+    Counted as works: two spellings of one work, or merged films, are one title.
     """
     named = FediRemoteListItem.objects.filter(_SHOWN).select_related("movie", "show")
     return (
@@ -172,8 +154,8 @@ def _with_previews(lists: QuerySet[FediRemoteList]) -> QuerySet[FediRemoteList]:
         .prefetch_related(
             Prefetch(
                 "items",
-                # Sliced inside the prefetch, so a list of a thousand titles is not
-                # read in full to draw six posters.
+                # Sliced inside the prefetch, so a thousand-title list is not read in full for six
+                # posters.
                 queryset=named[:PREVIEW_POSTERS],
                 to_attr="preview_items",
             )
@@ -182,10 +164,7 @@ def _with_previews(lists: QuerySet[FediRemoteList]) -> QuerySet[FediRemoteList]:
 
 
 def how_far_read(row: FediRemoteList) -> tuple[bool, int]:
-    """Say whether a row of :func:`peer_lists` is still being read, and how many titles were not.
-
-    The account its page gives (:func:`what_was_read`), from the counts read with the row.
-    """
+    """Say whether a row of :func:`peer_lists` is still being read, and how many titles were not."""
     reading, unreadable, _capped = _shortfall(
         row, kept=row.kept, unreadable=row.unreadable_items, pending=row.pending
     )
@@ -198,8 +177,7 @@ def _shortfall(
     """Say whether ``row`` is being read, how many titles were not, and if a cap cut it short."""
     reading = walk_owed(row) or pending > 0
     unread = 0 if reading else max(row.total - kept, 0)
-    # Short only because a cap stopped the read; whatever else falls short of the
-    # total could not be read.
+    # Short only because a cap stopped the read; anything else could not be read.
     capped = bool(unread and kept and row.items_capped and not walk_given_up(row))
     return reading, unreadable + (0 if capped else unread), capped
 
@@ -247,8 +225,7 @@ def carrier_post(
 ) -> int | None:
     """Return the post carrying ``row``, as the post's id here, if ``reader`` may read it.
 
-    Where its replies and reactions are, and its menu with Report: every server
-    names the post when it reports a list, never the list.
+    Servers report the post, never the list, so replies, reactions and Report hang from it.
     """
     return (
         readable_posts(
@@ -278,10 +255,7 @@ def remote_list_cards(
 ) -> list[dict]:
     """Return the titles a peer's list names here as shelf cards, in the peer's order.
 
-    Ranked over the titles shown, as NeoDB numbers a collection over the works it
-    could resolve, so a list read whole counts 1 to n whatever was left out.
-    Each card carries the peer's note, folded where its author folded it, and
-    for a reader who is somebody their own grade and the day they last saw it.
+    Ranked over the titles shown, as NeoDB numbers a collection, so a list read whole counts 1 to n.
     """
     items = _once_each(
         FediRemoteListItem.objects.filter(_SHOWN, list=row).select_related("movie", "show")
@@ -310,8 +284,7 @@ def remote_list_cards(
 def what_was_read(row: FediRemoteList) -> dict:
     """Say how much of a peer's list this server read, and what it left out, in one query.
 
-    The page is drawn from what was kept, and a list read in part would otherwise
-    pass for the whole of it.
+    A list read in part would otherwise pass for the whole.
     """
     counts = FediRemoteListItem.objects.filter(list=row).aggregate(
         kept=Count("pk"),

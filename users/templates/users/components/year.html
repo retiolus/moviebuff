@@ -1,17 +1,6 @@
 {% load i18n l10n %}
-{% comment %}A member's year in films and series, read only by them.
-
-Every chart is drawn with localisation off: its coordinates are numbers for the
-browser, and a French decimal comma would make them lengths no browser reads.
-
-Every figure appears once. The charts are SVG with their coordinates worked out
-in moviebuff.year_charts, because the page takes no inline style; a "see all"
-opens the watched shelf narrowed the same way, or unfolds the full list here.
-
-Each block is a template of its own, which a recap shared by link draws too,
-with `public` set: no "your". A link to a shelf is drawn when `y.shelf` names
-one, which a shared recap does only when its reader would find the same titles
-there.{% endcomment %}
+{% comment %}A member's year; each block is its own template, which a shared recap draws with `public` set.
+Charts are drawn with localisation off: a French decimal comma makes lengths no browser reads.{% endcomment %}
 {% with y=year %}
 <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
   <div>
@@ -44,7 +33,7 @@ there.{% endcomment %}
 </div></section>
 {% elif y.until %}
 <div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><div><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 January.{% endblocktranslate %}</strong><div class="small">{% translate "Your best rated, the faces of your year, your genres and how you compare with the others will be there then." %}</div></div></div>
-{% elif not y.empty %}
+{% elif y.seen >= y.needed or y.year in RECAP_YEARS %}
 <div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong class="flex-grow-1">{% blocktranslate with year=y.year %}Your {{ year }} recap{% endblocktranslate %}</strong><a class="btn btn-sm btn-primary" href="{% url 'recap_manage' y.year %}">{% translate "Share it" %}</a></div>
 {% endif %}
 
@@ -60,7 +49,7 @@ there.{% endcomment %}
   <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
     <i class="bi bi-film year-tile-icon" aria-hidden="true"></i>
     <div class="year-figure">{{ y.totals.films }}</div>
-    <div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}film{% plural %}films{% endblocktranslate %}</div>
+    <div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}movie{% plural %}movies{% endblocktranslate %}</div>
     {% if y.deltas %}<div class="year-delta">{% blocktranslate with delta=y.deltas.films|stringformat:"+d" year=y.year|add:"-1" %}{{ delta }} on {{ year }}{% endblocktranslate %}</div>{% endif %}
   </div></div></div>
   {% endif %}
@@ -89,8 +78,7 @@ there.{% endcomment %}
   {% endif %}
 </div>
 
-{% comment %}While the year runs, what makes somebody log is shown and the verdict
-is kept for 1 January, so that the recap still has something to tell.{% endcomment %}
+{% comment %}While the year runs, what makes somebody log is shown; the verdict waits for 1 January.{% endcomment %}
 {% include 'users/components/year_calendar.html' %}
 {% if not y.until %}
 {% include 'users/components/year_middle.html' %}

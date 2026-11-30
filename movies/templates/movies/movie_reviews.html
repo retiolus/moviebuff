@@ -1,21 +1,13 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n trail %}
 
-{% comment %}The whole of one of a film's two lists of reviews. The film's page
-shows the first screenful of each and ends on a link here.
-
-A page rather than a slice served bare, so that "show more" is a link somebody
-without script can follow to something, and so that all the reviews of a film
-are an address that can be sent.
-{% endcomment %}
+{% comment %}One of a film's two review lists in full: a link someone without script can follow, and an address to send.{% endcomment %}
 
 {% block page_title %}{% if whose == 'peers' %}{% blocktranslate with title=movie.display_title %}{{ title }} elsewhere{% endblocktranslate %}{% else %}{% blocktranslate with title=movie.display_title %}Reviews of {{ title }}{% endblocktranslate %}{% endif %}{% endblock %}
 
 {% block breadcrumb %}
-{% translate "Search" as search_label %}
-{% url 'search' as search_url %}
 {% url 'movie_details' movie.id as movie_url %}
-{% crumbs search_url search_label movie_url movie.display_title as ancestors %}
+{% crumbs movie_url movie.display_title as ancestors %}
 {% if whose == 'peers' %}
   {% translate "From other servers" as here_label %}
 {% else %}

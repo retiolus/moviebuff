@@ -1,8 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n %}
 
-{% comment %}The legal notice a French site owes its readers (LCEN art. 6): who
-publishes it and who hosts it. A private person may name the host only.{% endcomment %}
+{% comment %}LCEN art. 6: who publishes and who hosts; a private person may name the host only.{% endcomment %}
 
 {% block page_title %}{% translate "Legal notice" %}{% endblock %}
 
@@ -19,7 +18,7 @@ publishes it and who hosts it. A private person may name the host only.{% endcom
 {% else %}
 <p class="text-secondary">{% translate "This server has not published its legal notice yet." %}</p>
 {% endif %}
-<p class="small text-secondary">{% blocktranslate trimmed %}This server runs MovieBuff, free software under the GNU General Public License version 3.{% endblocktranslate %}</p>
+<p class="small text-secondary">{% blocktranslate trimmed %}This server runs MovieBuff, free software under the GNU Affero General Public License version 3 or later.{% endblocktranslate %}</p>
 {% include 'moderation/components/public_links.html' %}
 </div>
 </div>

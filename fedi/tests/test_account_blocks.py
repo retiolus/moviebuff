@@ -5,6 +5,7 @@ import uuid
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -42,7 +43,6 @@ from tv.models import FediRemoteTvReview, TvEpisode, TvSeason, TvShow
 from tv.selectors import remote_rating
 from users.selectors import accounts_named
 
-# Four accounts of one server nobody keeps away: what is kept is the account.
 EVE = "https://fine.example/users/eve"
 FRANK = "https://fine.example/users/frank"
 GRACE = "https://fine.example/users/grace"
@@ -121,8 +121,6 @@ class AccountBlockTests(TestCase):
     @staticmethod
     def marker(post):
         return f'data-item-key="{post.object_id}"'
-
-    # --- what is read ---------------------------------------------------------
 
     def test_a_suspended_account_is_on_no_feed_and_a_limited_one_off_the_wide_one(self):
         FediFollowing.objects.create(
@@ -251,8 +249,6 @@ class AccountBlockTests(TestCase):
         self.assertEqual(accounts_named("eve"), [])
         self.assertEqual([found["name"] for found in accounts_named("grace")], ["grace"])
 
-    # --- a post removed -------------------------------------------------------
-
     def test_a_removed_post_is_off_the_feeds_and_has_no_page(self):
         removed, kept = self.from_a_peer(GRACE), self.from_a_peer(GRACE)
         self.removed(removed.object_id, GRACE)
@@ -304,11 +300,10 @@ class AccountBlockTests(TestCase):
 
         page = self.client.get(note_id.removeprefix("https://example.com"))
 
-        self.assertContains(page, "This answer was removed by this server's moderators.")
+        self.assertContains(page, "This answer was removed by the moderators.")
         self.assertNotContains(page, "unkind words")
         self.assertNotContains(page, "@grace@fine.example")
         self.assertContains(page, "still here")
-        # The answer under it is drawn under it, not at the top of the thread.
         self.assertContains(page, "activity-reply is-nested", count=1)
 
     def test_a_removed_answer_is_read_nowhere_else(self):
@@ -333,8 +328,6 @@ class AccountBlockTests(TestCase):
         self.removed(answer["id"], GRACE)
 
         self.assertEqual(unread_count(self.alice), 0)
-
-    # --- what comes in --------------------------------------------------------
 
     def test_a_suspended_account_s_delivery_is_dropped_once_its_signer_is_known(self):
         note_id = a_post(self.alice)
@@ -404,6 +397,7 @@ class AccountBlockTests(TestCase):
     def test_a_suspended_account_found_by_visiting_its_profile_is_not_kept(self):
         zed = "https://fine.example/users/zed"
         self.kept(zed, SUSPEND)
+        self.client.force_login(get_user_model().objects.create_user(username="looking"))
 
         with patch("fedi.views.discover_actor", return_value=(zed, a_peer(zed, "zed"), "", "")):
             response = self.client.get(reverse("remote_profile", args=["fine.example", "zed"]))
@@ -437,8 +431,6 @@ class AccountBlockTests(TestCase):
             asks_first(self.actor, FediFollower(actor=self.actor, remote_actor_id=GRACE))
         )
 
-    # --- what goes out --------------------------------------------------------
-
     def test_nobody_here_may_follow_a_suspended_account(self):
         self.kept(EVE, SUSPEND)
         self.client.force_login(self.alice)
@@ -462,11 +454,8 @@ class AccountBlockTests(TestCase):
         fetched.assert_not_called()
         posted.assert_not_called()
 
-        # A report passed on by this server is for the moderators of its server.
         self.assertTrue(send_to_actor.run(None, EVE, {"type": "Flag"}))
         posted.assert_called_once()
-
-    # --- what a purge and a refresh leave behind -------------------------------
 
     def test_purging_an_account_forgets_the_refresh_state_of_it_and_of_its_answers(self):
         note_id = a_post(self.alice)

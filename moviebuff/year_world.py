@@ -1,11 +1,6 @@
-"""Where a year's titles were made and what language they were made in.
+"""Where a year's titles were made and in what language: a co-production in each of its countries.
 
-A title counts once, a series however many of its episodes were seen, and a
-co-production in each of its countries. The map is a grid of dots, one per
-country it falls in: ``maps/world.json`` was sampled once from Natural Earth's
-1:110m countries (public domain) every 2.25 degrees, a country too small for the
-grid given one dot where it lies and one too small for those outlines placed by
-hand, so drawing it reads no geometry at all.
+``maps/world.json``: Natural Earth 1:110m countries (public domain) sampled every 2.25 degrees.
 """
 
 from __future__ import annotations
@@ -100,8 +95,7 @@ def countries(read: Year) -> dict | None:
             for index, (code, count) in enumerate(ranked[:COUNTRY_ROWS])
         ],
         "rest": [row(code, count) for code, count in ranked[COUNTRY_ROWS:]],
-        # How much of the year came from elsewhere than Hollywood says something
-        # only when Hollywood is in it; otherwise, how much the first country weighs.
+        # The share from outside the United States if they are in it, else the first country's.
         "outside_us": round(100 * outside_us / placed) if several and "US" in counted else None,
         "first_share": round(100 * most / placed) if several and "US" not in counted else None,
         "map": dot_map(counted, names),

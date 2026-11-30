@@ -1,19 +1,11 @@
 {% load i18n %}
-{% comment %}
-The Notifications panel of Settings: which kinds are worth being interrupted
-for, and which browsers have asked to be interrupted.
-
-Everything about the current browser ships hidden and is un-hidden by
-`push.js`. With no script, or on a browser that cannot do this, none of it is
-ever shown — a control that fails when pressed is worse than one that is not
-offered. The switches below are an ordinary form and work either way.
-{% endcomment %}
+{% comment %}Everything about the current browser ships hidden and `push.js` un-hides it: a control that fails when pressed is worse than none.{% endcomment %}
 
 <h2 class="h5">{% translate "On this device" %}</h2>
 
 {% if not push_offered %}
 <p class="text-body-secondary">
-    {% translate "This server has no key for sending notifications to a device, so nothing can be delivered while MovieBuff is closed. Everything still turns up on the notifications page." %}
+    {% translate "This server does not send notifications to devices. Everything still turns up on the notifications page." %}
 </p>
 {% else %}
 <p class="text-body-secondary small">
@@ -22,6 +14,9 @@ offered. The switches below are an ordinary form and work either way.
 
 <p data-push-state="unsupported" hidden class="text-body-secondary">
     {% translate "This browser cannot show notifications while MovieBuff is closed." %}
+</p>
+<p data-push-state="install" hidden class="text-body-secondary">
+    {% translate "On iPhone and iPad, notifications only work from the Home Screen: tap Share, then Add to Home Screen, and switch them on from there." %}
 </p>
 <p data-push-state="blocked" hidden class="text-body-secondary">
     {% translate "This browser is refusing notifications for MovieBuff. Undo that in its own site settings — the page cannot ask again once it has been told no." %}
@@ -53,7 +48,7 @@ offered. The switches below are an ordinary form and work either way.
     <fieldset class="border-top pt-3">
         <legend class="h6">{% translate "What is worth interrupting you for" %}</legend>
         <p class="form-text mt-0 mb-3">
-            {% translate "Only these reach a device with MovieBuff closed. Everything turns up on the notifications page either way." %}
+            {% translate "Only these reach a device with MovieBuff closed, or ring in a tab left in the background. Everything turns up on the notifications page either way." %}
         </p>
         {% for switch in push_switches %}
         <div class="form-check form-switch mb-2">
@@ -62,7 +57,55 @@ offered. The switches below are an ordinary form and work either way.
             <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
         </div>
         {% endfor %}
+        {% comment %}The Play button needs a script: hidden until `live.js` shows it.{% endcomment %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="id_plays_sound"
+                       name="plays_sound" {% if plays_sound %}checked{% endif %}>
+                <label class="form-check-label" for="id_plays_sound">{% translate "Sound" %}</label>
+            </div>
+            <select class="form-select form-select-sm w-auto" id="id_notification_sound"
+                    name="notification_sound" aria-label="{% translate 'Which sound' %}">
+                {% for sound in sounds %}
+                <option value="{{ sound.value }}" data-src="{{ sound.src }}"{% if sound.on %} selected{% endif %}>{{ sound.label }}</option>
+                {% endfor %}
+            </select>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-sound-try="id_notification_sound" hidden>
+                <i class="bi bi-play-fill me-1" aria-hidden="true"></i>{% translate "Play" context "a sound" %}
+            </button>
+        </div>
     </fieldset>
+
+    {% comment %}Only alerts this role may receive; each shown says so, so saving leaves alone a switch the role does not carry today.{% endcomment %}
+    {% if ALERTS %}
+    <fieldset class="border-top pt-3 mt-4">
+        <legend class="h6">{% translate "Staff alerts" %}</legend>
+        <p class="form-text mt-0 mb-3">
+            {% translate "Under Server, and on your devices." %}
+        </p>
+        {% for switch in alert_switches %}
+        {% if switch.field in ALERTS %}
+        <input type="hidden" name="alerts_shown" value="{{ switch.field }}">
+        {% if switch.choices %}
+        <div class="mb-2 mt-3">
+            <label class="form-label mb-1" for="id_{{ switch.field }}">{{ switch.label }}</label>
+            <select class="form-select w-auto mw-100" id="id_{{ switch.field }}" name="{{ switch.field }}">
+                {% for value, label in switch.choices %}
+                <option value="{{ value }}"{% if value == switch.value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% else %}
+        <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" id="id_{{ switch.field }}"
+                   name="{{ switch.field }}" {% if switch.on %}checked{% endif %}>
+            <label class="form-check-label" for="id_{{ switch.field }}">{{ switch.label }}</label>
+        </div>
+        {% endif %}
+        {% endif %}
+        {% endfor %}
+    </fieldset>
+    {% endif %}
 
     <button type="submit" class="btn btn-primary mt-3">{% translate "Save" %}</button>
 </form>
@@ -73,8 +116,7 @@ offered. The switches below are an ordinary form and work either way.
     {% for device in push_devices %}
     <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
         <div class="me-auto">
-            {# Somebody else's string only in the sense that a browser wrote it: shown, never parsed. #}
-            <div>{{ device.described_as|default:_("An unnamed browser")|truncatechars:70 }}</div>
+            <div>{{ device.name|default:_("An unnamed browser")|truncatechars:70 }}</div>
             <div class="text-secondary small">
                 {% if device.last_sent_at %}
                     {% blocktranslate with when=device.last_sent_at|date:"DATE_FORMAT" %}Last notified {{ when }}{% endblocktranslate %}

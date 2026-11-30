@@ -25,10 +25,7 @@ def opens_on(year: int) -> datetime.date:
 
 
 def closes_on(year: int) -> datetime.date:
-    """The last day a year's recap can be made again with what was added since.
-
-    January leaves time to log the films seen over the holidays.
-    """
+    """The last day a year's recap can be made again, leaving January for the holidays' films."""
     return datetime.date(year + 1, 1, 31)
 
 
@@ -57,8 +54,7 @@ def new_key() -> str:
 def make_recap(*, user, year: int, audience: str, today: datetime.date | None = None) -> Recap:
     """Make the recap of ``year``, or make it again, keeping its key.
 
-    Raises :class:`ValidationError` before the year is over, once a recap made
-    is past its last day, and when the year holds too little to show.
+    Raises :class:`ValidationError` too early, past its last day, or when the year holds too little.
     """
     today = today or timezone.localdate()
     if not can_make(year, today):
@@ -67,8 +63,7 @@ def make_recap(*, user, year: int, audience: str, today: datetime.date | None = 
     if recap is not None and not can_remake(year, today):
         raise ValidationError(_("This recap is final and can no longer change."))
     if recap is None:
-        # Two first clicks at once both find nothing to lock: the second insert
-        # waits on the first and then fails the uniqueness, so it is told so.
+        # Two first clicks at once: the second insert fails the uniqueness and is told so.
         recap = Recap(user=user, year=year, key=new_key())
     recap.audience = audience
     facts = gather(user, year, recap.visible)
@@ -76,8 +71,7 @@ def make_recap(*, user, year: int, audience: str, today: datetime.date | None = 
         raise ValidationError(_("Too little was dated in this year to make a recap of it."))
     recap.facts = snapshot(facts)
     recap.made_at = timezone.now()
-    # The picture of facts no longer kept must not outlive them: it may show what
-    # the new audience leaves out. The task queued below draws the new one.
+    # The old picture may show what the new audience leaves out; the task below draws the new one.
     recap.card = None
     recap.card_drawn_at = None
     recap.full_clean(validate_unique=False)

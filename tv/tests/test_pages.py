@@ -13,6 +13,7 @@ from fedi.models import FediFollowing
 from fedi.utils_actor import ensure_activitypub_identity
 from moviebuff.pagination import REVIEWS_PER_PAGE
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
+from tv.tests.factories import logged_watch
 
 
 class CataloguePageTests(TestCase):
@@ -27,7 +28,6 @@ class CataloguePageTests(TestCase):
         )
 
     def test_the_old_landing_forwards_off_the_retired_tv_section(self):
-        # There is no TV landing any more; /tv/ forwards to the member's own page.
         self.assertEqual(self.client.get(reverse("tv_home")).status_code, 302)
 
     def test_the_show_page_lists_its_seasons(self):
@@ -83,12 +83,7 @@ class CataloguePageTests(TestCase):
 
 
 class SubjectReviewTests(TestCase):
-    """Who wrote what about a subject, and what the reader may do with their own.
-
-    It used to be two lists: "Your viewings" above the reviews, holding the
-    reader's own review filed as a viewing, repeating the day and the grade the
-    card beside it already gave.
-    """
+    """Who wrote what about a subject, and what the reader may do with their own."""
 
     @classmethod
     def setUpTestData(cls):
@@ -101,7 +96,7 @@ class SubjectReviewTests(TestCase):
         cls.other = User.objects.create_user("stranger", password="pass-for-tests")
 
     def watch(self, user, subject_field, subject, **kwargs):
-        return TvWatch.objects.create(
+        return logged_watch(
             user=user, watched_date=timezone.now(), **{subject_field: subject}, **kwargs
         )
 
@@ -113,6 +108,11 @@ class SubjectReviewTests(TestCase):
         self.assertNotIn("tv-diary-title", body)
         reviews = body[body.index("tv-reviews-title") :]
         self.assertLess(reviews.index("Mine."), reviews.index("Theirs."))
+
+    def test_a_long_review_folds_behind_read_more(self):
+        self.watch(self.other, "season", self.season, review=" ".join(["word"] * 200))
+        response = self.client.get(self.season.get_absolute_url())
+        self.assertContains(response, "long-text-fold")
 
     def test_a_viewing_the_reader_wrote_nothing_about_is_not_a_review(self):
         self.watch(self.user, "episode", self.episode, rating=4.0)
@@ -168,7 +168,11 @@ class LegacySearchTests(SimpleTestCase):
 
 
 class TmdbRedirectTests(TestCase):
-    @patch("tv.services.TMDbConnector")
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
+
+    @patch("tv.services.catalogue.TMDbConnector")
     def test_a_tmdb_id_ingests_the_show_and_lands_on_its_page(self, connector_cls):
         connector_cls.return_value.get_tv_details.return_value = {
             "id": 555,

@@ -1,8 +1,4 @@
-"""Who may read and change a list, and the lists a page shows.
-
-Every rule about access lives here, so the list page, the profile tab and the
-picker on a film cannot disagree about what somebody is allowed to see.
-"""
+"""Who may read and change a list, and the lists a page shows: every access rule lives here."""
 
 from collections.abc import Iterable
 from datetime import datetime, timedelta
@@ -35,8 +31,7 @@ from .models import (
 
 OWNER = "owner"
 
-# A suspended member, or one leaving, is reached by nobody, through their lists as
-# through their profile: neither those who were shared one nor anyone else.
+# A suspended or leaving member is reached by nobody, through lists as through their profile.
 SUSPENDED_OWNER = Q(owner__userprofile__restriction__in=HIDDEN_RESTRICTIONS)
 
 # How many posters a row of lists draws.
@@ -52,9 +47,7 @@ def _member(lst: List, user) -> ListMember | None:
 def role_of(lst: List, user) -> str | None:
     """Return ``"owner"``, ``"editor"``, ``"viewer"`` or ``None`` for ``user`` on ``lst``.
 
-    A place given before a block between the two is not one any more, whoever
-    blocked whom; lifting the block gives it back. Nor is one on the list of a
-    suspended owner.
+    A place is void while a block stands between the two, or while the owner is suspended.
     """
     if not user.is_authenticated:
         return None
@@ -69,9 +62,7 @@ def role_of(lst: List, user) -> str | None:
 def post_address(lst: List, reader) -> str | None:
     """Return where the post ``lst`` stands in is read, if it stands and ``reader`` may read it.
 
-    The post is addressed by the list's visibility, so whoever may read the list
-    does not always read it: a list for followers shared with somebody who does
-    not follow its owner, a private list shared with anybody.
+    The post follows the list's visibility, so a reader of the list may not read the post.
     """
     if lst.fedi_note_uuid is None or lst.activity_id is None:
         return None
@@ -99,14 +90,7 @@ def _given_a_place(user) -> Q:
 
 
 def can_view(lst: List, user) -> bool:
-    """Whether ``user`` may read ``lst``.
-
-    Anyone reads an open list. A list for followers is read by the accounts that
-    follow its owner, and a private one by nobody but its owner — and, for both,
-    by whoever the owner shared it with, whatever they follow. None of them by
-    a member a block stands between them and the owner, and none of a suspended
-    owner's by anybody else.
-    """
+    """Whether ``user`` may read ``lst``; a block or a suspended owner closes even a shared one."""
     if role_of(lst, user):
         return True
     if is_suspended_member(lst.owner):
@@ -149,8 +133,7 @@ def _readable_by(viewer) -> Q:
 def _preview_entries() -> Prefetch:
     return Prefetch(
         "entries",
-        # Sliced inside the prefetch, so a list of two hundred titles is not
-        # read in full to draw six posters.
+        # Sliced inside the prefetch: do not read two hundred titles to draw six posters.
         queryset=ListEntry.objects.select_related("movie", "show")[:PREVIEW_SIZE],
         to_attr="preview_entries",
     )
@@ -164,9 +147,8 @@ def _with_previews(lists: QuerySet) -> QuerySet:
 
 
 def first_works(paths: Iterable[str]) -> dict[str, list[Movie | TvShow]]:
-    """Return the first works on each list whose page is at one of ``paths``, in its order.
-
-    What a card drawing the list's post shows: unknown paths are left out.
+    """Return the first works on each list whose page is at one of ``paths``, in its order; unknown
+    paths are left out.
     """
     by_id = {}
     for path in paths:
@@ -224,10 +206,7 @@ def entries_of(lst: List) -> QuerySet:
 def list_cards(lst: List, reader) -> list[dict]:
     """Return a list's entries as shelf cards, in the order its editors chose.
 
-    The cards a profile shelf is drawn from, so a list is narrowed and ordered by
-    the same controls. Each carries its entry, its place on the list — which
-    stays its place whatever the list is read by — and, for a reader who is
-    somebody, their own grade and the day they last saw it.
+    Same cards as a profile shelf; each carries its place on the list and the reader's own grade.
     """
     entries = list(entries_of(lst))
     movie_ids = [entry.movie_id for entry in entries if entry.movie_id]
@@ -253,10 +232,8 @@ def list_cards(lst: List, reader) -> list[dict]:
 
 
 def list_header(lst: List) -> ListHeader:
-    """Return what ``lst`` says about itself, as the post it is published in carries it.
-
-    A description written before the cap is cut to it here, so what goes out
-    always fits whatever the row holds.
+    """Return what ``lst`` says about itself, as its post carries it; the description is cut to the
+    cap.
     """
     return ListHeader(
         url=absolute_url(lst.get_absolute_url()),
@@ -270,10 +247,8 @@ def list_header(lst: List) -> ListHeader:
 
 
 def listed_works(lst: List, *, start: int = 0, stop: int | None = None) -> list[ListedWork]:
-    """Return the titles of ``lst`` from ``start`` to ``stop``, in the order its editors chose.
-
-    Each is named by the address its catalogue document is served at, which the
-    ids alone spell: nothing is joined.
+    """Return the titles of ``lst`` from ``start`` to ``stop``, named by their catalogue document
+    address.
     """
     rows = lst.entries.order_by("position", "pk").values_list("movie_id", "show_id", "note")
     return [
@@ -290,11 +265,9 @@ def listed_works(lst: List, *, start: int = 0, stop: int | None = None) -> list[
 
 
 def lists_due(*, now: datetime, quiet: timedelta, limit: int | None = None) -> list[int]:
-    """Return the ids of the lists whose post is behind them and that have been still for ``quiet``.
+    """Return the ids of lists whose post is behind and still for ``quiet``, oldest first.
 
-    Oldest change first, so a sweep cut at ``limit`` leaves the newest for the next one.
-    Only an active owner with an identity publishes, and not one the moderators
-    froze or suspended; the others are left until they can.
+    Only active owners with an identity, neither frozen nor suspended, publish.
     """
     due = (
         List.objects.filter(

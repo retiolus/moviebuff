@@ -1,5 +1,8 @@
 """The moderation log: who did what, newest first."""
 
+from urllib.parse import urlencode
+
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.formats import date_format
@@ -16,9 +19,11 @@ from ..forms_spam import SpamSettingsForm
 from ..models import Capability, DecisionKind, ModerationAction
 from ..sections import sections_for
 from ..selectors import LOG_GROUPS, log_lines
+from ..selectors_accounts import posts_named
 from ..selectors_spam import REASON_WORDS
 
 LINES_PER_PAGE = 50
+TARGET_REF_MAX = ModerationAction._meta.get_field("target_ref").max_length
 
 # Kinds whose target is a member, written as a handle.
 ABOUT_A_MEMBER = {
@@ -28,6 +33,8 @@ ABOUT_A_MEMBER = {
     ModerationAction.Kind.SIGN_UP_ACCEPTED,
     ModerationAction.Kind.INVITE_REVOKED,
 }
+
+REMOVALS = (ModerationAction.Kind.ENTRY_REMOVED, ModerationAction.Kind.REVIEW_REMOVED)
 
 
 def _permission_labels(values) -> str:
@@ -99,7 +106,9 @@ def _changes(line: ModerationAction) -> list[str]:
         kinds = dict(DecisionKind.choices)
         if data.get("kind") in kinds:
             said.append(_("Against: %(kind)s") % {"kind": kinds[data["kind"]]})
-    elif line.kind == ModerationAction.Kind.ENTRY_REMOVED and data.get("entry"):
+    elif line.kind == ModerationAction.Kind.POST_REMOVED and data.get("note"):
+        said.append(_("Note: %(text)s") % {"text": data["note"]})
+    elif line.kind in REMOVALS and data.get("entry"):
         said.append(_("Removed: %(what)s") % {"what": data["entry"].get("title", "")})
     elif line.kind == ModerationAction.Kind.INVITE_REVOKED and data.get("why") == "role":
         said.append(_("Its maker may no longer invite"))
@@ -187,9 +196,9 @@ def _sign_up_changes(data: dict) -> list[str]:
     required = data.get("reason_required")
     if isinstance(required, list):
         said.append(
-            _("Applicants must say why they want to join")
+            _("Applicants are asked why they want to join")
             if required[1]
-            else _("Applicants may leave out why they want to join")
+            else _("Applicants are not asked why they want to join")
         )
     if "closed_message" in data:
         said.append(_("Message while sign-ups are closed changed"))
@@ -263,9 +272,27 @@ def shown(line: ModerationAction) -> ModerationAction:
     line.server_host = pk if kind in ("domain", "server") else ""
     # A post's line names its account in its data: its own ref is the post.
     line.account_id = {"account": pk, "post": (line.data or {}).get("account", "")}.get(kind, "")
+    # A ref cut to fit its column names some other post, or none.
+    whole = len(line.target_ref) < TARGET_REF_MAX
+    line.post_id = pk if kind == "post" and whole else ""
     outcome = (line.data or {}).get("outcome", "")
     line.outcome_shown = dict(ReportOutcome.choices).get(outcome, "")
     return line
+
+
+def lines_shown(lines) -> list[ModerationAction]:
+    """:func:`shown` for each line, a post's line also saying where the post is.
+
+    And the line of the removal still in force, so that it alone offers the post back.
+    """
+    lines = [shown(line) for line in lines]
+    posts = posts_named({line.post_id for line in lines if line.post_id})
+    for line in lines:
+        post = posts.get(line.post_id, {})
+        line.post_url = post.get("url", "")
+        line.post_removed = post.get("removal") is not None
+        line.post_restorable = post.get("removal") == line.pk
+    return lines
 
 
 @staff_required(Capability.VIEW_AUDIT_LOG)
@@ -282,11 +309,17 @@ def moderation_log(request):
         "moderation/partials/log_lines.html",
         {
             "sections": sections_for(request.user, "log"),
-            "lines": [shown(line) for line in page.object_list],
+            "lines": lines_shown(page.object_list),
             "next_page_url": next_page_url,
             "group": group,
             "by": by,
             "may_open_reports": can(request.user, Capability.MANAGE_REPORTS),
             "may_open_servers": can(request.user, Capability.MANAGE_FEDERATION),
+            "log_back": _log_url(group, by),
         },
     )
+
+
+def _log_url(group: str, by: str) -> str:
+    asked = urlencode({key: value for key, value in (("group", group), ("by", by)) if value})
+    return reverse("moderation_log") + (f"?{asked}" if asked else "")

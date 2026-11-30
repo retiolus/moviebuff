@@ -48,10 +48,8 @@ from .selectors_spam import held_note_count
 
 
 def waiting_for(user) -> list[dict]:
-    """Return what is waiting on a moderator, limited to what ``user`` may handle.
-
-    Each entry is ``{"key", "count"}``; a queue ``user`` may not handle is left
-    out rather than counted, since a number they can do nothing about is noise.
+    """Return what is waiting on a moderator, limited to what ``user`` may handle: ``{"key",
+    "count"}`` each.
     """
     held = capabilities_of(user)
     waiting = []
@@ -126,18 +124,15 @@ def member_named(username: str):
     return get_user_model().objects.filter(Q(username__iexact=name), is_active=True).first()
 
 
-# The cache key of the announcements running or still to come, under the
-# generation that every change moves on (services.instance).
+# Cache key of the announcements running or to come, under the generation every change moves.
 LIVE_ANNOUNCEMENTS = "moderation:announcements:live:{generation}"
 ANNOUNCEMENTS_GENERATION = "moderation:announcements:generation"
-# The signed cookie where a reader keeps the announcements they closed: a visitor
-# has no account to keep them on, and a session row per visitor would cost the
-# database one row per click.
+# Signed cookie of the announcements a reader closed: a visitor has no account, and a session row
+# per visitor costs too much.
 CLOSED_COOKIE = "moviebuff_closed"
 CLOSED_COOKIE_SALT = "moderation.announcements.closed"
 CLOSED_COOKIE_AGE = 30 * 24 * 3600
-# How long the list is trusted before it is read again; every change moves past
-# it at once.
+# How long the list is trusted; every change moves past it at once.
 LIVE_FOR = 300
 
 
@@ -169,9 +164,9 @@ def what_is_missing(info: InstanceInfo) -> list[str]:
 
 
 def _live_announcements() -> list[Announcement]:
-    """Return the announcements running or still to come, read from the cache when it holds them."""
-    # A generation lost from the cache is replaced by a new one, never by a
-    # default an old list may still be filed under.
+    """Return the announcements running or to come, from the cache when it holds them."""
+    # A generation lost from the cache is replaced by a new one, never a default an old list may sit
+    # under.
     generation = cache.get_or_set(ANNOUNCEMENTS_GENERATION, lambda: uuid.uuid4().hex, None)
     key = LIVE_ANNOUNCEMENTS.format(generation=generation)
     live = cache.get(key)
@@ -229,20 +224,18 @@ def report_queue(
     account: str = "",
     words: str = "",
     sender: str = "",
+    newest_first: bool | None = None,
 ):
-    """Return the reports, narrowed, oldest first while open and newest first once closed.
-
-    Each carries ``others_open``, how many other open reports are about the
-    same account, and ``copies``, how many posts it carries: one query for the
-    page however many rows it shows.
-    """
+    """Return the reports, oldest first while open and newest first once closed, unless flipped."""
     reports = FediReport.objects.select_related("reporter", "resolved_by", "notice")
+    if newest_first is None:
+        newest_first = state != "open"
+    when = "resolved_at" if state == "closed" else "created_at"
     if state == "open":
-        reports = reports.filter(resolved_at__isnull=True).order_by("created_at", "pk")
+        reports = reports.filter(resolved_at__isnull=True)
     elif state == "closed":
-        reports = reports.filter(resolved_at__isnull=False).order_by("-resolved_at", "-pk")
-    else:
-        reports = reports.order_by("-created_at", "-pk")
+        reports = reports.filter(resolved_at__isnull=False)
+    reports = reports.order_by(*((f"-{when}", "-pk") if newest_first else (when, "pk")))
     if origin in ReportOrigin.values:
         reports = reports.filter(origin=origin)
     if category in ReportCategory.values:
@@ -289,8 +282,7 @@ def report_queue(
 def account_as_drawn(report: FediReport) -> dict:
     """What a report kept of its account, with only the addresses a browser opens as pages.
 
-    A copy holds what a peer's document said when it was made, and may predate
-    the rule for it: drawing is held to the rule as well as storing.
+    A copy may predate the rule for it, so drawing is held to the rule too.
     """
     copy = report.account_shown
     return {**copy, "avatar": peer_link(copy["avatar"]), "url": peer_link(copy["url"])}
@@ -307,7 +299,7 @@ def snapshots_as_drawn(report: FediReport) -> list[FediReportedPost]:
     return snapshots
 
 
-# What a moderator does about an account from a report's page, and says so in the line's data.
+# What a moderator does about an account from a report's page, said in the line's data.
 ACTIONS_FROM_A_REPORT = (
     ModerationAction.Kind.ACCOUNT_WARNED,
     ModerationAction.Kind.ACCOUNT_LIMITED,
@@ -341,21 +333,15 @@ ANSWER_ANCHOR = re.compile(r"^reply-(\d+)$")
 
 
 def located(address: str) -> tuple[str, str] | None:
-    """Return the account an address someone pasted is about, and the post it names, if any.
+    """Return ``(account, note_id)`` for a pasted address; ``note_id`` is empty for no post.
 
-    ``(account, note_id)``, with ``note_id`` empty for an address that names an
-    account, a list without a post, or nothing more; ``None`` for an address
-    this server holds nothing at, or nothing anybody may read: whoever sends a
-    notice is answered as a visitor would be, so the form tells nobody what is
-    kept to followers. Pages of this server are read by their route, others'
-    addresses by what was received from them.
+    ``None`` if not held or unreadable by a visitor: the form must not reveal followers-only posts.
     """
     spellings = address_spellings(address)
     ours = [spelling for spelling in spellings if is_local_iri(spelling)]
     anchor = ANSWER_ANCHOR.match(urlsplit(address).fragment or "")
     if ours and anchor:
-        # An answer is read at an anchor on the page of what it answers here,
-        # and only here: the anchor names it, whatever the page is.
+        # An answer is read at an anchor on the page of what it answers here, and only here.
         reply = (
             FediReply.objects.readable_by(None)
             .filter(pk=int(anchor[1]), deleted_at__isnull=True)

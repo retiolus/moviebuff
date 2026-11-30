@@ -1,0 +1,26 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+
+{% block page_title %}{% blocktranslate with label=subject_label %}Catch up on {{ label }}{% endblocktranslate %}{% endblock %}
+
+{% block breadcrumb %}
+{% translate "Catch up" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=trail current=here %}
+{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="tv-page container-lg">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <section aria-labelledby="tv-catch-up-title">
+        <h1 id="tv-catch-up-title" class="h4 mb-4">
+          {% blocktranslate with label=subject_label %}Catch up on {{ label }}{% endblocktranslate %}
+        </h1>
+        {% include 'tv/components/catch_up_form.html' %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

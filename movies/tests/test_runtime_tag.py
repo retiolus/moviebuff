@@ -24,7 +24,5 @@ class RuntimeTests(SimpleTestCase):
         self.assertEqual(rendered(0), "")
 
     def test_a_catalogue_puts_the_marks_where_its_language_puts_them(self):
-        # The splitting is arithmetic and the spelling is not: this is the whole
-        # reason the two numbers reach a template rather than being joined up in
-        # Python and handed over as a finished string.
+        # The spelling is not arithmetic: the two numbers reach a template, not a finished string.
         self.assertEqual(rendered(166, language="fr"), "2 h 46")

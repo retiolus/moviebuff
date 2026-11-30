@@ -51,27 +51,7 @@ def canonicalize_local_actor(actor, save=False):
 def ensure_activitypub_identity(
     user, *, rotate_keys: bool = False, expose: bool | None = None
 ) -> dict[str, bool]:
-    """Ensure that ``user`` has a complete ActivityPub identity.
-
-    This function is idempotent and creates missing ``UserProfile`` and
-    ``FediActor`` records. URLs are canonicalised and optionally key pairs are
-    rotated. Exposure of the ActivityPub endpoints can be toggled via
-    ``expose`` or falls back to ``UserProfile.fedi_enabled``.
-
-    Parameters
-    ----------
-    user:
-        The Django ``User`` instance to repair.
-    rotate_keys:
-        When ``True`` regenerate the actor's RSA key pair.
-    expose:
-        Optional override for ``fedi_enabled``.
-
-    Returns
-    -------
-    dict
-        Flags describing performed actions.
-    """
+    """Ensure ``user`` has a complete ActivityPub identity, idempotently; return what was done."""
 
     flags = {
         "created_profile": False,
@@ -80,11 +60,9 @@ def ensure_activitypub_identity(
         "exposed": False,
     }
 
-    # Ensure profile exists
     profile, created = UserProfile.objects.get_or_create(user=user)
     flags["created_profile"] = created
 
-    # Determine exposure state
     if expose is None:
         exposed = profile.fedi_enabled
     else:
@@ -94,7 +72,6 @@ def ensure_activitypub_identity(
             profile.save(update_fields=["fedi_enabled"])
     flags["exposed"] = exposed
 
-    # Ensure actor exists
     try:
         actor = user.fediactor
     except FediActor.DoesNotExist:
@@ -110,7 +87,6 @@ def ensure_activitypub_identity(
         )
         flags["created_actor"] = True
 
-    # Rotate keys if requested
     if rotate_keys and not flags["created_actor"]:
         public_pem, private_pem = new_key_pair()
         actor.public_key_pem = public_pem
@@ -118,10 +94,8 @@ def ensure_activitypub_identity(
         actor.save(update_fields=["public_key_pem", "private_key_pem"])
         flags["rotated_keys"] = True
 
-    # Canonicalise URLs
     canonicalize_local_actor(actor, save=True)
 
-    # Apply discoverability/exposure
     discoverable = exposed and profile.fedi_discoverable
     if actor.discoverable != discoverable:
         actor.discoverable = discoverable

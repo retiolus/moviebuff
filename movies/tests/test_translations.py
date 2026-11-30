@@ -1,11 +1,4 @@
-"""A film's title and summary are shown in the reader's language.
-
-TMDB fills the catalogue in English unless asked, and the catalogue is one row
-shared by every reader: a French reader opening Amélie read "Amélie" over an
-English summary. A refresh now keeps TMDB's translations for the languages the
-site speaks, and a page shows the reader's. What travels to other servers stays
-the stored title.
-"""
+"""A film's title and summary show in the reader's language; what travels stays stored."""
 
 from unittest.mock import Mock
 
@@ -144,7 +137,6 @@ class FilmInTheReaderLanguageTests(TestCase):
         self.assertIsNotNone(self.movie.translations)
 
     def test_a_film_in_the_reader_s_own_language_is_read_under_its_own_title(self):
-        """TMDB leaves the French title of a French film empty: it is the original."""
         self.movie.original_language = "fr"
         self.movie.original_title = "Le Fabuleux Destin d'Amélie Poulain"
         self.movie.translations = {"fr": {"overview": "Amélie, une jeune serveuse…"}}

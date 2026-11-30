@@ -1,22 +1,6 @@
 {% load i18n %}
-{% comment %}
-Everything that may be done with a post, and the box for the one of them that
-takes words. Takes `card`, `here` — the page to come back to without script —
-`delete_url` when the post is the reader's own, `is_permalink`, and `said` /
-`say_error` on the way back from an answer that was refused. The box offers
-who the answer may be for, never wider than the post (`reply_choices`).
-
-Four children and they are siblings on purpose: the switch, the strip of
-controls, the menu, and the box the switch opens. A checkbox shows the box
-where a script would have, so it opens with scripting off — and a checkbox can
-only reach what stands beside it, which is why the box is in the band with the
-controls rather than under it. It wraps to a line of its own, and reads as
-what it is: the answer being written, under the control that asked for it.
-
-Redrawn whole when an answer is sent, which is what folds the box, clears it,
-and moves the number on the reply control — three things that used to want
-three mechanisms. Hence the id, which is what a scripted send swaps it by.
-{% endcomment %}
+{% comment %}Takes `card`, `here`, `delete_url`, `is_permalink`, `said` / `say_error`, `reply_choices`.
+The four children are siblings on purpose: a checkbox shows the box without script and reaches only what stands beside it. The id is what a scripted send swaps.{% endcomment %}
 {% with slug=card.note_id|slugify %}
 {% with say_id="say-"|add:slug offer=card.can_act|yesno:"1," %}
 <div class="activity-bar" id="bar-{{ slug }}">
@@ -25,9 +9,7 @@ three mechanisms. Hence the id, which is what a scripted send swaps it by.
                {% if say_error %}checked{% endif %}>
     {% endif %}
     {% include 'moviebuff/partials/activity_actions.html' with post=card here=here say_id=say_id is_permalink=is_permalink %}
-    {% comment %}A list's post stands while the list does, so its owner takes
-    it down by deleting the list, not from here, and the menu leads there; and
-    nobody reports their own. {% endcomment %}
+    {% comment %}A list's post stands while the list does: delete the list, not the post; nobody reports their own.{% endcomment %}
     {% if card.kind == 'list' and delete_url or card.kind == 'list' and card.mine %}
     {% include 'moviebuff/partials/activity_menu.html' with menu=card is_permalink=is_permalink list_href=card.href delete_url="" report_post="" %}
     {% else %}

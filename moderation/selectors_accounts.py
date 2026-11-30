@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 
-from django.db.models import CharField, F, Func, OuterRef, Q, Subquery, Value
-from django.utils.html import strip_tags
+from django.db.models import CharField, Exists, F, Func, Max, OuterRef, Q, Subquery, Value
+from django.db.models.fields.json import KT
+from django.db.models.functions import Coalesce, Concat, Lower
 
 from fedi.models import (
     FediAccountBlock,
@@ -19,6 +20,7 @@ from fedi.models import (
 )
 from fedi.selectors import described_account, newest_per_note
 from fedi.services.accounts import bare
+from fedi.services.spam import quoted_text
 from fedi.utils import actor_spellings, normalize_ap_id
 from fedi.utils_remote import peer_link
 
@@ -26,6 +28,7 @@ from .models import AccountNote, ModerationAction
 from .selectors_servers import blocks_covering
 
 ACCOUNT_STATES = ("limited", "suspended")
+ACCOUNT_SORTS = ("seen", "name", "server")
 STATE_SEVERITY = {
     "limited": FediAccountBlock.Severity.LIMIT,
     "suspended": FediAccountBlock.Severity.SUSPEND,
@@ -43,9 +46,9 @@ def _bare(field) -> Func:
 
 def _actor_of_block(field: str):
     """A subquery reading ``field`` of the account row a block is about, if this server has one."""
-    row = FediRemoteActor.objects.annotate(bare_id=_bare(F("id"))).filter(
-        bare_id=OuterRef("actor_id")
-    )
+    # Spelled both ways rather than trimmed, so the primary key finds the row.
+    slashed = Concat(OuterRef("actor_id"), Value("/"), output_field=CharField())
+    row = FediRemoteActor.objects.filter(Q(id=OuterRef("actor_id")) | Q(id=slashed))
     return Subquery(row.values(field)[:1])
 
 
@@ -62,11 +65,26 @@ def _typed_account(words: str) -> Q:
     return found
 
 
-def account_list(*, state: str = "", words: str = "", server: str = ""):
+def _followed_from_here(address) -> Exists:
+    """Whether a member of this server follows the account at ``address``, however spelled."""
+    return Exists(
+        FediFollowing.objects.annotate(followed=_bare(F("remote_actor_id"))).filter(
+            followed=_bare(address), state=FediFollowing.ACCEPTED
+        )
+    )
+
+
+def account_list(
+    *,
+    state: str = "",
+    words: str = "",
+    server: str = "",
+    followed: bool = False,
+    sort: str = "seen",
+):
     """Return the accounts of other servers: all those held, or those kept away.
 
-    Kept away, the blocks are the rows, so that an account purged, which has no
-    row of its own any more, is still there.
+    Kept away, blocks are the rows, so a purged account is still listed.
     """
     if state in STATE_SEVERITY:
         blocks = FediAccountBlock.objects.filter(severity=STATE_SEVERITY[state]).annotate(
@@ -84,7 +102,16 @@ def account_list(*, state: str = "", words: str = "", server: str = ""):
                 | Q(shown_username__icontains=words)
                 | Q(shown_name__icontains=words)
             )
-        return blocks
+        if followed:
+            blocks = blocks.filter(_followed_from_here(OuterRef("actor_id")))
+        if sort == "name":
+            return blocks.order_by(Lower(Coalesce("shown_username", "handle")), "actor_id")
+        if sort == "server":
+            return blocks.order_by("actor_id")
+        # A purged account has no row left to say when it was first seen.
+        return blocks.annotate(first_seen=_actor_of_block("created_at")).order_by(
+            F("first_seen").desc(nulls_last=True), "-created_at", "-pk"
+        )
     held = FediRemoteActor.objects.annotate(
         kept=Subquery(
             FediAccountBlock.objects.filter(actor_id=_bare(OuterRef("id"))).values("severity")[:1]
@@ -94,7 +121,13 @@ def account_list(*, state: str = "", words: str = "", server: str = ""):
         held = held.filter(server=server)
     if words:
         held = held.filter(_typed_account(words))
-    return held
+    if followed:
+        held = held.filter(_followed_from_here(OuterRef("id")))
+    if sort == "name":
+        return held.order_by(Lower("username"), "host", "id")
+    if sort == "server":
+        return held.order_by("server", Lower("username"), "id")
+    return held.order_by("-created_at", "id")
 
 
 def account_rows(rows) -> list[dict]:
@@ -195,6 +228,7 @@ def account_figures(account: Account) -> dict:
         "followed_by_members": FediFollowing.objects.filter(remote_actor_id__in=spellings).count(),
         "following_members": FediFollower.objects.filter(remote_actor_id__in=spellings).count(),
         "reports_about": FediReport.objects.filter(account__in=spellings).count(),
+        "removed": FediRemovedPost.objects.filter(author_id=account.address).count(),
     }
 
 
@@ -203,7 +237,46 @@ def open_reports_about(account: Account):
 
 
 def _text(html: str) -> str:
-    return " ".join(strip_tags(html or "").split())[:SNIPPET]
+    return quoted_text(html)[:SNIPPET]
+
+
+def _post_link(note_id: str, url) -> str:
+    """Where a post opens: the page its note names, else its address."""
+    return (peer_link(url) if isinstance(url, str) else "") or peer_link(note_id)
+
+
+def _post_shown(row: FediRemoteActivity) -> dict:
+    note = row.payload.get("object") if isinstance(row.payload, dict) else None
+    note = note if isinstance(note, dict) else {}
+    return {
+        "note_id": row.object_id,
+        "text": _text(note.get("content") or note.get("name") or ""),
+        "warning": _text(note.get("summary") or ""),
+        "when": row.published_at or row.created_at,
+        "url": _post_link(row.object_id, note.get("url")),
+    }
+
+
+def _answer_shown(row: FediReply) -> dict:
+    return {
+        "note_id": row.ap_id,
+        "text": _text(row.content_html),
+        "warning": "",
+        "when": row.published,
+        "url": peer_link(row.ap_id),
+    }
+
+
+def _held_shown(note_ids, authors=None) -> dict[str, dict]:
+    """What is held of each of ``note_ids``, post or answer, by note id; by ``authors`` only."""
+    posts = newest_per_note(FediRemoteActivity.objects.filter(object_id__in=note_ids))
+    answers = FediReply.objects.filter(ap_id__in=note_ids, deleted_at__isnull=True)
+    if authors is not None:
+        posts = posts.filter(remote_actor_id__in=authors)
+        answers = answers.filter(author_actor_id__in=authors)
+    shown = {row.object_id: _post_shown(row) for row in posts}
+    shown.update({row.ap_id: _answer_shown(row) for row in answers})
+    return shown
 
 
 def recent_posts(account: Account) -> list[dict]:
@@ -213,21 +286,7 @@ def recent_posts(account: Account) -> list[dict]:
             object_id__in=FediRemovedPost.objects.values("note_id")
         )
     ).order_by("-created_at", "-pk")[:RECENT]
-    posts = []
-    for row in rows:
-        note = row.payload.get("object") if isinstance(row.payload, dict) else None
-        note = note if isinstance(note, dict) else {}
-        url = note.get("url")
-        posts.append(
-            {
-                "note_id": row.object_id,
-                "text": _text(note.get("content") or note.get("name") or ""),
-                "warning": _text(note.get("summary") or ""),
-                "when": row.published_at or row.created_at,
-                "url": peer_link(url) if isinstance(url, str) else peer_link(row.object_id),
-            }
-        )
-    return posts
+    return [_post_shown(row) for row in rows]
 
 
 def recent_answers(account: Account) -> list[dict]:
@@ -237,49 +296,68 @@ def recent_answers(account: Account) -> list[dict]:
         .exclude(ap_id__in=FediRemovedPost.objects.values("note_id"))
         .order_by("-published", "-pk")[:RECENT]
     )
-    return [
-        {
-            "note_id": row.ap_id,
-            "text": _text(row.content_html),
-            "warning": "",
-            "when": row.published,
-            "url": peer_link(row.ap_id),
-        }
-        for row in rows
-    ]
+    return [_answer_shown(row) for row in rows]
+
+
+def held_post(account: Account, note_id: str) -> dict | None:
+    """One post or answer of the account held here, removed or not, or ``None``."""
+    return _held_shown([note_id], account.spellings).get(note_id)
 
 
 def removed_posts(account: Account) -> list[dict]:
     """The posts and answers of the account a moderator removed, with what is held of them."""
     removed = list(FediRemovedPost.objects.filter(author_id=account.address))
-    ids = [row.note_id for row in removed]
-    texts = {
-        row.object_id: _text(((row.payload or {}).get("object") or {}).get("content") or "")
-        for row in newest_per_note(FediRemoteActivity.objects.filter(object_id__in=ids))
-        if isinstance((row.payload or {}).get("object"), dict)
-    }
-    texts.update(
-        {
-            row.ap_id: _text(row.content_html)
-            for row in FediReply.objects.filter(ap_id__in=ids).only("ap_id", "content_html")
-        }
-    )
+    held = _held_shown([row.note_id for row in removed])
     return [
         {
             "note_id": row.note_id,
-            "text": texts.get(row.note_id, ""),
-            "when": row.removed_at,
+            "text": "",
+            "warning": "",
             "url": peer_link(row.note_id),
+            **held.get(row.note_id, {}),
+            "when": row.removed_at,
         }
         for row in removed
     ]
 
 
+def posts_named(note_ids) -> dict[str, dict]:
+    """Where each of ``note_ids`` can be opened, and the log line removing it.
+
+    ``removal`` is the latest line that removed it, unless an older one was undone since.
+    """
+    ids = list(note_ids)
+    if not ids:
+        return {}
+    # The page a note names, read in the database: a log page names up to fifty posts.
+    urls = dict(
+        newest_per_note(FediRemoteActivity.objects.filter(object_id__in=ids))
+        .annotate(url=KT("payload__object__url"))
+        .values_list("object_id", "url")
+    )
+    removed = set(FediRemovedPost.objects.filter(note_id__in=ids).values_list("note_id", flat=True))
+    lines = (
+        ModerationAction.objects.filter(
+            kind=ModerationAction.Kind.POST_REMOVED,
+            target_ref__in=[f"post:{note_id}" for note_id in removed],
+        )
+        .values("target_ref")
+        .annotate(last=Max("pk"))
+    )
+    removals = {line["target_ref"].removeprefix("post:"): line["last"] for line in lines}
+    return {
+        note_id: {
+            "url": _post_link(note_id, urls.get(note_id)),
+            "removal": removals.get(note_id),
+        }
+        for note_id in ids
+    }
+
+
 def held_notes(address: str, note_ids) -> list[str]:
     """Those of ``note_ids`` that are posts or answers of the account held here, in order.
 
-    Spelled as they are held, which a report does not do: it keeps each id as its
-    server minted it, NeoDB's with a trailing slash.
+    Matches the held spelling: reports keep ids as minted (NeoDB's end with ``/``).
     """
     ids = list(dict.fromkeys(normalize_ap_id(note_id) for note_id in note_ids))
     spellings = actor_spellings(address)

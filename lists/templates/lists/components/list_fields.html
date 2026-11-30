@@ -1,6 +1,5 @@
 {% load i18n %}
-{% comment %}A list's name, what it is for, and — on the owner's forms only — who
-reads it. Takes `form`, whose fields may be prefixed by nothing else on the page.{% endcomment %}
+{% comment %}Takes `form`; the owner's forms add visibility.{% endcomment %}
 {{ form.non_field_errors }}
 <div class="mb-3">
   <label class="form-label" for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>

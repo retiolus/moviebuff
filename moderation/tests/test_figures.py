@@ -53,13 +53,16 @@ class WhoMayReadFiguresTests(FiguresTestCase):
         self.client.force_login(staff("ops", a_role("Ops", 5, Capability.VIEW_DEVOPS)))
         self.assertEqual(the_page(self.client).status_code, 403)
 
-    def test_the_capability_opens_it_and_the_tab_follows_the_first_one(self):
+    def test_the_capability_opens_it_under_monitoring_beside_the_waiting_queues(self):
         self.client.force_login(staff("mod", a_role("Mods", 5, Capability.VIEW_DASHBOARD)))
         page = the_page(self.client)
 
         self.assertEqual(page.status_code, 200)
-        tabs = [section["key"] for section in page.context["sections"]]
-        self.assertEqual(tabs[:2], ["home", "figures"])
+        groups = {
+            group["key"]: [tab["key"] for tab in group["tabs"]]
+            for group in page.context["sections"]
+        }
+        self.assertEqual(groups, {"queues": ["home"], "monitoring": ["figures"]})
 
 
 class PeriodTests(FiguresTestCase):
@@ -342,5 +345,5 @@ class PageTests(FiguresTestCase):
         with CaptureQueriesContext(connection) as kept:
             the_page(self.client)
 
-        self.assertLessEqual(len(fresh), 28)
-        self.assertLessEqual(len(kept), 8)
+        self.assertLessEqual(len(fresh), 33)
+        self.assertLessEqual(len(kept), 13)

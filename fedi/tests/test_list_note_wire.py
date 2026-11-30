@@ -1,9 +1,6 @@
 """The post a list is published in, byte for byte.
 
-A list travels as an ordinary Note carrying NeoDB's ``Shelf`` among its pieces.
-What Mastodon shows is the Note's text, and it must not change when only the
-titles do, or every addition would read there as an edit; what NeoDB keeps is
-the envelope. Both have to fit one inbox body, measured as it is sent.
+The Note's text must not change when only the titles do, or Mastodon reads an edit.
 """
 
 import json
@@ -53,7 +50,6 @@ FILM = ListedWork(url="https://example.com/movies/details/603/", note="")
 SERIES = ListedWork(url="https://example.com/tv/show/42/", note="Season one only.")
 EMOJI = "\U0001f3ac"
 
-# The terms a list's post uses that ActivityStreams 2.0 defines, beyond a note's.
 LIST_AS2_TERMS = AS2_TERMS | {
     "name",
     "mediaType",
@@ -123,7 +119,7 @@ class AListNoteOnTheWireTests(TestCase):
         ids = list(ids) or [NOTE_UUID, ACTIVITY_UUID]
         with (
             patch("fedi.services.list_notes.uuid4", side_effect=ids),
-            patch("fedi.services.list_notes.enqueue_fanout"),
+            patch("fedi.utils.enqueue_fanout"),
             self.captureOnCommitCallbacks(execute=True),
         ):
             return write_list_note(
@@ -159,9 +155,13 @@ class AListNoteOnTheWireTests(TestCase):
                     f'<p><a href="{LIST_URL}">{LIST_URL}</a></p>'
                 ),
                 "published": "2026-10-17T18:02:11.123456+00:00",
-                "likes": {"id": f"{note}/likes", "type": "Collection"},
-                "shares": {"id": f"{note}/shares", "type": "Collection"},
-                "replies": {"id": f"{note}/replies", "type": "Collection"},
+                "likes": {"id": f"{note}/likes", "type": "Collection", "totalItems": 0},
+                "shares": {"id": f"{note}/shares", "type": "Collection", "totalItems": 0},
+                "replies": {
+                    "id": f"{note}/replies",
+                    "type": "Collection",
+                    "first": f"{note}/replies?page=1",
+                },
                 "relatedWith": [
                     {
                         "id": LIST_URL,
@@ -277,7 +277,11 @@ class AListNoteOnTheWireTests(TestCase):
 
         self.assertEqual((act.pk, kept), (first.pk, NOTE_UUID))
         self.assertEqual(act.type, "Update")
-        self.assertEqual(act.ap_id, f"https://example.com/activities/{LATER_ACTIVITY_UUID}")
+        # The row answers to the Create still; the edit is a fragment of the note, as Mastodon's.
+        self.assertEqual(act.ap_id, f"https://example.com/activities/{ACTIVITY_UUID}")
+        self.assertTrue(
+            act.payload["id"].startswith(f"https://example.com/notes/{NOTE_UUID}#updates/")
+        )
         stamp = "2026-11-02T08:00:00.000001+00:00"
         payload = act.payload
         self.assertEqual(payload["updated"], stamp)
@@ -370,7 +374,6 @@ class AListNoteOnTheWireTests(TestCase):
     def test_withregardto_is_the_id_the_catalogue_document_serves_for_films_and_series(self):
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
-        # Spelled as the lists app spells a title it hands over: by row id, no join.
         works = [
             ListedWork(url=absolute_url(reverse("movie_details", args=[movie.id])), note=""),
             ListedWork(url=absolute_url(reverse("tv_show", args=[show.id])), note=""),
@@ -417,7 +420,6 @@ class AListNoteOnTheWireTests(TestCase):
         base = len(
             wire_body(an_activity(header, [*works[:-1], ListedWork(url=FILM.url, note="x")]))
         )
-        # A note that brings the inline activity exactly to the budget, then a byte past it.
         exact = ListedWork(url=FILM.url, note="x" * (1 + INLINE_BUDGET_BYTES - base))
         over = ListedWork(url=FILM.url, note=exact.note + "x")
 
@@ -500,7 +502,7 @@ class AListNoteOnTheWireTests(TestCase):
     def test_a_post_for_another_audience_is_withdrawn_and_written_anew_at_a_new_address(self):
         first, note_uuid = self.write(works=[FILM])
 
-        with patch("fedi.services.notes.enqueue_fanout"):
+        with patch("fedi.utils.enqueue_fanout"):
             act, moved = self.write(
                 a_header(visibility="followers"),
                 [FILM],
@@ -511,7 +513,7 @@ class AListNoteOnTheWireTests(TestCase):
 
         first.refresh_from_db()
         self.assertEqual(first.type, "Delete")
-        self.assertEqual(first.payload["object"], f"https://example.com/notes/{NOTE_UUID}")
+        self.assertEqual(first.payload["object"]["id"], f"https://example.com/notes/{NOTE_UUID}")
         self.assertNotEqual(act.pk, first.pk)
         self.assertEqual((act.type, act.visibility, moved), ("Create", "followers", NEW_NOTE_UUID))
         self.assertEqual(act.payload["object"]["id"], f"https://example.com/notes/{NEW_NOTE_UUID}")
@@ -543,7 +545,7 @@ class AListNoteOnTheWireTests(TestCase):
                 profile.fedi_enabled = enabled
                 profile.save(update_fields=["fedi_enabled"])
                 with (
-                    patch("fedi.services.list_notes.enqueue_fanout") as fanned,
+                    patch("fedi.utils.enqueue_fanout") as fanned,
                     self.captureOnCommitCallbacks(execute=True),
                 ):
                     act, _ = write_list_note(

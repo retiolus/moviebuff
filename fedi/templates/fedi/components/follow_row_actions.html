@@ -1,0 +1,21 @@
+{% load i18n %}{% comment %}
+The end of one account row in a follow list or people search; reads `row`.
+Answers return to the list itself: a redirect to "?page=2" would drop the first page.
+{% endcomment %}{% if row.answer %}
+  {% include 'fedi/components/answer_request.html' with owner=profile_user.username actor_id=row.actor_id handle=row.handle %}
+{% endif %}
+{% if row.follow %}
+  {% include 'fedi/components/follow_button.html' with follow=row.follow %}
+{% endif %}
+{% if row.removable %}
+{% comment %}Quieter than follow-back: it ends something the other person chose.{% endcomment %}
+<form method="post" action="{% url 'remove_follower' profile_user.username %}">
+  {% csrf_token %}
+  <input type="hidden" name="actor_id" value="{{ row.actor_id }}">
+  <input type="hidden" name="next" value="{{ request.path }}">
+  {% blocktranslate with who=row.handle asvar remove_label %}Remove {{ who }} from your followers{% endblocktranslate %}
+  <button type="submit" class="btn btn-link btn-sm text-secondary" title="{{ remove_label }}">
+    {% translate "Remove" context "a follower" %}<span class="visually-hidden"> {{ row.handle }}</span>
+  </button>
+</form>
+{% endif %}

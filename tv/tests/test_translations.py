@@ -1,8 +1,4 @@
-"""A series' title and summary are shown in the reader's language.
-
-The series' side of movies/tests/test_translations.py: TMDB fills a show in
-English unless asked, and one row serves every reader.
-"""
+"""A series' title and summary are shown in the reader's language."""
 
 from unittest.mock import Mock
 
@@ -10,7 +6,7 @@ from django.test import TestCase
 from django.utils import translation
 
 from tv.models import TvShow
-from tv.services import SHOW_SECTIONS, _show_is_stale, ensure_show
+from tv.services.catalogue import SHOW_SECTIONS, _show_is_stale, ensure_show
 
 DETAILS = {
     "id": 64439,

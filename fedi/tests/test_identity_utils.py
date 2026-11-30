@@ -21,7 +21,6 @@ class EnsureIdentityTests(TestCase):
         profile = user.userprofile
         profile.fedi_enabled = False
         profile.save()
-        # With ActivityPub disabled, no actor is created automatically
         self.assertFalse(FediActor.objects.filter(user=user).exists())
 
         flags = ensure_activitypub_identity(user)
@@ -29,7 +28,6 @@ class EnsureIdentityTests(TestCase):
         actor = FediActor.objects.get(user=user)
         self.assertEqual(actor.actor_id, "https://example.com/users/dave")
         self.assertFalse(actor.discoverable)
-        # Calling again should be idempotent
         flags2 = ensure_activitypub_identity(user)
         self.assertFalse(flags2["created_actor"])
 

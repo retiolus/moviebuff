@@ -10,16 +10,14 @@ from movies.utils import tmdb_poster_url
 class Person(models.Model):
     """Somebody credited on a title: an actor, a director, a composer.
 
-    The address is this server's own id, the way a film's is: TMDB is where a
-    person is read from today, not what names them here, so another catalogue
-    can be paired with the row later without a single link changing.
+    Addressed by this server's own id, so another catalogue can be paired without changing links.
     """
 
     tmdb_id = models.IntegerField(null=True, blank=True, unique=True)
     name = models.CharField(max_length=255)
     tmdb_profile_path = models.TextField(blank=True, default="")
-    # TMDB's English word for what the person is mostly credited for ("Acting",
-    # "Directing"), which orders their filmography.
+    # TMDB's English word for what the person is mostly credited for ("Acting"), which orders their
+    # filmography.
     known_for_department = models.CharField(max_length=40, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -55,10 +53,8 @@ def _exactly_one_subject():
 
 
 class Credit(models.Model):
-    """What one person did on one title, as TMDB credits it.
-
-    A title's credits are replaced whole each time TMDB is read about it, so a
-    row is never edited in place and carries no history.
+    """What one person did on one title, as TMDB credits it; replaced whole on each read, never
+    edited.
     """
 
     class Role(models.TextChoices):
@@ -68,21 +64,42 @@ class Credit(models.Model):
         CREATOR = "creator", _("Creator")
 
     person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="credits")
+    # No index of their own: each subject leads its `uniq_credit_per_*` index, which every lookup
+    # and foreign-key check uses.
     movie = models.ForeignKey(
-        "movies.Movie", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "movies.Movie",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     show = models.ForeignKey(
-        "tv.TvShow", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "tv.TvShow",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     season = models.ForeignKey(
-        "tv.TvSeason", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "tv.TvSeason",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     episode = models.ForeignKey(
-        "tv.TvEpisode", null=True, blank=True, on_delete=models.CASCADE, related_name="credits"
+        "tv.TvEpisode",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        db_index=False,
     )
     role = models.CharField(max_length=10, choices=Role.choices)
-    # TMDB's English words ("Director", "Directing"): a page translates the ones
-    # it knows and shows the others as they are.
+    # TMDB's English words ("Director", "Directing"): a page translates the known ones.
     job = models.CharField(max_length=100, blank=True, default="")
     department = models.CharField(max_length=40, blank=True, default="")
     character = models.CharField(max_length=500, blank=True, default="")

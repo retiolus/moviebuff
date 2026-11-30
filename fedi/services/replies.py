@@ -1,19 +1,6 @@
 """What another server says back to a note this one holds.
 
-A reply belongs under the note it answers, and it comes from accounts nobody
-here follows: answering someone is not asking to be followed by them. So it is
-stored on its own terms, keyed on the note it hangs from, and all that is
-asked of the sender is the signature every inbox delivery has to carry anyway,
-and that the answer be theirs: minted on their server, under their name.
-
-Two ways in, because there are two ways an answer reaches this server. One is
-addressed to us — somebody answering a note of ours, whoever they are, checked
-at the door by :func:`ingest_reply`. The other is an account somebody here
-follows answering a post of somebody else's that this server happens to hold a
-copy of: nothing about it is addressed here, it arrives as one more post in
-their outbox, and :func:`keep_answer_in_thread` is what puts it under the post
-as well as in the feed. What makes the second one safe is that it is only ever
-reached for an account somebody follows.
+Addressed to us (:func:`ingest_reply`), or a followed account's (:func:`keep_answer_in_thread`).
 """
 
 from __future__ import annotations
@@ -21,9 +8,9 @@ from __future__ import annotations
 from urllib.parse import urlparse
 from uuid import uuid4
 
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape
 
 from moviebuff.logs import log_evt
 
@@ -39,17 +26,18 @@ from ..audience import (
 from ..models import (
     FediActivity,
     FediActor,
-    FediFollower,
     FediRemoteActivity,
     FediRemoteActor,
     FediReply,
 )
 from ..utils import (
     AP_CONTEXT,
-    absolute_url,
     address_in,
     ap_actor,
+    fan_out_after_commit,
+    new_activity_id,
     normalize_ap_id,
+    note_address,
     peer_moment,
     same_actor,
     sanitize_remote_html,
@@ -59,15 +47,16 @@ from ..utils_remote import account_name, display_name_in, is_local_iri, peer_lin
 from .blocks import kept_apart
 from .domains import is_suspended, published_as
 from .farewell import remember_reactor
-from .notes import note_collections
+from .languages import labelled, language_of
+from .markup import written
+from .note_collections import note_collections
+from .notes import post_delete, tell_the_named
 
 
 def local_note_activity(note_id: str | None) -> FediActivity | None:
     """Return the latest non-deleted activity carrying a given Note.
 
-    Only the two that carry one. A ``Delete`` names its target as a Tombstone
-    under the same key, so without the type it would answer here — and the
-    caller asking where a post is would be handed the notice of its removal.
+    Only the two types that carry one: a ``Delete`` names its target as a Tombstone too.
     """
     if not note_id:
         return None
@@ -85,9 +74,7 @@ def local_note_activity(note_id: str | None) -> FediActivity | None:
 def actor_brief(actor: dict) -> dict:
     """Return the little of an actor a reply has to carry to be readable.
 
-    The author is stored beside the reply rather than looked up when it is
-    read: a thread has to render without walking back to every server that
-    took part in it.
+    Stored beside the reply: a thread renders without walking back to every server.
     """
     icon = actor.get("icon")
     return {
@@ -115,8 +102,8 @@ def _handle_of(actor_id: str) -> str:
             or ""
         )
     if not name:
-        # The last segment of the address, which is what every server minting
-        # an actor id out of a username puts there.
+        # The last segment of the address, which is what every server minting an actor id out
+        # of a username puts there.
         name = urlparse(actor_id).path.rstrip("/").rsplit("/", 1)[-1].lstrip("@")
     return f"@{name}@{host}" if name and host else ""
 
@@ -124,9 +111,7 @@ def _handle_of(actor_id: str) -> str:
 def mentions_for(actor_ids) -> list:
     """Return the ``Mention`` tags that make an answer a notification.
 
-    Addressing alone puts an answer in somebody's inbox. Mastodon builds the
-    notification — and the "in reply to" line above it — out of these, so
-    without them an answer arrives and is never shown to whoever it answers.
+    Mastodon builds the notification and the "in reply to" line from these.
     """
     tags = []
     for actor_id in dict.fromkeys(actor_ids):
@@ -157,8 +142,7 @@ def _published_at(value):
 def _thread_of(in_reply_to: str):
     """Return the note this answers and where in its thread the answer sits.
 
-    Two shapes count: an answer to one of our notes, and an answer to an answer
-    we already hold. Anything else is a conversation we are not part of.
+    Two shapes count: an answer to one of our notes, and an answer to an answer we hold.
     """
     parent = local_note_activity(in_reply_to)
     if parent is not None:
@@ -178,7 +162,7 @@ def answers_here(obj: dict) -> bool:
 def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
     """Whether a block stands between ``author_id`` and whoever they would answer here.
 
-    The author of the post, and of the answer answered when it is one of ours.
+    The post's author, and the answered answer's when it is ours.
     """
     answered = [parent.actor] if parent is not None else []
     if parent_reply is not None and is_local_iri(parent_reply.author_actor_id):
@@ -189,8 +173,7 @@ def _kept_out_of(parent, parent_reply, author_id: str) -> bool:
 def _not_theirs(ap_id: str, author_id: str, obj: dict) -> bool:
     """Whether an answer is not its sender's to store, or to edit, under that address.
 
-    Asked of every answer whoever sent it: one addressed to us needs no follow,
-    so the address it gives is all a stranger's server has to write.
+    One addressed to us needs no follow, so a stranger's server writes the address.
     """
     held = FediReply.objects.filter(ap_id=ap_id).values_list("author_actor_id", flat=True).first()
     if written_by(author_id, obj) and (held is None or same_actor(held, author_id)):
@@ -202,10 +185,7 @@ def _not_theirs(ap_id: str, author_id: str, obj: dict) -> bool:
 def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | None:
     """Store a reply to one of our notes. Returns ``None`` when it is not one.
 
-    ``author`` is the actor document the signature was checked against, so the
-    name and avatar shown under the reply are the ones its own server serves,
-    not something the payload claimed. ``tell`` tells whoever it answers even
-    when the answer was stored already, which nobody is told twice about.
+    ``author`` is the actor document the signature was checked against, not the payload's claim.
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
@@ -221,6 +201,7 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
         log_evt("reply.refused.blocked", object_id=ap_id, parent_note_id=parent_note_id)
         return None
 
+    held = FediReply.objects.filter(ap_id=ap_id).values_list("raw", flat=True).first()
     reply, created = FediReply.objects.update_or_create(
         ap_id=ap_id,
         defaults={
@@ -230,6 +211,7 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
             "parent_reply_ap_id": parent_reply.ap_id if parent_reply else "",
             "depth": depth,
             "content_html": sanitize_remote_html(obj.get("content") or ""),
+            "language": language_of(obj),
             "in_reply_to": in_reply_to,
             "conversation": obj.get("conversation") or "",
             "published": _published_at(obj.get("published")),
@@ -239,22 +221,14 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
     )
     if parent is not None:
         remember_reactor(parent.actor, author)
-    if not created:
-        # An edit, or the same delivery twice. Either way the text above is
-        # already the current one; what is recorded here is that it moved.
+    # The same answer reaches each member it names through the shared inbox: only new words edit.
+    if not created and held is not None and held != obj:
+        # The text above is already the current one; what is recorded here is that it moved. An
+        # edit arriving after its Delete leaves the answer withdrawn, as Mastodon does.
         reply.updated_remote = _published_at(obj.get("updated"))
         reply.edit_count += 1
         reply.raw_last_update = obj
-        reply.deleted_at = None
-        reply.save(
-            update_fields=[
-                "updated_remote",
-                "edit_count",
-                "raw_last_update",
-                "deleted_at",
-                "updated_at",
-            ]
-        )
+        reply.save(update_fields=["updated_remote", "edit_count", "raw_last_update", "updated_at"])
     log_evt(
         "reply.received",
         object_id=reply.ap_id,
@@ -264,8 +238,8 @@ def ingest_reply(obj: dict, *, author: dict, tell: bool = False) -> FediReply | 
         new=created,
     )
     if created or tell:
-        # An edit is the same answer moved, and nobody is told twice that they
-        # were answered because the words changed.
+        # An edit is the same answer moved, and nobody is told twice that they were answered
+        # because the words changed.
         from notifications import services as notify
 
         notify.replied(reply, notify.remote_brief(author))
@@ -282,9 +256,7 @@ def _post_here(note_id: str) -> bool:
 def _peer_brief(remote_actor) -> dict:
     """The little of a followed account its answer has to carry to be readable.
 
-    Off the row this server keeps for them rather than off the payload: the
-    payload is theirs to write, and the row is what a signature has already been
-    checked against.
+    Off our row for them, not the payload: the row is what a signature was checked against.
     """
     return {
         "author_actor_id": remote_actor.id,
@@ -298,19 +270,7 @@ def _peer_brief(remote_actor) -> dict:
 def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     """File a followed account's answer under the post it answers, when we hold it.
 
-    :func:`ingest_reply` takes the answers addressed to this server. This takes
-    the other half: an account somebody here follows answering a post that is
-    not ours but that this server holds a copy of. Such an answer used to be
-    kept as a post and as nothing else, so the page of the post it answers said
-    nobody had answered while the answer sat two tables away.
-
-    Only ever reached for an account somebody here follows, and that is what
-    makes it safe. Keyed on nothing but ``inReplyTo``, an open door would let any
-    server hang rows under any post by claiming to answer it.
-
-    Nobody is told. A conversation between two accounts elsewhere is not a
-    notification for a member here, and raising one would subscribe them to
-    every exchange the people they follow have.
+    Followed accounts only: keyed on ``inReplyTo`` alone, any server could hang rows anywhere.
     """
     ap_id = address_in(obj.get("id"))
     in_reply_to = address_in(obj.get("inReplyTo"))
@@ -325,9 +285,8 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     else:
         parent = local_note_activity(in_reply_to)
         if parent is None and not _post_here(in_reply_to):
-            # A conversation this server holds no part of. The answer keeps its
-            # own card, and the line above it says what it answers instead —
-            # see :mod:`fedi.answers`.
+            # A conversation we hold no part of: the answer keeps its own card (see
+            # :mod:`fedi.answers`).
             return None
         parent_note_id, depth = in_reply_to, 1
     if _kept_out_of(parent, above, remote_actor.id):
@@ -343,6 +302,7 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
             "parent_reply_ap_id": above.ap_id if above else "",
             "depth": depth,
             "content_html": sanitize_remote_html(obj.get("content") or ""),
+            "language": language_of(obj),
             "in_reply_to": in_reply_to,
             "conversation": obj.get("conversation") or "",
             "published": _published_at(obj.get("published")),
@@ -350,8 +310,8 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
             **_peer_brief(remote_actor),
         },
     )
-    # Said once. An outbox is walked again and again, and every walk stores the
-    # same answers; only the first of them is news.
+    # Said once. An outbox is walked again and again, and every walk stores the same answers;
+    # only the first of them is news.
     if created:
         log_evt(
             "reply.filed",
@@ -363,39 +323,28 @@ def keep_answer_in_thread(remote_actor, obj: dict) -> FediReply | None:
     return reply
 
 
-# What one answer may hold. Long enough for anything anybody means to say
-# under a film, short enough that a thread stays a thread.
+# What one answer may hold. Long enough for anything anybody means to say under a film, short
+# enough that a thread stays a thread.
 MAX_REPLY_CHARS = 2000
-
-
-def _as_html(text: str) -> str:
-    """Turn what somebody typed into the markup a peer will render.
-
-    Escaped first and marked up after, so a reply containing tags is read as
-    the words it is and not as the tags it names.
-    """
-    lines = escape(text.strip()).split("\n")
-    return "".join(f"<p>{line}</p>" for line in lines if line.strip())
 
 
 class AnswerTooWide(Exception):
     """An answer asked to reach more people than the post it answers."""
 
 
+@transaction.atomic
 def post_reply(
-    actor, parent_note_id: str, text: str, *, parent_reply=None, visibility: str = ""
+    actor,
+    parent_note_id: str,
+    text: str,
+    *,
+    parent_reply=None,
+    visibility: str = "",
+    language: str = "",
 ) -> FediReply | None:
     """Answer a post, from one of this server's own accounts.
 
-    Kept as a :class:`FediReply` beside the answers peers send us — one table
-    holds a thread, whoever wrote which part of it — and published as the
-    ``Create`` the answer has to be to reach the server the post came from.
-
-    ``visibility`` is who it is for, never wider than what it answers (see
-    :func:`fedi.services.reactions.reply_cap`); left out, it is as wide as that,
-    the way a Mastodon answer starts at its parent's. Addressed the way Mastodon
-    writes the four degrees, the people it answers named in every one of them —
-    and refused with :class:`AnswerTooWide` when asked to reach wider than it may.
+    ``visibility`` never exceeds the answered post's (:class:`AnswerTooWide`).
     """
     text = (text or "").strip()[:MAX_REPLY_CHARS]
     parent_note_id = normalize_ap_id(parent_note_id or "")
@@ -413,17 +362,15 @@ def post_reply(
         raise AnswerTooWide(parent_note_id)
     visibility = published_as(actor, visibility)
     thread_author = author_of(post)
-    # Whoever wrote the thing actually being answered, which stops being the
-    # thread's owner as soon as an answer answers another answer. Addressing
-    # the owner and not them was an answer the person it replied to never got.
+    # The thing actually answered, not the thread's owner once an answer answers an answer: the
+    # owner alone would leave the person replied to unreached.
     answered = parent_reply.author_actor_id if parent_reply else thread_author
 
     now = timezone.now().isoformat()
     note_uuid = uuid4()
-    note_id = absolute_url(reverse("note_object", args=[note_uuid]))
-    # As the peer spelled it: their server looks the post up by that string,
-    # and an answer's row is keyed the normalized way too, with the note it
-    # came in as kept beside it.
+    note_id = note_address(note_uuid)
+    # As the peer spelled it: their server looks the post up by that string; our row is keyed
+    # normalized.
     in_reply_to = (
         minted_id(parent_reply.raw or {}, parent_reply.ap_id)
         if parent_reply
@@ -435,9 +382,8 @@ def post_reply(
         audience = [name for name in ours if name not in (actor.actor_id, actor.followers_url)]
     else:
         audience = [answered] if answered else []
-    # The thread's owner still hears about it, one row down: it is their post
-    # the conversation hangs from — unless the answer is kept to a few, and they
-    # are not among the few the answered words were for.
+    # The thread's owner still hears of it, unless the answer is kept to a few they are not
+    # among.
     onlookers = (
         [thread_author]
         if thread_author
@@ -449,9 +395,17 @@ def post_reply(
         )
         else []
     )
-    # Everyone the answer names, in the order they are owed it: the person it
-    # answers first, since that is who the mentions read for.
-    named = list(dict.fromkeys([*audience, *onlookers]))
+    # Everyone the answer names, in the order they are owed it: the person it answers first,
+    # since that is who the mentions read for.
+    thread = list(dict.fromkeys([*audience, *onlookers]))
+    words = written(text, author=actor)
+    # Then whoever the words name, as Mastodon addresses a mention.
+    named_in_words = [
+        account.actor_id
+        for account in words.mentioned
+        if account.actor_id not in thread and account.actor_id != actor.actor_id
+    ]
+    named = [*thread, *named_in_words]
     addressing = addressed_as(visibility, actor.followers_url, named)
     to, cc = addressing["to"], addressing["cc"]
     if not to and not cc:
@@ -465,14 +419,18 @@ def post_reply(
         "inReplyTo": in_reply_to,
         "to": to,
         "cc": cc,
-        "tag": mentions_for(named),
-        "content": _as_html(text),
+        "tag": [
+            *mentions_for(thread),
+            *(tag for tag in words.tags() if tag.get("href") not in thread),
+        ],
+        "content": words.html,
+        **labelled(words.html, language),
         "published": now,
-        # An answer is a note like any other: it can be liked, boosted, and
-        # answered in its turn, and it has to say where each of those lives.
-        **note_collections(note_uuid),
+        # An answer is a note like any other: it can be liked, boosted, and answered in its
+        # turn, and it has to say where each of those lives.
+        **note_collections(note_uuid, {"to": to, "cc": cc}, new=True),
     }
-    activity_id = absolute_url(reverse("activity", args=[uuid4()]))
+    activity_id = new_activity_id()
     payload = {
         "@context": AP_CONTEXT,
         "id": activity_id,
@@ -484,8 +442,8 @@ def post_reply(
         "published": now,
     }
     parent = local_note_activity(parent_note_id)
-    # Recorded even though nothing here reads it back: it is what the outbox
-    # serves, and what a peer walking our history sees the answer in.
+    # Recorded even though nothing here reads it back: it is what the outbox serves, and what a
+    # peer walking our history sees the answer in.
     published = FediActivity.objects.create(
         actor=actor,
         ap_id=activity_id,
@@ -509,6 +467,7 @@ def post_reply(
         author_avatar_url=getattr(profile, "avatar_url", "") or "",
         author_profile_url=reverse("actor", args=[user.username]),
         content_html=note["content"],
+        language=language,
         in_reply_to=in_reply_to,
         published=timezone.now(),
         raw=note,
@@ -519,65 +478,35 @@ def post_reply(
         parent_note_id=parent_note_id,
         depth=reply.depth,
     )
-    # Told here and not at the inbox: an answer between two accounts of this
-    # server never leaves the process, so the delivery below skips them both and
-    # there is no arrival for anything to be read off.
+    # Told here, not at the inbox: an answer between two accounts of this server never leaves
+    # the process.
     from notifications import services as notify
 
     notify.replied(reply, notify.local_brief(actor.user))
+    for address in named_in_words:
+        if is_local_iri(address):
+            notify.mentioned(notify.user_behind(address), notify.local_brief(actor.user), note)
 
-    from ..utils import enqueue_fanout
-
-    # Our followers, the same way they hear about a film — unless the answer is
-    # for the accounts it names alone. The addressing above only says who may
-    # read it, and this is what puts it anywhere it can be read.
-    enqueue_fanout(published)
-    _tell_the_named(actor, named, payload, followers_reached=visibility != Visibility.DIRECT)
+    # Our followers hear of it as of a film, unless the answer is for the named accounts alone.
+    fan_out_after_commit(published)
+    tell_the_named(actor, named, payload, followers_reached=visibility != Visibility.DIRECT)
     return reply
 
 
-def _tell_the_named(actor, named, payload, *, followers_reached: bool) -> None:
-    """Deliver ``payload`` to each account it names that the fanout did not reach.
-
-    An account of ours needs no delivery: the post is already in the table its
-    own pages are drawn from.
-    """
-    from ..tasks import _queue, send_to_actor
-
-    delivered = (
-        set(
-            actor.followers.filter(state=FediFollower.ACCEPTED).values_list(
-                "remote_actor_id", flat=True
-            )
-        )
-        if followers_reached
-        else set()
-    )
-    for target in dict.fromkeys(named):
-        if target and target not in delivered and not is_local_iri(target):
-            _queue(send_to_actor, actor.id, target, payload)
-
-
+@transaction.atomic
 def withdraw_reply(actor, reply) -> bool:
     """Take back an answer one of our own accounts wrote (ActivityPub §6.4).
 
-    The other direction from :func:`forget_reply`, which is a peer telling us
-    they took theirs back. Only the author's own, and only ours: an answer a
-    peer sent here is theirs, and their server is the one that gets to say so.
-
-    Tombstoned rather than deleted outright, the way an answer a peer withdraws
-    is: a thread keeps its shape, and the same Delete arriving back at us finds
-    something to be about.
+    Tombstoned, not deleted: the thread keeps its shape and a returning Delete finds something.
     """
     if reply is None or reply.author_actor_id != actor.actor_id:
         return False
-    # The Create that published it is what a peer walking our outbox reads.
-    # Left standing it would go on serving the words we are taking back.
+    # The Create that published it is what a peer walking our outbox reads. Left standing it
+    # would go on serving the words we are taking back.
     published = local_note_activity(reply.ap_id)
     if reply.deleted_at is not None and published is None:
-        # Two taps on a slow phone are two requests, and the words are already
-        # gone. Saying so again is not an error. An answer only marked gone,
-        # its Create still served, is not gone, and goes on below.
+        # Two taps on a slow phone: saying gone again is no error. An answer only marked gone,
+        # its Create still served, is not gone.
         return True
 
     now = timezone.now()
@@ -589,23 +518,14 @@ def withdraw_reply(actor, reply) -> bool:
         published.deleted_at = now
         published.save(update_fields=["deleted_at", "updated_at"])
 
-    # Told to whoever we told about the answer in the first place, read off the
-    # answer itself rather than worked out a second time — the person answered
-    # and the owner of the thread are not always the same account, and only one
-    # of them used to hear that the words were gone. Our own followers are
-    # named there too, and they are a collection rather than an inbox: the
-    # fanout below is how they hear it.
+    # Told to whoever we told, read off the answer: the person answered and the thread's owner
+    # may differ. Our followers are a collection, not an inbox; the fanout below reaches them.
     told = [name for name in addressed_by(reply.raw) if name != actor.followers_url]
-    payload = {
-        "@context": AP_CONTEXT,
-        "id": absolute_url(reverse("activity", args=[uuid4()])),
-        "type": "Delete",
-        "actor": ap_actor(actor),
-        "object": {"id": reply.ap_id, "type": "Tombstone"},
-        # Said to whoever the answer was for, or the servers shown the words
-        # are not the servers told they are gone — and no others.
-        **addressed_as(visibility, actor.followers_url, told),
-    }
+    # Said to whoever the answer was for, or the servers shown the words are not the servers told
+    # they are gone — and no others.
+    payload = post_delete(
+        actor, reply.ap_id, activity_id=new_activity_id(), visibility=visibility, named=told
+    )
     withdrawal = FediActivity.objects.create(
         actor=actor,
         ap_id=payload["id"],
@@ -619,28 +539,24 @@ def withdraw_reply(actor, reply) -> bool:
         parent_note_id=reply.parent_note_id,
     )
     forget_notifications_of(reply.ap_id)
-    from ..utils import enqueue_fanout
-
-    enqueue_fanout(withdrawal)
-    _tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
+    fan_out_after_commit(withdrawal)
+    tell_the_named(actor, told, payload, followers_reached=visibility != Visibility.DIRECT)
     return True
 
 
 def forget_reply(target_id: str, *, author_actor_id: str) -> bool:
     """Take down a reply when its own author says so (ActivityPub §6.4).
 
-    Kept as a row rather than deleted outright: the same Delete arrives twice
-    often enough, and a tombstone answers the second one without going looking
-    for something that is no longer there.
+    Tombstoned, not deleted: the same Delete arrives twice and the tombstone answers the second.
     """
     if not target_id or not author_actor_id:
         return False
     reply = FediReply.objects.filter(
         ap_id=normalize_ap_id(target_id), deleted_at__isnull=True
     ).first()
-    # Only the author takes their own words back. Anyone else asking is asking
-    # to delete somebody else's.
-    if reply is None or reply.author_actor_id != author_actor_id:
+    # Only the author takes their own words back. Anyone else asking is asking to delete
+    # somebody else's.
+    if reply is None or not same_actor(reply.author_actor_id, author_actor_id):
         return False
     reply.deleted_at = timezone.now()
     reply.save(update_fields=["deleted_at", "updated_at"])
@@ -650,10 +566,8 @@ def forget_reply(target_id: str, *, author_actor_id: str) -> bool:
 
 
 def forget_notifications_of(ap_id: str) -> None:
-    """Drop what an answer that no longer exists put on somebody's page.
-
-    Both directions: the line saying it was written, and any line about
-    something put on it — an answer is a post, and can be liked like one.
+    """Drop what a deleted answer put on somebody's page: the line saying it was written and any
+    about it (it can be liked).
     """
     from notifications import services as notify
 

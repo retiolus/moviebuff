@@ -1,8 +1,4 @@
-"""What stands out among a year's titles: the films at either end, and how they were graded.
-
-Read off the facts a year is drawn from (:mod:`moviebuff.year_facts`), so a
-recap shared by link tells the same as the tab did on the day it was made.
-"""
+"""What stands out among a year's titles: the films at either end, and how they were graded."""
 
 from __future__ import annotations
 
@@ -24,10 +20,9 @@ def _ends(films, measure) -> tuple[object, object] | None:
 
 
 def extremes(read: Year) -> list[dict]:
-    """The year's longest and shortest film, its oldest and newest, its least and best known.
+    """The year's longest and shortest film, oldest and newest, least and best known on TMDB.
 
-    A pair is left out when fewer than two of the year's films say anything about
-    it. "Known" is how many people graded the film on TMDB.
+    A pair is left out when fewer than two films say anything about it.
     """
     films = [movie for movie, _ in read.films]
     drawn = []
@@ -49,11 +44,9 @@ def _end(which: str, movie) -> dict:
 
 
 def grade_rows(graded: list[dict]) -> list[dict]:
-    """How many titles were given each step of grade, highest step first.
+    """How many titles were given each step of grade, from the highest given to the lowest.
 
-    From the highest step given to the lowest, a step nobody was given in between
-    included. A step shows its best known titles, and its bar is its count
-    against the most given step's.
+    A step between them that nobody was given is kept.
     """
     by_step: dict[float, list] = {}
     for row in graded:

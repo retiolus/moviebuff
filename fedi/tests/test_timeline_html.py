@@ -65,9 +65,9 @@ class TimelineHTMLTests(TestCase):
         response = self.client.get("/users/alice", HTTP_ACCEPT="application/activity+json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/activity+json")
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
 
     def test_outbox_html(self):
-        """An outbox is an address for servers; a reader is sent to the account."""
         response = self.client.get("/users/alice/outbox")
         self.assertRedirects(response, "/users/alice?tab=activity")
 
@@ -76,3 +76,24 @@ class TimelineHTMLTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, f'href="{self.note_id}"')
         self.assertContains(response, "0 replies")
+
+    def test_a_long_post_folds_on_the_profile_and_opens_whole_on_its_own_page(self):
+        note_id = f"https://example.com/notes/{uuid.uuid4()}"
+        words = " ".join(f"w{number}" for number in range(200))
+        payload = {
+            "@context": ["https://www.w3.org/ns/activitystreams"],
+            "id": f"https://example.com/activity/{uuid.uuid4()}",
+            "type": "Create",
+            "actor": self.actor.actor_id,
+            "object": {"id": note_id, "type": "Note", "content": f"<p>{words}</p>"},
+        }
+        FediActivity.objects.create(
+            actor=self.actor, ap_id=payload["id"], type="Create", payload=payload
+        )
+
+        profile = self.client.get("/users/alice?tab=activity")
+        own_page = self.client.get(note_id.removeprefix("https://example.com"))
+
+        self.assertContains(profile, "long-text-fold")
+        self.assertContains(own_page, "w199")
+        self.assertNotContains(own_page, "long-text-fold")

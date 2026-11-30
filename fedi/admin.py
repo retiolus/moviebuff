@@ -2,6 +2,8 @@ from django.contrib import admin, messages
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from moviebuff.admin import DeletedOnlyInCascade
+
 from .models import (
     FediActivity,
     FediActor,
@@ -19,14 +21,8 @@ from .models import (
 )
 
 
-class ViewOnlyAdmin(admin.ModelAdmin):
-    """Rows shown here and changed only by the service that owns them.
-
-    Deleting is refused on this panel's own pages only. The admin asks every
-    panel a cascade reaches whether it may delete, so a blanket refusal here
-    would also refuse deleting a user — the one deletion that does tell peers,
-    by a farewell signed before the cascade takes the key.
-    """
+class ViewOnlyAdmin(DeletedOnlyInCascade):
+    """Rows shown here and changed only by the service that owns them."""
 
     def has_add_permission(self, request):
         return False
@@ -34,24 +30,11 @@ class ViewOnlyAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
-    def has_delete_permission(self, request, obj=None):
-        match = getattr(request, "resolver_match", None)
-        own_page = f"{self.opts.app_label}_{self.opts.model_name}_"
-        if match is None or (match.url_name or "").startswith(own_page):
-            return False
-        return super().has_delete_permission(request, obj)
-
 
 class ToldToPeersAdmin(ViewOnlyAdmin):
     """Rows other servers hold a copy of, shown here and never changed here.
 
-    What a peer believes about these — that a follow stands, that a post says
-    what it says, that an account exists under this key — changes only when an
-    activity tells it so. A row edited or deleted in the admin tells it nothing:
-    the follow it still counts, the post it still serves and the answers it
-    still threads are the ones that were, and a cascade from here takes rows
-    with it that no peer ever hears about. The services that change them send
-    the activity that goes with the change.
+    An edit or delete here tells peers nothing, and a cascade takes rows no peer hears about.
     """
 
 
@@ -59,9 +42,7 @@ class ToldToPeersAdmin(ViewOnlyAdmin):
 class FediActorAdmin(ToldToPeersAdmin):
     """A member's actor; an account is erased by deleting its user.
 
-    That is where the farewell is signed, before the cascade takes the key —
-    deleting the actor itself would leave the account behind, and the next save
-    of its profile would mint a new key under the same address.
+    Its farewell is signed there before the cascade takes the key; deleting the actor would not.
     """
 
     list_display = ("user", "actor_id", "discoverable", "created_at")
@@ -100,13 +81,7 @@ class FediDeliveryAdmin(admin.ModelAdmin):
 
 @admin.register(FediFarewell)
 class FediFarewellAdmin(admin.ModelAdmin):
-    """The one queue here whose rows belong to nobody: read them, or drop them.
-
-    A farewell outlives the account it is about, so it is the only trace left of
-    a delivery still owed to a peer — and nothing else on this server can show
-    that one is stuck. Editing is not offered because every field is part of what
-    was signed, and there is no key left to sign a changed one with.
-    """
+    """Farewells still owed to a peer: read or drop them; never edit, every field was signed."""
 
     list_display = (
         "actor_id",
@@ -233,8 +208,7 @@ class StillOpenFilter(admin.SimpleListFilter):
 class FediReportAdmin(ViewOnlyAdmin):
     """What members here, other servers and the public form reported, to read.
 
-    Reports are answered in the moderation area, where closing one is logged,
-    its outcome recorded and whoever sent a notice told; nothing here changes one.
+    Answered in the moderation area; nothing here changes one.
     """
 
     list_display = ("created_at", "origin", "category", "account", "forward", "resolved_at")
@@ -246,8 +220,7 @@ class FediReportAdmin(ViewOnlyAdmin):
 class FediDomainBlockAdmin(ViewOnlyAdmin):
     """Servers suspended, limited or refused reports from, to read.
 
-    Blocked and changed in the moderation area, where each change is logged and
-    the follows a suspension ends are cut; nothing here changes one.
+    Changed in the moderation area, where each change is logged; nothing here changes one.
     """
 
     list_display = ("domain", "severity", "reject_reports", "obfuscate", "created_at")

@@ -77,9 +77,7 @@ class AbsorbActorUpdateTests(TestCase):
 
     def test_only_an_actor_document_from_its_own_sender_counts(self):
         self.assertTrue(names_the_actor(bob_document(), BOB))
-        # A note is a post, and belongs to the branch that reads posts.
         self.assertFalse(names_the_actor({"id": BOB, "type": "Note"}, BOB))
-        # Somebody else's profile is not theirs to rewrite.
         self.assertFalse(names_the_actor(bob_document(), "https://remote.example/users/eve"))
         self.assertFalse(names_the_actor("just-an-id", BOB))
 
@@ -191,7 +189,6 @@ class ForgetRemoteActorTests(TestCase):
         self.assertTrue(forget_remote_actor(BOB))
 
         self.assertFalse(FediRemoteActor.objects.filter(id=BOB).exists())
-        # The entries filed under the actor go with the cascade.
         self.assertFalse(FediRemoteActivity.objects.exists())
         self.assertFalse(FediFollower.objects.exists())
         self.assertFalse(FediFollowing.objects.exists())
@@ -210,8 +207,8 @@ class ForgetRemoteActorTests(TestCase):
         forget_remote_actor(BOB)
 
         reply.refresh_from_db()
-        # A row rather than nothing, so the same Delete arriving twice is
-        # answered without going looking for what is no longer there.
+        # A row rather than nothing, so the same Delete arriving twice is answered without looking
+        # for what is gone.
         self.assertIsNotNone(reply.deleted_at)
 
     def test_nothing_named_is_nothing_deleted(self):

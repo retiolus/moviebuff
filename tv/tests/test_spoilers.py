@@ -10,8 +10,11 @@ from django.utils import timezone
 
 from fedi.models import FediActivity
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import quick_watch, set_progress, set_watched, set_watchlist
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch, set_watched
+from tv.services.watchlist import set_watchlist
 from tv.spoilers import positions
+from tv.tests.factories import rewritten
 
 
 class PositionsTests(TestCase):
@@ -246,8 +249,7 @@ class SpoilerOnTheWireTests(TestCase):
         set_watched(self.user, self.episode, review="Walt!", spoiler=True)
         watch = TvWatch.objects.get(user=self.user, episode=self.episode)
 
-        watch.spoiler = False
-        watch.save()
+        rewritten(watch, spoiler=False)
 
         note, activity = self.note()
         self.assertEqual(activity.type, "Update")
@@ -268,3 +270,4 @@ class SpoilerOnTheWireTests(TestCase):
         response = self.client.get(self.episode.get_absolute_url())
 
         self.assertNotContains(response, "Marked as a spoiler by its author")
+        self.assertContains(response, 'title="Marked as a spoiler"')

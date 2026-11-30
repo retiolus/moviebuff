@@ -1,6 +1,5 @@
 {% load i18n l10n %}
-{% comment %}One row per step of grade: the best known titles given it as a fan of
-posters, and a bar that says how many, every bar starting where the others do.{% endcomment %}
+{% comment %}One row per step of grade: a fan of its best known titles, then a bar of how many.{% endcomment %}
 {% if y.grades %}
 <section class="card shadow-sm h-100"><div class="card-body">
   <h3 class="h6 mb-3">{% if public %}{% translate "Ratings" %}{% else %}{% translate "Your ratings" %}{% endif %}</h3>

@@ -1,8 +1,3 @@
-/* TV pages: catalogue browsing, a show/season/episode column, tracking panel.
-
-   The gold star display (.movie-stars) and the state inks (.state-ink-*) are
-   global, in css/app.css, so a grade and a "watched" tick read the same here as
-   on a movie page. Only what is particular to the TV pages lives here. */
 
 .tv-poster {
     max-width: 15rem;
@@ -31,12 +26,33 @@
     font-size: 0.8em;
 }
 
+.tv-episode-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "head" "still" "side" "body";
+}
+
+.tv-episode-head { grid-area: head; margin-bottom: 0.5rem; }
+.tv-episode-still { grid-area: still; margin-bottom: 1.5rem; }
+.tv-episode-side { grid-area: side; margin-bottom: 1.5rem; }
+.tv-episode-body { grid-area: body; }
+
+@media (min-width: 992px) {
+    .tv-episode-layout {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas: "head head" "still side" "body side";
+        column-gap: 3rem;
+    }
+
+    .tv-episode-side { margin-bottom: 0; }
+}
+
 .tv-synopsis {
     max-width: 62ch;
     line-height: 1.65;
 }
 
-/* Separators trail their item, so a wrap never starts a line with a dot. */
 .tv-meta .list-inline-item:not(:last-child)::after {
     content: "·";
     margin-left: 0.5rem;
@@ -56,9 +72,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* The actions on an episode row are glyphs alone, so they need the room a word
-   used to give them: a square big enough to hit on a phone, and a size that
-   keeps the pencil legible next to the number and the title. */
 .tv-episode-action {
     --bs-btn-padding-x: 0.45rem;
     --bs-btn-padding-y: 0.45rem;
@@ -66,10 +79,6 @@
     line-height: 1;
 }
 
-/* Nothing is written under them, so the colour has to do the telling: both rest
-   in the grey of the line and come forward on hover — the pencil towards the
-   link colour, the crossed-out eye towards the red the site already uses when
-   something is about to be taken back. */
 .btn-link.tv-episode-action {
     --bs-btn-color: var(--mb-ink-muted);
     --bs-btn-hover-color: var(--mb-link-hover);
@@ -80,16 +89,7 @@
     --bs-btn-hover-color: var(--mb-danger);
 }
 
-.tv-review-avatar {
-    width: 2.5rem;
-    height: 2.5rem;
-    object-fit: cover;
-}
-
-/* Rating input: a half-star radio group, no script. Every half is drawn filled
-   and the stylesheet swaps in the hollow star for the halves after the checked
-   radio. Shared shape with the movie log; kept here so a TV page needs only its
-   own stylesheet. */
+/* Every half is drawn filled; the halves after the checked radio are swapped for the hollow star. */
 .rating-fieldset legend {
     float: none;
     width: auto;
@@ -197,7 +197,6 @@
     outline-offset: 2px;
 }
 
-/* The watched picker's checklist: a compact, tappable list of seasons or episodes. */
 .tv-mark-list {
     max-height: 45vh;
     overflow-y: auto;
@@ -214,8 +213,7 @@
 }
 
 
-/* A native bar dressed as Bootstrap's: its value is its fill, so no width has to
-   be written into the page, where the Content-Security-Policy refuses it. */
+/* A native bar dressed as Bootstrap's: the CSP refuses an inline width. */
 .tv-progress {
     display: block;
     width: 100%;

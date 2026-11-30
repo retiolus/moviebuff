@@ -96,10 +96,15 @@ belongs in CI.
 
 ## Adding a language
 
-1. Add it to `LANGUAGES` in `moviebuff/settings.py`.
+1. Add it to `LANGUAGES` in `moviebuff/settings.py`, named in itself
+   (`("eu", "Euskara")`), as the other languages are.
 2. Create its catalogue: `python manage.py makemessages -l <code>` — or let the
    translation platform create it from `locale/django.pot`.
 3. Translate, then `make compile-messages`.
+
+Languages other than French are translated on Codeberg Translate, which reads
+and proposes changes on the `dev` branch: they may be partly translated, the
+missing strings showing in English. French is kept whole here.
 
 Nothing else has to change: the settings screen and the footer switcher both
 read `LANGUAGES`, and `UserProfile.language` takes its choices from the same

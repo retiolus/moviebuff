@@ -1,10 +1,4 @@
-"""iOS launch images, one per screen size and orientation.
-
-Safari does not derive a launch screen from the manifest: without a matching
-`apple-touch-startup-image` it shows a blank white page for as long as the app
-takes to boot. Each entry below is a screen Apple ships, in CSS pixels and
-device pixel ratio; both orientations get their own image and media query.
-"""
+"""iOS launch images per screen size and orientation; without them Safari shows a blank page."""
 
 from __future__ import annotations
 
@@ -36,8 +30,6 @@ SCREENS: tuple[tuple[int, int, int], ...] = (
 
 @dataclass(frozen=True)
 class LaunchImage:
-    """One launch image: its pixel size, its file name and the media it matches."""
-
     width: int
     height: int
     media: str
@@ -52,7 +44,6 @@ class LaunchImage:
 
 
 def launch_images() -> Iterator[LaunchImage]:
-    """Yield every launch image, portrait then landscape, per known screen."""
     for css_width, css_height, ratio in SCREENS:
         common = (
             f"(device-width: {css_width}px) and (device-height: {css_height}px) "

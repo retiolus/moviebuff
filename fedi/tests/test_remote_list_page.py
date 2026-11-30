@@ -1,9 +1,11 @@
 """A peer's lists on their page here, and one of them read like a shelf."""
 
+import re
 from datetime import date, timedelta
 from unittest.mock import patch
 from urllib.parse import quote
 
+from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -128,6 +130,10 @@ class APeersListPageTests(TestCase):
         with CaptureQueriesContext(connection) as captured:
             self.assertEqual(fetch().status_code, 200)
         return len(captured)
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_a_peers_lists_tab_shows_the_lists_the_reader_may_read(self):
         self.kept(1, name="Out in the open")
@@ -298,11 +304,11 @@ class APeersListPageTests(TestCase):
         body = self.page(row).content.decode()
 
         self.assertIn(
-            "2 other items on this list are not films or whole series and stay on remote.example.",
+            "2 other items on this list are not movies or whole series and stay on remote.example.",
             body,
         )
         self.assertIn("1 title could not be read from remote.example.", body)
-        self.assertNotIn("Still reading", body)
+        self.assertNotIn("Still loading", body)
 
     def test_a_list_still_being_read_says_so(self):
         pending = self.kept(1, titles=2)
@@ -311,11 +317,11 @@ class APeersListPageTests(TestCase):
         done = self.kept(3, titles=1)
         self.file(done, self.film("Alien"))
 
-        reading = "Still reading this list from its server. Reload in a moment."
+        reading = "Still loading this list. Reload in a moment."
         self.assertContains(self.page(pending), reading)
         self.assertContains(self.page(walked), reading)
         self.assertNotContains(self.page(done), reading)
-        self.assertNotContains(self.page(walked), "were read")
+        self.assertNotContains(self.page(walked), "were loaded")
 
     def walked(self, *works, total, tries=0, capped=False):
         """Hold a list read off its pages: ``works`` read, ``total`` on its server."""
@@ -333,13 +339,13 @@ class APeersListPageTests(TestCase):
 
         body = self.page(row).content.decode()
 
-        self.assertIn("This list holds 1500 items on its server; the first 2 were read.", body)
-        self.assertNotIn("Still reading", body)
+        self.assertIn("This list holds 1500 items; only the first 2 were loaded.", body)
+        self.assertNotIn("Still loading", body)
 
     def test_a_list_whose_pages_could_not_be_read_says_so(self):
         for tries, said in (
             (REMOTE_LIST_READ_TRIES, "40 titles could not be read from remote.example."),
-            (REMOTE_LIST_READ_TRIES - 1, "Still reading"),
+            (REMOTE_LIST_READ_TRIES - 1, "Still loading"),
         ):
             with self.subTest(tries=tries):
                 FediRemoteList.objects.all().delete()
@@ -349,7 +355,7 @@ class APeersListPageTests(TestCase):
                 body = self.page(row).content.decode()
 
                 self.assertIn(said, body)
-                self.assertNotIn("were read", body)
+                self.assertNotIn("were loaded", body)
 
     def test_a_list_read_to_its_end_short_of_its_total_claims_no_cap(self):
         row = self.walked(self.film("Dune"), self.film("Alien"), total=3)
@@ -357,7 +363,7 @@ class APeersListPageTests(TestCase):
         body = self.page(row).content.decode()
 
         self.assertIn("1 title could not be read from remote.example.", body)
-        self.assertNotIn("were read", body)
+        self.assertNotIn("were loaded", body)
 
     def test_titles_that_never_came_are_not_passed_off_as_a_cap(self):
         offsite = self.kept(1, first="https://cdn.remote-other.example/items?page=1", totalItems=40)
@@ -366,8 +372,8 @@ class APeersListPageTests(TestCase):
 
         self.assertContains(self.page(offsite), "40 titles could not be read from remote.example.")
         self.assertContains(self.page(short), "11 titles could not be read from remote.example.")
-        self.assertNotContains(self.page(offsite), "were read")
-        self.assertNotContains(self.page(short), "were read")
+        self.assertNotContains(self.page(offsite), "were loaded")
+        self.assertNotContains(self.page(short), "were loaded")
 
     def test_the_reader_sees_their_own_grades_and_viewings(self):
         row = self.kept(titles=2)
@@ -635,11 +641,11 @@ class APeersListPageTests(TestCase):
         body = self.client.get(reverse("subscribed_timeline")).content.decode()
 
         self.assertIn(
-            "3 other items on this list are not films or whole series and stay on remote.example.",
+            "3 other items on this list are not movies or whole series and stay on remote.example.",
             body,
         )
         self.assertIn(
-            "2 other items on this list are not films or whole series and stay on remote.example.",
+            "2 other items on this list are not movies or whole series and stay on remote.example.",
             body,
         )
         self.assertIn("1 title", body)
@@ -650,7 +656,7 @@ class APeersListPageTests(TestCase):
 
         self.assertContains(
             self.tab(),
-            "3 other items on this list are not films or whole series and stay on remote.example.",
+            "3 other items on this list are not movies or whole series and stay on remote.example.",
         )
 
     def test_a_card_and_a_tab_row_say_what_could_not_be_read(self):
@@ -688,9 +694,14 @@ class APeersListPageTests(TestCase):
         self.assertEqual(note_title(list_post(name="Grim ones")["object"]), "Grim ones")
 
     def fold(self, body):
-        """Return the first warning's fold in ``body``, from its opening to its closing tag."""
+        """Return the first warning's fold in ``body``, nested <details> included."""
         start = body.index('<details class="activity-spoiler')
-        return body[start : body.index("</details>", start)]
+        depth = 0
+        for tag in re.finditer(r"<details\b|</details>", body[start:]):
+            depth += 1 if tag.group() != "</details>" else -1
+            if not depth:
+                return body[start : start + tag.start()]
+        raise AssertionError("the warning's fold is never closed")
 
     def test_a_warning_over_a_list_post_folds_its_row_and_keeps_its_name_out_of_its_title(self):
         payload = list_post(

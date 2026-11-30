@@ -4,6 +4,8 @@ from . import views, views_blocks, views_lists
 
 urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
+    path(".well-known/host-meta", views.host_meta, name="host_meta"),
+    path(".well-known/host-meta.json", views.host_meta, {"as_json": True}, name="host_meta_json"),
     path(".well-known/nodeinfo", views.nodeinfo_wellknown, name="nodeinfo_wellknown"),
     path(".well-known/moviebuff", views.moviebuff_wellknown, name="moviebuff_wellknown"),
     path("nodeinfo/2.1", views.nodeinfo_2_1, name="nodeinfo_2_1"),

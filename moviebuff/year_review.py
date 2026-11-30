@@ -1,15 +1,6 @@
-"""A member's year in films and series, read off what they logged.
+"""A member's year in films and series: each title once in every year it was seen.
 
-A film counts once in each year it was seen: a film seen in 2020 and again in
-2026 is in both, and seen twice in 2026 it is in 2026 once. An episode counts
-the same way, and a series is in a year when one of its episodes is. Nothing is
-counted twice within a year and nothing is guessed: a viewing nobody dated is in
-no year, one dated to the month has no day, and one dated to the year has no
-month either.
-
-The year is cut in the server's time zone, the one a month or a year is stored
-at the first midnight of (:mod:`moviebuff.viewing_dates`); cutting it anywhere
-else would push "January 2026" back into 2025.
+Cut in the server's time zone, where a month or a year is stored at midnight: elsewhere it shifts.
 """
 
 from __future__ import annotations
@@ -30,12 +21,13 @@ from people.models import Credit
 from tv.models import TvProgress, TvWatch
 from tv.selectors import member_ratings
 
-# How many dated viewings make a year worth drawing: below it the current year
-# asks for more, and no recap is made of it.
+# The fewest dated viewings that make a year worth drawing, and a recap worth making.
 FEWEST_VIEWINGS = 5
 
 # Sixteen waking hours: more of one series on one day is an import, not an evening.
 EVENING_MINUTES = 16 * 60
+# One episode on a day is no evening to tell of.
+FEWEST_EVENING_EPISODES = 2
 
 
 @dataclass
@@ -96,11 +88,7 @@ def _firsts(rows, key):
 
 
 def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
-    """The films ``user`` saw in ``year``, each by its first viewing that year.
-
-    The grade kept is the latest one given that year: a rewatch later in the
-    same year is where a member most often changes their mind.
-    """
+    """The films ``user`` saw in ``year``, each by its first viewing that year, and its grade."""
     start, end = bounds(year)
     rows = list(
         narrowed(Watched.objects.filter(user=user), visible)
@@ -108,10 +96,14 @@ def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
         .select_related("movie")
         .order_by(*OLDEST_FIRST)
     )
-    graded = {}
-    for row in rows:
-        if row.rating is not None:
-            graded[row.movie_id] = row.rating
+    graded = dict(
+        narrowed(
+            Watched.objects.filter(
+                user=user, movie_id__in={row.movie_id for row in rows}, rating__isnull=False
+            ),
+            visible,
+        ).values_list("movie_id", "rating")
+    )
     return [
         (row.movie, Viewing(row.watched_date, row.watched_precision, graded.get(row.movie_id)))
         for row in _firsts(rows, lambda row: row.movie_id)
@@ -121,8 +113,7 @@ def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
 def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
     """The episodes ``user`` saw in ``year``, each once, with their series.
 
-    Only episode rows: marking a season writes one for the season and one for
-    each of its episodes, and counting both would count the season twice.
+    Episode rows only: a season marked watched writes a row of its own beside its episodes'.
     """
     start, end = bounds(year)
     rows = (
@@ -203,10 +194,7 @@ def days_watched(read: Year) -> Counter:
 
 
 def titles_by_day(read: Year) -> dict[datetime.date, list[tuple[str, int]]]:
-    """What was seen on each day dated to the day: each title once, with how many.
-
-    A film is seen once a day; a series counts the episodes of it seen that day.
-    """
+    """Each day dated to the day, with its titles once each, a series with how many episodes."""
     days: dict[datetime.date, Counter] = {}
     for title, viewing in (*read.films, *read.episodes):
         if viewing.day is not None:
@@ -235,12 +223,9 @@ def favourite_weekday(days) -> int | None:
 
 
 def genres(read: Year, keep: int = 5) -> list[tuple[str, int]]:
-    """The genres of the year's films and series, the rest folded into one under "".
+    """The genres of the year's films and series, TMDB's words, the rest folded under "".
 
-    Genres are TMDB's own words, the ones a shelf is narrowed by.
-
-    A series counts once, however many of its episodes were seen: a long show
-    would otherwise make its genre the year's on its own.
+    A series counts once, however many of its episodes were seen.
     """
     shows = {show.pk: show for show, _ in read.episodes}.values()
     counted = Counter(
@@ -262,11 +247,7 @@ def decades(read: Year) -> list[tuple[int, int]]:
 
 
 def graded(user, read: Year, visible: tuple[str, ...] | None = None) -> list[dict]:
-    """The year's films and series the member graded, each with its grade.
-
-    A film's grade is the last one given that year; a series' is the grade its
-    page shows for the member, folded up from seasons and episodes.
-    """
+    """The year's films and series the member graded, each with the grade its page shows."""
     rows = [
         graded_row(movie, MOVIE, viewing.rating)
         for movie, viewing in read.films
@@ -299,12 +280,9 @@ def best_rated(rows: list[dict], keep: int = 5) -> list[dict]:
 
 
 def most_seen_people(read: Year) -> tuple[list, list]:
-    """Who made and who led the year's films and series, most seen first.
+    """Who made and who led (the first ten billed) the year's titles, most seen first.
 
-    The first list is a film's directors and a series' creators, the people a
-    reader thinks of as having made it. Leading means among the first ten
-    billed: further down a name is a face in a crowd. A series counts once,
-    however many of its episodes were seen.
+    A series counts once, by its creators, however many of its episodes were seen.
     """
     movie_ids = [movie.pk for movie, _ in read.films]
     show_ids = {show.pk for show, _ in read.episodes}
@@ -352,10 +330,7 @@ def finished_shows(user, show_ids, visible: tuple[str, ...] | None = None) -> se
 
 
 def series(read: Year, finished: set[int]) -> tuple[list[SeriesYear], tuple | None]:
-    """Each series of the year with the months it was watched in, most watched first.
-
-    Also the longest evening: the most episodes of one series seen on one day.
-    """
+    """Each series of the year with its months, most watched first, and the longest evening."""
     by_show: dict[int, SeriesYear] = {}
     evenings = Counter()
     for show, viewing in read.episodes:
@@ -370,6 +345,8 @@ def series(read: Year, finished: set[int]) -> tuple[list[SeriesYear], tuple | No
     rows = sorted(by_show.values(), key=lambda row: (-row.episodes, row.show.display_title))
     longest = None
     for (pk, day), count in evenings.most_common():
+        if count < FEWEST_EVENING_EPISODES:
+            break
         if _could_be_one_evening(by_show[pk].show, count):
             longest = (by_show[pk].show, day, count)
             break
@@ -379,8 +356,7 @@ def series(read: Year, finished: set[int]) -> tuple[list[SeriesYear], tuple | No
 def _could_be_one_evening(show, episodes: int) -> bool:
     """Whether so many episodes of a show could have been watched in one day.
 
-    A whole series dated to the day it was imported is a record of the past,
-    not a binge, and naming it the longest evening would be naming a mistake.
+    A whole series dated to the day it was imported is no evening.
     """
     if show.episode_runtime:
         return show.episode_runtime * episodes <= EVENING_MINUTES
@@ -388,12 +364,7 @@ def _could_be_one_evening(show, episodes: int) -> bool:
 
 
 def wall(read: Year) -> list:
-    """The year's films in the order they were seen.
-
-    Ordered by the date as stored, which puts a film dated only to March on the
-    first of March, and one dated only to the year on the first of January: as
-    close as the member let it be.
-    """
+    """The year's films in the order seen; one dated to the month or year goes on its first day."""
     return sorted(read.films, key=lambda pair: pair[1].when)
 
 

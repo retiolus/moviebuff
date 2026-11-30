@@ -19,6 +19,7 @@ CITING = (
     DecisionKind.FREEZE,
     DecisionKind.SUSPEND,
     DecisionKind.REMOVE,
+    DecisionKind.REVIEW,
 )
 
 

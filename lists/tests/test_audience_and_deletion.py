@@ -1,8 +1,6 @@
 """A list whose readers change, or that goes, takes its post down at once.
 
-A post keeps its addressing for life, so a change of audience withdraws it from
-the old one in the request and leaves the new post to the next sweep, at a new
-address. Deleting a list withdraws its post the same way.
+The new post waits for the next sweep, at a new address.
 """
 
 from datetime import timedelta
@@ -69,7 +67,7 @@ class AudienceAndDeletionTests(ListsOnTheWire):
         self.moved("followers")
 
         withdrawal = self.again(act).payload
-        self.assertEqual(withdrawal["object"], note_id)
+        self.assertEqual(withdrawal["object"], {"id": note_id, "type": "Tombstone"})
         self.assertEqual(withdrawal["to"], [AS_PUBLIC])
         self.assertEqual(withdrawal["cc"], [self.alice.fediactor.followers_url])
 
@@ -157,7 +155,7 @@ class AudienceAndDeletionTests(ListsOnTheWire):
         self.assertFalse(List.objects.filter(pk=self.lst.pk).exists())
         withdrawn = self.again(act)
         self.assertEqual(withdrawn.type, "Delete")
-        self.assertEqual(withdrawn.payload["object"], act.payload["object"]["id"])
+        self.assertEqual(withdrawn.payload["object"]["id"], act.payload["object"]["id"])
         self.assertEqual(sent, [self.carol.pk])
 
     def test_deleting_a_list_never_published_sends_nothing(self):
@@ -176,7 +174,7 @@ class AudienceAndDeletionTests(ListsOnTheWire):
         list_delete(lst=stale)
 
         self.assertEqual(self.again(latest).type, "Delete")
-        self.assertEqual(self.again(latest).payload["object"], latest.payload["object"]["id"])
+        self.assertEqual(self.again(latest).payload["object"]["id"], latest.payload["object"]["id"])
 
     def test_narrowing_withdraws_the_post_a_publication_wrote_after_the_page_was_read(self):
         stale = self.row(self.lst)

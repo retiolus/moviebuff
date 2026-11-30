@@ -124,7 +124,6 @@ class BoostIngestionTests(TestCase):
         ):
             ingest_boost(announce(), BOB)
 
-        # Not from anything the booster's server chose to put in the payload.
         fetched.assert_called_once_with(NOTE)
 
     def test_a_boost_carrying_the_post_inline_still_fetches_it(self):
@@ -183,14 +182,12 @@ class BoostIngestionTests(TestCase):
             actor=self.actor, remote_actor_id=CAROL, state=FediFollowing.ACCEPTED
         )
 
-        # Their posts arrive on their own; a boost of one is the same post
-        # twice in the same feed.
         self.assertIsNone(self.take())
         self.assertFalse(FediBoost.objects.exists())
 
     def test_a_boost_of_a_followed_author_spelled_with_a_slash_is_dropped(self):
-        # Takahē writes an account with a slash on the end, and its Accept,
-        # and so the follow, spell it so.
+        # Takahē writes an account with a slash on the end, and so does its Accept: the follow
+        # spells it so.
         FediFollowing.objects.create(
             actor=self.actor, remote_actor_id=f"{CAROL}/", state=FediFollowing.ACCEPTED
         )

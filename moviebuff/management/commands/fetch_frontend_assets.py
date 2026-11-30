@@ -11,26 +11,21 @@ import certifi
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-# Use the environment's trusted certificates and append certifi's bundle so that
-# corporate/self-signed CAs provided via SSL_CERT_FILE are still honored while
-# also including the standard root certificates from certifi.
+# Environment CAs plus certifi's bundle, so corporate or self-signed CAs from SSL_CERT_FILE are
+# still honored.
 TLS_CONTEXT = ssl.create_default_context()
 TLS_CONTEXT.load_verify_locations(cafile=certifi.where())
 
-# Seconds a CDN may take to answer one file before the upgrade step gives up.
+# Seconds a CDN may take to answer one file.
 DOWNLOAD_TIMEOUT = 30
 
 
 class Command(BaseCommand):
-    """Download frontend assets like Bootstrap and Bootstrap Icons."""
-
     help = "Fetch and cache frontend assets"
 
     def handle(self, *args, **options):
-        # AUTO_FETCH_ASSETS governs the fetch runserver makes on its own
-        # (manage.py). Asked for by name, the command always does its job: an
-        # upgrade step that printed a line and fetched nothing would leave the
-        # site unstyled with nothing to say why.
+        # AUTO_FETCH_ASSETS governs only runserver's own fetch: asked for by name, the command
+        # always fetches.
         vendor_dir = Path(settings.STATIC_VENDOR_DIR)
         vendor_dir.mkdir(parents=True, exist_ok=True)
         manifest_path = vendor_dir / ".assets.json"
@@ -40,8 +35,7 @@ class Command(BaseCommand):
             try:
                 manifest_versions = json.loads(manifest_path.read_text())["versions"]
             except (OSError, ValueError, KeyError, TypeError) as unreadable:
-                # Only a record of what was fetched last: without it every file
-                # is fetched again, which costs a download and nothing else.
+                # Only a record of the last fetch: without it every file is fetched again.
                 self.stderr.write(f"Ignoring unreadable {manifest_path}: {unreadable!r}")
 
         required_versions = {

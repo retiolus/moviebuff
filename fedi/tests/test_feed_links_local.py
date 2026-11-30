@@ -18,11 +18,7 @@ from tv.models import TvShow
     ROOT_URLCONF="moviebuff.urls",
 )
 class FeedLinksLocalTests(TestCase):
-    """A followed peer's entry, once ingested, is linked to our own page.
-
-    The subject is created locally when the entry arrives; the feed must then
-    send a click to that page and not off to the server that published it.
-    """
+    """A followed peer's entry, once ingested, is linked to our own page."""
 
     @classmethod
     def setUpTestData(cls):
@@ -120,7 +116,7 @@ class FeedLinksLocalTests(TestCase):
         self.assertFalse(Movie.objects.exists())
         self.assertIn("great", self._feed_html())
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     @patch("fedi.services.movies.TMDbConnector")
     def test_show_card_links_local_page(self, MockMovieConn, MockTvConn):
         MockMovieConn.side_effect = Exception("offline")

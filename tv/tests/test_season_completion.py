@@ -6,20 +6,25 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from fedi.models import FediActivity
+from moviebuff.viewing_dates import Precision, read_date, start_of
 from moviebuff.visibility import Visibility
 from notifications.tests.harness import a_member
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch
 from tv.selectors import logged_watch
-from tv.services import (
-    carry_completion_up,
-    quick_watch,
-    recompute_progress,
-    set_watched,
-    tick_episodes,
-)
+from tv.services.completion import carry_completion_up, finished_on
+from tv.services.progress import recompute_progress
+from tv.services.publishing import watches_rewritten
+from tv.services.viewings import quick_watch, set_watched, tick_episodes
+from tv.tests.factories import rewritten
+
+
+def offered(form) -> str:
+    """The day a log form's date box is filled with, as an ISO day."""
+    return read_date(form.initial["watched_date"], order=form.date_order)[0].isoformat()
 
 
 class SeasonFollowsItsEpisodesTests(TestCase):
@@ -73,14 +78,103 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
         self.assertEqual(self.season_date(), self.finished)
 
+    def opened_log_form(self, subject):
+        self.client.force_login(self.user)
+        level = "season" if isinstance(subject, TvSeason) else "show"
+        return self.client.get(reverse("tv_log", args=[level, subject.pk])).context["form"]
+
+    def test_rating_a_season_already_finished_is_dated_by_its_last_episode(self):
+        for episode in self.episodes:
+            self.watch(episode, self.finished)
+        form = self.opened_log_form(self.season)
+
+        self.client.post(
+            reverse("tv_log", args=["season", self.season.pk]),
+            {"watched_date": form.initial["watched_date"], "rating": "4.0"},
+        )
+
+        self.assertEqual(self.season_date(), self.finished)
+
+    def test_a_finished_season_or_series_offers_the_day_of_its_last_episode(self):
+        for episode in self.episodes:
+            self.watch(episode, self.finished)
+        expected = timezone.localdate(self.finished).isoformat()
+        for subject in (self.season, self.show):
+            with self.subTest(subject=subject):
+                self.assertEqual(offered(self.opened_log_form(subject)), expected)
+        self.client.force_login(self.user)
+        picker = self.client.get(reverse("tv_mark_watched", args=["season", self.season.pk]))
+        self.assertEqual(offered(picker.context["form"]), expected)
+
+    def test_a_season_rated_long_after_its_last_episode_is_published_not_pushed(self):
+        # The rule for any viewing past thirty days: a record, not news.
+        long_ago = timezone.now() - timedelta(days=40)
+        for episode in self.episodes:
+            self.watch(episode, long_ago)
+        form = self.opened_log_form(self.season)
+
+        self.client.post(
+            reverse("tv_log", args=["season", self.season.pk]),
+            {"watched_date": form.initial["watched_date"], "rating": "4.0"},
+        )
+
+        self.assertTrue(logged_watch(self.season, self.user).activity.backfilled)
+
+    def test_a_season_finished_in_a_year_offers_the_year_and_no_day(self):
+        for episode in self.episodes:
+            TvWatch.objects.create(
+                user=self.user,
+                episode=episode,
+                watched_date=start_of(date(2015, 1, 1), Precision.YEAR),
+                watched_precision=Precision.YEAR,
+            )
+
+        with translation.override("en"):
+            form = self.opened_log_form(self.season)
+
+        self.assertEqual(form.initial["watched_date"], "2015")
+
+    def test_a_finished_season_is_not_dated_later_than_now(self):
+        # The last episode's time of day is kept for the day typed, and an
+        # evening's time carried onto this morning was still to come.
+        evening = (timezone.localtime() + timedelta(hours=1)).time()
+        last = timezone.make_aware(
+            datetime.combine(timezone.localdate() - timedelta(days=3), evening)
+        )
+        for episode in self.episodes:
+            self.watch(episode, last)
+        self.opened_log_form(self.season)
+
+        with translation.override("en"):
+            self.client.post(
+                reverse("tv_log", args=["season", self.season.pk]),
+                {"watched_date": date_format(timezone.localdate()), "rating": "4.0"},
+            )
+
+        self.assertLessEqual(self.season_date(), timezone.now())
+
+    def test_a_special_left_out_of_the_count_does_not_date_the_series(self):
+        specials = TvSeason.objects.create(show=self.show, season_number=0, episode_count=1)
+        special = TvEpisode.objects.create(season=specials, episode_number=1)
+        for episode in self.episodes:
+            self.watch(episode, self.started)
+        self.watch(special, self.finished)
+
+        form = self.opened_log_form(self.show)
+
+        self.assertEqual(offered(form), timezone.localdate(self.started).isoformat())
+
+    def test_a_season_under_way_still_offers_today(self):
+        self.watch(self.episodes[0], self.finished)
+
+        form = self.opened_log_form(self.season)
+
+        self.assertEqual(offered(form), timezone.localdate().isoformat())
+
     def test_finishing_a_season_moves_its_standing_but_writes_no_viewing(self):
         for episode in self.episodes:
             self.watch(episode, self.finished)
 
-        # Finishing every episode does say the season is watched — that is the
-        # roll-up, and it writes a standing. What it must not do is invent a
-        # viewing of the season: a viewing carries a day, a grade and a review
-        # nobody gave, and it is the thing that federates.
         self.assertIsNone(logged_watch(self.season, self.user))
         self.assertEqual(
             TvProgress.objects.get(user=self.user, season=self.season).state,
@@ -123,7 +217,26 @@ class SeasonFollowsItsEpisodesTests(TestCase):
 
         self.assertEqual(logged_watch(self.show, self.user).watched_date, self.finished)
 
-    def test_an_import_leaves_the_date_it_was_given(self):
+    def test_a_show_with_an_episode_announced_is_not_finished_and_keeps_its_date(self):
+        # One reckoning of "finished" for the standing and for the date: a series
+        # that still has an episode dated ahead is under way on both counts.
+        TvShow.objects.filter(pk=self.show.pk).update(
+            next_air_date=timezone.localdate() + timedelta(days=7)
+        )
+        self.show.refresh_from_db()
+        set_watched(
+            self.user,
+            self.show,
+            episodes_watched=self.episodes[:2],
+            watched_date=self.started,
+        )
+
+        self.watch(self.episodes[2], self.finished)
+
+        self.assertEqual(logged_watch(self.show, self.user).watched_date, self.started)
+        self.assertIsNone(finished_on(self.user, self.show))
+
+    def test_an_import_moves_the_season_to_its_last_episode_too(self):
         self.mark_season(self.episodes[:2], self.started)
         TvWatch.objects.create(user=self.user, episode=self.episodes[2], watched_date=self.finished)
 
@@ -135,21 +248,12 @@ class SeasonFollowsItsEpisodesTests(TestCase):
             fill_only=True,
         )
 
-        self.assertEqual(self.season_date(), self.started)
+        self.assertEqual(self.season_date(), self.finished)
 
 
 @override_settings(TIME_ZONE="Europe/Paris")
 class CorrectingAnEpisodeDateTests(TestCase):
-    """A date the member fixes on an episode is the date the season carries.
-
-    Both values below are fixed rather than counted off the clock, and they sit
-    on either side of midnight UTC on purpose. The log form keeps the time of day
-    an entry was stored with, so a viewing first logged at half past midnight in
-    Paris is stored at half past ten the evening before in UTC, and stays there
-    when the member moves it to another day. Asking such a value which day it is
-    only gives the day the member named if it is asked in their timezone; the
-    UTC day is the one before, whatever hour the suite happens to run at.
-    """
+    """A date the member fixes on an episode is the date the season carries."""
 
     # 22:30 UTC is half past midnight the next day in Paris.
     watched_at = datetime(2026, 8, 1, 22, 30, tzinfo=UTC)
@@ -218,16 +322,10 @@ class TheCorrectionTravelsTests(TestCase):
         )
 
         TvWatch.objects.create(user=self.user, episode=self.episodes[1], watched_date=finished)
-        carry_completion_up(self.user, self.episodes[1])
+        watches_rewritten(carry_completion_up(self.user, self.episodes[1]))
 
         entry = logged_watch(self.season, self.user)
         latest = FediActivity.objects.filter(object_id=entry.ap_object_id).order_by("-id").first()
-        # One note, rewritten in place — the same object a peer already holds,
-        # so the correction reaches them as an Update rather than as a second
-        # viewing of the same season.
-        # Localised, which is the whole point of the field: the offset is what
-        # tells a peer which day this was, and the row was read back from the
-        # database on the way here, so it wears UTC by then.
         self.assertEqual(
             latest.payload["object"]["startTime"],
             timezone.localtime(finished).isoformat(),
@@ -306,8 +404,7 @@ class MovingAViewingBackTests(TestCase):
         """The one case the correction must not touch, and the one that must still carry."""
         self.mark(self.today)
         alone = TvWatch.objects.get(user=self.user, episode=self.episodes[2])
-        alone.rating = 5.0
-        alone.save()
+        rewritten(alone, rating=5.0)
 
         self.mark(self.really)
 
@@ -352,8 +449,7 @@ class MovingASeasonOverAnEpisodeThatSpokeTests(TestCase):
             self.user, self.season, episodes_watched=self.episodes, watched_date=timezone.now()
         )
         self.spoke = TvWatch.objects.get(user=self.user, episode=self.episodes[0])
-        self.spoke.visibility = "followers"
-        self.spoke.save()
+        rewritten(self.spoke, visibility="followers")
         self.assertIsNotNone(self.spoke.activity_id)
 
     def test_its_note_moves_to_the_day_the_season_now_says(self):
@@ -441,32 +537,31 @@ class FillingInTests(TestCase):
         self.assertEqual(standing.state, TvProgress.WATCHED)
         self.assertTrue(standing.derived)
 
-    def test_a_grade_on_a_season_leaves_what_was_typed_on_the_series(self):
+    def test_a_watching_typed_on_the_series_turns_watched_once_ticks_finish_it(self):
         typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         tick_episodes(self.user, self.episodes)
 
         set_watched(self.user, self.season, rating=4.0, fill_only=True)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)
 
-    def test_a_grade_on_a_series_leaves_what_was_typed_on_a_season(self):
+    def test_a_dropped_typed_on_a_season_stays_through_a_grade(self):
         typed = TvProgress.objects.create(
-            user=self.user, season=self.season, state=TvProgress.WATCHING
+            user=self.user, season=self.season, state=TvProgress.DROPPED
         )
-        tick_episodes(self.user, self.episodes)
+        tick_episodes(self.user, self.episodes[:1], timezone.now() - timedelta(days=30))
 
         set_watched(self.user, self.show, rating=4.0, fill_only=True)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
+        self.assertEqual((typed.state, typed.removed_at), (TvProgress.DROPPED, None))
 
     def test_ticks_report_only_what_they_added(self):
         self.assertEqual(tick_episodes(self.user, self.episodes[:1]), self.episodes[:1])
         self.assertEqual(tick_episodes(self.user, self.episodes), self.episodes[1:])
 
-    def test_a_viewing_narrower_than_its_ticks_leaves_what_was_typed_on_the_series(self):
+    def test_a_viewing_narrower_than_its_ticks_counts_the_series_as_its_ticks_do(self):
         typed = TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         tick_episodes(self.user, self.episodes)
         TvWatch.objects.create(
@@ -479,5 +574,4 @@ class FillingInTests(TestCase):
         set_watched(self.user, self.season, episodes_watched=self.episodes, fill_only=True)
 
         typed.refresh_from_db()
-        self.assertFalse(typed.derived)
-        self.assertEqual(typed.state, TvProgress.WATCHING)
+        self.assertEqual(typed.state, TvProgress.WATCHED)

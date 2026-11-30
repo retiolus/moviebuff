@@ -1,8 +1,4 @@
-"""What lets somebody sign up, as the moderators set it: the mode, invitations, blocked domains.
-
-The moderation app calls these, and logs what it did; nothing here checks who
-is asking.
-"""
+"""What lets somebody sign up, as the moderators set it: the mode, invitations, blocked domains."""
 
 from __future__ import annotations
 
@@ -34,7 +30,7 @@ def invite_create(*, by, expires_in: timedelta | None, max_uses: int | None) -> 
 
 
 def invite_revoke(invite: Invite) -> bool:
-    """Stop ``invite`` from making any more accounts. ``False`` if it already could not."""
+    """Stop ``invite`` from making accounts. ``False`` if it already could not."""
     return bool(
         Invite.objects.filter(pk=invite.pk, revoked_at__isnull=True).update(
             revoked_at=timezone.now()

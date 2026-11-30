@@ -1,12 +1,8 @@
-"""A search is read as far as the reader scrolls, and asked of TMDB once.
-
-It stopped at TMDB's first page — twenty hits — and asked for that page again
-at every screenful, spending the reader's budget and the shared key on an
-answer it already had.
-"""
+"""A search is read as far as the reader scrolls, and asked of TMDB once."""
 
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -29,10 +25,11 @@ class SearchDepthTests(TestCase):
         cls.url = reverse("search")
 
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         self.connector = patcher.start().return_value
         self.addCleanup(patcher.stop)
-        # Directors and other titles are asked elsewhere, and are beside the point.
         extras = patch("moviebuff.search._attach_movie_extras")
         extras.start()
         self.addCleanup(extras.stop)
@@ -40,7 +37,6 @@ class SearchDepthTests(TestCase):
         self.connector.search_page.side_effect = self.answer
 
     def answer(self, endpoint, query, page=1, year=None, language=None):
-        # Films only: the depth is the subject here, and one kind reads it plainly.
         if endpoint != "movie":
             return {"results": [], "total_pages": 0, "total_results": 0}
         return {
@@ -127,8 +123,7 @@ class SearchDepthTests(TestCase):
         self.assertNotContains(response, f"{MAX_TMDB_PAGES * 20} results")
 
     def test_people_never_crowd_out_titles(self):
-        """ "amelie" read a hundred answers over the blended search and found fifteen
-        titles among the people. Films and series are asked apart instead."""
+        """The blended search buries titles among people: films and series are asked apart."""
         self.get()
 
         endpoints = {call.args[0] for call in self.connector.search_page.call_args_list}

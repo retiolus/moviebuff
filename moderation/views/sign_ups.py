@@ -1,5 +1,7 @@
 """Who asks to join: the requests to answer, those turned down, the blocked e-mail providers."""
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -29,15 +31,16 @@ from ..services.sign_ups import (
     sign_ups_drop,
     sign_ups_refuse,
 )
+from .choices import NEWEST, OLDEST, QUEUE_ORDERS, newest_first, one_of
 
 PER_PAGE = 50
 
 
 @staff_required(Capability.MANAGE_SIGN_UPS)
 def moderation_sign_ups(request):
-    state = request.GET.get("state", "")
-    state = state if state in SIGN_UP_STATES else "waiting"
-    page, next_page_url = page_of(request, sign_up_queue(state), PER_PAGE)
+    state = one_of(request, "state", SIGN_UP_STATES, "waiting")
+    _sort, newest = newest_first(request, NEWEST if state == "refused" else OLDEST)
+    page, next_page_url = page_of(request, sign_up_queue(state, newest_first=newest), PER_PAGE)
     return paged_render(
         request,
         "moderation/sign_ups.html",
@@ -47,6 +50,8 @@ def moderation_sign_ups(request):
             "rows": with_warnings(list(page.object_list)),
             "next_page_url": next_page_url,
             "state": state,
+            "newest_first": newest,
+            "default_newest": state == "refused",
             "mode": registration_mode(),
             "awaiting_address": awaiting_address_count(),
             "mails": can_send(),
@@ -60,7 +65,7 @@ def moderation_sign_ups(request):
 @require_POST
 def moderation_sign_ups_answer(request):
     form = AnswerForm(request.POST)
-    back = _back(request.POST.get("state", ""))
+    back = _back(request.POST.get("state", ""), request.POST.get("sort", ""))
     if not form.is_valid():
         for errors in form.errors.values():
             for error in errors:
@@ -111,9 +116,15 @@ def moderation_sign_ups_answer(request):
     return redirect(back)
 
 
-def _back(state: str) -> str:
+def _back(state: str, sort: str) -> str:
+    """The queue as it was read, and nowhere else."""
+    asked = {}
+    if state in SIGN_UP_STATES and state != "waiting":
+        asked["state"] = state
+    if sort in QUEUE_ORDERS:
+        asked["sort"] = sort
     queue = reverse("moderation_sign_ups")
-    return f"{queue}?state={state}" if state in SIGN_UP_STATES and state != "waiting" else queue
+    return f"{queue}?{urlencode(asked)}" if asked else queue
 
 
 @staff_required(Capability.MANAGE_SIGN_UPS)

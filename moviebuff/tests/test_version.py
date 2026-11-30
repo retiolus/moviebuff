@@ -3,11 +3,11 @@
 import subprocess
 from unittest.mock import patch
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from moviebuff import version
-from moviebuff.version import REPOSITORY, Version, parse, running_version
+from moviebuff.version import REPOSITORY, Version, parse, running_version, user_agent
 
 
 class ParseTests(SimpleTestCase):
@@ -64,6 +64,17 @@ class RunningVersionTests(SimpleTestCase):
         self.assertEqual(running_version(), Version(release="0.2.0"))
 
 
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
+class UserAgentTests(SimpleTestCase):
+    def test_a_request_names_the_code_and_the_server_it_comes_from(self):
+        with patch.object(version, "running_version", return_value=parse("v0.4.0")):
+            self.assertEqual(user_agent(), "MovieBuff/0.4.0 (+https://example.com/)")
+
+    def test_a_contact_given_takes_the_servers_place(self):
+        with patch.object(version, "running_version", return_value=parse("v0.4.0")):
+            self.assertEqual(user_agent("ops@example.com"), "MovieBuff/0.4.0 (ops@example.com)")
+
+
 class FooterTests(TestCase):
     def test_every_page_names_its_version_and_its_source(self):
         shown = Version(release="0.2.0", commits=5, commit="4802b251")
@@ -75,3 +86,13 @@ class FooterTests(TestCase):
             html=True,
         )
         self.assertContains(page, f'href="{REPOSITORY}"')
+
+    @override_settings(SOURCE_URL="https://git.example.com/me/moviebuff")
+    def test_a_server_naming_its_own_code_links_to_it(self):
+        shown = Version(release="0.2.0", commits=5, commit="4802b251")
+        with patch("moviebuff.context_processors.running_version", return_value=shown):
+            page = self.client.get(reverse("about"))
+
+        self.assertContains(page, 'href="https://git.example.com/me/moviebuff"')
+        self.assertContains(page, 'href="https://git.example.com/me/moviebuff/commit/4802b251"')
+        self.assertNotContains(page, f'href="{REPOSITORY}')

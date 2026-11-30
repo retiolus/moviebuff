@@ -11,16 +11,14 @@ from movies.models import Watched
 
 from .models import BannerDismissal, Recap
 
-# The month a year's recap is announced in: the one after it ends, while it can
-# still be made again with what was logged over the holidays.
+# The month a year's recap is announced in, while it can still be made again.
 ANNOUNCED_IN = 1
 
 
 def banner_year(user, today: datetime.date) -> int | None:
-    """The year whose recap ``user`` is told about at the top of every page, or ``None``.
+    """The year whose recap ``user`` is told about on every page, or ``None``.
 
-    Only in January, only to a member whose year holds enough to make one, and
-    no longer once they closed the banner or made the recap: either way, they know.
+    Only in January, with enough viewings, until they close the banner or make the recap.
     """
     if not user.is_authenticated or today.month != ANNOUNCED_IN:
         return None
@@ -54,3 +52,10 @@ def banner(user, today: datetime.date) -> dict | None:
         if url not in posters:
             posters.append(url)
     return {"year": year, "posters": posters[:BANNER_POSTERS]}
+
+
+def recap_years(user) -> set[int]:
+    """The years ``user`` made a recap of, still shared."""
+    if not user.is_authenticated:
+        return set()
+    return set(Recap.objects.filter(user=user).values_list("year", flat=True))

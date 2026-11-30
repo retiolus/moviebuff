@@ -1,0 +1,85 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static trail %}
+{% comment %}Drawn from `moviebuff.bring_from.page`.{% endcomment %}
+
+{% block page_title %}{{ name }}{% endblock %}
+{% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet">
+{% comment %}While a code waits to be typed into the member's server, the page reloads itself, without script.{% endcomment %}
+{% if live.connection.is_binding and not live.linked %}<meta http-equiv="refresh" content="5">{% endif %}
+{% endblock %}
+
+{% block breadcrumb %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}
+{% if back_tab == 'connections' %}{% translate "Connections" as tab_label %}{% else %}{% translate "Import" as tab_label %}{% endif %}
+{% crumbs settings_url settings_label settings_url|add:'?tab='|add:back_tab tab_label as ancestors %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=name %}
+{% endblock %}
+
+{% block scripts %}
+{% comment %}Opens a sign-in to Plex from the member's own browser, for a form that asks.{% endcomment %}
+<script src="{% static 'imports/plex_sign_in.js' %}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="col-lg-7">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    {% if logo %}<img class="svc-logo svc-logo-lg" src="{% static logo %}" alt="" width="52" height="52">{% else %}<span class="svc-logo svc-logo-lg svc-initial" aria-hidden="true">{{ name|first|upper }}</span>{% endif %}
+    <div class="flex-grow-1">
+      <h1 class="h3 mb-0">{{ name }}</h1>
+      {% if live.linked %}
+      <span class="small text-body-secondary">
+        {% if live.connection.remote_user_name %}{{ live.connection.remote_user_name }}{% if live.host %} · {% endif %}{% endif %}{% if live.host %}{{ live.host }}{% endif %}
+        {% if live.connection.last_event_at %}<span class="d-block">{% blocktranslate with when=live.connection.last_event_at|date:"DATE_FORMAT" %}Last heard from {{ when }}{% endblocktranslate %}</span>{% endif %}
+      </span>
+      {% endif %}
+    </div>
+    {% if live.linked %}<span class="svc-on"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>{% translate "Linked" %}</span>{% endif %}
+  </div>
+
+  {% if live.waiting %}
+  <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 small">
+    <span class="flex-grow-1">{% blocktranslate count total=live.waiting %}{{ total }} title your server sent is waiting for you to say what it is.{% plural %}{{ total }} titles your server sent are waiting for you to say what they are.{% endblocktranslate %}</span>
+    <a class="btn btn-sm btn-primary" href="{% url 'unplaced_list' %}">{% translate "Sort them" %}</a>
+  </div>
+  {% endif %}
+
+  {% if live and not live.linked and live.service.card_template %}
+  <section class="mb-5"{% if roads %} aria-labelledby="as-you-watch"{% endif %}>
+    {% if roads %}<h2 class="h5 mb-3" id="as-you-watch">{% blocktranslate %}Link {{ name }}{% endblocktranslate %}</h2>{% endif %}
+    {% include live.service.card_template with row=live %}
+  </section>
+  {% endif %}
+
+  {% if roads %}
+  {% if import_job %}
+  {% include 'imports/components/waiting.html' %}
+  {% elif last_import.state == 'done' %}
+  <p class="mb-1">
+    {% blocktranslate with day=last_import.updated_at|date:"DATE_FORMAT" %}Imported on {{ day }}{% endblocktranslate %} ·
+    <a href="{% url 'import_review' last_import.pk %}">{% translate "See it" %}</a>
+  </p>
+  <details class="svc-fold mb-2"{% if refused_road or road_said %} open{% endif %}>
+    <summary>{% translate "Import again" %}</summary>
+    {% include 'moviebuff/components/service_roads.html' %}
+  </details>
+  {% else %}
+  <section class="mb-4"{% if live %} aria-labelledby="before"{% endif %}>
+    {% if live %}<h2 class="h5 mb-3" id="before">{% translate "Bring your history across" %}</h2>{% endif %}
+    {% include 'moviebuff/components/service_roads.html' %}
+  </section>
+  {% endif %}
+  {% endif %}
+
+  {% comment %}Only once the server has spoken. A kind this server cannot link keeps them as its only way out.{% endcomment %}
+  {% if live.connection and live.linked or live.connection and not live.service.card_template %}
+  {% include 'connections/components/advanced.html' with row=live %}
+  {% if live.service.footer_template %}{% include live.service.footer_template with row=live %}{% else %}
+  {% blocktranslate with name=name asvar confirm_delete %}Disconnect {{ name }}? What it already wrote here stays.{% endblocktranslate %}
+  <form method="post" action="{% url 'connection_delete' live.connection.pk %}" data-confirm="{{ confirm_delete }}" class="mt-3">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-link text-danger px-0">{% blocktranslate with name=name %}Disconnect {{ name }}{% endblocktranslate %}</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

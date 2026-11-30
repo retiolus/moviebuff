@@ -1,14 +1,11 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n trail %}
 
-{% comment %}One server: what this one holds of it, how it is blocked, whether
-deliveries to it get through, the moderators' notes and what was done about it.{% endcomment %}
-
 {% block page_title %}{{ host }}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_servers' as servers_url %}{% translate "Servers" as servers_label %}
 {% crumbs home_url home_label servers_url servers_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=host %}

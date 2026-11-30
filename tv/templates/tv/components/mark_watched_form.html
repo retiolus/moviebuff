@@ -1,14 +1,7 @@
 {% load i18n %}
-{% comment %}
-The watched picker, shared by the full page and the dialog. A show lists its
-seasons, a season its episodes, each a checkbox posted by name; the subject and
-its level come from context, and the same form saves whichever it is. Reads form,
-level, subject_id, children, back_url and in_dialog.
-{% endcomment %}
+{% comment %}The watched picker, shared by the page and the dialog. Reads form, level, subject_id, children, back_url and in_dialog.{% endcomment %}
 <form method="post" action="{% url 'tv_mark_watched' level subject_id %}">
   {% csrf_token %}
-  {% comment %}An episode logged from its season's list goes back to the list, as
-  a tick does; the dialog is only ever opened from there.{% endcomment %}
   {% if level == 'episode' and in_dialog or request.POST.from == 'season' %}
     <input type="hidden" name="from" value="season">
   {% endif %}
@@ -25,11 +18,7 @@ level, subject_id, children, back_url and in_dialog.
       <ul class="tv-mark-list list-unstyled mb-0">
         {% for child in children %}
           <li>
-            {% comment %}A row for something still to come is drawn and disabled
-            rather than dropped: a season list that silently skipped the one
-            coming in October would read as though it did not exist. Disabled
-            posts nothing, which is the same answer the view gives a box checked
-            on a page left open past an air date.{% endcomment %}
+            {% comment %}Disabled, not dropped: it posts nothing, as the view answers a box checked on a stale page.{% endcomment %}
             <label class="tv-mark-row d-flex align-items-center gap-2 py-1{% if not child.aired %} text-secondary{% endif %}">
               <input type="checkbox" class="form-check-input m-0 flex-shrink-0"
                      name="{{ child.field }}" value="{{ child.value }}"
@@ -53,14 +42,9 @@ level, subject_id, children, back_url and in_dialog.
 
   {% include 'moviebuff/components/viewing_date_fields.html' %}
 
-  {% include 'tv/components/rating_input.html' with field=form.rating %}
+  {% include 'moviebuff/components/rating_input.html' with field=form.rating %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>
-    {{ form.review }}
-    <div class="form-text" id="{{ form.review.auto_id }}_helptext">{{ form.review.help_text }}</div>
-    {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-  </div>
+  {% include 'moviebuff/components/review_field.html' %}
 
   <div class="form-check mb-3">
     {{ form.spoiler }}

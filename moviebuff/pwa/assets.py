@@ -15,8 +15,6 @@ from moviebuff.version import running_version
 
 @dataclass(frozen=True)
 class Icon:
-    """One entry of the manifest's icon list."""
-
     path: str
     size: int
     purpose: str = "any"
@@ -45,15 +43,13 @@ FAVICONS = (Icon("img/pwa/favicon-32.png", 32), Icon("img/pwa/favicon-16.png", 1
 VECTOR_ICON = "img/pwa/icon.svg"
 FAVICON_ICO = "img/pwa/favicon.ico"
 
-# Screenshots widen the Android install dialog into a proper app listing. They
-# are captures of the running site, so they only appear once they exist.
+# Screenshots widen the Android install dialog; they are captures, so appear only once they exist.
 SCREENSHOTS = (
     ("img/pwa/screenshot-narrow.jpg", 824, 1830, "narrow"),
     ("img/pwa/screenshot-wide.jpg", 2560, 1600, "wide"),
 )
 
-# Kept in the cache from the moment the worker installs, so a cold start with no
-# network still renders. Anything missing at install time is simply skipped.
+# Cached at worker install so a cold start without network renders; a missing file is skipped.
 PRECACHED_STATIC = (
     "css/themes/moviebuff.css",
     "css/bootstrap-bridge.css",
@@ -63,6 +59,8 @@ PRECACHED_STATIC = (
     "js/infinite_scroll.js",
     "img/pwa/icon.svg",
     "img/pwa/icon-192.png",
+    "img/mark-on-light.svg",
+    "img/mark-on-dark.svg",
     "vendor/bootstrap/bootstrap.min.css",
     "vendor/bootstrap/bootstrap.bundle.min.js",
     "vendor/bootstrap-icons/bootstrap-icons.css",
@@ -74,7 +72,6 @@ _version_cache: str | None = None
 
 
 def _fingerprint(path: str) -> str:
-    """Return a change-detecting stamp for one static file, or '' if absent."""
     located = finders.find(path)
     if not located:
         return ""
@@ -85,8 +82,7 @@ def _fingerprint(path: str) -> str:
 def asset_version() -> str:
     """Return a stamp that changes whenever a shipped asset changes.
 
-    The service worker embeds it in its cache names, which is what makes a
-    deployment reach browsers that already hold the previous release.
+    The service worker embeds it in its cache names, so a deployment reaches installed browsers.
     """
     global _version_cache
     if _version_cache is not None and not settings.DEBUG:
@@ -102,5 +98,4 @@ def asset_version() -> str:
 
 
 def precached_urls() -> list[str]:
-    """Return the URLs of the shipped static files that actually exist."""
     return [static(path) for path in PRECACHED_STATIC if finders.find(path)]

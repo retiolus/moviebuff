@@ -210,9 +210,6 @@ class ProgressTests(TestCase):
         self.assertEqual(entry.subject, self.season)
 
     def test_the_progress_states_no_longer_include_an_intention(self):
-        # ``watchlist`` was a state of this column, which is what made a wish and
-        # a fact mutually exclusive. It moved out to TvWatchlist; it must not
-        # come back here, or the two axes collapse into one again.
         self.assertNotIn("watchlist", dict(TvProgress.STATE_CHOICES))
         self.assertEqual(
             sorted(state for state, _ in TvProgress.STATE_CHOICES),
@@ -229,9 +226,6 @@ class TwoAxesTests(TestCase):
         cls.show = a_show()
 
     def test_a_watched_series_may_also_sit_on_the_watchlist(self):
-        # The single shelf column could not hold both, so putting a finished
-        # series back on the list to rewatch it overwrote the fact that it had
-        # been watched. Two tables, two rows, and neither one erases the other.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHED)
         TvWatchlist.objects.create(user=self.user, show=self.show)
         self.assertEqual(TvProgress.objects.filter(user=self.user, show=self.show).count(), 1)
@@ -272,10 +266,6 @@ class ContainerOnlyTests(TestCase):
             TvProgress(user=self.user, show=self.show, season=self.season).clean()
 
     def test_neither_axis_offers_an_episode_anywhere_to_sit(self):
-        # The one-table shelf let an episode be filed; nothing could read such a
-        # row back, and the viewing under it already said it had been seen. The
-        # column is gone, and ``container_field`` is where the rule is stated
-        # once for every writer and reader that goes looking for a column.
         episode = TvEpisode.objects.create(season=self.season, episode_number=1)
         for model in (TvWatchlist, TvProgress):
             self.assertNotIn("episode", {field.name for field in model._meta.get_fields()})
@@ -326,12 +316,7 @@ class WatchIdempotencyTests(TestCase):
 
 
 class WatchGradeTests(TestCase):
-    """A grade is said about a viewing, and only within the published scale.
-
-    The range used to be pinned on the shelf, which carried a rating column no
-    code path ever wrote. The column is gone; the rule it stood for belongs where
-    a grade is actually said, which is the viewing.
-    """
+    """A grade is said about a viewing, and only within the published scale."""
 
     def test_a_grade_outside_the_scale_is_refused(self):
         user = User.objects.create_user("member", password="pass-for-tests")

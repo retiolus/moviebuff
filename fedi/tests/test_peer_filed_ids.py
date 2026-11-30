@@ -213,8 +213,6 @@ class PeerFiledIdsTests(TestCase):
                 connector.return_value.get_movie_details.assert_not_called()
                 self.assertEqual(found, self.junk)
 
-    # With nothing else to go on
-
     def test_her_word_alone_names_no_film(self):
         self.plant()
 
@@ -311,8 +309,6 @@ class PeerFiledIdsTests(TestCase):
         self.assertIsNone(named.movie)
         self.assertEqual(named.unmatched, ListItemUnmatched.UNREADABLE)
 
-    # The entry and the review of one note
-
     def delivered(self, actor, address, *, fetched, n=1):
         """Have ``actor``'s note about the title at ``address`` arrive, its document as given."""
         note = {
@@ -377,8 +373,6 @@ class PeerFiledIdsTests(TestCase):
         self.assertEqual(activity.movie, film)
         self.assertEqual(self.on_the_watched_shelf(self.carol), ["Spirited Away"])
 
-    # Where a person looks at what is offered
-
     def test_a_pasted_address_still_opens_what_only_her_word_names(self):
         self.plant()
 
@@ -409,8 +403,6 @@ class PeerFiledIdsTests(TestCase):
             page = page_for_address(SPIRITED_AWAY, reader=None, client_ip="192.0.2.1")
 
         self.assertIsNone(page)
-
-    # What a note's own numbers still file
 
     def test_the_other_ids_of_a_note_are_filed_as_a_peers_word_when_it_arrives(self):
         self.plant()

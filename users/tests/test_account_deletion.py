@@ -1,16 +1,4 @@
-"""Erasing an account, and what the shelves are allowed to say while it happens.
-
-A member asking to be forgotten is the one request here with a law behind it, and
-it used to fail outright. The shelf receivers turned every row the cascade
-destroyed into a ``Delete`` — reaching for the note's activity, the actor whose
-key would sign it and the followers it would go to, all of them leaving in the
-same pass — so ``delete()`` raised and the account stayed. Nothing about the
-withdrawal a member *does* make has changed, which is the other half of what is
-tested here.
-
-What the peers are told is one sentence about the account rather than a hundred
-about its posts; that half lives in ``fedi/tests/test_farewell.py``.
-"""
+"""Erasing an account, and what the shelves may say while it happens."""
 
 from contextlib import contextmanager
 from unittest.mock import patch
@@ -24,9 +12,13 @@ from django.utils import timezone
 
 from fedi.models import FediActivity, FediActor, FediFarewell, FediFollower
 from lists.models import List
-from movies.models import Movie, Watched, Watchlist
-from tv import services as tv_services
+from movies.entries import remove_viewing, shelve_movie, unshelve_movie, watch_today
+from movies.models import Movie, Watched
+from movies.tests.factories import logged
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchSession
+from tv.services.progress import set_progress
+from tv.services.viewings import quick_watch
+from tv.services.watchlist import clear_watchlist, set_watchlist
 from users.services import erase_account
 
 User = get_user_model()
@@ -61,12 +53,9 @@ def a_series():
 
 @contextmanager
 def nothing_leaves():
-    """Let what is queued be queued, and let none of it reach for the network.
+    """Let what is queued be queued, and let none of it reach the network.
 
-    Wrap the ``captureOnCommitCallbacks`` *inside* this, never the other way
-    round: a context manager exits before the ones around it, so a capture on the
-    outside runs its callbacks after this has been lifted — and the suite posts
-    to a real host.
+    Wrap ``captureOnCommitCallbacks`` inside this: outside, callbacks run after it is lifted.
     """
     with (
         patch("fedi.tasks.deliver_activity.delay"),
@@ -80,22 +69,18 @@ class ErasingAnAccountTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        # The note a shelf raises is deduplicated through the cache, which no test
-        # rolls back — and the ids it keys on repeat from one test to the next.
         cls.user = a_member("keeper")
         cls.movie = Movie.objects.create(tmdb_id=7, title="Stalker", overview="")
         cls.show, cls.episodes = a_series()
 
     def setUp(self):
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
-            Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-            )
-            Watchlist.objects.create(user=self.user, movie=self.movie)
-            tv_services.set_watchlist(self.user, self.show)
-            tv_services.set_progress(self.user, self.show, TvProgress.WATCHING)
+            logged(user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0)
+            shelve_movie(self.user, self.movie)
+            set_watchlist(self.user, self.show)
+            set_progress(self.user, self.show, TvProgress.WATCHING)
             for episode in self.episodes:
-                tv_services.quick_watch(self.user, episode)
+                quick_watch(self.user, episode)
 
     def test_an_account_with_published_entries_can_be_erased(self):
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
@@ -109,32 +94,22 @@ class ErasingAnAccountTests(TestCase):
         self.assertFalse(TvWatchSession.objects.exists())
 
     def test_the_shelves_withdraw_nothing_on_the_way_out(self):
-        """Not one post is unsaid: the account leaves in a single sentence.
-
-        A withdrawal per shelf row would be signed by a key being destroyed as
-        each one is queued. What the followers get instead is one ``Delete`` of
-        the actor, written before the cascade — ``fedi.services.farewell``.
-        """
+        """No post is unsaid: the account leaves in one ``Delete`` (``fedi.services.farewell``)."""
         with (
-            patch("movies.signals.enqueue_fanout") as films,
-            patch("tv.signals.enqueue_fanout") as series,
-            patch("fedi.services.notes.enqueue_fanout") as withdrawals,
+            patch("fedi.utils.enqueue_fanout") as fanned,
             nothing_leaves(),
         ):
             with self.captureOnCommitCallbacks(execute=True):
                 self.user.delete()
 
-        films.assert_not_called()
-        series.assert_not_called()
-        withdrawals.assert_not_called()
+        fanned.assert_not_called()
         self.assertEqual(FediFarewell.objects.count(), 1)
 
 
 class ErasingWhileTheSweepPublishesTests(TestCase):
     """The erasure holds the member's lists before it reads what to delete.
 
-    The race itself needs two connections and row locks: see
-    ``lists.tests.test_list_locking``.
+    The race needs two connections: see ``lists.tests.test_list_locking``.
     """
 
     @classmethod
@@ -183,8 +158,6 @@ class ErasingWhileTheSweepPublishesTests(TestCase):
 
 
 class TakingOneRowBackTests(TestCase):
-    """The withdrawal a member actually makes, which the guard has to leave alone."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = a_member("keeper")
@@ -193,44 +166,31 @@ class TakingOneRowBackTests(TestCase):
 
     @contextmanager
     def committed(self):
-        """Run what the receivers queue for after the commit, as a real request would."""
         with nothing_leaves(), self.captureOnCommitCallbacks(execute=True):
             yield
 
-    def a_viewing(self):
+    def test_taking_back_a_viewing_with_its_post_withdraws_its_note(self):
         with self.committed():
-            return Watched.objects.create(
-                user=self.user, movie=self.movie, watched_date=timezone.now(), rating=4.0
-            )
-
-    def test_destroying_a_viewing_still_withdraws_its_note(self):
-        entry = self.a_viewing()
+            entry = watch_today(self.user, self.movie)
         with self.committed():
-            entry.delete()
+            remove_viewing(entry, forget=True)
 
         self.assertEqual(FediActivity.objects.get(pk=entry.activity_id).type, "Delete")
 
-    def test_a_queryset_of_viewings_still_withdraws_their_notes(self):
-        entry = self.a_viewing()
+    def test_taking_a_film_off_the_list_with_its_post_withdraws_its_note(self):
         with self.committed():
-            Watched.all_viewings.filter(pk=entry.pk).delete()
-
-        self.assertEqual(FediActivity.objects.get(pk=entry.activity_id).type, "Delete")
-
-    def test_destroying_a_list_entry_still_withdraws_its_note(self):
-        with self.committed():
-            entry = Watchlist.objects.create(user=self.user, movie=self.movie)
+            entry = shelve_movie(self.user, self.movie)
         note_id = entry.ap_object_id
         with self.committed():
-            entry.delete()
+            unshelve_movie(self.user, self.movie, forget=True)
 
-        self.assertEqual(FediActivity.objects.get(payload__object=note_id).type, "Delete")
+        self.assertEqual(FediActivity.objects.get(payload__object__id=note_id).type, "Delete")
 
-    def test_destroying_a_series_list_entry_still_withdraws_its_note(self):
+    def test_taking_a_series_off_the_list_with_its_post_withdraws_its_note(self):
         with self.committed():
-            entry = tv_services.set_watchlist(self.user, self.show)
+            entry = set_watchlist(self.user, self.show)
         activity_id = entry.activity_id
         with self.committed():
-            entry.delete()
+            clear_watchlist(self.user, self.show, forget=True)
 
         self.assertEqual(FediActivity.objects.get(pk=activity_id).type, "Delete")

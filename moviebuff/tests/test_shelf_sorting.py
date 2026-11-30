@@ -73,7 +73,6 @@ class ArrangementTests(SimpleTestCase):
         self.assertNotIn(RECENT, offered)
         self.assertEqual(how["sort"], POSITION)
         self.assertEqual(offered[0], POSITION)
-        # Nobody signed in has a grade or a viewing to bring to it.
         self.assertNotIn(SEEN, offered)
         self.assertNotIn(RATING, offered)
 
@@ -288,8 +287,6 @@ class TwoGradesTests(TestCase):
         return [option["key"] for option in self.read("", shelf)["options"]]
 
     def test_a_watchlist_is_offered_the_grade_the_catalogue_holds(self):
-        # The one ordering a watchlist is actually for: what is the best thing
-        # here that I have not seen yet.
         self.assertIn(TMDB_RATING, self.offered(WATCHLIST))
         self.assertEqual(self.read("sort=tmdb", WATCHLIST)["sort"], TMDB_RATING)
 
@@ -376,5 +373,4 @@ class TwoGradesTests(TestCase):
         response = self.client.get(reverse("actor", args=["alice"]) + "?tab=watchlist")
 
         self.assertContains(response, 'value="tmdb"')
-        # And still not the one nobody on a watchlist has given.
         self.assertNotContains(response, 'value="rating"')

@@ -1,11 +1,4 @@
-"""A mark from a catalogue peer arrives in pieces, and is read out of them.
-
-The other half of :mod:`fedi.tests.test_related_pieces`. NeoDB says in
-``relatedWith`` what this server says in fields of its own, so a note read only
-the MovieBuff way lands here as a work nobody graded, said nothing about and put
-on no shelf — and a grade given out of ten used to be thrown away outright for
-being off a scale it never claimed to be on.
-"""
+"""A mark from a catalogue peer arrives in pieces, and is read out of them."""
 
 from django.test import SimpleTestCase, TestCase, override_settings
 
@@ -54,8 +47,8 @@ class ReadingAMarkTests(SimpleTestCase):
         return {"id": "https://catalogue.example/notes/1", "type": "Note", "relatedWith": pieces}
 
     def test_a_lone_piece_is_read_the_way_a_list_of_them_is(self):
-        # Their older posts carry one object where the newer ones carry a list,
-        # and a mark read from only one shape is lost for half their history.
+        # Their older posts carry one object where newer ones carry a list; reading only one shape
+        # loses half their history.
         lone = self.note(piece(STATUS_TYPE, status=WIRE_COMPLETE))
         listed = self.note([piece(STATUS_TYPE, status=WIRE_COMPLETE)])
 
@@ -63,24 +56,20 @@ class ReadingAMarkTests(SimpleTestCase):
         self.assertEqual(mark_in(listed).status, WIRE_COMPLETE)
 
     def test_a_grade_is_rescaled_from_the_scale_it_declares(self):
-        # Eight out of ten, on a scale that starts at one, is four out of five.
         graded = self.note([piece(RATING_TYPE, value=8, best=10, worst=1)])
 
         self.assertEqual(mark_in(graded).rating, 4.0)
 
     def test_a_rescaled_grade_lands_on_a_half_star(self):
-        # Seventy-three out of a hundred is 3.785 out of five, which is not a
-        # grade anybody here could have given.
+        # Seventy-three out of a hundred is 3.785 out of five, which is not a grade anybody here
+        # could have given.
         graded = self.note([piece(RATING_TYPE, value=73, best=100, worst=0)])
 
         self.assertEqual(mark_in(graded).rating, 4.0)
 
     def test_the_bottom_of_a_peers_scale_is_the_bottom_of_ours(self):
-        # Both servers grade in ten half stars; only the words for the bottom
-        # one differ, theirs being 1 and ours half a star. Reading their floor
-        # as a zero put every grade in the bottom half of the scale half a star
-        # below what its author gave it: their 5 — two and a half stars on their
-        # own page — used to arrive here as two.
+        # Both grade in ten half stars; only the bottom differs, theirs being 1 and ours half a
+        # star.
         floor = self.note([piece(RATING_TYPE, value=1, best=10, worst=1)])
         middle = self.note([piece(RATING_TYPE, value=5, best=10, worst=1)])
 
@@ -138,8 +127,6 @@ class ReadingAMarkTests(SimpleTestCase):
         self.assertEqual(rating_of(graded), 4.5)
 
     def test_what_the_note_says_outright_is_believed_over_its_pieces(self):
-        # A MovieBuff peer says both, and says them on the same scale; reading
-        # the field is what every note already federated is read by.
         both = {**self.note([piece(RATING_TYPE, value=1, best=10, worst=1)]), "rating": 4.5}
 
         said = {**self.note([piece(COMMENT_TYPE, content="in the piece")]), "review": "outright"}
@@ -194,8 +181,6 @@ class IncomingMovieEntryTests(TestCase):
         self.assertEqual(filed.review, "Warmer than it had a right to be.")
 
     def test_an_entry_saying_nothing_but_where_the_film_stands_files_no_review(self):
-        # As a watchlist entry from a MovieBuff peer files none: there is
-        # nothing to show on the film's page. Where it stands is read elsewhere.
         note = self.note([piece(STATUS_TYPE, status=WIRE_WISHLIST)])
 
         self.assertIsNone(upsert_remote_review(self.remote_actor, note, allow_fetch=False))

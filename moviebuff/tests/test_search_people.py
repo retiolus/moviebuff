@@ -1,9 +1,11 @@
 """People in the search: the ones the words name above the titles, all of them on a
-narrowed search, the first suggestions, and a page here the first time one is opened."""
+narrowed search, the first suggestions, and a page here the first time one is opened.
+"""
 
 from unittest.mock import patch
 
 import requests
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -35,6 +37,8 @@ HITS = [BRAD, NAMESAKE, ELSEWHERE, FILM]
 
 class SearchPeopleTests(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
         patcher = patch("moviebuff.catalogue_search.TMDbConnector")
         self.connector = patcher.start().return_value
@@ -100,6 +104,8 @@ AGNES = {"name": "Agnès Varda", "known_for_department": "Directing", "combined_
 
 class OpeningSomebodyFoundOnTmdbTests(TestCase):
     def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
         cache.clear()
         patcher = patch("people.filmography.TMDbConnector")
         self.connector = patcher.start().return_value
@@ -116,7 +122,6 @@ class OpeningSomebodyFoundOnTmdbTests(TestCase):
         self.assertRedirects(response, person.get_absolute_url(), fetch_redirect_response=False)
         self.assertEqual(person.name, "Agnès Varda")
         self.assertEqual(person.known_for_department, "Directing")
-        # Read once, and kept: the page it leads to asks TMDB nothing more.
         self.client.get(person.get_absolute_url())
         self.connector.get_person.assert_called_once()
 

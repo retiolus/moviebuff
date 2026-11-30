@@ -1,63 +1,18 @@
 {% load i18n moment %}
-{% comment %}
-Who posted an activity, what they did, and when. Takes `card` — for what was
-done and to what — plus `author` (as `fedi.cards.local_author` and
-`remote_author` build it), `created` and `visibility`.
-
-The sentence is the line: "alice watched an episode" is what a reader scans a
-feed for, and it used to be nowhere on the card — the badge said "watched" and
-left the rest to be worked out from a title. The badge follows the sentence
-because it qualifies the same thing, and it sat at the far edge before only
-because there was nothing there for it to belong to.
-
-The name carries the link and the avatar does not: both would go to the same
-page, and a reader listening to the card would be offered it twice. The handle
-is a second line rather than a suffix, because a peer's carries a host and the
-two together are wider than a phone.
-
-Where the sentence does not fit beside the name it goes under the handle, so
-that who posted this stays together and what they did follows it whole. Whether
-it fits is a question about the length of a name, not about the width of a
-screen, so no stylesheet can answer it: `byline_fit.js` measures and says. With
-nothing to measure it, the sentence wraps where it falls — under the name and
-above the handle, in one piece.
-
-The moment is short — an age this week, a date after that. Written out in full
-it was as wide as the sentence it ends, and on a phone that sentence broke into
-five lines to make room for it. The whole moment is still a hover away, and the
-post's own page prints it under the words. See `{% moment %}`.
-
-Being short is what lets it have a column of its own, held against the far
-edge and out of the way of the words. Inside the sentence it wrapped with the
-words, so on a narrow screen it landed beside the badge with the width of the
-card between them; below with the handle it pushed the handle onto a line of
-its own and left a separator dangling at the front of it. A column costs the
-sentence the same few characters at every width, and the badge stays where it
-belongs, against the verb it qualifies.
-{% endcomment %}
+{% comment %}Takes `card`, `author`, `created`, `visibility`.
+`byline_fit.js` measures whether the sentence fits beside the name, which no stylesheet can; without it the sentence wraps under the name.{% endcomment %}
 <div class="activity-byline">
-    {% comment %}Hidden from the keyboard and from a screen reader: it points at
-    the page the name beside it already points at.{% endcomment %}
+    {% comment %}Hidden from keyboard and screen reader: it duplicates the name's link.{% endcomment %}
     <a class="activity-avatar" href="{{ author.url }}" tabindex="-1" aria-hidden="true">
-        {% if author.avatar %}
-            <img src="{{ author.avatar }}" alt="" loading="lazy" width="40" height="40">
-        {% else %}
-            <span class="activity-avatar-blank"><i class="bi bi-person-fill" aria-hidden="true"></i></span>
-        {% endif %}
+        {% include 'moviebuff/components/avatar.html' with src=author.avatar of=author.handle size=44 %}
     </a>
     <div class="activity-byline-text">
         <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>
-        {% comment %}The verb and the badge are one piece and move as one. Apart,
-        the badge was what ran out of room first and sat alone on a line between
-        the name and the handle, naming a shelf with no sentence beside it.
-
-        A note from a server that logs nothing has neither, and gets no empty
-        piece: it would be a gap after the name here and a blank line under the
-        handle once the byline splits.{% endcomment %}
+        {% comment %}Verb and badge move as one; a note without either gets no empty piece.{% endcomment %}
         {% if card.state or card.kind == 'list' %}
         <span class="activity-what">
             {% include 'moviebuff/partials/activity_verb.html' with card=card %}
-            {% include 'moviebuff/partials/state_badge.html' with state=card.state %}
+            {% include 'moviebuff/partials/state_badge.html' with state=card.afterwards|default:card.state %}
         </span>
         {% endif %}
         <p class="activity-byline-sub">
@@ -65,18 +20,11 @@ belongs, against the verb it qualifies.
             {% include 'moviebuff/partials/reach.html' with visibility=visibility %}
         </p>
     </div>
-    {% comment %}The moment is the way into the post. It is the one thing on a
-    card that names this post and nothing else, and until now the only route to
-    it was the menu at the far end of the action strip — three taps deep for the
-    thing a reader reaches for first. The menu keeps its entry: it also offers
-    the original, and a copy of the address.
-
-    Not on the post's own page, where it would offer the page being read — the
-    same reason the menu drops its entry there.{% endcomment %}
+    {% comment %}The moment links to the post, except on the post's own page (the menu drops its entry there too).{% endcomment %}
     {% if is_permalink or not card.permalink %}
         {% moment created "activity-when" %}
     {% else %}
-        {% translate "Open on this server" as open_here %}
+        {% translate "Open here" as open_here %}
         {% moment created "activity-when" href=card.permalink label=open_here %}
     {% endif %}
 </div>

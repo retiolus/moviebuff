@@ -85,9 +85,7 @@ def a_peer(actor_id, username="bob", name="Bob"):
 def deliver(activity, *, to, signed_by):
     """Hand an activity to a member's inbox as a verified delivery.
 
-    The signature is taken as read — what it proves is tested in
-    ``fedi/tests`` — but the actor document is the one the branch under test
-    reads, so it is the peer's real one.
+    The signature is taken as read (tested in ``fedi/tests``); the actor document is real.
     """
     request = RequestFactory().post(
         f"/users/{to}/inbox",

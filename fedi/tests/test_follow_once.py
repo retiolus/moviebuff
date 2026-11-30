@@ -39,12 +39,11 @@ class OneFollowingPerTargetTests(TestCase):
         self.assertTrue(second.follow_ap_id)
 
     def test_a_request_that_never_got_an_id_is_given_one(self):
-        # Written before the id was minted as the row was born.
         FediFollowing.objects.create(actor=self.actor, remote_actor_id=self.target, follow_ap_id="")
 
         following = create_following(self.actor, self.target)
 
-        self.assertTrue(following.follow_ap_id.startswith(f"{self.actor.actor_id}/follows/"))
+        self.assertTrue(following.follow_ap_id.startswith(f"{self.actor.actor_id}#follows/"))
 
     def test_following_two_accounts_is_two_rows_still(self):
         create_following(self.actor, self.target)

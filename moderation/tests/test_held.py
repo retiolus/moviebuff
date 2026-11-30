@@ -139,12 +139,13 @@ class HeldQueueTests(HeldTestCase):
         a_held(
             self.ana,
             content='<p>Hello</p><p>there <a href="https://spam.example/x">buy</a> '
-            '<a class="mention" href="https://example.com/@ana">@ana</a></p>',
+            '<a class="mention" href="https://example.com/@ana">@ana</a> '
+            "it&#x27;s &amp;lt;b&amp;gt;</p>",
         )
 
         group = self.client.get(reverse("moderation_held")).context["groups"][0]
 
-        self.assertEqual(group["text"], "Hello there buy @ana")
+        self.assertEqual(group["text"], "Hello there buy @ana it's &lt;b&gt;")
         self.assertEqual(group["links"], ["https://spam.example/x"])
         self.assertEqual(group["sender"]["handle"], "@spammer@peer.example")
         self.assertEqual(group["sender"]["address"], SENDER)

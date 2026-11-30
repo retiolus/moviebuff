@@ -1,10 +1,6 @@
 """Keeping a member back: limited, frozen or suspended, and let go again.
 
-Only the moderators set these (``moderation.services``), and log them there,
-except leaving, which only the member sets and calls off (``users.views_leaving``);
-this writes the state every other app reads. A limit or a suspension reaches
-every page through the cached blocks (:func:`fedi.models.account_blocks`), which
-are forgotten once the change is committed.
+Blocks are cached (:func:`fedi.models.account_blocks`) and forgotten once the change commits.
 """
 
 from __future__ import annotations
@@ -43,9 +39,7 @@ class MemberIsLeaving(Exception):
 def _held(user):
     """The member's profile, locked by its key.
 
-    A lock filtered on the restriction would skip, without waiting, a row whose
-    leaving has not committed yet; locked by key, the row is read once that commits,
-    and what is read is what gets replaced.
+    A lock filtered on the restriction would skip, not wait for, an uncommitted leaving.
     """
     return UserProfile.objects.select_for_update().get(pk=get_or_create_profile(user).pk)
 
@@ -56,9 +50,7 @@ def restrict(
 ) -> bool:
     """Set how far ``user`` is kept back. Returns whether anything changed.
 
-    Raises :class:`MemberIsLeaving` rather than replace a leaving, unless
-    ``as_the_member``: nothing the moderators decide may undo what only the member
-    may call off, nor put back in sight an account they took out of it.
+    Raises :class:`MemberIsLeaving` rather than replace a leaving, unless ``as_the_member``.
     """
     if restriction not in Restriction.values:
         raise ValueError(restriction)
@@ -82,10 +74,7 @@ def restrict(
 def lift(user, *, only: str = "", as_the_member: bool = False) -> bool:
     """Let ``user`` be again. Returns whether they were kept back.
 
-    With ``only``, nothing is lifted unless that is what holds, read under the
-    lock: a member calling off their leaving must not lift a suspension a
-    moderator set a moment before. A leaving is lifted only ``as_the_member``;
-    otherwise :class:`MemberIsLeaving`.
+    With ``only``, lifts only that one, under the lock: calling off a leaving keeps a suspension.
     """
     profile = _held(user)
     if not profile.restriction or (only and profile.restriction != only):
@@ -107,10 +96,7 @@ def lift(user, *, only: str = "", as_the_member: bool = False) -> bool:
 def leave(user) -> datetime:
     """Hide the account as a suspended one is, and have it erased after the grace. Returns when.
 
-    Only the member may call it off (:func:`stay`): the moderators' own lifting
-    does not, and the hourly sweep erases it once the day comes. Refused while
-    the moderators keep the member back, since leaving would replace what they
-    set with something the member can undo.
+    Refused while the moderators keep the member back: leaving would replace what they set.
     """
     profile = _held(user)
     if profile.restriction == Restriction.LEAVING:

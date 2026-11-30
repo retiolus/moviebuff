@@ -1,110 +1,132 @@
-"""Reading a file into a proposal, and turning an approved proposal into entries.
+"""Read an export into a proposal and write what the member approved.
 
-Three steps, and a member between each pair of them:
-
-``start`` reads the uploaded file and files one :class:`~imports.models.ImportItem`
-per title. ``scan`` looks every one of them up and says how sure it is. ``apply``
-writes the ones the member kept.
-
-The rule the writes obey, and the reason an import is safe to run on an account
-that is already full: **complete, never replace.** A grade already given is kept
-over the one arriving. A review already written is kept. A date already on a
-viewing stands. A shelf the member set by hand stays where they put it. An import
-fills gaps, and what somebody typed here outranks what a file from elsewhere says
-about them — anything else would make running one a risk rather than a
-convenience.
-
-Everything written here is a record, not an announcement: it happens inside
-:func:`fedi.backfill.backfilling`, so the notes exist, the account shows them,
-and nobody's feed is flooded with a decade of viewings. See that module.
+The writes complete, never replace: what is already here outranks the file. Nothing is sent.
 """
 
 from __future__ import annotations
+
+import datetime
+import hashlib
+from collections import defaultdict
+from dataclasses import asdict, replace
 
 import requests
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 
+from connectors.pages import page_on
 from connectors.tmdb_connector import TMDbConnector
-from fedi.backfill import backfilling
-from imports.matching import Matcher
+from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
-from imports.sources import DROPPED, WATCHED, WATCHING, WATCHLIST, Entry, source
+from imports.own_lists import write_lists
+from imports.selectors import unfinished_job
+from imports.sources import Entry, Refused, source
+from imports.writing.films import held_movie, write_movie
+from imports.writing.series import held_series, write_series
+from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
-from moviebuff.viewing_dates import Precision, start_of
-from moviebuff.visibility import default_for
-from movies.models import Watched, Watchlist
-from movies.selectors import logged_entry
+from moviebuff.viewing_dates import recorded_on
+from moviebuff.viewings import Held, one_gesture_at_a_time
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
-from tv.services import (
-    ensure_season,
-    ensure_show,
-    last_episode_seen,
-    released_episodes_under,
-    set_progress,
-    set_watched,
-    set_watchlist,
-    tick_episodes,
-)
+from tv.models import TvEpisode, TvSeason, TvShow
+from tv.services.catalogue import ensure_show
 
-# How long a review may be, per model. A source is free to hand over more than
-# either column holds, and the two do not agree.
-MOVIE_REVIEW_LIMIT = 500
-TV_REVIEW_LIMIT = 2000
+# The largest number an integer column holds, and a small one (a season's).
+MAX_INTEGER = 2**31 - 1
+MAX_SMALL_INTEGER = 2**15 - 1
+MAX_GRADE = 5
 
 
 class UnreadableExport(Exception):
     """The file is not the export it was said to be."""
 
 
-# --- 1. Reading the file ----------------------------------------------------
-
-
 def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     """Read an uploaded export and file the proposal it becomes.
 
-    Raises :class:`UnreadableExport` when the file is not what the member picked
-    it as, which is the common mistake and deserves a sentence rather than a
-    stack trace: they downloaded the wrong thing, or unpacked what should have
-    stayed zipped.
+    ``fileobj`` is the upload, or for a source sent in parts, each part's files by key.
     """
     reader = source(source_key)
     if reader is None:
-        raise UnreadableExport(_("That is not a source this server can read."))
-    entries = reader.entries(fileobj)
+        raise UnreadableExport(_("MovieBuff cannot import from that source."))
+    try:
+        entries = reader.entries(fileobj)
+    except Refused as refused:
+        raise UnreadableExport(str(refused)) from refused
     if entries is None:
         raise UnreadableExport(
             _("That file is not a %(source)s export.") % {"source": reader.label}
         )
     if not entries:
         raise UnreadableExport(_("That export holds nothing to import."))
+    _rewind(fileobj)
+    extras = reader.extras(fileobj)
     with transaction.atomic():
+        # Checked under the member's lock: two imports filed at once both pass a check made before.
+        one_gesture_at_a_time(user)
+        if unfinished_job(user) is not None:
+            raise UnreadableExport(
+                _("Finish or discard the import you already have before starting another.")
+            )
         job = ImportJob.objects.create(
-            user=user, source=source_key, filename=filename[:255], total=len(entries)
+            user=user,
+            source=source_key,
+            filename=filename[:255],
+            total=len(entries),
+            lists=[asdict(draft) for draft in extras.lists],
+            partial=extras.partial,
+            left_out=extras.left_out,
         )
         ImportItem.objects.bulk_create(_items(job, entries))
     return job
 
 
+def _rewind(upload):
+    """Bring every file read for the entries back to its start, for the extras."""
+    files = (
+        [chosen for of_part in upload.values() for chosen in of_part]
+        if isinstance(upload, dict)
+        else [upload]
+    )
+    for chosen in files:
+        chosen.seek(0)
+
+
+REF_LENGTH = ImportItem._meta.get_field("source_ref").max_length
+
+
+def _held_ref(ref: str) -> str:
+    """The reference as a row holds it: one too long ends in a digest, so two stay two."""
+    if len(ref) <= REF_LENGTH:
+        return ref
+    digest = hashlib.sha256(ref.encode()).hexdigest()[:16]
+    return f"{ref[: REF_LENGTH - len(digest) - 1]}#{digest}"
+
+
 def _items(job, entries):
     """Turn the entries into rows, keeping the first of any the source repeats."""
+    reader = source(job.source)
+    hosts = reader.link_hosts if reader is not None else ()
     seen = set()
     for entry in entries:
-        if entry.source_ref in seen:
+        entry = _fitted(entry)
+        ref = _held_ref(entry.source_ref)
+        if ref in seen:
             continue
-        seen.add(entry.source_ref)
+        seen.add(ref)
         yield ImportItem(
             job=job,
-            source_ref=entry.source_ref[:255],
+            source_ref=ref,
             kind=MOVIE if entry.is_movie else TV,
             title=entry.title[:255],
             year=entry.year,
             ids=entry.ids,
+            link=_link(entry.link, hosts),
+            recorded_on=entry.recorded_on,
             shelf=entry.shelf,
             rating=entry.rating,
             review=entry.review,
@@ -114,39 +136,75 @@ def _items(job, entries):
             episodes_total=entry.episodes_total,
             season_number=entry.season_number,
             episode_numbers=list(entry.episode_numbers),
+            viewings=[[ref, _iso(day)] for ref, day in entry.viewings],
+            episode_days={str(number): _iso(day) for number, day in entry.episode_days},
+            episode_ratings={str(number): rating for number, rating in entry.episode_ratings},
+            spoiler=entry.spoiler,
+            lone_episode=entry.lone_episode,
+            whole=entry.whole,
+            language=entry.language,
+            lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
         )
 
 
-# --- 2. Looking every title up ----------------------------------------------
+def _fitted(entry: Entry) -> Entry:
+    """Return the entry without the numbers its row cannot hold: an uploaded file says anything."""
+    return replace(
+        entry,
+        year=_within(entry.year, MAX_INTEGER),
+        season_number=_within(entry.season_number, MAX_SMALL_INTEGER),
+        episodes_watched=_within(entry.episodes_watched, MAX_INTEGER) or 0,
+        episodes_total=_within(entry.episodes_total, MAX_INTEGER) or 0,
+        episode_numbers=tuple(number for number in entry.episode_numbers if _episode(number)),
+        episode_days=tuple(pair for pair in entry.episode_days if _episode(pair[0])),
+        rating=entry.rating if _grade(entry.rating) else None,
+        episode_ratings=tuple(
+            pair for pair in entry.episode_ratings if _episode(pair[0]) and _grade(pair[1])
+        ),
+    )
+
+
+def _within(number: int | None, highest: int) -> int | None:
+    """Return ``number`` if it lies from zero to ``highest``, else ``None``."""
+    return number if number is not None and 0 <= number <= highest else None
+
+
+def _episode(number: int) -> bool:
+    return _within(number, MAX_INTEGER) is not None
+
+
+def _grade(rating: float | None) -> bool:
+    return rating is not None and 0 < rating <= MAX_GRADE
+
+
+def _link(url: str, hosts) -> str:
+    """Keep a source's link only when it is a page on the source's own site the row holds whole."""
+    page = page_on(url, hosts)
+    return page if len(page) <= ImportItem._meta.get_field("link").max_length else ""
 
 
 def scan(job, *, matcher=None, limit=None) -> int:
-    """Look up the titles still unsettled, and return how many are left after.
+    """Look up the titles still unsettled, returning how many are left after.
 
-    One item at a time, each saved as it is settled, so a job interrupted
-    half-way — a worker restarted, a deploy, a member closing the tab — carries
-    on from where it stopped instead of starting over. ``limit`` is what makes
-    that interruption cheap: the caller works through a job a batch at a time,
-    and a run that dies loses one batch rather than an afternoon.
-
-    Nothing here touches the member's account; it only decides what the review
-    page will offer.
+    Saved item by item so an interrupted job resumes; ``limit`` makes a dying run cost one batch.
     """
     matcher = matcher or Matcher()
     _mark(job, ImportJob.SCANNING)
     pending = _unsettled(job)
     batch = list(pending[:limit] if limit else pending)
+    before = _last_decisions(job, [item.source_ref for item in batch])
     done = job.scanned
     for item in batch:
-        _scan_one(item, matcher)
+        _scan_one(item, matcher, before.get(item.source_ref))
         done += 1
         job.scanned = done
         job.save(update_fields=["scanned", "updated_at"])
     left = _unsettled(job).count()
+    if batch and not left:
+        _untick_movies_matched_twice(job)
     job.stats = counts(job)
-    # Only finished when nothing is left. A batch that ends with more to do
-    # leaves the job scanning, which is what the page is already saying.
+    # Only finished when nothing is left; a batch ending with more to do leaves the job scanning.
     if not left:
         job.state = ImportJob.REVIEW
         job.scanned = job.total
@@ -154,17 +212,63 @@ def scan(job, *, matcher=None, limit=None) -> int:
     return left
 
 
+def _untick_movies_matched_twice(job):
+    """Leave unticked the titles that landed on a movie another title landed on: one is wrong."""
+    said = str(_("Another title in this import was matched to this same movie."))
+    undecided = job.items.filter(state__in=[ImportItem.MATCHED, ImportItem.DOUBTFUL])
+    by_movie = defaultdict(list)
+    for item in undecided.exclude(movie=None).only("movie", "title", "year", "note", "state"):
+        by_movie[item.movie_id].append(item)
+    for rows in by_movie.values():
+        # One title twice, a copy in each of two libraries, is no mistake.
+        if len({(normalise(row.title), row.year) for row in rows}) < 2:
+            continue
+        for item in rows:
+            if said in item.note:
+                continue
+            item.state = ImportItem.DOUBTFUL
+            item.selected = False
+            item.note = " ".join(line for line in (said, item.note) if line)[:255]
+            item.save(update_fields=["state", "selected", "note", "updated_at"])
+
+
 def _unsettled(job):
     """The items nothing has been decided about yet, in the page's order."""
     return job.items.filter(state=ImportItem.UNMATCHED, movie=None, show=None, note="")
 
 
-def _scan_one(item, matcher):
+def _last_decisions(job, refs) -> dict[str, ImportItem]:
+    """Return the member's own decision on each title in their last import of the same source.
+
+    A title is known by the source's own reference; a decision is a pick or a title left out.
+    """
+    last = (
+        ImportItem.objects.filter(job__user=job.user, job__source=job.source, source_ref__in=refs)
+        .exclude(job=job)
+        # A row still waiting says nothing, unless the member picked it: an import stopped before
+        # it, or finished without it, leaves the last decision standing.
+        .exclude(state__in=ImportItem.PENDING, picked=False)
+        .select_related("movie", "show")
+        .order_by("source_ref", "-job__created_at", "-job__pk")
+        .distinct("source_ref")
+    )
+    # A pick the member then unticked is no longer theirs to carry.
+    return {
+        item.source_ref: item
+        for item in last
+        if item.state == ImportItem.LEFT_OUT or (item.picked and item.selected)
+    }
+
+
+def _scan_one(item, matcher, before=None):
+    left_out = before is not None and before.state == ImportItem.LEFT_OUT
+    if before is not None and not left_out and (before.movie or before.show):
+        _picked_again(item, before)
+        return
     try:
         match = matcher.match(_entry_of(item))
     except Exception as error:  # noqa: BLE001 - one bad title must not stop a list
-        # A title that breaks the lookup is one title the member confirms by
-        # hand, not a job that dies at the fortieth of six hundred.
+        # A title that breaks the lookup is one the member confirms by hand, not a dead job.
         item.state = ImportItem.UNMATCHED
         item.note = _("This title could not be looked up: %(reason)s") % {
             "reason": str(error)[:150]
@@ -177,24 +281,24 @@ def _scan_one(item, matcher):
     item.episode_offset = match.episode_offset
     item.note = str(match.note or "")[:255]
     if match.found:
-        # What a row is, is what it turned out to be. The source's word for it
-        # was where the lookup started, not the last word: Letterboxd files
-        # everything as a film, and a series a member logged there is a series
-        # here — on the review page, on the correction page, and when it is
-        # written.
+        # The row is what it turned out to be: Letterboxd files a series as a film, and it is a
+        # series from here on.
         item.kind = MOVIE if match.movie else TV
     if not match.found:
         item.state = ImportItem.UNMATCHED
         item.selected = False
-        # Always a word, even when the matcher had none: an empty note on an
-        # unmatched row reads as "never looked at" to the batch loop, and the
-        # scan would come back to it for ever.
+        # Always a word: an empty note reads as "never looked at" and the batch loop would return
+        # to it forever.
         item.note = item.note or str(_("Nothing here answers to this title."))
     else:
         item.state = ImportItem.MATCHED if match.certain else ImportItem.DOUBTFUL
-        # Sure of it, so it is ticked and the member only has to look at what is
-        # not. Anything less arrives unticked: agreeing to a guess is their act.
+        # Only a sure match arrives ticked: agreeing to a guess is the member's act.
         item.selected = match.certain
+        _hold(item)
+    if left_out:
+        item.state = ImportItem.DOUBTFUL if match.found else ImportItem.UNMATCHED
+        item.selected = False
+        item.note = joined(_("You left this one out in your last import."), item.note)[:255]
     item.save(
         update_fields=[
             "movie",
@@ -205,6 +309,7 @@ def _scan_one(item, matcher):
             "state",
             "selected",
             "note",
+            "held",
             "updated_at",
         ]
     )
@@ -218,6 +323,8 @@ def _entry_of(item):
         title=item.title,
         year=item.year,
         ids=item.ids or {},
+        link=item.link,
+        recorded_on=item.recorded_on,
         shelf=item.shelf,
         rating=item.rating,
         review=item.review,
@@ -227,30 +334,25 @@ def _entry_of(item):
         episodes_total=item.episodes_total,
         season_number=item.season_number,
         episode_numbers=tuple(item.episode_numbers or ()),
+        lone_episode=item.lone_episode,
     )
 
 
-# --- Putting a row right by hand --------------------------------------------
-
-
 def candidates(item, query: str, *, year=None) -> list[dict]:
-    """Return what this catalogue offers for a row the member is correcting.
+    """Return what this catalogue offers for a correcting row, its own kind first.
 
-    Both of TMDB's catalogues, the row's own kind first, because the kind is
-    exactly what a row being corrected may have wrong: a Letterboxd export files
-    a series as a film, and a picker that only offers films is a page where that
-    row can never be put right.
-
-    ``year`` is what the export said, and is dropped as soon as it finds
-    nothing — a wrong year in a file must not empty the page. Never raises: a
-    search that could not be run is an empty list and a page that still works.
+    Series may be filed as films; ``year`` is dropped if it finds nothing; never raises.
     """
     connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
     kinds = (MOVIE, TV) if item.is_movie else (TV, MOVIE)
     found = []
     for kind in kinds:
         found.extend(_offer(connector, query, year, kind))
-    return [_candidate(result, result["media_type"] == MOVIE) for result in found]
+    return [
+        _candidate(result, result["media_type"] == MOVIE)
+        for result in found
+        if isinstance(result.get("id"), int) and result["id"] > 0
+    ]
 
 
 def _offer(connector, query, year, kind) -> list:
@@ -281,94 +383,125 @@ def _candidate(result, is_movie) -> dict:
     }
 
 
-def choose(item, tmdb_id: int, kind: str = "") -> bool:
+def _picked_again(item, before) -> None:
+    """Tie a row to the title the member picked for it last time, ticked as a pick is."""
+    _tie(item, before.movie or before.show)
+    item.note = str(_("You picked this one in your last import."))
+    _hold(item)
+    item.save(update_fields=_TIED_FIELDS)
+
+
+def choose(item, tmdb_id: int, kind: str = "") -> bool | None:
     """Tie a row to the title the member picked, cataloguing it if need be.
 
-    The one place a match is set by a person rather than worked out, and the
-    reason a doubtful row is worth showing at all. The kind is theirs to correct
-    as well, since the export may have had it wrong; unsaid, the row keeps the
-    one it has. Says whether it could be done: the title still has to be read
-    from TMDB, which can be out.
+    ``False`` if TMDB could not be read, ``None`` if the row was settled meanwhile.
     """
     kind = kind if kind in (MOVIE, TV) else item.kind
-    if kind == MOVIE:
-        movie = catalogue_movie(tmdb_id)
-        if movie is None:
-            return False
-        item.movie, item.show, item.season = movie, None, None
+    work = catalogue_movie(tmdb_id) if kind == MOVIE else ensure_show(tmdb_id)
+    if work is None:
+        return False
+    _tie(item, work)
+    item.note = ""
+    _hold(item)
+    # Only while it still waits: another page may have written it, or finished the import, during
+    # the TMDB read.
+    fields = {name: getattr(item, name) for name in _TIED_FIELDS if name != "updated_at"}
+    tied = ImportItem.objects.filter(
+        pk=item.pk, state__in=ImportItem.PENDING, job__state=ImportJob.REVIEW
+    ).update(**fields, updated_at=timezone.now())
+    return True if tied else None
+
+
+_TIED_FIELDS = [
+    "movie",
+    "show",
+    "season",
+    "kind",
+    "episode_offset",
+    "state",
+    "selected",
+    "picked",
+    "note",
+    "held",
+    "updated_at",
+]
+
+
+def _tie(item, work) -> None:
+    """Match a row to a film or a series the member chose, and tick it."""
+    if isinstance(work, TvShow):
+        # Set on the series, not the guessed season: a season number from a wrong series would
+        # name one of the right one.
+        item.movie, item.show, item.season, item.kind = None, work, None, TV
     else:
-        show = ensure_show(tmdb_id)
-        if show is None:
-            return False
-        # Set on the series, not on the season the scan had guessed at: the
-        # member is answering "which series is this", and a season number
-        # carried over from a wrong series would name a season of the right one.
-        item.movie, item.show, item.season = None, show, None
-    item.kind = kind
-    # The offset belonged to the season the scan had guessed at; on a title the
-    # member picked themselves it would name a stretch of the wrong series.
+        item.movie, item.show, item.season, item.kind = work, None, None, MOVIE
+    # The offset belonged to the guessed season: on a title the member picked it would name the
+    # wrong stretch.
     item.episode_offset = 0
     item.state = ImportItem.MATCHED
     item.selected = True
-    item.note = ""
-    item.save(
-        update_fields=[
-            "movie",
-            "show",
-            "season",
-            "kind",
-            "episode_offset",
-            "state",
-            "selected",
-            "note",
-            "updated_at",
-        ]
-    )
-    return True
-
-
-# --- 3. Writing what the member kept ----------------------------------------
+    item.picked = True
 
 
 def apply(job, *, limit=None) -> int:
     """Write the items the member ticked, filling gaps and replacing nothing.
 
-    Batched and resumable for the same reason the scan is: every item written is
-    marked as written, so a run cut short carries on rather than starting over.
-    Returns how many are left after this batch.
-
-    Every write happens as a backfill, so each entry becomes a note the account
-    serves and none of them is delivered — see :mod:`fedi.backfill`.
+    Batched and resumable like the scan; returns how many are left. No entry is delivered.
+    The job then waits on the member again, unless nothing is left for them to decide.
     """
     _mark(job, ImportJob.APPLYING)
-    rows = _unwritten(job).select_related("movie", "show", "season")
-    with backfilling():
-        for item in list(rows[:limit] if limit else rows):
-            _apply_one(job.user, item, job.source)
-    left = _unwritten(job).count()
-    job.stats = counts(job)
+    rows = unwritten(job).select_related("movie", "show", "season")
+    for item in list(rows[:limit] if limit else rows):
+        _apply_one(job.user, item, job.source)
+    left = unwritten(job).count()
     if not left:
-        job.state = ImportJob.DONE
+        write_lists(job)
+        job.state = ImportJob.DONE if settled(job) else ImportJob.REVIEW
+    job.stats = counts(job)
     job.save(update_fields=["state", "stats", "updated_at"])
     return left
 
 
-def _unwritten(job):
+UNWRITTEN = [ImportItem.MATCHED, ImportItem.DOUBTFUL]
+
+
+def unwritten(job):
     """The items the member kept that nothing has been done about yet."""
-    return job.items.filter(selected=True).exclude(
-        state__in=[ImportItem.APPLIED, ImportItem.UNCHANGED, ImportItem.FAILED]
-    )
+    return job.items.filter(selected=True, state__in=UNWRITTEN)
 
 
+def started(job) -> bool:
+    """Whether any title was written, or failed to be: the import is a record from then on."""
+    return job.items.filter(state__in=[*ImportItem.WRITTEN, ImportItem.FAILED]).exists()
+
+
+def settled(job) -> bool:
+    """Whether every title is written, failed or left out: nothing waits on the member."""
+    return not job.items.filter(state__in=ImportItem.PENDING).exists()
+
+
+@transaction.atomic
 def _apply_one(user, item, source_key):
+    # Held while it is written: a second writer on the same rows skips it, or finds it written.
+    still = (
+        ImportItem.objects.filter(pk=item.pk, selected=True, state__in=UNWRITTEN)
+        .select_for_update(skip_locked=True)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    if still is None:
+        return
     try:
-        with transaction.atomic():
+        with transaction.atomic(), recorded_on(item.recorded_on):
             wrote = _write(user, item, source_key)
     except Exception as error:  # noqa: BLE001 - one bad row must not stop a list
         item.state = ImportItem.FAILED
         item.outcome = str(error)[:255]
     else:
-        item.state = ImportItem.APPLIED if wrote else ImportItem.UNCHANGED
+        written = bool(wrote) and not isinstance(wrote, Unwritten)
+        item.state = ImportItem.APPLIED if written else ImportItem.UNCHANGED
+        if not wrote and item.lists:
+            wrote = _("Kept for your lists.")
         item.outcome = str(wrote or _("Already on your account."))[:255]
     item.save(update_fields=["state", "outcome", "updated_at"])
 
@@ -379,256 +512,32 @@ def _write(user, item, source_key):
     if subject is None:
         return ""
     if isinstance(subject, TvShow | TvSeason | TvEpisode):
-        return _write_tv(user, item, subject)
-    return _write_movie(user, item, subject, source_key)
+        return write_series(user, item, subject, source_key)
+    return write_movie(user, item, subject, source_key)
 
 
-# --- Films ------------------------------------------------------------------
-
-
-def _write_movie(user, item, movie, source_key):
-    if item.shelf == WATCHLIST:
-        # Indexed rather than unpacked: ``_`` is gettext in this module, and
-        # binding it here would make it a local for the whole function.
-        created = not Watchlist.objects.live().filter(user=user, movie=movie).exists()
-        if created:
-            Watchlist.objects.create(user=user, movie=movie, visibility=default_for(user))
-        return _("Added to your watchlist.") if created else ""
-    if item.shelf != WATCHED:
-        # A film has no "watching" and no "dropped" here. Leaving it alone is
-        # better than quietly inventing a shelf for it.
+def held_back(user, item) -> str:
+    """Why the entry rules hold a matched row back until the member ticks it, or ``""``."""
+    subject = item.subject
+    if subject is None:
         return ""
-    entry = logged_entry(movie, user)
-    if entry is None:
-        Watched.objects.create(
-            user=user,
-            movie=movie,
-            **_dated(item.watched_date),
-            rating=item.rating,
-            review=(item.review or "")[:MOVIE_REVIEW_LIMIT],
-            source=source_key,
-            source_ref=item.source_ref,
-            visibility=default_for(user),
-        )
-        return _("Logged as watched.")
-    return _fill_in(entry, item, source_key, limit=MOVIE_REVIEW_LIMIT)
+    if isinstance(subject, TvShow | TvSeason | TvEpisode):
+        return held_series(user, item, subject)
+    return held_movie(user, item, subject)
 
 
-def _fill_in(entry, item, source_key, *, limit):
-    """Add to a viewing the member already has, without touching what is there."""
-    filled = []
-    if entry.rating is None and item.rating is not None:
-        entry.rating = item.rating
-        filled.append("rating")
-    if not entry.review and item.review:
-        entry.review = item.review[:limit]
-        filled.append("review")
-    if not filled:
-        return ""
-    entry.save(update_fields=[*filled, *_claim(entry, item, source_key)])
-    if len(filled) == 2:
-        return _("Added the rating and the review you had not recorded.")
-    if "rating" in filled:
-        return _("Added the rating you had not recorded.")
-    return _("Added the review you had not recorded.")
+def _hold(item) -> None:
+    """Leave a row the entry rules hold back unticked, saying why."""
+    item.held = held_back(item.job.user, item)
+    if item.held:
+        item.selected = False
+        doubt = item.note if item.state == ImportItem.DOUBTFUL else ""
+        item.state = ImportItem.DOUBTFUL
+        item.note = joined(Held(item.held).label, doubt)[:255]
 
 
-def _claim(entry, item, source_key):
-    """Name the import on a viewing logged here, but only if nothing else has.
-
-    What it buys is the second run: the reference is what makes reading the same
-    export again land on this row rather than beside it.
-    """
-    if entry.source_ref:
-        return []
-    entry.source = source_key
-    entry.source_ref = item.source_ref
-    return ["source", "source_ref"]
-
-
-# --- Series -----------------------------------------------------------------
-
-
-def _write_tv(user, item, subject):
-    if item.shelf == WATCHED:
-        return _write_watched(user, item, subject)
-    # A media server's season short of played through claims no shelf, and says how
-    # far it got. Same writing: what counts is what ends up seen of TMDB's season.
-    if not item.shelf and item.episodes_watched and isinstance(subject, TvSeason):
-        return _write_watched(user, item, subject)
-    if item.shelf not in (WATCHLIST, WATCHING, DROPPED):
-        return ""
-
-    done = []
-    if item.shelf in (WATCHING, DROPPED):
-        # How far they got is real, and the list is the only place it is written
-        # down. A series dropped at nineteen of twenty-six keeps those nineteen,
-        # so the progress reads what happened rather than nothing at all.
-        seen = _watched_under(subject, item)
-        if seen:
-            ticked = tick_episodes(user, seen, **_dated(item.watched_date))
-            if ticked:
-                done.append(_ticked_off(len(ticked)))
-    # A standing the member set by hand is theirs. A list saying "dropped" about
-    # a series they have since marked watched does not get to move it. An episode
-    # holds neither standing, so a row naming one leaves only its tick behind.
-    if not isinstance(subject, TvEpisode) and _put_on_shelf(user, subject, item.shelf):
-        done.insert(0, _("Put on your shelf."))
-    return " ".join(str(line) for line in done)
-
-
-def _write_watched(user, item, subject):
-    """Write a row saying these were watched: a viewing, if it is about all of it."""
-    seen = _watched_under(subject, item)
-    dated = _dated(item.watched_date)
-    if isinstance(subject, TvSeason):
-        if not seen and (item.episode_numbers or item.episode_offset or not item.shelf):
-            # It named episodes this season does not hold, or only said how far it got,
-            # which is not the same as saying it was watched: set_watched would read
-            # nothing to tick as taking their word for the whole season.
-            return ""
-        if seen:
-            ticked = tick_episodes(user, seen, **dated)
-            if _finished(user, subject):
-                # The viewing speaks for all of it, whichever row got here last.
-                seen = list(subject.episodes.filter(pk__in=_ticks_in(user, subject)))
-                last = last_episode_seen(user, subject)
-                dated = {
-                    "watched_date": last,
-                    "watched_precision": Precision.DAY if last else Precision.UNKNOWN,
-                }
-            elif item.rating is None and not item.review:
-                # Watched all of itself is not all of a season TMDB files several of a
-                # source's under, and the note a viewing raises would say "Season 1" to
-                # everybody. So it stays ticks, unless it has a grade or a review to
-                # put somewhere, until the row that leaves nothing unseen.
-                return _ticked_off(len(ticked)) if ticked else ""
-    set_watched(
-        user,
-        subject,
-        episodes_watched=seen,
-        **dated,
-        rating=item.rating,
-        review=(item.review or "")[:TV_REVIEW_LIMIT],
-        fill_only=True,
-    )
-    return _("Logged as watched.")
-
-
-def _finished(user, season) -> bool:
-    """Whether a member has seen everything of a season that has come out.
-
-    An episode numbered 0 is out of the run a source counts from one, as a special is.
-    """
-    if season.episode_count > season.episodes.count():
-        return False
-    aired = {
-        episode.pk for episode in released_episodes_under(season) if episode.episode_number > 0
-    }
-    return bool(aired) and not aired - set(_ticks_in(user, season))
-
-
-def _ticks_in(user, season):
-    return TvWatch.objects.filter(user=user, episode__season=season).values_list(
-        "episode_id", flat=True
-    )
-
-
-def _ticked_off(count) -> str:
-    return ngettext("Ticked off %(count)s episode.", "Ticked off %(count)s episodes.", count) % {
-        "count": count
-    }
-
-
-def _put_on_shelf(user, subject, shelf) -> bool:
-    """File the list's standing on whichever axis it belongs to, if that axis is free.
-
-    The two are independent — see :class:`tv.models.TvWatchlist` against
-    :class:`tv.models.TvProgress` — so a list saying "I mean to watch this" and a
-    standing the member already reached are not in competition, and each is left
-    alone only by a row of its own kind.
-
-    On the fact axis it is a standing the member *typed* that stops this, not a
-    counted one. A list saying "dropped at nineteen of twenty-six" states both
-    things at once, and ticking those nineteen leaves a counted "under way" behind
-    that would otherwise refuse the very word the same row came to record.
-    """
-    field = "show" if isinstance(subject, TvShow) else "season"
-    if shelf == WATCHLIST:
-        if TvWatchlist.objects.live().filter(user=user, **{field: subject}).exists():
-            return False
-        set_watchlist(user, subject)
-        return True
-    if TvProgress.objects.live().filter(user=user, derived=False, **{field: subject}).exists():
-        return False
-    set_progress(user, subject, shelf)
-    return True
-
-
-def _watched_under(subject, item):
-    """Return the episodes of ``subject`` this row says were seen.
-
-    Named ones where the source named them, and the first so many otherwise. Only
-    a season can be answered by name — the numbers a source hands over are the
-    season's own, and the same figures under a series would name one episode in
-    every season of it. They count from where the row starts inside the season.
-    """
-    if item.episode_numbers and isinstance(subject, TvSeason):
-        numbers = [number + item.episode_offset for number in item.episode_numbers]
-        window = subject.episodes.filter(episode_number__in=numbers)
-        return list(window.order_by("episode_number"))
-    return _episodes_under(subject, item.episodes_watched, item.episode_offset)
-
-
-def _episodes_under(subject, count, offset=0):
-    """Return ``count`` episodes of a subject, from ``offset``, in airing order.
-
-    What lets a series import as more than a standing: MyAnimeList says how far a
-    member got, and ticking exactly that many episodes is what makes the progress
-    bar read what they actually watched rather than all or nothing.
-
-    ``offset`` is where the entry starts inside the season, and it is what tells
-    two cours apart. A list numbers each cour from one; TMDB numbers the season
-    straight through; so a season is often two rows here, and without the offset
-    both of them would tick its first episodes and the second cour would go
-    unrecorded. Only a season is offset — a row naming a whole series names all
-    of it, from the beginning.
-
-    A season's episodes are already catalogued — the matcher opened it to resolve
-    the season. A show's are not, so its seasons are opened here, in order, until
-    the count is used up: a member who stopped four seasons in costs four calls,
-    not one per season the series ever had.
-    """
-    if not count:
-        return []
-    if isinstance(subject, TvSeason):
-        window = subject.episodes.order_by("episode_number")[offset : offset + count]
-        return list(window)
-    if not isinstance(subject, TvShow):
-        return []
-    found = []
-    # Specials are numbered outside the run a list counts, so season 0 is skipped.
-    for season in subject.seasons.filter(season_number__gt=0).order_by("season_number"):
-        if len(found) >= count:
-            break
-        opened = ensure_season(subject, season.season_number) or season
-        found.extend(opened.episodes.order_by("episode_number")[: count - len(found)])
-    return found
-
-
-# --- Shared -----------------------------------------------------------------
-
-
-def _dated(day) -> dict:
-    """Turn the day a source gave into the date a viewing is stored with.
-
-    A source that gave no day — which is most of a MyAnimeList list, where 194 of
-    206 entries carry none — leaves the viewing undated: the member did watch it,
-    and nobody knows when.
-    """
-    if day is None:
-        return {"watched_date": None, "watched_precision": Precision.UNKNOWN}
-    return {"watched_date": start_of(day, Precision.DAY), "watched_precision": Precision.DAY}
+def _iso(day: datetime.date | None) -> str | None:
+    return day.isoformat() if day is not None else None
 
 
 def _mark(job, state):
@@ -647,13 +556,10 @@ def counts(job) -> dict:
 
 
 def progress(job) -> dict:
-    """How far the step now running has got, in the words the page shows.
-
-    A page that says only "working…" is a page somebody cannot tell apart from a
-    page that has stopped — which is the whole reason the job can be restarted
-    from it. So both long steps report a figure, not just a spinner.
+    """How far the running step has got, in the words the page shows: a bare spinner looks like a
+    stall.
     """
     if job.state == ImportJob.APPLYING:
-        kept = job.items.filter(selected=True).count()
-        return {"done": kept - _unwritten(job).count(), "total": kept}
+        part = job.writing or job.items.filter(selected=True).count()
+        return {"done": max(part - unwritten(job).count(), 0), "total": part}
     return {"done": job.scanned, "total": job.total}

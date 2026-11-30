@@ -1,9 +1,5 @@
 {% load i18n %}
-{% comment %}One decision about a member: what it was, when, why, which rules it cites and what
-it took away. Takes `decision` (with `entry_label` set by the view), `unread` (the
-ids the member has not read), `staff` for the moderators' page, which also names
-who decided, and `hide_appeal` where the appeal is drawn on its own. With `may_open_appeals`
-a moderator's page links the appeal.{% endcomment %}
+{% comment %}Takes `decision` (with `entry_label`), `unread`, `staff`, `hide_appeal`, `may_open_appeals`.{% endcomment %}
 <article class="mod-snapshot" id="decision-{{ decision.pk }}">
   <p class="mb-1">
     <span class="fw-semibold">{{ decision.get_kind_display }}</span>

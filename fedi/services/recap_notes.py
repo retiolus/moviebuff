@@ -1,8 +1,4 @@
-"""The post a member writes to share their recap of a year: words and a link.
-
-A plain ``Note`` that every server reads, with nothing of the catalogue in it:
-the link is what a reader opens, and its preview is what a server draws.
-"""
+"""A recap shared as a plain ``Note``: the member's words and a link, no catalogue."""
 
 from __future__ import annotations
 
@@ -19,7 +15,7 @@ from fedi.audience import addressed_as
 from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.list_notes import paragraphs
-from fedi.services.notes import note_collections
+from fedi.services.note_collections import note_collections
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, ap_time, enqueue_fanout
 
 CREATE = "Create"
@@ -51,7 +47,7 @@ def write_recap_note(
         **addressing,
         "content": recap_content(text, link),
         "published": published,
-        **note_collections(note_uuid),
+        **note_collections(note_uuid, addressing, new=True),
     }
     act = FediActivity.objects.create(
         actor=actor,

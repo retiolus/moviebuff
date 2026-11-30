@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.selectors import progress_state
-from tv.services import set_watched
+from tv.services.viewings import set_watched
 
 
 class MarkWatchedViewTests(TestCase):
@@ -39,6 +39,24 @@ class MarkWatchedViewTests(TestCase):
         self.assertRedirects(response, self.season.get_absolute_url())
         self.assertEqual(self._watched_episode_ids(), {self.e1.id, self.e2.id})
         self.assertEqual(progress_state(self.user, self.season), "watched")
+
+    def test_a_review_brought_longer_may_shrink_never_grow(self):
+        set_watched(self.user, self.season, episodes_watched=[self.e1, self.e2], review="w" * 5000)
+
+        def save(review):
+            self.client.post(
+                reverse("tv_mark_watched", args=["season", self.season.id]),
+                {
+                    "watched_date": "2026-08-13",
+                    "episode": [self.e1.id, self.e2.id],
+                    "review": review,
+                },
+            )
+            return len(TvWatch.objects.get(user=self.user, season=self.season).review)
+
+        self.assertEqual(save("w" * 5001), 5000)
+        self.assertEqual(save("w" * 2500), 2500)
+        self.assertEqual(save("w" * 2501), 2500)
 
     def test_clearing_an_episode_on_re_open_drops_its_tick(self):
         self._mark_season([self.e1, self.e2])
@@ -123,10 +141,6 @@ class DetailPageControlsTests(TestCase):
         self.assertContains(response, "new episode")
 
     def test_a_fully_watched_season_reads_as_watched_and_offers_a_rewatch(self):
-        # Marking the whole show ticks the episodes but writes no progress row for
-        # the season; the season page still reads as watched and offers to take it
-        # back. The list is the other axis now, so it stays on offer — worded as a
-        # rewatch, never as a plan to see it for the first time.
         episode = self.season.episodes.get()
         set_watched(self.user, self.show, episodes_watched=[episode])
         response = self.client.get(self.season.get_absolute_url())

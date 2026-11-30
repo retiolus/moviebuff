@@ -87,6 +87,7 @@ class ServerRecordTests(TestCase):
     def test_a_refusal_says_the_server_is_there_but_no_answer_does_not(self):
         delivery_answered(INBOX, 403)
         delivery_answered(INBOX, 410)
+        delivery_answered(INBOX, 501)
         self.assertEqual(FediServer.objects.filter(host="peer.example").count(), 0)
 
         for status in (500, 401, 429, None):

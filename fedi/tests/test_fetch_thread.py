@@ -1,10 +1,4 @@
-"""Going to get the answers a peer's post has on the server that holds it.
-
-They were written to an audience that did not include this server, so the only
-way they reach it is by being asked for. What that walk must not do is trust the
-collection it is reading, follow it for ever, or bring back somebody's words on
-another server's say-so.
-"""
+"""Going to get the answers a peer's post has on the server that holds it."""
 
 import json
 import time
@@ -14,7 +8,6 @@ from unittest.mock import patch
 from urllib.parse import urlparse
 
 import requests
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -40,7 +33,6 @@ from fedi.services.threads import (
 )
 from fedi.tasks import POST_READ_TIME_LIMIT
 from fedi.tests.fakes import A_PUBLIC_ADDRESS, ServedBody, resolving_publicly, streamed_answer
-from moviebuff.throttle import within_budget
 
 PEER = "https://peer.example/actors/bob"
 POST = "https://peer.example/notes/the-post"
@@ -110,10 +102,12 @@ class FetchThreadTests(TestCase):
         ):
             return absorb_thread(POST)
 
-    # --- one hostile answer -------------------------------------------------
-
     def kept(self):
         return set(FediReply.objects.values_list("ap_id", flat=True))
+
+    def setUp(self):
+        # Only a member's request may reach out (moviebuff.throttle.may_reach_out).
+        self.client.force_login(get_user_model().objects.create_user(username="signed_in_reader"))
 
     def test_an_answer_nested_past_what_json_can_read_costs_only_itself(self):
         hostile = "https://evil.example/notes/1"
@@ -235,8 +229,6 @@ class FetchThreadTests(TestCase):
 
         self.assertEqual(self.kept(), {ANSWER, second, DEEPER})
 
-    # --- asking for it -------------------------------------------------------
-
     def test_opening_a_peer_s_post_asks_its_server_for_the_conversation(self):
         with patch("fedi.tasks._queue") as queued:
             self.client.get(reverse("remote_note", args=[self.post.id]))
@@ -244,7 +236,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(queued.call_args.args[1:], (POST,))
 
     def test_opening_it_again_asks_nothing(self):
-        """A thread does not change in the time it takes somebody to read it."""
         with patch("fedi.tasks._queue") as queued:
             self.client.get(reverse("remote_note", args=[self.post.id]))
             self.client.get(reverse("remote_note", args=[self.post.id]))
@@ -252,7 +243,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(queued.call_count, 1)
 
     def test_the_page_that_started_a_walk_redraws_the_thread_until_it_is_over(self):
-        """Answers come back while the reader is on the page, and are drawn as they do."""
         page = reverse("remote_note", args=[self.post.id])
         with patch("fedi.tasks._queue"):
             during = self.client.get(page).content.decode()
@@ -260,12 +250,11 @@ class FetchThreadTests(TestCase):
             after = self.client.get(page).content.decode()
 
         self.assertIn('hx-trigger="every 2s', during)
-        self.assertIn("Fetching the rest of the conversation", during)
+        self.assertIn("Loading the rest of the conversation", during)
         self.assertNotIn('hx-trigger="every 2s', after)
         self.assertIn("Nobody has replied yet.", after)
 
     def test_a_walk_says_it_is_over_even_when_it_fails(self):
-        """Or the page would go on asking for a thread that is never coming."""
         from fedi.tasks import fetch_thread_task
 
         with patch("fedi.tasks._queue"):
@@ -281,8 +270,6 @@ class FetchThreadTests(TestCase):
         self.assertFalse(thread_walking(POST))
 
     def test_a_post_of_our_own_is_asked_about_too(self):
-        # Its own answers all came here; what was said back to one of those was
-        # addressed to whoever wrote it, and reached us only by chance.
         with patch("fedi.tasks._queue") as queued:
             asked = ask_for_thread("https://example.com/notes/ours")
 
@@ -290,9 +277,6 @@ class FetchThreadTests(TestCase):
         queued.assert_called_once()
 
     def test_a_walk_under_our_own_post_starts_at_the_answers_it_holds(self):
-        # Nothing to ask about the post itself — this server serves its
-        # collection — so the walk begins one level in, at each answer a peer
-        # sent us, looking for what was said back to those.
         ours = "https://example.com/notes/ours"
         FediReply.objects.create(
             parent_note_id=ours,
@@ -324,8 +308,6 @@ class FetchThreadTests(TestCase):
         kept = FediReply.objects.get(ap_id=DEEPER)
         self.assertEqual(kept.parent_note_id, ours)
         self.assertEqual(kept.depth, 2)
-
-    # --- walking it ----------------------------------------------------------
 
     def test_an_answer_named_by_the_collection_is_kept_under_the_post(self):
         read = self.walk(
@@ -363,7 +345,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(FediReply.objects.get(ap_id=DEEPER).depth, 2)
 
     def test_an_answer_that_answers_something_else_is_left_where_it_is(self):
-        """A collection is a claim; the answer itself says what it answers."""
         read = self.walk(
             {f"{POST}/replies": [ANSWER]},
             {ANSWER: note(ANSWER, author=STRANGER, answers="https://mamot.example/notes/other")},
@@ -389,7 +370,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(read["kept"], 0)
 
     def test_words_carried_by_the_collection_are_fetched_and_not_believed(self):
-        """A server is authoritative for what it serves under its own name."""
         listed = note(ANSWER, author=STRANGER, answers=POST, content="<p>claimed</p>")
         fetched = note(ANSWER, author=STRANGER, answers=POST, content="<p>actual</p>")
 
@@ -417,12 +397,6 @@ class FetchThreadTests(TestCase):
         self.assertEqual(read["asked"], 5)
 
     def test_the_replies_a_note_names_by_reference_are_reached(self):
-        """What the post carries is an id and a type; the walk has to follow it.
-
-        This is the whole path, transport aside: no collection helper is stood
-        in for, because the stub is exactly what used to make every thread come
-        back empty.
-        """
         import json
 
         served = {
@@ -469,7 +443,6 @@ class FetchThreadTests(TestCase):
             {DEEPER: note(DEEPER, author=STRANGER, answers=ANSWER)},
         )
 
-        # The one already here costs nothing; what answers it is still reached.
         self.assertEqual(read, {"asked": 1, "kept": 1})
 
 
@@ -783,10 +756,9 @@ class WhatAWalkSpendsTests(TestCase):
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
-    FEDI_DISCOVER_RATELIMIT=3,
 )
-class AVisitorsWalksTests(TestCase):
-    """Opening a post sends a worker after its conversation, for a visitor within a budget."""
+class WhoseVisitWalksTests(TestCase):
+    """Opening a post sends a worker after its conversation for a member, never for a visitor."""
 
     @classmethod
     def setUpTestData(cls):
@@ -827,41 +799,28 @@ class AVisitorsWalksTests(TestCase):
                 self.assertEqual(self.open(post, **extra).status_code, 200)
         return walk.call_count
 
-    def test_a_visitor_sets_off_so_many_walks_and_still_reads_the_posts(self):
-        self.assertEqual(self.walks_set_off(*self.posts), 3)
-
-    def test_another_address_has_its_own_budget(self):
-        self.walks_set_off(*self.posts[:3])
-
-        self.assertEqual(self.walks_set_off(self.posts[3], REMOTE_ADDR="192.0.2.77"), 1)
+    def test_a_visitor_sets_off_no_walk_and_still_reads_the_posts(self):
+        self.assertEqual(self.walks_set_off(*self.posts), 0)
 
     def test_a_member_is_not_counted(self):
         self.client.force_login(get_user_model().objects.create_user("reader", password="x"))
 
         self.assertEqual(self.walks_set_off(*self.posts), 5)
 
+    def test_a_visitor_s_visit_leaves_the_walk_to_the_next_member(self):
+        self.walks_set_off(self.posts[0])
+        self.client.force_login(get_user_model().objects.create_user("reader", password="x"))
+
+        self.assertEqual(self.walks_set_off(self.posts[0]), 1)
+
     def test_a_post_whose_walk_was_just_asked_for_costs_nothing(self):
+        self.client.force_login(get_user_model().objects.create_user("reader", password="x"))
         self.walks_set_off(self.posts[0])
 
         self.assertEqual(self.walks_set_off(*[self.posts[0]] * 5), 0)
         self.assertEqual(self.walks_set_off(self.posts[1], self.posts[2]), 2)
 
-    def test_a_refused_walk_leaves_the_post_for_the_next_reader(self):
-        self.walks_set_off(*self.posts[:3])
-        self.assertEqual(self.walks_set_off(self.posts[3]), 0)
-
-        self.assertEqual(self.walks_set_off(self.posts[3], REMOTE_ADDR="192.0.2.77"), 1)
-
-    def test_a_visitor_past_it_can_still_look_an_account_up(self):
-        self.walks_set_off(*self.posts)
-
-        self.assertTrue(
-            within_budget(
-                "fedi:discover", "127.0.0.1", settings.FEDI_DISCOVER_RATELIMIT, window=3600
-            )
-        )
-
-    def test_a_post_of_ours_counts_the_same(self):
+    def test_a_post_of_ours_is_not_walked_for_a_visitor_either(self):
         member = get_user_model().objects.create_user("alice", password="x")
         member.userprofile.fedi_enabled = True
         member.userprofile.save()
@@ -890,4 +849,4 @@ class AVisitorsWalksTests(TestCase):
             for page in pages:
                 self.assertEqual(self.client.get(page).status_code, 200)
 
-        self.assertEqual(walk.call_count, 3)
+        self.assertEqual(walk.call_count, 0)

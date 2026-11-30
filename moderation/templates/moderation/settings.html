@@ -1,10 +1,9 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}How people sign up here, and how mentions from strangers are screened. The mode saved here outranks REGISTRATION_MODE
-from the environment, which stays the default and never changes on its own.{% endcomment %}
+{% comment %}The mode saved here outranks REGISTRATION_MODE from the environment, the default.{% endcomment %}
 
-{% block page_title %}{% translate "Settings" %}{% endblock %}
+{% block page_title %}{% translate "Settings" context "moderation" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}

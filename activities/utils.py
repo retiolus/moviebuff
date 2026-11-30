@@ -4,15 +4,16 @@ from math import floor
 
 import bleach
 from django.utils.html import escape
+from django.utils.translation import gettext, pgettext
 
-from fedi.services.notes import hashtag_href
+from fedi.services.markup import hashtag_link
 from fedi.utils import absolute_url
 from moviebuff.viewing_dates import on_the_wire
 
 ALLOWED_TAGS = ["a", "p", "br", "strong", "em", "span"]
 ALLOWED_ATTRS = {
-    "a": ["href", "rel", "target", "class"],
-    "span": ["class"],
+    "a": ["href", "rel", "target", "class", "translate"],
+    "span": ["class", "translate"],
     "p": ["class"],
 }
 
@@ -20,11 +21,9 @@ _cleaner = bleach.Cleaner(tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS, strip=Tru
 
 
 def hashtags_for(kind: str, *, watched=False, rating=None) -> list[str]:
-    """Return the words an entry is filed under, in one place for both domains.
+    """Return the words an entry is filed under, shared by both domains.
 
-    The sentence links them and the note declares them, and the two have to be
-    the same words — a post filed under something it never said, or saying
-    something it is not filed under, is worse than one with no hashtags at all.
+    Sentence and note must declare the same hashtags: a mismatch is worse than none.
     """
     names = [kind]
     if watched:
@@ -35,17 +34,29 @@ def hashtags_for(kind: str, *, watched=False, rating=None) -> list[str]:
 
 
 def hashtag_html(names) -> str:
-    """Return those words as the links a hashtag has to be to read as one."""
-    return " ".join(
-        f'<a href="{hashtag_href(name)}" class="mention hashtag" rel="tag">#{name}</a>'
-        for name in names
-    )
+    """Return those words as hashtag links."""
+    return " ".join(hashtag_link(name) for name in names)
 
 
-def build_activity_content(watched) -> str:
-    """Return sanitized HTML content for a Watched activity.
+def stars_of(rating: float) -> str:
+    stars = "⭐️" * int(floor(rating))
+    if rating - floor(rating) >= 0.5:
+        stars += "½"
+    return stars
 
-    ``watched`` is expected to be an instance of ``movies.models.Watched``.
+
+def rated_line(rating: float) -> str:
+    return gettext("Rated %(rating)s/5 %(stars)s") % {"rating": rating, "stars": stars_of(rating)}
+
+
+def spoiler_warning(subject: str) -> str:
+    """Return the content warning a review that spoils ``subject`` is folded under."""
+    return pgettext("content warning", "Spoiler: %(subject)s") % {"subject": subject}
+
+
+def build_activity_content(watched, *, verb: str = "Watched", review_html: str = "") -> str:
+    """Return sanitized HTML content for a Watched activity; ``verb`` is "Rewatched" after a first
+    viewing, ``review_html`` the member's words as :mod:`fedi.services.markup` writes them.
     """
     movie = watched.movie
     title = escape(movie.title)
@@ -56,22 +67,16 @@ def build_activity_content(watched) -> str:
 
     parts: list[str] = []
 
-    # The sentence a Mastodon reader actually sees, so it says the member's day
-    # rather than the one UTC was on when the row was read back, and no more
-    # precisely than the member gave it.
+    # The sentence says the member's day, not the UTC one, and no more precisely than they gave
+    # it.
     when = on_the_wire(watched.watched_date, watched.watched_precision)
-    parts.append(f'Watched <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
+    parts.append(f'{verb} <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
 
     if watched.rating is not None:
-        rating = watched.rating
-        stars = "⭐️" * int(floor(rating))
-        if rating - floor(rating) >= 0.5:
-            stars += "½"
-        parts.append(f"Rated {rating}/5 {stars}")
+        parts.append(rated_line(watched.rating))
 
-    if watched.review:
-        review = escape(watched.review).replace("\n", "<br>")
-        parts.append(f"<p>{review}</p>")
+    if review_html:
+        parts.append(review_html)
 
     parts.append(hashtag_html(hashtags_for("Movie", watched=True, rating=watched.rating)))
 
@@ -80,29 +85,32 @@ def build_activity_content(watched) -> str:
 
 
 def build_tv_activity_content(
-    *, label: str, url: str, verb: str, rating=None, review: str = "", when: str = "", watched=False
+    *,
+    label: str,
+    url: str,
+    verb: str,
+    rating=None,
+    review_html: str = "",
+    when: str = "",
+    watched=False,
+    graded_in_sentence=False,
 ) -> str:
-    """Return sanitized HTML content for a TV entry — a shelf change or a viewing.
+    """Return sanitized HTML content for a TV entry: a shelf change or a viewing.
 
-    The sentence is written for a reader on a server that knows nothing of shows:
-    it names the subject, spells the grade in stars and ends on hashtags, because
-    ``content`` is all such a server renders. A MovieBuff peer reads the note's
-    fields instead. ``verb`` is the standing the entry records (``Watched``,
-    ``Want to watch``…); ``url`` is the absolute address of the subject's page;
-    ``when`` is the date as :func:`~moviebuff.viewing_dates.on_the_wire` spells it,
-    and ``watched`` says the entry is a viewing rather than a standing.
+    A non-MovieBuff server renders only this sentence: subject, grade in stars, hashtags.
     """
     label_html = escape(label)
-    parts = [f'{verb} <a href="{url}">{label_html}</a>{f" {when}" if when else ""}.']
-
+    graded = ""
     if rating is not None:
-        stars = "⭐️" * int(floor(rating))
-        if rating - floor(rating) >= 0.5:
-            stars += "½"
-        parts.append(f"Rated {rating}/5 {stars}")
+        graded = f"{rating}/5 {stars_of(rating)}"
+    said_after = f" {graded}" if graded and graded_in_sentence else f" {when}" if when else ""
+    parts = [f'{verb} <a href="{url}">{label_html}</a>{said_after}.']
 
-    if review:
-        parts.append(f"<p>{escape(review).replace(chr(10), '<br>')}</p>")
+    if graded and not graded_in_sentence:
+        parts.append(rated_line(rating))
+
+    if review_html:
+        parts.append(review_html)
 
     parts.append(hashtag_html(hashtags_for("TV", watched=watched, rating=rating)))
 

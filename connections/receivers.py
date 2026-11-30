@@ -2,7 +2,7 @@
 
 from django.dispatch import receiver
 
-from movies.services import movie_merging
+from movies.merging import movie_merging
 
 from .models import TitleLink
 

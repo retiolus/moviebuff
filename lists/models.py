@@ -1,10 +1,6 @@
-"""Lists a member makes of films and series, and who else may read or change them.
+"""Lists of films and series a member makes, and who else may read or change them.
 
-Shaped after what NeoDB federates as a collection, so publishing one is a matter
-of writing it out: an ordered run of works, each with an optional note, under a
-title and a description. Who may read it uses the Fediverse's four degrees, the
-ones Mastodon writes on the wire, so a list says the same thing here as it will
-in an addressed activity.
+Shaped after NeoDB's collection; visibility uses Mastodon's four wire degrees.
 """
 
 from django.conf import settings
@@ -21,18 +17,15 @@ from tv.models import TvShow
 
 TITLE_MAX_LENGTH = 255
 NOTE_MAX_LENGTH = 1000
-# A description travels twice in the post a list is published in, as the Note's text and as
-# the collection's brief, and NeoDB refuses an inbox body over 50 KiB.
+# The description travels twice in the post (Note text and collection brief), and NeoDB refuses an
+# inbox body over 50 KiB.
 DESCRIPTION_MAX_LENGTH = 2000
 
 
 class Visibility(models.TextChoices):
-    """Who may read a list, in the words the addressing of an activity uses.
+    """Who may read a list, in the words an activity's addressing uses.
 
-    Unlisted is public to anyone holding the address and is kept off public
-    timelines and discovery, as Mastodon does with a post that names the public
-    collection in ``cc`` rather than ``to``. Private is Mastodon's "direct": the
-    owner and the accounts it is shared with, and nobody else.
+    Unlisted is public to holders of the address, off timelines; Private is Mastodon's "direct".
     """
 
     PUBLIC = PUBLIC_AUDIENCE, _("Public")
@@ -61,9 +54,8 @@ class List(models.Model):
         max_length=10, choices=Visibility.choices, default=Visibility.PUBLIC
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    # When what the list says last changed: its name, what it is for, who reads it, what is on
-    # it, in what order, with what notes. Moved by lists.services and by nothing else, because
-    # it is the `updated` a peer keeps or drops its copy by.
+    # When what the list says last changed. Moved by lists.services only: it is the `updated` a peer
+    # keeps its copy by.
     updated_at = models.DateTimeField(default=timezone.now)
     # The post the list is published in, while it stands; see fedi.services.list_notes.
     fedi_note_uuid = models.UUIDField(null=True, blank=True, editable=False)
@@ -77,9 +69,8 @@ class List(models.Model):
     )
     # The updated_at that post was last written from: behind it while a change waits.
     note_updated_at = models.DateTimeField(null=True, blank=True, editable=False)
-    # Whether the list's first post is news: set by every change (lists.services). Not for a
-    # list that existed before lists federated and has not changed since, nor for a row
-    # written by code that predates the column.
+    # Whether the list's first post is news: set by every change, not for lists predating
+    # federation.
     news = models.BooleanField(default=True, db_default=False, editable=False)
 
     class Meta:
@@ -107,15 +98,12 @@ class ListEntry(models.Model):
     show = models.ForeignKey(
         TvShow, null=True, blank=True, on_delete=models.CASCADE, related_name="list_entries"
     )
-    # Where the entry stands in the order its editors chose. Not unique: moving
-    # one rewrites the run, and two rows briefly sharing a number is cheaper than
-    # a constraint every swap would have to step around. Ties fall back to the
-    # order the entries were added in.
+    # Place in the editors' order. Not unique: moving rewrites the run, and ties fall back to
+    # insertion order.
     position = models.PositiveIntegerField(default=0)
     note = models.TextField(blank=True, default="", max_length=NOTE_MAX_LENGTH)
-    # Who put it there, which on a list several people edit is worth saying.
-    # Kept when they leave the list, and emptied when their account goes, so
-    # their deletion does not take the shared list's contents with it.
+    # Who put it there. Kept when they leave, emptied when their account goes, so the shared list
+    # survives.
     added_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -164,9 +152,7 @@ class Role(models.TextChoices):
 class ListMember(models.Model):
     """An account the owner shared the list with, and what it may do there.
 
-    A viewer reads the list whatever its visibility. An editor also changes what
-    is on it, its order, its notes, its title and its description; the owner
-    alone decides who reads it, who else is on it, and whether it exists.
+    Viewer reads; editor changes content, order, notes, title; only the owner shares or deletes.
     """
 
     list = models.ForeignKey(List, on_delete=models.CASCADE, related_name="members")

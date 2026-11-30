@@ -10,7 +10,7 @@ from django.urls import reverse
 from fedi.models import FediActivity, FediHiddenHashtag
 from fedi.services.hashtags import hidden_hashtags, hide_hashtag, show_hashtag
 
-NOT_LISTED = "This hashtag is not listed on this server."
+NOT_LISTED = "This hashtag is not listed here."
 
 
 @override_settings(

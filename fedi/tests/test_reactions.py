@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.models import (
+    FediActivity,
     FediActor,
     FediLike,
     FediReaction,
@@ -17,6 +18,7 @@ from fedi.models import (
 )
 from fedi.selectors import reactions_for
 from fedi.services.reactions import put_reaction, take_reaction
+from fedi.utils import undo_id
 
 REMOTE_HOST = "peer.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/users/bob"
@@ -55,7 +57,10 @@ class ReactionTests(TestCase):
         )
 
     def test_a_like_is_recorded_and_sent_to_whoever_wrote_the_post(self):
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             like = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         self.assertIsNotNone(like)
         self.assertEqual(like.kind, FediReaction.LIKE)
@@ -63,27 +68,48 @@ class ReactionTests(TestCase):
         self.assertEqual(target, REMOTE_ACTOR_ID)
         self.assertEqual(payload["type"], "Like")
         self.assertEqual(payload["object"], self.note_id)
-        # Addressed to the one account it concerns, and to nobody else.
         self.assertEqual(payload["to"], [REMOTE_ACTOR_ID])
 
     def test_liking_twice_is_liking_once(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             first = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
             again = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         self.assertEqual(first.pk, again.pk)
         self.assertEqual(FediReaction.objects.count(), 1)
 
     def test_taking_a_like_back_names_the_activity_that_made_it(self):
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             like = put_reaction(self.actor, FediReaction.LIKE, self.note_id)
         made_by = like.ap_id
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             self.assertTrue(take_reaction(self.actor, FediReaction.LIKE, self.note_id))
         self.assertFalse(FediReaction.objects.exists())
         _actor_id, _target, payload = sent.call_args.args
         self.assertEqual(payload["type"], "Undo")
         self.assertEqual(payload["object"]["id"], made_by)
         self.assertEqual(payload["object"]["type"], "Like")
+        # Kept in no row: a fragment of the actor, the same whenever it is sent.
+        self.assertEqual(payload["id"], undo_id(self.actor, made_by))
+
+    def test_taking_a_boost_back_twice_over_writes_two_withdrawals_that_answer(self):
+        for _ in range(2):
+            with (
+                patch("fedi.tasks.send_to_actor.delay"),
+                patch("fedi.utils.enqueue_fanout"),
+                self.captureOnCommitCallbacks(execute=True),
+            ):
+                put_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id)
+                self.assertTrue(take_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id))
+
+        undos = FediActivity.objects.filter(type="Undo")
+        self.assertEqual(undos.count(), 2)
+        for undo in undos:
+            self.assertEqual(undo.payload["id"], undo.ap_id)
+            response = self.client.get(undo.ap_id, HTTP_ACCEPT="application/activity+json")
+            self.assertEqual(response.status_code, 200)
 
     def test_there_is_nothing_to_take_back_from_a_post_never_liked(self):
         self.assertFalse(take_reaction(self.actor, FediReaction.LIKE, self.note_id))
@@ -92,6 +118,7 @@ class ReactionTests(TestCase):
         with (
             patch("fedi.tasks.send_to_actor.delay"),
             patch("fedi.utils.enqueue_fanout") as fanned,
+            self.captureOnCommitCallbacks(execute=True),
         ):
             boost = put_reaction(self.actor, FediReaction.ANNOUNCE, self.note_id)
         self.assertIsNotNone(boost.activity)
@@ -153,16 +180,13 @@ class ReactionCountTests(TestCase):
         tally = reactions_for([self.note_id], None)[self.note_id]
         self.assertEqual(tally["likes"], 1)
         self.assertFalse(tally["liked"])
-        # Signed out, the numbers are shown and the controls are not.
         self.assertFalse(tally["can_act"])
 
     def test_a_page_of_posts_is_counted_in_a_fixed_number_of_queries(self):
         ids = [f"https://example.com/notes/{n}" for n in range(20)]
-        # The accounts the moderators keep away are read from the cache, which a
-        # server serving pages has warm.
+        # The accounts the moderators keep away are read from the cache, which a serving process
+        # has warm.
         account_blocks()
-        # Three of the seven say who each post was written for: ours, a peer's,
-        # an answer.
         with self.assertNumQueries(7):
             reactions_for(ids, self.actor)
 
@@ -202,7 +226,7 @@ class ReactionViewTests(TestCase):
 
     def test_a_like_toggles_and_answers_with_the_new_count(self):
         self.client.force_login(self.user)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 reverse("like_post"),
                 {"note_id": self.note_id},
@@ -212,7 +236,7 @@ class ReactionViewTests(TestCase):
         self.assertContains(response, "activity-actions")
         self.assertEqual(FediReaction.objects.count(), 1)
 
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             self.client.post(
                 reverse("like_post"),
                 {"note_id": self.note_id},
@@ -222,7 +246,7 @@ class ReactionViewTests(TestCase):
 
     def test_without_script_the_reader_is_put_back_where_they_were(self):
         self.client.force_login(self.user)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             response = self.like(next="/local")
         self.assertRedirects(response, "/local", fetch_redirect_response=False)
 

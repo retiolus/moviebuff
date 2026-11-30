@@ -214,7 +214,6 @@ class MovieReferenceResolutionTests(TestCase):
         self.assertTrue(MovieAlias.objects.filter(url=PEER_MOVIE, movie=self.movie).exists())
 
     def test_a_page_drawing_a_note_files_nothing_the_note_says(self):
-        # A page draws answers whose address nobody checked against their sender.
         note = self.own_numbers(
             note_id="https://neodb.social/notes/1", tmdb_id=98, href=self.ELSEWHERE
         )

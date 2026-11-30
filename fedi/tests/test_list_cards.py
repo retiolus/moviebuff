@@ -1,8 +1,4 @@
-"""A list's post, drawn as the list wherever a post of ours is drawn.
-
-The posts are written by the builder, as the lists app will write them, so what
-is drawn is what goes out on the wire.
-"""
+"""A list's post, drawn as the list wherever a post of ours is drawn."""
 
 import json
 from datetime import timedelta
@@ -17,7 +13,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.backfill import backfilling
 from fedi.cards import build_card
 from fedi.list_cards import PREVIEW_POSTERS, list_previews
 from fedi.models import FediActivity, FediFollowing, FediLike, FediReply, FediReport, FediShare
@@ -63,14 +58,14 @@ class AListCardTests(TestCase):
             updated_at=changed or self.made,
         )
 
-    def publish(self, header, works=(), *, activity=None, note_uuid=None):
+    def publish(self, header, works=(), *, activity=None, note_uuid=None, announce=True):
         return write_list_note(
             owner=self.alice,
             header=header,
             works=list(works),
             activity=activity,
             note_uuid=note_uuid,
-            announce=True,
+            announce=announce,
         )
 
     def films(self, count, *, start=0):
@@ -165,8 +160,7 @@ class AListCardTests(TestCase):
         self.assertLess(body.index(self.card_key(later)), body.index(self.card_key(moved_note)))
 
     def test_the_owners_activity_tab_shows_the_card_records_included(self):
-        with backfilling():
-            act, _ = self.publish(self.header())
+        act, _ = self.publish(self.header(), announce=False)
         note_id = self.note_of(act)["id"]
 
         self.assertTrue(act.backfilled)
@@ -182,7 +176,9 @@ class AListCardTests(TestCase):
         obj = self.note_of(lst.activity)
         self.assertNotIn("orderedItems", obj["relatedWith"][0])
 
-        card = build_card(obj, list_preview=list_previews([("", obj)]).get(("", obj["id"])))
+        card = build_card(
+            obj, list_preview=list_previews([("", obj)], reaches_out=False).get(("", obj["id"]))
+        )
 
         self.assertEqual(card["kind"], "list")
         self.assertEqual(card["title"], "Films for a rainy day")
@@ -209,7 +205,9 @@ class AListCardTests(TestCase):
         obj = self.note_of(act)
         self.assertEqual(len(obj["relatedWith"][0]["orderedItems"]), 3)
 
-        card = build_card(obj, list_preview=list_previews([("", obj)]).get(("", obj["id"])))
+        card = build_card(
+            obj, list_preview=list_previews([("", obj)], reaches_out=False).get(("", obj["id"]))
+        )
 
         self.assertEqual(card["count"], 3)
         self.assertEqual(card["posters"], ())
@@ -228,7 +226,7 @@ class AListCardTests(TestCase):
         }
 
         peer = "https://peer.example/users/pat"
-        preview = list_previews([(peer, obj)]).get((peer, obj["id"]))
+        preview = list_previews([(peer, obj)], reaches_out=True).get((peer, obj["id"]))
 
         card = build_card(obj, movie=film, list_preview=preview)
 
@@ -274,7 +272,6 @@ class AListCardTests(TestCase):
                 self.assertIn(reporting, self.page(reverse(feed), self.bob))
 
     def test_the_owners_menu_on_the_lists_post_page_leads_to_the_list(self):
-        """With scripting off, Copy link is hidden, and the menu has to hold something."""
         _act, note_uuid = self.publish(self.header())
         leading = (
             f'<a class="dropdown-item" href="{reverse("list_detail", args=[1])}">'
@@ -344,7 +341,7 @@ class AListCardTests(TestCase):
             without = self.feed_queries()
 
         with self.assertNumQueries(0):
-            self.assertEqual(list_previews(("", note) for note in notes), {})
+            self.assertEqual(list_previews((("", note) for note in notes), reaches_out=False), {})
         self.assertEqual(self.feed_queries(), without)
 
     def test_a_feed_page_of_our_list_cards_costs_a_fixed_number_of_queries(self):

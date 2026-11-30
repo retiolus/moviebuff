@@ -35,7 +35,7 @@ class AnswerForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Whatever the page showed: what is no longer waiting is left out by the services.
+        # Whatever the page showed: the services leave out what is not waiting.
         posted = self.data.getlist("ids") if hasattr(self.data, "getlist") else []
         self.fields["ids"].choices = [(value, value) for value in posted if value.isdecimal()]
 
@@ -116,7 +116,7 @@ class SignUpSettingsForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
     reason_required = forms.BooleanField(
-        label=_("Applicants must say why they want to join"),
+        label=_("Ask applicants why they want to join"),
         help_text=_("Only when a moderator accepts each account."),
         required=False,
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),

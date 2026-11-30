@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}The ways a service's history is brought across. Takes `roads`, `live`, `refused_road` (as `moviebuff/bring_from.html`).{% endcomment %}
+{% with first=roads.0 %}{% include first.template with road=first row=live %}{% endwith %}
+{% if roads|length > 1 %}
+<details class="svc-fold"{% if refused_road %} open{% endif %}>
+  <summary>{% translate "Other ways" %}</summary>
+  {% for road in roads|slice:"1:" %}
+  <div class="svc-road">{% include road.template with row=live %}</div>
+  {% endfor %}
+</details>
+{% endif %}
+<p class="small text-body-secondary mt-3">{% translate "Nothing is added until you have looked at it." %}</p>

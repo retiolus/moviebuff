@@ -1,0 +1,8 @@
+{% comment %}One account in a list of them. Takes `name`, `handle`, `url` (empty: no page here), `avatar`, `key` (marks the row for a paged list), `actions` (template for the far end, reads the caller's loop variable).{% endcomment %}<li class="account-row"{% if key %} data-item-key="{{ key }}"{% endif %}>
+  {% include 'moviebuff/components/avatar.html' with src=avatar of=handle size=48 %}
+  <div class="account-row-who">
+    {% if url %}<a class="account-row-name" href="{{ url }}">{{ name }}</a>{% else %}<span class="account-row-name">{{ name }}</span>{% endif %}
+    <span class="account-row-handle">{{ handle }}</span>
+  </div>
+  {% if actions %}<div class="account-row-actions">{% include actions %}</div>{% endif %}
+</li>

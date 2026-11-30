@@ -1,10 +1,6 @@
 """A document fetched at one address may not answer for a different account.
 
-The signature on an inbox POST proves only that whoever sent it held the key
-published at the address in ``keyId``. Which account that address belongs to is
-settled by where the document was fetched from, not by what the document says
-about itself — anyone can serve a document, and a document that names somebody
-else is the whole of the forgery.
+A signature proves only key possession; the account is settled by where the document was fetched.
 """
 
 import json

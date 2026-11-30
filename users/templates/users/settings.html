@@ -1,7 +1,9 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block page_title %}{% translate "Settings" %}{% endblock %}
+{% comment %}Whatever the tab: tabs open in place, and the head is never swapped.{% endcomment %}
+{% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <h1 class="h3 mb-4">{% translate "Settings" %}</h1>
@@ -28,9 +30,7 @@
     <label for="email" class="form-label">{% translate "Email" %}</label>
     <input type="email" class="form-control" id="email" value="{{ request.user.email }}" readonly>
   </div>
-  {% comment %}These are what leaves this server as the account's profile, so
-  they are rendered from the form that validates them: an address that is not one
-  has to say so next to itself, not as a lost redirect.{% endcomment %}
+  {% comment %}Rendered from the validating form: a bad address says so next to itself, not as a lost redirect.{% endcomment %}
   {% for field in profile_form %}
   <div class="mb-3">
     <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
@@ -42,13 +42,11 @@
   <div class="mb-3">
     <label for="id_language" class="form-label">{% translate "Language" %}</label>
     {% get_available_languages as AVAILABLE_LANGUAGES %}
-    {% get_language_info_list for AVAILABLE_LANGUAGES as languages %}
     <select class="form-select" id="id_language" name="language">
-      {% comment %}Empty is not "English": it is the absence of a choice, which is
-      what lets the browser keep deciding for a member who never opened this.{% endcomment %}
+      {% comment %}Empty is not "English": it is no choice, which lets the browser keep deciding.{% endcomment %}
       <option value=""{% if not profile.language %} selected{% endif %}>{% translate "Follow my browser" %}</option>
-      {% for language in languages %}
-      <option value="{{ language.code }}"{% if language.code == profile.language %} selected{% endif %}>{{ language.name_local|capfirst }}</option>
+      {% for code, name in AVAILABLE_LANGUAGES %}
+      <option value="{{ code }}"{% if code == profile.language %} selected{% endif %}>{{ name }}</option>
       {% endfor %}
     </select>
     <div class="form-text">{% translate "The language this site is shown in, on every browser you sign in from." %}</div>
@@ -61,19 +59,22 @@
       {% endfor %}
     </select>
     <div class="form-text">{% translate "Light or dark, on every browser you sign in from. Following your device needs scripting; without it the site stays light." %}</div>
+    <input type="hidden" name="swipes_tabs_shown" value="1">
+    <div class="form-check form-switch mt-2">
+      <input class="form-check-input" type="checkbox" id="id_swipes_tabs" name="swipes_tabs" {% if profile.swipes_tabs %}checked{% endif %}>
+      <label class="form-check-label" for="id_swipes_tabs">{% translate "Swipe between tabs" %}</label>
+    </div>
   </div>
   <div class="mb-3">
     <label for="id_country" class="form-label">{% translate "Release dates for" %}</label>
     <select class="form-select" id="id_country" name="country">
-      {% comment %}Empty is not "France": it is the absence of a choice, which is
-      what lets the language keep deciding for a member who never opened this.
-      {% endcomment %}
+      {% comment %}Empty is not "France": it is no choice, which lets the language keep deciding.{% endcomment %}
       <option value=""{% if not profile.country %} selected{% endif %}>{% translate "Follow the language I read in" %}</option>
       {% for entry in countries %}
       <option value="{{ entry.code }}"{% if entry.code == profile.country %} selected{% endif %}>{{ entry.flag }} {{ entry.name }}</option>
       {% endfor %}
     </select>
-    <div class="form-text">{% translate "A film opens on a different day in each country. This is the one your calendar counts from." %}</div>
+    <div class="form-text">{% translate "A movie opens on a different day in each country. This is the one your calendar counts from." %}</div>
   </div>
   <fieldset class="border-top pt-3 mt-4 mb-3">
     <legend class="h6">{% translate "Tracking" %}</legend>
@@ -82,9 +83,12 @@
       <label class="form-check-label" for="id_progress_includes_specials">{% translate "Count specials in a show's progress" %}</label>
       <div class="form-text">{% translate "Off by default: a show reads as complete once everything but its specials is watched." %}</div>
     </div>
-    {% comment %}The hidden field says the form carries this switch at all: an
-    unchecked box sends nothing, and a switch that is on by default must not be
-    turned off by a form that never showed it.{% endcomment %}
+    {% comment %}A hidden field says the form carries its switch: an unchecked box sends nothing.{% endcomment %}
+    <input type="hidden" name="watching_clears_watchlist_shown" value="1">
+    <div class="form-check form-switch mt-2">
+      <input class="form-check-input" type="checkbox" id="id_watching_clears_watchlist" name="watching_clears_watchlist" {% if profile.watching_clears_watchlist %}checked{% endif %}>
+      <label class="form-check-label" for="id_watching_clears_watchlist">{% translate "Take a title off my watchlist when I watch it" %}</label>
+    </div>
     <input type="hidden" name="hides_spoilers_shown" value="1">
     <div class="form-check form-switch mt-2">
       <input class="form-check-input" type="checkbox" id="id_hides_spoilers" name="hides_spoilers" {% if profile.hides_spoilers %}checked{% endif %}>
@@ -100,7 +104,7 @@
 
 <section class="border-top pt-3 mt-4" aria-labelledby="export-title">
   <h2 class="h6" id="export-title">{% translate "Your data" %}</h2>
-  <p class="text-body-secondary small">{% translate "Get a copy of what is yours here: your films, series and lists, who you follow, what you posted, and your films for Letterboxd." %}</p>
+  <p class="text-body-secondary small">{% translate "Get a copy of what is yours here: your movies, series and lists, who you follow, what you posted, and your movies for Letterboxd." %}</p>
   <a class="btn btn-outline-secondary" href="{% url 'data_export' %}">{% translate "Export my data" %}</a>
 </section>
 
@@ -121,49 +125,14 @@
     <input class="form-check-input" type="checkbox" id="id_approves_followers" name="approves_followers" aria-describedby="approves_followers_help" {% if profile.approves_followers %}checked{% endif %}>
     <label class="form-check-label" for="id_approves_followers">{% translate "Approve new followers" %}</label>
     <p class="form-text mb-0" id="approves_followers_help">{% translate "Anyone who wants to follow you asks first, and you accept or refuse. Your current followers stay. Turning this off accepts every request still waiting, but for those from a server this one's moderators limit." %}</p>
-    {% comment %}A "private account" elsewhere is two things here, and somebody
-    looking for one finds only the half on this tab: who may follow is this
-    switch, who may read is each entry's visibility.{% endcomment %}
+    {% comment %}Who may follow is this switch; who may read is each entry's visibility.{% endcomment %}
     <p class="form-text mb-0">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy#id_default_visibility" trimmed %}This decides who may follow you, not who may read what you post: that is chosen for each thing you watch, rate, review or add to your watchlist, and by default in <a href="{{ privacy_url }}">Privacy</a>.{% endblocktranslate %}</p>
   </div>
 
-  {% comment %}Left switchable while broadcasting is off: a disabled box is not
-  submitted, and these are read back from what the form sends, so greying them
-  out would be the same as clearing them.{% endcomment %}
-  <fieldset class="border-top pt-3 mt-4">
-    {% comment %}One pair of switches for films and series alike — tv/signals.py
-    reads the same two — so the labels say what they cover rather than naming
-    one half of it.{% endcomment %}
-    <legend class="h6">{% translate "What leaves this server" %}</legend>
-    {% comment %}Said outright because the switches read like privacy and are
-    not: who may read an entry is its visibility, chosen on the entry and by
-    default in Privacy. Somebody who cleared these boxes to be unseen would be
-    left believing something the site never did.{% endcomment %}
-    <p class="text-body-secondary small">{% blocktranslate with privacy_url=settings_url|add:"?tab=privacy" trimmed %}None of these hides anything here: who may read what you watch, rate, review or add to your watchlist is set on each one, and by default in <a href="{{ privacy_url }}">Privacy</a>. They decide only what is sent to other servers.{% endblocktranslate %}</p>
-    {% if not profile.fedi_enabled %}
-    <p class="text-body-secondary small">{% translate "Kept for when you switch posting back on." %}</p>
-    {% endif %}
-    <div class="form-check form-switch mb-3">
-      <input class="form-check-input" type="checkbox" id="id_fedi_watchlist" name="fedi_watchlist" {% if profile.fedi_watchlist %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_watchlist">{% translate "What I add to my watchlist" %}</label>
-    </div>
-    <div class="form-check form-switch mb-3">
-      <input class="form-check-input" type="checkbox" id="id_fedi_watched" name="fedi_watched" {% if profile.fedi_watched %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_watched">{% translate "What I log as watched" %}</label>
-    </div>
-    <div class="form-check form-switch mb-3">
-      <input class="form-check-input" type="checkbox" id="id_fedi_rating_review" name="fedi_rating_review" {% if profile.fedi_rating_review %}checked{% endif %}>
-      <label class="form-check-label" for="id_fedi_rating_review">{% translate "My ratings and reviews" %}</label>
-    </div>
-    {% if profile.fedi_enabled %}
-    <p class="text-body-secondary small mb-0">{% translate "Your lists go by their own visibility: a public, unlisted or followers-only list is sent to your followers' servers; a private one stays here." %}</p>
-    {% endif %}
-  </fieldset>
 
-  {# The warning said what was being sent out even while nothing was. #}
   {% if profile.fedi_enabled %}
   <p class="text-body-secondary small mt-3">
-    {% translate "What you switch on above leaves this server, and cannot be taken back from the servers that received it." %}
+    {% translate "What leaves this server cannot be taken back from the servers that received it." %}
   </p>
   {% else %}
   <p class="text-body-secondary small mt-3">
@@ -193,9 +162,7 @@
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="tab" value="privacy">
-  {% comment %}What every entry that names no audience takes: one tap, an import,
-  what a media server reports. An entry written through a form says its own.
-  {% endcomment %}
+  {% comment %}What every entry that names no audience takes; a form-written entry says its own.{% endcomment %}
   <div class="mb-3">
     <label class="form-label" for="id_default_visibility">{% translate "Who can see what I watch, rate, review and add to my watchlist, unless I say otherwise" %}</label>
     <select class="form-select" id="id_default_visibility" name="default_visibility" aria-describedby="default_visibility_help">

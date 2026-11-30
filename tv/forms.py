@@ -3,113 +3,50 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from moviebuff.viewing_dates import ViewingDateForm
-from moviebuff.visibility import default_for, kept_or_default, visibility_form_field
+from moviebuff.reviews import GradeForm, LogForm
+from moviebuff.viewing_dates import Precision, ViewingDateForm
+from moviebuff.visibility import visibility_form_field
 
 from .models import TvProgress, TvWatch
 
-# Half a star at a time, lowest first, so the widget reads left to right and the
-# arrow keys move through it the way it looks. The same scale the movie log uses.
-RATING_CHOICES = [(f"{half / 2:.1f}", f"{half / 2:.1f}") for half in range(1, 11)]
 
-
-class TvWatchForm(ViewingDateForm, forms.ModelForm):
-    """The one log per subject, edited in place — the movie log at any TV level.
-
-    The subject (show, season or episode) is set on the instance by the view;
-    the form only carries what a member fills in.
-    """
-
-    rating = forms.TypedChoiceField(
-        label=_("Rating"),
-        choices=RATING_CHOICES,
-        coerce=float,
-        required=False,
-        empty_value=None,
-    )
-    review = forms.CharField(
-        label=_("Review"),
-        max_length=500,
-        required=False,
-        help_text=_("Optional, 500 characters at most."),
-        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
-    )
-    spoiler = forms.BooleanField(
-        label=_("This review contains spoilers"),
-        required=False,
-        help_text=_(
-            "Readers here and on other servers see a warning first, and open it if they want to."
-        ),
-        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
-    )
-    visibility = visibility_form_field()
+class TvWatchForm(LogForm):
+    """The one log per subject, edited in place: the movie log at any TV level."""
 
     class Meta:
         model = TvWatch
-        fields = ["rating", "review", "spoiler", "visibility"]
+        fields = ["rating", "review", "language", "spoiler", "visibility"]
 
-    def clean_visibility(self):
-        return kept_or_default(self.cleaned_data.get("visibility"), self.instance)
+
+class TvMarkWatchedForm(GradeForm):
+    """Date, grade and review for a viewing spread across a subject's episodes.
+
+    A plain form: the service writes the viewings; the picker's checkboxes are read off the POST.
+    """
+
+
+class TvCatchUpForm(ViewingDateForm):
+    """The day and audience of an evening spent on what aired since a viewing.
+
+    A day and nothing vaguer: a run is one evening.
+    """
+
+    visibility = visibility_form_field()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if not self.instance.pk:
-            self.initial["visibility"] = default_for(getattr(self.instance, "user", None))
-        if self.instance.pk and self.instance.rating is not None:
-            # A grade off the half-star scale would check no radio at all, and
-            # the next save would silently clear it.
-            half_star = min(max(round(self.instance.rating * 2) / 2, 0.5), 5.0)
-            self.initial["rating"] = f"{half_star:.1f}"
+        self.fields["watched_date"].help_text = ""
 
     def clean(self):
         cleaned = super().clean()
-        # A warning over no words would fold nothing, and say so to every server.
-        cleaned["spoiler"] = bool(cleaned.get("spoiler") and cleaned.get("review"))
+        if "watched_date" not in self.errors and cleaned["watched_precision"] != Precision.DAY:
+            self.add_error("watched_date", _("Give the day you watched them."))
         return cleaned
 
 
-class TvMarkWatchedForm(ViewingDateForm):
-    """Date, grade and review for a viewing spread across a subject's episodes.
-
-    The movie log form carried up to a show or a season: the same three fields the
-    member fills in, but the viewing they describe is written by the service across
-    the episodes the picker checked, so this only validates — which is why it is a
-    plain form, not the ModelForm :class:`TvWatchForm` is. The checkboxes naming the
-    seasons or episodes are read straight off the POST, since they are as many as
-    the subject has.
-    """
-
-    rating = forms.TypedChoiceField(
-        label=_("Rating"),
-        choices=RATING_CHOICES,
-        coerce=float,
-        required=False,
-        empty_value=None,
-    )
-    review = forms.CharField(
-        label=_("Review"),
-        max_length=500,
-        required=False,
-        help_text=_("Optional, 500 characters at most."),
-        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4, "maxlength": 500}),
-    )
-    spoiler = forms.BooleanField(
-        label=_("This review contains spoilers"),
-        required=False,
-        help_text=_(
-            "Readers here and on other servers see a warning first, and open it if they want to."
-        ),
-        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
-    )
-    visibility = visibility_form_field()
-
-
 class TvProgressForm(forms.Form):
-    """Validate the one thing a standing control submits: which state.
+    """Validate the one thing a standing control submits: which state."""
 
-    The intention axis has no form of its own — putting a series on the watchlist
-    or taking it off carries no field at all, so its two views read nothing but
-    the subject in the URL.
-    """
-
-    state = forms.ChoiceField(choices=TvProgress.STATE_CHOICES)
+    state = forms.ChoiceField(
+        choices=[(s, label) for s, label in TvProgress.STATE_CHOICES if s != TvProgress.WATCHED]
+    )

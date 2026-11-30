@@ -4,7 +4,7 @@
 {% block page_title %}{% translate "Edit a rule" %}{% endblock %}
 
 {% block breadcrumb %}
-{% url 'moderation_home' as home_url %}{% translate "Moderation" as home_label %}
+{% url 'moderation_home' as home_url %}{% translate "Administration" as home_label %}
 {% url 'moderation_rules' as rules_url %}{% translate "Rules" as rules_label %}
 {% translate "Edit" as here %}
 {% crumbs home_url home_label rules_url rules_label as ancestors %}

@@ -11,7 +11,7 @@ from django.test import TestCase
 from movies.models import Movie
 from movies.services import refresh_movie
 from tv.models import TvShow
-from tv.services import ensure_show
+from tv.services.catalogue import ensure_show
 
 MOVIE_PAYLOAD = {
     "title": "Zodiac",

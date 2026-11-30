@@ -1,0 +1,43 @@
+{% load i18n %}
+{% comment %}Plugin plus a typed code: the only road that works for a server behind a home router. Takes `row`.{% endcomment %}
+<ol class="svc-steps">
+  <li>
+    <span class="svc-step-title">{% translate "The MovieBuff plugin on your Jellyfin" %}</span>
+    <details class="svc-fold py-0">
+      <summary class="small py-0">{% translate "Not installed yet?" %}</summary>
+      {% if row.plugin_published %}
+      <p class="small mt-2 mb-2">
+        {% blocktranslate %}Whoever runs your Jellyfin adds it once for everyone: Dashboard → Plugins → Repositories, this address, then install <strong>MovieBuff</strong> and restart.{% endblocktranslate %}
+      </p>
+      <input type="text" class="form-control form-control-sm font-monospace" readonly
+             aria-label="{% translate 'The plugin repository to add in Jellyfin' %}"
+             value="{{ request.scheme }}://{{ request.get_host }}{% url 'plugin_manifest' %}">
+      {% else %}
+      <p class="small mt-2 mb-0">
+        {% translate "The Jellyfin plugin is not offered here yet. Ask whoever runs MovieBuff here to publish it; until then, what you watch on Jellyfin is not sent here as you watch it." %}
+      </p>
+      {% endif %}
+    </details>
+  </li>
+  <li>
+    {% if row.connection.is_binding %}
+    <span class="svc-step-title">{% translate "Type it into Jellyfin" %}</span>
+    <div class="svc-card text-center mb-2">
+      <p class="svc-code mb-1" role="status">{{ row.connection.bind_code }}</p>
+      <p class="small text-body-secondary mb-0">{% translate "Jellyfin → Settings → MovieBuff · fifteen minutes" %}</p>
+    </div>
+    <form method="post" action="{% url 'connection_drop_code' row.connection.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-link btn-sm px-0">{% translate "Forget this code" %}</button>
+    </form>
+    {% else %}
+    <span class="svc-step-title">{% translate "Get a code for Jellyfin" %}</span>
+    {% if row.connection %}{% url 'connection_bind' row.connection.pk as bind_url %}{% else %}{% url 'connection_start' row.service.key as bind_url %}{% endif %}
+    <form method="post" action="{{ bind_url }}">
+      {% csrf_token %}
+      <input type="hidden" name="then" value="bind">
+      <button type="submit" class="btn btn-primary">{% translate "Give me a code" %}</button>
+    </form>
+    {% endif %}
+  </li>
+</ol>

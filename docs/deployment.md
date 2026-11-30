@@ -31,10 +31,10 @@ git checkout "$(git describe --tags --abbrev=0 --match 'v[0-9]*')"   # the lates
 python3 -m venv venv
 venv/bin/pip install -r requirements.txt
 cp env/.env.prod .env                                               # fill it in: see Configure
-venv/bin/python manage.py migrate
-venv/bin/python manage.py createsuperuser
 venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py migrate
+venv/bin/python manage.py createsuperuser
 venv/bin/python manage.py compilemessages --ignore=venv
 venv/bin/python manage.py check --deploy
 ```
@@ -72,7 +72,11 @@ nginx -t && systemctl reload nginx
 | `EMAIL_HOST` and the other `EMAIL_*` | sends mail: address confirmation, answers to sign-ups and reports |
 | `EMAIL_TLS_SERVER_NAME` | the name a mail server on this machine (`EMAIL_HOST=127.0.0.1`) has on its certificate |
 | `WEBPUSH_PUBLIC_KEY`, `WEBPUSH_PRIVATE_KEY` | push notifications; `manage.py webpush_keys` makes a pair |
+| `WEBPUSH_CONTACT` | a `mailto:` address, or an `https://` one with no path, that push services may write to; the server's address otherwise, and instead of one they refuse (`manage.py check` warns) |
 | `CELERY_PEER_READS_QUEUE` | a separate worker for reads from other servers (see Processes) |
+| `SOURCE_URL` | where the code this server runs can be read, linked from every page and NodeInfo; a server running a modified MovieBuff must name its own (GNU AGPL); the official repository otherwise |
+| `WIKIDATA_CONTACT` | an e-mail address or a page, named to Wikimedia in every request to Wikidata; the server's address otherwise |
+| `RELEASE_CHECK_ENABLED` | `False` stops the daily question to Codeberg about a newer release (see below) |
 | `CACHE_DIR`, `EXPORT_DIR`, `JELLYFIN_PLUGIN_DIR` | to keep the cache, data exports and the Jellyfin plugin outside the code directory |
 
 Before you start:
@@ -80,6 +84,10 @@ Before you start:
 - **Choose `ACTIVITYPUB_DOMAIN` for good.** Other servers remember it; changing it later loses every follow.
 - `DJANGO_ENV=production` is what turns debug off; `DEBUG` is not read.
 - Comments go on their own line: on a value line, everything after `=` is the value.
+- **The server asks Codeberg about new releases**, once a day and when a worker starts on a
+  new version: the official repository's tags, whether the commit this server runs is in the
+  history of `main`, and the changelog of a newer release. The requests carry no account and name only `MovieBuff`,
+  but Codeberg sees the server's IP address. `RELEASE_CHECK_ENABLED=False` sends nothing.
 
 ## Processes
 
@@ -109,7 +117,17 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
 - Append `X-Forwarded-For` with `$proxy_add_x_forwarded_for` and set `TRUSTED_PROXIES`; otherwise
   every visitor shares one rate limit.
 - Don't add a `Content-Security-Policy`: MovieBuff sends its own, and a second one breaks the pages.
-- Allow uploads of 10 MB (`client_max_body_size`) for imports.
+- Allow uploads of 34 MB (`client_max_body_size`) for imports: a Tautulli history may weigh 32.
+- Compress stylesheets and scripts (`gzip_types`), and let browsers keep the hashed files under
+  `/static/` for good: their names change with their content.
+- Let `/robots.txt` through to the application, which keeps AI crawlers off the site and
+  every crawler off the pages that would read TMDB for titles the server does not hold.
+- Cache ActivityPub objects, follow lists, WebFinger and NodeInfo for the time their
+  `Cache-Control` allows, with `proxy_cache_lock`: a boost brings hundreds of servers for the same
+  post within seconds, more than the workers answer before those servers give up. Keep JSON only,
+  never an outbox nor a request carrying a cookie; leave out `proxy_cache_valid`, which would keep
+  what the application does not mark public, and `proxy_cache_use_stale updating`, which keeps
+  serving a deleted post.
 
 ## Upgrade
 
@@ -122,15 +140,22 @@ sudo -u postgres pg_dump moviebuff | gzip > ~/moviebuff-$(date +%Y%m%d-%H%M%S).s
 git fetch --tags origin
 git checkout v0.2.0                     # or: git checkout main && git pull --ff-only
 venv/bin/pip install -r requirements.txt
-venv/bin/python manage.py migrate --noinput
 venv/bin/python manage.py fetch_frontend_assets
 venv/bin/python manage.py collectstatic --noinput
+venv/bin/python manage.py migrate --noinput
 venv/bin/python manage.py compilemessages --ignore=venv
 venv/bin/python manage.py check --deploy
 sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat   # and moviebuff-peer-reads
 ```
 
 - Restart **every** service, or one keeps running the old code.
+- Run `collectstatic` first: pages name static files by the manifest it writes, and without it
+  every page fails.
+- Whoever manages the server (the role that changes its settings, and superusers) is told of
+  a newer official release under the notifications' Server tab, by e-mail, and atop the
+  administration; the health page says where the server stands, as soon as the worker has
+  restarted. A server whose commit is not in the history of `main` — a fork, a branch, or code
+  never pushed — is told nothing.
 - To go back: check out the previous release, and restore the dump if migrations ran.
 - There is no automatic backup: set one up.
 
@@ -166,10 +191,15 @@ Copy the whole directory: older Jellyfin versions need older builds.
 | `refresh_remote_batch --limit 100` | refresh copies of remote profiles and posts |
 | `sweep_farewells [--dry-run]` | after the worker was down, to send pending account deletions |
 | `warm_calendar [--dry-run]` | catch up release dates (beat does it nightly) |
+| `backfill_wikidata_ids [--limit N] [--dry-run]` | file every identifier Wikidata gives the catalogue at once (beat does 1000 titles of each kind nightly) |
 | `backfill_genres` | once, on a server older than the genre filters |
+| `remember_follow_accounts` | once, on a server from before the account search read every account that follows or is followed |
+| `restore_cut_reviews [--dry-run]` | once, on a server from before imports kept reviews whole: gives back the imported reviews cut at 500 or 2,000 characters or left in Letterboxd's HTML, untouched since, sending nothing |
+| `announce_default_avatars [--dry-run]` | once, on a server from before members without a picture went out with the MovieBuff mark: sends their followers the profile that carries it |
 | `disable_two_factor <username>` | a member lost their phone and backup codes; check who is asking |
 
 - Erase an account from the admin, or with `users.services.erase_account(user)`, never `user.delete()`.
+- Movies, series, seasons and episodes cannot be deleted from the admin, nor a member's series entries: no other server would hear of it. Fold a duplicate movie into the older with `movies.merging.merge_movies(keep=…, drop=…)`.
 - `EXPORT_DIR` holds members' personal data for seven days: keep it out of nginx and out of backups.
 - Without git (code copied in place), install from a release archive, and keep the virtualenv,
   `.env`, `STATIC_ROOT`, `CACHE_DIR`, `EXPORT_DIR` and beat's schedule file outside the code.

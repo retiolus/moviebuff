@@ -4,17 +4,15 @@ from django.db import DatabaseError
 from django.dispatch import receiver
 
 from movies.services import movie_read
-from tv.services import season_read, show_read
+from tv.services.catalogue import season_read, show_read
 
 from .services import store_movie_credits, store_season_credits, store_show_credits
 
 logger = logging.getLogger(__name__)
 
 
-# Credits are a part of what a page shows, never what it stands on: a page, a
-# peer's entry being filed or an import must not fail because who acted in a
-# title could not be written. Each write is its own savepoint, so a transaction
-# around it goes on as if it had not been tried.
+# Credits never make a page fail: each write is its own savepoint, so the surrounding transaction
+# goes on.
 
 
 @receiver(movie_read)

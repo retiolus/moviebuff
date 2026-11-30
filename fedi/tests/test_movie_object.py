@@ -7,7 +7,9 @@ from django.urls import reverse
 
 from fedi.models import FediActivity
 from fedi.services.movies import movie_ap_object
-from movies.models import Movie, MovieAlias, Watched
+from moviebuff.catalogues import SOURCE_WIKIDATA
+from movies.models import Movie, MovieAlias
+from movies.tests.factories import logged
 
 PEER_MOVIE = "https://peer.example/movies/details/4/"
 
@@ -65,6 +67,22 @@ class MovieApObjectTests(TestCase):
         self.assertIn("https://www.themoviedb.org/movie/98", urls)
         self.assertIn("https://www.imdb.com/title/tt0172495/", urls)
 
+    def test_the_object_publishes_what_wikidata_gave_and_only_what_has_an_address(self):
+        for provider, value in (
+            ("wikidata", "Q128518"),
+            ("letterboxd", "gladiator-2000"),
+            ("douban", "1293530"),
+            ("P2603", "4537"),
+        ):
+            self.movie.external_ids.create(provider=provider, value=value, source=SOURCE_WIKIDATA)
+
+        urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
+
+        self.assertIn("https://www.wikidata.org/wiki/Q128518", urls)
+        self.assertIn("https://letterboxd.com/film/gladiator-2000/", urls)
+        self.assertIn("https://movie.douban.com/subject/1293530/", urls)
+        self.assertFalse([url for url in urls if "4537" in url])
+
     def test_the_object_republishes_the_addresses_it_has_been_paired_with(self):
         MovieAlias.objects.create(movie=self.movie, url=PEER_MOVIE)
 
@@ -92,8 +110,8 @@ class MovieAddressNegotiationTests(TestCase):
         )
 
         self.assertEqual(response["Content-Type"], "application/activity+json")
-        # Locale negotiation adds its own entry; only ours has to be there.
         self.assertIn("Accept", response["Vary"].split(", "))
+        self.assertEqual(response["Cache-Control"], "public, max-age=60, stale-while-revalidate=60")
         self.assertEqual(response.json()["type"], "Movie")
 
     def test_a_browser_still_gets_the_page(self):
@@ -130,7 +148,7 @@ class NoteReferencesTheMovieTests(TestCase):
     @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_viewing_points_at_the_movie_and_says_when(self):
         # Half past midnight in Paris, still the day before in UTC.
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=self.movie,
             watched_date=datetime(2026, 10, 3, 22, 30, tzinfo=UTC),
@@ -138,8 +156,7 @@ class NoteReferencesTheMovieTests(TestCase):
 
         obj = FediActivity.objects.order_by("-id").first().payload["object"]
 
-        # The film first, and the words the sentence ends on after it: a
-        # catalogue reads the one entry it knows and steps over the rest.
+        # The film comes first: a catalogue reads the one entry it knows and steps over the rest.
         self.assertEqual(
             obj["tag"][0],
             {

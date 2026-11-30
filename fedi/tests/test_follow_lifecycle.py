@@ -157,3 +157,122 @@ class InboundFollowLifecycleTests(TestCase):
 
         following = FediFollowing.objects.get()
         self.assertEqual(following.state, FediFollowing.ACCEPTED)
+
+    def _follow_of_bob(self, state, follow_ap_id="https://example.com/users/alice/follows/1"):
+        return FediFollowing.objects.create(
+            actor=self.actor,
+            remote_actor_id=self.remote_actor,
+            state=state,
+            follow_ap_id=follow_ap_id,
+        )
+
+    def _answer(self, kind, answered):
+        self._deliver(
+            {
+                "type": kind,
+                "id": f"https://remote.example/{kind.lower()}s/9",
+                "actor": self.remote_actor,
+                "object": answered,
+            }
+        )
+
+    def test_an_answer_naming_something_else_than_our_follow_leaves_it_alone(self):
+        # GoToSocial answers a reply or a Like the same way, under its interaction policies.
+        others = {
+            "a Like": {"type": "Like", "id": "https://example.com/users/alice/likes/3"},
+            "a note's id": "https://example.com/notes/3",
+            "someone else's Follow": {
+                "type": "Follow",
+                "id": "https://example.com/users/carol/follows/2",
+                "actor": "https://example.com/users/carol",
+                "object": self.remote_actor,
+            },
+        }
+        for name, answered in others.items():
+            for kind, state in (
+                ("Reject", FediFollowing.ACCEPTED),
+                ("Accept", FediFollowing.PENDING),
+            ):
+                with self.subTest(kind=kind, answered=name):
+                    FediFollowing.objects.all().delete()
+                    self._follow_of_bob(state)
+
+                    self._answer(kind, answered)
+
+                    self.assertEqual(FediFollowing.objects.get().state, state)
+
+    def test_an_answer_naming_our_follow_by_its_id_settles_it(self):
+        for answered in (
+            "https://example.com/users/alice/follows/1",
+            {"id": "https://example.com/users/alice/follows/1"},
+        ):
+            with self.subTest(answered=answered):
+                FediFollowing.objects.all().delete()
+                self._follow_of_bob(FediFollowing.PENDING)
+
+                self._answer("Accept", answered)
+
+                self.assertEqual(FediFollowing.objects.get().state, FediFollowing.ACCEPTED)
+
+                self._answer("Reject", answered)
+
+                self.assertFalse(FediFollowing.objects.exists())
+
+    def test_an_embedded_follow_of_ours_settles_the_follow_under_any_id(self):
+        # NeoDB answers a follow made again with the id of the first one it accepted.
+        for kept in ("", "https://example.com/users/alice/follows/2"):
+            with self.subTest(kept=kept):
+                FediFollowing.objects.all().delete()
+                self._follow_of_bob(FediFollowing.PENDING, follow_ap_id=kept)
+
+                self._answer(
+                    "Accept",
+                    {
+                        "type": "Follow",
+                        "id": "https://example.com/users/alice/follows/1",
+                        "actor": self.actor.actor_id,
+                        "object": self.remote_actor,
+                    },
+                )
+
+                self.assertEqual(FediFollowing.objects.get().state, FediFollowing.ACCEPTED)
+
+    def test_an_undo_naming_the_follow_by_its_id_removes_the_follower(self):
+        FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id=self.remote_actor,
+            follow_ap_id="https://remote.example/follows/1",
+            inbox="https://remote.example/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+
+        self._deliver(
+            {
+                "type": "Undo",
+                "id": "https://remote.example/undo/3",
+                "actor": self.remote_actor,
+                "object": "https://remote.example/follows/1",
+            }
+        )
+
+        self.assertFalse(FediFollower.objects.exists())
+
+    def test_an_undo_naming_another_id_leaves_the_follower_alone(self):
+        FediFollower.objects.create(
+            actor=self.actor,
+            remote_actor_id=self.remote_actor,
+            follow_ap_id="https://remote.example/follows/1",
+            inbox="https://remote.example/inbox",
+            state=FediFollower.ACCEPTED,
+        )
+
+        self._deliver(
+            {
+                "type": "Undo",
+                "id": "https://remote.example/undo/4",
+                "actor": self.remote_actor,
+                "object": "https://remote.example/likes/1",
+            }
+        )
+
+        self.assertTrue(FediFollower.objects.exists())

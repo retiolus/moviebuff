@@ -1,9 +1,6 @@
-"""Roles: the list of them, making and changing one, and who holds it.
+"""Roles: the list, making and changing one, and who holds it.
 
-A role ranked at or above the reader's own is shown and never offered for
-change; asking to change it anyway is answered 403. One below them carrying a
-permission they lack can be renamed and re-ranked, but neither handed out,
-taken away nor deleted by them.
+A role at or above the reader's is shown but never offered, and 403 if changed anyway.
 """
 
 from django.contrib import messages

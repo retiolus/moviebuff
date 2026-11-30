@@ -1,0 +1,72 @@
+{% load i18n %}
+{% comment %}A connected server's set-once settings, folded. Takes `row`.{% endcomment %}
+{% translate "Something MovieBuff could not read" as unnamed_event %}
+<details class="svc-fold border-top mt-4"{% if row.browse_form.errors or row.linked and row.connection.is_binding %} open{% endif %}>
+  <summary>{% translate "Settings" context "service" %}</summary>
+
+  {% if row.linked %}{% include 'connections/components/live.html' %}{% endif %}
+
+  {% if row.linked and row.service.card_template %}
+  {% comment %}A replaced server is linked again without disconnecting.{% endcomment %}
+  <div class="mb-4">
+    <h3 class="h6">{% translate "Link again" %}</h3>
+    {% include row.service.card_template %}
+  </div>
+  {% endif %}
+
+  {% if row.browse_form %}
+  <form method="post" action="{% url 'connection_browse' row.connection.pk %}" class="mb-4">
+    {% csrf_token %}
+    <h3 class="h6">{% translate "Opening a title on your server" %}</h3>
+    {% for field in row.browse_form %}
+    <div class="mb-2">
+      <label for="{{ field.id_for_label }}" class="form-label small">{{ field.label }}</label>
+      {{ field }}
+      {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="btn btn-outline-primary btn-sm">{% translate "Save" %}</button>
+  </form>
+  {% endif %}
+
+  {% comment %}A code-linked server never needs it read: for a hand-wired one, and to take back a leaked address.{% endcomment %}
+  <details class="svc-fold mb-3">
+    <summary class="small">{% translate "Secret address" %}</summary>
+    <input type="text" class="form-control form-control-sm font-monospace mb-1" readonly
+           aria-label="{% translate 'Secret address' %}"
+           value="{{ request.scheme }}://{{ request.get_host }}{% url 'connection_hook' row.connection.secret %}">
+    <div class="form-text mb-2">{% translate "Anyone holding it can write to your account." %}</div>
+    {% translate "Change the address? Your server stops being heard until you have given it the new one." as confirm_regenerate %}
+    <form method="post" action="{% url 'connection_regenerate' row.connection.pk %}" data-confirm="{{ confirm_regenerate }}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Change the address" %}</button>
+    </form>
+  </details>
+
+  {% if row.recent_events %}
+  <h3 class="h6">{% translate "Lately" %}</h3>
+  <ul class="list-unstyled small mb-4">
+    {% for event in row.recent_events %}
+    <li class="d-flex justify-content-between border-bottom py-2 gap-2">
+      <span>{{ event.summary|default:unnamed_event }}<span class="text-body-secondary d-block">{{ event.created_at|date:"DATETIME_FORMAT" }}</span></span>
+      <span class="text-body-secondary text-end">{{ event.get_status_display }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if row.links %}
+  <h3 class="h6">{% translate "What you have linked" %}</h3>
+  <ul class="list-unstyled small mb-4">
+    {% for link in row.links %}
+    <li class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom py-2">
+      <span>{{ link.title }}{% if link.detail %} <span class="text-body-secondary">{{ link.detail }}</span>{% endif %}</span>
+      <form method="post" action="{% url 'link_forget' row.connection.pk link.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "Forget" %}<span class="visually-hidden">: {{ link.title }}</span></button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</details>

@@ -59,11 +59,11 @@ class InboxSignatureTests(TestCase):
             return inbox(request, self.user.username)
 
     def test_inbox_verifies_signature_over_stored_headers(self):
-        """Header lookup stays case-insensitive once headers come back from the database."""
         following = FediFollowing.objects.create(
             actor=self.actor,
             remote_actor_id=self.sender.actor_id,
             state=FediFollowing.PENDING,
+            follow_ap_id=f"{self.actor.actor_id}/follows/1",
         )
 
         response = self._deliver(self._accept())
@@ -80,6 +80,7 @@ class InboxSignatureTests(TestCase):
             actor=self.actor,
             remote_actor_id=self.sender.actor_id,
             state=FediFollowing.PENDING,
+            follow_ap_id=f"{self.actor.actor_id}/follows/1",
         )
         forged = dict(self._accept(), id=f"{self.sender.actor_id}/accepts/2")
 
@@ -88,6 +89,8 @@ class InboxSignatureTests(TestCase):
         record = FediInboxActivity.objects.get()
         self.assertEqual(record.status, FediInboxActivity.FAILED)
         self.assertEqual(record.last_error, "Bad digest")
+        # What nobody vouches for is not kept.
+        self.assertEqual(record.body, "")
         following.refresh_from_db()
         self.assertEqual(following.state, FediFollowing.PENDING)
         self.assertFalse(FediRemoteKey.objects.exists())

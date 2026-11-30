@@ -1,9 +1,4 @@
-"""TMDB's poster images, read as bytes for a picture drawn on this server.
-
-Only ever from TMDB's own image host, at a path TMDB gave: an address built here
-from a catalogue row, never one somebody typed, so there is nothing to point it
-anywhere else.
-"""
+"""TMDB's poster images, read as bytes from TMDB's own host at a path TMDB gave."""
 
 from __future__ import annotations
 

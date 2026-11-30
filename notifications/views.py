@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -15,30 +15,28 @@ from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from users.models import UserProfile
 
 from .forms import DeviceForm, ForgetDeviceForm
+from .presence import left_view, page_named, seen_in_view
+from .push import where_it_leads
 from .selectors import (
-    FILTERS,
     KINDS_BY_FILTER,
     filter_named,
+    filters_for,
     group_stream,
     lines_for,
+    newest_worth_a_sound,
     seen_at,
     unread_count,
 )
+from .services import linkable, notification_opened
 
-# One line per pile, so a screenful here covers far more than a screenful of a
-# feed does.
+# One line per pile, so a screenful covers far more than a feed's.
 PAGE_SIZE = 30
 
 
 def _mark_as_read(request, when):
     """Move the read marker to now, and say so on the instance already loaded.
 
-    Written with ``update()`` and not by saving the profile: saving one
-    announces a profile change to every follower this member has (see
-    ``users.models.announce_profile_change``), and opening a page is not a
-    change of profile. The instance is corrected by hand afterwards because the
-    bar at the top of *this* page is drawn from it, and would otherwise still
-    be counting what the reader is looking at.
+    ``update()``, not a profile save, which would announce a change to every follower.
     """
     UserProfile.objects.filter(user=request.user).update(notifications_seen_at=when)
     profile = getattr(request.user, "userprofile", None)
@@ -49,14 +47,7 @@ def _mark_as_read(request, when):
 def _offer_to_follow_back(request, lines) -> None:
     """Hang a follow button on every line that is about one person following.
 
-    Only where the pile holds one of them. Twelve hours of follows are one line
-    with three faces on it, and a button under a line naming three people would
-    be a button for whichever of them arrived last — which is not a thing a
-    reader can be asked to work out. Their names are links; the profile is
-    where a pile of them is answered.
-
-    The relationships are read for the page at once, so a screenful of new
-    followers costs one query rather than one apiece.
+    Only where the pile holds one: a button under three names would belong to the last.
     """
     offered = [
         line
@@ -83,11 +74,7 @@ def _offer_to_follow_back(request, lines) -> None:
 def notifications(request):
     """Show what people did, newest pile first.
 
-    Opening the page is what marks it read — that is what a reader means by
-    opening it — and the marker moves only once the lines have been drawn
-    against its old value, so what is new is still shown as new this once.
-    Only the first screenful moves it: scrolling further back is reading older
-    things, not newer ones.
+    Opening marks it read, after the lines are drawn and on the first screenful only.
     """
     chosen = filter_named(request.GET.get("kind", ""))
     marker = seen_at(request.user)
@@ -97,7 +84,8 @@ def notifications(request):
     lines = lines_for(list(page_obj), request.user, marker=marker)
     _offer_to_follow_back(request, lines)
 
-    if page_obj.number == 1 and not wants_page_fragment(request):
+    whole_page = not wants_page_fragment(request)
+    if page_obj.number == 1 and whole_page:
         _mark_as_read(request, timezone.now())
 
     return paged_render(
@@ -106,7 +94,8 @@ def notifications(request):
         "notifications/partials/lines.html",
         {
             "lines": lines,
-            "filters": FILTERS,
+            # A scroll asking for more lines draws no strip.
+            "filters": filters_for(request.user, chosen) if whole_page else [],
             "chosen": chosen,
             "next_page_url": next_page_url,
         },
@@ -114,19 +103,25 @@ def notifications(request):
 
 
 @login_required
+def open_notification(request, pk: int):
+    """Go where a push is about, marking that one notification read on the way.
+
+    A GET, because a tapped notification opens a window and can do nothing else.
+    """
+    row = notification_opened(user=request.user, pk=pk)
+    if row is None:
+        raise Http404
+    return redirect(linkable(where_it_leads(row)) or reverse("notifications"))
+
+
+@login_required
 def notification_count(request):
     """Answer a poll with what is waiting, ready to replace what is on the page.
 
-    Every piece of the answer names the element it replaces rather than being
-    swapped in where the poll sits: the two bars are in different corners, and
-    only one of them is on screen at a time.
-
-    ``on=list`` is the notifications page asking for one thing more — whether
-    anything has arrived under the reader since they opened it. The filter comes
-    with it so that the offer to show it leads back to the list being read, and
-    it is resolved through ``filter_named`` rather than trusted, because it ends
-    up in an address.
+    A page in view asking means the member is here, so no push; a background tab asks with ``away``.
     """
+    if request.GET.get("away") != "1":
+        seen_in_view(request.user.pk, page_named(request.GET.get("page_id")))
     return render(
         request,
         "notifications/partials/counts.html",
@@ -134,9 +129,19 @@ def notification_count(request):
             "count": (waiting := unread_count(request.user)),
             "label": "99+" if waiting > 99 else str(waiting),
             "on_list": request.GET.get("on") == "list",
+            # Resolved, never echoed: it ends up in an address.
             "kind": filter_named(request.GET.get("kind", "")),
+            "ring": newest_worth_a_sound(request.user),
         },
     )
+
+
+@require_POST
+@login_required
+def notification_page_left(request):
+    """Hear that a page went out of view, so a push is not held for it."""
+    left_view(request.user.pk, page_named(request.POST.get("page_id")))
+    return HttpResponse(status=204)
 
 
 # --- Devices -----------------------------------------------------------------
@@ -152,14 +157,10 @@ def _panel():
 def remember_device(request):
     """Take down where to reach this browser when MovieBuff is closed.
 
-    Answers a script rather than a person, so it answers in status codes and
-    says nothing a page would have to render. Called again on every page load
-    while the permission stands, which is what heals a subscription the browser
-    has quietly replaced — nothing else would ever notice.
+    Called again when the address changed or a day went by: heals a silently replaced subscription.
     """
     if not settings.WEBPUSH_ENABLED:
-        # Nothing was minted, so there is nothing to subscribe to. Not an error
-        # on the caller's part, and not something to retry.
+        # Nothing was minted, so there is nothing to subscribe to; not the caller's error, no retry.
         return HttpResponse(status=503)
     form = DeviceForm(request.POST)
     if not form.is_valid():

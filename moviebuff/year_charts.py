@@ -1,22 +1,17 @@
-"""Where each mark of a member's year is drawn, worked out before the template.
+"""Where each mark of a member's year is drawn, as SVG coordinates: the page takes no inline style.
 
-The page's stylesheet takes no inline style, so a bar cannot be given its width
-in the markup: every chart is an SVG whose shapes carry their own coordinates,
-and those are computed here, where they can be tested without a browser.
-Horizontal positions are percentages of the chart's width, which SVG accepts on
-an element without a viewBox and which keeps a circle round however wide the
-screen is.
+Horizontal positions are percentages, valid on an SVG without a viewBox and keeping circles round.
 """
 
 from __future__ import annotations
 
 import datetime
+import math
 
 # How many titles in a day each shade of the calendar starts at.
 SHADES = (1, 2, 4, 8)
 CELL = 15
-# The calendar laid out as months, three across, for a screen too narrow for
-# fifty-three weeks in a row.
+# The calendar as months, three across, for a screen too narrow for fifty-three weeks.
 MONTH_CELL = 13
 MONTH_BLOCK = (100, 98)
 BAR_HEIGHT = 100
@@ -105,14 +100,16 @@ def ribbon(parts: list[tuple[str, int]]) -> list[dict]:
 def columns(counted: list[tuple[int, int]]) -> list[dict]:
     """One column per counted thing, as tall as its share of the tallest.
 
-    A column is never wider than a seventh of the chart, so two decades do not
-    turn into two slabs; the few there are sit in the middle.
+    Never wider than a seventh of the chart; the few there are sit in the middle.
     """
     if not counted:
         return []
     tallest = max(count for _, count in counted)
     share = 100 / max(len(counted), FEWEST_COLUMNS)
     start = (100 - share * len(counted)) / 2
+    # More columns than fit their labels: one label in so many, counted from the tallest.
+    step = math.ceil(len(counted) / FEWEST_COLUMNS)
+    top = next(index for index, (_, count) in enumerate(counted) if count == tallest)
     laid = []
     for index, (label, count) in enumerate(counted):
         height = max(3, round(count / tallest * BAR_HEIGHT))
@@ -127,6 +124,7 @@ def columns(counted: list[tuple[int, int]]) -> list[dict]:
                 "y": BAR_HEIGHT - height,
                 "height": height,
                 "top": count == tallest,
+                "labelled": (index - top) % step == 0,
             }
         )
     return laid

@@ -1,0 +1,34 @@
+{% load i18n %}
+{% comment %}A history brought as a file, or one field per kind for a source with `parts`. Takes `road`.{% endcomment %}
+<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
+  {% csrf_token %}
+  {{ road.form.source }}
+  <ol class="svc-steps">
+    <li>
+      <span class="svc-step-title">{% translate "Download your export" %}</span>
+      {% if road.source.hint %}<p class="small text-body-secondary mb-2">{{ road.source.hint }}</p>{% endif %}
+      {% if road.source.export_url %}
+      <a class="btn btn-outline-primary" href="{{ road.source.export_url }}" target="_blank" rel="noopener noreferrer">
+        {% blocktranslate with name=road.source.label %}Open {{ name }}{% endblocktranslate %}
+        <i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+      </a>
+      {% endif %}
+    </li>
+    <li>
+      {% if road.source.parts %}
+      <span class="svc-step-title">{% translate "Choose the files" %}</span>
+      {% for part in road.source.parts %}
+      <label class="form-label mb-1" for="id_{{ road.source.key }}_{{ part.key }}">{{ part.label }}</label>
+      <input type="file" name="export_{{ part.key }}" id="id_{{ road.source.key }}_{{ part.key }}"
+             class="form-control mb-3" accept="{{ road.source.accepts }}"{% if part.many %} multiple{% endif %}>
+      {% endfor %}
+      {% else %}
+      <label class="svc-step-title" for="{{ road.form.export.id_for_label }}">{% translate "Choose the file" %}</label>
+      <input type="file" name="{{ road.form.export.html_name }}" id="{{ road.form.export.id_for_label }}"
+             class="form-control mb-3" accept="{{ road.source.accepts }}" required>
+      {% endif %}
+      {% for error in road.form.export.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+      <button type="submit" class="btn btn-primary">{% if road.source.parts %}{% translate "Read the files" %}{% else %}{% translate "Read the file" %}{% endif %}</button>
+    </li>
+  </ol>
+</form>

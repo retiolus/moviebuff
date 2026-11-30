@@ -1,10 +1,6 @@
-"""Countries and languages named in the reader's language, as ISO names them.
+"""Countries and languages in the reader's language, from ISO's lists as pycountry ships them.
 
-The names and their translations are the iso-codes project's, as pycountry ships
-them: every language the site may be read in has them already, so nobody
-translates a country here. A country gone since — the Soviet Union, Yugoslavia
-— is one TMDB still files old films under, and ISO keeps it among its former
-countries.
+TMDB still files old films under countries gone since; ISO keeps them as former countries.
 """
 
 from __future__ import annotations

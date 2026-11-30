@@ -1,11 +1,4 @@
-"""Naming a title by every id it has, in both directions.
-
-TMDB is what this catalogue is built on, but it is not what identity *is*: a
-film TMDB has never listed still has to be nameable, and a peer that knows a
-title under one catalogue's number has to land on the title this server holds
-rather than on a second copy of it. These are the cases where that is the
-difference between agreeing and quietly disagreeing.
-"""
+"""Naming a title by every id it has, in both directions."""
 
 from unittest.mock import patch
 
@@ -16,7 +9,7 @@ from fedi.services.movies import (
     movie_from_catalogue_object,
 )
 from fedi.services.tv import ensure_subject_from_note, tv_ap_object, tv_identity
-from moviebuff.catalogues import SOURCE_MAPPING
+from moviebuff.catalogues import SOURCE_MAPPING, SOURCE_PEER, SOURCE_TMDB, SOURCE_WIKIDATA
 from movies.models import Movie, MovieAlias, MovieExternalId
 from movies.selectors import resolve_movie
 from tv.models import TvEpisode, TvExternalId, TvSeason, TvShow
@@ -52,8 +45,12 @@ class MoviePublishesEveryIdTests(TestCase):
         )
 
     def test_the_object_carries_the_catalogues_beyond_tmdb_and_imdb(self):
-        MovieExternalId.objects.create(movie=self.movie, provider="mal", value="43")
-        MovieExternalId.objects.create(movie=self.movie, provider="anidb", value="61")
+        MovieExternalId.objects.create(
+            movie=self.movie, provider="mal", value="43", source=SOURCE_MAPPING
+        )
+        MovieExternalId.objects.create(
+            movie=self.movie, provider="anidb", value="61", source=SOURCE_MAPPING
+        )
 
         urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
 
@@ -64,11 +61,36 @@ class MoviePublishesEveryIdTests(TestCase):
 
     def test_a_film_tmdb_never_listed_still_names_itself(self):
         orphan = Movie.objects.create(title="Doujin", overview="", tmdb_poster_path="")
-        MovieExternalId.objects.create(movie=orphan, provider="mal", value="99999")
+        MovieExternalId.objects.create(
+            movie=orphan, provider="mal", value="99999", source=SOURCE_MAPPING
+        )
 
         urls = [r["url"] for r in movie_ap_object(orphan)["external_resources"]]
 
         self.assertEqual(urls, ["https://myanimelist.net/anime/99999"])
+
+    def test_what_only_a_peer_said_is_believed_here_and_not_repeated(self):
+        # A catalogue that files titles by these ids would take one peer's
+        # mistake for this server's word.
+        MovieExternalId.objects.create(
+            movie=self.movie, provider="wikidata", value="Q1", source=SOURCE_PEER
+        )
+
+        urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
+
+        self.assertNotIn("https://www.wikidata.org/wiki/Q1", urls)
+        self.assertEqual(resolve_movie("wikidata", "Q1"), self.movie)
+
+    def test_the_best_source_speaks_for_a_catalogue_held_twice(self):
+        for value, source in (("1", SOURCE_WIKIDATA), ("2", SOURCE_MAPPING)):
+            MovieExternalId.objects.create(
+                movie=self.movie, provider="mal", value=value, source=source
+            )
+
+        urls = [r["url"] for r in movie_ap_object(self.movie)["external_resources"]]
+
+        self.assertIn("https://myanimelist.net/anime/2", urls)
+        self.assertNotIn("https://myanimelist.net/anime/1", urls)
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
@@ -133,8 +155,7 @@ class MovieReadsEveryIdTests(TestCase):
         self.assertEqual([a.url for a in MovieAlias.objects.all()], [PEER_PAGE])
 
     def test_a_bag_naming_two_films_settles_on_the_surest_and_merges_neither(self):
-        # A merge deletes a row; a stale id in somebody else's payload is not
-        # grounds for that.
+        # A merge deletes a row; a stale id in somebody else's payload is not grounds for that.
         anchored = Movie.objects.create(
             tmdb_id=9323, title="Ghost in the Shell", overview="", tmdb_poster_path=""
         )
@@ -162,14 +183,39 @@ class ShowIdentityTests(TestCase):
         self.assertEqual(tv_identity(self.show, "show"), {"type": "show", "tmdb_id": 1396})
 
     def test_a_show_with_other_ids_carries_them_all(self):
-        TvExternalId.objects.create(show=self.show, provider="tvdb", value="81189")
+        TvExternalId.objects.create(
+            show=self.show, provider="tvdb", value="81189", source=SOURCE_TMDB
+        )
 
         identity = tv_identity(self.show, "show")
 
         self.assertEqual(identity["ids"], {"tmdb": 1396, "tvdb": "81189"})
 
+    def test_what_only_a_peer_said_is_not_repeated_on_a_note_either(self):
+        TvExternalId.objects.create(show=self.show, provider="tvmaze", value="169")
+
+        self.assertNotIn("ids", tv_identity(self.show, "show"))
+
+    def test_an_identifier_kept_under_a_wikidata_property_never_travels(self):
+        # Kept to recognise the show by here; it has no address, and a hundred of
+        # them would ride on every note.
+        TvExternalId.objects.create(
+            show=self.show, provider="tvdb", value="81189", source=SOURCE_TMDB
+        )
+        TvExternalId.objects.create(
+            show=self.show, provider="P3138", value="2154", source=SOURCE_WIKIDATA
+        )
+
+        identity = tv_identity(self.show, "show")
+        urls = [r["url"] for r in tv_ap_object(self.show, "show")["external_resources"]]
+
+        self.assertEqual(identity["ids"], {"tmdb": 1396, "tvdb": "81189"})
+        self.assertFalse([url for url in urls if "2154" in url])
+
     def test_the_object_publishes_the_addresses_of_all_of_them(self):
-        TvExternalId.objects.create(show=self.show, provider="mal", value="43")
+        TvExternalId.objects.create(
+            show=self.show, provider="mal", value="43", source=SOURCE_MAPPING
+        )
 
         urls = [r["url"] for r in tv_ap_object(self.show, "show")["external_resources"]]
 

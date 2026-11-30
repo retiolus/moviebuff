@@ -1,10 +1,6 @@
-"""The rule the suite is held to, asserted like anything else.
+"""The suite's cache isolation, asserted like anything else.
 
-Sibling of ``test_no_network.py``: what the runner does is said here so that
-removing it fails now, rather than months later in a module that quietly stopped
-exercising the branch it was written for. The failure a cache leak causes is the
-kind nobody goes looking for — a guard says no, a side effect never happens, and
-the assertions still pass.
+A cache leak is invisible: a guard says no, a side effect never happens, the assertions still pass.
 """
 
 from django.core.cache import cache
@@ -17,9 +13,8 @@ class NoSharedCacheTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        # Stands in for whatever ran before: the cache is the one thing a
-        # rolled-back transaction does not take away with it, and setUpClass is
-        # the last moment before a test of this class begins.
+        # A rolled-back transaction does not clear the cache; setUpClass is the last moment before
+        # the class runs.
         cache.set(KEY, "from before")
 
     def test_a_test_does_not_inherit_what_was_written_before_it(self):

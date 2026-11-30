@@ -54,8 +54,6 @@ class ReplyReactionTests(TestCase):
         )
 
     def test_a_peer_s_answer_is_a_post_this_server_holds(self):
-        # It is held as a reply and nowhere else, which is exactly why the one
-        # kind of post that could not be liked or boosted was the answer.
         answer = peer_answer(self.NOTE)
         self.assertEqual(known_post(answer.ap_id, reader=None)["id"], answer.ap_id)
 
@@ -67,7 +65,10 @@ class ReplyReactionTests(TestCase):
 
     def test_liking_an_answer_tells_whoever_wrote_it(self):
         answer = peer_answer(self.NOTE)
-        with patch("fedi.tasks.send_to_actor.delay") as sent:
+        with (
+            patch("fedi.tasks.send_to_actor.delay") as sent,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             reaction = put_reaction(self.actor, FediReaction.LIKE, answer.ap_id)
         self.assertIsNotNone(reaction)
         _actor_id, target, payload = sent.call_args.args
@@ -77,7 +78,7 @@ class ReplyReactionTests(TestCase):
 
     def test_an_answer_carries_what_has_been_put_on_it(self):
         answer = peer_answer(self.NOTE)
-        with patch("fedi.tasks.send_to_actor.delay"):
+        with patch("fedi.tasks.send_to_actor.delay"), self.captureOnCommitCallbacks(execute=True):
             put_reaction(self.actor, FediReaction.LIKE, answer.ap_id)
         strip_replies([answer], self.actor)
         self.assertEqual(answer.reactions["likes"], 1)
@@ -94,8 +95,6 @@ class ReplyReactionTests(TestCase):
         answer = peer_answer(self.NOTE)
         strip_replies([answer], self.actor)
         self.client.force_login(self.user)
-        # Straight at the endpoint the control posts to, which is the same one
-        # a post's own heart uses.
         response = self.client.post("/posts/like", {"note_id": answer.ap_id, "next": "/local"})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(

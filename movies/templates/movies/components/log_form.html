@@ -13,15 +13,17 @@
 
   {% include 'moviebuff/components/viewing_date_fields.html' %}
 
-  {% include 'movies/components/rating_input.html' with field=form.rating %}
+  {% if not form.rewatch_of %}
+  {% include 'moviebuff/components/rating_input.html' with field=form.rating %}
 
-  <div class="mb-3">
-    <label class="form-label" for="{{ form.review.id_for_label }}">{{ form.review.label }}</label>
-    {{ form.review }}
-    {# The id is the one Django points aria-describedby at. #}
-    <div class="form-text" id="{{ form.review.auto_id }}_helptext">{{ form.review.help_text }}</div>
-    {% for error in form.review.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+  {% include 'moviebuff/components/review_field.html' %}
+
+  <div class="form-check mb-3">
+    {{ form.spoiler }}
+    <label class="form-check-label" for="{{ form.spoiler.id_for_label }}">{{ form.spoiler.label }}</label>
+    <div class="form-text" id="{{ form.spoiler.auto_id }}_helptext">{{ form.spoiler.help_text }}</div>
   </div>
+  {% endif %}
 
   {% include 'moviebuff/components/visibility_field.html' with field=form.visibility %}
 

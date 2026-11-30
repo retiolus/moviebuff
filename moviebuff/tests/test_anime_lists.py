@@ -1,9 +1,6 @@
 """Reading the anime id mapping, and what its shape forces us to drop.
 
-The file is a join of two community lists and its irregularities are not edge
-cases: a film's TMDB id arrives as a list that sometimes holds several, and a
-series is named once per season. Both decide what may be filed and against what,
-so both are pinned down here rather than discovered against a live catalogue.
+A film's TMDB id arrives as a list that may hold several; a series is named once per season.
 """
 
 from django.test import SimpleTestCase
@@ -41,12 +38,9 @@ class MovieMappingTests(SimpleTestCase):
         )
 
     def test_an_entry_naming_several_films_names_none(self):
-        # Twenty-two of them do. Which film the ids belong to has no answer.
         self.assertEqual(mappings_in([movie_entry([128, 129])]), [])
 
     def test_a_film_is_never_given_an_imdb_id_here(self):
-        # It is a canonical anchor on the film's own row, and the secondary table
-        # refuses it.
         (mapping,) = mappings_in([movie_entry([128], imdb_id=["tt0119698"])])
 
         self.assertNotIn("imdb", mapping.ids)
@@ -66,8 +60,6 @@ class SeriesMappingTests(SimpleTestCase):
         self.assertIsNone(mapping.season_number)
 
     def test_a_series_named_several_times_is_filed_season_by_season(self):
-        # The common case for a long-running anime: one entry per season, each
-        # with its own MyAnimeList number.
         mappings = mappings_in(
             [
                 tv_entry(26209, mal_id=290, anidb_id=1, season={"tmdb": 1}),
@@ -80,8 +72,7 @@ class SeriesMappingTests(SimpleTestCase):
         self.assertEqual([m.ids["mal"] for m in mappings], ["290", "396", "1124"])
 
     def test_one_of_several_entries_with_no_season_number_is_dropped(self):
-        # Filing it against the series would claim the whole series is what this
-        # one number names, which is exactly what being one of several denies.
+        # A number that is one of several does not name the whole series.
         mappings = mappings_in(
             [
                 tv_entry(26209, mal_id=290, season={"tmdb": 1}),
@@ -92,8 +83,7 @@ class SeriesMappingTests(SimpleTestCase):
         self.assertEqual([m.ids["mal"] for m in mappings], ["290"])
 
     def test_where_an_entry_starts_inside_its_season_is_kept(self):
-        # Two entries can share one season — 397 pairs of series and season are
-        # named more than once — and this is what tells them apart.
+        # 397 series/season pairs are named more than once: the entry tells them apart.
         mappings = mappings_in(
             [
                 tv_entry(26209, mal_id=290, season={"tmdb": 1}),
@@ -128,8 +118,6 @@ class ReadingTheFileTests(SimpleTestCase):
         self.assertEqual(mappings_in(["not an entry", 42, None]), [])
 
     def test_an_entry_with_no_tmdb_id_at_all_is_passed_over(self):
-        # Four fifths of the file: an anime TMDB has never listed cannot be
-        # joined to this catalogue, whatever else it is numbered by.
         self.assertEqual(mappings_in([{"type": "TV", "mal_id": 290}]), [])
 
     def test_a_copy_on_disk_that_is_not_there_reads_as_nothing(self):

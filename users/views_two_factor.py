@@ -1,9 +1,6 @@
 """Signing in with a second step, and turning that step on and off.
 
-A member with two-step sign-in on is not signed in by their password: the
-password only earns the page asking for a code, and it is the code that signs
-them in. What the password earned is kept in the session for a few minutes and
-for that one account, and goes with the first right code or with the clock.
+The password only earns the code page: kept in the session for minutes, for that account.
 """
 
 import time
@@ -20,6 +17,7 @@ from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django_otp import login as otp_login
 from django_otp.plugins.otp_static.models import StaticDevice
 
@@ -50,8 +48,7 @@ from .two_factor import (
 from .views_sign_up import remember_pending
 
 PENDING = "two_factor_pending"
-# Long enough to find the phone and open the app, short enough that a password
-# typed on a shared screen is not a door left open for the next person.
+# Long enough to find the phone, short enough that a password typed on a shared screen is no door.
 PENDING_SECONDS = 300
 
 SECURITY_TAB = "?tab=security"
@@ -78,8 +75,7 @@ class LoginView(auth_views.LoginView):
             return super().form_valid(form)
         self.request.session[PENDING] = {
             "user": user.pk,
-            # What the password was when it was given: a change of it since then
-            # voids the sign-in, as it voids every signed-in session.
+            # The password as given: changing it since voids the sign-in, as it voids sessions.
             "auth_hash": user.get_session_auth_hash(),
             "backend": user.backend,
             "next": self.get_success_url(),
@@ -91,8 +87,7 @@ class LoginView(auth_views.LoginView):
 def _pending_user(request):
     """Return the account whose password was just given, and whether one had been.
 
-    The second answer tells a sign-in that ran out of time from a visit that
-    never began one.
+    The second answer tells a timed-out sign-in from a visit that never began one.
     """
     pending = request.session.get(PENDING)
     if not pending:
@@ -111,6 +106,7 @@ def _pending_user(request):
     return user, pending, False
 
 
+@sensitive_post_parameters()
 @never_cache
 def login_verify(request):
     user, pending, timed_out = _pending_user(request)
@@ -162,13 +158,13 @@ def _say_codes_left(request, user) -> None:
     messages.warning(request, f"{said} {advice}")
 
 
+@sensitive_post_parameters()
 @never_cache
 @login_required
 def two_factor_enrol(request):
     """Show the secret to put in an app, and turn the second step on with its first code.
 
-    Every other session of the account ends with it: one opened with a password
-    somebody else learned is exactly what the member is shutting out.
+    Every other session ends with it: one opened with a leaked password is what is being shut out.
     """
     if has_two_factor(request.user):
         return redirect(reverse("settings") + SECURITY_TAB)
@@ -201,8 +197,7 @@ def two_factor_enrol(request):
 def _sign_out_elsewhere(request) -> None:
     """End the member's other sessions now, and once more in a minute.
 
-    The second sweep is for a sign-in that was under way during the first,
-    whose session is saved only as its request ends.
+    The second sweep catches a sign-in under way, whose session saves as its request ends.
     """
     keep = request.session.session_key
     end_other_sessions(request.user, keep=keep)
@@ -221,8 +216,7 @@ def _password_and_code(request, template: str, on_success):
         return render(request, template, {"form": form})
     if not form.is_valid():
         return render(request, template, {"form": form}, status=400)
-    # Spent only once the password is right: a session alone must not be able to
-    # use up the tries the owner will need.
+    # Spent only once the password is right: a session alone must not use up the owner's tries.
     if not within_tries(request.user):
         form.add_error(None, _("Too many tries. Wait a few minutes and try again."))
         return render(request, template, {"form": form}, status=429)
@@ -234,6 +228,7 @@ def _password_and_code(request, template: str, on_success):
     return render(request, template, {"form": form}, status=400)
 
 
+@sensitive_post_parameters()
 @never_cache
 @login_required
 def two_factor_codes(request):
@@ -247,6 +242,7 @@ def two_factor_codes(request):
     return _password_and_code(request, "users/two_factor_renew.html", renewed)
 
 
+@sensitive_post_parameters()
 @login_required
 def two_factor_off(request):
     """Turn the second step off, with the password and a code from it."""

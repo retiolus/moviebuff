@@ -1,8 +1,4 @@
-/* Installed app behaviour: register the worker, offer the install, announce updates.
- *
- * Everything here is an enhancement. With scripting off the site is unchanged,
- * only the offline fallback and the install offer are missing.
- */
+/* Installed app: register the worker, offer the install, announce updates. */
 (function () {
     'use strict';
 
@@ -47,7 +43,6 @@
         try {
             window.localStorage.setItem(HINT_KEY, String(Date.now()));
         } catch (error) {
-            /* Private browsing: the offer simply comes back next time. */
         }
     }
 
@@ -64,7 +59,6 @@
         }
     }
 
-    /* --- Installation ------------------------------------------------------ */
 
     var offer = document.getElementById('pwa-install');
     var iosHint = document.getElementById('pwa-ios');
@@ -106,7 +100,6 @@
         event.preventDefault();
         deferredPrompt = event;
         revealTriggers();
-        /* A browser that can install in one tap makes the manual recipe noise. */
         hide(iosHint);
         if (!dismissedRecently()) {
             show(offer);
@@ -131,7 +124,6 @@
         }
     }
 
-    /* --- Worker registration and updates ----------------------------------- */
 
     if (!('serviceWorker' in window.navigator) || !workerUrl) {
         return;
@@ -156,7 +148,7 @@
     }
 
     window.navigator.serviceWorker.addEventListener('controllerchange', function () {
-        /* The first worker claims the page on the very first visit: not an update. */
+        /* The first worker claims the page on the first visit: not an update. */
         if (!hadController || reloading) {
             return;
         }
@@ -183,7 +175,6 @@
                 });
             })
             .catch(function () {
-                /* Without a worker the site still works; only offline support is lost. */
             });
     });
 }());

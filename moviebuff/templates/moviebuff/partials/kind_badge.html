@@ -1,0 +1,9 @@
+{% load i18n %}
+{% comment %}Top-left corner of a positioned parent; kind is "tv" for a series, else a movie.{% endcomment %}
+{% if kind == 'tv' %}
+<span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
+      title="{% translate 'Series' %}"><i class="bi bi-tv" aria-hidden="true"></i><span class="visually-hidden">{% translate "Series" %}</span></span>
+{% else %}
+<span class="badge text-bg-dark position-absolute top-0 start-0 m-1 opacity-75"
+      title="{% translate 'Movie' %}"><i class="bi bi-film" aria-hidden="true"></i><span class="visually-hidden">{% translate "Movie" %}</span></span>
+{% endif %}

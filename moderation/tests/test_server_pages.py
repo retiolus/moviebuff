@@ -193,6 +193,11 @@ class AboutTests(TestCase):
             with self.subTest(page=name):
                 self.assertContains(page, f'href="{reverse(name)}"')
 
+    def test_every_page_credits_tmdb_as_its_terms_require(self):
+        page = self.client.get(reverse("search"))
+
+        self.assertContains(page, "not endorsed or certified by TMDB")
+
     def test_an_address_for_the_authorities_alone_is_still_published(self):
         instance_update(by=self.root, authorities_email="police@example.org")
 

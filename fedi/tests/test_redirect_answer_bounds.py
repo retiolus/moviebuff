@@ -1,8 +1,6 @@
 """A peer answering "over there" costs a bounded read at every door out of this server.
 
-``requests`` reads a redirect's whole body, inflated, even with redirects off and
-even when told to stream, before the call returns. Only a real exchange shows it:
-a mock of the dial has no ``Session.send`` in it.
+``requests`` reads a redirect's whole body, inflated, even with redirects off or stream set.
 """
 
 import gzip
@@ -16,7 +14,8 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from connectors.jellyfin_connector import JellyfinConnector, ServerRefused
+from connectors.jellyfin_connector import JellyfinConnector
+from connectors.media_server import ServerRefused
 from fedi import tasks
 from fedi.models import FediActivity, FediDelivery, FediFollower
 from fedi.services.collections import fetch_page
@@ -74,11 +73,7 @@ class RedirectAnswerBoundsTests(TestCase):
         self.addCleanup(judged.stop)
 
     def warm_up(self, door, **served):
-        """Go through ``door`` once on a plain redirect, before anything is measured.
-
-        The first time in a process, a door loads the code and templates behind it,
-        which is no part of what an answer costs.
-        """
+        """Go through ``door`` once on a plain redirect, before anything is measured."""
         with AnsweringPeer(a_plain_redirect(), **served) as peer:
             found = door(peer)
         if isinstance(found, requests.Response):

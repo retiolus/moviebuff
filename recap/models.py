@@ -10,12 +10,7 @@ from moviebuff.visibility import FOR_A_FOLLOWER
 
 
 class Recap(models.Model):
-    """One member's recap of one year: the facts on the day it was made, and its key.
-
-    Whoever has the key reads it, with no account; nothing else leads to it.
-    Taking it back deletes the row, so the old key opens nothing and a new
-    recap gets a new one.
-    """
+    """One member's recap of a year, read by anyone with its key; taking it back deletes the row."""
 
     class Audience(models.TextChoices):
         PUBLIC = "public", _("Public entries")
@@ -32,8 +27,7 @@ class Recap(models.Model):
     # moviebuff.year_facts.snapshot of the year, as it stood at made_at.
     facts = models.JSONField()
     made_at = models.DateTimeField()
-    # The picture a link preview shows, drawn after made_at by recap.tasks; empty
-    # until then, and whenever the posters it needs could not be drawn at all.
+    # The link preview's picture, drawn by recap.tasks; empty until then or if it could not be.
     card = models.BinaryField(null=True, blank=True, editable=False)
     card_drawn_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -67,10 +61,7 @@ class Recap(models.Model):
 
 
 class BannerDismissal(models.Model):
-    """A member who closed the banner telling them their recap of a year is ready.
-
-    Kept on the account, so no device of theirs shows it again.
-    """
+    """A member who closed the banner announcing a year's recap, on every device of theirs."""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recap_banners_closed"

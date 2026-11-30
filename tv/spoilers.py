@@ -1,15 +1,6 @@
 """How far a member has got into each series they mean to see, and what lies past it.
 
-A post about an episode spoils it only for somebody who is going to watch it and
-has not yet: a reader who never meant to see the series has nothing to lose, and
-one who finished it or dropped it has nothing left to lose. So a series is
-guarded while it is under way or on the watchlist, and not once it is watched to
-the end — whatever else a reader has seen of it.
-
-Where they are is the furthest episode they logged, not the set of episodes
-they logged: somebody who skipped S02E04 and is on S03 is not spoiled by a post
-about S02E04. The specials stand outside the run, so one is past a reader only
-until they have seen that special itself.
+Guarded while under way or on the watchlist; position is the furthest episode logged.
 """
 
 from __future__ import annotations
@@ -47,10 +38,7 @@ class Position:
     def where(self) -> dict:
         """Say where the member is, for the line folded words are read behind.
 
-        The furthest episode logged, or the last season finished when that is
-        further — a season marked watched ticks nothing, and reading that as
-        "not started" would be telling somebody three seasons in that they are
-        at the beginning.
+        The furthest episode logged, or the last season finished: marking a season ticks nothing.
         """
         if self.furthest and self.furthest[0] > self.finished_through:
             return {"at": self.label}
@@ -61,8 +49,7 @@ class Position:
     def is_behind(self, season, episode=None) -> bool:
         """Whether a post about this season or episode is ahead of the member.
 
-        A season is ahead until it is finished: its standing says so, or the
-        member has moved on to a later one.
+        A season is ahead until finished, or until the member has moved on to a later one.
         """
         if season is None or season in self.seasons_done:
             return False
@@ -78,11 +65,7 @@ class Position:
 
 
 def positions(user) -> dict[int, Position]:
-    """Map each series the member is guarded on to where they stand in it.
-
-    Five queries however many series there are, so a page builds it once for
-    everything it draws.
-    """
+    """Map each series the member is guarded on to where they stand in it, in five queries."""
     if not user.is_authenticated:
         return {}
     progress = TvProgress.objects.live().filter(user=user)
@@ -126,9 +109,7 @@ def positions(user) -> dict[int, Position]:
 def spoiler_on(user, subject) -> dict:
     """Return where ``user`` stands, when what is said about ``subject`` is past them.
 
-    Empty when it is not, when the subject is a whole series, or when they asked
-    to read everything. The shape a card's ``spoiler`` has, so the line above
-    folded words is drawn from one template wherever it is.
+    Empty when not, for a whole series, or when they asked to read everything.
     """
     profile = getattr(user, "userprofile", None) if user.is_authenticated else None
     if not getattr(profile, "hides_spoilers", False):

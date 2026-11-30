@@ -3,6 +3,7 @@
 from django.test import TestCase, override_settings
 
 from fedi.cards import MOVIE, build_card
+from fedi.services.tv import ensure_subject_from_note
 from movies.models import Movie
 from tv.models import TvEpisode, TvSeason, TvShow
 
@@ -48,7 +49,6 @@ class MovieSubjectTests(TestCase):
         )
 
     def test_a_film_is_named_and_dated_apart(self):
-        # The card draws the two differently, so it is handed the two.
         card = build_card({"id": "https://remote/note/1"}, movie=self.movie)
         self.assertEqual(card["kind"], MOVIE)
         self.assertEqual(card["title"], "Dune: Part Two")
@@ -58,7 +58,6 @@ class MovieSubjectTests(TestCase):
     def test_a_film_states_how_long_it_runs_and_what_it_is(self):
         card = build_card({"id": "https://remote/note/1"}, movie=self.movie)
         self.assertEqual(card["details"]["runtime"], 166)
-        # One genre and not the list: a card states, it does not catalogue.
         self.assertEqual(card["details"]["genre"], "Science Fiction")
 
     def test_a_film_nobody_has_enriched_states_nothing_it_does_not_know(self):
@@ -109,8 +108,6 @@ class TvSubjectTests(TestCase):
         cls.episode = TvEpisode.objects.create(season=cls.season, episode_number=7, name="Legacy")
 
     def test_a_series_is_what_the_card_names_at_every_level(self):
-        # A season of Severance is Severance; which season it was is stated
-        # beside the title rather than folded into it.
         for level in ("show", "season", "episode"):
             with self.subTest(level=level):
                 card = build_card(tv_note(level, season_number=2, episode_number=7))
@@ -141,11 +138,17 @@ class TvSubjectTests(TestCase):
         self.assertEqual(card["details"]["genre"], "Drama")
 
     def test_a_series_we_do_not_hold_is_still_drawn_as_what_it_is(self):
-        # The note names the level and the numbers under it, which is enough to
-        # say "episode" rather than leaving the card with an untyped title.
         self.show.delete()
         card = build_card(tv_note("episode", season_number=2, episode_number=7))
         self.assertEqual(card["kind"], "episode")
         self.assertEqual(card["title"], "Severance")
         self.assertEqual(card["details"]["season_number"], 2)
         self.assertEqual(card["details"]["episode_number"], 7)
+
+    def test_an_episode_this_server_cannot_place_is_not_taken_for_its_season(self):
+        obj = tv_note("episode", season_number=2, episode_number=11)
+        obj["tag"][0].update(
+            type="TVSeason", href=f"https://example.com{self.season.get_absolute_url()}"
+        )
+
+        self.assertIsNone(ensure_subject_from_note(obj))

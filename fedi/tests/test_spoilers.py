@@ -11,7 +11,8 @@ from django.utils import timezone, translation
 from fedi.cards import build_card, local_author
 from fedi.spoilers import guard
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.services import quick_watch, set_watched, set_watchlist
+from tv.services.viewings import quick_watch, set_watched
+from tv.services.watchlist import set_watchlist
 
 
 def episode_note(episode_number, *, review="The twist at the end!", spans=None):
@@ -124,7 +125,6 @@ class SpoilerGuardTests(TestCase):
         self.assertEqual(card["spoiler"], {"at": "S01E03"})
 
     def test_a_long_sitting_at_the_series_level_is_folded_by_its_last_episode(self):
-        """Past a few stretches the card stops spelling them out; it still knows the last."""
         self.reach(1)
         note = {
             **episode_note(

@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}Takes `prefix`, `newest_first`, `default_newest`. The default order is sent as no value, so it follows the view when another field changes it.{% endcomment %}
+<label class="form-label" for="{{ prefix }}-sort">{% translate "Sort by" %}</label>
+<select class="form-select" id="{{ prefix }}-sort" name="sort">
+  <option value="{% if default_newest %}oldest{% endif %}"{% if not newest_first %} selected{% endif %}>{% translate "Oldest first" %}</option>
+  <option value="{% if not default_newest %}newest{% endif %}"{% if newest_first %} selected{% endif %}>{% translate "Newest first" %}</option>
+</select>

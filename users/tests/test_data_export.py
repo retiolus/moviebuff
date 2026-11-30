@@ -30,10 +30,12 @@ from fedi.models import (
 from imports.models import ImportJob
 from lists.models import List, ListEntry, ListMember, Role
 from moderation.models import AccountDecision, AccountNote, Appeal
-from movies.models import Movie, Watched, Watchlist
+from movies.models import Movie
+from movies.tests.factories import logged, shelved
 from notifications.models import Notification, PushDevice
 from recap.models import Recap
-from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, TvWatchlist
+from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
+from tv.tests.factories import logged_watch
 from users.models import (
     EXPORT_EVERY,
     EXPORT_KEPT_FOR,
@@ -60,7 +62,6 @@ MODERATOR = "moderator-name-must-not-leave"
 
 
 def note_activity(actor, kind, uuid, **extra):
-    """An activity carrying a note, as the member's entries publish them."""
     note_id = f"https://localhost:8000/notes/{uuid}"
     return FediActivity.objects.create(
         actor=actor,
@@ -83,8 +84,6 @@ def note_activity(actor, kind, uuid, **extra):
 
 
 class ArchiveCase(TestCase):
-    """A member with something in every table the archive reads, and a place to put it."""
-
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(
@@ -120,30 +119,33 @@ class ArchiveCase(TestCase):
         )
         cls.dune = Movie.objects.create(tmdb_id=1, title="Dune", overview="", tmdb_poster_path="")
         day = timezone.make_aware(datetime(2024, 3, 1))
-        Watched.objects.create(
-            user=cls.user, movie=cls.heat, watched_date=day, rating=3.5, review="Cold and great."
+        logged(
+            user=cls.user,
+            movie=cls.heat,
+            watched_date=day,
+            rating=3.5,
+            review="Cold and great.",
+            spoiler=True,
         )
-        Watched.objects.create(
-            user=cls.user, movie=cls.heat, watched_date=day + timedelta(days=9), rating=4.26
-        )
-        Watched.objects.create(user=cls.user, movie=cls.alien, watched_date=day, rating=0.0)
-        cls.taken_back = Watched.objects.create(
+        logged(user=cls.user, movie=cls.heat, watched_date=day + timedelta(days=9), rating=4.26)
+        logged(user=cls.user, movie=cls.alien, watched_date=day, rating=0.0)
+        cls.taken_back = logged(
             user=cls.user,
             movie=cls.dune,
             watched_date=day,
             rating=5.0,
             removed_at=timezone.now(),
         )
-        Watched.objects.create(user=cls.other, movie=cls.heat, watched_date=day, rating=1.0)
-        Watchlist.objects.create(user=cls.user, movie=cls.dune)
-        Watchlist.objects.create(user=cls.user, movie=cls.alien, removed_at=timezone.now())
+        logged(user=cls.other, movie=cls.heat, watched_date=day, rating=1.0)
+        shelved(user=cls.user, movie=cls.dune)
+        shelved(user=cls.user, movie=cls.alien, removed_at=timezone.now())
 
     @classmethod
     def make_series(cls):
         cls.show = TvShow.objects.create(tmdb_id=99, title="Twin Peaks", overview="")
         season = TvSeason.objects.create(show=cls.show, season_number=1, name="Season 1")
         cls.episode = TvEpisode.objects.create(season=season, episode_number=2, name="Zen")
-        TvWatch.objects.create(
+        logged_watch(
             user=cls.user,
             episode=cls.episode,
             watched_date=timezone.now(),
@@ -272,7 +274,6 @@ class ArchiveCase(TestCase):
         self.addCleanup(override.disable)
 
     def build(self, user=None) -> DataExport:
-        """Ask for an archive as the member would, and let the worker make it."""
         export = DataExport.objects.create(user=user or self.user)
         with self.captureOnCommitCallbacks(execute=True):
             self.assertTrue(build_data_export(export.pk))
@@ -322,9 +323,11 @@ class ArchiveContentTests(ArchiveCase):
         self.assertEqual(account["username"], "ada")
         self.assertEqual(account["email"], "ada@example.test")
         self.assertEqual(account["activitypub_id"], self.actor.actor_id)
+        self.assertIn("last_seen_on", account)
         self.assertEqual(account["profile"]["display_name"], "Ada L.")
         self.assertIs(account["settings"]["push_on_like"], True)
         self.assertIs(account["settings"]["push_on_boost"], False)
+        self.assertIs(account["settings"]["swipes_tabs"], True)
         self.assertIn("default_visibility", account["settings"])
 
     def test_the_films_with_the_viewings_taken_back(self):
@@ -338,7 +341,7 @@ class ArchiveContentTests(ArchiveCase):
         self.assertEqual(
             heat["film"], {"title": "Heat", "year": 1995, "tmdb_id": 949, "imdb_id": "tt0113277"}
         )
-        self.assertEqual(heat["rating"], 3.5)
+        self.assertEqual((heat["rating"], heat["spoiler"]), (3.5, True))
         dune = next(v for v in viewings if v["film"]["title"] == "Dune")
         self.assertIsNotNone(dune["removed_at"])
         self.assertEqual(len(films["watchlist"]), 2)
@@ -470,7 +473,6 @@ class ArchiveContentTests(ArchiveCase):
         self.assertIn("ada", readme)
         self.assertIn("Series are not in Letterboxd's format", readme)
         UserProfile.objects.filter(user=self.user).update(language="fr")
-        # French is filled in later: what is checked is that the language is the member's.
         self.assertIn("ada", zipfile.ZipFile(self.build().path).read("README.txt").decode())
 
 
@@ -487,7 +489,6 @@ class LetterboxdFilesTests(ArchiveCase):
         self.assertEqual([r["Rating"] for r in heat], ["3.5", "4.5"])
         self.assertEqual({r["Letterboxd URI"] for r in rows}, {""})
         self.assertEqual(heat[0]["Year"], "1995")
-        # A viewing taken back does not count, so it is not in a diary.
         self.assertNotIn("Dune", {r["Name"] for r in rows})
 
     def test_a_grade_off_the_half_star_scale_is_rounded_and_zero_is_no_grade(self):
@@ -520,7 +521,6 @@ class LetterboxdFilesTests(ArchiveCase):
         self.assertEqual([r["Name"] for r in rows], ["Dune"])
 
     def read_back(self, archive):
-        """What the importer here reads of the five files, zipped as Letterboxd hands them."""
         from imports.sources import letterboxd
 
         export = io.BytesIO()
@@ -544,7 +544,7 @@ class LetterboxdFilesTests(ArchiveCase):
             tmdb_poster_path="",
             release_date=datetime(2013, 1, 1).date(),
         )
-        Watched.objects.create(
+        logged(
             user=self.user,
             movie=film,
             watched_date=timezone.now(),

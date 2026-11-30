@@ -1,10 +1,6 @@
 """The two ways a search for somebody elsewhere comes back with nothing.
 
-They are not the same news. A server can say it has nobody by that name, or it
-can say nothing at all — be down, time out, answer an error page from whatever
-sits in front of it. Both used to arrive here as the same not-found, and the
-search page reported the second as the first: it told a reader the account does
-not exist, on the word of a server that had not spoken.
+A server with nobody by that name differs from one that says nothing (down, timeout, error page).
 """
 
 import json
@@ -31,9 +27,7 @@ def answered(status=200, payload=None):
 
 class ActorDiscoveryTests(TestCase):
     def setUp(self):
-        # The question now travels to an address that has been checked, so a
-        # name in a test has to look like one on the public internet before any
-        # of these answers is reached at all.
+        # Names must look like public ones: the address is checked before any answer is reached.
         resolver = resolving_publicly()
         resolver.start()
         self.addCleanup(resolver.stop)
@@ -53,7 +47,6 @@ class ActorDiscoveryTests(TestCase):
         self.assert_not_found(return_value=answered(404))
 
     def test_a_descriptor_that_names_no_actor(self):
-        """The account is theirs to serve, and they serve nothing federated."""
         self.assert_not_found(return_value=answered(200, {"links": []}))
 
     def test_a_server_answering_with_an_error(self):
@@ -71,7 +64,6 @@ class ActorDiscoveryTests(TestCase):
         self.assert_unreachable(return_value=broken)
 
     def test_an_actor_document_that_cannot_be_read(self):
-        """They said the account is there, then would not hand it over."""
         with (
             patch("fedi.utils.dialling.get", return_value=answered(200, FOUND)),
             patch("fedi.services.webfinger.fetch_actor", side_effect=requests.Timeout),

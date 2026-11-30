@@ -1,22 +1,37 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n static %}
+{% load i18n import_tally static trail %}
 
-{% block page_title %}{% translate "Review your import" %}{% endblock %}
+{% block page_title %}{% if job.state == 'done' %}{% blocktranslate with source=job.get_source_display %}{{ source }}: done{% endblocktranslate %}{% else %}{% translate "Review your import" %}{% endif %}{% endblock %}
 
 {% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% endblock %}
 
+{% block breadcrumb %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
+{% if service_key %}{% url 'bring_from' service_key as service_url %}{% endif %}
+{% crumbs settings_url settings_label settings_url|add:'?tab=import' import_label service_url service_name as ancestors %}
+{% if job.state == 'done' %}{% with here=job.updated_at|date:"DATE_FORMAT" %}{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}{% endwith %}{% else %}{% translate "Review your import" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}{% endif %}
+{% endblock %}
+
 {% block content %}
-<div class="import-page container-lg">
+<div class="import-page">
+{% if job.state == 'done' %}
+<h1 class="h3 mb-3">{% blocktranslate with source=job.get_source_display %}{{ source }}: done{% endblocktranslate %}</h1>
+{% else %}
 <h1 class="h3 mb-1">{% translate "Review your import" %}</h1>
-<p class="text-body-secondary">
-  {% blocktranslate with source=job.get_source_display %}Read from your {{ source }} export.{% endblocktranslate %}
-  {% if job.filename %}<span class="d-block small">{{ job.filename }}</span>{% endif %}
-</p>
+<p class="text-body-secondary">{% blocktranslate with source=job.get_source_display %}Read from {{ source }}.{% endblocktranslate %}</p>
+{% endif %}
+{% if job.shortfall %}
+<div class="alert alert-warning" role="status">{{ job.shortfall }}</div>
+{% elif job.partial %}
+<div class="alert alert-warning" role="status">{% blocktranslate with source=job.get_source_display %}{{ source }} did not finish this export: part of your history may be missing.{% endblocktranslate %}</div>
+{% endif %}
+{% for line in left_out %}
+<p class="small text-body-secondary">{{ line }}</p>
+{% endfor %}
 
 {% if job.state == 'scanning' %}
-{% comment %}Still looking things up. The page refreshes itself rather than
-polling with script, so it works the same either way and costs one request a
-few seconds.{% endcomment %}
+{% comment %}Still looking things up: refreshed by meta tag, no script.{% endcomment %}
 <div class="alert alert-info" role="status" aria-live="polite">
   <p class="mb-2">
     {% blocktranslate with done=progress.done total=progress.total %}Looking your titles up — {{ done }} of {{ total }} so far.{% endblocktranslate %}
@@ -25,42 +40,28 @@ few seconds.{% endcomment %}
     {% translate "This page will refresh itself. You can leave and come back to it." %}
     {% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}
   </p>
-  {% include 'imports/components/resume.html' %}
+  {% if job.is_stalled %}{% include 'imports/components/resume.html' %}{% endif %}
 </div>
 <meta http-equiv="refresh" content="5">
 
 {% elif job.state == 'failed' %}
 <div class="alert alert-danger" role="alert">
   <p class="mb-2">{{ job.last_error }}</p>
+  {% if job.scanned < job.total %}
   <p class="mb-2 small">
     {% blocktranslate with done=job.scanned total=job.total %}It had got through {{ done }} of {{ total }}. Starting it again carries on from there.{% endblocktranslate %}
   </p>
+  {% endif %}
   <div class="d-flex flex-wrap gap-2">
     {% include 'imports/components/resume.html' %}
+    {% if not written_any %}
     <form method="post" action="{% url 'import_discard' job.pk %}">
       {% csrf_token %}
       <button type="submit" class="btn btn-outline-danger btn-sm">{% translate "Discard this import" %}</button>
     </form>
+    {% endif %}
   </div>
 </div>
-
-{% elif job.state == 'done' %}
-<div class="alert alert-success" role="status">
-  {% blocktranslate with written=counts.applied %}{{ written }} added to your account.{% endblocktranslate %}
-  {% if counts.unchanged %}
-    {% blocktranslate with kept=counts.unchanged %}{{ kept }} were already there and were left as they are.{% endblocktranslate %}
-  {% endif %}
-  {% if counts.failed %}
-    {% blocktranslate with failed=counts.failed %}{{ failed }} could not be written.{% endblocktranslate %}
-  {% endif %}
-</div>
-{% if failed %}
-<h2 class="h5 mt-4">{% translate "What could not be written" %}</h2>
-<ul class="list-unstyled">
-  {% for item in failed %}{% include 'imports/components/item_row.html' with item=item %}{% endfor %}
-</ul>
-{% endif %}
-<p><a class="btn btn-primary" href="{% url 'actor' request.user.username %}">{% translate "See your account" %}</a></p>
 
 {% elif job.state == 'applying' %}
 <div class="alert alert-info" role="status" aria-live="polite">
@@ -71,19 +72,43 @@ few seconds.{% endcomment %}
     {% translate "This page will refresh itself. You can leave and come back to it." %}
     {% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}
   </p>
-  {% include 'imports/components/resume.html' %}
+  {% if job.is_stalled %}{% include 'imports/components/resume.html' %}{% endif %}
 </div>
 <meta http-equiv="refresh" content="5">
 
 {% else %}
-<form method="post" action="{% url 'import_confirm' job.pk %}">
+{% if job.state == 'done' %}
+<div class="alert alert-success" role="status">
+  {% if counts.applied %}{% blocktranslate count counter=counts.applied %}{{ counter }} added to your account.{% plural %}{{ counter }} added to your account.{% endblocktranslate %}
+  {% elif not written_any %}{% translate "Nothing was imported." %}{% endif %}
+  {% if counts.unchanged %}
+    {% blocktranslate count counter=counts.unchanged %}{{ counter }} was already there and was left as it is.{% plural %}{{ counter }} were already there and were left as they are.{% endblocktranslate %}
+  {% endif %}
+  {% if counts.failed %}
+    {% blocktranslate count counter=counts.failed %}{{ counter }} could not be written.{% plural %}{{ counter }} could not be written.{% endblocktranslate %}
+  {% endif %}
+</div>
+{% else %}
+{% translate "Finish this import? Titles not imported yet stay out." as finish_question %}
+<div class="import-summary d-flex flex-wrap align-items-center gap-2 mb-3 py-2 px-3 rounded border">
+  <p class="flex-grow-1 mb-0">{% import_tally written.total|add:kept_as_is.total ready.total doubtful.total set_aside.total %}</p>
+  {% if written_any %}
+  <form method="post" action="{% url 'import_finish' job.pk %}" data-confirm="{{ finish_question }}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Finish the import" %}</button>
+  </form>
+  {% endif %}
+</div>
+
+{% comment %}Ticks are kept as they change when scripts run; without them, by every button of the form.{% endcomment %}
+<form method="post" action="{% url 'import_confirm' job.pk %}" id="import-form" hx-post="{% url 'import_ticks' job.pk %}" hx-trigger="change" hx-swap="none">
   {% csrf_token %}
 
   {% if doubtful %}
   <section class="import-half mt-4" aria-labelledby="import-doubtful">
     <h2 id="import-doubtful" class="h5">{% translate "Check these first" %}</h2>
     <p class="text-body-secondary small">
-      {% blocktranslate count counter=doubtful.total %}This server was not sure about {{ counter }} title. It is left unticked — look at it, tick it if it is right, or find the right one.{% plural %}This server was not sure about {{ counter }} titles. They are left unticked — look at them, tick the ones that are right, or find the right ones.{% endblocktranslate %}
+      {% blocktranslate count counter=doubtful.total %}MovieBuff wasn't sure about {{ counter }} title. It is left unticked — look at it, tick it if it is right, or find the right one.{% plural %}MovieBuff wasn't sure about {{ counter }} titles. They are left unticked — look at them, tick the ones that are right, or find the right ones.{% endblocktranslate %}
     </p>
     {% include 'imports/components/half.html' with half=doubtful %}
   </section>
@@ -93,7 +118,7 @@ few seconds.{% endcomment %}
   <section class="import-half mt-5" aria-labelledby="import-ready">
     <h2 id="import-ready" class="h5">{% translate "Ready to import" %}</h2>
     <p class="text-body-secondary small">
-      {% blocktranslate count counter=ready.total %}{{ counter }} title was found beyond doubt and is ticked. Untick anything you would rather leave out.{% plural %}{{ counter }} titles were found beyond doubt and are ticked. Untick anything you would rather leave out.{% endblocktranslate %}
+      {% blocktranslate count counter=ready.total %}{{ counter }} title was found beyond doubt. Untick anything you would rather not import.{% plural %}{{ counter }} titles were found beyond doubt. Untick anything you would rather not import.{% endblocktranslate %}
     </p>
     {% include 'imports/components/half.html' with half=ready %}
   </section>
@@ -101,14 +126,62 @@ few seconds.{% endcomment %}
 
   <div class="import-actions d-flex flex-wrap gap-2 mt-4 py-3">
     <button type="submit" class="btn btn-primary">{% translate "Import what is ticked" %}</button>
-    <a class="btn btn-link" href="{% url 'settings' %}?tab=import">{% translate "Not now" %}</a>
+    {% if written_any %}
+    <button type="submit" class="btn btn-outline-secondary" formaction="{% url 'import_finish' job.pk %}" data-confirm="{{ finish_question }}">{% translate "Finish the import" %}</button>
+    {% endif %}
+    <button type="submit" class="btn btn-link" formaction="{% url 'import_ticks' job.pk %}" name="away" value="1">{% translate "Not now" %}</button>
   </div>
 </form>
+{% endif %}
 
-<form method="post" action="{% url 'import_discard' job.pk %}" class="mt-2">
+{% if made_lists %}
+<h2 class="h5 mt-4">{% translate "Your lists" %}</h2>
+<ul class="list-unstyled">
+  {% for made in made_lists %}
+  <li>
+    <a href="{{ made.list.get_absolute_url }}">{{ made.list.title }}</a>
+    {% if made.skipped %}<span class="small text-body-secondary"> · {% blocktranslate count counter=made.skipped %}{{ counter }} season, episode or person left out{% plural %}{{ counter }} seasons, episodes or people left out{% endblocktranslate %}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if failed %}
+<h2 class="h5 mt-4">{% translate "What could not be written" %}</h2>
+<ul class="list-unstyled">
+  {% for item in failed %}{% include 'imports/components/item_row.html' with item=item readonly=True %}{% endfor %}
+</ul>
+{% endif %}
+{% if job.state == 'done' %}<p class="small text-body-secondary">{% translate "To take a title back off, open its page." %}</p>{% endif %}
+{% if written %}
+<details class="mt-3">
+  <summary>{% blocktranslate count counter=written.total %}{{ counter }} added{% plural %}{{ counter }} added{% endblocktranslate %}</summary>
+  {% include 'imports/components/half.html' with half=written readonly=True %}
+</details>
+{% endif %}
+{% if kept_as_is %}
+<details class="mt-2">
+  <summary>{% blocktranslate count counter=kept_as_is.total %}{{ counter }} already there{% plural %}{{ counter }} already there{% endblocktranslate %}</summary>
+  {% include 'imports/components/half.html' with half=kept_as_is readonly=True %}
+</details>
+{% endif %}
+{% if set_aside %}
+<details class="mt-2">
+  <summary>{% if job.state == 'done' %}{% blocktranslate count counter=set_aside.total %}{{ counter }} not imported{% plural %}{{ counter }} not imported{% endblocktranslate %}{% else %}{% blocktranslate count counter=set_aside.total %}{{ counter }} left out{% plural %}{{ counter }} left out{% endblocktranslate %}{% endif %}</summary>
+  {% include 'imports/components/half.html' with half=set_aside readonly=True %}
+</details>
+{% endif %}
+
+{% if job.state == 'done' %}
+<div class="d-flex flex-wrap gap-2 mt-4">
+  <a class="btn btn-primary" href="{% url 'actor' request.user.username %}">{% translate "See your account" %}</a>
+  <a class="btn btn-outline-secondary" href="{% url 'settings' %}?tab=import">{% translate "Import something else" %}</a>
+</div>
+{% elif not written_any %}
+<form method="post" action="{% url 'import_discard' job.pk %}" class="mt-4">
   {% csrf_token %}
   <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Discard this import" %}</button>
 </form>
+{% endif %}
 {% endif %}
 </div>
 {% endblock %}

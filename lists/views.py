@@ -1,8 +1,6 @@
-"""The pages of a list: reading it, changing it, sharing it, and putting a work on one.
+"""The pages of a list: reading, changing, sharing it, and putting a work on one.
 
-A list somebody may not read answers 404 rather than 403, so its address does
-not tell a stranger that it exists. One they may read but not change answers
-403 to an attempt to change it.
+Unreadable answers 404, not 403, so a stranger learns nothing; readable but not editable, 403.
 """
 
 from django.contrib import messages
@@ -54,11 +52,9 @@ WORKS = {"movie": Movie, "show": TvShow}
 
 
 def _linked(message: str, **parts: tuple[str, str]) -> SafeString:
-    """Return a translated message whose names lead to what they name.
+    """Return a translated message whose names link to what they name; parts are ``(text, url)``.
 
-    Each part is ``(text, url)``. The sentence is the catalogue's and the names
-    are whatever somebody typed into a list's title, so both are escaped; only
-    the links around the names are markup.
+    Names are user-typed, so escaped; only the links are markup.
     """
     links = {
         key: format_html('<a href="{}">{}</a>', url, text) for key, (text, url) in parts.items()
@@ -79,17 +75,12 @@ def _list_for(request, list_id, *, allowed=can_view) -> List:
     return lst
 
 
-# What an address may ask a list to be read by, kept across an edit so the reader
-# comes back to the reading they were in.
+# What an address may ask a list to be read by, kept across an edit.
 READING = ("sort", "order", "decade", "genre")
 
 
 def _back_to_entry(request, entry: ListEntry):
-    """Return to the list holding ``entry``, read as it was, scrolled to the entry.
-
-    In the list's own order the entry's page is worked out; in any other reading
-    the list opens on its first page, which a list of a hundred titles is.
-    """
+    """Return to the list holding ``entry``, in the reading it was in, scrolled to the entry."""
     url = reverse("list_detail", args=[entry.list_id])
     asked = QueryDict(request.POST.get("reading", ""))
     reading = QueryDict(mutable=True)
@@ -122,9 +113,8 @@ def list_detail(request, list_id):
             "role": role_of(lst, request.user),
             "can_edit": editable,
             "can_manage": can_manage(lst, request.user),
-            # Moving a title up means up the order its editors chose, so the
-            # arrows are there only while the list is read in that order, the
-            # right way round and whole.
+            # Move arrows show only while the list is read whole, the right way round, in its
+            # editors' order.
             "can_reorder": editable
             and shelf["sort"] == POSITION
             and not shelf["descending"]
@@ -137,9 +127,8 @@ def list_detail(request, list_id):
     )
     # One address, two answers: no cache may hand a reader the one written for a server.
     patch_vary_headers(response, ["Accept"])
-    # Unlisted promises to keep a list out of discovery, and the rest are not for
-    # crawlers either: list ids are numbered in sequence, so counting through them
-    # is easy.
+    # Unlisted and the rest stay out of crawlers too: list ids are sequential, so counting through
+    # them is easy.
     if lst.visibility != Visibility.PUBLIC:
         response["X-Robots-Tag"] = "noindex"
     return response
@@ -212,7 +201,7 @@ def list_share(request, list_id):
     return render(
         request,
         "lists/share.html",
-        {"lst": lst, "form": form, "members": lst.members.all()},
+        {"lst": lst, "form": form, "members": lst.members.select_related("user__userprofile")},
     )
 
 
@@ -342,8 +331,7 @@ def list_add(request, kind, work_id):
                 request,
                 _linked(_("Added to “%(name)s”."), name=(lst.title, lst.get_absolute_url())),
             )
-        # Back to the work, which is where the reader was and what the message
-        # they are about to read is about.
+        # Back to the work, where the reader was.
         return redirect(work.get_absolute_url())
     return render(
         request,

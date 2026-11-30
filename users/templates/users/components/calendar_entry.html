@@ -1,41 +1,19 @@
 {% load i18n %}
-{% comment %}
-One thing arriving on one day. Two shapes, one file, because the vocabulary for
-what a thing is and where it stands must not drift between the list and the
-grid — the argument state_badge.html makes about a badge, made about a line.
-
-The glyph carries two facts at once and by construction: a ticket, a cloud and
-a disc are only ever a film, and a broadcast tower is only ever an episode, so
-naming the kind of release names the kind of thing with it. The shelf is the
-colour, from the same tokens the rest of the site colours a shelf with, and it
-is never *only* the colour: the agenda spells it out in a badge, and the pill
-carries it in the text a screen reader reads and a pointer hovers.
-
-    entry   — one release event, as moviebuff.calendar builds it
-    compact — drawn as a pill in a day of the month grid, rather than as a line
-{% endcomment %}
+{% comment %}Takes entry (as moviebuff.calendar builds it) and compact (a pill in the month grid, not a line).{% endcomment %}
 {% if compact %}
-{% comment %}The shelf is in the hover text as well as in the colour: the badge
-that spells it out on an agenda line has no room here, and a pill that said it
-only in ink would say nothing at all to a reader who cannot tell the three
-apart. The glyph wears the shelf's `state-*` treatment rather than its raw ink —
-those are the shades checked against a tinted ground, and the raw watching
-yellow on this one is invisible.{% endcomment %}
+{% comment %}The shelf is in the hover text too, and the glyph wears the `state-*` treatment: the raw watching yellow is invisible here.{% endcomment %}
 <a class="cal-pill state-{{ entry.shelf }}" href="{{ entry.href }}"
    title="{{ entry.title }} · {{ entry.note }}{% if entry.detail %} · {{ entry.detail }}{% endif %} · {{ entry.shelf_said }}">
     <i class="bi bi-{{ entry.icon }}" aria-hidden="true"></i>
     <span class="cal-pill-name">{{ entry.title }}</span>
-    {% comment %}Everything the pill has no room to print, said in full for
-    whoever is not reading it by eye.{% endcomment %}
+    {% comment %}Everything the pill has no room to print, for whoever is not reading it by eye.{% endcomment %}
     <span class="visually-hidden">
         {{ entry.note }}{% if entry.detail %} · {{ entry.detail }}{% endif %} · {{ entry.shelf_said }}
     </span>
 </a>
 {% else %}
 <li class="cal-line{% if entry.today %} cal-line-today{% endif %}" data-item-key="{{ entry.key }}">
-    {% comment %}Blanked where it repeats the line above, never dropped: the day
-    is a column, and a line with no column would slide left under the one before
-    it.{% endcomment %}
+    {% comment %}Blanked where it repeats the line above, never dropped: the day is a column.{% endcomment %}
     <span class="cal-day"{% if entry.repeats_day %} aria-hidden="true"{% endif %}>
         {% if not entry.repeats_day %}
         <time datetime="{{ entry.day|date:'Y-m-d' }}">
@@ -53,8 +31,7 @@ yellow on this one is invisible.{% endcomment %}
     <span class="cal-what">
         <a class="cal-title" href="{{ entry.href }}">{{ entry.title }}</a>
         {% if entry.detail %}<span class="cal-code">{{ entry.detail }}</span>{% endif %}
-        {% comment %}The separators are drawn by the stylesheet and never typed,
-        so a title with no platform behind it leaves no dangling dot.{% endcomment %}
+        {% comment %}Separators come from the stylesheet, so a title with no platform leaves no dangling dot.{% endcomment %}
         <span class="cal-sub">
             <span class="cal-note">{{ entry.note }}</span>
             {% if entry.name %}<span>{{ entry.name }}</span>{% endif %}
@@ -62,9 +39,7 @@ yellow on this one is invisible.{% endcomment %}
             {% if entry.flag %}
             <span title="{{ entry.country_name }}">{{ entry.flag }} {{ entry.country_name }}</span>
             {% elif entry.kind == 'movie' %}
-            {% comment %}Said in words and not left to a missing flag: a date
-            this server holds for nowhere in particular is the one thing on this
-            page a reader must not take for a date where they live.{% endcomment %}
+            {% comment %}Said in words: a date held for nowhere in particular must not read as a local one.{% endcomment %}
             <span class="cal-anywhere">{% translate "first anywhere" %}</span>
             {% endif %}
         </span>

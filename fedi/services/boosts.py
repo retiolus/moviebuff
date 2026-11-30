@@ -1,15 +1,6 @@
-"""A post one of the accounts we follow passed on, written by somebody else.
+"""A post an account we follow passed on, written by somebody else.
 
-An ``Announce`` naming a note of ours is a reaction to that note and belongs with
-the other reactions — see :mod:`fedi.services.peer_reactions`. This module is the other
-case: a peer boosting something published somewhere else entirely. Nothing of
-it is on this server, so the note is fetched from the address the boost names
-and stored under the account that wrote it, not under the one that passed it
-on. A page of somebody's films has to hold what they watched.
-
-Only a note this server can read as an entry about a title is kept. A boost carries
-whatever its author felt like boosting, and a movie log is not a place to store
-strangers' posts about anything at all.
+Stored under its author, only if readable as an entry about a title.
 """
 
 from __future__ import annotations
@@ -59,9 +50,7 @@ def _followed(actor_id: str) -> bool:
 def _author_of(note: dict) -> str:
     """Return who wrote ``note``, spelled as written unless only the other spelling is held.
 
-    The spelling their own server writes is the one its ``Update`` and its
-    ``Delete`` name, and the one their profile here is read under; another
-    spelling is taken only so as not to hold the same account twice.
+    The author's own spelling is what its ``Update`` and ``Delete`` name.
     """
     value = note.get("attributedTo")
     if isinstance(value, dict):
@@ -77,12 +66,9 @@ def _author_of(note: dict) -> str:
 
 
 def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
-    """Store a boost of somebody else's post. Returns ``None`` when it is not kept.
+    """Store a boost of somebody else's post; ``None`` when it is not kept.
 
-    The note is read from its own address rather than from anything the boost
-    carried: an ``Announce`` is not a licence to publish under the name of the
-    account it names, and an embedded copy is whatever the booster's server
-    chose to write.
+    The note is read from its own address: an ``Announce`` is no licence to publish for another.
     """
     ap_id = normalize_ap_id(activity.get("id") or "")
     note_id = _named_id(activity.get("object"))
@@ -117,8 +103,8 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
         log_evt("boost.author.suspended", remote_actor=booster_actor_id, object_id=note_id)
         return None
     if same_actor(author_id, booster_actor_id) or _followed(author_id):
-        # Their own posts already arrive, and arrive attributed to them. A
-        # second copy of one under a boost is the same post twice in a feed.
+        # Their own posts already arrive, and arrive attributed to them. A second copy of one
+        # under a boost is the same post twice in a feed.
         return None
 
     booster = remote_actor_for(booster_actor_id)
@@ -145,11 +131,7 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
 
 
 def forget_boost(undone, booster_actor_id: str) -> bool:
-    """Drop a boost its author took back (ActivityPub §7.12).
-
-    Only the account that passed the post on can take it back, and the post
-    itself stays: it was never theirs to withdraw.
-    """
+    """Drop a boost its author took back (ActivityPub §7.12); the post itself stays."""
     ap_id = _named_id(undone)
     if not ap_id or not booster_actor_id:
         return False

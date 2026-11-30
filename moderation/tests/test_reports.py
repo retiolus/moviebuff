@@ -50,7 +50,7 @@ class ReportsTestCase(TestCase):
 
 
 class QueueTests(ReportsTestCase):
-    def test_open_reports_come_oldest_first_with_the_others_on_the_same_account(self):
+    def test_open_reports_come_oldest_first_unless_asked_with_the_others_on_the_account(self):
         first = self.a_report(comment="First")
         self.a_report(comment="Second")
         self.a_report(account=DAN, comment="Third")
@@ -62,6 +62,19 @@ class QueueTests(ReportsTestCase):
         self.assertEqual(shown[0], first)
         self.assertEqual(shown[0].others_open, 1)
         self.assertContains(page, "1 other open report on this account")
+
+        def order(**asked):
+            return list(self.client.get(reverse("moderation_reports"), asked).context["reports"])
+
+        self.assertEqual(order(sort="newest"), shown[::-1])
+        self.assertEqual(order(sort="nonsense"), shown)
+        self.assertEqual(order(state="all", sort="oldest"), shown)
+        self.assertEqual(order(state="all"), shown[::-1])
+        # The default order is sent as no value, so changing the status in the same form brings that
+        # status's own order.
+        self.assertEqual(order(state="all", sort=""), shown[::-1])
+        self.assertContains(page, '<option value="" selected>Oldest first</option>', html=True)
+        self.assertContains(page, '<option value="newest">Newest first</option>', html=True)
 
     def test_the_queue_narrows_to_where_a_report_came_from_and_whose_account(self):
         self.a_report(category=ReportCategory.SPAM)

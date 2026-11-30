@@ -1,19 +1,4 @@
-"""``tv.0022`` fills the series standing from the activity the pages read.
-
-The column is refilled out of the payloads this server already holds, and a note
-is rarely held once: an edit arrives as a second activity carrying the same note
-(ActivityPub §6.3), and the word that stands is the one the later arrival
-brought — which is what :func:`fedi.selectors.newest_per_note` hands every page
-and what the live ingestion wrote over the column as it landed. A backfill that
-picked whichever row the database happened to return first would leave the
-column disagreeing with the note beside it, on rows nobody would think to check.
-
-The data step is called directly rather than through a
-:class:`~django.db.migrations.executor.MigrationExecutor`: it is the head of the
-``tv`` history, so the historical models it asks for are the ones the test
-database already has, and rewinding the schema to reach it would only put back
-what is there.
-"""
+"""``tv.0022`` fills the series standing from the activity the pages read."""
 
 from importlib import import_module
 from unittest.mock import patch
@@ -83,11 +68,6 @@ class TheStandingIsReadOffOneActivityTests(TestCase):
         self.assertEqual(newest_per_note(FediRemoteActivity.objects.all()).get(), newest)
 
     def test_where_a_batch_ends_does_not_decide_the_word(self):
-        # The fill is written out in batches, and a batch writes what it holds:
-        # two activities about one note falling either side of a flush left the
-        # first of them standing, while two on the same side left the last. The
-        # cut is a size, not a statement about anybody's viewing, and the word
-        # must not depend on where it lands.
         self.activity("progress")
         self.activity("complete", type="Update")
 
@@ -95,9 +75,6 @@ class TheStandingIsReadOffOneActivityTests(TestCase):
             self.assertEqual(self.filled(), "complete")
 
     def test_a_word_the_edit_dropped_is_not_put_back(self):
-        # The edit is the peer unsaying it. Reaching past that for the older
-        # activity that still carries the word would republish, on this server's
-        # pages, a standing nobody claims any more.
         self.activity("dropped")
         self.activity(type="Update")
 

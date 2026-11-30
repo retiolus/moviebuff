@@ -6,7 +6,7 @@ from django.urls import reverse
 from fedi.services.reactions import put_reaction, take_reaction
 from fedi.services.replies import post_reply, withdraw_reply
 from notifications.models import Notification
-from notifications.services import mentioned, reacted, remote_brief
+from notifications.services import forget_actor, forget_post, mentioned, reacted, remote_brief
 
 from .harness import AS2, PUBLIC, a_member, a_peer, a_post, deliver
 
@@ -86,6 +86,41 @@ class ForgettingTests(TestCase):
 
         self.assertFalse(Notification.objects.exists())
 
+    def test_a_member_cannot_take_down_somebody_elses_lines_from_the_menu(self):
+        put_reaction(self.bea.fediactor, "Like", self.note)
+        self.client.force_login(self.bea)
+
+        self.client.post(reverse("delete_activity", args=["bea"]), {"note_id": self.note})
+
+        self.assertTrue(Notification.objects.filter(recipient=self.alice).exists())
+
+    def test_a_line_goes_however_the_post_and_its_author_are_spelled(self):
+        theirs = {
+            "id": "https://peer.example/notes/6/",
+            "type": "Note",
+            "attributedTo": BOB,
+            "content": "<p>@alice look</p>",
+            "to": [self.alice.fediactor.actor_id],
+            "tag": [{"type": "Mention", "href": self.alice.fediactor.actor_id}],
+        }
+        mentioned(self.alice, remote_brief(self.bob), theirs)
+
+        forget_post("https://peer.example/notes/6", by=f"{BOB}/")
+
+        self.assertFalse(Notification.objects.exists())
+
+    def test_every_line_of_a_gone_account_goes_however_it_is_spelled(self):
+        put_reaction(self.bea.fediactor, "Like", self.note)
+        mentioned(
+            self.alice,
+            remote_brief(self.bob),
+            {"id": "https://peer.example/notes/8", "type": "Note", "attributedTo": BOB},
+        )
+
+        forget_actor(f"{BOB}/")
+
+        self.assertEqual(Notification.objects.get().kind, Notification.LIKE)
+
     def test_a_peer_cannot_delete_what_somebody_else_raised(self):
         theirs = {
             "id": "https://peer.example/notes/5",
@@ -98,8 +133,7 @@ class ForgettingTests(TestCase):
         mentioned(self.alice, remote_brief(self.bob), theirs)
         self.assertEqual(Notification.objects.count(), 1)
 
-        # Carol's server signs a Delete naming Bob's note. Being able to sign
-        # says who is speaking, not what they may take down.
+        # Being able to sign says who is speaking, not what they may take down.
         deliver(
             {
                 "@context": [AS2],

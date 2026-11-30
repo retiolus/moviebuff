@@ -1,9 +1,4 @@
-"""What a member wrote, in the feed of the accounts they follow.
-
-Nobody follows themselves, so that feed holds everything except its reader's
-own posts. A switch on the page puts them back in, and it is the account that
-remembers the answer.
-"""
+"""What a member wrote, in the feed of the accounts they follow."""
 
 import uuid
 from urllib.parse import quote
@@ -127,7 +122,6 @@ class FeedOwnPostsTests(TestCase):
         self.assertIn('role="switch" aria-checked="true"', self.feed())
 
     def test_this_server_is_read_the_same_either_way(self):
-        """That feed already holds every post written here, the reader's included."""
         before = self.client.get(reverse("local_timeline")).content.decode()
 
         self.switch(True)
@@ -137,7 +131,6 @@ class FeedOwnPostsTests(TestCase):
         self.assertIn("a post of my own", after)
 
     def test_the_reader_is_offered_to_report_their_peers_posts_and_not_their_own(self):
-        """Their own post can only be refused as a report, so it is not offered."""
         own = self.write("another post of my own")
         theirs = FediRemoteActivity.objects.get(type="Create")
 
@@ -154,14 +147,12 @@ class FeedOwnPostsTests(TestCase):
         self.assertIn(reporting(theirs), self.feed())
 
     def test_an_imported_history_stays_out_of_the_feed(self):
-        """The same rule the rest of the feed follows: a record is not news."""
         self.write("watched years ago", backfilled=True)
         self.switch(True)
 
         self.assertNotIn("watched years ago", self.feed())
 
     def test_an_answer_reaches_the_feed_saying_what_it_answers(self):
-        """It was held back while a peer's answer was not; both read alike now."""
         remote = FediRemoteActivity.objects.get()
         payload = {
             "id": f"https://example.com/activity/{uuid.uuid4()}",

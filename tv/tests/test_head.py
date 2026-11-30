@@ -22,7 +22,7 @@ class AHeadOnASeriesTests(TestCase):
         cls.show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")
         cls.url = cls.show.get_absolute_url()
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     def test_a_head_on_a_series_calls_no_tmdb(self, connector_cls):
         connector_cls.return_value.get_tv_details.side_effect = requests.ConnectionError
 
@@ -33,7 +33,7 @@ class AHeadOnASeriesTests(TestCase):
         self.assertIn("Accept", response.headers["Vary"])
         connector_cls.assert_not_called()
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     def test_activitystreams_still_answers_first(self, connector_cls):
         response = self.client.head(self.url, HTTP_ACCEPT=AS2)
 

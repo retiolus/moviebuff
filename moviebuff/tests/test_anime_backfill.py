@@ -1,9 +1,6 @@
 """Applying the anime mapping to a catalogue, including the one merge it can do.
 
-The backfill writes to the two identity tables and, in one narrow case, deletes a
-row. That case is the point of the whole exercise — a film known here only
-because a peer mentioned it, finally placed — and it is also the one that must
-never fire on a film that merely got mislabelled.
+That merge deletes a row, and must never fire on a film that merely got mislabelled.
 """
 
 from django.test import TestCase
@@ -36,8 +33,6 @@ class MovieBackfillTests(TestCase):
         self.assertEqual((report.titles, report.ids, report.unknown), (1, 3, 0))
 
     def test_a_film_this_server_does_not_hold_is_counted_and_not_catalogued(self):
-        # The mapping covers some 8000 titles; importing them would be a
-        # different thing from filing the ids of the ones that are here.
         report = apply_mappings([AnimeMapping(kind=MOVIE, tmdb_id=99999, ids={"mal": "1"})])
 
         self.assertEqual(Movie.objects.count(), 1)
@@ -50,8 +45,6 @@ class MovieBackfillTests(TestCase):
         self.assertEqual((report.titles, report.ids), (1, 3))
 
     def test_a_film_known_only_from_a_peers_note_is_folded_into_the_anchor(self):
-        # It has no number of its own: it exists because somebody's note named a
-        # title nothing here could place, and the mapping has just placed it.
         nameless = Movie.objects.create(title="Mononoke Hime", overview="", tmdb_poster_path="")
         remember_movie_id(nameless, "mal", "164", source=SOURCE_PEER)
 
@@ -71,8 +64,7 @@ class MovieBackfillTests(TestCase):
         self.assertEqual(report.merged, 1)
 
     def test_a_film_with_its_own_number_is_never_folded_in(self):
-        # Two films that each have an anchor are two films. Something mislabelled
-        # one of them; the id moves, the rows stay.
+        # Two films that each have an anchor are two films: the id moves, the rows stay.
         mislabelled = Movie.objects.create(
             tmdb_id=550, title="Fight Club", overview="", tmdb_poster_path=""
         )
@@ -111,8 +103,6 @@ class SeriesBackfillTests(TestCase):
         self.assertEqual(resolve_subject("mal", "396"), season)
 
     def test_a_season_nobody_has_opened_yet_waits_rather_than_being_forced(self):
-        # Seasons are read from TMDB when somebody opens one; reading a whole
-        # series here to record an id would be the wrong trade.
         report = apply_mappings(
             [AnimeMapping(kind=TV, tmdb_id=26209, ids={"mal": "396"}, season_number=2)]
         )

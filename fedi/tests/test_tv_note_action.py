@@ -33,11 +33,7 @@ def show_entry(state, *, verb):
 
 
 def episode(stands):
-    """Return the Note a peer publishes for one episode ticked off on its own.
-
-    An episode is atomic, so ``watchState`` is "complete" whatever the series is
-    doing; where the series stands is what ``tv.stands`` carries beside it.
-    """
+    """Return the Note a peer publishes for one episode ticked off on its own."""
     obj = {
         "id": "https://peer.example/notes/2",
         "type": "Note",
@@ -53,17 +49,16 @@ def episode(stands):
 
 class TvNoteActionTests(SimpleTestCase):
     def test_a_show_meant_to_be_watched_is_a_watchlist_entry(self):
-        # "Want to watch …" holds neither of the words a film's note is read
-        # for, which is how every wished-for show came to be filed as neither.
+        # "Want to watch …" holds neither of the words a film's note is read for, so every wished-
+        # for show was filed as neither.
         self.assertEqual(note_action(show_entry("wishlist", verb="Want to watch")), WATCHLIST)
 
     def test_a_show_watched_through_is_a_viewing(self):
         self.assertEqual(note_action(show_entry("complete", verb="Watched")), WATCHED)
 
     def test_a_show_under_way_has_a_shelf_of_its_own(self):
-        # It used to be filed with the things they had finished. A series is only
-        # watched once every announced episode has been seen, so folding the two
-        # together put almost every series still coming out among the finished.
+        # A series is only watched once every announced episode has been seen, so under way is a
+        # shelf of its own.
         self.assertEqual(note_action(show_entry("progress", verb="Watching")), WATCHING)
 
     def test_a_show_that_was_dropped_sits_on_neither_shelf(self):
@@ -87,10 +82,8 @@ class EpisodeEntryTests(SimpleTestCase):
     """What a shelf holds is the series, not the half-hour of it watched."""
 
     def test_an_episode_of_a_run_still_going_files_the_series_under_way(self):
-        # It used to land among the things they had finished. An episode's own
-        # standing is "complete" by the fact of the note existing, and that was
-        # the whole of what this read — so every peer who had seen one episode
-        # of a series had that series filed as watched.
+        # An episode's own standing is "complete" by the fact of the note existing, so the series'
+        # standing must be read.
         self.assertEqual(note_action(episode("progress")), WATCHING)
 
     def test_an_episode_of_a_series_they_gave_up_on_sits_on_neither_shelf(self):
@@ -100,13 +93,9 @@ class EpisodeEntryTests(SimpleTestCase):
         self.assertEqual(note_action(episode("complete")), WATCHED)
 
     def test_a_note_that_says_nothing_of_the_series_answers_for_the_episode(self):
-        # Every server that is not one of ours, and every note of ours written
-        # before the field existed: the episode's own standing is all there is.
         self.assertEqual(note_action(episode("")), WATCHED)
 
     def test_a_standing_this_server_does_not_know_is_ignored(self):
-        # Remote data, read as remote data — and the fallback is the same one a
-        # note carrying no standing at all gets.
         self.assertEqual(note_action(episode("halfway")), WATCHED)
 
 

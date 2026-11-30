@@ -82,7 +82,7 @@ class BlockingAPeerTests(TestCase):
         self.assertEqual(payload["object"], BOB)
         self.assertEqual(payload["actor"], self.actor.actor_id)
         self.assertEqual(payload["id"], blocking.block_ap_id)
-        self.assertTrue(blocking.block_ap_id.startswith(f"{self.actor.actor_id}/blocks/"))
+        self.assertTrue(blocking.block_ap_id.startswith(f"{self.actor.actor_id}#blocks/"))
 
     def test_blocking_twice_sends_one_block(self):
         self.block_bob()
@@ -202,7 +202,6 @@ class BlockingAPeerTests(TestCase):
     def test_a_blocked_account_s_answers_are_refused_and_the_older_ones_read_by_nobody(self):
         note_id = a_post(self.alice)
         carol = a_member("carol")
-        # Followed by somebody here, so the answer is offered to the thread twice.
         FediFollowing.objects.create(
             actor=carol.fediactor, remote_actor_id=BOB, state=FediFollowing.ACCEPTED
         )

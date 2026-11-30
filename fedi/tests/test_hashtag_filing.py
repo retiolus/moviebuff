@@ -1,8 +1,4 @@
-"""What a note is filed under: the hashtags it declares, spelled one way.
-
-Only the ``tag`` array counts — a ``#word`` in the text that nothing declares is
-filed nowhere, here as on Mastodon.
-"""
+"""What a note is filed under: the hashtags it declares, spelled one way."""
 
 from django.test import SimpleTestCase
 

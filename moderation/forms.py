@@ -45,8 +45,7 @@ def presets_for(by) -> dict:
 class RoleForm(forms.Form):
     """A role's name, rank and permissions, as far as ``by`` may set them.
 
-    The permissions offered are the ones ``by`` holds; the others a role carries
-    are shown by the page and kept by the service whatever this form sends.
+    Only ``by``'s own permissions are offered; the role's others are kept by the service.
     """
 
     name = forms.CharField(

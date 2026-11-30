@@ -1,10 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}Announcements, newest first, each saying whether it is running, still
-to come or over; and a form to publish one. A running one shows at the top of
-every page until its end, or until a reader closes it.{% endcomment %}
-
 {% block page_title %}{% translate "Announcements" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}
 

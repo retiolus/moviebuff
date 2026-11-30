@@ -1,11 +1,19 @@
 import re
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm, UserCreationForm
+from django.contrib.auth import password_validation
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    UserCreationForm,
+    UsernameField,
+)
 from django.contrib.auth.models import User
+from django.core.validators import RegexValidator
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from fedi.models import FediInstanceActor
 
@@ -19,9 +27,7 @@ from .two_factor import (
     within_tries,
 )
 
-# What a Gravatar name may be made of. The value is pasted straight into the
-# path of the address the picture is fetched from, so a slash or a pair of dots
-# in it aims that fetch somewhere else on their host.
+# The value is pasted into the path of the Gravatar fetch: a slash or ``..`` would aim it elsewhere.
 GRAVATAR_SLUG = re.compile(r"[A-Za-z0-9._-]+")
 
 
@@ -40,16 +46,13 @@ class ProfileForm(forms.ModelForm):
         help_texts = {
             "display_name": _("Shown instead of your handle. Leave it empty to go by your handle."),
             "summary": _(
-                "A few words about you, shown on your profile here and on every"
-                " server that reads it."
+                "A few words about you. Anyone can read them, and other servers may keep a copy."
             ),
             "website": _(
                 "One link, shown on your profile. A site that links back to you"
                 " can be verified from it."
             ),
-            "gravatar_slug": _(
-                "The name in your Gravatar address, which is where your picture is fetched from."
-            ),
+            "gravatar_slug": _("The name in your Gravatar address, where your picture comes from."),
         }
         widgets = {
             "display_name": forms.TextInput(attrs={"class": "form-control"}),
@@ -61,9 +64,7 @@ class ProfileForm(forms.ModelForm):
     def clean_gravatar_slug(self):
         slug = (self.cleaned_data["gravatar_slug"] or "").strip()
         if not slug:
-            # The empty string is what every row that never had one holds, and
-            # since the column stopped taking NULL it is the only spelling of
-            # empty there is. Clearing the field has to land on that one.
+            # The column takes no NULL: clearing must land on the empty string.
             return ""
         if not GRAVATAR_SLUG.fullmatch(slug):
             raise forms.ValidationError(
@@ -72,9 +73,7 @@ class ProfileForm(forms.ModelForm):
         return slug
 
     def clean_display_name(self):
-        # A name padded with spaces is a different name to every comparison and
-        # the same one to every reader, which would tell followers a profile
-        # changed each time it was saved.
+        # Padding compares different but reads the same: it would announce a change each save.
         return self.cleaned_data["display_name"].strip()
 
     def clean_summary(self):
@@ -89,8 +88,7 @@ class DefaultVisibilityForm(forms.ModelForm):
         fields = ("default_visibility",)
 
 
-# Names nobody signs up with: each would let an account pass for the server, its
-# staff or a mailbox people write to about it. Compared without case.
+# Names nobody signs up with: each would pass for the server, its staff or a mailbox. Case-blind.
 RESERVED_USERNAMES = frozenset(
     {
         "abuse",
@@ -124,37 +122,58 @@ RESERVED_USERNAMES = frozenset(
 )
 
 
+# Mastodon's rule for its own accounts: its mentions match no other character, and an "@" would
+# split the address WebFinger is asked for. Older accounts keep their names.
+NEW_USERNAME_MAX = 30
+NEW_USERNAME_CHARACTERS = RegexValidator(
+    r"\A[A-Za-z0-9_]+\Z",
+    message=_("Only letters without accents, digits and _."),
+    code="invalid",
+)
+
+
+def _password_length_help() -> str:
+    """The one password rule worth reading before typing; the others speak as errors."""
+    for validator in password_validation.get_default_password_validators():
+        if isinstance(validator, password_validation.MinimumLengthValidator):
+            count = validator.min_length
+            return ngettext(
+                "At least %(count)d character", "At least %(count)d characters", count
+            ) % {"count": count}
+    return ""
+
+
 class RegisterForm(UserCreationForm):
-    # Labelled here because the placeholder below is read off the label, and a
-    # field declared without one has none yet: it said "None".
+    username = UsernameField(
+        label=_("Username"),
+        help_text=_("Letters, digits and _"),
+        max_length=NEW_USERNAME_MAX,
+        validators=[NEW_USERNAME_CHARACTERS],
+    )
+    # Labelled here because the placeholder below is read off the label.
     email = forms.EmailField(label=_("Email"), required=True)
     note = forms.CharField(
         label=_("Why do you want to join?"),
-        help_text=_("A moderator reads this before accepting your account."),
         max_length=SIGN_UP_NOTE_MAX,
-        required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
+    # Labelled by the page itself, which links the rules and the terms.
     agree = forms.BooleanField(
-        label=_("I agree to this server's rules and terms of service."),
         error_messages={"required": _("An account here comes with agreeing to them.")},
     )
 
-    # Django's own, which reads the name through UsernameField: normalised to
-    # NFKC, so a name spelled in other characters cannot sit beside the same one.
+    # Django's own, read through UsernameField: NFKC-normalised, so lookalike spellings collide.
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ["username", "email", "password1", "password2"]
 
     def clean_username(self):
         username = super().clean_username()
-        # The server's own actor answers to this name in WebFinger (see
-        # fedi.models.FediInstanceActor): a member holding it would be found as
-        # the server, and the server as them — however it is spelled.
+        # The server's own actor answers to this name in WebFinger (fedi.models.FediInstanceActor).
         spelled = (username or "").casefold()
         if spelled in RESERVED_USERNAMES:
             raise forms.ValidationError(
-                _("That name is kept for the server and its staff. Pick another one."),
+                _("That name is reserved. Pick another one."),
                 code="reserved",
             )
         # A name somebody has asked for and is waiting on is not free either.
@@ -176,22 +195,21 @@ class RegisterForm(UserCreationForm):
             )
         return email
 
-    def __init__(self, *args, asks_why: bool = False, why_required: bool = False, **kwargs):
-        """``asks_why`` on a server where a moderator accepts each account; ``why_required``
-        when its moderators want an answer."""
+    def __init__(self, *args, asks_why: bool = False, confirms: bool = False, **kwargs):
+        """``asks_why``: moderators want a reason; ``confirms``: the server mails a link."""
         super().__init__(*args, **kwargs)
         if not asks_why:
             del self.fields["note"]
-        elif why_required:
-            self.fields["note"].required = True
-        # Apply Bootstrap classes to widgets
+        if confirms:
+            self.fields["email"].help_text = _("We will send a confirmation link there.")
+        self.fields["password1"].help_text = _password_length_help()
+        self.fields["password2"].help_text = ""
         for name, field in self.fields.items():
             if name == "agree":
                 field.widget.attrs["class"] = "form-check-input"
                 continue
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
-            # Provide sensible placeholders
             if not field.widget.attrs.get("placeholder"):
                 field.widget.attrs["placeholder"] = field.label
 
@@ -213,8 +231,7 @@ class LoginForm(AuthenticationForm):
         try:
             return super().clean()
         except forms.ValidationError:
-            # Only with the right password: a stranger typing the name learns
-            # nothing they would not learn from a wrong one.
+            # Only with the right password: a stranger learns nothing a wrong one would not tell.
             asked = sign_up_standing(
                 self.cleaned_data.get("username"), self.cleaned_data.get("password")
             )
@@ -225,7 +242,6 @@ class LoginForm(AuthenticationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Apply Bootstrap classes to widgets
         for field in self.fields.values():
             css = field.widget.attrs.get("class", "")
             field.widget.attrs["class"] = (css + " form-control").strip()
@@ -299,8 +315,7 @@ class PasswordCheckForm(forms.Form):
 class ConfirmAppForm(PasswordCheckForm):
     """The password, and the first code from the app, which proves it holds the secret.
 
-    The password because a session somebody else holds could otherwise turn the
-    second step on with an app of theirs, and lock the owner out of their account.
+    The password because a borrowed session could otherwise turn it on and lock the owner out.
     """
 
     code = _code_field(_("Code from the app"), inputmode="numeric")
@@ -309,8 +324,7 @@ class ConfirmAppForm(PasswordCheckForm):
 class PasswordAndCodeForm(PasswordCheckForm):
     """The password and a code, before the second step is changed or turned off.
 
-    The code because the password alone is what the second step is there to be
-    more than: a session opened with it must not be able to undo it.
+    The code because a session opened with the password alone must not be able to undo it.
     """
 
     code = _code_field(_("Code from the app, or a backup code"))
@@ -319,9 +333,7 @@ class PasswordAndCodeForm(PasswordCheckForm):
 class PasswordChangeWithCodeForm(PasswordChangeForm):
     """Django's password change, asking for a code too when the second step is on.
 
-    Changing the password signs out every other session, so with the old
-    password alone a borrowed session could shut the owner out of their own
-    account, second step or not.
+    A password change signs out other sessions: a borrowed one could otherwise shut the owner out.
     """
 
     def __init__(self, user, *args, **kwargs):

@@ -1,16 +1,4 @@
-"""Which addresses name a post this server can open, and which name nothing.
-
-Somebody holding a link asks to read it here by pasting it. Ours answers at the
-address itself; a peer's answers at the page minted for it when the post
-arrived. Nothing is dereferenced — a post that never reached this server has no
-page here.
-
-What is pasted is rarely what was minted, either: an address comes back from a
-browser's bar with a slash on the end, from a share sheet with words added to
-count the sharing, from a page with the fragment it was scrolled to. All of
-those name the same post, and all of them defeat an exact match, so the ones
-below are the spellings a reader actually arrives with.
-"""
+"""Which addresses name a post this server can open, and which name nothing."""
 
 import uuid
 
@@ -102,8 +90,8 @@ class FindAPostByItsLinkTests(TestCase):
         )
 
     def test_a_peers_post_is_found_by_the_address_its_reader_would_copy(self):
-        # Most servers give a note one id and another address for people, and
-        # the second is the one in a reader's clipboard.
+        # Most servers give a note one id and another address for people, and the second is the
+        # one in a reader's clipboard.
         row = self.theirs(url=f"https://{PEER}/@bob/109")
         self.assertEqual(
             post_page_for(f"https://{PEER}/@bob/109", reader=None),
@@ -161,8 +149,7 @@ class HowAnAddressIsSpelledTests(SimpleTestCase):
     """The spellings one pasted address is looked for under."""
 
     def test_the_address_as_it_was_pasted_comes_first(self):
-        # Whatever else is tried, the exact thing somebody handed over is tried
-        # before anything tidied up on their behalf.
+        # The exact thing handed over is tried before anything tidied up on the reader's behalf.
         spellings = address_spellings("https://peer.example/notes/7?ref=share#top")
 
         self.assertEqual(spellings[0], "https://peer.example/notes/7?ref=share")

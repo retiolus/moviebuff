@@ -1,5 +1,3 @@
-/* Choosing the list a title goes on: one card per list, and the new list's
-   fields inside its own card. */
 .list-pick {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -35,8 +33,7 @@
     margin-top: 1rem;
 }
 
-/* Folded until it is the card picked. A browser without :has() shows the
-   fields all the time, which is where the page started from anyway. */
+/* A browser without :has() shows the fields always. */
 .list-pick-new:not(:has(> .form-check-input:checked)) .list-pick-fields {
     display: none;
 }

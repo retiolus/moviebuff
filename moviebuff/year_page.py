@@ -1,10 +1,4 @@
-"""What the year tab of a member's own page draws, gathered in one place.
-
-The figures come from :mod:`moviebuff.year_review` and
-:mod:`moviebuff.year_against`, where each mark goes from
-:mod:`moviebuff.year_charts`. Kept out of the profile view, which only asks for
-this and hands it to its template.
-"""
+"""What the year tab of a member's own page draws, gathered in one place."""
 
 from __future__ import annotations
 
@@ -38,8 +32,7 @@ from moviebuff.year_world import countries, languages
 from movies.models import Watchlist
 from tv.selectors import watchlist_shows
 
-# How big the posters of the year's wall are drawn, by how many films it holds:
-# a handful fills the width at a size worth reading, a long year shrinks to fit.
+# Poster sizes on the year's wall by how many films it holds: a long year shrinks to fit.
 WALL_SIZES = ((12, "is-large"), (40, "is-medium"), (100, "is-small"))
 
 # How many years the switch above the page offers, the one being read always among them.
@@ -175,8 +168,7 @@ def year_page(user, request, today: datetime.date) -> dict:
     year = asked_year(request, years, today)
     page = draw(gather(user, year, before=year - 1 in years), today if year == today.year else None)
     seen = page["totals"]["films"] + page["totals"]["episodes"]
-    # The year under way asks for a few viewings before it draws anything: a
-    # page of charts over two films says nothing, and a nudge says what to do.
+    # The year under way draws nothing below a few viewings: a nudge says what to do instead.
     page["starting"] = year == today.year and seen < FEWEST_VIEWINGS
     page["seen"], page["needed"] = seen, FEWEST_VIEWINGS
     page["missing"] = FEWEST_VIEWINGS - seen

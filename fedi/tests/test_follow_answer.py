@@ -91,7 +91,6 @@ class FollowAnswerTests(TestCase):
                 "type": "Follow",
                 "id": follow_id,
                 "actor": self.remote_actor,
-                # A Follow for somebody who is not the account it was sent to.
                 "object": "https://example.com/users/carol",
             },
             of_type="Reject",

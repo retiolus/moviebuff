@@ -1,10 +1,6 @@
-"""Other servers as this one knows them: when they were seen, what they run, whether they answer.
+"""Other servers as this one knows them: seen, software, answering.
 
-Deliveries to a server that has failed on enough distinct days stop, as
-Mastodon and Misskey stop them: retrying a server that is gone costs a worker
-every few minutes for ever. They start again as soon as a delivery to it goes
-through, or it sends something here that checks out, unless a moderator
-stopped them by hand.
+Deliveries stop after failures on enough distinct days (as Mastodon) and resume on a success.
 """
 
 from __future__ import annotations
@@ -24,9 +20,11 @@ from moviebuff.logs import log_evt
 FAILING_DAYS_TO_PAUSE = 7
 # How many failing days a row keeps: past the threshold, more say nothing.
 FAILING_DAYS_KEPT = 14
-# How often a server's last sighting is written: to the hour is close enough to
-# say whether it is alive, and a busy server sends many activities an hour.
+# How often a server's last sighting is written: to the hour is close enough to say whether it
+# is alive, and a busy server sends many activities an hour.
 SEEN_EVERY = timedelta(hours=1)
+# How recently a server must have signed something here for its deliveries to be waited for.
+HEARD_LATELY = timedelta(days=30)
 # How long the list of servers deliveries skip is trusted; a change forgets it.
 PAUSED_FOR = 60
 
@@ -36,9 +34,16 @@ SEEN_KEY = "fedi:server-seen:{host}"
 CLEAN_KEY = "fedi:server-clean:{host}"
 # How long a server found with no failure is trusted to have none.
 CLEAN_FOR = 600
-# Statuses that say the server is there and answering, if not to our liking:
-# what a delivery that will never succeed looks like, not one that may.
+# Statuses that say the server is there and answering, if not to our liking: what a delivery
+# that will never succeed looks like, not one that may.
 UNANSWERED = frozenset({401, 408, 429})
+
+
+def refused_for_good(status: int | None) -> bool:
+    """Whether a delivery's answer says sending it again will change nothing, as Mastodon judges."""
+    if status is None:
+        return False
+    return status == 501 or (400 <= status < 500 and status not in UNANSWERED)
 
 
 def noticed(host: str) -> None:
@@ -60,8 +65,7 @@ def noticed(host: str) -> None:
 def heard_from(address: str) -> None:
     """Note that the server at ``address`` sent something here that checked out.
 
-    Proof it is alive: a pause its failures earned is lifted, as Mastodon lifts
-    it when an account of an unavailable server reaches it.
+    Proof it is alive: a pause its failures earned is lifted.
     """
     host = server_of(address)
     if not host or cache.get(SEEN_KEY.format(host=host)):
@@ -73,11 +77,25 @@ def heard_from(address: str) -> None:
     _answered(host)
 
 
+def heard_from_before(address: str) -> bool:
+    """Whether the server at ``address``, on its https port, delivered here lately what checked out.
+
+    Lately: a name that has not signed anything here for long is worth no kept body.
+    """
+    host = server_of(address)
+    return (
+        bool(host)
+        and _default_port(address)
+        and FediServer.objects.filter(
+            host=host, last_seen_at__gte=timezone.now() - HEARD_LATELY
+        ).exists()
+    )
+
+
 def fetched_from(url: str) -> None:
     """Note that the server at ``url`` answered a fetch: alive, whatever its deliveries said.
 
-    Only ever a success: a fetch that fails says less about a server than a
-    delivery does, and is not counted against it.
+    Only a success: a failed fetch says less than a failed delivery and is not counted.
     """
     host = server_of(url)
     if host and _default_port(url):
@@ -87,9 +105,7 @@ def fetched_from(url: str) -> None:
 def _default_port(url: str) -> bool:
     """Whether ``url`` is on its server's https port: anything else is not that server's inbox.
 
-    A remote account names its own inbox, on whatever host and port it likes;
-    one that names another server's host on a closed port is not to get that
-    server's deliveries stopped.
+    A closed port named by a remote account must not get another server's deliveries stopped.
     """
     try:
         return urlsplit(url).port in (None, 443)
@@ -105,7 +121,7 @@ def delivery_answered(url: str, status: int | None) -> None:
     host = server_of(url)
     if not host or not _default_port(url):
         return
-    if status is not None and status < 500 and status not in UNANSWERED:
+    if status is not None and (status < 400 or refused_for_good(status)):
         _answered(host)
         return
     _failed(host)
@@ -114,8 +130,7 @@ def delivery_answered(url: str, status: int | None) -> None:
 def _answered(host: str) -> None:
     """Forget ``host``'s failures and lift a pause they earned: the database decides.
 
-    A short-lived mark that it is clean spares the two updates on the deliveries
-    that follow; losing it costs two updates, never a pause that stays.
+    A short-lived clean mark spares two updates per delivery; losing it never keeps a pause.
     """
     if cache.get(CLEAN_KEY.format(host=host)):
         return

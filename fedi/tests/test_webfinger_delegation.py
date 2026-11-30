@@ -1,14 +1,6 @@
 """A domain answering "that account is kept over there" is followed to it.
 
-The redirect walk stays on the host that was asked for, everywhere but here: a
-WebFinger reply may hand the whole question on to another domain (RFC7033 §3.1),
-and that is how a split-domain setup answers about ``@alice@peer.example`` from
-``social.example``. Refusing the hop costs us every server arranged that way.
-
-Taking it costs nothing only as long as the second host is judged in its own
-right. Nothing the first host said about it is worth anything: a domain that can
-say "ask over there" can say "ask 127.0.0.1", and this is the one door a stranger
-can aim by typing a handle into a search box.
+A reply may hand the question to another domain (RFC7033 §3.1): split-domain setups rely on it.
 """
 
 import json
@@ -28,8 +20,6 @@ RESOURCE = f"acct:alice@{ASKED}"
 DELEGATED = f"https://{DELEGATE}/.well-known/webfinger?resource={RESOURCE}"
 PEER = f"https://{DELEGATE}/users/alice"
 
-# Public like `A_PUBLIC_ADDRESS`, and not it: the point of half of this is which
-# of the two a hop is dialled at.
 DELEGATE_ADDRESS = "93.184.216.35"
 
 
@@ -55,7 +45,7 @@ def _resolving(by_host):
     return patch("fedi.utils.socket.getaddrinfo", side_effect=resolve)
 
 
-@override_settings(ACTIVITYPUB_DOMAIN="https://example.com", ACTIVITYPUB_USER_AGENT="MovieBuff")
+@override_settings(ACTIVITYPUB_DOMAIN="https://example.com")
 class WebfingerDelegationTests(TestCase):
     def test_a_question_handed_to_another_domain_is_asked_there(self):
         with (
@@ -70,9 +60,8 @@ class WebfingerDelegationTests(TestCase):
         self.assertEqual(get.call_args_list[1].args[0], DELEGATED)
 
     def test_the_second_domain_is_dialled_at_its_own_addresses(self):
-        # The addresses carried into the walk were checked for the first host.
-        # Reusing them for the second sends the question to a machine that never
-        # claimed to answer for it.
+        # The addresses carried into the walk were checked for the first host: reusing them for
+        # the second asks a machine that never claimed the name.
         with (
             _resolving({ASKED: A_PUBLIC_ADDRESS, DELEGATE: DELEGATE_ADDRESS}),
             patch("fedi.utils.dialling.get") as get,
@@ -97,8 +86,6 @@ class WebfingerDelegationTests(TestCase):
         self.assertEqual(get.call_count, 1, "the delegate was dialled anyway")
 
     def test_a_handle_delegated_inside_this_network_discovers_nobody(self):
-        # What the search box sees of the refusal above: a server that could not
-        # be asked, and nothing said about somebody else's network.
         with (
             _resolving({ASKED: A_PUBLIC_ADDRESS, DELEGATE: "169.254.169.254"}),
             patch("fedi.utils.dialling.get") as get,
@@ -109,8 +96,8 @@ class WebfingerDelegationTests(TestCase):
                 discover_actor("alice", ASKED)
 
     def test_a_chain_of_delegations_still_ends(self):
-        # Each hop is a fresh host, so the rule that stops a loop on one host
-        # does not apply. What bounds this one is the count.
+        # Each hop is a fresh host, so the rule that stops a loop on one host does not apply: the
+        # count bounds this one.
         onwards = [f"hop{n}.example" for n in range(9)]
         hops = [f"https://{host}/.well-known/webfinger?resource={RESOURCE}" for host in onwards]
         with (

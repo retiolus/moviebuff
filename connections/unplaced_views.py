@@ -1,12 +1,6 @@
 """A member saying what their server reported, when nothing here could place it.
 
-Thin the way the panel's views are, and for the same reasons: whose connection this
-is, what was sent, then a service, then back to the list. The list has a page of its
-own rather than a section at the foot of the panel, because it is where a notification
-and the account menu send a member, and an answer brings the next question up in the
-same place. :func:`unplaced_choose` is the page for when a suggestion is wrong. It
-asks TMDB during the request the way the site's own search does, under the same
-budget.
+:func:`unplaced_choose` asks TMDB during the request, under the site search's budget.
 """
 
 from __future__ import annotations
@@ -23,14 +17,15 @@ from django.views.decorators.http import require_GET, require_POST
 
 from connections import known_services, links, preparing, selectors, tasks, unplaced
 from connections.forms import ConfirmEpisodesForm, FindTitleForm, NameTitleForm
-from connections.views import _own, _panel
+from connections.models import InboxEvent
+from connections.views import _back, _own
 from fedi.services.tv import episode_code
 from moviebuff import catalogue_search
 from moviebuff.search import may_search
 from moviebuff.throttle import client_address
 from movies.utils import tmdb_poster_url
 from tv.models import TvSeason
-from tv.services import released_episodes_under
+from tv.selectors import released_episodes_under
 
 SEARCH_HITS = 10
 
@@ -44,9 +39,7 @@ def _to_sort():
 def unplaced_list(request):
     """Ask a member about what their servers sent that nothing here could place.
 
-    Only there while something waits: a member with no server has no such page,
-    and one with nothing left is sent to the panel, which is also where the last
-    answer lands with the message saying what it did.
+    Only there while something waits; a member with none is sent to the panel.
     """
     connections = selectors.connections_of(request.user)
     if not connections:
@@ -65,7 +58,7 @@ def unplaced_list(request):
                 }
             )
     if not rows:
-        return _panel()
+        return redirect(f"{reverse('settings')}?tab=connections")
     return render(request, "connections/to_sort.html", {"rows": rows})
 
 
@@ -93,8 +86,8 @@ def unplaced_confirm(request, pk):
         messages.warning(
             request,
             _(
-                "Linked. You had taken that viewing back here, so it was left off. "
-                "Log it from the title's page if you want it back."
+                "Linked. You had taken that viewing off your account: "
+                "it waits below for your answer."
             ),
         )
     elif not landed.logged:
@@ -134,11 +127,27 @@ def unplaced_name(request, pk, event_pk):
     if not may_search(client_address(request)):
         messages.error(request, _("That is a lot in one minute. Wait a moment and try again."))
     elif not tasks.queue_naming(connection, event_pk, form.cleaned_data["tmdb_id"]):
-        messages.error(request, _("This server could not take that just now. Please try again."))
+        messages.error(request, _("MovieBuff could not take that just now. Please try again."))
     elif item.watch.is_movie:
         messages.success(request, _("Noted. It will be on your account in a moment."))
     else:
         messages.success(request, _("Noted. Its episodes will be offered to you here in a moment."))
+    return _to_sort()
+
+
+@login_required
+@require_POST
+def unplaced_keep(request, pk, event_pk):
+    """Write a title the entry rules held back, now that the member said yes to it."""
+    connection = _own(request, pk)
+    if not connection.events.filter(
+        pk=event_pk, status=InboxEvent.UNRESOLVED, held__in=links.ANSWERABLE
+    ).exists():
+        messages.info(request, _("That was no longer waiting. Nothing was changed."))
+    elif tasks.queue_keeping(connection, event_pk):
+        messages.success(request, _("Noted. It will be on your account in a moment."))
+    else:
+        messages.error(request, _("MovieBuff could not take that just now. Please try again."))
     return _to_sort()
 
 
@@ -157,7 +166,8 @@ def unplaced_set_aside(request, pk, event_pk):
 @require_POST
 def link_forget(request, pk, link_pk):
     """Forget a link. What it already added stays, and the message says where that goes."""
-    if links.unlink(connection=_own(request, pk), link_pk=link_pk):
+    connection = _own(request, pk)
+    if links.unlink(connection=connection, link_pk=link_pk):
         messages.success(
             request,
             _(
@@ -167,7 +177,7 @@ def link_forget(request, pk, link_pk):
         )
     else:
         messages.info(request, _("That link was already gone."))
-    return _panel()
+    return _back(connection)
 
 
 @login_required

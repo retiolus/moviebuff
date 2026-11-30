@@ -1,7 +1,4 @@
-"""Drawing a recap's picture away from the request that made it.
-
-It reads posters from TMDB, and a request never waits on a remote server.
-"""
+"""Drawing a recap's picture away from the request: it reads posters from TMDB."""
 
 import logging
 
@@ -19,14 +16,12 @@ from .models import Recap
 logger = logging.getLogger(__name__)
 
 
-# A handful of posters and one render: a minute is plenty, and a TMDB that
-# trickles its bytes does not hold a worker for longer than that.
+# A handful of posters and one render; a TMDB trickling its bytes holds no worker longer.
 @shared_task(soft_time_limit=60, time_limit=90)
 def draw_card(recap_id: int, made_at: str) -> bool:
     """Draw the picture of the recap made at ``made_at``; whether it was drawn.
 
-    A recap made again in the meantime has its own task coming, so this one
-    leaves it alone rather than draw a picture of facts it no longer holds.
+    A recap made again since has its own task coming, so this one leaves it alone.
     """
     recap = Recap.objects.select_related("user").filter(pk=recap_id).first()
     if recap is None or recap.made_at.isoformat() != made_at:

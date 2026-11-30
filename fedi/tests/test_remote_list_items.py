@@ -61,7 +61,6 @@ READING = "fedi.services.remote_list_reading"
     ACTIVITYPUB_ENABLED=True,
     ACTIVITYPUB_DOMAIN="https://example.com",
     ROOT_URLCONF="moviebuff.urls",
-    ACTIVITYPUB_USER_AGENT="MovieBuff",
 )
 class APeersListsTitlesAreReadTests(TestCase):
     @classmethod
@@ -142,8 +141,6 @@ class APeersListsTitlesAreReadTests(TestCase):
             "first": first,
         }
 
-    # The schedule
-
     def test_absorbing_schedules_a_read_a_minute_later_and_queues_nothing(self):
         before = timezone.now()
 
@@ -170,7 +167,6 @@ class APeersListsTitlesAreReadTests(TestCase):
         self.assertEqual(queued.call_count, 1)
 
     def test_the_sweep_runs_on_a_clock_of_its_own(self):
-        """Nothing queues a read: a peer's list is read a minute or so after it changed."""
         scheduled = settings.CELERY_BEAT_SCHEDULE["read-peer-lists"]
 
         self.assertEqual(scheduled["task"], read_peer_lists.name)
@@ -428,8 +424,6 @@ class APeersListsTitlesAreReadTests(TestCase):
         self.assertEqual(result.outcome, "overtaken")
         self.assertIsNone(row.items_updated)
         self.assertReadAfter(row, now + timedelta(seconds=60))
-
-    # The walk
 
     def test_pages_are_walked_from_first_through_next_to_the_end(self):
         row = self.absorb()
@@ -767,8 +761,6 @@ class APeersListsTitlesAreReadTests(TestCase):
 
         self.assertEqual(result.outcome, "paused")
         self.assertEqual(self.pages_asked(), [PAGE.format(1)])
-
-    # The look-ups
 
     def inline(self, *urls, **post):
         """Absorb a list holding ``urls`` inline, and return it."""

@@ -1,9 +1,7 @@
 {% extends 'moviebuff/base.html' %}
 {% load static i18n %}
 
-{% comment %}The hashtags whose pages show nothing here, and the ones the latest
-posts declare most. Hiding only silences a hashtag's own page, which says it is not
-listed; search still leads there. The posts stay wherever else they are read.{% endcomment %}
+{% comment %}Hiding silences only a hashtag's own page; search still leads there.{% endcomment %}
 
 {% block page_title %}{% translate "Hashtags" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'moderation/moderation.css' %}" rel="stylesheet">{% endblock %}

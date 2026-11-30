@@ -17,6 +17,7 @@ from fedi.tasks import (
 READS_FROM_A_PEER = {
     "fedi.tasks.fetch_answered_note_task",
     "fedi.tasks.fetch_thread_task",
+    "fedi.tasks.learn_accounts",
     "fedi.tasks.file_held_entry_task",
     "fedi.tasks.read_peer_lists",
     "fedi.tasks.read_remote_list_task",
@@ -37,17 +38,25 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "fedi.tasks.sweep_farewells",
     # A held delivery a moderator let through, taken in as the inbox would.
     "fedi.tasks.take_released",
-    # A member's own media server, or TMDB, or the member's push service.
+    # A member's own media server, or Plex, TMDB, Wikidata, Codeberg, or the member's push service.
     "connections.tasks.cross_waiting",
+    "connections.tasks.keep_title",
+    "connections.tasks.link_plex",
     "connections.tasks.name_title",
     "connections.tasks.open_season",
     "connections.tasks.process_event",
     "connections.tasks.pull_library",
     "imports.tasks.scan_import",
     "imports.tasks.apply_import",
+    "imports.tasks.pull_plex",
+    "imports.tasks.end_plex_sign_in",
+    "imports.tasks.end_plex_reading",
     "moviebuff.tasks.warm_calendar",
     "moviebuff.tasks.warm_calendar_for",
+    "moviebuff.tasks.sweep_wikidata_ids",
+    "moderation.tasks.check_for_release",
     "notifications.tasks.deliver_push",
+    "notifications.tasks.forget_handled_alerts",
     # Nobody else's server.
     "fedi.tasks.forget_held_mentions",
     "fedi.tasks.purge_suspended_domain",
@@ -61,6 +70,8 @@ STAYS_ON_THE_DEFAULT_QUEUE = {
     "moderation.tasks.anonymise_old_moderation_log",
     "moderation.tasks.notice_mailed",
     "moderation.tasks.purge_remote_account",
+    "moderation.tasks.settle_vanished_alerts",
+    "moderation.tasks.watch_health",
     "moviebuff.tasks.clear_expired_sessions",
     "moviebuff.tasks.forget_expired_cache_entries",
     "moviebuff.tasks.send_mail",

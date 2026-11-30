@@ -1,10 +1,4 @@
-"""Who wins when two writers pair one catalogue id with two different films.
-
-An id names one thing, so the pairing is exclusive and somebody has to lose.
-Before provenance the first writer won for good and nothing could put it right —
-not TMDB, not a correspondence table, not a person. These are the cases that say
-who wins now, and that a correction stays a correction.
-"""
+"""Who wins when two writers pair one catalogue id with two different films."""
 
 from django.test import TestCase
 
@@ -89,8 +83,8 @@ class MovieIdProvenanceTests(TestCase):
         self.assertEqual(MovieExternalId.objects.get().source, SOURCE_TMDB)
 
     def test_taking_an_id_over_merges_nothing(self):
-        # A source wrong about which film an id names has shown itself wrong, not
-        # shown the two films to be one.
+        # A source wrong about which film an id names has shown itself wrong, not the films to be
+        # one.
         remember_external_id(self.other, "mal", 43, source=SOURCE_PEER)
 
         remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
@@ -99,17 +93,16 @@ class MovieIdProvenanceTests(TestCase):
         self.assertEqual(MovieExternalId.objects.count(), 1)
 
     def test_a_lesser_source_cannot_give_a_second_number_at_one_catalogue(self):
-        # The claim is checked, not only the row it would land on: nothing holds
-        # mal:99, so the write would collide with nothing, and it still says
-        # something about this film that a better source has already denied.
+        # The claim is checked, not only the row: nothing holds mal:99, yet a better source denied
+        # it.
         remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
 
         self.assertIsNone(remember_external_id(self.held, "mal", 99, source=SOURCE_PEER))
         self.assertIsNone(resolve_movie("mal", "99"))
 
     def test_an_equal_source_may_still_add_one(self):
-        # A handful of films really do carry two numbers at one catalogue, and
-        # the source that knows the first is the one entitled to say so.
+        # A few films really carry two numbers at one catalogue: the source that knows the first may
+        # say so.
         remember_external_id(self.held, "mal", 43, source=SOURCE_MAPPING)
 
         remember_external_id(self.held, "mal", 99, source=SOURCE_MAPPING)

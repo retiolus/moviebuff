@@ -53,12 +53,14 @@ class StandingTests(LocalAccountsTestCase):
 
     def test_it_says_what_a_removal_took_away_and_names_nobody(self):
         film = Movie.objects.create(tmdb_id=1, title="Dune", overview="")
-        entry = Watched.objects.create(user=self.alice, movie=film, watched_date=timezone.now())
+        entry = Watched.objects.create(
+            user=self.alice, movie=film, watched_date=timezone.now(), review="The ending."
+        )
         entry_remove(by=self.mod, user=self.alice, kind="film", entry=entry, reason="Spoilers.")
 
         page = self.client.get(self.standing)
 
-        self.assertContains(page, "Film viewing")
+        self.assertContains(page, "Movie viewing")
         self.assertContains(page, "Dune")
         self.assertContains(page, "Spoilers.")
         self.assertNotContains(page, "@mod")

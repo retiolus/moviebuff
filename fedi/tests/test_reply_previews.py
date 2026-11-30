@@ -5,11 +5,14 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from fedi.models import FediReply
 from fedi.selectors import REPLY_PREVIEW, replies_under
-from movies.models import Movie, Watched
+from fedi.services.replies import post_reply
+from movies.models import Movie
+from movies.tests.factories import logged
 
 
 def answer(note_id, said, *, minutes_ago, who="bob"):
@@ -36,8 +39,6 @@ class RepliesUnderTests(TestCase):
         self.assertEqual(len(under), REPLY_PREVIEW)
 
     def test_the_last_few_are_the_newest_and_are_handed_back_oldest_first(self):
-        # The end of a conversation is the part worth showing; the order it is
-        # read in is the other one.
         answer(self.NOTE, "first", minutes_ago=90)
         answer(self.NOTE, "second", minutes_ago=60)
         answer(self.NOTE, "third", minutes_ago=30)
@@ -81,7 +82,7 @@ class ReplyBandTests(TestCase):
         movie = Movie.objects.create(
             tmdb_id=1, title="The Movie", overview="", release_date="2020-01-01"
         )
-        Watched.objects.create(user=cls.user, movie=movie, watched_date=timezone.now())
+        logged(user=cls.user, movie=movie, watched_date=timezone.now())
         cls.page = f"/users/{cls.user.username}?tab=activity"
         cls.note_id = cls.user.fediactor.activities.first().payload["object"]["id"]
 
@@ -105,8 +106,6 @@ class ReplyBandTests(TestCase):
         self.assertContains(self.client.get(self.page), "Say something back")
 
     def test_the_box_is_offered_under_a_post_nobody_has_answered(self):
-        # It is folded shut until the reply control is pressed, so offering it
-        # costs the card nothing — and a conversation has to start somewhere.
         self.client.force_login(self.user)
         self.assertContains(self.client.get(self.page), "Say something back")
 
@@ -115,6 +114,19 @@ class ReplyBandTests(TestCase):
             answer(self.note_id, f"said {n}", minutes_ago=60 - n)
         response = self.client.get(self.page)
         self.assertContains(response, "See all 5 replies")
+
+    def test_an_answer_drawn_as_a_card_of_its_own_leaves_the_way_to_it(self):
+        # Left out of the preview under the post it answers, it would leave a
+        # count beside the reply control and nothing under it.
+        post_reply(self.user.fediactor, self.note_id, "Seen it twice")
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("local_timeline"))
+        self.assertContains(response, "Seen it twice", count=1)
+        self.assertRegex(
+            response.content.decode(),
+            r'<div class="activity-thread"\s*>\s*<a class="activity-thread-more"[^>]*>\s*'
+            r"See the one reply",
+        )
 
     def test_a_conversation_the_card_holds_whole_points_nowhere_else(self):
         answer(self.note_id, "the only one", minutes_ago=20)
@@ -127,5 +139,4 @@ class ReplyBandTests(TestCase):
             "/posts/reply",
             {"note_id": self.note_id, "content": "So did I", "next": self.page},
         )
-        # Not to the post's own page: the reader was reading a feed.
         self.assertIn(self.page, response["Location"])

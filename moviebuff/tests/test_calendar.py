@@ -51,8 +51,7 @@ class ReadingTheAddressTests(SimpleTestCase):
         self.assertFalse(how["shows_month"])
 
     def test_the_month_asked_for_leaves_the_width_to_decide(self):
-        """A phone reads the calendar as the agenda, so the month is only ever
-        what a desk shows of both."""
+        """A phone reads the calendar as the agenda: the month is a desk's view only."""
         how = a_reading(view=MONTH)
 
         self.assertEqual(how["view"], AUTO)
@@ -91,8 +90,7 @@ class MonthDaysTests(SimpleTestCase):
         self.assertIn(datetime.date(2026, 9, 30), days)
 
     def test_the_week_starts_where_the_language_starts_it(self):
-        # Python numbers a week from Monday and Django's FIRST_DAY_OF_WEEK
-        # numbers it from Sunday, which is one day of silent error.
+        # Python numbers a week from Monday, Django's FIRST_DAY_OF_WEEK from Sunday.
         with translation.override("fr"):
             self.assertEqual(month_days(datetime.date(2026, 9, 1))[0].weekday(), 0)
         with translation.override("en"):
@@ -128,9 +126,6 @@ class FilmEntriesTests(TestCase):
         )
 
     def test_each_kind_of_release_is_its_own_line(self):
-        # "When does it stream" is a different question from "when is it out",
-        # and a film that answered only the nearest one would stop answering the
-        # moment it left cinemas.
         Watchlist.objects.create(user=self.user, movie=self.movie)
 
         self.assertEqual(len({entry["key"] for entry in self._found()}), 2)
@@ -169,9 +164,7 @@ class FilmEntriesTests(TestCase):
         self.assertEqual(cinema[0]["flag"], "🇫🇷")
 
     def test_a_country_date_outside_the_window_still_silences_the_worldwide_one(self):
-        # The film is dated for France; the row simply is not in this window.
-        # Reading that as "nothing known here" would fly a worldwide date under
-        # a French flag, which is the confusion the country setting exists for.
+        # The film is dated for France; absent from this window is not "nothing known here".
         Watchlist.objects.create(user=self.user, movie=self.movie)
         MovieRelease.objects.create(
             movie=self.movie,
@@ -235,8 +228,7 @@ class EpisodeEntriesTests(TestCase):
         self.assertEqual(self._found(), [])
 
     def test_a_series_nobody_opened_a_season_of_still_says_something_is_coming(self):
-        # No episode row exists until somebody opens a season, so without this
-        # the calendar is empty for exactly the series it exists for.
+        # No episode row exists until somebody opens a season.
         self.show.next_air_date = datetime.date(2026, 9, 18)
         self.show.save()
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
@@ -273,8 +265,7 @@ class EpisodeEntriesTests(TestCase):
         self.assertEqual(len(self._found()), 1)
 
     def test_a_series_on_two_shelves_is_badged_with_the_strongest(self):
-        # Progress and intention are independent axes, so a series honestly is
-        # two things at once. A calendar has one badge to give.
+        # Progress and intention are independent axes; a calendar has one badge to give.
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
         TvWatchlist.objects.create(user=self.user, show=self.show)
         TvEpisode.objects.create(
@@ -341,9 +332,8 @@ class MonthGridTests(TestCase):
         self.assertEqual(len(grid["heads"]), 7)
 
     def test_the_grid_and_the_agenda_ask_for_different_windows(self):
-        # The agenda is anchored on today and rolls; the grid covers the weeks it
-        # draws. Making the agenda share the month's window would leave it three
-        # days long on the 28th.
+        # The agenda is anchored on today and rolls; sharing the month's window would shorten it on
+        # the 28th.
         movie = Movie.objects.create(
             tmdb_id=1, title="Later", overview="", release_date=datetime.date(2026, 11, 20)
         )

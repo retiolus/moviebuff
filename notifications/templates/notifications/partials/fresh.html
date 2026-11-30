@@ -1,14 +1,13 @@
-{% load i18n %}{% comment %}
-Something arrived while this page was being read. Offered rather than inserted:
-a list that grows under the eye moves everything the reader was looking at, and
-the reader is the one who decides when to be interrupted.
-
-A link and not a button — following it reloads the list, which is also what
-marks the new arrivals read. Present and empty when there is nothing, so the
-poll has something to swap into.
-{% endcomment %}<div id="notif-fresh" class="notif-fresh"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% load i18n %}{% comment %}A reader at the top has it put in place (`live.js`); one scrolled, or reading a single kind, is offered it.
+The link reopens the whole page, without htmx's headers, which marks the arrivals read. Present and empty when nothing is new.{% endcomment %}<div id="notif-fresh" class="notif-fresh"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if count %}
-    <a class="notif-fresh-link btn btn-sm btn-primary" href="{% url 'notifications' %}{% if kind %}?kind={{ kind }}{% endif %}">
+    {% url 'notifications' as list_url %}
+    <a class="notif-fresh-link btn btn-sm btn-primary"{% if not kind %} data-fresh-lines{% endif %}
+       href="{{ list_url }}{% if kind %}?kind={{ kind }}{% endif %}"
+       hx-get="{{ list_url }}{% if kind %}?kind={{ kind }}{% endif %}"
+       hx-request='{"noHeaders": true}'
+       hx-target="#tab-panel" hx-select="#tab-panel" hx-swap="outerHTML show:window:top"
+       hx-select-oob="#nav-badge-notifications,#tab-badge-notifications">
         <i class="bi bi-arrow-up-circle me-1" aria-hidden="true"></i>{% blocktranslate count total=count %}{{ total }} new notification{% plural %}{{ total }} new notifications{% endblocktranslate %}
     </a>
     {% endif %}

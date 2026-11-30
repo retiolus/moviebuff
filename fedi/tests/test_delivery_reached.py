@@ -1,11 +1,6 @@
 """An edit reaches a follower who never had the post as the post itself.
 
-Takahe and Mastodon drop an ``Update`` naming a post they do not hold. So a
-follower whose server was down for every try of the ``Create``, who arrived after
-the catch-up, or who follows a member who turned federation on late, would never
-see the post however often it changed. ``FediReach`` remembers that a
-send landed on a server; until one has, every send of the post there is a
-``Create``.
+Takahe and Mastodon drop an ``Update`` naming a post they do not hold.
 """
 
 from unittest.mock import Mock, patch
@@ -73,7 +68,7 @@ class DeliveryReachedTests(TestCase):
             "updated": EDITED,
             "object": {**act.payload["object"], "updated": EDITED},
         }
-        act.save(update_fields=["type", "payload"])
+        act.save(update_fields=["type", "payload", "updated_at"])
 
     def _fan_out(self, act):
         with patch.object(tasks.deliver_activity, "delay") as delay:
@@ -132,13 +127,11 @@ class DeliveryReachedTests(TestCase):
         fol = self._follower()
         act = self._post()
         [queued] = self._fan_out(act)
-        # The post is edited while its first send still waits in the broker:
-        # that send carries the edit, to a follower who has no copy of the post.
+        # The post is edited while its first send still waits in the broker: that send carries the
+        # edit, to a follower holding no copy.
         self._edit(act)
         self.assertEqual(self._send(*queued)["type"], "Create")
 
-        # Another send has since landed, and a retry still queued from before it
-        # runs: the follower holds the post now, so it is told of the edit.
         delivery = FediDelivery.objects.get(activity=act, follower=fol)
         delivery.status = FediDelivery.QUEUED
         delivery.save(update_fields=["status"])
@@ -190,8 +183,6 @@ class DeliveryReachedTests(TestCase):
         fol = self._follower()
         act = self._post()
         [queued] = self._fan_out(act)
-        # What a worker still running the code before ``FediReach`` leaves behind,
-        # between the migration and its restart.
         FediDelivery.objects.filter(activity=act, follower=fol).update(status=FediDelivery.SENT)
 
         self._edit(act)
@@ -204,8 +195,6 @@ class DeliveryReachedTests(TestCase):
         act = self._post()
         [queued] = self._fan_out(act)
         self._send(*queued)
-        # An Undo of the Follow, a Block or a domain block takes the row and
-        # every delivery on it; the server keeps the post it was sent.
         first.delete()
 
         self._follower()

@@ -1,10 +1,6 @@
 """A list's post as a NeoDB server receives it.
 
-NeoDB keeps a copy of a collection from the ``Shelf`` a post carries, and drops
-the whole post on the first check it fails — in silence, as far as the sender
-can tell. :mod:`fedi.tests.neodb` re-implements those checks; these tests hold
-every list post of ours to them, and what NeoDB fetches of the titles to the
-answers it expects.
+NeoDB drops the whole post on the first failed check, in silence.
 """
 
 from datetime import UTC, datetime
@@ -63,7 +59,7 @@ class NeoDBReadsAListPostTests(TestCase):
 
     def publish(self, header=None, works=(FILM,), owner=None, **previous):
         with (
-            patch("fedi.services.list_notes.enqueue_fanout"),
+            patch("fedi.utils.enqueue_fanout"),
             self.captureOnCommitCallbacks(execute=True),
         ):
             act, note_uuid = write_list_note(
@@ -151,9 +147,7 @@ class NeoDBReadsAListPostTests(TestCase):
                     self.assertTrue(timezone.is_aware(moment))
 
     def test_the_updated_of_successive_publications_strictly_increases(self):
-        # NeoDB keeps its copy unless ``updated`` is strictly later than the one it
-        # holds. Two changes within one microsecond of this server's clock still
-        # move it, and the microsecond is written out.
+        # NeoDB keeps its copy unless ``updated`` is strictly later: the microsecond is written out.
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
         frozen = datetime(2026, 11, 1, 19, 24, 17, tzinfo=UTC)
         stamps = []
@@ -201,7 +195,7 @@ class NeoDBReadsAListPostTests(TestCase):
                     self.assertLessEqual(len(wire_body(edit.payload)), INLINE_BUDGET_BYTES)
                     self.assertTrue(self.mirror(edit).startswith("mirrored"))
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     @patch("movies.services.TMDbConnector")
     def test_the_catalogue_document_answers_neodbs_fetch(self, movie_tmdb, show_tmdb):
         movie_tmdb.return_value.get_movie_details.side_effect = requests.ConnectionError
@@ -226,7 +220,7 @@ class NeoDBReadsAListPostTests(TestCase):
         movie_tmdb.assert_not_called()
         show_tmdb.assert_not_called()
 
-    @patch("tv.services.TMDbConnector")
+    @patch("tv.services.catalogue.TMDbConnector")
     @patch("movies.services.TMDbConnector")
     def test_neodbs_redirect_probe_is_answered_without_a_refresh(self, movie_tmdb, show_tmdb):
         movie = Movie.objects.create(tmdb_id=603, title="The Matrix", overview="")

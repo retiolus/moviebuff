@@ -1,9 +1,4 @@
-"""File the entries already received against the titles they are about.
-
-Peers' viewings only become reviews as they are ingested, so everything that
-arrived before there was somewhere to put it sits in ``FediRemoteActivity`` and
-shows on no title's page and no shelf. This walks what is already stored and files it.
-"""
+"""File the stored entries that name no title against the titles they are about."""
 
 from django.core.management.base import BaseCommand, CommandParser
 
@@ -46,8 +41,7 @@ class Command(BaseCommand):
             if not isinstance(obj, dict):
                 continue
             seen += 1
-            # A row may predate the rule ingestion now holds a post to. Filing it
-            # would pair what it claims for good, and take an address from its author.
+            # A row may predate the rule ingestion holds a post to: filing it would take an address.
             if not written_by(entry.remote_actor_id, obj):
                 refused += 1
                 continue
@@ -57,9 +51,8 @@ class Command(BaseCommand):
             except TITLE_UNANSWERED:
                 unanswered += 1
                 continue
-            # Whatever the entry came to: one with no grade and no words files no
-            # review and still belongs on the account's shelf, under the film just
-            # brought in.
+            # An entry with no grade and no words files no review but still belongs on the account's
+            # shelf.
             file_under_title(entry, obj)
 
         self.stdout.write(

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f8f9fa">
     <title>{% translate "Offline" %} · MovieBuff</title>
-    {# Styles are inlined: this page has to render when nothing else loaded. #}
+    {# Inlined: this page must render when nothing else loaded. #}
     <style nonce="{{ csp_nonce }}">
         body {
             margin: 0;
@@ -49,14 +49,14 @@
         <h1>{% translate "You are offline" %}</h1>
         <p>{% translate "MovieBuff needs a connection to reach this page. Pages you have already opened stay available." %}</p>
         <button type="button" id="retry">{% translate "Try again" %}</button>
-        {# Shown only once a kept copy is found: a link that reopens this page looks like one that does nothing. #}
+        {# Shown only once a kept copy is found: a link that reopens this page looks dead. #}
         <a href="{{ home_url }}" id="home" hidden>{% translate "Go to the home page" %}</a>
         <section id="kept" hidden>
             <h2>{% translate "Available offline" %}</h2>
             <ul id="kept-list"></ul>
         </section>
     </main>
-    {# Only a service worker ever serves this page, so scripting is available. #}
+    {# Only a service worker serves this page, so scripting is available. #}
     <script nonce="{{ csp_nonce }}">
         document.getElementById('retry').addEventListener('click', function () {
             window.location.reload();

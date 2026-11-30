@@ -4,15 +4,21 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('imports', '0002_importitem_episode_offset'),
+        ("imports", "0002_importitem_episode_offset"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='importjob',
-            name='source',
-            field=models.CharField(choices=[('letterboxd', 'Letterboxd'), ('mal', 'MyAnimeList'), ('jellyfin', 'Jellyfin')], max_length=20),
+            model_name="importjob",
+            name="source",
+            field=models.CharField(
+                choices=[
+                    ("letterboxd", "Letterboxd"),
+                    ("mal", "MyAnimeList"),
+                    ("jellyfin", "Jellyfin"),
+                ],
+                max_length=20,
+            ),
         ),
     ]

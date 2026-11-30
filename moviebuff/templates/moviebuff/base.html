@@ -1,35 +1,22 @@
 {% load static i18n moment push pwa %}{% get_current_language as LANGUAGE_CODE %}<!DOCTYPE html>
-{% comment %}A scheme a member chose is written into the page, so it holds with
-scripting off; one left to the device can only be read by the script below,
-and without it the page stays light.{% endcomment %}{% with appearance=user.userprofile.appearance|default:"auto" %}
-<html lang="{{ LANGUAGE_CODE }}" data-appearance="{{ appearance }}"{% if appearance != "auto" %} data-bs-theme="{{ appearance }}"{% endif %}>{% endwith %}
+{% comment %}A chosen scheme is written into the page so it holds without script; a device default needs the script below. Swipes turned off set data-no-swipe on the root, which the script already honours.{% endcomment %}{% with appearance=user.userprofile.appearance|default:"auto" %}
+<html lang="{{ LANGUAGE_CODE }}" data-appearance="{{ appearance }}"{% if appearance != "auto" %} data-bs-theme="{{ appearance }}"{% endif %}{% if user.userprofile.swipes_tabs is False %} data-no-swipe{% endif %}>{% endwith %}
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    {# A page names itself and nothing else; the site's own name is added once, here. #}
     <title>{% block page_title %}{% endblock %}{% block title_suffix %} · MovieBuff{% endblock %}</title>
     {% block seo_metadata %}{% endblock %}
     {% pwa_head user.userprofile.appearance|default:"auto" %}
-    {% comment %}Both would otherwise run into the page's Content-Security-Policy:
-    htmx evaluates handlers written in attributes and filters in a trigger with
-    Function, and writes its indicator styles, which nothing here uses, into an
-    inline style element.{% endcomment %}
+    {% comment %}htmx evaluates attribute handlers and trigger filters with Function and writes inline styles: both break the CSP.{% endcomment %}
     <meta name="htmx-config" content='{"allowEval": false, "includeIndicatorStyles": false}'>
     <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
     <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.css' %}" rel="stylesheet">
     <link href="{% static 'css/themes/moviebuff.css' %}" rel="stylesheet">
     <link href="{% static 'css/bootstrap-bridge.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
-    {% comment %}Said here and not once the page has been drawn: what this hides
-    is a control that would otherwise appear and be taken away again in front of
-    the reader.{% endcomment %}
+    {% comment %}Set before the page is drawn, so the hidden control never appears and vanishes.{% endcomment %}
     <script nonce="{{ csp_nonce }}">document.documentElement.setAttribute('data-scripted', '');</script>
-    {% comment %}Before the body is drawn, or a dark reader sees the page flash
-    white first. The bar colour the browser paints around the page is read back
-    from the theme, so it changes with the scheme and with the theme itself.
-    The manifest is swapped too: an installed app takes the colour of the strip
-    under the page from it, the next time Chrome compares it with its own copy.
-    {% endcomment %}
+    {% comment %}Runs before the body is drawn so a dark reader sees no white flash; the manifest is swapped too, for the installed app's bar colour.{% endcomment %}
     <script nonce="{{ csp_nonce }}">
         (function (root) {
             var dark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -51,10 +38,7 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
             dark.addEventListener('change', paint);
         })(document.documentElement);
     </script>
-    {% comment %}Which way the page comes in, when a slide across the tabs of
-    the last one opened it (js/touch_navigation.js). Here because the browser
-    asks before drawing, and a deferred script is not there yet to answer.
-    {% endcomment %}
+    {% comment %}Read here: the browser asks before drawing and a deferred script is not loaded yet.{% endcomment %}
     <script nonce="{{ csp_nonce }}">
         window.addEventListener('pagereveal', function (event) {
             var swipe = null;
@@ -76,13 +60,10 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
 
     {% include 'moviebuff/components/nav.html' %}
 
-    {% comment %}Where the bar cannot honestly point — a movie, a permalink,
-    somebody else's account — the page says for itself what it is under.{% endcomment %}
     {% block breadcrumb %}{% endblock %}
 
     <main id="main" class="container app-main">
-        {% comment %}Emptied by the error pages, which must draw even when the
-        database they would read announcements from is what failed.{% endcomment %}
+        {% comment %}Emptied by the error pages, which must draw even when the announcements' database is what failed.{% endcomment %}
         {% block announcements %}{% if RECAP_BANNER %}{% include 'recap/components/banner.html' %}{% endif %}{% if STANDING and request.resolver_match.url_name != 'account_standing' %}{% include 'moderation/components/standing_banner.html' %}{% endif %}{% if ANNOUNCEMENTS %}{% include 'moderation/components/announcements.html' %}{% endif %}{% endblock %}
         {% block content %}{% endblock %}
     </main>
@@ -93,36 +74,14 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
         </div>
     </footer>
 
-    {% comment %}Last, where it is read: a bar fixed to the foot of the screen
-    that came before the content would be a keyboard reaching the navigation on
-    the way out of a page it has not started.{% endcomment %}
+    {% comment %}Last, so a fixed bottom bar does not come before the content in keyboard order.{% endcomment %}
     {% include 'moviebuff/components/tab_bar.html' %}
 
     {% if user.is_authenticated %}
-    {% comment %}
-    What keeps the count in the bar true while a page sits open. A poll and not
-    a stream: a stream is a connection held open per reader, which on a phone
-    that sleeps is a connection dropped and remade all day, and forty-five
-    seconds is the right order of magnitude for "somebody liked your review".
-
-    It asks only while the tab is being looked at — a browser with sixty tabs
-    open must not be sixty requests a minute — and the answer replaces the
-    counts by their ids rather than being swapped in here, which is why nothing
-    is swapped at this element at all.
-
-    A block so that a page which has more to refresh than the count can draw
-    its own; see the notifications page, which also asks whether anything has
-    arrived under the reader, from inside the panel a filter replaces.
-    {% endcomment %}
-    {% block badge_poll %}
-    <span class="visually-hidden" aria-hidden="true"
-          hx-get="{% url 'notification_count' %}"
-          hx-trigger="every 45s" data-poll="visible"
-          hx-swap="none"></span>
-    {% endblock %}
+    {% comment %}A poll, not a stream: a held connection per reader is dropped and remade all day on a sleeping phone.{% endcomment %}
+    {% block badge_poll %}{% include 'notifications/partials/poll.html' with query="" %}{% endblock %}
     {% endif %}
 
-    {# Cleared of the fixed bar, which is otherwise what the first toast covers. #}
     <div class="toast-container position-fixed end-0 p-3 app-toasts">
         {% if messages %}
             {% for message in messages %}
@@ -143,17 +102,24 @@ and without it the page stays light.{% endcomment %}{% with appearance=user.user
     <script src="{% static 'js/infinite_scroll.js' %}" defer></script>
     <script src="{% static 'js/shelf_controls.js' %}" defer></script>
     <script src="{% static 'js/language_switcher.js' %}" defer></script>
-    {% comment %}The words the script writes ages in. It redraws them from the
-    reader's clock and cannot guess their language, and they are the same four
-    words for every moment on the page, so they are handed over once.{% endcomment %}
+    {% comment %}Handed over once: the script redraws ages from the reader's clock and cannot guess their language.{% endcomment %}
     {% moment_units %}
     <script src="{% static 'js/local_time.js' %}" defer></script>
     <script src="{% static 'js/byline_fit.js' %}" defer></script>
     <script src="{% static 'js/post_menu.js' %}" defer></script>
+    <script src="{% static 'js/card_open.js' %}" defer></script>
+    {% comment %}Out of the tab order: a keyboard goes through the tabs themselves.{% endcomment %}
+    <template id="tab-strip-arrows">
+        <button type="button" class="app-tabs-arrow app-tabs-arrow-before" tabindex="-1" aria-label="{% translate 'Previous tabs' %}" data-no-swipe hidden><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <button type="button" class="app-tabs-arrow app-tabs-arrow-after" tabindex="-1" aria-label="{% translate 'Next tabs' %}" data-no-swipe hidden><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+    </template>
+    <script src="{% static 'js/tab_strip.js' %}" defer></script>
     <script src="{% static 'js/touch_navigation.js' %}" defer></script>
+    <script src="{% static 'js/page_wait.js' %}" defer></script>
     <script src="{% static 'js/declared_behaviour.js' %}" defer></script>
     {% block scripts %}{% endblock %}
     {% push_script %}
+    {% live_notifications %}
     {% pwa_prompts %}
 </body>
 </html>

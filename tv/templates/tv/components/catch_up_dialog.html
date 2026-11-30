@@ -1,0 +1,14 @@
+{% load i18n %}
+{% if user.is_authenticated and new_episodes %}
+  <div class="modal fade" id="tv-catch-up-dialog" tabindex="-1" aria-labelledby="tv-catch-up-dialog-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content tv-page">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="tv-catch-up-dialog-title">{% translate "Catch up" %}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+        </div>
+        <div class="modal-body" id="tv-catch-up-dialog-body" data-modal-body></div>
+      </div>
+    </div>
+  </div>
+{% endif %}

@@ -1,9 +1,4 @@
-"""Migration 0055 reads again who the posts and reviews already held are for.
-
-0053 filled a review's audience from whichever of its note's posts it met
-first, so a review whose note was later narrowed by an edit stayed public; and
-nothing kept the names a post is addressed to beside it.
-"""
+"""Migration 0055 reads again who the posts and reviews already held are for."""
 
 import importlib
 

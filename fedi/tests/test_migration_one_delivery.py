@@ -1,9 +1,6 @@
 """What ``fedi.0041`` keeps when a pair has more than one delivery row.
 
-It deletes rows, and it runs once against a database nobody can inspect
-afterwards, so the rule it applies is exercised here rather than trusted. The
-cost of getting it wrong is a post delivered twice: drop the row that recorded
-the ``202`` and the next re-drive sends the note to a peer that already has it.
+Dropping the row that recorded the ``202`` sends the note again to a peer that already has it.
 """
 
 from django.db import connection

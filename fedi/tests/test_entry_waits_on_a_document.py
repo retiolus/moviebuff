@@ -1,4 +1,4 @@
-"""A peer's document that cannot be read for now leaves its entry's filing open."""
+"""A peer's document that cannot be read yet leaves its entry's filing open."""
 
 import json
 import socket
@@ -162,7 +162,7 @@ class EntryWaitsOnADocumentTests(TestCase):
         with (
             patch(f"fedi.services.{film}.fetch_ap_object", side_effect=reading(document)),
             patch("fedi.services.movies.TMDbConnector") as connector,
-            patch("tv.services.TMDbConnector"),
+            patch("tv.services.catalogue.TMDbConnector"),
             patch("fedi.tasks.queue_with_backoff") as queue,
             self.captureOnCommitCallbacks(execute=True),
         ):
@@ -212,7 +212,6 @@ class EntryWaitsOnADocumentTests(TestCase):
         self.assertEqual((held.movie, held.rating), (film, 4.0))
 
     def test_a_hiccup_on_a_retry_does_not_end_the_chain(self):
-        """TMDB down for two calls, the document failing on the read between them."""
         reads = reading(DOCUMENT, DOWN, DOCUMENT)
         tmdb = [TMDB_DOWN, TMDB_DOWN, STALKER, STALKER]
         with (

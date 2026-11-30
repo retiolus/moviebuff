@@ -1,5 +1,4 @@
-// Submit the language form as soon as one is picked, and drop the button that
-// exists for readers without script.
+// Submit as soon as one is picked; the button is for readers without script.
 (function () {
     'use strict';
 

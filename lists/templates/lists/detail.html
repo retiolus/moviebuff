@@ -68,8 +68,6 @@
   {% endif %}
 </header>
 
-{% comment %}Read by the controls a shelf is read by, over two titles: one title
-has no order to choose.{% endcomment %}
 {% if shelf.holds > 1 %}{% include 'moviebuff/components/shelf_controls.html' %}{% endif %}
 {% if page_obj.object_list %}
 <ol id="list-entries" class="list-entries" data-infinite-list>

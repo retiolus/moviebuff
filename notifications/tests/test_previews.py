@@ -1,8 +1,6 @@
 """A notification line draws a post only for a reader who may still read it.
 
-An answer's line is drawn from the post its whole thread hangs from, which is
-often somebody else's: what the line shows of it is that post as it stands, so
-it is shown under the rule the feed reads that post by.
+An answer's line draws the thread's post, often somebody else's, under the feed's rule.
 """
 
 from django.test import TestCase, override_settings

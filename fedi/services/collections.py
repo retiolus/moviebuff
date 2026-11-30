@@ -1,11 +1,6 @@
-"""Walk an ActivityStreams collection without trusting what it returns.
+"""Walk an ActivityStreams collection as hostile input.
 
-A remote collection is hostile input: it can page for ever, grow without bound,
-point somewhere else halfway through, or answer with something that is not JSON
-at all. Every walk is therefore capped in pages and items, refuses a page that
-leaves the actor's own host, reads a bounded number of bytes, and is dialled at
-an address judged to be on the public internet — the host being the one that
-vouched for the collection says nothing about where that host now resolves.
+Walks are capped in pages and items, stay on the actor's host, and dial public addresses only.
 """
 
 from __future__ import annotations
@@ -15,12 +10,12 @@ from collections.abc import Callable
 from urllib.parse import urlparse
 
 import requests
-from django.conf import settings
 
 from fedi.audience import as_fetched
 from fedi.models import FediActor
 from fedi.utils import AP_ACCEPT, checked_addresses, read_capped, signed_get
 from moviebuff.logs import log_evt
+from moviebuff.version import user_agent
 
 AS2_PROFILE = "https://www.w3.org/ns/activitystreams"
 
@@ -62,20 +57,14 @@ def fetch_page(
 ) -> dict | None:
     """Fetch one collection page, or ``None`` when it cannot be trusted.
 
-    Asked as ``signer`` when given — a member the collection is for — and as the
-    server otherwise; unsigned when ``signed`` is off, for a server that refuses
-    a signature it cannot check instead of reading the request as anyone's.
-    ``admit`` is asked before the request is made, and a refusal makes none.
+    Signed as ``signer`` or the server, unsigned if ``signed`` is off; ``admit`` runs first.
     """
     if not url or not url.startswith("https://"):
         return None
     if not _same_host(reference_uri, url):
         log_evt("collection.fetch.foreign_host", url=url, reference=reference_uri)
         return None
-    # The host was vouched for by the document that named it; where that host
-    # lives is another question, and one nobody was asking here. A collection
-    # answering with a `next` that resolves inside this network is the plainest
-    # way there is to make this server fetch its own neighbours.
+    # The host's vouching says nothing about where it resolves: a `next` inside our network is SSRF.
     addresses = checked_addresses(url)
     if not addresses:
         log_evt("collection.fetch.refused", url=url)
@@ -86,7 +75,7 @@ def fetch_page(
 
     headers = {
         "Accept": AP_ACCEPT,
-        "User-Agent": settings.ACTIVITYPUB_USER_AGENT,
+        "User-Agent": user_agent(),
     }
     try:
         response = signed_get(
@@ -99,9 +88,7 @@ def fetch_page(
             stream=True,
             within=TIMEOUT_S + BODY_SECONDS,
         )
-        # Streamed, so that the cap is applied as the body is read rather than
-        # after all of it, inflated, is held; and given back whichever way this
-        # block is left.
+        # Streamed so the cap applies while reading, not after the inflated body is held.
         try:
             if response.status_code != 200 or not _is_activitypub(response):
                 log_evt(
@@ -147,16 +134,7 @@ def _page_items(page: dict) -> list:
 def _named_only(page: dict) -> str:
     """Return the address an embedded collection names when it carries nothing.
 
-    A collection may be given by value or by reference (ActivityStreams 2.0
-    §5), and an object hangs its own collections off itself by reference: a
-    note's ``replies`` is an id and a type and nothing else — which is what this
-    server emits, and what Mastodon emits. Taken for a page it is an empty one,
-    so a conversation read that way came back empty with its address sitting
-    right there in the object.
-
-    A collection that really is empty says so with an ``items`` of its own, and
-    is left alone: the difference between carrying nothing and saying nothing is
-    the presence of the key, not the length of the list.
+    A note's ``replies`` is an id and a type only; an own ``items`` key means really empty.
     """
     if "items" in page or "orderedItems" in page or page.get("first"):
         return ""
@@ -208,15 +186,9 @@ def collection_pages(
     signed: bool = True,
     admit: Callable[[], bool] | None = None,
 ):
-    """Yield ``(items, next_url)`` for each page of a collection, in order.
+    """Yield ``(items, next_url)`` for each page; ``next_url`` is ``""`` at the end.
 
-    ``next_url`` is where the walk would carry on, and is ``""`` once there is
-    nowhere left to go. Handing it back is what lets a caller stop at its budget
-    and take the walk up later from there, instead of reading the same first
-    pages over and over and never reaching the rest — see
-    :func:`fedi.services.remote_sync.sync_remote_actor`. Pass it as ``start_url``
-    to resume; the page is fetched under the same host and content-type checks
-    as any other, because a stored cursor is still another server's URL.
+    Pass it as ``start_url`` to resume; a stored cursor is still another server's URL, so checked.
     """
     page = _first_page(
         collection_or_uri,
@@ -237,9 +209,7 @@ def collection_pages(
             following = ""
         yield _page_items(page), following
         walked += 1
-        # Checked before the fetch, not after: a walk that has spent its budget
-        # hands back where it got to, and reading one more page to throw it away
-        # is a request to another server for nothing.
+        # Checked before the fetch: a spent budget must not cost one more request.
         if not following or walked >= max_pages:
             return
         seen_pages.add(following)
@@ -258,11 +228,7 @@ def collection_items(
     signed: bool = True,
     admit: Callable[[], bool] | None = None,
 ) -> list:
-    """Return up to ``max_items`` entries from a collection, newest page first.
-
-    Accepts either an embedded collection or its IRI, follows ``first`` and then
-    ``next``, and stops at the first page it cannot trust.
-    """
+    """Return up to ``max_items`` entries from a collection (embedded or IRI), newest page first."""
     items: list = []
     for entries, _following in collection_pages(
         collection_or_uri,

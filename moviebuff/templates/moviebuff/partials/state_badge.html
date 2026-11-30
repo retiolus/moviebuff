@@ -1,27 +1,7 @@
 {% load i18n %}
-{% comment %}
-What a movie is to the person whose activity this is: seen, or on the list. One
-place, so the wording, the glyph and the colour cannot drift apart between the
-pages that show it.
-
-A grade is deliberately not a third state. It is a value the viewing carries,
-and the stars that sit beside this badge already say it in the same gold; a
-label repeating them would be the duplication the card exists to be rid of.
-
-Takes `state`: "watched" or "watchlist" for a movie; a show adds "watching"
-(under way) and "dropped" (given up). These read in the singular — one card, one
-title — unlike the tab labels that share their wording.
-
-"untracked" is the tracking card's alone, and is the absence of the others: a
-control that says where a member stands has to say something when they stand
-nowhere, rather than vanishing in the one state where it is most needed.
-"unwatched" is the same absence for a film, which is seen or not and never
-started.
-{% endcomment %}
-{% comment %}
-The word is wrapped so that somewhere too narrow to hold it can drop it and keep
-the glyph, without dropping what the glyph means for whoever cannot see it.
-{% endcomment %}
+{% comment %}Takes `state`: watched, watchlist; a show adds watching, dropped.
+A post that only grades or reviews wears "rating" or "review", not "watched" again.{% endcomment %}
+{% comment %}The word is wrapped so a narrow place can drop it and keep the glyph.{% endcomment %}
 {% if state == 'watchlist' %}
     <span class="state-badge state-watchlist"><i class="bi bi-bookmark-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span></span>
 {% elif state == 'watched' %}
@@ -30,6 +10,10 @@ the glyph, without dropping what the glyph means for whoever cannot see it.
     <span class="state-badge state-watching"><i class="bi bi-play-circle-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Watching" context "activity badge" %}</span></span>
 {% elif state == 'dropped' %}
     <span class="state-badge state-dropped"><i class="bi bi-x-circle" aria-hidden="true"></i><span class="state-badge-label">{% translate "Dropped" context "activity badge" %}</span></span>
+{% elif state == 'rating' %}
+    <span class="state-badge state-rating"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Rating" context "activity badge" %}</span></span>
+{% elif state == 'review' %}
+    <span class="state-badge state-review"><i class="bi bi-chat-quote-fill" aria-hidden="true"></i><span class="state-badge-label">{% translate "Review" context "activity badge" %}</span></span>
 {% elif state == 'untracked' %}
     <span class="state-badge state-untracked"><i class="bi bi-circle" aria-hidden="true"></i><span class="state-badge-label">{% translate "Not started" context "activity badge" %}</span></span>
 {% elif state == 'unwatched' %}

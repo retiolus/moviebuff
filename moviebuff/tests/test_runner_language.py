@@ -1,11 +1,6 @@
 """Every test begins in the site's default language.
 
-A request in French activates French for the thread and nothing puts it back,
-so a test drawing something without a request of its own read it in whatever
-language the test before it left. The runner resets it before each test.
-
-The two tests below run in the order unittest sorts them: the first leaves
-French behind on purpose, the second is what it would have been left to.
+A French request leaves French on the thread: the runner resets it before each test.
 """
 
 from django.conf import settings

@@ -1,11 +1,7 @@
 {% load i18n %}
 {% comment %}
-A peer's list as a row, drawn as a list of ours is on its owner's page: what it
-is called, who reads it, what its maker said it was for, and the first few
-works on it, and what its titles leave out. Takes `remote_list`, read by
-fedi.list_cards.peer_lists, given its `description_html`, folded where its author
-folded it, its `posters`, and its `unreadable` count. A warning its author put
-over the post folds all of it, as the post's card does.
+A peer's list as a row, as a list of ours on its owner's page. Takes `remote_list` (fedi.list_cards.peer_lists)
+with `description_html`, `posters` and `unreadable`; a warning over the post folds all of it.
 {% endcomment %}
 <section class="border rounded p-3 mb-3" data-item-key="remote-list-{{ remote_list.pk }}">
   {% if remote_list.warning %}

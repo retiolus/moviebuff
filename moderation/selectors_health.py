@@ -1,8 +1,6 @@
-"""What the health page reads: queues, tasks on a clock, backlogs, settings, disk, versions.
+"""What the health page reads: queues, scheduled tasks, backlogs, settings, disk, versions.
 
-Every reading is taken on its own, so one that fails shows as unreadable on its
-line and leaves the rest standing. The whole report is kept for a minute: it
-holds nothing about whoever asks.
+Each reading fails alone as unreadable; the report is cached a minute and holds nothing personal.
 """
 
 import logging
@@ -23,13 +21,14 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.checks import WARNING, run_checks
 from django.core.checks.messages import CheckMessage
-from django.db import connection
+from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
-from django.db.models import Max, Q
+from django.db.models import Count, Max, Q
 from django.utils import timezone
 
 from fedi.models import FediDelivery, FediFarewell, FediInboxActivity, FediRemoteState, FediServer
 from fedi.services.farewell import stranded
+from fedi.tasks import MAX_BACKOFF_S
 from moviebuff.task_runs import last_run
 from moviebuff.version import running_version
 
@@ -38,18 +37,19 @@ logger = logging.getLogger(__name__)
 CACHE_KEY = "health:report"
 CACHE_SECONDS = 60
 
-# How many rows a count looks at before saying "more": a backlog past this is
-# already the answer, and counting it exactly would read a table whose
-# ``status`` has no index.
+# Rows a count looks at before saying "more": ``status`` has no index, so no exact count.
 COUNT_CAP = 10_000
-# Deliveries are read from the newest of this many ids: the table is indexed on
-# neither its status nor its age, and what is wrong with deliveries is recent.
+# Deliveries are read from the newest of this many ids: the table has no status or age index.
 DELIVERY_WINDOW = 50_000
 
 STUCK_DELIVERY_AFTER = timedelta(hours=1)
+# Longer than the ~80 min retry backoff; a minimum count, since one dead server fails all its own.
+FAILING_OVER = timedelta(hours=3)
+FAILING_AT_LEAST = 10
+# Past every retry it could make, a queued delivery is one nothing works on.
+STALLED_DELIVERY_AFTER = timedelta(hours=2)
 INBOX_BACKLOG_AFTER = timedelta(minutes=5)
-# Slack on top of a task's rhythm before it is called overdue, which absorbs a run
-# that began late or took a while.
+# Slack on a task's rhythm before it is overdue, absorbing a late or slow run.
 OVERDUE_GRACE = timedelta(minutes=5)
 # Mirrors ``fedi.services.refresher.refresh_remote_batch``, which picks what is due.
 REMOTE_STATE_HARD_TTL = timedelta(days=30)
@@ -69,7 +69,9 @@ class Reading:
 
 def _read(probe) -> Reading:
     try:
-        return Reading(probe())
+        # A savepoint each: a failed query must not abort the transaction the next probe goes on in.
+        with transaction.atomic():
+            return Reading(probe())
     except Exception:  # noqa: BLE001 - boundary: one failing probe must not take the page down
         logger.exception("Health probe %s failed", probe.__name__)
         return Reading(readable=False)
@@ -86,10 +88,8 @@ def _broker_client(url: str) -> redis.Redis:
 
 
 def queues() -> dict:
-    """Return how many messages wait on each queue this server's workers read.
-
-    ``reason`` says why a length is ``None``: the broker is not Redis, which is the
-    only one whose queues can be counted from here, or it did not answer.
+    """Return how many messages wait on each queue; ``reason`` says why a length is ``None``
+    (non-Redis broker, no answer).
     """
     names = [getattr(settings, "CELERY_TASK_DEFAULT_QUEUE", "celery")]
     if settings.CELERY_PEER_READS_QUEUE:
@@ -117,8 +117,7 @@ def queues() -> dict:
 def _next_fire(schedule: crontab, after: datetime) -> datetime:
     """Return the first run of a crontab after ``after``, on a clock held at that instant.
 
-    Celery reads its own clock inside ``remaining_estimate``; a copy pinned to
-    ``after`` keeps that read from landing a few microseconds past the instant asked about.
+    Celery reads its own clock in ``remaining_estimate``; pinning avoids landing past ``after``.
     """
     pinned = type(schedule)(*schedule.__reduce__()[1], nowfun=lambda: after, app=schedule.app)
     return after + pinned.remaining_estimate(after)
@@ -146,8 +145,8 @@ def beat_tasks() -> list[dict]:
             interval = None
         overdue = False
         if recorded is not None:
-            # A crontab names its hours in the timezone beat runs in; the run was
-            # recorded in UTC, and Celery reads the hour off whatever it is handed.
+            # A crontab names hours in beat's timezone; the run was recorded in UTC, and Celery
+            # reads the hour off what it gets.
             due_in = schedule.remaining_estimate(recorded[0].astimezone(schedule.tz))
             overdue = due_in + OVERDUE_GRACE < timedelta(0)
         rows.append(
@@ -164,13 +163,26 @@ def beat_tasks() -> list[dict]:
 
 
 def deliveries() -> dict:
-    """Return the failed deliveries and the ones stuck in the queue, among the newest."""
+    """Return the failed deliveries and the ones stuck in the queue, among the newest.
+
+    ``failing``: most recent ones failed; ``stalled``: one is queued past every retry.
+    """
     newest = FediDelivery.objects.aggregate(top=Max("pk"))["top"] or 0
     recent = FediDelivery.objects.filter(pk__gt=newest - DELIVERY_WINDOW)
-    stuck_before = timezone.now() - STUCK_DELIVERY_AFTER
+    now = timezone.now()
+    lately = recent.filter(
+        updated_at__gte=now - FAILING_OVER,
+        status__in=[FediDelivery.SENT, FediDelivery.FAILED],
+    ).aggregate(ended=Count("pk"), failed=Count("pk", filter=Q(status=FediDelivery.FAILED)))
     return {
         "failed": _capped(recent.filter(status=FediDelivery.FAILED)),
-        "stuck": _capped(recent.filter(status=FediDelivery.QUEUED, created_at__lt=stuck_before)),
+        "stuck": _capped(
+            recent.filter(status=FediDelivery.QUEUED, created_at__lt=now - STUCK_DELIVERY_AFTER)
+        ),
+        "stalled": recent.filter(
+            status=FediDelivery.QUEUED, updated_at__lt=now - STALLED_DELIVERY_AFTER
+        ).exists(),
+        "failing": lately["ended"] >= FAILING_AT_LEAST and lately["failed"] * 2 > lately["ended"],
         "window": DELIVERY_WINDOW,
     }
 
@@ -190,11 +202,15 @@ def paused_servers() -> dict:
 
 def inbox() -> dict:
     """Return what the inbox has not got to, and the mentions kept for the moderators."""
-    late_before = timezone.now() - INBOX_BACKLOG_AFTER
+    now = timezone.now()
+    late_before = now - INBOX_BACKLOG_AFTER
+    # One tried again later (``fedi.tasks``) is late only once its next try is overdue.
+    overdue = now - INBOX_BACKLOG_AFTER - timedelta(seconds=MAX_BACKOFF_S)
     return {
         "backlog": _capped(
-            FediInboxActivity.objects.filter(
-                status=FediInboxActivity.RECEIVED, created_at__lt=late_before
+            FediInboxActivity.objects.filter(status=FediInboxActivity.RECEIVED).filter(
+                Q(retry_count=0, created_at__lt=late_before)
+                | Q(retry_count__gt=0, updated_at__lt=overdue)
             )
         ),
         "held": _capped(FediInboxActivity.objects.filter(status=FediInboxActivity.HELD)),
@@ -241,9 +257,8 @@ def _directory_problem(path: Path) -> str:
 
 
 def configuration() -> list[dict]:
-    """Return what the server needs set, each as ``ok``, ``warn`` or ``na``.
-
-    A directory carries its ``path`` and, when it is not usable, its ``problem``.
+    """Return what the server needs set, each ``ok``, ``warn`` or ``na``; a directory carries
+    ``path`` and ``problem``.
     """
     production = settings.DJANGO_ENV == "production"
     items = [

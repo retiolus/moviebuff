@@ -1,5 +1,4 @@
 {% load i18n %}
-{% comment %}Saying something about a row of a list, for its editors, under what the row already says.{% endcomment %}
 {% if can_edit %}
 <details class="mt-1">
   <summary class="small text-secondary">{% if entry.note %}{% translate "Edit the note" %}{% else %}{% translate "Add a note" %}{% endif %}</summary>

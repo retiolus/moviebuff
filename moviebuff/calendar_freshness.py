@@ -1,16 +1,4 @@
-"""Keeping the dates a release calendar reads from going stale.
-
-Everything else in this catalogue is fetched because somebody opened a page.
-That is exactly wrong for a calendar: its whole subject is a date on a title
-nobody has opened — a film sitting on a watchlist since March, an episode three
-weeks out — and the moment that date matters is before anybody thinks to look.
-
-So this walks the *shelves* rather than the catalogue. A title nobody has put
-anywhere is never asked about, however out of date it is, and a title on
-somebody's shelf is asked about on a schedule that tightens as its date
-approaches. It never runs inside a request: a command the operator schedules,
-or a task queued behind whoever opened the page.
-"""
+"""Refresh the release dates of titles on somebody's shelf; never runs inside a request."""
 
 from __future__ import annotations
 
@@ -27,31 +15,21 @@ from moviebuff.logs import log_evt
 from movies.models import Movie
 from movies.services import refresh_movie
 from tv.models import TvShow
-from tv.services import refresh_show_calendar
+from tv.services.catalogue import refresh_show_calendar
 
-# What counts as a date about to arrive. Inside this window a title is asked
-# about often, because a date a month out is a date that still moves; outside
-# it, rarely, because a film announced for 2028 will be announced for 2028
-# again next week.
+# A date about to arrive still moves, so it is asked about often; a distant one rarely.
 NEAR_DAYS = 30
 NEAR_TTL = datetime.timedelta(hours=12)
 FAR_TTL = datetime.timedelta(days=7)
 
-# What opening the calendar is allowed to cost, and how often. Twenty titles is
-# a few seconds of a worker's time; half an hour is long enough that reloading
-# the page, or opening it on a phone and then on a laptop, queues nothing more.
+# What opening the calendar may cost: twenty titles, at most once per half hour.
 WARM_ON_OPEN = 20
 WARM_COOLDOWN = 30 * 60
 _COOLDOWN_KEY = "calendar:warm:{pk}"
 
 
 def due_films(limit, *, user=None, today=None):
-    """Films on somebody's shelf whose dates are worth asking about again.
-
-    The ones with a date about to arrive first, then everything else oldest
-    check first, so a run cut short by ``limit`` spent its budget on what was
-    about to be wrong rather than on 2028.
-    """
+    """Films on somebody's shelf whose dates are worth asking about again, imminent dates first."""
     today = today or timezone.localdate()
     soon = today + datetime.timedelta(days=NEAR_DAYS)
     now = timezone.now()
@@ -88,10 +66,7 @@ def _unchecked_since(cutoff):
 def _on_a_film_shelf(user):
     """Anywhere a member has put a film, watched or meant to be.
 
-    Each side asks for a row that exists *and* was not taken back, in one
-    clause: an outer join with nothing on the other end hands back a null
-    ``removed_at``, which reads as "not retracted" and would put the whole
-    catalogue on somebody's shelf.
+    One clause tests both sides: an outer join's null ``removed_at`` would read as not retracted.
     """
     if user is None:
         return Q(watched__removed_at__isnull=True, watched__isnull=False) | Q(
@@ -103,11 +78,7 @@ def _on_a_film_shelf(user):
 
 
 def _on_a_show_shelf(user):
-    """Anywhere a member has put a series, at the show level or a season's.
-
-    Both axes, and both levels of each: somebody tracking one season of a series
-    is watching that series, and its next episode belongs on their calendar.
-    """
+    """Anywhere a member has put a series, at the show level or a season's."""
     rows = (
         "progress_entries",
         "seasons__progress_entries",
@@ -116,8 +87,7 @@ def _on_a_show_shelf(user):
     )
     asked = Q()
     for row in rows:
-        # Both halves in one clause, so they are asked of the same row — see
-        # :func:`_on_a_film_shelf` for what the other reading costs.
+        # Both halves in one clause so they hit the same row (see :func:`_on_a_film_shelf`).
         held = {f"{row}__removed_at__isnull": True}
         held[f"{row}__user" if user is not None else f"{row}__isnull"] = (
             user if user is not None else False
@@ -129,10 +99,7 @@ def _on_a_show_shelf(user):
 def _oldest_first(near, far, limit):
     """The near queue drained first, then the far one, to ``limit`` rows in all.
 
-    What the second queue has already yielded is excluded before it is sliced,
-    never after: every near title is also a far one, so dropping the duplicates
-    from the slice would silently spend a run's budget on rows it then threw
-    away, and a limit of fifty would fetch one film.
+    The near rows are excluded before slicing: every near title is also a far one.
     """
     order = F("calendar_checked_at").asc(nulls_first=True)
     picked, taken = [], []
@@ -149,13 +116,7 @@ def _oldest_first(near, far, limit):
 def warm(*, limit, user=None, connector=None, today=None):
     """Ask TMDB about the titles whose dates are due, and say what happened.
 
-    One connector for the whole run: ``tmdbsimple`` keeps its key and its
-    timeouts as module globals that :class:`TMDbConnector` writes on
-    construction, so one per title would be process-wide churn for nothing.
-
-    A title TMDB will not answer for is left unstamped rather than marked as
-    checked, so the next run picks it up again instead of writing off a date
-    because a third party was down for a minute.
+    A title TMDB fails on stays unstamped, so the next run retries it.
     """
     connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
     read = {"films": 0, "shows": 0, "seasons": 0, "failed": 0}
@@ -181,24 +142,17 @@ def warm(*, limit, user=None, connector=None, today=None):
 
 
 def _stamp(model, pk):
-    """Record that this title has just been asked about.
+    """Record that this title has just been asked about, straight on the column.
 
-    Written straight to the column rather than through the instance: a series'
-    ``updated_at`` is ``auto_now``, and saving the row to say it was checked
-    would say it had changed.
+    A series' ``updated_at`` is ``auto_now``: saving the row would say it had changed.
     """
     model.objects.filter(pk=pk).update(calendar_checked_at=timezone.now())
 
 
 def queue_warm(user) -> bool:
-    """Ask, behind the reader, about the dates their calendar just drew.
+    """Queue a pass over the dates the reader's calendar just drew; say if one was queued.
 
-    The whole of what a request cycle does. One cache write and no queries, no
-    remote call, and nothing the page waits on — a page that fetches from TMDB
-    is a page that waits on TMDB, which AGENTS forbids and a reader would feel.
-
-    Queued after the commit rather than during it, so nothing is asked for on
-    behalf of a transaction that then rolls back. Says whether it queued one.
+    One cache write and no remote call: a page must not wait on TMDB. Queued on commit.
     """
     if not getattr(user, "pk", None):
         return False
@@ -211,14 +165,7 @@ def queue_warm(user) -> bool:
 def _enqueue(user_id) -> None:
     """Hand the pass to the broker, or say in the log that there was none.
 
-    Nothing here runs on a worker yet: without ``ATOMIC_REQUESTS`` the callback
-    fires inline, still inside the request, so a broker that is down would raise
-    out of a page whose only crime was being opened. A calendar a few hours
-    stale is the right price for that; a bare 500 is not.
-
-    The cooldown is lifted again when the hand-off failed, or half an hour of a
-    reader's reloading would be suppressed on the strength of a pass that was
-    never queued.
+    The callback may fire inline: a down broker must not 500 a page. The cooldown lifts on failure.
     """
     from moviebuff.tasks import warm_calendar_for
 

@@ -29,14 +29,12 @@ from users.two_factor import (
 
 
 def code_for(device: TOTPDevice, steps_ahead: int = 0) -> str:
-    """The code the member's app shows, ``steps_ahead`` periods from now."""
     totp = TOTP(device.bin_key, device.step, device.t0, device.digits, device.drift)
     totp.time = time.time() + steps_ahead * device.step
     return str(totp.token()).zfill(device.digits)
 
 
 def two_factor_on(user) -> tuple[TOTPDevice, list[str]]:
-    """Turn it on for ``user``; the device keeps the code that did it as ``enrol_code``."""
     device = pending_device({}, user)
     code = code_for(device)
     codes = confirm_enrolment(user, device, code)
@@ -318,7 +316,6 @@ class TurningItOnTests(TestCase):
         self.client.force_login(self.member)
 
     def pending(self, client=None) -> TOTPDevice:
-        """The device the page just showed to ``client``, as its app holds it."""
         key = (client or self.client).session[PENDING_KEY]
         return TOTPDevice(user=self.member, key=key)
 

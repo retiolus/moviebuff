@@ -1,11 +1,4 @@
-"""A member of this server limited, suspended or frozen by its moderators, as the network sees it.
-
-Limited, like an account of another server limited here: off the feeds of whoever
-does not follow them, and what they write for everyone goes out unlisted.
-Suspended: nobody here reads anything of theirs, every document of theirs is
-gone but the account's own, which says so, and nothing of theirs leaves but that
-and what takes something back. Frozen: nothing changes on the network side.
-"""
+"""A member limited, suspended or frozen by its moderators, as the network sees it."""
 
 import uuid
 from datetime import timedelta
@@ -32,8 +25,9 @@ from fedi.services.farewell import say_goodbye
 from fedi.services.replies import post_reply
 from fedi.tasks import deliver_activity, deliver_farewell, send_to_actor
 from lists.services import QUIET, list_create, list_publish, list_update
-from movies.models import Movie, Watched
+from movies.models import Movie
 from movies.selectors import member_rating, movie_reviews
+from movies.tests.factories import corrected, logged
 from notifications import services as notify
 from notifications.models import Notification
 from notifications.selectors import _posts as notified_posts
@@ -123,9 +117,7 @@ class MemberRestrictionTests(TestCase):
         return note_id
 
     def viewing(self, **fields):
-        return Watched.objects.create(
-            user=self.alice, movie=self.movie, watched_date=timezone.now(), **fields
-        )
+        return logged(user=self.alice, movie=self.movie, watched_date=timezone.now(), **fields)
 
     @staticmethod
     def card(note_id):
@@ -151,8 +143,6 @@ class MemberRestrictionTests(TestCase):
             actor=self.alice.fediactor, type="Update", payload__object__type="Person"
         ).order_by("created_at", "pk")
 
-    # --- limited ------------------------------------------------------------------
-
     def test_a_limited_member_is_off_strangers_feeds_and_on_their_followers(self):
         note_id = self.post()
         self.kept(Restriction.LIMITED)
@@ -161,7 +151,6 @@ class MemberRestrictionTests(TestCase):
             self.assertNotContains(self.feed(self.carol, page), self.card(note_id))
         self.assertNotContains(self.feed(self.carol, "tag_timeline", "movie"), self.card(note_id))
         self.assertContains(self.feed(self.dave, "subscribed_timeline"), self.card(note_id))
-        # Their own posts are theirs to read, wherever they look.
         self.assertContains(self.feed(self.alice, "local_timeline"), self.card(note_id))
 
     def test_a_limited_member_s_public_viewing_goes_out_unlisted_and_is_kept_unlisted(self):
@@ -175,7 +164,6 @@ class MemberRestrictionTests(TestCase):
         self.assertEqual(note["cc"], [AS_PUBLIC])
         self.assertEqual(entry.activity.payload["cc"], [AS_PUBLIC])
         self.assertEqual(entry.activity.visibility, "unlisted")
-        # What they chose stays theirs, for when the limit is lifted.
         self.assertEqual(entry.visibility, "public")
         self.assertNotContains(
             self.feed(self.alice, "local_timeline"), self.card(entry.ap_object_id)
@@ -185,7 +173,7 @@ class MemberRestrictionTests(TestCase):
         before = self.viewing(rating=3.0)
         before.refresh_from_db()
         self.kept(Restriction.LIMITED)
-        during = Watched.objects.create(
+        during = logged(
             user=self.alice,
             movie=Movie.objects.create(tmdb_id=2, title="Heat"),
             watched_date=timezone.now(),
@@ -194,8 +182,7 @@ class MemberRestrictionTests(TestCase):
 
         for entry in (before, during):
             first = entry.activity_id
-            entry.rating = 5.0
-            entry.save()
+            corrected(entry, rating=5.0)
             entry.refresh_from_db()
             self.assertEqual(entry.activity_id, first)
             self.assertEqual(entry.activity.type, "Update")
@@ -229,8 +216,7 @@ class MemberRestrictionTests(TestCase):
         first = entry.activity_id
         self.let_go()
 
-        entry.rating = 5.0
-        entry.save()
+        corrected(entry, rating=5.0)
         entry.refresh_from_db()
 
         self.assertEqual(entry.activity_id, first)
@@ -243,8 +229,7 @@ class MemberRestrictionTests(TestCase):
         entry.refresh_from_db()
         first = entry.activity_id
 
-        entry.visibility = "public"
-        entry.save()
+        corrected(entry, visibility="public")
         entry.refresh_from_db()
 
         self.assertNotEqual(entry.activity_id, first)
@@ -287,8 +272,6 @@ class MemberRestrictionTests(TestCase):
         self.assertEqual(published.visibility, "unlisted")
         self.assertNotIn(AS_PUBLIC, published.payload["to"])
         self.assertIn(AS_PUBLIC, published.payload["cc"])
-
-    # --- suspended: what is served -------------------------------------------------
 
     def test_a_suspended_member_s_actor_is_served_short_saying_so(self):
         self.kept(Restriction.SUSPENDED)
@@ -392,8 +375,6 @@ class MemberRestrictionTests(TestCase):
             self.assertEqual(page.status_code, 200)
             self.assertNotContains(page, "Alice A.")
 
-    # --- suspended: what leaves ---------------------------------------------------
-
     def test_suspending_and_lifting_each_send_the_account_s_document_to_its_followers(self):
         self.kept(Restriction.SUSPENDED)
         suspended = self.standing_updates().get()
@@ -407,7 +388,6 @@ class MemberRestrictionTests(TestCase):
         self.assertNotIn("suspended", whole.payload["object"])
         self.assertEqual(whole.payload["object"]["name"], "Alice A.")
         self.assertTrue(self.delivered(whole))
-        # The first, still queued once they are let go, says what no longer stands.
         self.assertFalse(self.delivered(suspended))
 
     def test_nothing_else_of_a_suspended_member_s_leaves_but_what_takes_something_back(self):
@@ -493,8 +473,6 @@ class MemberRestrictionTests(TestCase):
             )
 
         self.assertFalse(Notification.objects.filter(recipient=self.alice).exists())
-
-    # --- frozen -------------------------------------------------------------------
 
     def test_a_frozen_member_is_unchanged_on_the_wire(self):
         post = FediActivity.objects.get(payload__object__id=self.post())

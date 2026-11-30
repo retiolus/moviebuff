@@ -1,14 +1,11 @@
-"""A member deleting their own account: asked for, hidden at once, erased after the grace.
-
-Until the day it is erased the account is hidden as a suspended one is, and only
-its member can call it off, from the one page they reach once signed in.
-"""
+"""A member deleting their own account: asked for, hidden at once, erased after the grace."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from .forms import PasswordAndCodeForm, PasswordCheckForm
@@ -51,6 +48,7 @@ def _leave_page(request, form, *, kept_back: str = "", status: int = 200):
     )
 
 
+@sensitive_post_parameters()
 @login_required
 def account_leave(request):
     """Ask for the password, and a code with two-step sign-in, then hide the account to erase it."""
@@ -69,8 +67,7 @@ def account_leave(request):
     if not form.is_valid():
         return _leave_page(request, form, status=400)
     if two_step:
-        # Spent only once the password is right, as on the two-step pages: a
-        # session alone must not use up the tries the owner will need.
+        # Spent only once the password is right: a session alone must not use up the owner's tries.
         if not within_tries(request.user):
             form.add_error(None, _("Too many tries. Wait a few minutes and try again."))
             return _leave_page(request, form, status=429)
@@ -103,7 +100,7 @@ def account_leaving_cancel(request):
     if stay(request.user):
         messages.success(
             request,
-            _("Your account is back, as it was. Other servers are told it is back too."),
+            _("Your account is back, as it was."),
         )
         return redirect("home")
     messages.info(request, _("Your account was not being deleted: nothing changed."))

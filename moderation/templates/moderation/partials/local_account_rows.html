@@ -7,7 +7,9 @@
     {% if state == "suspended" %}<span class="badge text-bg-danger">{% translate "Suspended" %}</span>{% elif state == "frozen" %}<span class="badge text-bg-warning">{% translate "Frozen" %}</span>{% elif state == "limited" %}<span class="badge text-bg-warning">{% translate "Limited" %}</span>{% elif state == "leaving" %}<span class="badge text-bg-secondary">{% translate "Leaving" %}</span>{% endif %}
     {% endwith %}
   </div>
-  <p class="small text-secondary mb-0">{% blocktranslate with when=member.date_joined|date:"DATE_FORMAT" %}Joined {{ when }}{% endblocktranslate %}</p>
+  <p class="small text-secondary mb-0">{% blocktranslate with when=member.date_joined|date:"DATE_FORMAT" %}Joined {{ when }}{% endblocktranslate %}
+    {% if sort == "seen" %} · {% if member.last_login %}{% blocktranslate with when=member.last_login|date:"DATE_FORMAT" %}last signed in {{ when }}{% endblocktranslate %}{% else %}{% translate "never signed in" %}{% endif %}
+    {% elif sort == "entries" %} · {% blocktranslate trimmed count counter=member.entries %}{{ counter }} entry{% plural %}{{ counter }} entries{% endblocktranslate %}{% endif %}</p>
 </li>
 {% endfor %}
 {% include 'moviebuff/partials/page_sentinel.html' with sentinel_tag='li' %}

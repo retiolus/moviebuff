@@ -186,7 +186,6 @@ class TvEntryFiledOnceTmdbAnswersTests(TestCase):
 
     def test_an_entry_on_what_is_held_is_filed_through_the_outage(self):
         entry = self.held_episode()
-        # Its season no longer looks complete, so TMDB is asked about it and fails.
         TvSeason.objects.update(episode_count=99)
 
         queue = self.deliver(
@@ -229,7 +228,7 @@ class TvEntryFiledOnceTmdbAnswersTests(TestCase):
         self.assertEqual(tmdb.calls, [])
 
     def test_a_page_that_refreshes_a_series_still_shows_what_it_holds(self):
-        from tv.services import ensure_show
+        from tv.services.catalogue import ensure_show
 
         with Tmdb().asked():
             show = ensure_show(1396)

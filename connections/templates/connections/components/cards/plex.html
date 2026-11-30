@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}Plex keeps webhooks only for Plex Pass. Takes `row`. See `connections.plex`.{% endcomment %}
+{% if row.connection.is_pulling %}
+<p role="status" class="mb-3"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% if row.connection.leaving %}{% translate "Plex is being told to stop." %}{% else %}{% translate "Plex is being linked." %}{% endif %}</p>
+{% else %}
+{% if row.connection.pull_error %}
+<p class="small text-warning-emphasis"><strong>{% translate "The last attempt stopped." %}</strong> {{ row.connection.pull_error }}</p>
+{% endif %}
+{% if row.connection %}{% url 'plex_sign_in' row.connection.pk as sign_in_url %}{% else %}{% url 'connection_start' row.service.key as sign_in_url %}{% endif %}
+{% if row.linked %}
+<form method="post" action="{{ sign_in_url }}"
+      data-plex-client="{{ row.plex_client }}" data-plex-device="{{ request.get_host }}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-outline-primary btn-sm">{% translate "Sign in to Plex again" %}</button>
+</form>
+{% else %}
+<ol class="svc-steps">
+  <li><span class="svc-step-title">{% translate "Plex Pass and a Plex server" %}</span></li>
+  <li>
+    <form method="post" action="{{ sign_in_url }}"
+          data-plex-client="{{ row.plex_client }}" data-plex-device="{{ request.get_host }}">
+      {% csrf_token %}
+      <input type="hidden" name="then" value="plex">
+      <button type="submit" class="btn btn-primary">{% translate "Sign in to Plex" %}</button>
+    </form>
+  </li>
+</ol>
+{% endif %}
+{% endif %}

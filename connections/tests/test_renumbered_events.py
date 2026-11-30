@@ -8,7 +8,7 @@ from connections import ingest
 from connections.models import InboxEvent
 from connections.tests.test_ingest import IngestTestCase, an_episode, an_event
 from tv.models import TvEpisode, TvShow, TvWatch
-from tv.services import TmdbUnreachable
+from tv.services.catalogue import TmdbUnreachable
 from tv.tests.test_numbering import APOTHECARY_COURS, APOTHECARY_SEASONS, FakeTmdb
 
 THE_SERIES = {
@@ -30,7 +30,7 @@ class RenumberedEventTests(IngestTestCase):
             tmdb_id=220542, title="The Apothecary Diaries", translations={}
         )
         self.tmdb = FakeTmdb({1: 60}, [APOTHECARY_SEASONS, APOTHECARY_COURS])
-        patcher = patch("tv.services.TMDbConnector", return_value=self.tmdb)
+        patcher = patch("tv.services.catalogue.TMDbConnector", return_value=self.tmdb)
         patcher.start()
         self.addCleanup(patcher.stop)
 

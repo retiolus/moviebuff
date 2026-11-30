@@ -28,8 +28,8 @@ class NotePublishedTests(SimpleTestCase):
         )
 
     def test_a_note_cannot_claim_to_have_been_written_after_it_arrived(self):
-        # A note is free to claim any time it likes; holding it today disproves
-        # a claim to have been written tomorrow.
+        # A note may claim any time: holding it to today disproves a claim to have been written
+        # tomorrow.
         received = timezone.now()
         obj = {"published": (received + timedelta(days=1)).isoformat()}
         self.assertEqual(note_published(obj, received), received)
@@ -42,9 +42,8 @@ class NotePublishedTests(SimpleTestCase):
 )
 class CardTimeTests(TestCase):
     def test_a_card_is_dated_by_its_author_and_not_by_our_inbox(self):
-        # A peer's post is stored the moment it reaches us, which can be days
-        # after it was written — a server catching up, a delivery retried all
-        # night. The card used to show the arrival to everybody.
+        # A peer's post is stored on arrival, which can be days after it was written (a server
+        # catching up, a retried delivery).
         written = datetime(2026, 8, 1, 9, 30, tzinfo=UTC)
         arrived = datetime(2026, 8, 15, 18, 0, tzinfo=UTC)
         obj = {
@@ -89,6 +88,24 @@ class RoughViewingDateTests(TestCase):
         self.assertEqual(self.precision(" in 2015."), "year")
         self.assertEqual(self.precision(" in March 2015."), "month")
         self.assertEqual(self.precision(" on 2015-03-12."), "day")
+
+    def test_a_note_that_says_how_rough_its_day_is_is_taken_at_its_word(self):
+        # Its sentence follows the review's language, so the field is all a
+        # reader has to go on: "en mars 2015" is no English a pattern can match.
+        for said in ("month", "year"):
+            with self.subTest(said=said):
+                obj = {
+                    "content": 'Vu <a href="x">Heat (1995)</a> en mars 2015.',
+                    "startTimePrecision": said,
+                }
+                self.assertEqual(note_watched_precision(obj), said)
+
+    def test_a_precision_nobody_spells_falls_back_on_the_sentence(self):
+        obj = {
+            "content": 'Watched <a href="x">Heat (1995)</a> in 2015.',
+            "startTimePrecision": "decade",
+        }
+        self.assertEqual(note_watched_precision(obj), "year")
 
     def test_a_year_in_the_title_is_not_taken_for_the_date(self):
         obj = {"content": 'Watched <a href="x">Blade Runner 2049 in 2049</a> on 2015-03-12.'}

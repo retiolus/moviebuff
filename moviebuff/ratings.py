@@ -1,15 +1,6 @@
-"""External rating badges, shared by the movie and TV pages.
+"""External rating badges shared by the movie and TV pages: names, scales and cache lifetimes.
 
-Both draw the same strip — a small source icon and a score from Rotten Tomatoes,
-IMDb, Metacritic, Trakt or TMDB — so what a source is called, how its number
-reads, and how long a fetched score is kept live here, in neither app. The apps
-know how to reach a title's ids and which sources apply; this knows how to turn
-those ids into badges and how to hold them.
-
-The scores come from public, account-free endpoints (see ``connectors``). None of
-this is identity or ever reaches the wire: it is a nicety on the page, cached so a
-reader waits for it once, and absent without complaint when a source cannot be
-reached.
+Cached so a reader waits once; a source that cannot be reached is absent without complaint.
 """
 
 from __future__ import annotations
@@ -22,11 +13,11 @@ from django.conf import settings
 from connectors.radarr_ratings_connector import RadarrRatingsConnector
 from connectors.rottentomatoes_connector import RottenTomatoesConnector
 from connectors.tmdb_connector import TMDbConnector
+from moviebuff.catalogues import TV, catalogue_url
 from moviebuff.throttle import within_budget
 
-# A fetched strip is kept a fortnight; a miss — nothing matched, or a source was
-# down — is kept a day: long enough to spare the next reader the wait, short
-# enough that a score that has since appeared is not hidden for weeks.
+# A fetched strip is kept a fortnight; a miss is kept a day so a newly appeared score is not hidden
+# for weeks.
 CACHE_TTL = 14 * 24 * 60 * 60
 MISS_TTL = 24 * 60 * 60
 
@@ -34,8 +25,7 @@ PERCENT = "percent"
 OUT_OF_10 = "out_of_10"
 OUT_OF_100 = "out_of_100"
 
-# How each source's number reads. The label and icon are the template's business,
-# so a translator finds them where every other string is; this is only the scale.
+# How each source's number reads; labels and icons are the template's, for translators.
 _SCALES = {
     "rt_critic": PERCENT,
     "rt_audience": PERCENT,
@@ -45,16 +35,13 @@ _SCALES = {
     "metacritic": OUT_OF_100,
 }
 
-# The order the badges sit in, headline scores first.
 _ORDER = ["rt_critic", "rt_audience", "imdb", "tmdb", "metacritic", "trakt"]
 
 
 def make_badge(source, value, count=None, url=None):
     """Return one badge as plain data, or ``None`` when there is no score.
 
-    The template owns the icon, the label and the wording; this owns the number
-    and the link out to the source, when there is one. A remote feed's value is
-    coerced here, so a stray string is a missing badge rather than a raised error.
+    A remote feed's value is coerced here: a stray string is a missing badge, not an error.
     """
     if source not in _SCALES or value is None:
         return None
@@ -63,8 +50,7 @@ def make_badge(source, value, count=None, url=None):
     except (TypeError, ValueError):
         return None
     scale = _SCALES[source]
-    # A zero on a points scale (IMDb, TMDB, Metacritic) is a title nobody has
-    # rated, not a verdict of nought; a Rotten Tomatoes 0% is a real one, so kept.
+    # A zero on a points scale is a title nobody rated, not a verdict; a Rotten Tomatoes 0% is real.
     if value == 0 and scale != PERCENT:
         return None
     if scale == PERCENT:
@@ -109,16 +95,11 @@ def imdb_url(imdb_id):
 
 
 def letterboxd_url(tmdb_id):
-    # Letterboxd resolves a film from its TMDB id, so no id of its own is needed.
+    # Letterboxd resolves a film from its TMDB id.
     return f"https://letterboxd.com/tmdb/{tmdb_id}" if tmdb_id else None
 
 
-def tvdb_url(tvdb_id):
-    return f"https://thetvdb.com/dereferrer/series/{tvdb_id}" if tvdb_id else None
-
-
 def person_links(*, tmdb_id, imdb_id):
-    """The 'More at' row for a person: their pages on TMDB and IMDb."""
     links = [
         _link("tmdb", "TMDB", f"https://www.themoviedb.org/person/{tmdb_id}" if tmdb_id else None),
         _link("imdb", "IMDb", f"https://www.imdb.com/name/{imdb_id}/" if imdb_id else None),
@@ -127,7 +108,6 @@ def person_links(*, tmdb_id, imdb_id):
 
 
 def movie_links(*, tmdb_id, imdb_id):
-    """The 'More at' row for a film: where to open it on each service that has it."""
     links = [
         _link("tmdb", "TMDB", tmdb_movie_url(tmdb_id)),
         _link("imdb", "IMDb", imdb_url(imdb_id)),
@@ -136,32 +116,69 @@ def movie_links(*, tmdb_id, imdb_id):
     return [link for link in links if link]
 
 
-def show_links(*, tmdb_id, imdb_id=None, tvdb_id=None):
-    """The 'More at' row for a show: TMDB, and IMDb or TheTVDB when their id is known."""
+# Catalogues a series links to after TMDB; the anime ones close the row, and a season carries its
+# own.
+_ANIME_CATALOGUES = (("mal", "MyAnimeList"), ("anilist", "AniList"))
+_SERIES_CATALOGUES = (
+    ("imdb", "IMDb"),
+    ("wikidata", "Wikidata"),
+    ("tvdb", "TheTVDB"),
+    ("tvmaze", "TVmaze"),
+    ("trakt", "Trakt"),
+    ("allocine", "AlloCiné"),
+    *_ANIME_CATALOGUES,
+)
+
+
+def show_links(*, tmdb_id, ids):
+    """The 'More at' row for a show: TMDB, then every catalogue whose number is held."""
+    links = [_link("tmdb", "TMDB", tmdb_show_url(tmdb_id))]
+    links += [_catalogue_link(provider, name, ids) for provider, name in _SERIES_CATALOGUES]
+    return [link for link in links if link]
+
+
+def season_links(*, tmdb_id, season_number, trakt_slug=None, ids=None):
+    """The 'More at' row for a season: TMDB and Trakt under the show, and its anime numbers.
+
+    Anime catalogues number each season as a work of its own; the series' numbers stay on its page.
+    """
     links = [
-        _link("tmdb", "TMDB", tmdb_show_url(tmdb_id)),
-        _link("imdb", "IMDb", imdb_url(imdb_id)),
-        _link("tvdb", "TheTVDB", tvdb_url(tvdb_id)),
+        _link("tmdb", "TMDB", tmdb_season_url(tmdb_id, season_number)),
+        _link("trakt", "Trakt", _trakt_url(trakt_slug, season_number)),
+    ]
+    links += [_catalogue_link(provider, name, ids or {}) for provider, name in _ANIME_CATALOGUES]
+    return [link for link in links if link]
+
+
+def episode_links(*, tmdb_id, season_number, episode_number, trakt_slug=None, ids=None):
+    """The 'More at' row for an episode: TMDB and Trakt under the show, then its own numbers.
+
+    An episode holding no IMDb or TheTVDB number is not linked to either.
+    """
+    ids = ids or {}
+    links = [
+        _link("tmdb", "TMDB", tmdb_episode_url(tmdb_id, season_number, episode_number)),
+        _catalogue_link("imdb", "IMDb", ids),
+        _link("tvdb", "TheTVDB", _tvdb_episode_url(ids.get("tvdb_episode"))),
+        _link("trakt", "Trakt", _trakt_url(trakt_slug, season_number, episode_number)),
     ]
     return [link for link in links if link]
 
 
-def season_links(*, tmdb_id, season_number):
-    """The 'More at' row for a season, which only TMDB files as a thing of its own.
-
-    One entry and a list anyway, so the row a season page draws is the row every
-    other page draws. TheTVDB numbers seasons under a show rather than giving them
-    an address, and IMDb has no page for one at all.
-    """
-    return [
-        link for link in [_link("tmdb", "TMDB", tmdb_season_url(tmdb_id, season_number))] if link
-    ]
+def _catalogue_link(provider, name, ids):
+    return _link(provider, name, catalogue_url(TV, provider, ids.get(provider)))
 
 
-def episode_links(*, tmdb_id, season_number, episode_number):
-    """The 'More at' row for an episode: TMDB, under its show and its numbers."""
-    url = tmdb_episode_url(tmdb_id, season_number, episode_number)
-    return [link for link in [_link("tmdb", "TMDB", url)] if link]
+def _trakt_url(slug, season_number, episode_number=None):
+    show = catalogue_url(TV, "trakt", slug)
+    if show is None or season_number is None:
+        return None
+    url = f"{show}/seasons/{season_number}"
+    return url if episode_number is None else f"{url}/episodes/{episode_number}"
+
+
+def _tvdb_episode_url(tvdb_id):
+    return f"https://thetvdb.com/dereferrer/episode/{tvdb_id}" if tvdb_id else None
 
 
 def _link(source, name, url):
@@ -169,13 +186,12 @@ def _link(source, name, url):
 
 
 def order_badges(badges):
-    """Drop the empties and put the badges in their fixed reading order."""
     kept = [b for b in badges if b]
     return sorted(kept, key=lambda b: _ORDER.index(b["source"]))
 
 
-# The version bumps whenever the cached badge shape changes, so a strip stored by
-# an older build is ignored rather than rendered half-formed (v2 added the links).
+# Bumped when the cached badge shape changes, so an older strip is ignored, not rendered half-
+# formed.
 def movie_cache_key(pk):
     return f"ratings:v2:movie:{pk}"
 
@@ -184,29 +200,22 @@ def tv_cache_key(level, pk):
     return f"ratings:v2:tv:{level}:{pk}"
 
 
-# The fragment endpoints reach out to a third party, so a client is throttled the
-# way the inbox is: id enumeration cannot fan a burst of fetches out through us.
+# Fragment endpoints reach a third party: throttled like the inbox so id enumeration cannot fan out
+# through us.
 FETCH_RATELIMIT = 30
 
 
 def may_fetch(ip):
-    """Whether this client may set off another cold rating fetch this minute.
-
-    The window, and the rule that a request carrying no address is let through
-    rather than refused, are :func:`moviebuff.throttle.within_budget`'s and are
-    stated once there. What is left here is what a rating fetch is counted per
-    and how much of it a client gets.
-    """
+    """Whether this client may set off another cold rating fetch this minute."""
     return within_budget("ratings:fetch", ip, FETCH_RATELIMIT)
 
 
 def tmdb_badge(vote_average, vote_count=None, url=None):
-    """The one badge that needs no call — TMDB is already on the row."""
     return make_badge("tmdb", vote_average, vote_count, url=url)
 
 
 def movie_badges(*, tmdb_id, title, year, imdb_id, vote_average=None, vote_count=None):
-    """A movie's full external strip. The two network calls run side by side."""
+    """A movie's full external strip; the two network calls run side by side."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         rt_future = pool.submit(RottenTomatoesConnector().get_movie_ratings, title, year)
         radarr_future = pool.submit(RadarrRatingsConnector().get_movie_ratings, imdb_id)
@@ -224,14 +233,12 @@ def movie_badges(*, tmdb_id, title, year, imdb_id, vote_average=None, vote_count
 
 
 def show_badges(*, tmdb_id, title, year, vote_average=None, vote_count=None):
-    """A show's external strip: Rotten Tomatoes reaches shows, the rest do not."""
     rt = RottenTomatoesConnector().get_tv_ratings(title, year)
     tmdb = make_badge("tmdb", vote_average, vote_count, url=tmdb_show_url(tmdb_id))
     return order_badges([tmdb, *_rt_badges(rt)])
 
 
 def episode_badges(*, tmdb_id, season_number, episode_number):
-    """An episode's strip: TMDB scores episodes, which the row does not store."""
     if not tmdb_id:
         return []
     try:
