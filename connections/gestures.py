@@ -23,7 +23,8 @@ from movies.entries import log_viewing as log_film_viewing
 from movies.entries import remove_viewing as remove_film_viewing
 from movies.models import Movie, Watched, WatchedRemoval
 from movies.publishing import publish_viewing, said
-from movies.selectors import has_come_out, logged_entry
+from movies.selectors import logged_entry
+from movies.selectors import may_be_logged as film_may_be_logged
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchRemoval, subject_field
 from tv.selectors import logged_watch, released_episodes_under
 from tv.services.entries import catch_up
@@ -31,7 +32,7 @@ from tv.services.entries import log_viewing as log_tv_viewing
 from tv.services.progress import clear_progress, recompute_progress
 from tv.services.removals import clear_ticks_from, take_back
 from tv.services.runs import settle_watch_session
-from tv.services.viewings import has_aired, set_watched, tick_in_a_run
+from tv.services.viewings import may_be_logged, set_watched, tick_in_a_run
 from tv.services.watchlist import clear_watchlist_after
 
 from .entries import GRADE, TAKE_BACK
@@ -107,7 +108,7 @@ def _removals(user, subject):
 
 
 def why_held(user, subject, moment) -> str:
-    out = has_come_out(subject) if isinstance(subject, Movie) else has_aired(subject)
+    out = film_may_be_logged(subject) if isinstance(subject, Movie) else may_be_logged(subject)
     if not out:
         return Held.NOT_OUT
     if is_to_come(moment, Precision.DAY):
@@ -341,7 +342,7 @@ def _written_above(user, watches, source) -> list:
 
 def grade(user, subject, watch, *, source, kept=()) -> Done:
     """Fill a grade in where none was given; with no viewing to hold it, it waits."""
-    if not (has_come_out(subject) if isinstance(subject, Movie) else has_aired(subject)):
+    if not (film_may_be_logged(subject) if isinstance(subject, Movie) else may_be_logged(subject)):
         return held(Held.NOT_OUT)
     if isinstance(subject, Movie):
         entry = logged_entry(subject, user)

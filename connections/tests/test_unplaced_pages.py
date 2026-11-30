@@ -14,6 +14,7 @@ from connections import unplaced
 from connections.models import InboxEvent, MediaServerConnection, TitleLink
 from connections.tests.test_ingest import THEIR_ACCOUNT, a_film, an_episode, an_event
 from moviebuff.catalogue_search import Found
+from moviebuff.viewings import EARLY_SCREENINGS
 from movies.models import Movie, Watched
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from tv.services.removals import remove_viewing
@@ -410,7 +411,7 @@ class ConfirmViewTests(PageCase):
     def test_an_episode_not_out_yet_is_refused_in_words(self):
         event = self.stranded()
         TvEpisode.objects.filter(pk=self.episodes[1096].pk).update(
-            air_date=timezone.localdate() + datetime.timedelta(days=1)
+            air_date=timezone.localdate() + EARLY_SCREENINGS + datetime.timedelta(days=1)
         )
 
         response = self.post(pair=[f"{event.pk}:{self.episodes[1096].pk}"])

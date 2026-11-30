@@ -26,7 +26,7 @@ from tv.services.completion import carry_completion_up
 from tv.services.progress import recompute_progress, take_back_giving_up
 from tv.services.publishing import watches_rewritten
 from tv.services.runs import settle_watch_session
-from tv.services.viewings import has_aired
+from tv.services.viewings import may_be_logged
 from tv.services.watchlist import clear_watchlist_after
 
 from .entries import GRADE, WATCH, subject_of, together
@@ -102,7 +102,7 @@ def what_was_said(connection: MediaServerConnection, watch: Watch) -> Said:
         season_number=whole.season.season_number,
         episode_number=watch.episode_number + whole.offset,
     )
-    return Said(answers=True, subject=episode if episode and has_aired(episode) else None)
+    return Said(answers=True, subject=episode if episode and may_be_logged(episode) else None)
 
 
 def written_for(user, watch: Watch, source: str):
@@ -171,7 +171,7 @@ def confirm_episodes(
         chosen = []
         for event_pk, episode_pk in pairs:
             episode = episodes.get(episode_pk)
-            if episode is None or not has_aired(episode):
+            if episode is None or not may_be_logged(episode):
                 raise Refused(_("That episode cannot be chosen: it has not come out."))
             item = by_event.get(event_pk)
             if item is None or not item.still_watched:

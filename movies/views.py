@@ -52,8 +52,8 @@ from .models import PROVIDER_TMDB, Movie, Watched, Watchlist
 from .selectors import (
     federated_rating,
     federated_reviews,
-    has_come_out,
     logged_entry,
+    may_be_logged,
     member_rating,
     movie_diary,
     movie_history,
@@ -139,7 +139,7 @@ def movie_details(request, movie_id):
             "in_watchlist": in_watchlist,
             "watchlist_asks": watchlist_asks,
             "diary": diary,
-            "not_out": request.user.is_authenticated and not has_come_out(movie),
+            "not_out": request.user.is_authenticated and not may_be_logged(movie),
             "history": history,
             "last_watched": diary[0] if diary else None,
             "watched_today": any(
@@ -452,7 +452,7 @@ def edit_watched(request, entry_id):
 
 
 def _log_viewing(request, entry):
-    if entry.pk is None and not has_come_out(entry.movie):
+    if entry.pk is None and not may_be_logged(entry.movie):
         messages.error(request, _("This is not out yet."))
         return redirect("movie_details", movie_id=entry.movie_id)
     holder = grade_holder(movie_diary(entry.movie, request.user))

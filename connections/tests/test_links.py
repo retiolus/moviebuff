@@ -25,7 +25,7 @@ from connectors.plugin_payload import read
 from fedi.audience import Visibility
 from fedi.models import FediActivity
 from moviebuff.catalogue_search import Found
-from moviebuff.viewings import Held
+from moviebuff.viewings import EARLY_SCREENINGS, Held
 from movies.merging import movie_merging
 from movies.models import Movie, Watched
 from tv.models import (
@@ -248,8 +248,8 @@ class ConfirmEpisodesTests(LinkCase):
 
     def test_an_episode_not_out_yet_is_refused(self):
         event = self.stranded(s22(8))
-        tomorrow = timezone.localdate() + datetime.timedelta(days=1)
-        TvEpisode.objects.filter(pk=self.episodes[1096].pk).update(air_date=tomorrow)
+        too_far = timezone.localdate() + EARLY_SCREENINGS + datetime.timedelta(days=1)
+        TvEpisode.objects.filter(pk=self.episodes[1096].pk).update(air_date=too_far)
 
         with self.assertRaises(links.Refused):
             self.confirm((event.pk, self.episodes[1096].pk))
@@ -766,18 +766,23 @@ class NothingFallsThroughTests(LinkCase):
         self.assertEqual(event.status, InboxEvent.UNRESOLVED)
         self.assertFalse(TvWatch.objects.exists())
 
-    def test_a_season_link_does_not_log_what_has_not_come_out(self):
+    def test_a_season_link_logs_what_may_be_logged_by_hand_and_nothing_further(self):
         self.linked_season()
-        TvEpisode.objects.filter(pk=self.episodes[1097].pk).update(
-            air_date=timezone.localdate() + datetime.timedelta(days=1)
-        )
-        event = InboxEvent.objects.create(connection=self.connection, body=s22(9))
+        today = timezone.localdate()
+        # As when logged by hand: a press screening, not an episode months away.
+        for ahead, status in (
+            (EARLY_SCREENINGS + datetime.timedelta(days=1), InboxEvent.UNRESOLVED),
+            (datetime.timedelta(days=1), InboxEvent.PROCESSED),
+        ):
+            with self.subTest(ahead=ahead):
+                TvEpisode.objects.filter(pk=self.episodes[1097].pk).update(air_date=today + ahead)
+                event = InboxEvent.objects.create(connection=self.connection, body=s22(9))
 
-        with patch("connections.ingest.prepare"):
-            ingest.process(event)
+                with patch("connections.ingest.prepare"):
+                    ingest.process(event)
 
-        self.assertEqual(event.status, InboxEvent.UNRESOLVED)
-        self.assertFalse(TvWatch.objects.exists())
+                self.assertEqual(event.status, status)
+                self.assertEqual(TvWatch.objects.exists(), status == InboxEvent.PROCESSED)
 
 
 class NumberlessLibraryTests(LinkCase):

@@ -7,7 +7,9 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
+from moviebuff.viewings import EARLY_SCREENINGS
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
+from tv.selectors import season_progress
 from tv.services.viewings import has_aired
 
 
@@ -77,7 +79,7 @@ class TheViewsRefuseTests(TestCase):
             season=cls.season,
             episode_number=49,
             tmdb_episode_id=49,
-            air_date=today + timedelta(days=42),
+            air_date=today + EARLY_SCREENINGS + timedelta(days=1),
         )
 
     def setUp(self):
@@ -157,7 +159,7 @@ class ThePagesOfferNothingTests(TestCase):
             season=cls.season,
             episode_number=49,
             tmdb_episode_id=49,
-            air_date=today + timedelta(days=42),
+            air_date=today + EARLY_SCREENINGS + timedelta(days=1),
         )
 
     def setUp(self):
@@ -176,6 +178,37 @@ class ThePagesOfferNothingTests(TestCase):
 
         self.assertNotIn(reverse("tv_quick_watch", args=["episode", self.unaired.id]), body)
         self.assertIn("not out yet", body)
+
+    def test_an_episode_of_the_press_screenings_is_logged_from_its_own_page_alone(self):
+        soon = TvEpisode.objects.create(
+            season=self.season,
+            episode_number=2,
+            tmdb_episode_id=11,
+            air_date=timezone.localdate() + timedelta(days=7),
+        )
+        tick = reverse("tv_quick_watch", args=["episode", soon.id])
+
+        season_page = self.client.get(self.season.get_absolute_url()).content.decode()
+        own_page = self.client.get(soon.get_absolute_url()).content.decode()
+        self.client.post(tick)
+
+        self.assertNotIn(tick, season_page)
+        self.assertIn(tick, own_page)
+        self.assertTrue(TvWatch.objects.filter(episode=soon).exists())
+        # Counted on the day it airs, as the episodes out are.
+        self.assertEqual(season_progress(self.user, self.season)[0], 0)
+
+    def test_a_series_still_to_premiere_reads_as_under_way_once_an_episode_is_seen(self):
+        soon = timezone.localdate() + timedelta(days=7)
+        show = TvShow.objects.create(tmdb_id=1397, title="Pluribus", first_air_date=soon)
+        season = TvSeason.objects.create(show=show, season_number=1, air_date=soon)
+        episode = TvEpisode.objects.create(
+            season=season, episode_number=1, tmdb_episode_id=12, air_date=soon
+        )
+
+        self.client.post(reverse("tv_quick_watch", args=["episode", episode.id]))
+
+        self.assertContains(self.client.get(show.get_absolute_url()), "state-watching")
 
     def test_the_picker_draws_the_unaired_episode_disabled_rather_than_dropping_it(self):
         # Dropped, it would read as though the episode did not exist. Disabled, it

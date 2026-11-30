@@ -19,7 +19,7 @@ from moviebuff.watchlists import shelve
 from movies.entries import log_viewing
 from movies.models import Watched, WatchedRemoval, Watchlist
 from movies.publishing import publish_viewing, publish_watchlist_line
-from movies.selectors import has_come_out, logged_entry
+from movies.selectors import logged_entry, may_be_logged
 
 
 def held_movie(user, item, movie) -> str:
@@ -27,7 +27,7 @@ def held_movie(user, item, movie) -> str:
     graded = item.rating is not None or bool(item.review)
     if item.shelf == WATCHLIST or (item.shelf != WATCHED and not graded):
         return ""
-    if not has_come_out(movie):
+    if not may_be_logged(movie):
         return Held.NOT_OUT
     if item.shelf != WATCHED:
         return "" if logged_entry(movie, user) is not None else Held.GRADE_ONLY

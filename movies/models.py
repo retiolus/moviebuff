@@ -64,6 +64,8 @@ class Movie(models.Model):
     # TMDB dates a film per country and kind; these are the earliest of their kind anywhere.
     digital_release_date = models.DateField(null=True, blank=True)
     physical_release_date = models.DateField(null=True, blank=True)
+    # The earliest release of any kind anywhere, a premiere or a festival included.
+    first_shown_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=40, blank=True, default="")
     original_language = models.TextField(blank=True, default="")
     budget = models.TextField(blank=True, default="")

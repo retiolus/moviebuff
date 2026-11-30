@@ -100,27 +100,33 @@ class ProvenanceTests(SeriesFixture):
 
 
 class OneGradePerTitleTests(SeriesFixture):
-    def test_a_grade_given_on_a_rewatch_lands_on_the_first_viewing(self):
+    def test_a_rewatch_is_edited_for_its_date_and_audience_alone(self):
         first = TvWatch.objects.create(
-            user=self.user, episode=self.episodes[0], watched_date=self.day
+            user=self.user, episode=self.episodes[0], watched_date=self.day, rating=3.7
         )
         rewatch = TvWatch.objects.create(
             user=self.user, episode=self.episodes[0], watched_date=timezone.now()
         )
+        address = reverse("tv_edit_watch", args=[rewatch.id])
 
+        page = self.client.get(address)
         self.client.post(
-            reverse("tv_edit_watch", args=[rewatch.id]),
+            address,
             {
                 "watched_date": timezone.localdate().isoformat(),
                 "rating": "4.0",
                 "review": "Better again.",
+                "visibility": "followers",
             },
         )
 
+        self.assertContains(page, "Edit your log")
+        self.assertNotContains(page, 'name="rating"')
         first.refresh_from_db()
         rewatch.refresh_from_db()
-        self.assertEqual((first.rating, first.review), (4.0, "Better again."))
+        self.assertEqual((first.rating, first.review), (3.7, ""))
         self.assertEqual((rewatch.rating, rewatch.review), (None, ""))
+        self.assertEqual(rewatch.visibility, "followers")
 
     def test_a_grade_that_cannot_be_moved_leaves_the_rewatch_as_it_was(self):
         first = TvWatch.objects.create(

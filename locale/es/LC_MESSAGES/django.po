@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 13:44+0100\n"
+"POT-Creation-Date: 2026-11-30 22:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -9349,7 +9349,7 @@ msgid "Log this movie"
 msgstr ""
 
 #: movies/templates/movies/add_to_watched.html
-#: movies/templates/movies/movie_details.html
+#: movies/templates/movies/movie_details.html tv/templates/tv/log_watch.html
 msgid "Edit your log"
 msgstr ""
 

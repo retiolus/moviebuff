@@ -731,9 +731,13 @@ def _out_by(seasons, cutoff):
 
 
 def _ticked(user, seasons, **only):
-    """Count the episodes of these seasons the member has logged one by one."""
+    """Count the episodes of these seasons the member has logged one by one, once they are out.
+
+    An episode seen at a press screening counts on the day it airs, as the total does.
+    """
+    aired = Q(episode__air_date__isnull=True) | Q(episode__air_date__lte=timezone.localdate())
     return (
-        TvWatch.objects.filter(user=user, episode__season__in=seasons, **only)
+        TvWatch.objects.filter(aired, user=user, episode__season__in=seasons, **only)
         .values("episode")
         .distinct()
         .count()

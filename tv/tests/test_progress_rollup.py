@@ -88,6 +88,17 @@ class RollUpTests(TestCase):
         self.assertEqual(self.state(self.season), TvProgress.WATCHED)
         self.assertEqual(self.state(self.show), TvProgress.WATCHING)
 
+    def test_a_finale_seen_ahead_of_its_airing_finishes_the_run(self):
+        ahead = timezone.localdate() + timedelta(days=10)
+        self.show.next_air_date = ahead
+        self.show.save()
+        finale = TvEpisode.objects.create(season=self.season, episode_number=4, air_date=ahead)
+
+        self.tick(*self.episodes, finale)
+
+        self.assertEqual(self.state(self.season), TvProgress.WATCHED)
+        self.assertEqual(self.state(self.show), TvProgress.WATCHED)
+
     def test_the_specials_are_not_what_a_series_is_finished_by(self):
         self._season(0, 2)
         self.tick(*self.episodes)
