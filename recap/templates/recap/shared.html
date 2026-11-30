@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load static i18n %}
+{% load static i18n sign_ups %}
 
 {% comment %}The year tab's blocks with `public` set. Kept out of search engines by the view's header and the tag below.{% endcomment %}
 
@@ -56,7 +56,7 @@
       <p class="small fw-semibold text-uppercase recap-join-kicker mb-2"><i class="bi bi-film me-1" aria-hidden="true"></i>MovieBuff</p>
       <h2 class="h3 fw-bold mb-2">{% translate "Your year deserves its recap too" %}</h2>
       <p class="text-body-secondary mb-4">{% translate "Log the movies and series you watch, follow your friends, and watch your own year take shape as you go. Free and without ads." %}</p>
-      <a class="btn btn-primary btn-lg" href="{% url 'register' %}">{% translate "Join MovieBuff" %}</a>
+      <a class="btn btn-primary btn-lg" href="{% url 'register' %}?via={{ owner|via_token|urlencode }}">{% translate "Join MovieBuff" %}</a>
     </div>
     {% if y.wall %}
     <div class="col-md-5 recap-join-art d-none d-md-block" aria-hidden="true">

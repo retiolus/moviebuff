@@ -5,8 +5,8 @@ from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from fedi.audience import OPEN_VISIBILITIES
-from moviebuff.visibility import FOR_A_FOLLOWER
+from fedi.audience import OPEN_VISIBILITIES, Visibility
+from moviebuff.visibility import FOR_A_FOLLOWER, sayable_in
 
 
 class Recap(models.Model):
@@ -58,6 +58,16 @@ class Recap(models.Model):
             self.Audience.PUBLIC: OPEN_VISIBILITIES,
             self.Audience.FOLLOWERS: FOR_A_FOLLOWER,
         }.get(self.audience)
+
+    @property
+    def post_visibilities(self) -> list[str]:
+        """Who a post linking this recap may reach: nobody the entries it counts are kept from."""
+        counted = set(self.visible or Visibility.values)
+        return [
+            visibility
+            for visibility in Visibility.values
+            if visibility != Visibility.DIRECT and counted <= set(sayable_in(visibility))
+        ]
 
 
 class BannerDismissal(models.Model):

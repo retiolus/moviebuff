@@ -51,8 +51,15 @@ def new_key() -> str:
 
 
 @transaction.atomic
-def make_recap(*, user, year: int, audience: str, today: datetime.date | None = None) -> Recap:
-    """Make the recap of ``year``, or make it again, keeping its key.
+def make_recap(
+    *,
+    user,
+    year: int,
+    audience: str,
+    today: datetime.date | None = None,
+    language: str = "",
+) -> Recap:
+    """Make the recap of ``year``, or make it again, keeping its key unless it now counts more.
 
     Raises :class:`ValidationError` too early, past its last day, or when the year holds too little.
     """
@@ -65,6 +72,9 @@ def make_recap(*, user, year: int, audience: str, today: datetime.date | None = 
     if recap is None:
         # Two first clicks at once: the second insert fails the uniqueness and is told so.
         recap = Recap(user=user, year=year, key=new_key())
+    elif _widens(recap.audience, audience):
+        # The link already handed out, or posted, was for fewer entries.
+        recap.key = new_key()
     recap.audience = audience
     facts = gather(user, year, recap.visible)
     if len(facts.read.films) + len(facts.read.episodes) < FEWEST_VIEWINGS:
@@ -81,8 +91,13 @@ def make_recap(*, user, year: int, audience: str, today: datetime.date | None = 
     except IntegrityError as error:
         raise ValidationError(_("This recap is already being made.")) from error
     made_at = recap.made_at.isoformat()
-    transaction.on_commit(lambda: draw_card.delay(recap.pk, made_at))
+    transaction.on_commit(lambda: draw_card.delay(recap.pk, made_at, language))
     return recap
+
+
+def _widens(before: str, after: str) -> bool:
+    audiences = Recap.Audience.values
+    return audiences.index(after) > audiences.index(before)
 
 
 def revoke_recap(*, user, year: int) -> bool:
@@ -92,9 +107,15 @@ def revoke_recap(*, user, year: int) -> bool:
 
 
 def publish_recap(*, user, year: int, text: str, visibility: str, link: str):
-    """Post the recap's link from the member's account, worded as they wrote it."""
-    if not Recap.objects.filter(user=user, year=year).exists():
+    """Post the recap's link from the member's account, worded as they wrote it.
+
+    Never to more readers than the entries it counts were kept for.
+    """
+    recap = Recap.objects.filter(user=user, year=year).defer("card").first()
+    if recap is None:
         raise ValidationError(_("Make the recap before posting it."))
+    if visibility not in recap.post_visibilities:
+        raise ValidationError(_("Choose who sees the post again."))
     return write_recap_note(owner=user, text=text, link=link, visibility=visibility)
 
 

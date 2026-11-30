@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -61,13 +62,23 @@ def manage(request, year):
             "opens_on": opens_on(year),
             "closes_on": closes_on(year),
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
-            "publish": PublishForm(
-                initial={
-                    "text": _("My %(year)s in movies and series 🎬") % {"year": year},
-                    "visibility": shareable(default_for(request.user)),
-                }
-            ),
+            "publish": _publish_form(request.user, recap),
         },
+    )
+
+
+def _publish_form(user, recap) -> PublishForm | None:
+    """The form posting the recap's link, or ``None`` when no post may carry it."""
+    offered = recap.post_visibilities if recap else []
+    if not offered:
+        return None
+    usual = shareable(default_for(user))
+    return PublishForm(
+        initial={
+            "text": _("My %(year)s in movies and series 🎬") % {"year": recap.year},
+            "visibility": usual if usual in offered else offered[0],
+        },
+        visibilities=offered,
     )
 
 
@@ -77,12 +88,22 @@ def make(request, year):
     _known(year)
     form = RecapForm(request.POST)
     if form.is_valid():
+        key = Recap.objects.filter(user=request.user, year=year).values_list("key", flat=True)
+        before = key.first()
         try:
-            make_recap(user=request.user, year=year, audience=form.cleaned_data["audience"])
+            recap = make_recap(
+                user=request.user,
+                year=year,
+                audience=form.cleaned_data["audience"],
+                language=get_language(),
+            )
         except ValidationError as error:
             messages.error(request, " ".join(error.messages))
         else:
-            messages.success(request, _("Your recap is ready."))
+            if before and recap.key != before:
+                messages.success(request, _("Your recap is ready, at a new link."))
+            else:
+                messages.success(request, _("Your recap is ready."))
     return redirect("recap_manage", year=year)
 
 
@@ -91,8 +112,14 @@ def make(request, year):
 def publish(request, year):
     _known(year)
     recap = get_object_or_404(Recap.objects.defer("card"), user=request.user, year=year)
-    form = PublishForm(request.POST)
-    if form.is_valid():
+    form = PublishForm(request.POST, visibilities=recap.post_visibilities)
+    if not form.is_valid():
+        if "visibility" in form.errors:
+            messages.error(request, _("Choose who sees the post again."))
+        else:
+            messages.error(request, _("The post could not be written: check its words."))
+        return redirect("recap_manage", year=year)
+    try:
         publish_recap(
             user=request.user,
             year=year,
@@ -100,9 +127,10 @@ def publish(request, year):
             visibility=form.cleaned_data["visibility"],
             link=absolute_url(recap.get_absolute_url()),
         )
-        messages.success(request, _("Posted on your profile."))
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
     else:
-        messages.error(request, _("The post could not be written: check its words."))
+        messages.success(request, _("Posted on your profile."))
     return redirect("recap_manage", year=year)
 
 

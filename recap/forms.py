@@ -22,9 +22,13 @@ class PublishForm(forms.Form):
         max_length=POST_MAX_LENGTH,
         widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
     )
-    # Not "only me": a post addressed to nobody is not a way to share anything.
     visibility = forms.ChoiceField(
         label=_("Who sees the post"),
-        choices=[choice for choice in Visibility.choices if choice[0] != Visibility.DIRECT],
         widget=forms.Select(attrs={"class": "form-select w-auto"}),
     )
+
+    def __init__(self, *args, visibilities=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["visibility"].choices = [
+            choice for choice in Visibility.choices if choice[0] in visibilities
+        ]

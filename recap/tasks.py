@@ -3,12 +3,11 @@
 import logging
 
 from celery import shared_task
-from django.conf import settings
 from django.utils import timezone, translation
 
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
-from users.models import get_or_create_profile
+from users.models import language_of
 
 from .card import card_svg, chosen_titles, read_posters, render
 from .models import Recap
@@ -18,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 # A handful of posters and one render; a TMDB trickling its bytes holds no worker longer.
 @shared_task(soft_time_limit=60, time_limit=90)
-def draw_card(recap_id: int, made_at: str) -> bool:
-    """Draw the picture of the recap made at ``made_at``; whether it was drawn.
+def draw_card(recap_id: int, made_at: str, language: str = "") -> bool:
+    """Draw the picture of the recap made at ``made_at``, in ``language``; whether it was drawn.
 
     A recap made again since has its own task coming, so this one leaves it alone.
     """
@@ -27,7 +26,7 @@ def draw_card(recap_id: int, made_at: str) -> bool:
     if recap is None or recap.made_at.isoformat() != made_at:
         return False
     try:
-        language = get_or_create_profile(recap.user).language or settings.LANGUAGE_CODE
+        language = language or language_of(recap.user)
         with translation.override(language):
             page = draw(revive(recap.facts))
         png = render(card_svg(recap.user, page, read_posters(chosen_titles(page)), language))

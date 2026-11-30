@@ -42,7 +42,9 @@
       </div>
       <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>{% translate "Visible to whoever has the link, not indexed." %}</p>
     </div></section>
+    {% endif %}
 
+    {% if publish %}
     <form class="card shadow-sm" method="post" action="{% url 'recap_publish' year %}">{% csrf_token %}
       <div class="card-body">
         <label class="form-label h6" for="{{ publish.text.id_for_label }}">{% translate "Post it on MovieBuff" %}</label>

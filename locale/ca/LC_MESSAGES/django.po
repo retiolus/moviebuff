@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 22:41+0100\n"
+"POT-Creation-Date: 2026-11-30 22:58+0100\n"
 "PO-Revision-Date: 2026-11-30 04:30+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -10679,6 +10679,10 @@ msgstr ""
 msgid "Make the recap before posting it."
 msgstr ""
 
+#: recap/services.py recap/views.py
+msgid "Choose who sees the post again."
+msgstr ""
+
 #: recap/templates/recap/components/banner.html
 #: recap/templates/recap/manage.html users/templates/users/components/year.html
 #, python-format
@@ -10833,15 +10837,19 @@ msgid "My %(year)s in movies and series 🎬"
 msgstr ""
 
 #: recap/views.py
+msgid "Your recap is ready, at a new link."
+msgstr ""
+
+#: recap/views.py
 msgid "Your recap is ready."
 msgstr ""
 
 #: recap/views.py
-msgid "Posted on your profile."
+msgid "The post could not be written: check its words."
 msgstr ""
 
 #: recap/views.py
-msgid "The post could not be written: check its words."
+msgid "Posted on your profile."
 msgstr ""
 
 #: recap/views.py
@@ -11755,7 +11763,6 @@ msgstr ""
 
 #: users/templates/users/components/year_podium.html
 #, fuzzy
-#| msgid "The address of your server"
 msgid "Best of the year"
 msgstr "L'adreça del vostre servidor"
 

@@ -2,6 +2,7 @@
 
 import datetime
 from unittest import mock
+from urllib.parse import quote, unquote
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -16,10 +17,11 @@ from moviebuff.year_page import draw
 from movies.models import Movie, Watched
 from notifications.tests.harness import a_member
 from recap.card import card_svg
-from recap.forms import PublishForm
 from recap.models import Recap
-from recap.services import make_recap, revoke_recap
+from recap.services import make_recap, publish_recap, revoke_recap
 from recap.tasks import draw_card
+from users.invitations import username_in, via_token
+from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
 YEAR = 2025
 IN_JANUARY = datetime.date(2026, 1, 10)
@@ -53,9 +55,12 @@ class MakingTests(TestCase):
         self.assertEqual(len(self.make().facts["films"]), 5)
         self.assertEqual(len(self.make(Recap.Audience.EVERYTHING).facts["films"]), 6)
 
-    def test_making_it_again_keeps_the_link(self):
+    def test_making_it_again_keeps_the_link_unless_it_now_counts_more(self):
         key = self.make().key
-        self.assertEqual(self.make(Recap.Audience.EVERYTHING).key, key)
+        self.assertEqual(self.make().key, key)
+        wider = self.make(Recap.Audience.EVERYTHING).key
+        self.assertNotEqual(wider, key)
+        self.assertEqual(self.make().key, wider)
         self.assertEqual(Recap.objects.count(), 1)
 
     def test_after_january_a_recap_made_is_final(self):
@@ -99,6 +104,13 @@ class ReadingTests(TestCase):
         self.assertContains(response, "Seen 0")
         self.assertNotContains(response, "Secret film")
 
+    def test_a_visitor_is_asked_to_join_in_the_name_of_the_member_whose_recap_it_is(self):
+        response = self.client.get(self.recap.get_absolute_url())
+
+        via = quote(via_token(self.user), safe="")
+        self.assertContains(response, f'href="{reverse("register")}?via={via}"')
+        self.assertEqual(username_in(unquote(via)), "omar")
+
     def test_a_recap_of_public_entries_leads_to_the_shelf_and_one_of_more_does_not(self):
         shelf = reverse("actor", args=["omar"]) + "?tab=watched&amp;year=2025"
         self.assertContains(self.client.get(self.recap.get_absolute_url()), shelf)
@@ -109,6 +121,16 @@ class ReadingTests(TestCase):
 
     def test_a_key_nobody_was_given_opens_nothing(self):
         self.assertEqual(self.client.get(reverse("recap", args=["nope-nope"])).status_code, 404)
+
+    def test_the_link_of_a_member_kept_from_sight_opens_nothing(self):
+        profile = get_or_create_profile(self.user)
+        Recap.objects.filter(pk=self.recap.pk).update(card=b"png", card_drawn_at=at(12))
+        for restriction in HIDDEN_RESTRICTIONS:
+            with self.subTest(restriction=restriction):
+                profile.restriction = restriction
+                profile.save(update_fields=["restriction"])
+                for url in (self.recap.get_absolute_url(), self.recap.get_card_url()):
+                    self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_only_the_member_manages_their_recap(self):
         self.client.force_login(self.other)
@@ -176,7 +198,7 @@ class CardTests(TestCase):
         with mock.patch("recap.card.poster", return_value=(PIXEL, "image/jpeg")):
             draw_card(recap.pk, recap.made_at.isoformat())
         with self.captureOnCommitCallbacks(execute=False):
-            make_recap(
+            recap = make_recap(
                 user=self.user, year=YEAR, audience=Recap.Audience.EVERYTHING, today=IN_JANUARY
             )
         self.assertEqual(self.client.get(recap.get_card_url()).status_code, 404)
@@ -195,15 +217,19 @@ class CardTests(TestCase):
         recap.refresh_from_db()
         self.assertIsNone(recap.card_drawn_at)
 
-    def test_making_the_recap_queues_its_picture(self):
+    def test_making_the_recap_queues_its_picture_in_the_language_the_member_reads(self):
+        self.client.force_login(self.user)
+        make = reverse("recap_make", args=[YEAR])
         with (
             mock.patch("recap.services.draw_card.delay") as queued,
-            self.captureOnCommitCallbacks(execute=True),
+            mock.patch("django.utils.timezone.localdate", return_value=IN_JANUARY),
         ):
-            recap = make_recap(
-                user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
-            )
-        queued.assert_called_once_with(recap.pk, recap.made_at.isoformat())
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(make, {"audience": "public"}, HTTP_ACCEPT_LANGUAGE="fr")
+            recap = Recap.objects.get(user=self.user)
+            queued.assert_called_once_with(recap.pk, recap.made_at.isoformat(), "fr")
+            wider = self.client.post(make, {"audience": "everything"}, follow=True)
+        self.assertContains(wider, "Your recap is ready, at a new link.")
 
 
 class PublishingTests(TestCase):
@@ -217,10 +243,11 @@ class PublishingTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def post(self):
+    def post(self, **extra):
         return self.client.post(
             reverse("recap_publish", args=[YEAR]),
             {"text": "My year", "visibility": Visibility.PUBLIC},
+            **extra,
         )
 
     def test_a_year_nothing_could_be_watched_in_opens_nothing(self):
@@ -228,9 +255,28 @@ class PublishingTests(TestCase):
         made = self.client.post(reverse("recap_make", args=[1]), {"audience": "public"})
         self.assertEqual(made.status_code, 404)
 
-    def test_a_post_addressed_to_nobody_is_not_offered(self):
-        offered = {value for value, _label in PublishForm().fields["visibility"].choices}
-        self.assertNotIn(Visibility.DIRECT, offered)
+    def test_a_post_reaches_no_reader_the_entries_it_counts_were_kept_from(self):
+        offered = {
+            Recap.Audience.PUBLIC: [Visibility.PUBLIC, Visibility.UNLISTED, Visibility.FOLLOWERS],
+            Recap.Audience.FOLLOWERS: [Visibility.FOLLOWERS],
+            Recap.Audience.EVERYTHING: [],
+        }
+        for audience, visibilities in offered.items():
+            with self.subTest(audience=audience):
+                recap = make_recap(user=self.user, year=YEAR, audience=audience, today=IN_JANUARY)
+                self.assertEqual(recap.post_visibilities, visibilities)
+                form = self.client.get(reverse("recap_manage", args=[YEAR])).context["publish"]
+                if visibilities:
+                    choices = [value for value, _label in form.fields["visibility"].choices]
+                    self.assertEqual(choices, visibilities)
+                else:
+                    self.assertIsNone(form)
+        self.assertContains(self.post(follow=True), "Choose who sees the post again.")
+        with self.assertRaises(ValidationError):
+            publish_recap(
+                user=self.user, year=YEAR, text="Mine", visibility=Visibility.FOLLOWERS, link="/"
+            )
+        self.assertFalse(FediActivity.objects.filter(actor=self.user.fediactor).exists())
 
     def test_a_recap_not_made_yet_cannot_be_posted(self):
         self.assertEqual(self.post().status_code, 404)
