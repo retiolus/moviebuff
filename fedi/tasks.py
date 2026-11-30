@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from celery import shared_task
 from celery.exceptions import Retry
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, QuerySet
 from django.http import Http404
@@ -41,7 +42,7 @@ from .services.blocks import kept_apart, lift_block, record_block
 from .services.boosts import forget_boost, ingest_boost
 from .services.domains import LIMIT, is_suspended, kept_away
 from .services.farewell import pick_up_the_stranded, remember_addressed
-from .services.markup import LEARNED_MAX
+from .services.markup import LEARN_AGAIN_AFTER, LEARNED_MAX
 from .services.mentions import speaks_to
 from .services.note_collections import served
 from .services.notes import as_first_sight
@@ -1655,6 +1656,9 @@ def learn_accounts(pairs) -> int:
         if FediRemoteActor.objects.filter(username__iexact=username, host__iexact=host).exists():
             continue
         if is_suspended(f"https://{host}/"):
+            continue
+        # Each rewrite of a post names its accounts again: one lookup a day for each name.
+        if not cache.add(f"fedi:learn:{username.lower()}@{host.lower()}", True, LEARN_AGAIN_AFTER):
             continue
         try:
             actor_id, document, _name, _avatar = discover_actor(username, host)

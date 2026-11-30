@@ -135,6 +135,20 @@ class QueueTests(TestCase):
         item.refresh_from_db()
         self.assertEqual(item.state, ImportItem.MATCHED)
 
+    def test_a_failed_import_does_not_start_again_beside_another_open_one(self):
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.FAILED)
+        ImportJob.objects.create(user=self.user, source="trakt", total=1, state=ImportJob.REVIEW)
+        matcher = Mock()
+
+        # The worker's own retry, then the member's "start it again".
+        with patch.object(tasks.services, "Matcher", return_value=matcher):
+            tasks.scan_import.apply(args=[self.job.pk], retries=1)
+            tasks.scan_import(self.job.pk)
+
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.state, ImportJob.FAILED)
+        matcher.match.assert_not_called()
+
     def test_a_job_deleted_while_it_waited_is_not_an_error(self):
         job_id = self.job.pk
         self.job.delete()

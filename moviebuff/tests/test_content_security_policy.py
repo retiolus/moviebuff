@@ -60,7 +60,7 @@ class PolicyHeaderTests(TestCase):
             "frame-ancestors 'none'",
             "worker-src 'self'",
             "manifest-src 'self'",
-            "connect-src 'self'",
+            "connect-src 'self' https://plex.tv",
         ):
             self.assertIn(directive, policy)
         nonce = nonce_of(response)

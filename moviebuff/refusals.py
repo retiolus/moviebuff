@@ -49,6 +49,22 @@ _SAID = {
         "Your server did not say whose key that is. Fill in the account whose library to read."
     ),
     Refusal.UNSUPPORTED_KIND: _("MovieBuff cannot get a library from that kind of server."),
+    Refusal.PLEX_AWAY: _("Plex could not be reached. Try again in a moment."),
+    Refusal.PLEX_REFUSED: _("Plex refused the request with error %(status)s. Try again later."),
+    Refusal.PLEX_UNREADABLE: _("Plex answered something that cannot be read. Try again later."),
+    Refusal.SIGN_IN_OVER: _("That sign-in to Plex is over. Sign in again."),
+    Refusal.NO_REMOTE_ACCESS: _(
+        "Your Plex server gives no address MovieBuff can reach. Turn Remote Access on "
+        "in its settings, or import a Tautulli history."
+    ),
+    Refusal.NOT_SHARED: _(
+        "Your Plex server refused your account. Check that it is still shared with you."
+    ),
+    Refusal.SERVER_GONE: _("Your Plex account no longer lists that server."),
+    Refusal.LIBRARY_TOO_LARGE: _("The library holds more than can be read at once."),
+    Refusal.HISTORY_TOO_LARGE: _("The history holds more than can be read at once."),
+    Refusal.NOTHING_CHOSEN: _("Nothing was chosen to read."),
+    Refusal.NO_PLEX_PASS: _("Plex sends webhooks only with Plex Pass, so nothing changed."),
 }
 
 

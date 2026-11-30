@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 22:21+0100\n"
+"POT-Creation-Date: 2026-11-30 22:22+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -201,6 +201,14 @@ msgid "imports only, for the moment"
 msgstr ""
 
 #: connections/known_services.py
+msgid "logged at nine tenths played"
+msgstr ""
+
+#: connections/known_services.py
+msgid "out of ten there, out of five here"
+msgstr ""
+
+#: connections/known_services.py
 msgid "Unknown"
 msgstr ""
 
@@ -249,91 +257,6 @@ msgstr ""
 msgid "Failed"
 msgstr ""
 
-#: connections/refusals.py
-msgid "That is not a web address. Check it."
-msgstr ""
-
-#: connections/refusals.py
-msgid "The address has to start with https://."
-msgstr ""
-
-#: connections/refusals.py
-msgid "That address names no server. Check it."
-msgstr ""
-
-#: connections/refusals.py
-#, python-format
-msgid "No server answers to %(host)s. Check the address for a typo."
-msgstr ""
-
-#: connections/refusals.py
-#, python-format
-msgid "Looking up %(host)s took too long. Try again in a moment."
-msgstr ""
-
-#: connections/refusals.py
-#, python-format
-msgid "%(host)s is on a private network. Give an address reachable from the internet."
-msgstr ""
-
-#: connections/refusals.py
-#, python-format
-msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your server refused access. Check your key, or ask for a new code."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your server redirects that address. Give the address it leads to."
-msgstr ""
-
-#: connections/refusals.py
-msgid "No media server answers at that address. Check it, including any path after the name."
-msgstr ""
-
-#: connections/refusals.py
-#, python-format
-msgid "Your server answered with error %(status)s. Try again later."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your server sent too much at once. Bring your library across with a file instead."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
-msgstr ""
-
-#: connections/refusals.py
-msgid "That address sent an answer that cannot be read. Check that it is your server's."
-msgstr ""
-
-#: connections/refusals.py
-msgid "That address does not answer like Jellyfin. Check it."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your Jellyfin is too old for a code. Use a key instead."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your server did not accept that code. Ask for a new one."
-msgstr ""
-
-#: connections/refusals.py
-msgid "Your server did not say whose key that is. Fill in the account whose library to read."
-msgstr ""
-
-#: connections/refusals.py
-msgid "MovieBuff cannot get a library from that kind of server."
-msgstr ""
-
 #: connections/rows.py
 #, python-format
 msgid "%(count)d title to sort"
@@ -358,12 +281,20 @@ msgstr ""
 msgid "Your account is held back by the moderators, so your library was not read."
 msgstr ""
 
-#: connections/tasks.py
+#: connections/tasks.py imports/tasks.py
 msgid "MovieBuff could not start that just now, so nothing was kept. Try again."
 msgstr ""
 
 #: connections/tasks.py
 msgid "Something went wrong here while reading your library."
+msgstr ""
+
+#: connections/tasks.py
+msgid "Plex did not say you approved it, so sign in again."
+msgstr ""
+
+#: connections/tasks.py
+msgid "Your account is held back by the moderators, so Plex was not linked."
 msgstr ""
 
 #: connections/templates/connections/components/advanced.html
@@ -472,6 +403,52 @@ msgstr ""
 msgid "Give me a code"
 msgstr ""
 
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+msgid "Plex is being told to stop."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/views.py
+msgid "Plex is being linked."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+#: connections/templates/connections/components/history/jellyfin_code.html
+#: imports/templates/imports/components/roads/plex.html
+msgid "The last attempt stopped."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Sign in to Plex again"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Plex Pass and a Plex server"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex.html
+msgid "Sign in to Plex"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect Plex? Its webhook is taken off your Plex account. What it already wrote here stays."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+#: moviebuff/templates/moviebuff/bring_from.html
+#, python-format
+msgid "Disconnect %(name)s"
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only? Plex keeps calling an address that no longer answers until you remove it there."
+msgstr ""
+
+#: connections/templates/connections/components/cards/plex_footer.html
+msgid "Disconnect here only"
+msgstr ""
+
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "With a code from Jellyfin"
 msgstr ""
@@ -504,10 +481,6 @@ msgstr ""
 
 #: connections/templates/connections/components/history/jellyfin_code.html
 msgid "Nothing was written to your account. Asking again replaces it."
-msgstr ""
-
-#: connections/templates/connections/components/history/jellyfin_code.html
-msgid "The last attempt stopped."
 msgstr ""
 
 #: connections/templates/connections/components/history/jellyfin_code.html
@@ -653,7 +626,8 @@ msgid "Titles to sort"
 msgstr ""
 
 #: connections/templates/connections/to_sort.html
-#: imports/templates/imports/find.html imports/templates/imports/review.html
+#: imports/templates/imports/find.html imports/templates/imports/plex.html
+#: imports/templates/imports/review.html
 #: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: users/templates/registration/password_change_form.html
@@ -794,10 +768,6 @@ msgstr ""
 msgid "That link was already gone."
 msgstr ""
 
-#: connections/views.py imports/views.py
-msgid "Finish or discard the import you already have before starting another."
-msgstr ""
-
 #: connections/views.py moderation/views/settings.py users/views.py
 msgid "Settings saved."
 msgstr ""
@@ -818,7 +788,7 @@ msgstr ""
 msgid "Your media server is disconnected. Nothing it already wrote here was removed."
 msgstr ""
 
-#: connections/views.py
+#: connections/views.py imports/plex_views.py
 msgid "That has been asked for several times already. Give it a minute and try again."
 msgstr ""
 
@@ -852,6 +822,18 @@ msgstr ""
 
 #: connections/views.py
 msgid "That code was dropped. You can ask for another one."
+msgstr ""
+
+#: connections/views.py
+msgid "Plex is already being dealt with. Give it a moment."
+msgstr ""
+
+#: connections/views.py
+msgid "Connect Plex"
+msgstr ""
+
+#: connections/views.py
+msgid "MovieBuff could not start that just now. Try again."
 msgstr ""
 
 #: fedi/admin.py
@@ -1729,6 +1711,26 @@ msgstr ""
 msgid "Imported list"
 msgstr ""
 
+#: imports/plex.py imports/selectors.py imports/services.py
+msgid "Finish or discard the import you already have before starting another."
+msgstr ""
+
+#: imports/plex_views.py
+msgid "Import from Plex"
+msgstr ""
+
+#: imports/plex_views.py moviebuff/refusals.py
+msgid "That sign-in to Plex is over. Sign in again."
+msgstr ""
+
+#: imports/plex_views.py
+msgid "Choose what to read."
+msgstr ""
+
+#: imports/plex_views.py
+msgid "Your Plex is being read. The import will appear here."
+msgstr ""
+
 #: imports/selectors.py moviebuff/templates/moviebuff/bring_from.html
 #, python-format
 msgid "Imported on %(day)s"
@@ -1746,6 +1748,10 @@ msgstr ""
 #: imports/selectors.py
 #: imports/templates/imports/components/settings_panel.html
 msgid "In progress"
+msgstr ""
+
+#: imports/selectors.py
+msgid "Your Plex is being read. Its import comes first."
 msgstr ""
 
 #: imports/services.py
@@ -1822,12 +1828,75 @@ msgstr ""
 msgid "Settings → Data → Export now"
 msgstr ""
 
+#: imports/sources/__init__.py
+msgid "Tautulli"
+msgstr ""
+
+#: imports/sources/__init__.py
+msgid "Plex"
+msgstr ""
+
+#: imports/sources/tautulli.py
+msgid "That history holds several people's plays. Add &user= and your Plex username to the address, and save it again."
+msgstr ""
+
 #: imports/tasks.py
 msgid "Your account is held back by the moderators, so nothing more was imported."
 msgstr ""
 
 #: imports/tasks.py
 msgid "MovieBuff could not start the import. Try again in a moment."
+msgstr ""
+
+#: imports/tasks.py
+msgid "Your account is held back by the moderators, so your Plex was not read."
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "Your Plex could not be read. %(reason)s"
+msgstr ""
+
+#: imports/tasks.py
+msgid "Something went wrong here while reading your Plex."
+msgstr ""
+
+#: imports/tasks.py
+msgid "Reading your Plex was cut short. Read it again."
+msgstr ""
+
+#: imports/tasks.py
+msgid "Your watchlist was only partly read: it holds more than can be read at once."
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "Your Plex history, ratings and reviews were only partly read: %(reason)s"
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "Your watchlist could not be read: %(reason)s"
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "Your Plex history, ratings and reviews could not be read: %(reason)s"
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "Some titles will be looked for by name only: %(reason)s"
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "%(server)s was only partly read: %(reason)s"
+msgstr ""
+
+#: imports/tasks.py
+#, python-format
+msgid "%(server)s could not be read: %(reason)s"
 msgstr ""
 
 #: imports/templates/imports/components/find_actions.html
@@ -1984,6 +2053,7 @@ msgstr ""
 
 #: imports/templates/imports/components/roads/file.html
 #: imports/templates/imports/components/roads/jellyfin_file.html
+#: imports/templates/imports/components/roads/tautulli_file.html
 msgid "Read the file"
 msgstr ""
 
@@ -1993,6 +2063,35 @@ msgstr ""
 
 #: imports/templates/imports/components/roads/jellyfin_file.html
 msgid "Save what your server answers at this address, after its own:"
+msgstr ""
+
+#: imports/templates/imports/components/roads/plex.html
+msgid "Your Plex is being read."
+msgstr ""
+
+#: imports/templates/imports/components/roads/plex.html
+#: imports/templates/imports/plex.html
+msgid "Read my Plex"
+msgstr ""
+
+#: imports/templates/imports/components/roads/plex.html
+msgid "Reads your server only if Remote Access is on in its settings."
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "With Tautulli"
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Open this after your Tautulli's address"
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "The key is under Settings → Web Interface."
+msgstr ""
+
+#: imports/templates/imports/components/roads/tautulli_file.html
+msgid "Save what it shows, then choose the file"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
@@ -2058,7 +2157,8 @@ msgstr ""
 msgid "Find “%(title)s”"
 msgstr ""
 
-#: imports/templates/imports/find.html imports/templates/imports/review.html
+#: imports/templates/imports/find.html imports/templates/imports/plex.html
+#: imports/templates/imports/review.html
 #: moviebuff/templates/moviebuff/bring_from.html
 #: users/templates/users/settings.html
 msgid "Import"
@@ -2086,6 +2186,73 @@ msgstr ""
 
 #: imports/templates/imports/find.html
 msgid "Nothing came back for that. Try another spelling, or the title in its own language."
+msgstr ""
+
+#: imports/templates/imports/plex.html
+msgid "Approve the sign-in on Plex, then come back here."
+msgstr ""
+
+#: imports/templates/imports/plex.html
+#: users/templates/users/components/two_factor_fields.html
+msgid "Continue"
+msgstr ""
+
+#: imports/templates/imports/plex.html lists/templates/lists/add.html
+#: lists/templates/lists/edit.html
+#: moderation/templates/moderation/account_block.html
+#: moderation/templates/moderation/account_post_remove.html
+#: moderation/templates/moderation/account_purge.html
+#: moderation/templates/moderation/account_unblock.html
+#: moderation/templates/moderation/announcement_form.html
+#: moderation/templates/moderation/appeal.html
+#: moderation/templates/moderation/local_decide.html
+#: moderation/templates/moderation/local_erase.html
+#: moderation/templates/moderation/report_form.html
+#: moderation/templates/moderation/rule_form.html
+#: moderation/templates/moderation/server_block.html
+#: moderation/templates/moderation/server_purge.html
+#: moderation/templates/moderation/server_unblock.html
+#: moviebuff/templates/moviebuff/partials/activity_compose.html
+#: movies/templates/movies/components/log_form.html
+#: tv/templates/tv/components/catch_up_form.html
+#: tv/templates/tv/components/log_form.html
+#: tv/templates/tv/components/mark_watched_form.html
+#: users/templates/registration/password_change_form.html
+#: users/templates/users/components/two_factor_fields.html
+msgid "Cancel"
+msgstr ""
+
+#: imports/templates/imports/plex.html moderation/sections.py
+#: moderation/templates/moderation/blocks.html
+#: moderation/templates/moderation/log.html
+#: moderation/templates/moderation/server.html
+#: moderation/templates/moderation/server_block.html
+#: moderation/templates/moderation/servers.html
+msgid "Servers"
+msgstr ""
+
+#: imports/templates/imports/plex.html
+msgid "yours"
+msgstr ""
+
+#: imports/templates/imports/plex.html
+msgid "Your Plex account has no server."
+msgstr ""
+
+#: imports/templates/imports/plex.html
+msgid "What I watched, rated and reviewed on Plex"
+msgstr ""
+
+#: imports/templates/imports/plex.html
+msgid "My Plex watchlist"
+msgstr ""
+
+#: imports/templates/imports/plex.html
+msgid "Read"
+msgstr ""
+
+#: imports/templates/imports/plex_away.html
+msgid "Continue to Plex"
 msgstr ""
 
 #: imports/templates/imports/review.html
@@ -2299,6 +2466,10 @@ msgid "The import is finished."
 msgstr ""
 
 #: imports/views.py
+msgid "It is still moving. Nothing was started twice."
+msgstr ""
+
+#: imports/views.py
 msgid "This title is no longer waiting for you."
 msgstr ""
 
@@ -2344,6 +2515,10 @@ msgstr ""
 
 #: imports/writing/series.py
 msgid "A single episode cannot be put on a whole series: nothing was written."
+msgstr ""
+
+#: imports/writing/series.py
+msgid "A single season cannot be put on a whole series: nothing was written."
 msgstr ""
 
 #: imports/writing/series.py
@@ -2520,30 +2695,6 @@ msgstr ""
 
 #: lists/templates/lists/add.html
 msgid "Add"
-msgstr ""
-
-#: lists/templates/lists/add.html lists/templates/lists/edit.html
-#: moderation/templates/moderation/account_block.html
-#: moderation/templates/moderation/account_post_remove.html
-#: moderation/templates/moderation/account_purge.html
-#: moderation/templates/moderation/account_unblock.html
-#: moderation/templates/moderation/announcement_form.html
-#: moderation/templates/moderation/appeal.html
-#: moderation/templates/moderation/local_decide.html
-#: moderation/templates/moderation/local_erase.html
-#: moderation/templates/moderation/report_form.html
-#: moderation/templates/moderation/rule_form.html
-#: moderation/templates/moderation/server_block.html
-#: moderation/templates/moderation/server_purge.html
-#: moderation/templates/moderation/server_unblock.html
-#: moviebuff/templates/moviebuff/partials/activity_compose.html
-#: movies/templates/movies/components/log_form.html
-#: tv/templates/tv/components/catch_up_form.html
-#: tv/templates/tv/components/log_form.html
-#: tv/templates/tv/components/mark_watched_form.html
-#: users/templates/registration/password_change_form.html
-#: users/templates/users/components/two_factor_fields.html
-msgid "Cancel"
 msgstr ""
 
 #: lists/templates/lists/components/entry_note_form.html
@@ -3655,14 +3806,6 @@ msgstr ""
 #: moderation/templates/moderation/servers.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Accounts"
-msgstr ""
-
-#: moderation/sections.py moderation/templates/moderation/blocks.html
-#: moderation/templates/moderation/log.html
-#: moderation/templates/moderation/server.html
-#: moderation/templates/moderation/server_block.html
-#: moderation/templates/moderation/servers.html
-msgid "Servers"
 msgstr ""
 
 #: moderation/sections.py moderation/templates/moderation/invites.html
@@ -8023,6 +8166,132 @@ msgstr ""
 msgid "Log the movies you watch, rate them, review them, and follow other movie lovers."
 msgstr ""
 
+#: moviebuff/refusals.py
+msgid "That is not a web address. Check it."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "The address has to start with https://."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "That address names no server. Check it."
+msgstr ""
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "No server answers to %(host)s. Check the address for a typo."
+msgstr ""
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Looking up %(host)s took too long. Try again in a moment."
+msgstr ""
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "%(host)s is on a private network. Give an address reachable from the internet."
+msgstr ""
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Nothing answered at %(host)s. Check that your server is on and reachable from the internet."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your server refused access. Check your key, or ask for a new code."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your server redirects that address. Give the address it leads to."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "No media server answers at that address. Check it, including any path after the name."
+msgstr ""
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Your server answered with error %(status)s. Try again later."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your server sent too much at once. Bring your library across with a file instead."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your server took too long to answer. Try again later, or bring your library across with a file."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "That address sent an answer that cannot be read. Check that it is your server's."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "That address does not answer like Jellyfin. Check it."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Quick Connect is off on your Jellyfin. Its administrator turns it on under Dashboard, then General."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your Jellyfin is too old for a code. Use a key instead."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your server did not accept that code. Ask for a new one."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your server did not say whose key that is. Fill in the account whose library to read."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "MovieBuff cannot get a library from that kind of server."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Plex could not be reached. Try again in a moment."
+msgstr ""
+
+#: moviebuff/refusals.py
+#, python-format
+msgid "Plex refused the request with error %(status)s. Try again later."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Plex answered something that cannot be read. Try again later."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your Plex server gives no address MovieBuff can reach. Turn Remote Access on in its settings, or import a Tautulli history."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your Plex server refused your account. Check that it is still shared with you."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Your Plex account no longer lists that server."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "The library holds more than can be read at once."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "The history holds more than can be read at once."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Nothing was chosen to read."
+msgstr ""
+
+#: moviebuff/refusals.py
+msgid "Plex sends webhooks only with Plex Pass, so nothing changed."
+msgstr ""
+
 #: moviebuff/reviews.py
 msgid "This review contains spoilers"
 msgstr ""
@@ -8194,11 +8463,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/bring_from.html
 #, python-format
 msgid "Disconnect %(name)s? What it already wrote here stays."
-msgstr ""
-
-#: moviebuff/templates/moviebuff/bring_from.html
-#, python-format
-msgid "Disconnect %(name)s"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
@@ -11082,10 +11346,6 @@ msgid "Your account is hidden at once, and erased after %(days)s day; until then
 msgid_plural "Your account is hidden at once, and erased after %(days)s days; until then you can call it off."
 msgstr[0] ""
 msgstr[1] ""
-
-#: users/templates/users/components/two_factor_fields.html
-msgid "Continue"
-msgstr ""
 
 #: users/templates/users/data_export.html users/templates/users/settings.html
 msgid "Export my data"

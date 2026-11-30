@@ -59,11 +59,8 @@ def start(request):
         for error in form.errors.values():
             messages.error(request, error[0])
         return redirect("bring_from", key=found.service_key)
-    if selectors.unfinished_job(request.user) is not None:
-        messages.error(
-            request,
-            _("Finish or discard the import you already have before starting another."),
-        )
+    if blocked := selectors.import_blocked(request.user):
+        messages.error(request, blocked)
         return redirect("bring_from", key=found.service_key)
 
     try:
@@ -211,8 +208,13 @@ def finish(request, job_id):
 def resume(request, job_id):
     """Set a job going again from wherever it stopped: both steps skip settled items."""
     job = _job_of(request, job_id)
-    if job.state == ImportJob.APPLYING:
+    if job.is_running and not job.is_stalled:
+        # Its worker is on it: a second one would write the same rows.
+        messages.info(request, _("It is still moving. Nothing was started twice."))
+    elif job.state == ImportJob.APPLYING:
         tasks.queue_apply(job, get_language())
+    elif job.state == ImportJob.FAILED and (blocked := selectors.import_blocked(request.user)):
+        messages.error(request, blocked)
     elif job.state in (ImportJob.SCANNING, ImportJob.FAILED):
         tasks.queue_scan(job, get_language())
     return redirect("import_review", job_id=job.pk)

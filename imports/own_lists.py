@@ -18,7 +18,7 @@ from lists.models import (
     List,
     Visibility,
 )
-from lists.services import entry_add, entry_set_note, list_create
+from lists.services import entries_in_order, entry_add, entry_set_note, list_create
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,8 @@ def write_lists(job) -> None:
         return
     rows = list(_unlisted(job))
     places = _places(rows)
+    # Earlier parts too: each part's titles take their rank among all those already written.
+    ranked = _places(_written(job))
     # Two lists under one name in the file stay two: never complete a list this import just made.
     made_here = {draft["list"] for draft in drafts if draft.get("list")}
     for draft in drafts:
@@ -39,7 +41,7 @@ def write_lists(job) -> None:
         if not found:
             continue
         try:
-            made = _write_list(job.user, draft, found, made_here)
+            made = _write_list(job.user, draft, found, made_here, ranked[draft["ref"]])
         except Exception:
             # One list that fails must not stop the import finishing or the lists after it.
             logger.exception("imports.list.failed job=%s list=%s", job.pk, draft["ref"])
@@ -56,8 +58,12 @@ def write_lists(job) -> None:
 
 def _unlisted(job):
     """The rows written since the lists were last filled that are on any of them."""
+    return _written(job).filter(listed=False)
+
+
+def _written(job):
     return (
-        job.items.filter(selected=True, listed=False, state__in=ImportItem.WRITTEN)
+        job.items.filter(selected=True, state__in=ImportItem.WRITTEN)
         .exclude(lists=[])
         .select_related("movie", "show")
     )
@@ -78,19 +84,26 @@ def _places(rows) -> dict[str, list]:
 
 
 @transaction.atomic
-def _write_list(user, draft, places, made_here) -> List | None:
-    """Add ``places`` to the draft's list, made if need be; ``None`` if the member deleted it."""
+def _write_list(user, draft, places, made_here, ranked) -> List | None:
+    """Add ``places`` to the draft's list, made if need be, in the order of all ``ranked``;
+    ``None`` if the member deleted it.
+    """
     if draft.get("list"):
         made = List.objects.filter(owner=user, pk=draft["list"]).first()
         if made is None:
             return None
     else:
         made = _own_list(user, draft, made_here)
-    for _rank, note, work in sorted(places, key=lambda place: place[0]):
+    for _rank, note, work in sorted(places, key=_rank_of):
         entry, created = entry_add(lst=made, work=work, by=user)
         if created and note:
             entry_set_note(entry=entry, note=note[:NOTE_MAX_LENGTH])
+    entries_in_order(lst=made, works=[work for _rank, _note, work in sorted(ranked, key=_rank_of)])
     return made
+
+
+def _rank_of(place) -> int:
+    return place[0]
 
 
 def _own_list(user, draft, made_here) -> List:

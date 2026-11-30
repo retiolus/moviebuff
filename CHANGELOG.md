@@ -10,6 +10,10 @@
 - Importing again from a service keeps the titles you matched by hand last time.
 - Someone else's watchlist shows what you both want to see, and what only one of you does.
 - Swiping between tabs on a phone can be turned off in Settings.
+- Import a Tautulli history.
+- Import from Plex by signing in with your Plex account.
+- Connect Plex to log what you watch as you watch it, with Plex Pass.
+- Importing from Plex again catches titles you marked watched there.
 
 ### Changed
 
@@ -29,6 +33,17 @@
 - An answer from elsewhere that names you, beside the person it answers, notifies you.
 - An answer naming several members here is no longer shown as edited.
 - An answer from elsewhere stays deleted when a late edit of it arrives.
+- Two imports started at the same moment no longer both stay open.
+- Starting again an import that is still moving no longer writes its titles twice.
+
+### Upgrading
+
+Let the nginx site take the 34 MB a Tautulli history may weigh, as `deploy/nginx/moviebuff.conf` does:
+
+```bash
+sudo sed -i 's/client_max_body_size 10m;/client_max_body_size 34m;/' /etc/nginx/sites-available/moviebuff.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
 
 ## 0.4.1 — 2026-11-27
 

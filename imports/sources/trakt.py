@@ -24,7 +24,7 @@ from lists.models import Visibility
 from moviebuff.languages import base_language
 
 from . import Entry, Extras, ListDraft, refusing_archives, values
-from .ledger import Ledger, Title, Work, crowded, earlier
+from .ledger import Ledger, Title, Work, crowded
 
 # The nearest audience that is no wider; "friends" (mutual follows) has no equivalent here.
 PRIVACY = {
@@ -102,23 +102,17 @@ class _Titles(Ledger):
         for row in history:
             logged = values.day(row.get("watched_at"))
             day = None if logged in busy else logged
-            found = None
             if row.get("type") == "movie":
                 play = values.number(row.get("id"), 2**62)
                 if play is not None:
-                    self.watch_film(_film(values.part(row, "movie")), str(play), day)
-                    found = self.film_of(values.part(row, "movie"))
+                    movie = _film(values.part(row, "movie"))
+                    self.watch_film(movie, str(play), day, logged=logged)
             elif row.get("type") == "episode":
                 episode = values.part(row, "episode")
                 season = values.number(episode.get("season"), MAX_SEASON)
                 number = values.number(episode.get("number"), MAX_EPISODE)
-                self.watch_episode(_series(values.part(row, "show")), season, number, day)
-                found = self.season_of(values.part(row, "show"), season)
-                if found is not None and number is not None and day is None and logged:
-                    found.logged[number] = earlier(found.logged, number, logged)
-                continue
-            if found is not None and day is None and logged is not None:
-                found.logged_on = min(filter(None, (found.logged_on, logged)))
+                show = _series(values.part(row, "show"))
+                self.watch_episode(show, season, number, day, logged=logged)
 
     def grade(self, export: TraktExport) -> None:
         for row in export.of(RATINGS_MOVIES):

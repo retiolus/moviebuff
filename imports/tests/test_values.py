@@ -60,6 +60,9 @@ class ShapeTests(SimpleTestCase):
                 self.assertEqual(values.part(record, "ids"), {})
         self.assertEqual(values.text("  Heat "), "Heat")
         self.assertEqual(values.text(5), "")
+        self.assertEqual(values.ident(5), "5")
+        self.assertEqual(values.ident(" 7a "), "7a")
+        self.assertEqual(values.ident(True), "")
         self.assertEqual(values.rows([{"a": 1}, 2, "x", [3]]), [{"a": 1}])
         self.assertEqual(values.rows({"a": 1}), [])
 
@@ -83,6 +86,17 @@ class DayTests(SimpleTestCase):
         ):
             with self.subTest(value=value):
                 self.assertEqual(values.utc_day(value), found)
+
+    def test_seconds_since_1970_land_on_their_day_here(self):
+        for value, found in (
+            (1704238200, datetime.date(2024, 1, 3)),
+            ("1704238200", datetime.date(2024, 1, 3)),
+            (0, None),
+            (2**41, None),
+            ("x", None),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(values.epoch_day(value), found)
 
     def test_a_moment_past_the_calendar_or_of_the_wrong_kind_reads_as_nothing(self):
         for value in (

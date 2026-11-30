@@ -1,0 +1,63 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n trail %}
+{% comment %}Where Plex sends the member back to: a wait, then what to read. See
+`imports.plex_views.back`.{% endcomment %}
+
+{% block page_title %}{% translate "Read my Plex" %}{% endblock %}
+
+{% block breadcrumb %}
+{% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
+{% url 'bring_from' 'plex' as plex_url %}
+{% crumbs settings_url settings_label settings_url|add:'?tab=import' import_label plex_url 'Plex' as ancestors %}
+{% translate "Read my Plex" as here %}
+{% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=here %}
+{% endblock %}
+
+{% block content %}
+<div class="col-lg-7">
+<h1 class="h3 mb-3">{% translate "Read my Plex" %}</h1>
+
+{% if waiting %}
+<p>{% translate "Approve the sign-in on Plex, then come back here." %}</p>
+<div class="d-flex flex-wrap gap-2">
+  <a class="btn btn-primary" href="{% url 'import_plex_back' %}">{% translate "Continue" %}</a>
+  <form method="post" action="{% url 'import_plex_cancel' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-link">{% translate "Cancel" %}</button>
+  </form>
+</div>
+{% else %}
+<form method="post" action="{% url 'import_plex_read' %}" class="mb-3">
+  {% csrf_token %}
+  <fieldset class="mb-3">
+    <legend class="h6">{% translate "Servers" %}</legend>
+    {% for server in servers %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="server" value="{{ server.id }}" id="plex-server-{{ forloop.counter }}" checked>
+      <label class="form-check-label" for="plex-server-{{ forloop.counter }}">
+        {{ server.name|default:server.id }}{% if server.owned %} <span class="text-body-secondary small">{% translate "yours" %}</span>{% endif %}
+      </label>
+    </div>
+    {% empty %}
+    <p class="text-body-secondary">{% translate "Your Plex account has no server." %}</p>
+    {% endfor %}
+  </fieldset>
+  <div class="form-check">
+    <input class="form-check-input" type="checkbox" name="account" value="1" id="plex-account" checked>
+    <label class="form-check-label" for="plex-account">{% translate "What I watched, rated and reviewed on Plex" %}</label>
+  </div>
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="watchlist" value="1" id="plex-watchlist" checked>
+    <label class="form-check-label" for="plex-watchlist">{% translate "My Plex watchlist" %}</label>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">{% translate "Read" %}</button>
+  </div>
+</form>
+<form method="post" action="{% url 'import_plex_cancel' %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-link px-0">{% translate "Cancel" %}</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

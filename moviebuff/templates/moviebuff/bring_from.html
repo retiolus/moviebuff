@@ -15,6 +15,11 @@
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=name %}
 {% endblock %}
 
+{% block scripts %}
+{% comment %}Opens a sign-in to Plex from the member's own browser, for a form that asks.{% endcomment %}
+<script src="{% static 'imports/plex_sign_in.js' %}" defer></script>
+{% endblock %}
+
 {% block content %}
 <div class="col-lg-7">
   <div class="d-flex align-items-center gap-3 mb-4">
@@ -53,7 +58,7 @@
     {% blocktranslate with day=last_import.updated_at|date:"DATE_FORMAT" %}Imported on {{ day }}{% endblocktranslate %} ·
     <a href="{% url 'import_review' last_import.pk %}">{% translate "See it" %}</a>
   </p>
-  <details class="svc-fold mb-2"{% if refused_road %} open{% endif %}>
+  <details class="svc-fold mb-2"{% if refused_road or road_said %} open{% endif %}>
     <summary>{% translate "Import again" %}</summary>
     {% include 'moviebuff/components/service_roads.html' %}
   </details>
@@ -68,11 +73,13 @@
   {% comment %}Only once the server has spoken. A kind this server cannot link keeps them as its only way out.{% endcomment %}
   {% if live.connection and live.linked or live.connection and not live.service.card_template %}
   {% include 'connections/components/advanced.html' with row=live %}
+  {% if live.service.footer_template %}{% include live.service.footer_template with row=live %}{% else %}
   {% blocktranslate with name=name asvar confirm_delete %}Disconnect {{ name }}? What it already wrote here stays.{% endblocktranslate %}
   <form method="post" action="{% url 'connection_delete' live.connection.pk %}" data-confirm="{{ confirm_delete }}" class="mt-3">
     {% csrf_token %}
     <button type="submit" class="btn btn-link text-danger px-0">{% blocktranslate with name=name %}Disconnect {{ name }}{% endblocktranslate %}</button>
   </form>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}

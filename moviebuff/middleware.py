@@ -50,7 +50,8 @@ def content_security_policy(nonce: str) -> str:
         # Posters and avatars come from TMDB and peers; Bootstrap draws controls with data: images.
         "img-src": "'self' https: data:",
         "font-src": "'self'",
-        "connect-src": "'self'",
+        # Plex's sign-in: the member's browser opens the PIN there itself.
+        "connect-src": "'self' https://plex.tv",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'self'",

@@ -11,8 +11,8 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from connectors.media_server import UnreachableServer, safe_base_url
+from moviebuff import refusals
 
-from . import refusals
 from .browse import safe_browse_url
 from .known_services import JELLYFIN
 

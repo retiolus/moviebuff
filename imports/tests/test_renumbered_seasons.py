@@ -14,7 +14,7 @@ from django.utils import timezone
 from fedi.models import FediActivity
 from imports import services
 from imports.matching import Matcher
-from imports.models import ImportItem
+from imports.models import ImportItem, ImportJob
 from moviebuff.visibility import Visibility
 from tv.models import TvProgress, TvSeason, TvSourceNumbering, TvWatch
 from tv.tests.test_numbering import APOTHECARY_COURS, APOTHECARY_SEASONS, FakeTmdb, a_group, a_part
@@ -115,6 +115,8 @@ class RenumberedSeasonTests(TestCase):
         cls.user = get_user_model().objects.create_user("member", password="x")
 
     def scanned(self, series, *seasons, **fault):
+        # An import stays open once applied: the one before is finished, as the member would.
+        ImportJob.objects.filter(user=self.user).update(state=ImportJob.DONE)
         job = services.start(self.user, "jellyfin", a_dump(series, *seasons))
         services.scan(job, matcher=Matcher(connector=ConnectorFor(series, **fault)))
         return job

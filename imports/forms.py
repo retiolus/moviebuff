@@ -6,9 +6,10 @@ from django import forms
 from django.template.defaultfilters import filesizeformat
 from django.utils.translation import gettext_lazy as _
 
-from imports.sources import SOURCE_CHOICES, source
+from imports.sources import source, uploaded_sources
 
-# Bounds an upload's cost, counted over every file of an export sent in parts.
+# Bounds an upload's cost, counted over every file of an export sent in parts; a source may
+# raise it with `Source.max_bytes`.
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
 
@@ -24,7 +25,10 @@ class UploadForm(forms.Form):
     """
 
     # Hidden: each service's page says which file it asks for.
-    source = forms.ChoiceField(choices=SOURCE_CHOICES, widget=forms.HiddenInput)
+    source = forms.ChoiceField(
+        choices=lambda: [(found.key, found.label) for found in uploaded_sources()],
+        widget=forms.HiddenInput,
+    )
     # Not required by the field itself: a source sent in parts uses its own.
     export = forms.FileField(required=False)
 
@@ -45,11 +49,12 @@ class UploadForm(forms.Form):
         if not files:
             self.add_error("export", self.fields["export"].error_messages["required"])
             return cleaned
-        if sum(chosen.size for chosen in files) > MAX_UPLOAD_BYTES:
+        limit = found.max_bytes or MAX_UPLOAD_BYTES
+        if sum(chosen.size for chosen in files) > limit:
             self.add_error(
                 "export",
                 _("That file is larger than %(limit)s, which no export should be.")
-                % {"limit": filesizeformat(MAX_UPLOAD_BYTES)},
+                % {"limit": filesizeformat(limit)},
             )
             return cleaned
         cleaned["upload"] = upload

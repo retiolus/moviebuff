@@ -114,14 +114,19 @@ See [federation.md](federation.md) for what travels between servers.
 - **A sound** when one arrives while MovieBuff sits in a background tab: Ding, Pop, Marimba or Reel, or none.
 - Messages from the moderators and finished data exports have a tab of their own, Server, shown only once there is something in it.
 
-## Imports and Jellyfin
+## Imports, Jellyfin and Plex
 
 - **Pick where your films come from** in Settings › Import, or where you watch in Settings › Connections: one tile per service, saying what you already brought from it.
-- **Each service has one page**, whichever tab led to it: a few numbered steps and one button, with any other way in and the technical details folded away. Jellyfin's page holds both its live link and your history.
-- **Import your history** from Letterboxd, Trakt, MyAnimeList or Jellyfin, or pull it from your Jellyfin server; every import you ran stays listed under the tiles. The lists in a Letterboxd or Trakt export come along, in their order and with their notes, kept private until you widen them.
+- **Each service has one page**, whichever tab led to it: a few numbered steps and one button, with any other way in and the technical details folded away. The pages of Jellyfin and Plex hold both their live link and your history.
+- **Import your history** from Letterboxd, Trakt, MyAnimeList, Jellyfin, Plex or Tautulli, or pull it from your Jellyfin server; every import you ran stays listed under the tiles. The lists in a Letterboxd or Trakt export come along, in their order and with their notes, kept private until you widen them.
 - From Trakt, every viewing of a film comes across, each episode keeps its own day, episode grades and comments come too (a comment marked as a spoiler stays one), and your lists are made here.
 - A day with more than 30 viewings is taken for a catch-up and its viewings arrive undated; a series you hid from your progress arrives as dropped unless you finished it.
 - When your server cannot be used — an address it cannot reach, a key refused, Quick Connect switched off, a Jellyfin too old for a code — the page says which, in your language, with what to do.
+- From Plex, sign in on Plex's own page (opened from your browser, so Plex shows no warning about another device) and choose your servers, your watchlist, and what you marked watched, rated and reviewed on Plex itself (reviews keep their spoiler flag; an episode keeps its grade, not its words). On a server you own every play is dated; elsewhere only the last play of a film comes across, on its day. Plex is read once: the token is ended when the reading is done.
+- A season marked watched on Plex ticks every episode of it: those you watched before keep their own day, the others take the day it was marked.
+- A Plex server is read at its public address, then through Plex's relay; one reachable neither way needs Remote Access turned on, or a Tautulli history.
+- What a reading could not get — a server, your watchlist, your plex.tv marks — is named at the top of its import, with why. While your Plex is read, no other import starts.
+- From Tautulli, every play of a film counts once Tautulli calls it watched; a history holding several people's plays is refused until filtered to yours.
 - A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
 - You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added, what was already there and what was left out.
 - **An import stays open until you finish it**: Import what is ticked writes what is ticked and not written yet, and the rest waits for you, counted at the top of the page as imported, ready, to check and left out. Your ticks are kept as you tick, and when you leave the page. Your lists fill as each part is written.
@@ -146,6 +151,10 @@ See [federation.md](federation.md) for what travels between servers.
 - Marked unplayed in Jellyfin, what Jellyfin wrote is taken back by the site's rule: within the hour with its post, later keeping the post.
 - A Jellyfin rating fills in a title you have not graded, and never replaces your grade.
 - Choose which events count: finished plays, items marked played, ratings, favourites.
+- **Connect Plex** in Settings › Connections: signing in with your Plex account adds MovieBuff to its webhooks and ends the token at once. What you watch past nine tenths, and the stars you give, on any Plex server, are logged here as you watch; plays by others on your own server are not. Plex sends webhooks only with Plex Pass, and none for a title you only mark as watched there: importing from Plex again, under "Import again" on its page, catches them up and skips what the webhook already logged that day. It reads a server only when MovieBuff can reach it (Remote Access); otherwise only your plex.tv account is read, and a title marked by hand on that server is not caught up.
+- An episode Plex knows only by its own TMDB number is found through its series' name, taken only when that series holds that very episode at that place; one still unmatched in its library waits on "Titles to sort".
+- Disconnecting Plex takes the webhook off your Plex account again; "Disconnect here only" leaves it there for you to remove.
+- Plex sends each webhook from the server you watch on: that server's owner can see your MovieBuff address, and could send it plays of their own. Disconnecting Plex and connecting it again gives a new address.
 - **Open a title on your own Jellyfin** from its page here; only you see that link.
 - **Titles to sort**: what Jellyfin could not identify waits for you to say what it is. So do a title not out yet, a play dated in the future, a viewing you had taken off, a rewatch, and a rating of something never logged here, each with one button to log it and "Don't add it". What you confirm goes out like anything else you log, by the date it was played.
 

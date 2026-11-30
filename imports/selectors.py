@@ -11,7 +11,7 @@ from django.db.models import Count, Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 
-from imports.models import ImportItem, ImportJob
+from imports.models import ImportItem, ImportJob, PlexSignIn
 from imports.sources import sources
 from lists.models import List
 from moviebuff.catalogues import MOVIE
@@ -198,3 +198,18 @@ def _job_line(job) -> str:
     if job.state == ImportJob.REVIEW:
         return _("Waiting for you")
     return _("In progress")
+
+
+def plex_sign_in(user) -> PlexSignIn | None:
+    """Return the member's sign-in to Plex, if one has been opened."""
+    return PlexSignIn.objects.filter(user=user).first()
+
+
+def import_blocked(user) -> str:
+    """Say why the member cannot start an import now, or return an empty string."""
+    if unfinished_job(user) is not None:
+        return _("Finish or discard the import you already have before starting another.")
+    sign_in = plex_sign_in(user)
+    if sign_in is not None and sign_in.is_reading:
+        return _("Your Plex is being read. Its import comes first.")
+    return ""

@@ -6,6 +6,7 @@ The writes complete, never replace: what is already here outranks the file. Noth
 from __future__ import annotations
 
 import datetime
+import hashlib
 from collections import defaultdict
 from dataclasses import asdict, replace
 
@@ -21,13 +22,14 @@ from connectors.tmdb_connector import TMDbConnector
 from imports.matching import Matcher, normalise
 from imports.models import ImportItem, ImportJob
 from imports.own_lists import write_lists
+from imports.selectors import unfinished_job
 from imports.sources import Entry, Refused, source
 from imports.writing.films import held_movie, write_movie
 from imports.writing.series import held_series, write_series
 from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
 from moviebuff.viewing_dates import recorded_on
-from moviebuff.viewings import Held
+from moviebuff.viewings import Held, one_gesture_at_a_time
 from movies.services import catalogue_movie
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
@@ -64,6 +66,12 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
     _rewind(fileobj)
     extras = reader.extras(fileobj)
     with transaction.atomic():
+        # Checked under the member's lock: two imports filed at once both pass a check made before.
+        one_gesture_at_a_time(user)
+        if unfinished_job(user) is not None:
+            raise UnreadableExport(
+                _("Finish or discard the import you already have before starting another.")
+            )
         job = ImportJob.objects.create(
             user=user,
             source=source_key,
@@ -88,6 +96,17 @@ def _rewind(upload):
         chosen.seek(0)
 
 
+REF_LENGTH = ImportItem._meta.get_field("source_ref").max_length
+
+
+def _held_ref(ref: str) -> str:
+    """The reference as a row holds it: one too long ends in a digest, so two stay two."""
+    if len(ref) <= REF_LENGTH:
+        return ref
+    digest = hashlib.sha256(ref.encode()).hexdigest()[:16]
+    return f"{ref[: REF_LENGTH - len(digest) - 1]}#{digest}"
+
+
 def _items(job, entries):
     """Turn the entries into rows, keeping the first of any the source repeats."""
     reader = source(job.source)
@@ -95,12 +114,13 @@ def _items(job, entries):
     seen = set()
     for entry in entries:
         entry = _fitted(entry)
-        if entry.source_ref in seen:
+        ref = _held_ref(entry.source_ref)
+        if ref in seen:
             continue
-        seen.add(entry.source_ref)
+        seen.add(ref)
         yield ImportItem(
             job=job,
-            source_ref=entry.source_ref[:255],
+            source_ref=ref,
             kind=MOVIE if entry.is_movie else TV,
             title=entry.title[:255],
             year=entry.year,
@@ -121,6 +141,7 @@ def _items(job, entries):
             episode_ratings={str(number): rating for number, rating in entry.episode_ratings},
             spoiler=entry.spoiler,
             lone_episode=entry.lone_episode,
+            whole=entry.whole,
             language=entry.language,
             lists=[list(place) for place in entry.lists],
             state=ImportItem.UNMATCHED,
@@ -441,9 +462,12 @@ def apply(job, *, limit=None) -> int:
     return left
 
 
+UNWRITTEN = [ImportItem.MATCHED, ImportItem.DOUBTFUL]
+
+
 def unwritten(job):
     """The items the member kept that nothing has been done about yet."""
-    return job.items.filter(selected=True, state__in=[ImportItem.MATCHED, ImportItem.DOUBTFUL])
+    return job.items.filter(selected=True, state__in=UNWRITTEN)
 
 
 def started(job) -> bool:
@@ -456,7 +480,17 @@ def settled(job) -> bool:
     return not job.items.filter(state__in=ImportItem.PENDING).exists()
 
 
+@transaction.atomic
 def _apply_one(user, item, source_key):
+    # Held while it is written: a second writer on the same rows skips it, or finds it written.
+    still = (
+        ImportItem.objects.filter(pk=item.pk, selected=True, state__in=UNWRITTEN)
+        .select_for_update(skip_locked=True)
+        .values_list("pk", flat=True)
+        .first()
+    )
+    if still is None:
+        return
     try:
         with transaction.atomic(), recorded_on(item.recorded_on):
             wrote = _write(user, item, source_key)

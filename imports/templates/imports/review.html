@@ -21,7 +21,9 @@
 <h1 class="h3 mb-1">{% translate "Review your import" %}</h1>
 <p class="text-body-secondary">{% blocktranslate with source=job.get_source_display %}Read from {{ source }}.{% endblocktranslate %}</p>
 {% endif %}
-{% if job.partial %}
+{% if job.shortfall %}
+<div class="alert alert-warning" role="status">{{ job.shortfall }}</div>
+{% elif job.partial %}
 <div class="alert alert-warning" role="status">{% blocktranslate with source=job.get_source_display %}{{ source }} did not finish this export: part of your history may be missing.{% endblocktranslate %}</div>
 {% endif %}
 {% for line in left_out %}
@@ -38,7 +40,7 @@
     {% translate "This page will refresh itself. You can leave and come back to it." %}
     {% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}
   </p>
-  {% include 'imports/components/resume.html' %}
+  {% if job.is_stalled %}{% include 'imports/components/resume.html' %}{% endif %}
 </div>
 <meta http-equiv="refresh" content="5">
 
@@ -70,7 +72,7 @@
     {% translate "This page will refresh itself. You can leave and come back to it." %}
     {% blocktranslate with when=job.updated_at|timesince %}Last moved {{ when }} ago.{% endblocktranslate %}
   </p>
-  {% include 'imports/components/resume.html' %}
+  {% if job.is_stalled %}{% include 'imports/components/resume.html' %}{% endif %}
 </div>
 <meta http-equiv="refresh" content="5">
 

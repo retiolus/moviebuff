@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from fedi.audience import AS_PUBLIC
 from fedi.models import FediActivity, FediFollower, FediLike, FediRemoteActor
+from fedi.services.blocks import record_block
 from fedi.utils import ensure_note_collections
 from movies.entries import shelve_movie, unshelve_movie
 from movies.models import Movie, Watched
@@ -399,6 +400,19 @@ class ReviewMentionTests(TestCase):
                 mentioned = [tag["href"] for tag in obj["tag"] if tag["type"] == "Mention"]
                 self.assertEqual(mentioned, [BOB_ID, CAROL] if reaches else [])
 
+    def test_a_spoiler_tells_the_named_its_warning_and_not_its_words(self):
+        logged(
+            user=self.user,
+            movie=self.movie,
+            watched_date=timezone.now(),
+            review="@bob the twist is that he was dead",
+            spoiler=True,
+        )
+
+        said = Notification.objects.get(recipient=self.bob, kind=Notification.MENTION)
+        self.assertNotIn("twist", said.subject_text)
+        self.assertIn("The Movie", said.subject_text)
+
     def test_imported_words_name_nobody(self):
         entry = Watched.objects.create(
             user=self.user, movie=self.movie, review="Thanks @bob", watched_date=timezone.now()
@@ -439,6 +453,12 @@ class ReviewMentionTests(TestCase):
 
         _, sent = self.sends(lambda: corrected(entry, review="Never mind"))
         self.assertEqual(sent, [(CAROL, "Update")])
+
+        # Named, then blocking: the next edit is not hers to read.
+        self.sends(lambda: corrected(entry, review="Ask @carol@films.example"))
+        record_block(self.user.fediactor, CAROL)
+        _, sent = self.sends(lambda: corrected(entry, review="Never mind, again"))
+        self.assertEqual(sent, [])
 
     def test_a_withdrawn_review_is_withdrawn_from_whoever_it_named_once_each(self):
         # A follower stored as NeoDB spells it, named too: the fanout reaches him.

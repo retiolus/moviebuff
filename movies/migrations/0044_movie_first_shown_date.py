@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('movies', '0042_watched_language'),
+        ('movies', '0043_tautulli_source'),
     ]
 
     operations = [
