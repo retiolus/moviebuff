@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A My year tab on your profile, and a recap to share by link in January.
+
 ## 0.5.0 — 2026-11-30
 
 ### Added

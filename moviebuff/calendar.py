@@ -12,8 +12,8 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 
 from fedi.services.tv import episode_code
-from moviebuff.countries import country_name
 from moviebuff.facts import flag
+from moviebuff.iso_names import country_name
 from moviebuff.pagination import page_of
 from moviebuff.shelves import (
     KIND_NAMES,

@@ -7,6 +7,9 @@ from django.utils.formats import number_format
 from django.utils.translation import get_language_info
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.iso_names import country_name
+from moviebuff.iso_names import language_name as iso_language_name
+
 # TMDB's status words mapped to ours; an unknown one falls through untranslated.
 STATUS_LABELS = {
     "Rumored": _("Rumoured"),
@@ -57,7 +60,8 @@ def language_name(code):
     try:
         return get_language_info(code)["name_translated"]
     except KeyError:
-        return code.upper()
+        # Django names the languages it is translated into; ISO names the rest.
+        return iso_language_name(code) or code.upper()
 
 
 def money(amount):
@@ -130,10 +134,13 @@ def _original_title(subject, title):
 def _countries(countries):
     values = []
     for entry in (countries or [])[:MAX_VALUES]:
-        name = (entry or {}).get("name") or ""
-        if not name:
+        code = (entry or {}).get("code") or ""
+        said = (entry or {}).get("name") or ""
+        if not said:
             continue
-        values.append({"text": name, "flag": flag((entry or {}).get("code"))})
+        # TMDB's name, which is English, only for a code ISO never gave.
+        name = country_name(code, said)
+        values.append({"text": name, "flag": flag(code)})
     return values
 
 

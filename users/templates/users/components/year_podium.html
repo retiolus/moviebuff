@@ -1,0 +1,20 @@
+{% load i18n l10n %}
+{% if y.best or y.best_by_others %}
+<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-3">
+  {% if y.best %}
+  <h3 class="h5 mb-0">{% if public %}{% translate "Best rated" %}{% else %}{% translate "Your best rated" %}{% endif %}</h3>
+  {% if y.shelf %}<a class="small" href="{{ y.shelf }}&amp;year={{ y.year }}&amp;sort=rating">{% translate "See all" %} <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+  {% else %}
+  <h3 class="h5 mb-0">{% translate "Best of the year" %} <span class="small text-body-secondary fw-normal">{% translate "by everyone else's grades" %}</span></h3>
+  {% endif %}
+</div>
+<ol class="year-podium">
+  {% for row in y.best|default:y.best_by_others %}
+  <li>
+    <a href="{{ row.href }}" class="poster-card card shadow-sm overflow-hidden"><div class="ratio ratio-2x3">{% if row.title.poster_url_card %}<img src="{{ row.title.poster_url_card }}" class="object-fit-cover" alt="{{ row.title.display_title }}" loading="lazy">{% else %}<span class="year-noposter">{{ row.title.display_title }}</span>{% endif %}</div></a>
+    <b>{{ forloop.counter }}</b>
+    <div class="small mt-1">{{ row.title.display_title }}<br><span class="year-stars">{% if y.best %}{{ row.mine|floatformat:"-1" }}{% else %}{{ row.others|floatformat:1 }}{% endif %} ★</span></div>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}

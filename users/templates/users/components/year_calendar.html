@@ -1,0 +1,19 @@
+{% load i18n l10n %}
+{% if y.has_days %}
+<section class="card shadow-sm mb-3"><div class="card-body">
+  <h3 class="h6 mb-3">{% translate "Day by day" %}</h3>
+  {% localize off %}<svg class="year-heatmap year-heatmap-weeks" viewBox="0 0 {{ y.weeks.width }} {{ y.weeks.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
+    {% for month in y.weeks.months %}<text x="{{ month.x }}" y="9" class="hm-label">{{ month.day|date:"M" }}</text>{% endfor %}
+    {% for cell in y.weeks.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="12" height="12" rx="2.5" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}{% for title, count in cell.titles %}&#10;{{ title }}{% if count > 1 %} ×{{ count }}{% endif %}{% endfor %}</title></rect>{% endfor %}
+  </svg>{% endlocalize %}
+  {% localize off %}<svg class="year-heatmap year-heatmap-months" viewBox="0 0 {{ y.months.width }} {{ y.months.height }}" role="img" aria-label="{% blocktranslate with year=y.year %}Days something was watched in {{ year }}{% endblocktranslate %}">
+    {% for month in y.months.months %}<text x="{{ month.x }}" y="{{ month.y }}" class="hm-label">{{ month.day|date:"F" }}</text>{% endfor %}
+    {% for cell in y.months.cells %}<rect x="{{ cell.x }}" y="{{ cell.y }}" width="11" height="11" rx="2" class="hm-{{ cell.level }}"><title>{{ cell.day|date:"j F" }}{% if cell.count %} · {{ cell.count }}{% endif %}{% for title, count in cell.titles %}&#10;{{ title }}{% if count > 1 %} ×{{ count }}{% endif %}{% endfor %}</title></rect>{% endfor %}
+  </svg>{% endlocalize %}
+  {% if y.run > 1 or y.weekday %}
+  <p class="small mb-0 mt-2">
+    {% if y.run > 1 %}{% blocktranslate with run=y.run month=y.run_start|date:"F" %}<b>{{ run }} days</b> in a row in {{ month }}{% endblocktranslate %}{% endif %}{% if y.run > 1 and y.weekday %} · {% endif %}{% if y.weekday %}{% blocktranslate with day=y.weekday|lower %}<b>{{ day }}</b> above all{% endblocktranslate %}{% endif %}
+  </p>
+  {% endif %}
+</div></section>
+{% endif %}

@@ -1,0 +1,64 @@
+/* The January banner announcing last year's recap, with the same tokens in either theme. */
+
+.recap-banner {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--mb-radius-lg);
+    background: linear-gradient(115deg, var(--mb-accent-strong), var(--mb-accent) 55%, var(--mb-accent-hover));
+    color: var(--mb-accent-contrast);
+    box-shadow: var(--mb-shadow);
+}
+
+.recap-banner-glow {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 88% 20%, rgb(255 255 255 / 0.22), transparent 30%),
+        radial-gradient(circle at 70% 110%, rgb(255 255 255 / 0.16), transparent 35%),
+        radial-gradient(circle at 8% -20%, rgb(255 255 255 / 0.12), transparent 30%);
+    pointer-events: none;
+}
+
+.recap-banner-body {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.25rem;
+    padding: 1.1rem 3.25rem 1.1rem 1.25rem;
+}
+
+.recap-banner-fan {
+    position: relative;
+    flex: none;
+    width: 5.5rem;
+    height: 4.25rem;
+}
+
+.recap-banner-fan img {
+    position: absolute;
+    top: 50%;
+    width: 2.6rem;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--mb-radius-sm);
+    border: 2px solid rgb(255 255 255 / 0.85);
+    box-shadow: var(--mb-shadow);
+}
+
+.recap-banner-fan .is-1 { left: 0; transform: translateY(-50%) rotate(-10deg); }
+.recap-banner-fan .is-2 { left: 1.45rem; transform: translateY(-56%) rotate(0deg); z-index: 1; }
+.recap-banner-fan .is-3 { left: 2.9rem; transform: translateY(-48%) rotate(10deg); }
+
+.recap-banner-text { flex: 1 1 18rem; min-width: 0; }
+.recap-banner-text p { margin: 0; }
+.recap-banner-title { font-size: 1.2rem; font-weight: var(--mb-heading-weight); letter-spacing: var(--mb-heading-tracking); }
+.recap-banner-lead { font-size: 0.9rem; opacity: 0.9; }
+
+.recap-banner-go { flex: none; font-weight: 600; color: var(--mb-accent-strong); }
+
+.recap-banner-close { position: absolute; top: 0.85rem; right: 0.85rem; }
+
+@media (max-width: 575.98px) {
+    .recap-banner-go { width: 100%; }
+}

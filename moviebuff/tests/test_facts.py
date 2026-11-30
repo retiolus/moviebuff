@@ -73,7 +73,7 @@ class MovieFactsTests(TestCase):
         self.assertEqual(_texts(rows, "revenue"), ["$465,516,248"])
         self.assertEqual(_texts(rows, "budget"), ["$103,000,000"])
         self.assertEqual(_texts(rows, "language"), ["English"])
-        self.assertEqual(_texts(rows, "countries"), ["United Kingdom", "United States of America"])
+        self.assertEqual(_texts(rows, "countries"), ["United Kingdom", "United States"])
         self.assertEqual(_texts(rows, "studios"), ["Universal Pictures", "Scott Free Productions"])
 
     def test_a_country_carries_its_flag(self):
@@ -106,6 +106,24 @@ class MovieFactsTests(TestCase):
     def test_the_status_is_told_in_the_reader_s_language(self):
         with translation.override("fr"):
             self.assertEqual(_texts(movie_facts(self.movie), "status"), ["Sorti"])
+
+    def test_a_country_is_named_in_the_reader_s_language_and_an_unknown_code_as_tmdb_did(self):
+        self.movie.production_countries = [
+            {"code": "CN", "name": "China"},
+            {"code": "SU", "name": "Soviet Union"},
+            {"code": "QQ", "name": "Nowhere"},
+        ]
+        with translation.override("fr"):
+            self.assertEqual(
+                _texts(movie_facts(self.movie), "countries"),
+                ["Chine", "URSS, Union des républiques socialistes soviétiques", "Nowhere"],
+            )
+
+    def test_a_language_django_does_not_know_is_named_by_iso(self):
+        self.movie.original_language = "cn"
+        self.movie.original_title = "Wong Fei-hung"
+        with translation.override("fr"):
+            self.assertEqual(_texts(movie_facts(self.movie), "language"), ["Chinois Yue"])
 
     def test_a_status_tmdb_invents_later_is_shown_rather_than_dropped(self):
         self.movie.status = "Remastered"

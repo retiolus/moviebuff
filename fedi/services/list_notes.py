@@ -66,7 +66,8 @@ class ListHeader:
     updated_at: datetime  # when what the list says last changed
 
 
-def _paragraphs(text: str) -> str:
+def paragraphs(text: str) -> str:
+    """Plain text as HTML paragraphs, a blank line between two, a line break kept."""
     paras = [p.strip("\n") for p in re.split(r"\n{2,}", text) if p.strip()]
     return "".join(f"<p>{escape(p).replace(chr(10), '<br>')}</p>" for p in paras)
 
@@ -78,7 +79,7 @@ def list_content(header: ListHeader, *, described: bool = True) -> str:
     """
     parts = [f"<p><strong>{escape(header.title)}</strong></p>"]
     if described and header.description:
-        parts.append(_paragraphs(header.description))
+        parts.append(paragraphs(header.description))
     parts.append(f'<p><a href="{escape(header.url)}">{escape(header.url)}</a></p>')
     return "".join(parts)
 

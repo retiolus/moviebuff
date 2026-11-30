@@ -1,0 +1,10 @@
+{% load i18n l10n %}
+{% if y.caught %}
+<section class="card shadow-sm mb-3"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+  <div class="year-caught" aria-hidden="true">{% for movie in y.caught|slice:":6" %}{% if movie.poster_url_small %}<img src="{{ movie.poster_url_small }}" alt="">{% endif %}{% endfor %}</div>
+  <div>
+    <div class="year-figure">{{ y.caught|length }}</div>
+    <div class="text-body-secondary">{% blocktranslate count counter=y.caught|length %}movie off the watchlist at last{% plural %}movies off the watchlist at last{% endblocktranslate %}{% if y.waiting_since.year < y.year %} · {% blocktranslate with since=y.waiting_since|date:"Y" %}the oldest had been waiting since {{ since }}{% endblocktranslate %}{% endif %}</div>
+  </div>
+</div></section>
+{% endif %}

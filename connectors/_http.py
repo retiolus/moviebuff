@@ -1,4 +1,4 @@
-"""A defensive JSON fetch for the rating clients: always bounded, an answer or ``None``.
+"""A defensive fetch for the rating clients and the poster reader: bounded, an answer or ``None``.
 
 The cap counts raw wire bytes: gzip expands ~1000:1, so capping the decoder's output caps nothing.
 """
@@ -90,6 +90,26 @@ def request_json(
         return _json.loads(answer.body)
     except ValueError:
         return None
+
+
+def request_bytes(
+    method: str,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    json: Any = None,
+    timeout: tuple[float, float] = (CONNECT_TIMEOUT, READ_TIMEOUT),
+    max_bytes: int = MAX_BYTES,
+    content_types: tuple[str, ...] = (),
+) -> bytes | None:
+    """The raw body, bounded as :func:`fetch`, or ``None``; only ``content_types`` when given."""
+    answer = fetch(method, url, headers=headers, json=json, timeout=timeout, max_bytes=max_bytes)
+    if answer is None or answer.status != 200:
+        return None
+    kind = answer.headers.get("Content-Type", "").split(";")[0].strip()
+    if content_types and kind not in content_types:
+        return None
+    return answer.body
 
 
 def _read_capped(response, max_bytes: int) -> bytes | None:

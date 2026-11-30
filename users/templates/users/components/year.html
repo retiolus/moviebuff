@@ -1,0 +1,99 @@
+{% load i18n l10n %}
+{% comment %}A member's year; each block is its own template, which a shared recap draws with `public` set.
+Charts are drawn with localisation off: a French decimal comma makes lengths no browser reads.{% endcomment %}
+{% with y=year %}
+<div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+  <div>
+    <h2 class="h4 mb-1">{{ y.year }}</h2>
+    <p class="small text-body-secondary mb-0">
+      {% if y.until %}{% blocktranslate with day=y.until|date:"j F" %}As of {{ day }}{% endblocktranslate %} · {% endif %}<i class="bi bi-lock-fill" aria-hidden="true"></i> {% translate "visible to you only" %}
+    </p>
+  </div>
+  {% if y.years|length > 1 %}
+  <nav class="btn-group btn-group-sm" aria-label="{% translate 'Year' %}">
+    {% for each in y.years %}
+    <a class="btn btn-outline-secondary{% if each == y.year %} active{% endif %}" href="?tab=year&amp;year={{ each }}"{% if each == y.year %} aria-current="page"{% endif %}>{{ each }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</div>
+
+{% if y.starting %}
+<section class="card shadow-sm year-starting mb-3"><div class="card-body p-4 text-center">
+  <i class="bi bi-hourglass-top fs-1 year-starting-icon" aria-hidden="true"></i>
+  <h3 class="h5 mt-2 mb-1">{% blocktranslate count counter=y.missing %}{{ counter }} more viewing and your year takes shape.{% plural %}{{ counter }} more viewings and your year takes shape.{% endblocktranslate %}</h3>
+  <p class="text-body-secondary mb-3">{% translate "Log what you watch, with the day you watched it." %}</p>
+  <progress class="year-gauge mb-1" value="{{ y.seen }}" max="{{ y.needed }}">{{ y.seen }} / {{ y.needed }}</progress>
+  <p class="small text-body-secondary mb-3">{% blocktranslate with seen=y.seen needed=y.needed %}{{ seen }} of {{ needed }}{% endblocktranslate %}</p>
+  {% if y.has_watchlist %}
+  <a class="btn btn-primary" href="?tab=watchlist"><i class="bi bi-bookmark-fill me-1" aria-hidden="true"></i>{% translate "Pick from your watchlist" %}</a>
+  {% else %}
+  <a class="btn btn-primary" href="{% url 'search' %}">{% translate "Find something to watch" %}</a>
+  {% endif %}
+</div></section>
+{% elif y.until %}
+<div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><div><strong>{% blocktranslate with year=y.year %}Your {{ year }} recap arrives on 1 January.{% endblocktranslate %}</strong><div class="small">{% translate "Your best rated, the faces of your year, your genres and how you compare with the others will be there then." %}</div></div></div>
+{% elif y.seen >= y.needed or y.year in RECAP_YEARS %}
+<div class="year-callout mb-3"><i class="bi bi-gift fs-5" aria-hidden="true"></i><strong class="flex-grow-1">{% blocktranslate with year=y.year %}Your {{ year }} recap{% endblocktranslate %}</strong><a class="btn btn-sm btn-primary" href="{% url 'recap_manage' y.year %}">{% translate "Share it" %}</a></div>
+{% endif %}
+
+{% if y.starting %}{% elif y.empty %}
+<p class="text-secondary">
+  {% blocktranslate with year=y.year %}Nothing dated in {{ year }}.{% endblocktranslate %}
+  <a href="{% url 'search' %}">{% translate "Find a movie or series to start with" %}</a>
+</p>
+{% else %}
+
+<div class="row row-cols-2 row-cols-lg-{{ y.tiles }} g-3 mb-3">
+  {% if y.totals.films %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+    <i class="bi bi-film year-tile-icon" aria-hidden="true"></i>
+    <div class="year-figure">{{ y.totals.films }}</div>
+    <div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}movie{% plural %}movies{% endblocktranslate %}</div>
+    {% if y.deltas %}<div class="year-delta">{% blocktranslate with delta=y.deltas.films|stringformat:"+d" year=y.year|add:"-1" %}{{ delta }} on {{ year }}{% endblocktranslate %}</div>{% endif %}
+  </div></div></div>
+  {% endif %}
+  {% if y.totals.episodes %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+    <i class="bi bi-tv year-tile-icon" aria-hidden="true"></i>
+    <div class="year-figure">{{ y.totals.episodes }}</div>
+    <div class="text-body-secondary">{% blocktranslate count counter=y.totals.episodes %}episode{% plural %}episodes{% endblocktranslate %} · {% blocktranslate count counter=y.totals.series %}{{ counter }} series{% plural %}{{ counter }} series{% endblocktranslate %}</div>
+    {% if y.deltas %}<div class="year-delta">{% blocktranslate with delta=y.deltas.episodes|stringformat:"+d" year=y.year|add:"-1" %}{{ delta }} on {{ year }}{% endblocktranslate %}</div>{% endif %}
+  </div></div></div>
+  {% endif %}
+  {% if y.totals.hours %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+    <i class="bi bi-hourglass-split year-tile-icon" aria-hidden="true"></i>
+    <div class="year-figure">≈ {% blocktranslate with hours=y.totals.hours %}{{ hours }} h{% endblocktranslate %}</div>
+    <div class="text-body-secondary">{% translate "in front of the screen" %}</div>
+    {% if y.totals.days %}<div class="year-delta">{% blocktranslate count counter=y.totals.days %}{{ counter }} whole day{% plural %}{{ counter }} whole days{% endblocktranslate %}</div>{% endif %}
+  </div></div></div>
+  {% endif %}
+  {% if y.totals.reviews %}
+  <div class="col"><div class="card h-100 shadow-sm year-tile"><div class="card-body">
+    <i class="bi bi-chat-quote year-tile-icon" aria-hidden="true"></i>
+    <div class="year-figure">{{ y.totals.reviews }}</div>
+    <div class="text-body-secondary">{% blocktranslate count counter=y.totals.reviews %}review{% plural %}reviews{% endblocktranslate %}</div>
+  </div></div></div>
+  {% endif %}
+</div>
+
+{% comment %}While the year runs, what makes somebody log is shown; the verdict waits for 1 January.{% endcomment %}
+{% include 'users/components/year_calendar.html' %}
+{% if not y.until %}
+{% include 'users/components/year_middle.html' %}
+{% include 'users/components/year_podium.html' %}
+{% include 'users/components/year_grades_world.html' %}
+{% include 'users/components/year_people.html' %}
+{% include 'users/components/year_ends.html' %}
+{% endif %}
+{% include 'users/components/year_series.html' %}
+{% include 'users/components/year_wall.html' %}
+{% if not y.until %}{% include 'users/components/year_caught.html' %}{% endif %}
+
+{% endif %}
+
+{% if y.undated %}
+<p class="small text-body-secondary">{% blocktranslate count counter=y.undated %}{{ counter }} viewing without a date is counted in no year.{% plural %}{{ counter }} viewings without a date are counted in no year.{% endblocktranslate %}</p>
+{% endif %}
+{% endwith %}

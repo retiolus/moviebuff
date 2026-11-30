@@ -1,0 +1,207 @@
+/* A member's year. Every colour is a theme token; the accent marks a grade above the others',
+   the danger ink one below, and the star colour the evening or days a chart points at. */
+
+.year-tile { position: relative; }
+.year-tile-icon { position: absolute; right: 1rem; top: 0.9rem; font-size: 1.4rem; color: var(--mb-accent-edge); }
+.year-figure { font-size: 2rem; font-weight: var(--mb-heading-weight); letter-spacing: var(--mb-heading-tracking); color: var(--mb-ink-strong); line-height: 1.1; }
+.year-callout { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; background: var(--mb-accent-tint); border: 1px solid var(--mb-accent-edge); color: var(--mb-accent-strong); border-radius: var(--mb-radius-lg); padding: 0.75rem 1rem; }
+.year-starting { background: linear-gradient(160deg, var(--mb-surface) 50%, var(--mb-accent-tint)); border-color: var(--mb-accent-edge); }
+.year-starting-icon { color: var(--mb-accent); }
+.year-gauge { width: min(20rem, 100%); height: 0.75rem; appearance: none; border: 0; border-radius: var(--mb-radius-pill); background: var(--mb-surface-sunken); overflow: hidden; accent-color: var(--mb-accent); }
+.year-gauge::-webkit-progress-bar { background: var(--mb-surface-sunken); border-radius: var(--mb-radius-pill); }
+.year-gauge::-webkit-progress-value { background: var(--mb-accent); border-radius: var(--mb-radius-pill); }
+.year-gauge::-moz-progress-bar { background: var(--mb-accent); border-radius: var(--mb-radius-pill); }
+.year-delta { font-size: 0.8rem; color: var(--mb-state-watched-ink); margin-top: 0.25rem; }
+.year-stars { color: var(--mb-star); }
+
+/* The calendar: weeks in a row on a wide screen, twelve small months on a narrow one. */
+.year-heatmap { display: block; width: 100%; height: auto; }
+.year-heatmap-months { display: none; max-width: 22rem; margin: 0 auto; }
+.hm-label { font-size: 9px; fill: var(--mb-ink-faint); }
+.hm-0 { fill: var(--mb-surface-sunken); }
+.hm-1 { fill: var(--mb-accent-edge); }
+.hm-2 { fill: var(--mb-accent); fill-opacity: 0.6; }
+.hm-3 { fill: var(--mb-accent); }
+.hm-4 { fill: var(--mb-accent-strong); }
+.hm-future { fill: none; stroke: var(--mb-border); }
+
+/* You and the others: one track per film, a grade out of five along it. */
+.vs-row { display: grid; grid-template-columns: 11rem 1fr; gap: 0.75rem; align-items: center; min-height: 2.4rem; }
+.vs-ticks { min-height: 1rem; }
+.vs-ticks text { font-size: 0.72rem; fill: var(--mb-ink-faint); }
+.vs-group { margin: 0.6rem 0 0; font-size: 0.85rem; font-weight: 600; color: var(--mb-ink-muted); }
+.vs-name { display: flex; gap: 0.5rem; align-items: center; min-width: 0; color: var(--mb-ink); font-size: 0.9rem; text-decoration: none; }
+.vs-name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vs-name img { flex: none; width: 1.7rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); }
+.vs-track { overflow: visible; }
+.vs-axis { stroke: var(--mb-border); stroke-width: 2; }
+.vs-gap { stroke-width: 4; stroke-linecap: round; }
+.vs-gap.is-up { stroke: var(--mb-accent-edge); }
+.vs-gap.is-down { stroke: var(--mb-danger); stroke-opacity: 0.35; }
+.vs-others { fill: var(--mb-surface); stroke: var(--mb-ink-faint); stroke-width: 3; }
+.vs-me.is-up { fill: var(--mb-accent); }
+.vs-me.is-down { fill: var(--mb-danger); }
+
+/* Genres as one ribbon, eras as columns; side by side when nothing sits beside them. */
+.year-flex { flex: 1 1 0; min-width: 0; }
+.year-ribbon { display: block; border-radius: var(--mb-radius); overflow: hidden; }
+.rb-0 { fill: var(--mb-accent-strong); background: var(--mb-accent-strong); }
+.rb-1 { fill: var(--mb-accent-active); background: var(--mb-accent-active); }
+.rb-2 { fill: var(--mb-accent); background: var(--mb-accent); }
+.rb-3 { fill: var(--mb-accent-hover); background: var(--mb-accent-hover); opacity: 0.75; }
+.rb-4 { fill: var(--mb-accent-edge); background: var(--mb-accent-edge); }
+.rb-5 { fill: var(--mb-border); background: var(--mb-border); }
+.year-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.75rem 0 0; padding: 0; list-style: none; }
+.rb-dot { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 50%; margin-right: 0.35rem; }
+.year-eras { display: block; }
+.era { fill: var(--mb-accent-edge); }
+.era.is-top { fill: var(--mb-accent); }
+.era-label { font-size: 0.8rem; fill: var(--mb-ink-faint); }
+.era-label.is-top { fill: var(--mb-ink-strong); font-weight: 700; }
+
+/* The best rated, the first a step taller. */
+.year-podium { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; grid-template-columns: 1.3fr repeat(4, 1fr); gap: 1rem; align-items: end; }
+.year-podium li { position: relative; }
+.year-podium b { position: absolute; left: -0.35rem; top: -0.6rem; width: 2rem; height: 2rem; border-radius: 50%; background: var(--mb-inverse-surface); color: var(--mb-inverse-ink); display: grid; place-items: center; box-shadow: var(--mb-shadow-sm); }
+.year-podium li:first-child b { background: var(--mb-star); width: 2.5rem; height: 2.5rem; font-size: 1.15rem; }
+
+/* Faces of the people seen most. */
+.year-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; column-gap: 0.5rem; overflow: hidden; text-align: center; }
+.year-faces .year-face { padding-bottom: 0.5rem; }
+.year-face { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; color: var(--mb-ink); text-decoration: none; line-height: 1.2; }
+.year-face-img { position: relative; flex: none; width: 5rem; height: 5rem; color: var(--mb-ink-faint); }
+.year-face-img img { display: block; width: 5rem; height: 5rem; border-radius: 50%; object-fit: cover; border: 3px solid var(--mb-surface); outline: 1px solid var(--mb-border); }
+.year-face-img .bi { font-size: 5rem; line-height: 1; }
+.year-face-img b { position: absolute; right: -0.2rem; bottom: -0.1rem; min-width: 1.6rem; height: 1.6rem; padding: 0 0.35rem; border-radius: var(--mb-radius-pill); background: var(--mb-accent); color: var(--mb-accent-contrast); font-size: 0.8rem; display: grid; place-items: center; border: 2px solid var(--mb-surface); }
+.year-people { columns: 2; margin: 0.5rem 0 0; padding-left: 1.2rem; }
+
+/* Series along the twelve months. */
+.tl-row { display: grid; grid-template-columns: 11rem 1fr 3.5rem; gap: 0.5rem; align-items: center; padding: 0.25rem 0; }
+.tl-months { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 0.7rem; color: var(--mb-ink-faint); text-align: center; }
+.tl-month-short { display: none; }
+.tl-name { display: flex; gap: 0.5rem; align-items: center; min-width: 0; color: var(--mb-ink); font-size: 0.88rem; text-decoration: none; }
+.tl-name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tl-name img { flex: none; width: 1.6rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); }
+.tl-track { overflow: visible; background: var(--mb-surface-sunken); border-radius: var(--mb-radius-sm); }
+.tl-span { fill: var(--mb-accent); }
+.tl-today { stroke: var(--mb-star); stroke-width: 2; }
+.tl-evening { fill: var(--mb-star); stroke: var(--mb-surface); stroke-width: 2; }
+.tl-evening-ink { color: var(--mb-star); }
+
+/* Every film of the year, the first and the last marked with their day. */
+.year-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: 3px; }
+.year-wall.is-large { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.75rem; }
+.year-wall.is-medium { grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: 0.4rem; }
+.year-wall.is-small { grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 4px; }
+.year-wall a { position: relative; display: block; }
+.year-wall img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 3px; background: var(--mb-surface-sunken); }
+.wall-title { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); z-index: 2; display: none; width: max-content; max-width: 12rem; padding: 0.2rem 0.5rem; border-radius: var(--mb-radius-sm); background: var(--mb-inverse-surface); color: var(--mb-inverse-ink); font-size: 0.75rem; line-height: 1.3; text-align: center; box-shadow: var(--mb-shadow); pointer-events: none; }
+.year-wall a:hover .wall-title, .year-wall a:focus-visible .wall-title { display: block; }
+.year-wall .wall-end { outline: 2px solid var(--mb-star); outline-offset: 1px; border-radius: 3px; }
+.year-wall .wall-end b { position: absolute; left: 50%; bottom: -0.5rem; transform: translateX(-50%); background: var(--mb-star); color: var(--mb-inverse-ink); font-size: 0.6rem; padding: 0 0.3rem; border-radius: var(--mb-radius-pill); white-space: nowrap; }
+
+/* The films at either end of the year, by length, age and fame. */
+.year-ends { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+.year-end { display: flex; flex-direction: column; min-width: 0; color: var(--mb-ink); text-decoration: none; }
+.year-end img, .year-end .year-noposter { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); box-shadow: var(--mb-shadow-sm); margin-bottom: 0.5rem; }
+.year-end-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mb-ink-faint); }
+.year-end-figure { font-size: 1.15rem; color: var(--mb-ink-strong); }
+.year-end-title { font-size: 0.8rem; color: var(--mb-ink-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Grades: a fan of the best known titles given each, then a bar of how many. */
+.year-grades { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.year-grade { display: grid; grid-template-columns: 5.4rem 6.5rem 1fr 2.2rem; gap: 0.75rem; align-items: center; color: var(--mb-ink-muted); text-decoration: none; }
+.year-grade-stars { color: var(--mb-accent); white-space: nowrap; letter-spacing: 1px; }
+.year-grade-fan { display: flex; min-height: 1px; }
+.year-grade-fan img { flex: none; width: 2.4rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; border: 1.5px solid var(--mb-surface); box-shadow: -3px 0 6px rgb(0 0 0 / 0.25); margin-right: -1.5rem; }
+.year-grade-fan img:last-child { margin-right: 0; }
+.year-grade-bar rect { fill: var(--mb-accent-edge); }
+.year-grade.is-top .year-grade-bar rect { fill: var(--mb-accent); }
+.year-grade-count { font-weight: 800; font-variant-numeric: tabular-nums; }
+.year-grade.is-top .year-grade-count { color: var(--mb-accent); }
+a.year-grade:hover .year-grade-count, a.year-grade:focus-visible .year-grade-count { text-decoration: underline; }
+
+/* Countries and languages, as bars or as a map of dots. */
+.year-switch { display: inline-flex; padding: 2px; border: 1px solid var(--mb-border); border-radius: var(--mb-radius-pill); background: var(--mb-surface-sunken); }
+.year-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.year-switch label { padding: 0.15rem 0.65rem; border-radius: var(--mb-radius-pill); color: var(--mb-ink-muted); cursor: pointer; }
+.year-switch input:checked + label { background: var(--mb-surface); color: var(--mb-accent-strong); box-shadow: var(--mb-shadow-sm); }
+.year-switch input:focus-visible + label { outline: 2px solid var(--mb-accent); outline-offset: 1px; }
+.year-world-map { display: none; }
+.year-world:has(#year-world-map:checked) .year-world-map { display: block; }
+.year-world:has(#year-world-map:checked) .year-world-bars { display: none; }
+.year-world-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--mb-ink-faint); margin-bottom: 0.3rem; }
+.year-world-big { font-size: 2rem; font-weight: var(--mb-heading-weight); letter-spacing: var(--mb-heading-tracking); color: var(--mb-ink-strong); line-height: 1; }
+.year-world-chip { display: inline-block; padding: 0.15rem 0.65rem; border: 1px solid var(--mb-accent-edge); border-radius: var(--mb-radius-pill); background: var(--mb-accent-tint); color: var(--mb-accent-strong); font-size: 0.8rem; font-weight: 600; }
+.year-world-rows { list-style: none; margin: 0.9rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.year-world-rows li { display: grid; grid-template-columns: 1.6rem 8rem 1fr 2.5rem; gap: 0.6rem; align-items: center; }
+.year-world-rows.is-languages li { grid-template-columns: 7rem 1fr 2.5rem; }
+.year-world-flag { font-size: 1.3rem; line-height: 1; }
+.year-world-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.year-world-track { fill: var(--mb-surface-sunken); }
+.year-world-fill { fill: var(--mb-accent-edge); }
+.year-world-fill.is-top { fill: var(--mb-accent); }
+.year-world-count { text-align: right; color: var(--mb-ink-muted); font-variant-numeric: tabular-nums; }
+.year-world-stamps { list-style: none; margin: 0.9rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.year-world-stamps li { font-size: 1.15rem; line-height: 1; padding: 0.25rem 0.3rem; border: 1px dashed var(--mb-border); border-radius: var(--mb-radius-sm); }
+.year-dots { fill: none; stroke: var(--mb-border); stroke-width: 0.8; stroke-linecap: round; }
+.year-dots.is-lit { stroke-width: 1; }
+.shade-1 { stroke: var(--mb-accent-edge); background: var(--mb-accent-edge); }
+.shade-2 { stroke: var(--mb-accent); stroke-opacity: 0.55; background: var(--mb-accent); }
+.year-world-key .shade-2 { opacity: 0.55; }
+.shade-3 { stroke: var(--mb-accent); background: var(--mb-accent); }
+.shade-4 { stroke: var(--mb-accent-strong); background: var(--mb-accent-strong); }
+.year-world-key { display: inline-flex; align-items: center; gap: 0.3rem; }
+.year-world-key i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-left: 0.35rem; }
+
+.year-noposter { display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; padding: 0.2rem; background: var(--mb-surface-sunken); color: var(--mb-ink-muted); font-size: 0.65rem; line-height: 1.2; text-align: center; overflow: hidden; border-radius: 3px; }
+.year-caught { display: flex; }
+.year-caught img { width: 3rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius-sm); border: 2px solid var(--mb-surface); box-shadow: var(--mb-shadow-sm); margin-left: -0.8rem; }
+.year-caught img:first-child { margin-left: 0; }
+
+@media (max-width: 767.98px) {
+    .year-faces { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); grid-template-rows: auto auto; }
+    .tl-month-long { display: none; }
+    .tl-month-short { display: inline; }
+    .year-hero-wall .year-wall { grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 3px; }
+    .year-heatmap-weeks { display: none; }
+    .year-heatmap-months { display: block; }
+    .vs-row { grid-template-columns: 7.5rem 1fr; }
+    .vs-name img { display: none; }
+    /* Two lines a series: its whole name and count, then the year at full width. */
+    .tl-row { grid-template-columns: 1fr auto; grid-template-areas: "name count" "track track"; row-gap: 0.3rem; padding: 0.45rem 0; }
+    .tl-name { grid-area: name; }
+    .tl-name span { white-space: normal; }
+    .tl-name img { width: 1.3rem; }
+    .tl-track { grid-area: track; }
+    .tl-count { grid-area: count; }
+    .tl-head { grid-template-areas: "track track"; padding-bottom: 0; }
+    .tl-head > span { display: none; }
+    .tl-months { grid-area: track; }
+    .year-podium { grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+    .year-podium .small { display: none; }
+    .year-podium b { width: 1.5rem; height: 1.5rem; font-size: 0.75rem; }
+    .year-podium li:first-child b { width: 1.8rem; height: 1.8rem; font-size: 0.9rem; }
+    .year-ends { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .year-grade { grid-template-columns: 4.4rem 4.6rem 1fr 2rem; gap: 0.5rem; }
+    .year-grade-stars { font-size: 0.8rem; letter-spacing: 0; }
+    .year-grade-fan img { width: 1.8rem; margin-right: -1.15rem; }
+    .year-world-rows li { grid-template-columns: 1.6rem 6.5rem 1fr 2.2rem; }
+}
+
+/* A recap shared by link: the year's films behind the title. */
+.year-hero { background: linear-gradient(120deg, var(--mb-surface) 45%, var(--mb-accent-tint)); }
+.year-hero-wall { padding: 0.75rem; background: var(--mb-surface-sunken); }
+
+/* The owner's page of a recap: its picture large, what to do with it beside. */
+.recap-card { display: block; width: 100%; aspect-ratio: 1200 / 630; }
+.recap-card-waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding: 2rem; background: var(--mb-surface-sunken); color: var(--mb-ink-muted); text-align: center; }
+
+/* What a reader without an account is offered at the foot of a recap. */
+.recap-join { background: linear-gradient(120deg, var(--mb-surface) 40%, var(--mb-accent-tint)); border-color: var(--mb-accent-edge); }
+.recap-join-kicker { color: var(--mb-accent); letter-spacing: 0.08em; }
+.recap-join-art { position: relative; height: 18rem; }
+.recap-join-poster { position: absolute; top: 50%; width: 8.5rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--mb-radius); border: 3px solid var(--mb-surface); box-shadow: var(--mb-shadow-lg); }
+.recap-join-poster.is-1 { left: 12%; transform: translateY(-50%) rotate(-8deg); }
+.recap-join-poster.is-2 { left: 34%; transform: translateY(-55%) rotate(2deg); z-index: 1; }
+.recap-join-poster.is-3 { left: 56%; transform: translateY(-48%) rotate(9deg); }

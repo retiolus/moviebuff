@@ -1,0 +1,7 @@
+{% load i18n l10n %}
+{% if y.directors or y.actors %}
+<div class="row g-3 mb-3">
+  {% if y.directors %}<div class="col-md">{% include 'users/components/year_faces.html' with title=_("Directing") people=y.directors %}</div>{% endif %}
+  {% if y.actors %}<div class="col-md">{% include 'users/components/year_faces.html' with title=_("Actors") people=y.actors %}</div>{% endif %}
+</div>
+{% endif %}

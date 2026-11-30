@@ -247,6 +247,15 @@ in `relatedWith`:
   MovieBuff server or one whose NodeInfo advertises `neodb`. Only its films and whole series are
   kept.
 
+## A recap of the year
+
+A member who shares their recap posts a plain `Note`: their own words, then the
+recap's link on a line of its own, in the visibility they pick. It carries no
+`relatedWith` and names no title, so every server shows it as a status, and the
+link's OpenGraph preview (`og:image`, 1200×630 PNG with `og:image:alt`) is what
+a server draws under it. The recap page itself is HTML only, sent with
+`X-Robots-Tag: noindex, noarchive`.
+
 ## Visibility & addressing
 
 MovieBuff uses Mastodon's four visibilities. `named` means the accounts a post mentions, and for an

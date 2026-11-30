@@ -47,6 +47,7 @@ urlpatterns = [
     path("tv/", include("tv.urls")),
     path("lists/", include("lists.urls")),
     path("people/", include("people.urls")),
+    path("recap/", include("recap.urls")),
     # Starts in Settings, where a member looks; the pages it opens are its own.
     path("imports/", include("imports.urls")),
     # The one address a member's media server calls: typed into another machine for years, so short

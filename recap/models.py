@@ -1,0 +1,89 @@
+"""A member's year, kept as it was and shared by a link only they hand out."""
+
+from django.conf import settings
+from django.db import models
+from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
+
+from fedi.audience import OPEN_VISIBILITIES, Visibility
+from moviebuff.visibility import FOR_A_FOLLOWER, sayable_in
+
+
+class Recap(models.Model):
+    """One member's recap of a year, read by anyone with its key; taking it back deletes the row."""
+
+    class Audience(models.TextChoices):
+        PUBLIC = "public", _("Public entries")
+        FOLLOWERS = "followers", _("And those for followers")
+        EVERYTHING = "everything", _("Everything, private entries included")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recaps"
+    )
+    year = models.PositiveSmallIntegerField()
+    # Long enough that nobody finds a recap by guessing; see services.new_key.
+    key = models.CharField(max_length=32, unique=True, editable=False)
+    audience = models.CharField(max_length=10, choices=Audience.choices, default=Audience.PUBLIC)
+    # moviebuff.year_facts.snapshot of the year, as it stood at made_at.
+    facts = models.JSONField()
+    made_at = models.DateTimeField()
+    # The link preview's picture, drawn by recap.tasks; empty until then or if it could not be.
+    card = models.BinaryField(null=True, blank=True, editable=False)
+    card_drawn_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-year"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "year"], name="uniq_recap_per_year"),
+            models.CheckConstraint(
+                condition=models.Q(audience__in=["public", "followers", "everything"]),
+                name="recap_known_audience",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.year}"
+
+    def get_absolute_url(self):
+        return reverse("recap", args=[self.key])
+
+    def get_card_url(self):
+        return reverse("recap_card", args=[self.key])
+
+    @property
+    def visible(self) -> tuple[str, ...] | None:
+        """The visibilities of the entries this recap counts, ``None`` for all."""
+        return {
+            self.Audience.PUBLIC: OPEN_VISIBILITIES,
+            self.Audience.FOLLOWERS: FOR_A_FOLLOWER,
+        }.get(self.audience)
+
+    @property
+    def post_visibilities(self) -> list[str]:
+        """Who a post linking this recap may reach: nobody the entries it counts are kept from."""
+        counted = set(self.visible or Visibility.values)
+        return [
+            visibility
+            for visibility in Visibility.values
+            if visibility != Visibility.DIRECT and counted <= set(sayable_in(visibility))
+        ]
+
+
+class BannerDismissal(models.Model):
+    """A member who closed the banner announcing a year's recap, on every device of theirs."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recap_banners_closed"
+    )
+    year = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-year"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "year"], name="uniq_recap_banner_closed")
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.year}"

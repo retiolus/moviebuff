@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from operator import itemgetter
 
+from django.db.models.functions import ExtractYear
+from django.template.defaultfilters import floatformat
 from django.urls import reverse
 from django.utils.text import format_lazy
 from django.utils.translation import gettext
@@ -14,6 +17,7 @@ from moviebuff.viewing_dates import recency
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
+from tv.models import TvWatch
 from tv.selectors import (
     episode_totals,
     member_ratings,
@@ -33,6 +37,9 @@ REMOTE_LIST = "remote_list"
 # Everything somebody worked on, read off TMDB: it gives no running time.
 FILMOGRAPHY = "filmography"
 PROFILE_SHELVES = (WATCHED, WATCHING, WATCHLIST)
+
+# Half-star steps, highest first; a series' mean grade between two reads as the nearer one.
+GRADE_STEPS = tuple(step / 2 for step in range(10, 0, -1))
 
 # Posters per screenful of shelf.
 POSTERS_PER_PAGE = 12
@@ -180,8 +187,10 @@ def arrangement(request, shelf):
         "flipped": ASCENDING if descending else DESCENDING,
         "options": sort_options(shelf, signed_in=signed_in),
         "kind": asked_kind(request),
-        "decade": _asked_decade(request),
+        "decade": _asked_number(request, "decade"),
+        "year": _asked_number(request, "year"),
         "genre": request.GET.get("genre", "").strip(),
+        "grade": _asked_grade(request),
     }
 
 
@@ -195,6 +204,10 @@ def _summary(how):
     parts = []
     if how["kind"]:
         parts.append(KIND_NAMES[how["kind"]])
+    if how["year"] is not None:
+        parts.append(str(how["year"]))
+    if how["grade"] is not None:
+        parts.append(f"{floatformat(how['grade'], -1)} ★")
     if how["decade"] is not None:
         parts.append(gettext("%(decade)ss") % {"decade": how["decade"]})
     if how["genre"]:
@@ -209,12 +222,26 @@ def _summary(how):
     return parts
 
 
-def _asked_decade(request):
-    """The decade the address asks to be left with, if it asks for one at all."""
+def _asked_number(request, key):
+    """The decade or year the address asks to be left with, if it asks for one at all."""
     try:
-        return int(request.GET.get("decade", ""))
+        return int(request.GET.get(key, ""))
     except ValueError:
         return None
+
+
+def _asked_grade(request):
+    """The step of grade the address asks to be left with, if it names one."""
+    try:
+        grade = float(request.GET.get("grade", ""))
+    except ValueError:
+        return None
+    return grade if grade in GRADE_STEPS else None
+
+
+def grade_step(grade):
+    """The step nearest a grade: 3.6 is a 3½, 3.9 a 4, and 3.75 halfway goes up."""
+    return max(GRADE_STEPS[-1], math.floor(grade * 2 + 0.5) / 2)
 
 
 def decade_of(released):
@@ -223,7 +250,7 @@ def decade_of(released):
 
 
 def _facets(cards):
-    """Return the decades and genres a shelf actually holds, so no choice leaves the grid empty."""
+    """Return the decades, genres and years a shelf holds, so no choice leaves it empty."""
     return {
         "decades": sorted(
             {card["decade"] for card in cards if card["decade"] is not None}, reverse=True
@@ -233,6 +260,8 @@ def _facets(cards):
             {genre for card in cards for genre in card["genres"]},
             key=lambda genre: genre_name(genre).casefold(),
         ),
+        # Only a shelf of things seen knows the years they were seen in.
+        "years": sorted({year for card in cards for year in card.get("years", ())}, reverse=True),
     }
 
 
@@ -241,17 +270,29 @@ def _of_kind(cards, kind):
     return [card for card in cards if card["kind"] == kind] if kind else cards
 
 
+def grade_in(card):
+    """The grade a card stands for: a film's one grade, whichever viewing holds it."""
+    return card.get("grade", card["rating"])
+
+
 def _narrow(cards, how):
-    """Keep the cards of the kind asked for, in the decade and genre asked for."""
+    """Keep the cards of the kind, decade, genre, year and grade asked for."""
     cards = _of_kind(cards, how["kind"])
-    decade, genre = how["decade"], how["genre"]
-    if decade is None and not genre:
+    decade, genre, year, grade = how["decade"], how["genre"], how.get("year"), how.get("grade")
+    if decade is None and not genre and year is None and grade is None:
         return cards
     return [
         card
         for card in cards
-        if (decade is None or card["decade"] == decade) and (not genre or genre in card["genres"])
+        if (decade is None or card["decade"] == decade)
+        and (not genre or genre in card["genres"])
+        and (year is None or year in card.get("years", ()))
+        and (grade is None or _graded_at(grade_in(card), grade))
     ]
+
+
+def _graded_at(given, step):
+    return given is not None and grade_step(given) == step
 
 
 def read_shelf(request, shelf, cards):
@@ -273,9 +314,23 @@ def read_shelf(request, shelf, cards):
         how["decade"] = None
     if how["genre"] not in how["genres"]:
         how["genre"] = ""
-    how["narrowed"] = bool(how["kind"] or how["decade"] or how["genre"])
+    # A year asked for that holds nothing gives an empty grid, never the whole shelf.
+    if how["year"] is not None and not how["years"]:
+        how["year"] = None
+    elif how["year"] is not None and how["year"] not in how["years"]:
+        how["years"] = sorted([*how["years"], how["year"]], reverse=True)
+    # Every step, held or not, and only where a card's grade is the account's own record.
+    how["grades"] = GRADE_STEPS if how["shelf"] == WATCHED else ()
+    if how["grade"] not in how["grades"]:
+        how["grade"] = None
+    how["narrowed"] = bool(
+        how["kind"] or how["decade"] or how["genre"] or how["year"] or how["grade"] is not None
+    )
     how["summary"] = _summary(how)
-    how["asked"] = any(request.GET.get(key) for key in ("sort", "order", "kind", "decade", "genre"))
+    how["asked"] = any(
+        request.GET.get(key)
+        for key in ("sort", "order", "kind", "decade", "genre", "year", "grade")
+    )
     return arrange(_narrow(cards, how), how), how
 
 
@@ -376,13 +431,47 @@ def _newest_first(cards):
     return cards
 
 
+def years_seen(user, visible: tuple[str, ...] | None = None) -> dict[str, set[int]]:
+    """Map each card key to the years its title was seen in, as :mod:`moviebuff.year_review` does.
+
+    A series still under way is on no watched shelf, so a year can name more series than it holds.
+    """
+    years: dict[str, set[int]] = {}
+    for model, field, kind, extra in (
+        (Watched, "movie_id", "movie", {}),
+        (TvWatch, "episode__season__show_id", "tv", {"episode__isnull": False}),
+    ):
+        rows = (
+            narrowed(model.objects.filter(user=user, watched_date__isnull=False, **extra), visible)
+            .annotate(seen_in=ExtractYear("watched_date"))
+            .values_list(field, "seen_in")
+            .distinct()
+        )
+        for pk, year in rows:
+            years.setdefault(f"{kind}-{pk}", set()).add(year)
+    return years
+
+
+def film_grades(user, visible: tuple[str, ...] | None = None) -> dict[int, float]:
+    """Map each film to the one grade ``user`` gave it, whichever viewing holds it."""
+    return dict(
+        narrowed(Watched.objects.filter(user=user, rating__isnull=False), visible).values_list(
+            "movie_id", "rating"
+        )
+    )
+
+
 def watched_cards(user, visible: tuple[str, ...] | None = None):
     """A member's watched films and shows as one grid, most recently watched first.
 
     Ordered by the day seen, not entered: a film logged today as seen in 2023 belongs among 2023.
     """
+    graded = film_grades(user, visible)
     cards = [
-        movie_card(entry.movie, entry.watched_date, rating=entry.grade)
+        {
+            **movie_card(entry.movie, entry.watched_date, rating=entry.grade),
+            "grade": graded.get(entry.movie_id),
+        }
         for entry in watched_movies(user, visible)
     ]
     shows = watched_shows(user, visible)
@@ -398,6 +487,9 @@ def watched_cards(user, visible: tuple[str, ...] | None = None):
         )
         for show, when in shows
     ]
+    seen_in = years_seen(user, visible)
+    for card in cards:
+        card["years"] = seen_in.get(card["key"], set())
     return _newest_first(cards)
 
 

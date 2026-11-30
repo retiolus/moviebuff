@@ -648,11 +648,14 @@ def member_ratings(user, show_ids, visible: tuple[str, ...] | None = None):
     if not show_ids:
         return {}
     rows = _graded_rows(
-        narrowed(TvWatch.objects.filter(user=user), visible).filter(
+        narrowed(TvWatch.objects.filter(user=user), visible)
+        .filter(
             Q(show_id__in=show_ids)
             | Q(season__show_id__in=show_ids)
             | Q(episode__season__show_id__in=show_ids)
-        ),
+        )
+        # Specials left out, as on the series' own page: see _values_per_grader.
+        .exclude(Q(season__season_number=0) | Q(episode__season__season_number=0)),
         grader="user_id",
         recency=("watched_date", "pk"),
     )
@@ -665,6 +668,50 @@ def member_ratings(user, show_ids, visible: tuple[str, ...] | None = None):
         if value is not None:
             grades[show_id] = value
     return grades
+
+
+def others_show_grades(user, show_ids) -> dict[int, tuple[float, int]]:
+    """Map each show to the sum and count of everybody else's grades, local and remote.
+
+    One per account, folded, specials out, readable only, none ``user`` or moderators keep away.
+    """
+    if not show_ids:
+        return {}
+    under = (
+        Q(show_id__in=show_ids)
+        | Q(season__show_id__in=show_ids)
+        | Q(episode__season__show_id__in=show_ids)
+    )
+    specials = Q(season__season_number=0) | Q(episode__season__season_number=0)
+    local = unseen_by(
+        TvWatch.objects.filter(under, visibility__in=OPEN_VISIBILITIES).exclude(user=user),
+        user,
+        "user__fediactor__actor_id",
+        widely=True,
+    ).exclude(specials)
+    remote = unseen_by(
+        without_removed(
+            FediRemoteTvReview.objects.filter(under, audience=PUBLIC_AUDIENCE),
+            "ap_id",
+            as_minted=True,
+        ),
+        user,
+        "remote_actor__id",
+        widely=True,
+    ).exclude(specials)
+    totals: dict[int, tuple[float, int]] = {}
+    for queryset, grader, newest in (
+        (local, "user_id", ("watched_date", "pk")),
+        (remote, "remote_actor_id", ("published", "pk")),
+    ):
+        per_show = {}
+        for row in _graded_rows(queryset, grader=grader, recency=newest):
+            per_show.setdefault(row["show_of"], []).append(row)
+        for show_id, rows in per_show.items():
+            values = list(_show_values(rows, grader).values())
+            total, count = totals.get(show_id, (0.0, 0))
+            totals[show_id] = (total + sum(values), count + len(values))
+    return totals
 
 
 def marked_watched_on(user, subject):

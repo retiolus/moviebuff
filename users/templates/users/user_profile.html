@@ -4,9 +4,9 @@
 
 {% block page_title %}@{{ profile_user.username }}{% endblock %}
 
-{% comment %}Only where it is read: the calendar is one tab of six.{% endcomment %}
-{% comment %}Wherever the calendar is a tab, not only on it: a tab opened in place leaves this head as it was.{% endcomment %}
-{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet">{% endif %}{% endblock %}
+{% comment %}Only where it is read: the calendar and the year are two tabs of seven.{% endcomment %}
+{% comment %}Wherever they are tabs, not only on them: a tab opened in place leaves this head as it was.{% endcomment %}
+{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet"><link href="{% static 'users/year.css' %}" rel="stylesheet">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
@@ -83,6 +83,9 @@
 {% include 'lists/components/list_row.html' with show_owner=True %}
 {% endfor %}
 {% endif %}
+
+{% elif active_tab == 'year' %}
+{% include 'users/components/year.html' %}
 
 {% elif active_tab == 'calendar' %}
 {% comment %}Both shapes are drawn when the address names neither; the stylesheet keeps the one that fits.

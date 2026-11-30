@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 22:22+0100\n"
+"POT-Creation-Date: 2026-11-30 22:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1978,7 +1978,7 @@ msgstr ""
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: people/templates/people/components/credit_row.html
 #: people/templates/people/components/credits.html
-#: tv/templates/tv/components/season_row.html
+#: recap/templates/recap/shared.html tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
 msgid "%(counter)s episode"
@@ -7910,106 +7910,6 @@ msgctxt "genre"
 msgid "Western"
 msgstr ""
 
-#: moviebuff/countries.py
-msgid "France"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Belgium"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Switzerland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Canada"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Luxembourg"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "United Kingdom"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Ireland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "United States"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Australia"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "New Zealand"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Germany"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Austria"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Netherlands"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Spain"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Portugal"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Italy"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Poland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Sweden"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Norway"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Denmark"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Finland"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Brazil"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Mexico"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "Japan"
-msgstr ""
-
-#: moviebuff/countries.py
-msgid "South Korea"
-msgstr ""
-
 #: moviebuff/facts.py
 msgid "Rumoured"
 msgstr ""
@@ -8066,7 +7966,7 @@ msgstr ""
 msgid "Original language"
 msgstr ""
 
-#: moviebuff/facts.py
+#: moviebuff/facts.py users/templates/users/components/year_world.html
 msgid "Production countries"
 msgstr ""
 
@@ -8309,6 +8209,7 @@ msgid "Review"
 msgstr ""
 
 #: moviebuff/reviews.py moviebuff/shelves.py
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Rating"
 msgstr ""
 
@@ -8465,6 +8366,7 @@ msgid "Disconnect %(name)s? What it already wrote here stays."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/breadcrumb.html
+#: recap/templates/recap/manage.html
 msgid "Breadcrumb"
 msgstr ""
 
@@ -8668,6 +8570,11 @@ msgstr ""
 msgid "Calendar"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: recap/templates/recap/manage.html
+msgid "My year"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/rating_badges.html
 msgid "Rotten Tomatoes critics"
 msgstr ""
@@ -8790,6 +8697,18 @@ msgid "Sort & filter"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Seen in"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Any time"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
+msgid "Any rating"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Decade"
 msgstr ""
 
@@ -8856,6 +8775,9 @@ msgid "In common"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/watchlist_in_common.html
+#: users/templates/users/components/year_faces.html
+#: users/templates/users/components/year_podium.html
+#: users/templates/users/components/year_wall.html
 msgid "See all"
 msgstr ""
 
@@ -8930,6 +8852,10 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
 msgid "lists.json: the lists you made, with their entries, notes and who they are shared with, and the lists shared with you."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/export_readme.txt
+msgid "recaps.json: the recaps of a year you made, their link and the facts each one keeps."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/export_readme.txt
@@ -9762,6 +9688,7 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/rating_summary.html
+#: users/templates/users/components/year_grades.html
 msgid "Ratings"
 msgstr ""
 
@@ -10340,7 +10267,7 @@ msgstr ""
 msgid "That device will not be notified again."
 msgstr ""
 
-#: people/crafts.py
+#: people/crafts.py users/templates/users/components/year_people.html
 msgid "Directing"
 msgstr ""
 
@@ -10673,6 +10600,260 @@ msgstr[1] ""
 
 #: people/views.py
 msgid "That person could not be found."
+msgstr ""
+
+#: recap/card.py
+#, python-format
+msgid "The year of @%(name)s"
+msgstr ""
+
+#: recap/card.py
+#, python-format
+msgid "%(year)s in movies"
+msgstr ""
+
+#: recap/card.py
+msgid "and in series"
+msgstr ""
+
+#: recap/card.py recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
+msgid "movie"
+msgid_plural "movies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/card.py recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
+msgid "episode"
+msgid_plural "episodes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/card.py
+msgid "watched"
+msgstr ""
+
+#: recap/card.py
+#, python-format
+msgid "Genre of the year: %(genre)s"
+msgstr ""
+
+#: recap/forms.py
+msgid "Words before the link"
+msgstr ""
+
+#: recap/forms.py
+msgid "Who sees the post"
+msgstr ""
+
+#: recap/models.py
+msgid "Public entries"
+msgstr ""
+
+#: recap/models.py
+msgid "And those for followers"
+msgstr ""
+
+#: recap/models.py
+msgid "Everything, private entries included"
+msgstr ""
+
+#: recap/services.py
+msgid "A year's recap can be made once the year is over."
+msgstr ""
+
+#: recap/services.py
+msgid "This recap is final and can no longer change."
+msgstr ""
+
+#: recap/services.py
+msgid "Too little was dated in this year to make a recap of it."
+msgstr ""
+
+#: recap/services.py
+msgid "This recap is already being made."
+msgstr ""
+
+#: recap/services.py
+msgid "Make the recap before posting it."
+msgstr ""
+
+#: recap/services.py recap/views.py
+msgid "Choose who sees the post again."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+#: recap/templates/recap/manage.html users/templates/users/components/year.html
+#, python-format
+msgid "Your %(year)s recap"
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+#, python-format
+msgid "Your %(year)s in movies and series is ready."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "Your best rated, the faces of your year and a link to share are waiting."
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "See my year"
+msgstr ""
+
+#: recap/templates/recap/components/banner.html
+msgid "Close, and do not show it again"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+#, python-format
+msgid "%(year)s recap"
+msgstr ""
+
+#: recap/templates/recap/manage.html recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
+#, python-format
+msgid "As of %(day)s"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+#, python-format
+msgid "can be updated until %(last)s"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "final"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+#, python-format
+msgid "Your recap can be made from %(day)s."
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "The picture shown when the link is pasted"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Its picture is being drawn; come back in a moment."
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "The picture shown when the link is pasted appears here."
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Link"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "See the recap"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Download the picture"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Visible to whoever has the link, not indexed."
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Post it on MovieBuff"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Post"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Count"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Update the recap"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Make the link"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Take the link back"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid "%(year)s of @%(name)s"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid "%(year)s of @%(name)s in movies and series"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid "%(counter)s movie"
+msgid_plural "%(counter)s movies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid "The year %(year)s of @%(name)s on MovieBuff: %(films)s movies, %(episodes)s episodes, %(hours)s hours watched."
+msgstr ""
+
+#: recap/templates/recap/shared.html
+#, python-format
+msgid "%(year)s in movies and series"
+msgstr ""
+
+#: recap/templates/recap/shared.html users/templates/users/components/year.html
+#, python-format
+msgid "%(hours)s h"
+msgstr ""
+
+#: recap/templates/recap/shared.html users/templates/users/components/year.html
+msgid "in front of the screen"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+msgid "Your year deserves its recap too"
+msgstr ""
+
+#: recap/templates/recap/shared.html
+msgid "Log the movies and series you watch, follow your friends, and watch your own year take shape as you go. Free and without ads."
+msgstr ""
+
+#: recap/templates/recap/shared.html
+msgid "Join MovieBuff"
+msgstr ""
+
+#: recap/views.py
+#, python-format
+msgid "My %(year)s in movies and series 🎬"
+msgstr ""
+
+#: recap/views.py
+msgid "Your recap is ready, at a new link."
+msgstr ""
+
+#: recap/views.py
+msgid "Your recap is ready."
+msgstr ""
+
+#: recap/views.py
+msgid "The post could not be written: check its words."
+msgstr ""
+
+#: recap/views.py
+msgid "Posted on your profile."
+msgstr ""
+
+#: recap/views.py
+msgid "The link no longer works."
 msgstr ""
 
 #: tv/forms.py
@@ -11346,6 +11527,339 @@ msgid_plural "Your account is hidden at once, and erased after %(days)s days; un
 msgstr[0] ""
 msgstr[1] ""
 
+#: users/templates/users/components/year.html
+msgid "visible to you only"
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "Year"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s more viewing and your year takes shape."
+msgid_plural "%(counter)s more viewings and your year takes shape."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year.html
+msgid "Log what you watch, with the day you watched it."
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(seen)s of %(needed)s"
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "Pick from your watchlist"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#: users/templates/users/user_profile.html
+msgid "Find something to watch"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "Your %(year)s recap arrives on 1 January."
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "Your best rated, the faces of your year, your genres and how you compare with the others will be there then."
+msgstr ""
+
+#: users/templates/users/components/year.html
+msgid "Share it"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "Nothing dated in %(year)s."
+msgstr ""
+
+#: users/templates/users/components/year.html
+#: users/templates/users/user_profile.html
+msgid "Find a movie or series to start with"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(delta)s on %(year)s"
+msgstr ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s series"
+msgid_plural "%(counter)s series"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s whole day"
+msgid_plural "%(counter)s whole days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year.html
+msgid "review"
+msgid_plural "reviews"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(counter)s viewing without a date is counted in no year."
+msgid_plural "%(counter)s viewings without a date are counted in no year."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_calendar.html
+msgid "Day by day"
+msgstr ""
+
+#: users/templates/users/components/year_calendar.html
+#, python-format
+msgid "Days something was watched in %(year)s"
+msgstr ""
+
+#: users/templates/users/components/year_calendar.html
+#, python-format
+msgid "<b>%(run)s days</b> in a row in %(month)s"
+msgstr ""
+
+#: users/templates/users/components/year_calendar.html
+#, python-format
+msgid "<b>%(day)s</b> above all"
+msgstr ""
+
+#: users/templates/users/components/year_caught.html
+msgid "movie off the watchlist at last"
+msgid_plural "movies off the watchlist at last"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_caught.html
+#, python-format
+msgid "the oldest had been waiting since %(since)s"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgid "The extremes"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Longest"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Shortest"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Newest"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Oldest"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Best known"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+msgctxt "of a year's films"
+msgid "Least known"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+#, python-format
+msgid "%(hours)s h %(minutes)s"
+msgstr ""
+
+#: users/templates/users/components/year_ends.html
+#, python-format
+msgid "%(minutes)s min"
+msgstr ""
+
+#: users/templates/users/components/year_grades.html
+msgid "Your ratings"
+msgstr ""
+
+#: users/templates/users/components/year_grades.html
+#, python-format
+msgid "Graded %(grade)s out of 5: %(counter)s title"
+msgid_plural "Graded %(grade)s out of 5: %(counter)s titles"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Against the others"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+#, python-format
+msgid "@%(who)s <b class=\"text-body\">%(mine)s ★</b> · the others %(others)s ★"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+#, python-format
+msgid "you <b class=\"text-body\">%(mine)s ★</b> · the others %(others)s ★"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Kinder than the others"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Harsher"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+#, python-format
+msgid "%(counter)s graded title, widest gap first"
+msgid_plural "%(counter)s graded titles, widest gap first"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Genres"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Others"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Eras"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Movies by decade of release"
+msgstr ""
+
+#: users/templates/users/components/year_middle.html
+msgid "Never more than half a star from the others."
+msgstr ""
+
+#: users/templates/users/components/year_people.html
+msgid "Actors"
+msgstr ""
+
+#: users/templates/users/components/year_podium.html
+msgid "Best rated"
+msgstr ""
+
+#: users/templates/users/components/year_podium.html
+msgid "Your best rated"
+msgstr ""
+
+#: users/templates/users/components/year_podium.html
+msgid "Best of the year"
+msgstr ""
+
+#: users/templates/users/components/year_podium.html
+msgid "by everyone else's grades"
+msgstr ""
+
+#: users/templates/users/components/year_series.html
+msgid "Series through the year"
+msgstr ""
+
+#: users/templates/users/components/year_series.html
+#, python-format
+msgid "%(counter)s more series"
+msgid_plural "%(counter)s more series"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_series.html
+#, python-format
+msgid "longest evening: %(count)s episodes of %(show)s, on %(day)s"
+msgstr ""
+
+#: users/templates/users/components/year_series_row.html
+msgid "Finished"
+msgstr ""
+
+#: users/templates/users/components/year_series_row.html
+#, python-format
+msgid "%(counter)s ep."
+msgid_plural "%(counter)s ep."
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_versus_row.html
+#, python-format
+msgid "graded %(mine)s, the others %(others)s"
+msgstr ""
+
+#: users/templates/users/components/year_wall.html
+msgid "Every movie of the year"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "Around the world"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "Show as"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "Ranking"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "Map"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "country"
+msgid_plural "countries"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_world.html
+#, python-format
+msgid "%(share)s %% from outside the United States"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+#, python-format
+msgid "%(share)s %% %(flag)s %(name)s"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "And also"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "Original languages"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "language"
+msgid_plural "languages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: users/templates/users/components/year_world.html
+#, python-format
+msgid "and also %(names)s"
+msgstr ""
+
+#: users/templates/users/components/year_world.html
+msgid "Map of the production countries"
+msgstr ""
+
 #: users/templates/users/data_export.html users/templates/users/settings.html
 msgid "Export my data"
 msgstr ""
@@ -11853,10 +12367,6 @@ msgid "Nothing logged yet."
 msgstr ""
 
 #: users/templates/users/user_profile.html
-msgid "Find a movie or series to start with"
-msgstr ""
-
-#: users/templates/users/user_profile.html
 #, python-format
 msgid "@%(name)s has not logged anything yet."
 msgstr ""
@@ -11892,10 +12402,6 @@ msgstr ""
 
 #: users/templates/users/user_profile.html
 msgid "Put a movie on your watchlist or start a series, and this is where you will see when the next one arrives."
-msgstr ""
-
-#: users/templates/users/user_profile.html
-msgid "Find something to watch"
 msgstr ""
 
 #: users/templates/users/user_profile.html

@@ -1,0 +1,62 @@
+{% load i18n l10n %}
+{% if y.versus.kinder or y.versus.harsher or y.genres or y.eras %}
+<div class="row g-3 mb-3 align-items-start">
+  {% if y.versus.kinder or y.versus.harsher %}
+  <div class="col-lg-7"><section class="card shadow-sm"><div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+      <h3 class="h6 mb-0">{% translate "Against the others" %}</h3>
+      <span class="small text-body-secondary">{% if public %}{% blocktranslate with who=owner.username mine=y.versus.mine|floatformat:1 others=y.versus.others|floatformat:1 %}@{{ who }} <b class="text-body">{{ mine }} ★</b> · the others {{ others }} ★{% endblocktranslate %}{% else %}{% blocktranslate with mine=y.versus.mine|floatformat:1 others=y.versus.others|floatformat:1 %}you <b class="text-body">{{ mine }} ★</b> · the others {{ others }} ★{% endblocktranslate %}{% endif %}</span>
+    </div>
+    <div class="vs-row vs-ticks" aria-hidden="true"><span></span>
+      {% localize off %}<svg class="vs-track" height="16" width="100%">{% for star, x in y.versus.ticks %}<text x="{{ x }}%" y="12" text-anchor="middle">{{ star }}★</text>{% endfor %}</svg>{% endlocalize %}
+    </div>
+    {% if y.versus.kinder %}
+    <p class="vs-group">{% translate "Kinder than the others" %}</p>
+    {% for row in y.versus.kinder %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
+    {% endif %}
+    {% if y.versus.harsher %}
+    <p class="vs-group">{% translate "Harsher" %}</p>
+    {% for row in y.versus.harsher %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
+    {% endif %}
+    <details class="mt-2">
+      <summary class="small">{% blocktranslate count counter=y.versus.rows|length %}{{ counter }} graded title, widest gap first{% plural %}{{ counter }} graded titles, widest gap first{% endblocktranslate %}</summary>
+      {% for row in y.versus.rows %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
+    </details>
+  </div></section></div>
+  {% endif %}
+  <div class="{% if y.versus.kinder or y.versus.harsher %}col-lg-5 d-flex flex-column{% else %}col-12 d-flex flex-column flex-md-row{% endif %} gap-3">
+    {% if y.genres %}
+    <section class="card shadow-sm year-flex"><div class="card-body">
+      <h3 class="h6 mb-3">{% translate "Genres" %}</h3>
+      {% localize off %}<svg class="year-ribbon" width="100%" height="32" role="img" aria-label="{% translate 'Genres' %}">{% for part in y.genres %}<rect x="{{ part.x }}%" y="0" width="{{ part.width }}%" height="32" class="rb-{{ part.index }}"><title>{% if part.label %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} · {{ part.percent }} %</title></rect>{% endfor %}</svg>{% endlocalize %}
+      <ul class="year-key small">
+        {% for part in y.genres %}
+        <li><i class="rb-dot rb-{{ part.index }}" aria-hidden="true"></i>{% if part.key and y.shelf %}<a href="{{ y.shelf }}&amp;year={{ y.year }}&amp;genre={{ part.key|urlencode }}">{{ part.label }}</a>{% elif part.key %}{{ part.label }}{% else %}{% translate "Others" %}{% endif %} <span class="text-body-secondary">{{ part.percent }} %</span></li>
+        {% endfor %}
+      </ul>
+    </div></section>
+    {% endif %}
+    {% if y.eras %}
+    <section class="card shadow-sm year-flex"><div class="card-body">
+      <h3 class="h6 mb-3">{% translate "Eras" %}</h3>
+      {% localize off %}<svg class="year-eras" width="100%" height="120" role="group" aria-label="{% translate 'Movies by decade of release' %}">{% for era in y.eras %}{% if y.shelf %}<a href="{{ y.shelf }}&amp;year={{ y.year }}&amp;kind=movie&amp;decade={{ era.label }}" aria-label="{{ era.label }} · {{ era.count }}">{% endif %}<rect x="{{ era.x }}%" y="{{ era.y }}" width="{{ era.width }}%" height="{{ era.height }}" rx="4" class="era{% if era.top %} is-top{% endif %}"><title>{{ era.label }} · {{ era.count }}</title></rect>{% if era.labelled %}<text x="{{ era.centre }}%" y="116" text-anchor="middle" class="era-label{% if era.top %} is-top{% endif %}">{{ era.label }}</text>{% endif %}{% if y.shelf %}</a>{% endif %}{% endfor %}</svg>{% endlocalize %}
+    </div></section>
+    {% endif %}
+  </div>
+</div>
+
+{% endif %}
+
+{% if y.versus.rows and not y.versus.kinder and not y.versus.harsher %}
+<section class="card shadow-sm mb-3"><div class="card-body">
+  <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+    <h3 class="h6 mb-0">{% translate "Against the others" %}</h3>
+    <span class="small text-body-secondary">{% if public %}{% blocktranslate with who=owner.username mine=y.versus.mine|floatformat:1 others=y.versus.others|floatformat:1 %}@{{ who }} <b class="text-body">{{ mine }} ★</b> · the others {{ others }} ★{% endblocktranslate %}{% else %}{% blocktranslate with mine=y.versus.mine|floatformat:1 others=y.versus.others|floatformat:1 %}you <b class="text-body">{{ mine }} ★</b> · the others {{ others }} ★{% endblocktranslate %}{% endif %}</span>
+  </div>
+  <p class="small text-body-secondary mb-0 mt-1">{% translate "Never more than half a star from the others." %}</p>
+  <details class="mt-2">
+    <summary class="small">{% blocktranslate count counter=y.versus.rows|length %}{{ counter }} graded title, widest gap first{% plural %}{{ counter }} graded titles, widest gap first{% endblocktranslate %}</summary>
+    {% for row in y.versus.rows %}{% include 'users/components/year_versus_row.html' %}{% endfor %}
+  </details>
+</div></section>
+{% endif %}

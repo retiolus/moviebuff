@@ -1,0 +1,10 @@
+{% load i18n l10n %}
+<div class="tl-row">
+  <a class="tl-name" href="{{ drawn.row.show.get_absolute_url }}">{% if drawn.row.show.poster_url_card %}<img src="{{ drawn.row.show.poster_url_card }}" alt="" loading="lazy">{% endif %}<span>{{ drawn.row.show.display_title }}</span>{% if drawn.row.finished %} <i class="bi bi-check-circle-fill state-ink-watched" title="{% translate 'Finished' %}"></i><span class="visually-hidden">{% translate "Finished" %}</span>{% endif %}</a>
+  {% localize off %}<svg class="tl-track" height="18" width="100%" aria-hidden="true">
+    {% for span in drawn.spans %}<rect x="{{ span.x }}%" y="2" width="{{ span.width }}%" height="14" rx="4" class="tl-span"/>{% endfor %}
+    {% if year.series.today_x %}<line x1="{{ year.series.today_x }}%" x2="{{ year.series.today_x }}%" y1="0" y2="18" class="tl-today"/>{% endif %}
+    {% if drawn.evening is not None %}<circle cx="{{ drawn.evening }}%" cy="9" r="6" class="tl-evening"/>{% endif %}
+  </svg>{% endlocalize %}
+  <span class="tl-count small text-body-secondary text-end">{% blocktranslate count counter=drawn.row.episodes %}{{ counter }} ep.{% plural %}{{ counter }} ep.{% endblocktranslate %}</span>
+</div>

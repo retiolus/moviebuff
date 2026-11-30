@@ -99,6 +99,8 @@ INSTALLED_APPS = [
     # After the apps it moderates: it reads their models, and no app imports it.
     "moderation",
     "moviebuff",
+    # After "moviebuff", whose year it keeps: a member's recap of a year.
+    "recap",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -155,6 +157,7 @@ TEMPLATES = [
                 "moderation.context_processors.moderation",
                 "connections.context_processors.to_sort",
                 "imports.context_processors.open_import_of",
+                "recap.context_processors.recap_banner",
                 "moviebuff.context_processors.csp_nonce",
             ],
         },

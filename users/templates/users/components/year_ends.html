@@ -1,0 +1,20 @@
+{% load i18n %}
+{% if y.extremes %}
+<section class="card shadow-sm mb-3"><div class="card-body">
+  <h3 class="h6 mb-3">{% translate "The extremes" %}</h3>
+  <div class="year-ends">
+    {% for end in y.extremes %}
+    <a class="year-end" href="{% url 'movie_details' end.title.pk %}">
+      {% if end.title.poster_url_card %}<img src="{{ end.title.poster_url_card }}" alt="" loading="lazy">{% else %}<span class="year-noposter">{{ end.title.display_title }}</span>{% endif %}
+      <span class="year-end-label">{% if end.which == "longest" %}{% translate "Longest" context "of a year's films" %}{% elif end.which == "shortest" %}{% translate "Shortest" context "of a year's films" %}{% elif end.which == "newest" %}{% translate "Newest" context "of a year's films" %}{% elif end.which == "oldest" %}{% translate "Oldest" context "of a year's films" %}{% elif end.which == "best_known" %}{% translate "Best known" context "of a year's films" %}{% else %}{% translate "Least known" context "of a year's films" %}{% endif %}</span>
+      {% if end.which == "longest" or end.which == "shortest" %}
+      <b class="year-end-figure">{% if end.hours %}{% blocktranslate with hours=end.hours minutes=end.minutes|stringformat:"02d" %}{{ hours }} h {{ minutes }}{% endblocktranslate %}{% else %}{% blocktranslate with minutes=end.minutes %}{{ minutes }} min{% endblocktranslate %}{% endif %}</b>
+      {% elif end.which == "newest" or end.which == "oldest" %}
+      <b class="year-end-figure">{{ end.year }}</b>
+      {% endif %}
+      <span class="year-end-title">{{ end.title.display_title }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</div></section>
+{% endif %}

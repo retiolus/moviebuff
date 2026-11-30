@@ -1,5 +1,5 @@
 {% load i18n %}
-{% comment %}Takes `counts` (a number per key), `active_tab`, `show_lists`, `show_calendar`.
+{% comment %}Takes `counts` (a number per key), `active_tab`, `show_lists`, `show_calendar` (which also shows the year).
 "Watching" comes before "Watched": a series reaches Watched only once every announced episode is seen.{% endcomment %}
 <ul class="nav app-tabs mb-4" id="tab-strip">
     <li class="nav-item">
@@ -39,6 +39,13 @@
         <a class="nav-link{% if active_tab == 'lists' %} active{% endif %}" href="?tab=lists"{% if active_tab == 'lists' %} aria-current="page"{% endif %}>
             <i class="bi bi-list-ul me-1" aria-hidden="true"></i>{% translate "Lists" %}
             {% if counts.lists %}<span class="quiet-badge">{{ counts.lists }}</span>{% endif %}
+        </a>
+    </li>
+    {% endif %}
+    {% if show_calendar %}
+    <li class="nav-item">
+        <a class="nav-link{% if active_tab == 'year' %} active{% endif %}" href="?tab=year"{% if active_tab == 'year' %} aria-current="page"{% endif %}>
+            <i class="bi bi-bar-chart-line-fill me-1" aria-hidden="true"></i>{% translate "My year" %}
         </a>
     </li>
     {% endif %}
