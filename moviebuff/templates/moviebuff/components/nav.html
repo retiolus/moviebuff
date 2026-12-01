@@ -6,7 +6,7 @@ On a phone only brand, search and account sit here; destinations are in the tab 
         <a class="navbar-brand d-flex align-items-center gap-2 me-0 py-0" href="{% url 'home' %}" aria-label="MovieBuff">
             <img class="app-navbar-mark-light" src="{% static 'img/mark-on-light.svg' %}" alt="" width="34" height="28">
             <img class="app-navbar-mark-dark" src="{% static 'img/mark-on-dark.svg' %}" alt="" width="34" height="28">
-            {# Below sm the name gives up its room to the search field. #}
+            {# Below sm the name gives up its room. #}
             <span class="d-none d-sm-inline">MovieBuff</span>
         </a>
 
@@ -30,6 +30,8 @@ On a phone only brand, search and account sit here; destinations are in the tab 
             <div id="search-suggestions" class="app-search-suggestions" aria-live="polite"></div>
             <span id="navbar-search-hint" class="visually-hidden">{% translate "Type a movie or series title, the name of someone who acted in or made one, or a handle beginning with @ to find an account." %}</span>
         </form>
+        {% comment %}Below sm the bar links to the search page: a field this narrow showed a few letters.{% endcomment %}
+        <a class="app-navbar-search-link" href="{% url 'search' %}"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">{% translate "Search" %}</span></a>
 
         {% if user.is_authenticated %}
         {% comment %}js/post_menu.js only closes it. The dot means something waits that no other entry holds.{% endcomment %}

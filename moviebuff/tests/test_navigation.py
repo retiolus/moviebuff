@@ -165,6 +165,12 @@ class TabBarTests(TestCase):
             [reverse("local_timeline")],
         )
 
+    def test_the_search_page_is_offered_where_the_field_does_not_fit(self):
+        link = f'<a class="app-navbar-search-link" href="{reverse("search")}">'
+        self.assertContains(self.client.get(reverse("local_timeline")), link)
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(reverse("local_timeline")), link)
+
     def test_the_tab_being_read_is_the_one_that_lights(self):
         self.client.force_login(self.user)
         lit = [

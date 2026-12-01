@@ -10,6 +10,10 @@
 - A sign-up link can name who shares it, for the newcomer to follow.
 - Guests land on the best rated titles, the services and members' latest grades.
 
+### Changed
+
+- On a phone, the search in the top bar is a magnifier leading to the search page.
+
 ### Upgrading
 
 - `venv/bin/python manage.py backfill_adult`

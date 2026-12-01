@@ -44,6 +44,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Paste a link to a post, an account or a title, and it opens here.
 - A title TMDB marks as adult is never among the results TMDB is asked for, in the search or an import; one already here, or named by its number, still opens.
 - Without an account, the search finds what this server already holds: its titles, the people credited on them and the accounts it knows.
+- On a phone the top bar carries a magnifier leading to the search page instead of a field.
 
 ## A title's page
 
