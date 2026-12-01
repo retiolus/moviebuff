@@ -16,7 +16,7 @@ from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogue_language import spoken, translations_from
 from moviebuff.catalogues import SOURCE_TMDB
 from moviebuff.countries import served_countries
-from moviebuff.facts import tmdb_countries, tmdb_names
+from moviebuff.facts import tmdb_adult, tmdb_countries, tmdb_names
 from movies.releases import tmdb_providers
 
 from ..models import TvEpisode, TvSeason, TvShow
@@ -372,6 +372,9 @@ def _upsert_show(tmdb_id, data):
     keywords = data.get("keywords")
     if keywords is not None:
         defaults["is_anime"] = _is_anime(keywords)
+    adult = tmdb_adult(data)
+    if adult is not None:
+        defaults["adult"] = adult
     # Asked for with the show; stored as {} rather than null so it is not asked again each visit.
     translations = translations_from(data)
     defaults["translations"] = translations if translations is not None else {}

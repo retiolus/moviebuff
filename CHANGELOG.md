@@ -9,6 +9,10 @@
 - An empty library offers the same.
 - A sign-up link can name who shares it, for the newcomer to follow.
 
+### Upgrading
+
+- `venv/bin/python manage.py backfill_adult`
+
 ## 0.5.0 — 2026-11-30
 
 ### Added

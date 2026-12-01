@@ -79,6 +79,8 @@ class Movie(models.Model):
     tmdb_poster_path = models.TextField()
     tmdb_vote_average = models.FloatField(null=True, blank=True)
     tmdb_vote_count = models.IntegerField(null=True, blank=True)
+    # As TMDB's flag and keywords say (``moviebuff.facts.tmdb_adult``); null until TMDB is asked.
+    adult = models.BooleanField(null=True, blank=True)
     imdb_id = models.TextField(blank=True, default="")
     # Per country, e.g. {"FR": ["Netflix", "Max"]}: names to read, only for countries somebody reads
     # in.

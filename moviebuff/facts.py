@@ -97,6 +97,26 @@ def tmdb_names(entries):
     return [entry["name"] for entry in (entries or []) if entry.get("name")]
 
 
+# TMDB's ``adult`` flag marks pornography only: ecchi or softcore is a keyword, if anything.
+ADULT_KEYWORDS = frozenset(
+    {"ecchi", "hentai", "softcore", "erotica", "erotic movie", "sexploitation", "pornography"}
+)
+
+
+def tmdb_adult(data) -> bool | None:
+    """Whether a TMDB answer says the title is sexual content, from its flag and keywords.
+
+    ``None`` when the answer carries neither, which must not be taken for "no".
+    """
+    keywords = data.get("keywords")
+    if keywords is None and "adult" not in data:
+        return None
+    # A film's keywords come as {"keywords": [...]}, a series' as {"results": [...]}.
+    entries = (keywords or {}).get("keywords") or (keywords or {}).get("results") or []
+    named = {str(entry.get("name") or "").casefold() for entry in entries}
+    return bool(data.get("adult")) or not named.isdisjoint(ADULT_KEYWORDS)
+
+
 def _rows(*candidates):
     return [
         {"key": key, "label": label, "values": values}

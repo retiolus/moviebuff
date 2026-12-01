@@ -14,7 +14,7 @@ from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, outranks
 from moviebuff.countries import served_countries
-from moviebuff.facts import tmdb_countries, tmdb_names
+from moviebuff.facts import tmdb_adult, tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
     MISS_TTL,
@@ -37,8 +37,9 @@ from .releases import first_shown, home_releases, store_providers, store_release
 CATALOGUE_TTL = 24 * 60 * 60
 
 # Ride along on the one call: release dates (the only place TMDB says when a film reached
-# streaming or disc), watch providers, translations, and the credits (:data:`movie_read`).
-DETAIL_SECTIONS = "release_dates,watch/providers,translations,credits"
+# streaming or disc), watch providers, translations, the credits (:data:`movie_read`), and the
+# keywords that tell an ecchi or softcore film TMDB's ``adult`` flag misses.
+DETAIL_SECTIONS = "release_dates,watch/providers,translations,credits,keywords"
 
 # Sent once a film has been read from TMDB, with ``movie`` and the ``payload``: for apps this one
 # cannot import without a cycle.
@@ -199,6 +200,9 @@ def _apply_details(movie, data):
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
     movie.imdb_id = _kept(data.get("imdb_id"), movie.imdb_id)
+    adult = tmdb_adult(data)
+    if adult is not None:
+        movie.adult = adult
     # TMDB sends a null poster for an announced film: the column holds text, so keep an empty path.
     movie.tmdb_poster_path = data.get("poster_path") or movie.tmdb_poster_path
     digital, physical = home_releases(data.get("release_dates"))
