@@ -9,6 +9,8 @@
   to bring films from.
 - An empty library offers the same search and services instead of an empty
   shelf.
+- A sign-up link can carry who shares it, who is then offered to the newcomer
+  to follow.
 
 ## 0.5.0 — 2026-11-30
 

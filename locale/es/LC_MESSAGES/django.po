@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 20:08+0100\n"
+"POT-Creation-Date: 2026-12-01 20:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -6139,6 +6139,11 @@ msgid "invited by %(name)s"
 msgstr ""
 
 #: moderation/templates/moderation/partials/sign_up_rows.html
+#, python-format
+msgid "through @%(name)s's link"
+msgstr ""
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
 msgid "A member already uses this address"
 msgstr ""
 
@@ -9390,6 +9395,11 @@ msgstr ""
 msgid "Watched again"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/welcome.html
+#, python-format
+msgid "<a href=\"%(url)s\"><strong>%(name)s</strong></a> invited you"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/welcome.html users/templates/users/home.html
 msgid "Welcome to MovieBuff"
 msgstr ""
@@ -11491,6 +11501,15 @@ msgid "%(counter)s more"
 msgid_plural "%(counter)s more"
 msgstr[0] ""
 msgstr[1] ""
+
+#: users/templates/users/components/invitation.html
+#, python-format
+msgid "<strong>%(name)s</strong> invites you to MovieBuff"
+msgstr ""
+
+#: users/templates/users/components/invitation.html
+msgid "Track, rate, and share what you watch."
+msgstr ""
 
 #: users/templates/users/components/security_panel.html
 #: users/templates/users/settings.html

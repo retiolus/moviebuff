@@ -1,8 +1,10 @@
-"""The token a sign-up link carries to say which member shares it.
+"""The token a sign-up link carries to say which member shares it, and who that is.
 
 Signed with the server's secret, so nobody can write a link in somebody else's name.
+The link opens nothing: approval and address confirmation apply as without it.
 """
 
+from django.contrib.auth import get_user_model
 from django.core import signing
 
 SALT = "users.invitations.via"
@@ -21,3 +23,26 @@ def username_in(token: str) -> str:
         return signing.Signer(salt=SALT).unsign((token or "")[:TOKEN_MAX])
     except signing.BadSignature:
         return ""
+
+
+def _in_good_standing():
+    # A member held back by the moderators, or leaving, is never named on a stranger's page.
+    return (
+        get_user_model()
+        .objects.filter(is_active=True, userprofile__restriction="", fediactor__isnull=False)
+        .select_related("userprofile", "fediactor")
+    )
+
+
+def inviter_in(token: str):
+    """Return the member a sign-up link's token names, or ``None`` when it should be ignored."""
+    username = username_in(token)
+    return _in_good_standing().filter(username=username).first() if username else None
+
+
+def inviter_of(member):
+    """Return whoever invited ``member``, while they are still one to be shown."""
+    profile = getattr(member, "userprofile", None)
+    if profile is None or profile.invited_by_id is None:
+        return None
+    return _in_good_standing().filter(pk=profile.invited_by_id).first()

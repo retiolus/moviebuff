@@ -8,6 +8,7 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.functional import SimpleLazyObject
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
@@ -18,6 +19,7 @@ from moviebuff import mail
 from moviebuff.throttle import client_address, within_rolling_budget
 
 from .forms import RegisterForm
+from .invitations import inviter_in
 from .models import CONFIRM_WITHIN, RegistrationMode, SignUpRequest
 from .selectors_sign_ups import (
     link_hash,
@@ -65,12 +67,25 @@ def register(request):
     An invitation that can still be used makes the account without a moderator, whatever the mode.
     """
     code, invite = _invite_from(request)
+    # An invitation code names its own maker, who wins over a link's name.
+    via = "" if invite else (request.POST.get("via") or request.GET.get("via") or "")
+    inviter = inviter_in(via)
     mode = registration_mode()
     gate = sign_up_settings()
-    context = {"invite": invite, "invite_spent": bool(code) and invite is None}
+    context = {
+        "invite": invite,
+        "invite_spent": bool(code) and invite is None,
+        "inviter": inviter,
+        "via": via,
+    }
     if mode == RegistrationMode.CLOSED and invite is None:
         context.update(closed=True, closed_message=gate.closed_message)
         return render(request, "users/register.html", context)
+    if inviter is not None:
+        from moviebuff.welcome import invitation_posters
+
+        # Read only if a page is drawn: a sign-up that goes through is sent on.
+        context["posters"] = SimpleLazyObject(lambda: invitation_posters(inviter))
     approval = mode == RegistrationMode.APPROVAL and invite is None
     form = RegisterForm(
         request.POST or None,
@@ -86,11 +101,11 @@ def register(request):
                 request, _("That is a lot of sign-ups from one place in an hour. Try again later.")
             )
             return render(request, "users/register.html", context, status=429)
-        return _ask(request, form, context, approval=approval, invite=invite)
+        return _ask(request, form, context, approval=approval, invite=invite, inviter=inviter)
     return render(request, "users/register.html", context)
 
 
-def _ask(request, form, context, *, approval, invite):
+def _ask(request, form, context, *, approval, invite, inviter):
     try:
         with transaction.atomic():
             asked = ask_to_join(
@@ -102,6 +117,7 @@ def _ask(request, form, context, *, approval, invite):
                 language=translation.get_language() or "",
                 needs_approval=approval,
                 invite=invite,
+                invited_via=inviter,
                 client_ip=client_address(request),
                 may_send=lambda: may_write_to(form.cleaned_data["email"]),
             )

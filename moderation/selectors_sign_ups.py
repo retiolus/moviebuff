@@ -25,7 +25,7 @@ def sign_up_queue(state: str = "waiting", *, newest_first: bool | None = None):
     if newest_first is None:
         newest_first = state == "refused"
     order = (f"-{when}", "-pk") if newest_first else (when, "pk")
-    return requests.order_by(*order).select_related("invite")
+    return requests.order_by(*order).select_related("invite", "invited_via")
 
 
 def with_warnings(requests: list[SignUpRequest]) -> list[SignUpRequest]:

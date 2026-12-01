@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 20:08+0100\n"
+"POT-Creation-Date: 2026-12-01 20:27+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -6207,6 +6207,11 @@ msgid "invited by %(name)s"
 msgstr "%(name)s erabiltzaileak gonbidatuta"
 
 #: moderation/templates/moderation/partials/sign_up_rows.html
+#, fuzzy, python-format
+msgid "through @%(name)s's link"
+msgstr "@%(name)s erabiltzailearena"
+
+#: moderation/templates/moderation/partials/sign_up_rows.html
 msgid "A member already uses this address"
 msgstr "Kide batek dagoeneko erabiltzen du helbide hau"
 
@@ -9490,6 +9495,11 @@ msgstr "Egiaztatu idazkera edo saiatu jatorrizko izenburuarekin. Kontuak bilatze
 msgid "Watched again"
 msgstr "Ikusi berriro"
 
+#: moviebuff/templates/moviebuff/welcome.html
+#, fuzzy, python-format
+msgid "<a href=\"%(url)s\"><strong>%(name)s</strong></a> invited you"
+msgstr "<a href=\"%(url)s\">%(name)s</a> erabiltzaileak partekatu du"
+
 #: moviebuff/templates/moviebuff/welcome.html users/templates/users/home.html
 msgid "Welcome to MovieBuff"
 msgstr "Ongi etorri MovieBuffera"
@@ -11650,6 +11660,15 @@ msgid "%(counter)s more"
 msgid_plural "%(counter)s more"
 msgstr[0] "Beste %(counter)s"
 msgstr[1] "Beste %(counter)s"
+
+#: users/templates/users/components/invitation.html
+#, fuzzy, python-format
+msgid "<strong>%(name)s</strong> invites you to MovieBuff"
+msgstr "<strong>%(by)s</strong> erabiltzaileak gonbidapen bat sortu du."
+
+#: users/templates/users/components/invitation.html
+msgid "Track, rate, and share what you watch."
+msgstr ""
 
 #: users/templates/users/components/security_panel.html
 #: users/templates/users/settings.html

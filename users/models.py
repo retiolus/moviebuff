@@ -102,6 +102,14 @@ class SignUpRequest(models.Model):
     invite = models.ForeignKey(
         "Invite", null=True, blank=True, on_delete=models.SET_NULL, related_name="sign_ups"
     )
+    # Whose sign-up link was followed: named to the newcomer, it lets nobody past moderation.
+    invited_via = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="sign_ups_brought",
+    )
     # A SHA-256 of the link's secret, so that reading the table gives no link.
     confirm_token_hash = models.CharField(max_length=64, blank=True)
     confirm_sent_at = models.DateTimeField(null=True, blank=True)
@@ -240,7 +248,8 @@ class UserProfile(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     # Empty for an account made before sign-up asked for it, or by hand.
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
-    # Who made the invitation the account was made with, as Mastodon keeps it.
+    # Who made the invitation the account was made with, as Mastodon keeps it, or
+    # whose sign-up link brought the member here (:mod:`users.invitations`).
     invited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

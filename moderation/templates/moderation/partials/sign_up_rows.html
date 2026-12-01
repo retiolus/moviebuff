@@ -7,7 +7,7 @@
     <div class="small text-secondary mb-1">
       <time datetime="{{ asked.created_at|date:'c' }}">{{ asked.created_at|date:"DATETIME_FORMAT" }}</time>
       {% if asked.awaits_address %}· {% translate "address not confirmed yet" %}{% elif asked.email_confirmed_at %}· {% translate "address confirmed" %}{% else %}· {% translate "address not checked" %}{% endif %}
-      {% if asked.invite_id %}· {% blocktranslate with name=asked.invite.created_by_label %}invited by {{ name }}{% endblocktranslate %}{% endif %}
+      {% if asked.invite_id %}· {% blocktranslate with name=asked.invite.created_by_label %}invited by {{ name }}{% endblocktranslate %}{% elif asked.invited_via_id %}· {% blocktranslate with name=asked.invited_via.username %}through @{{ name }}'s link{% endblocktranslate %}{% endif %}
       {% if asked.language %}· {{ asked.language }}{% endif %}
     </div>
     {% if asked.address_in_use %}<p class="small mb-1"><span class="badge text-bg-warning">{% translate "A member already uses this address" %}</span></p>{% endif %}

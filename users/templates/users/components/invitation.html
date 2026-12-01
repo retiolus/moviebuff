@@ -1,0 +1,14 @@
+{% load i18n %}
+{% comment %}Takes `inviter` and `posters` (`moviebuff.welcome.invitation_posters`).{% endcomment %}
+<div class="card welcome-card shadow-sm mb-3">
+  <div class="card-body p-4 text-center">
+    {% include 'moviebuff/components/avatar.html' with src=inviter.userprofile.avatar_url size=64 eager=True %}
+    <p class="h5 mt-2 mb-1">{% blocktranslate trimmed with name=inviter.userprofile.name %}<strong>{{ name }}</strong> invites you to MovieBuff{% endblocktranslate %}</p>
+    <p class="text-body-secondary small mb-0">{% translate "Track, rate, and share what you watch." %}</p>
+    {% if posters %}
+    <div class="welcome-posters mt-3" aria-hidden="true">
+      {% for movie in posters %}<img src="{{ movie.poster_url_small }}" alt="" width="60" height="90" loading="eager">{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>

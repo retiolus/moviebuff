@@ -1,6 +1,6 @@
 {% extends 'moviebuff/base.html' %}
 {% load i18n static %}
-{% comment %}The page a member lands on after their first sign-in. Takes `tiles`.{% endcomment %}
+{% comment %}Takes `tiles`, and `inviter` with its `follow` panel when somebody invited them.{% endcomment %}
 
 {% block page_title %}{% translate "Welcome" %}{% endblock %}
 {% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet"><link href="{% static 'css/welcome.css' %}" rel="stylesheet">{% endblock %}
@@ -9,6 +9,12 @@
 <div class="col-lg-7 mx-auto">
   <div class="card welcome-card shadow-sm mb-4">
     <div class="card-body p-4 text-center">
+      {% if inviter %}
+      {% url 'actor' inviter.username as inviter_url %}
+      <a href="{{ inviter_url }}" class="d-inline-block" tabindex="-1" aria-hidden="true">{% include 'moviebuff/components/avatar.html' with src=inviter.userprofile.avatar_url size=64 eager=True %}</a>
+      <p class="mt-2 mb-2">{% blocktranslate trimmed with name=inviter.userprofile.name url=inviter_url %}<a href="{{ url }}"><strong>{{ name }}</strong></a> invited you{% endblocktranslate %}</p>
+      <div class="d-flex justify-content-center mb-3">{% include 'fedi/components/follow_button.html' %}</div>
+      {% endif %}
       <h1 class="h3 mb-3">{% translate "Welcome to MovieBuff" %}</h1>
       {% include 'moviebuff/components/start_search.html' %}
     </div>

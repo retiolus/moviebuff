@@ -72,6 +72,7 @@ def ask_to_join(
     language: str = "",
     needs_approval: bool = True,
     invite: Invite | None = None,
+    invited_via: AbstractBaseUser | None = None,
     client_ip: str = "",
     may_send=lambda: True,
 ) -> SignUpRequest:
@@ -95,6 +96,7 @@ def ask_to_join(
             language=language,
             needs_approval=needs_approval and invite is None,
             invite=invite,
+            invited_via=invited_via,
             client_ip=client_ip[:45],
         )
         token = _new_link(asked) if mail.can_send() else ""
@@ -249,7 +251,7 @@ def accept(asked: SignUpRequest) -> AbstractBaseUser | None:
         if User.objects.filter(username__iexact=fresh.username).exists():
             raise NameTaken(fresh.username) from err
         raise
-    inviter = fresh.invite.created_by if fresh.invite_id else None
+    inviter = fresh.invite.created_by if fresh.invite_id else fresh.invited_via
     if fresh.terms_accepted_at is not None or inviter is not None:
         profile = get_or_create_profile(member)
         profile.terms_accepted_at = fresh.terms_accepted_at

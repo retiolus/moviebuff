@@ -12,6 +12,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from movies.models import Movie, Watched
+from users.invitations import via_token
 from users.models import (
     CONFIRM_WITHIN,
     REFUSAL_SHOWN_FOR,
@@ -376,6 +378,116 @@ class InvitationTests(TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertContains(response, "ran out just now", status_code=409)
         self.assertFalse(SignUpRequest.objects.exists())
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class InvitationLinkTests(TestCase):
+    """A member's sign-up link (``?via=``): it names them, and opens nothing."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.camille = get_user_model().objects.create_user("camille", password="pwd")
+        cls.film = Movie.objects.create(title="Seen by Camille", tmdb_poster_path="/camille.jpg")
+        Watched.objects.create(user=cls.camille, movie=cls.film, watched_date=timezone.now())
+        cls.via = via_token(cls.camille)
+
+    def brought_by(self, username="bob"):
+        return get_user_model().objects.get(username=username).userprofile.invited_by
+
+    @override_settings(REGISTRATION_MODE="open")
+    def test_the_page_names_the_member_with_their_films_and_carries_them_through_the_form(self):
+        page = self.client.get(reverse("register"), {"via": self.via})
+
+        self.assertContains(page, "invites you to MovieBuff")
+        self.assertContains(page, self.film.poster_url_small)
+        self.assertContains(page, f'<input type="hidden" name="via" value="{self.via}">', html=True)
+        self.assertContains(page, 'name="password1"')
+
+    @override_settings(REGISTRATION_MODE="open")
+    def test_a_form_sent_back_still_names_them(self):
+        response = asking(self.client, email="not an address", via=self.via)
+
+        self.assertContains(response, "invites you to MovieBuff")
+        self.assertContains(response, self.film.poster_url_small)
+
+    @override_settings(REGISTRATION_MODE="open")
+    def test_a_link_nobody_signed_or_for_nobody_to_show_is_ignored(self):
+        User = get_user_model()
+        gone = User.objects.create_user("gone", password="pwd", is_active=False)
+        held = []
+        for restriction in Restriction.values:
+            member = User.objects.create_user(f"held-{restriction}", password="pwd")
+            restrict(member, restriction=restriction)
+            held.append(member)
+        links = {
+            "a name written by hand": "camille",
+            "a signature changed": self.via[:-1] + ("A" if self.via[-1] != "A" else "B"),
+            "a byte no name holds": "\x00",
+            "a member gone": via_token(gone),
+            **{f"a member {m.username}": via_token(m) for m in held},
+        }
+        for name, via in links.items():
+            with self.subTest(name):
+                page = self.client.get(reverse("register"), {"via": via})
+
+                self.assertNotContains(page, "invites you to MovieBuff")
+                self.assertNotContains(page, 'name="via"')
+                self.assertContains(page, 'name="password1"')
+
+    @override_settings(REGISTRATION_MODE="open")
+    def test_an_open_server_makes_the_account_at_once_brought_by_them(self):
+        asking(self.client, via=self.via)
+
+        self.assertEqual(self.brought_by(), self.camille)
+
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_it_lets_nobody_past_the_moderators_and_outlasts_their_answer(self):
+        asking(self.client, via=self.via)
+
+        self.assertFalse(get_user_model().objects.filter(username="bob").exists())
+        asked = waiting_for_moderators().get()
+        self.assertEqual(asked.invited_via, self.camille)
+        accept(asked)
+        self.assertEqual(self.brought_by(), self.camille)
+
+    @MAILS
+    @override_settings(REGISTRATION_MODE="open")
+    def test_it_lets_nobody_past_the_address_and_outlasts_its_confirmation(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            asking(self.client, via=self.via)
+        self.assertFalse(get_user_model().objects.filter(username="bob").exists())
+
+        self.client.post(the_link())
+
+        self.assertEqual(self.brought_by(), self.camille)
+
+    @override_settings(REGISTRATION_MODE="closed")
+    def test_it_opens_no_closed_server(self):
+        page = self.client.get(reverse("register"), {"via": self.via})
+        asking(self.client, via=self.via)
+
+        self.assertNotContains(page, 'name="password1"')
+        self.assertNotContains(page, "invites you to MovieBuff")
+        self.assertFalse(SignUpRequest.objects.exists())
+
+    @override_settings(REGISTRATION_MODE="closed")
+    def test_an_invitation_code_names_its_own_maker_alone(self):
+        invite = an_invite()
+
+        page = self.client.get(reverse("register"), {"invite": invite.code, "via": self.via})
+        asking(self.client, invite=invite.code, via=self.via)
+
+        self.assertNotContains(page, "invites you to MovieBuff")
+        self.assertEqual(self.brought_by().username, "inviter")
+
+    @override_settings(REGISTRATION_MODE="approval")
+    def test_an_inviter_who_leaves_meanwhile_leaves_nothing_behind(self):
+        asking(self.client, via=self.via)
+        self.camille.delete()
+
+        accept(waiting_for_moderators().get())
+
+        self.assertIsNone(self.brought_by())
 
 
 @override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")

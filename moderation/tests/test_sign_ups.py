@@ -57,6 +57,14 @@ class SignUpQueueTests(TestCase):
         self.assertEqual(page.context["awaiting_address"], 1)
         self.assertEqual([row.username for row in refused.context["rows"]], ["carol"])
 
+    def test_a_request_says_whose_sign_up_link_brought_it(self):
+        camille = a_member("camille")
+        a_request("bob", invited_via=camille)
+
+        page = self.client.get(reverse("moderation_sign_ups"))
+
+        self.assertContains(page, "through @camille's link")
+
     def test_the_queue_comes_oldest_first_unless_asked_and_an_answer_keeps_the_order(self):
         bob, carol, dave = a_request("bob"), a_request("carol"), a_request("dave")
         for days, asked in enumerate([dave, carol, bob]):
