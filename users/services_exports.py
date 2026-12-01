@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from moviebuff.logs import log_evt
+from moviebuff.time_zones import counting_days_for
 
 from .models import EXPORT_EVERY, EXPORT_KEPT_FOR, DataExport
 
@@ -109,7 +110,7 @@ def build_export(export: DataExport) -> bool:
 
     descriptor, part = new_part_file()
     try:
-        with os.fdopen(descriptor, "wb") as out:
+        with os.fdopen(descriptor, "wb") as out, counting_days_for(export.user):
             write_archive(export.user, out)
         name = new_file_name(export.user)
         size = publish(part, name)

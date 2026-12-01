@@ -8,18 +8,20 @@ from operator import itemgetter
 from django.db.models.functions import ExtractYear
 from django.template.defaultfilters import floatformat
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from moviebuff.catalogue_language import genre_name
-from moviebuff.viewing_dates import recency
+from moviebuff.viewing_dates import recency, watched_day
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from movies.selectors import watched_movies
 from tv.models import TvWatch
 from tv.selectors import (
     episode_totals,
+    latest_watch_days,
     member_ratings,
     watched_shows,
     watching_shows,
@@ -410,17 +412,20 @@ def show_length(show, episodes):
 
 
 def what_the_reader_made_of(reader, movie_ids, show_ids) -> tuple[dict, dict]:
-    """Map each title to when ``reader`` last saw it and their grade, keyed ``(kind, id)``."""
+    """Map each title to the day ``reader`` last saw it and their grade, keyed ``(kind, id)``."""
     seen, graded = {}, {}
     if not reader.is_authenticated:
         return seen, graded
     for viewing in watched_movies(reader).filter(movie_id__in=movie_ids):
-        seen[("movie", viewing.movie_id)] = viewing.watched_date
+        seen[("movie", viewing.movie_id)] = viewing.watched_day
         graded[("movie", viewing.movie_id)] = viewing.grade
     wanted = set(show_ids)
+    days = latest_watch_days(reader, wanted)
     for show, when in (*watched_shows(reader), *watching_shows(reader)):
         if show.id in wanted:
-            seen[("tv", show.id)] = when
+            # A series nobody dated a viewing of stands on the day it was shelved.
+            shelved = timezone.localdate(when) if when else None
+            seen[("tv", show.id)] = days.get(show.id, shelved)
     for show_id, grade in member_ratings(reader, show_ids).items():
         graded[("tv", show_id)] = grade
     return seen, graded
@@ -443,7 +448,7 @@ def years_seen(user, visible: tuple[str, ...] | None = None) -> dict[str, set[in
     ):
         rows = (
             narrowed(model.objects.filter(user=user, watched_date__isnull=False, **extra), visible)
-            .annotate(seen_in=ExtractYear("watched_date"))
+            .annotate(seen_in=ExtractYear(watched_day()))
             .values_list(field, "seen_in")
             .distinct()
         )

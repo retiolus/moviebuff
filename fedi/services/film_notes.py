@@ -23,6 +23,7 @@ from fedi.services.movies import (
 )
 from fedi.utils import absolute_url
 from moviebuff.languages import sentence_language
+from moviebuff.time_zones import zone_named
 
 
 def _identifiers(movie) -> dict:
@@ -76,9 +77,9 @@ def viewing_body(watched, *, rewatch: bool = False, mentions: bool = False) -> d
         ACTION_FIELD: WATCHED,
     }
     if watched.watched_date:
-        # ActivityStreams 2.0 §4.5. Localised first: a just-logged viewing wears the member's
-        # zone, the row read back wears UTC, so half past midnight republished as the day before.
-        body["startTime"] = timezone.localtime(watched.watched_date).isoformat()
+        # ActivityStreams 2.0 §4.5, in the zone it was dated in: the offset says which day it was.
+        zone = zone_named(watched.watched_zone) or timezone.get_default_timezone()
+        body["startTime"] = timezone.localtime(watched.watched_date, zone).isoformat()
         body.update(start_time_precision(watched.watched_precision))
     if watched.rating is not None:
         body["rating"] = watched.rating

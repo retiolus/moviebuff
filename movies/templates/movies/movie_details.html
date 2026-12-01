@@ -125,7 +125,7 @@
                 <dl class="small mb-0">
                   <div class="d-flex justify-content-between gap-2">
                     <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% elif last_watched.watched_precision == "day" %}{% translate "Watched on" %}{% else %}{% translate "Watched" context "one viewing" %}{% endif %}</dt>
-                    <dd class="mb-0">{% viewing_time last_watched.watched_date last_watched.watched_precision %}</dd>
+                    <dd class="mb-0">{% viewing_time last_watched.watched_day last_watched.watched_precision %}</dd>
                   </div>
                   {% if diary|length > 1 %}
                     <div class="d-flex justify-content-between gap-2 mt-1">

@@ -1,6 +1,7 @@
 """When a viewing happened, as precisely as the member remembers it.
 
-A month or year is stored as its first day at local midnight; an undated viewing sorts oldest.
+Stored as an instant and the zone it was dated in, whose day it is wherever it is read. A month or
+year is its first day at midnight there; an undated viewing sorts oldest.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from typing import TYPE_CHECKING
 
 from django import forms
 from django.db import models
-from django.db.models import F
+from django.db.models import F, Func
+from django.db.models.functions import Cast
 from django.utils import timezone, translation
 from django.utils.dates import MONTHS, MONTHS_3, MONTHS_ALT, MONTHS_AP
 from django.utils.formats import date_format
@@ -24,6 +26,7 @@ from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 from .countries import DATE_ORDERS, date_order, reference_country
+from .time_zones import active_zone_name, zone_named
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
@@ -57,6 +60,37 @@ def precision_field() -> models.CharField:
     return models.CharField(
         max_length=7, choices=Precision.choices, default=Precision.DAY, db_default=Precision.DAY
     )
+
+
+def zone_field() -> models.CharField:
+    """The zone ``watched_date`` was dated in: a new row takes the one days are counted in."""
+    return models.CharField(max_length=64, default=active_zone_name)
+
+
+def day_in(moment: datetime.datetime | None, zone: str) -> datetime.date | None:
+    """The day ``moment`` fell on in ``zone``, the zone a viewing was dated in."""
+    if moment is None:
+        return None
+    return timezone.localdate(moment, zone_named(zone) or timezone.get_default_timezone())
+
+
+class DatedViewing:
+    """The calendar day of a row carrying ``watched_date`` and ``watched_zone``."""
+
+    @property
+    def watched_day(self) -> datetime.date | None:
+        return day_in(self.watched_date, self.watched_zone)
+
+
+def watched_day(prefix: str = "") -> Cast:
+    """The day a viewing was dated to, in its own zone, computed by the database."""
+    local = Func(
+        F(f"{prefix}watched_zone"),
+        F(f"{prefix}watched_date"),
+        function="timezone",
+        output_field=models.DateTimeField(),
+    )
+    return Cast(local, models.DateField())
 
 
 def dated_as_precise(prefix: str) -> models.CheckConstraint:
@@ -171,31 +205,50 @@ def recorded_moment() -> datetime.datetime | None:
     return min(start_of(day, Precision.DAY), timezone.now()) if day is not None else None
 
 
-def last_moment_of(moment: datetime.datetime, precision: str) -> datetime.datetime:
+def last_moment_of(moment: datetime.datetime, precision: str, zone: str = "") -> datetime.datetime:
     """The latest instant a date at ``precision`` may stand for, and never later than now."""
     if precision not in (Precision.YEAR, Precision.MONTH):
         return moment
-    return min(end_of(moment, precision), timezone.now())
+    return min(end_of(moment, precision, zone), timezone.now())
 
 
-def end_of(moment: datetime.datetime | None, precision: str) -> datetime.datetime | None:
-    """The last instant of the day, month or year a viewing is dated to, ``None`` if undated."""
+def end_of(
+    moment: datetime.datetime | None, precision: str, zone: str = ""
+) -> datetime.datetime | None:
+    """The last instant of the day, month or year a viewing is dated to in ``zone``.
+
+    ``None`` if undated; without ``zone``, the one days are counted in.
+    """
+    last = _last_day(moment, precision, zone)
+    if last is None:
+        return None
+    where = zone_named(zone) or timezone.get_current_timezone()
+    return timezone.make_aware(datetime.datetime.combine(last, datetime.time.max), where)
+
+
+def _last_day(moment: datetime.datetime | None, precision: str, zone: str) -> datetime.date | None:
     if moment is None:
         return None
-    day = local_day(moment)
+    day = timezone.localdate(moment, zone_named(zone) or timezone.get_current_timezone())
     if precision == Precision.YEAR:
-        day = day.replace(month=12, day=31)
-    elif precision == Precision.MONTH:
-        day = day.replace(day=calendar.monthrange(day.year, day.month)[1])
-    return timezone.make_aware(datetime.datetime.combine(day, datetime.time.max))
+        return day.replace(month=12, day=31)
+    if precision == Precision.MONTH:
+        return day.replace(day=calendar.monthrange(day.year, day.month)[1])
+    return day
+
+
+def date_of(row) -> tuple:
+    """A viewing's date as :func:`redated` compares it."""
+    return row.watched_date, row.watched_precision, row.watched_zone
 
 
 def redated(was: tuple | None, now: tuple) -> bool:
     """Whether a viewing is new or now names another day, month or year than ``was``.
 
-    By period, not instant: a day-only form re-saves a timed viewing at midnight.
+    By period, not instant: a day-only form re-saves a timed viewing at midnight. Each is a
+    :func:`date_of` triple.
     """
-    return was is None or end_of(*was) != end_of(*now)
+    return was is None or _last_day(*was) != _last_day(*now)
 
 
 UNREADABLE = _("This date could not be read.")
@@ -325,12 +378,13 @@ class ViewingDateForm(forms.Form):
         drawn = self.data.get("date_order") if self.is_bound else None
         self.date_order = drawn if drawn in DATE_ORDERS else figures_order(reader)
         self._explain_the_box()
-        moment, precision = self.held_date = self._held()
-        # A ModelForm prefers the instance over a field's own initial, so the box is filled here in
-        # local time.
-        if moment is None and precision != Precision.UNKNOWN:
-            moment = timezone.now()
-        self.initial["watched_date"] = in_figures(moment, precision, self.date_order)
+        moment, precision, zone = self.held_date = self._held()
+        # A ModelForm prefers the instance over a field's own initial, so the box is filled here, in
+        # the zone the date was given in.
+        day = day_in(moment, zone) if moment is not None else None
+        if day is None and precision != Precision.UNKNOWN:
+            day = timezone.localdate()
+        self.initial["watched_date"] = in_figures(day, precision, self.date_order)
 
     def _explain_the_box(self) -> None:
         field = self.fields["watched_date"]
@@ -347,14 +401,15 @@ class ViewingDateForm(forms.Form):
             "year": in_figures(today, Precision.YEAR, self.date_order),
         }
 
-    def _held(self) -> tuple[datetime.datetime | None, str]:
-        """The date already on the viewing, from the instance or ``initial``; today when none."""
+    def _held(self) -> tuple[datetime.datetime | None, str, str]:
+        """The date already on the viewing and its zone, from the instance or ``initial``."""
         instance = getattr(self, "instance", None)
         if instance is not None:
-            return instance.watched_date, instance.watched_precision
+            return instance.watched_date, instance.watched_precision, instance.watched_zone
         if "watched_precision" not in self.initial:
-            return None, Precision.DAY
-        return self.initial.get("watched_date"), self.initial["watched_precision"]
+            return None, Precision.DAY, active_zone_name()
+        zone = self.initial.get("watched_zone") or active_zone_name()
+        return self.initial.get("watched_date"), self.initial["watched_precision"], zone
 
     @property
     def today(self) -> str:
@@ -372,24 +427,38 @@ class ViewingDateForm(forms.Form):
         if "watched_date" in self.errors:
             return cleaned
         day, precision = cleaned["watched_date"]
-        if day is not None and is_still_to_come(day, precision):
+        # The date held, typed again from a zone still a day behind, is not one to come.
+        if (
+            day is not None
+            and is_still_to_come(day, precision)
+            and not self._held_again(day, precision)
+        ):
             self.add_error("watched_date", STILL_TO_COME)
             return cleaned
-        moment = self._stored_at(day) if precision == Precision.DAY else None
-        if day is not None and moment is None:
-            moment = start_of(day, precision)
+        moment, zone = self._stored_at(day, precision) if day is not None else (None, "")
         cleaned["watched_date"], cleaned["watched_precision"] = moment, precision
+        cleaned["watched_zone"] = zone or active_zone_name()
         instance = getattr(self, "instance", None)
         if instance is not None:
             instance.watched_date, instance.watched_precision = moment, precision
+            instance.watched_zone = cleaned["watched_zone"]
         return cleaned
 
-    def _stored_at(self, day: datetime.date) -> datetime.datetime:
-        held, precision = self.held_date
+    def _held_again(self, day: datetime.date, precision: str) -> bool:
+        held, held_precision, zone = self.held_date
+        return held is not None and held_precision == precision and day_in(held, zone) == day
+
+    def _stored_at(self, day: datetime.date, precision: str) -> tuple[datetime.datetime, str]:
+        """The moment a date typed stands for, and the zone it is read in.
+
+        The date already held, typed again, keeps its moment and zone: it moves for no trip.
+        """
+        held, _precision, zone = self.held_date
         today = timezone.localdate()
-        kept = held is not None and precision == Precision.DAY and timezone.localdate(held) == day
-        if kept and (self.logged or day != today):
-            return held
-        if day == today:
-            return timezone.now()
-        return start_of(day, Precision.DAY)
+        if self._held_again(day, precision) and (
+            self.logged or precision != Precision.DAY or day != today
+        ):
+            return held, zone
+        if precision == Precision.DAY and day == today:
+            return timezone.now(), active_zone_name()
+        return start_of(day, precision), active_zone_name()

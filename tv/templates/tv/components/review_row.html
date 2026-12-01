@@ -14,11 +14,11 @@
       {% if review.permalink %}
         {% translate "Open here" as open_here %}
         <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
-          {% viewing_time review.watched_date review.watched_precision %}
+          {% viewing_time review.watched_day review.watched_precision %}
           <span class="visually-hidden">{{ open_here }}</span>
         </a>
       {% else %}
-        {% viewing_time review.watched_date review.watched_precision "text-secondary" %}
+        {% viewing_time review.watched_day review.watched_precision "text-secondary" %}
       {% endif %}
       {% if review.source %}<span class="quiet-badge">{{ review.source }}</span>{% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}

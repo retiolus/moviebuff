@@ -144,7 +144,7 @@ def movie_details(request, movie_id):
             "last_watched": diary[0] if diary else None,
             "watched_today": any(
                 entry.watched_precision == Precision.DAY
-                and timezone.localdate(entry.watched_date) == timezone.localdate()
+                and entry.watched_day == timezone.localdate()
                 for entry in diary
             ),
             # The card offers to take a lone viewing back; several come off one at a time.
@@ -372,6 +372,7 @@ def watch_again(request, movie_id):
                 request.user,
                 Watched(user=request.user, movie=movie),
                 watched_date=form.cleaned_data["watched_date"],
+                watched_zone=form.cleaned_data["watched_zone"],
                 watched_precision=form.cleaned_data["watched_precision"],
                 rating=None,
                 review="",
@@ -468,6 +469,7 @@ def _log_viewing(request, entry):
                     request.user,
                     entry,
                     watched_date=form.cleaned_data["watched_date"],
+                    watched_zone=form.cleaned_data["watched_zone"],
                     watched_precision=form.cleaned_data["watched_precision"],
                     rating=form.cleaned_data["rating"],
                     review=form.cleaned_data["review"],

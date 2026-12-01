@@ -9,7 +9,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.shelf_rows import retract
-from moviebuff.viewing_dates import Precision, is_news, redated
+from moviebuff.time_zones import active_zone_name
+from moviebuff.viewing_dates import Precision, date_of, is_news, redated
 from moviebuff.viewings import (
     BARE,
     NotOutYet,
@@ -65,6 +66,7 @@ def log_viewing(
     review,
     spoiler,
     visibility,
+    watched_zone="",
     language="",
     announce=False,
     imported=False,
@@ -73,8 +75,10 @@ def log_viewing(
     """Write a new viewing of a film, or correct one; ``None`` when nothing changed.
 
     The grade stays on the first viewing; ``imported`` sends nothing and may write an earlier one.
-    A new viewing dates an undated one, unless it is a ``rewatch``.
+    A new viewing dates an undated one, unless it is a ``rewatch``. ``watched_zone`` is the one the
+    date was given in, by default the one days are counted in.
     """
+    watched_zone = watched_zone or active_zone_name()
     dated_now = False
     with transaction.atomic():
         one_gesture_at_a_time(user)
@@ -98,6 +102,7 @@ def log_viewing(
                 stored.watched_date if stored else None,
                 watched_date,
                 watched_precision,
+                watched_zone,
                 others,
             )
         holder, holds_the_grade = beside_the_grade_holder(entry, watched_date, others)
@@ -107,6 +112,7 @@ def log_viewing(
             grade = given[0]
         at = graded_at(grade, given, imported=imported)
         entry.watched_date, entry.watched_precision = watched_date, watched_precision
+        entry.watched_zone = watched_zone
         entry.visibility = visibility
         entry.rating, entry.review, entry.spoiler, entry.language = (
             grade if holds_the_grade else BARE
@@ -136,8 +142,8 @@ def log_viewing(
                 news=not imported and review_written(holder.review, held),
                 quiet=imported,
             )
-        was = (stored.watched_date, stored.watched_precision) if stored is not None else None
-        if not imported and redated(was, (watched_date, watched_precision)):
+        was = date_of(stored) if stored is not None else None
+        if not imported and redated(was, date_of(entry)):
             _off_the_watchlist(entry)
     return entry
 
@@ -160,6 +166,7 @@ def remove_viewing(entry, *, forget=False):
             movie=entry.movie,
             watched_date=entry.watched_date,
             watched_precision=entry.watched_precision,
+            watched_zone=entry.watched_zone,
             source=entry.source,
         )
         viewing_taken_back(entry, destroyed=retract(entry, forget=forget))

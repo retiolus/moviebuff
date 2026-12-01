@@ -6,7 +6,7 @@ import datetime
 
 from django.db.models import F
 
-from moviebuff.year_review import FEWEST_VIEWINGS, bounds, titles_seen_in
+from moviebuff.year_review import FEWEST_VIEWINGS, in_year, titles_seen_in
 from movies.models import Watched
 
 from .models import BannerDismissal, Recap
@@ -39,9 +39,8 @@ def banner(user, today: datetime.date) -> dict | None:
     year = banner_year(user, today)
     if year is None:
         return None
-    start, end = bounds(year)
     seen = (
-        Watched.objects.filter(user=user, watched_date__gte=start, watched_date__lt=end)
+        in_year(Watched.objects.filter(user=user), year)
         .exclude(movie__tmdb_poster_path="")
         .select_related("movie")
         .order_by(F("rating").desc(nulls_last=True), "-watched_date")

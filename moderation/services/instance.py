@@ -7,6 +7,8 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from moviebuff.time_zones import server_day
+
 from ..models import Announcement, AnnouncementDismissal, InstanceInfo, ModerationAction, ServerRule
 from ..selectors import ANNOUNCEMENTS_GENERATION
 from .log import record
@@ -115,7 +117,7 @@ def instance_update(*, by, **fields) -> InstanceInfo:
     ]
     for name in changed:
         setattr(info, name, (fields[name] or "").strip())
-    today = timezone.localdate()
+    today = server_day()
     if "terms" in changed:
         info.terms_updated_on = today
     if "privacy" in changed:

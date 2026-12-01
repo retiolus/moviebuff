@@ -110,6 +110,7 @@ def watch_written(
         verb=verb,
         watched_date=watch.watched_date,
         watched_precision=watch.watched_precision,
+        watched_zone=watch.watched_zone,
         delivered=published,
         sent=sent,
         watched=spans,

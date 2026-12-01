@@ -65,6 +65,7 @@ def reference(watch, stamped) -> str:
 
     The day is the play's, else the day the event arrived: a replay lands on the row it wrote.
     """
+    # The member's day, as the rewatch check reads it: two days there are never one name.
     day = timezone.localdate(watch.played_at or stamped)
     return f"{watch.item_id}:{day.isoformat()}"[:255]
 

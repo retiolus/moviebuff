@@ -25,6 +25,7 @@ from imports.models import (
     PlexSignIn,
 )
 from moviebuff.refusals import said
+from moviebuff.time_zones import counting_days_for
 from users.models import language_of
 from users.selectors_restrictions import is_held_back
 
@@ -65,8 +66,8 @@ def _run(task, job_id, step, batch, again, language, running):
     if not _claim(job, running, retried=bool(task.request.retries)):
         return
     # What a step writes is read later on the member's pages: in the language the
-    # page that started it was read in, else the one they chose.
-    with translation.override(language or language_of(job.user)):
+    # page that started it was read in, else the one they chose, and in their days.
+    with translation.override(language or language_of(job.user)), counting_days_for(job.user):
         _run_step(task, job, step, batch, again, language)
 
 
@@ -171,7 +172,8 @@ def pull_plex(sign_in_id):
     schedule_reading_end(sign_in)
     error = ""
     try:
-        job, missed = plex.pull(sign_in, token)
+        with counting_days_for(sign_in.user):
+            job, missed = plex.pull(sign_in, token)
     except plex.NothingRead as nothing:
         error = " ".join(_missed(sign_in.user, *each) for each in nothing.missed) or (
             _written_for(sign_in.user, _("Your Plex could not be read. %(reason)s"), _why(nothing))

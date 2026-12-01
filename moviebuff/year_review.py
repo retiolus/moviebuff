@@ -1,6 +1,6 @@
 """A member's year in films and series: each title once in every year it was seen.
 
-Cut in the server's time zone, where a month or a year is stored at midnight: elsewhere it shifts.
+Cut in the member's time zone, where a month or a year is stored at midnight: elsewhere it shifts.
 """
 
 from __future__ import annotations
@@ -10,11 +10,11 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from django.db.models import Q
+from django.db.models.functions import ExtractYear
 from django.urls import reverse
-from django.utils import timezone
 
 from moviebuff.shelves import MOVIE, SERIES, decade_of
-from moviebuff.viewing_dates import OLDEST_FIRST, Precision
+from moviebuff.viewing_dates import OLDEST_FIRST, Precision, day_in, watched_day
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
 from people.models import Credit
@@ -37,15 +37,17 @@ class Viewing:
     when: datetime.datetime
     precision: str
     rating: float | None = None
+    # The zone it was dated in, whose day it is.
+    zone: str = ""
 
     @property
     def day(self) -> datetime.date | None:
-        return timezone.localdate(self.when) if self.precision == Precision.DAY else None
+        return day_in(self.when, self.zone) if self.precision == Precision.DAY else None
 
     @property
     def month(self) -> int | None:
         if self.precision in (Precision.DAY, Precision.MONTH):
-            return timezone.localtime(self.when).month
+            return day_in(self.when, self.zone).month
         return None
 
 
@@ -59,13 +61,9 @@ class Year:
     reviews: int = 0
 
 
-def bounds(year: int) -> tuple[datetime.datetime, datetime.datetime]:
-    """The first moment of ``year`` and of the year after, in the server's zone."""
-    zone = timezone.get_current_timezone()
-    return (
-        datetime.datetime(year, 1, 1, tzinfo=zone),
-        datetime.datetime(year + 1, 1, 1, tzinfo=zone),
-    )
+def in_year(rows, year: int):
+    """The viewings among ``rows`` dated in ``year``, each by its own day."""
+    return rows.alias(seen_on=watched_day()).filter(seen_on__year=year)
 
 
 def years_logged(user, visible: tuple[str, ...] | None = None) -> list[int]:
@@ -75,7 +73,8 @@ def years_logged(user, visible: tuple[str, ...] | None = None) -> list[int]:
         narrowed(Watched.objects.filter(user=user), visible),
         narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible),
     ):
-        years.update(day.year for day in rows.dates("watched_date", "year"))
+        dated = rows.filter(watched_date__isnull=False)
+        years.update(dated.values_list(ExtractYear(watched_day()), flat=True).distinct())
     return sorted(years, reverse=True)
 
 
@@ -89,10 +88,8 @@ def _firsts(rows, key):
 
 def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
     """The films ``user`` saw in ``year``, each by its first viewing that year, and its grade."""
-    start, end = bounds(year)
     rows = list(
-        narrowed(Watched.objects.filter(user=user), visible)
-        .filter(watched_date__gte=start, watched_date__lt=end)
+        in_year(narrowed(Watched.objects.filter(user=user), visible), year)
         .select_related("movie")
         .order_by(*OLDEST_FIRST)
     )
@@ -105,7 +102,12 @@ def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
         ).values_list("movie_id", "rating")
     )
     return [
-        (row.movie, Viewing(row.watched_date, row.watched_precision, graded.get(row.movie_id)))
+        (
+            row.movie,
+            Viewing(
+                row.watched_date, row.watched_precision, graded.get(row.movie_id), row.watched_zone
+            ),
+        )
         for row in _firsts(rows, lambda row: row.movie_id)
     ]
 
@@ -115,26 +117,25 @@ def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> li
 
     Episode rows only: a season marked watched writes a row of its own beside its episodes'.
     """
-    start, end = bounds(year)
     rows = (
-        narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible)
-        .filter(watched_date__gte=start, watched_date__lt=end)
+        in_year(narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible), year)
         .select_related("episode__season__show")
         .order_by(*OLDEST_FIRST)
     )
     return [
-        (row.episode.season.show, Viewing(row.watched_date, row.watched_precision))
+        (
+            row.episode.season.show,
+            Viewing(row.watched_date, row.watched_precision, zone=row.watched_zone),
+        )
         for row in _firsts(rows, lambda row: row.episode_id)
     ]
 
 
 def titles_seen_in(user, year: int) -> int:
     """How many films and episodes ``user`` saw in ``year``, in two counting queries."""
-    start, end = bounds(year)
-    dated = {"watched_date__gte": start, "watched_date__lt": end}
-    films = Watched.objects.filter(user=user, **dated).values("movie_id").distinct().count()
+    films = in_year(Watched.objects.filter(user=user), year).values("movie_id").distinct().count()
     episodes = (
-        TvWatch.objects.filter(user=user, episode__isnull=False, **dated)
+        in_year(TvWatch.objects.filter(user=user, episode__isnull=False), year)
         .values("episode_id")
         .distinct()
         .count()
@@ -144,9 +145,8 @@ def titles_seen_in(user, year: int) -> int:
 
 def read_year(user, year: int, visible: tuple[str, ...] | None = None) -> Year:
     """Read everything a year is drawn from, in a handful of queries."""
-    start, end = bounds(year)
     reviews = sum(
-        narrowed(rows, visible).filter(watched_date__gte=start, watched_date__lt=end).count()
+        in_year(narrowed(rows, visible), year).count()
         for rows in (
             Watched.objects.filter(user=user).exclude(review=""),
             TvWatch.objects.filter(user=user).exclude(review=""),

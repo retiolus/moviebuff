@@ -291,8 +291,9 @@ def _left_out(item) -> str:
 
 
 def _last_seen(user, subject) -> dict:
-    last = last_episode_seen(user, subject)
-    return {"watched_date": last, "watched_precision": Precision.DAY if last else Precision.UNKNOWN}
+    last, zone = last_episode_seen(user, subject)
+    precision = Precision.DAY if last else Precision.UNKNOWN
+    return {"watched_date": last, "watched_precision": precision, "watched_zone": zone}
 
 
 def _reported(done, said) -> str:

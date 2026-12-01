@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:03+0100\n"
+"POT-Creation-Date: 2026-12-01 22:40+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -3122,13 +3122,13 @@ msgid "Shown until"
 msgstr "Erakutsiko da honetara arte"
 
 #: moderation/forms.py
-#, python-format
-msgid "In the server's time zone, %(zone)s."
+#, fuzzy, python-format
+msgid "In your time zone, %(zone)s."
 msgstr "Zerbitzariaren ordu-eremuan, %(zone)s."
 
 #: moderation/forms.py
-#, python-format
-msgid "In the server's time zone, %(zone)s. Empty: until it is ended."
+#, fuzzy, python-format
+msgid "In your time zone, %(zone)s. Empty: until it is ended."
 msgstr "Zerbitzariaren ordu-eremuan, %(zone)s. Hutsik: amaitzen den arte."
 
 #: moderation/forms.py
@@ -9634,6 +9634,46 @@ msgctxt "the date an old post carries, this year"
 msgid "M j"
 msgstr "M j"
 
+#: moviebuff/time_zones.py
+msgid "Africa"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "America"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Antarctica"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Arctic"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Asia"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Atlantic"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Australia"
+msgstr "Australia"
+
+#: moviebuff/time_zones.py
+msgid "Europe"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Indian Ocean"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Pacific"
+msgstr ""
+
 #: moviebuff/viewing_dates.py
 msgid "On a day"
 msgstr "Egun batean"
@@ -12422,6 +12462,15 @@ msgstr "Jarraitu nire nabigatzailearen ezarpenei"
 #: users/templates/users/settings.html
 msgid "The language this site is shown in, on every browser you sign in from."
 msgstr "Webgune hau erakusteko hizkuntza, saioa hasten duzun nabigatzaile guztietan."
+
+#: users/templates/users/settings.html
+msgid "Time zone"
+msgstr ""
+
+#: users/templates/users/settings.html
+#, fuzzy, python-format
+msgid "Follow my browser (%(zone)s)"
+msgstr "Jarraitu nire nabigatzailearen ezarpenei"
 
 #: users/templates/users/settings.html
 msgid "Appearance"

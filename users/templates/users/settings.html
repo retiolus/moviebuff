@@ -52,6 +52,22 @@
     <div class="form-text">{% translate "The language this site is shown in, on every browser you sign in from." %}</div>
   </div>
   <div class="mb-3">
+    <label for="id_time_zone" class="form-label">{% translate "Time zone" %}</label>
+    <select class="form-select" id="id_time_zone" name="time_zone">
+      {% comment %}Empty is no choice: the browser keeps deciding, at every visit.{% endcomment %}
+      <option value=""{% if not profile.time_zone %} selected{% endif %}>{% if profile.browser_time_zone %}{% blocktranslate with zone=profile.browser_time_zone %}Follow my browser ({{ zone }}){% endblocktranslate %}{% else %}{% translate "Follow my browser" %}{% endif %}</option>
+      <option value="UTC"{% if profile.time_zone == "UTC" %} selected{% endif %}>UTC</option>
+      {% if time_zone_unlisted %}<option value="{{ time_zone_unlisted }}" selected>{{ time_zone_unlisted }}</option>{% endif %}
+      {% for region, cities in time_zone_regions %}
+      <optgroup label="{{ region }}">
+        {% for name, city in cities %}
+        <option value="{{ name }}"{% if name == profile.time_zone %} selected{% endif %}>{{ city }}</option>
+        {% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
     <label for="id_appearance" class="form-label">{% translate "Appearance" %}</label>
     <select class="form-select" id="id_appearance" name="appearance">
       {% for value, label in appearances %}

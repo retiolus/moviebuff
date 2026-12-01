@@ -152,14 +152,14 @@ def _same_day(viewing, day) -> bool:
         day is not None
         and viewing.watched_date is not None
         and viewing.watched_precision == Precision.DAY
-        and timezone.localdate(viewing.watched_date) == day
+        and viewing.watched_day == day
     )
 
 
 def _same_month_or_year(viewing, day) -> bool:
     if day is None or viewing.watched_date is None:
         return False
-    logged = timezone.localdate(viewing.watched_date)
+    logged = viewing.watched_day
     if viewing.watched_precision == Precision.MONTH:
         return (logged.year, logged.month) == (day.year, day.month)
     return viewing.watched_precision == Precision.YEAR and logged.year == day.year

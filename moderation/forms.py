@@ -186,11 +186,9 @@ class AnnouncementForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         zone = timezone.get_current_timezone_name()
-        self.fields["starts_at"].help_text = _("In the server's time zone, %(zone)s.") % {
-            "zone": zone
-        }
+        self.fields["starts_at"].help_text = _("In your time zone, %(zone)s.") % {"zone": zone}
         self.fields["ends_at"].help_text = _(
-            "In the server's time zone, %(zone)s. Empty: until it is ended."
+            "In your time zone, %(zone)s. Empty: until it is ended."
         ) % {"zone": zone}
 
     def clean(self):

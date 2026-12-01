@@ -89,7 +89,7 @@ activity's) are trimmed:
 | Field | Meaning |
 | --- | --- |
 | `tag` | Exactly **one** catalogue item (`Movie`, `TVShow`, `TVSeason`) with `href` pointing at its document here, then `Hashtag`s (`#Movie`/`#TV`, `#Watched`, `#Rated`), then the `Mention`s and `Hashtag`s of the review (see below). An episode's note names its season: a catalogue files no episode, and the `tv` object still says which episode it was. |
-| `startTime` | When the viewing happened, with the member's UTC offset. A month or a year is sent as its first day. Absent when undated. |
+| `startTime` | When the viewing happened, with the UTC offset of the zone the member dated it in: its date is the member's day. A month or a year is sent as its first day. Absent when undated. |
 | `startTimePrecision` | `month` or `year` when `startTime` stands for no more than that; absent for a day. Read first; a note without it is read from an English `content` ("in March 2015", "in 2015"), so a MovieBuff that predates the field reads a translated note's month or year as its first day. |
 | `contentMap` | `{"<language>": <content>}`, one key, the same text as `content`, only when the entry has a review whose author said its language. The key is the bare primary subtag (`fr`, not `fr-FR`). The sentence before the review is then written in that language when this server is translated into it ("Vu … en mars 2015."), in English otherwise; without a review, it is always English. |
 | `movie` | `tmdb_id` (int) and `imdb_id` (string), each sent when known. Films only. |

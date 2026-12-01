@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:03+0100\n"
+"POT-Creation-Date: 2026-12-01 22:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -3059,12 +3059,12 @@ msgstr ""
 
 #: moderation/forms.py
 #, python-format
-msgid "In the server's time zone, %(zone)s."
+msgid "In your time zone, %(zone)s."
 msgstr ""
 
 #: moderation/forms.py
 #, python-format
-msgid "In the server's time zone, %(zone)s. Empty: until it is ended."
+msgid "In your time zone, %(zone)s. Empty: until it is ended."
 msgstr ""
 
 #: moderation/forms.py
@@ -9522,6 +9522,46 @@ msgctxt "the date an old post carries, this year"
 msgid "M j"
 msgstr ""
 
+#: moviebuff/time_zones.py
+msgid "Africa"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "America"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Antarctica"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Arctic"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Asia"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Atlantic"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Australia"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Europe"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Indian Ocean"
+msgstr ""
+
+#: moviebuff/time_zones.py
+msgid "Pacific"
+msgstr ""
+
 #: moviebuff/viewing_dates.py
 msgid "On a day"
 msgstr ""
@@ -12219,6 +12259,15 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "The language this site is shown in, on every browser you sign in from."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Time zone"
+msgstr ""
+
+#: users/templates/users/settings.html
+#, python-format
+msgid "Follow my browser (%(zone)s)"
 msgstr ""
 
 #: users/templates/users/settings.html

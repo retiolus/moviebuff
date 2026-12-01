@@ -38,7 +38,8 @@ from moviebuff.shelf_rows import (
     tell_retracted,
 )
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
-from moviebuff.viewing_dates import Precision
+from moviebuff.time_zones import active_zone_name
+from moviebuff.viewing_dates import Precision, date_of
 from moviebuff.viewings import (
     NOTHING_CHANGED,
     POSTED_AGAIN,
@@ -435,8 +436,7 @@ def _retract_flags(user, subject):
     today = timezone.localdate()
     return {
         "watched_today": any(
-            watch.watched_precision == Precision.DAY
-            and timezone.localdate(watch.watched_date) == today
+            watch.watched_precision == Precision.DAY and watch.watched_day == today
             for watch in TvWatch.objects.filter(user=user, **{subject_field(subject): subject})
         ),
         "watchlist_asks": asks_before_retracting(watchlist_entry(user, subject)),
@@ -503,6 +503,7 @@ def tv_watch_again(request, level, subject_id):
             user=request.user,
             watched_date=form.cleaned_data["watched_date"],
             watched_precision=form.cleaned_data["watched_precision"],
+            watched_zone=form.cleaned_data["watched_zone"],
             visibility=form.cleaned_data["visibility"] or default_for(request.user),
             **{subject_field(subject): subject},
         )
@@ -545,11 +546,12 @@ def tv_log(request, level, subject_id):
     if entry is None and (refusal := _not_out_yet(request, subject)):
         return refusal
     if entry is None:
-        moment, precision = finished_on(request.user, subject) or (None, Precision.DAY)
+        moment, precision, zone = finished_on(request.user, subject) or (None, Precision.DAY, "")
         entry = TvWatch(
             user=request.user,
             watched_date=moment,
             watched_precision=precision,
+            watched_zone=zone or active_zone_name(),
             **{subject_field(subject): subject},
         )
     return _log_viewing(request, subject, entry)
@@ -644,6 +646,7 @@ def tv_mark_watched(request, level, subject_id):
                 episodes_unwatched=unwatched,
                 watched_date=form.cleaned_data["watched_date"],
                 watched_precision=form.cleaned_data["watched_precision"],
+                watched_zone=form.cleaned_data["watched_zone"],
                 rating=form.cleaned_data["rating"],
                 review=form.cleaned_data["review"],
                 spoiler=form.cleaned_data["spoiler"],
@@ -927,11 +930,13 @@ def _mark_initial(user, subject, entry, *, may_be_finished=True):
     if entry is None:
         initial = {"visibility": default_for(user), "language": language}
         if may_be_finished and (finished := finished_on(user, subject)):
-            initial["watched_date"], initial["watched_precision"] = finished
+            moment, precision, zone = finished
+            initial.update(watched_date=moment, watched_precision=precision, watched_zone=zone)
         return initial
     initial = {
         "watched_date": entry.watched_date,
         "watched_precision": entry.watched_precision,
+        "watched_zone": entry.watched_zone,
         "review": entry.review,
         "spoiler": entry.spoiler,
         "language": language,
@@ -954,11 +959,7 @@ def _log_viewing(request, subject, entry):
     graded = holder if holder is not None and holder.pk != entry.pk else None
     if request.method == "POST":
         # Read before the form binds: validating it writes the new day onto the row.
-        was = (
-            (entry.watched_date, entry.watched_precision)
-            if entry is not None and entry.pk
-            else None
-        )
+        was = date_of(entry) if entry is not None and entry.pk else None
         published_for = entry.visibility if entry is not None and entry.activity_id else None
         form = TvWatchForm(request.POST, instance=entry, reader=request.user, graded=graded)
         written = refused = None

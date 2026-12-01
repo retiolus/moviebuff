@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:03+0100\n"
+"POT-Creation-Date: 2026-12-01 22:40+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -3057,13 +3057,13 @@ msgstr "Affichée jusqu’au"
 
 #: moderation/forms.py
 #, python-format
-msgid "In the server's time zone, %(zone)s."
-msgstr "Dans le fuseau horaire du serveur, %(zone)s."
+msgid "In your time zone, %(zone)s."
+msgstr "Dans votre fuseau horaire, %(zone)s."
 
 #: moderation/forms.py
 #, python-format
-msgid "In the server's time zone, %(zone)s. Empty: until it is ended."
-msgstr "Dans le fuseau horaire du serveur, %(zone)s. Vide : jusqu’à ce qu’on y mette fin."
+msgid "In your time zone, %(zone)s. Empty: until it is ended."
+msgstr "Dans votre fuseau horaire, %(zone)s. Vide : jusqu’à ce qu’on y mette fin."
 
 #: moderation/forms.py
 msgid "It can't end before it starts."
@@ -9520,6 +9520,46 @@ msgctxt "the date an old post carries, this year"
 msgid "M j"
 msgstr "j b"
 
+#: moviebuff/time_zones.py
+msgid "Africa"
+msgstr "Afrique"
+
+#: moviebuff/time_zones.py
+msgid "America"
+msgstr "Amérique"
+
+#: moviebuff/time_zones.py
+msgid "Antarctica"
+msgstr "Antarctique"
+
+#: moviebuff/time_zones.py
+msgid "Arctic"
+msgstr "Arctique"
+
+#: moviebuff/time_zones.py
+msgid "Asia"
+msgstr "Asie"
+
+#: moviebuff/time_zones.py
+msgid "Atlantic"
+msgstr "Atlantique"
+
+#: moviebuff/time_zones.py
+msgid "Australia"
+msgstr "Australie"
+
+#: moviebuff/time_zones.py
+msgid "Europe"
+msgstr "Europe"
+
+#: moviebuff/time_zones.py
+msgid "Indian Ocean"
+msgstr "océan Indien"
+
+#: moviebuff/time_zones.py
+msgid "Pacific"
+msgstr "Pacifique"
+
 #: moviebuff/viewing_dates.py
 msgid "On a day"
 msgstr "Un jour précis"
@@ -12218,6 +12258,15 @@ msgstr "Suivre mon navigateur"
 #: users/templates/users/settings.html
 msgid "The language this site is shown in, on every browser you sign in from."
 msgstr "La langue d’affichage du site, sur tous les navigateurs depuis lesquels vous vous connectez."
+
+#: users/templates/users/settings.html
+msgid "Time zone"
+msgstr "Fuseau horaire"
+
+#: users/templates/users/settings.html
+#, python-format
+msgid "Follow my browser (%(zone)s)"
+msgstr "Suivre mon navigateur (%(zone)s)"
 
 #: users/templates/users/settings.html
 msgid "Appearance"

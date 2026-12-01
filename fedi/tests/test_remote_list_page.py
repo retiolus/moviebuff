@@ -386,7 +386,9 @@ class APeersListPageTests(TestCase):
         cards = {card["title"]: card for card in response.context["page_obj"]}
 
         self.assertEqual(self.titles(response), ["Alien", "Dune"])
-        self.assertEqual((cards["Alien"]["rating"], cards["Alien"]["seen"]), (4.5, seen))
+        self.assertEqual(
+            (cards["Alien"]["rating"], cards["Alien"]["seen"]), (4.5, timezone.localdate(seen))
+        )
         self.assertEqual((cards["Dune"]["rating"], cards["Dune"]["seen"]), (None, None))
         self.assertIn("rating", [option["key"] for option in response.context["shelf"]["options"]])
         self.assertContains(response, "Your rating")

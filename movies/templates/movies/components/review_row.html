@@ -12,16 +12,16 @@ The reader's own leads the list. Each row carries a card's band; it omits the fi
         <span class="visually-hidden">{% translate "You follow them" %}</span>
       {% endif %}
       {% if review.rating is not None %}{% stars review.rating %}{% endif %}
-      {% comment %}A calendar day, not moved into the reader's timezone: it was that day where it happened.
+      {% comment %}A calendar day, its author's: it was that day where it happened.
       Also the way into the post; an import or older row with no minted page is not a link.{% endcomment %}
       {% if review.permalink %}
         {% translate "Open here" as open_here %}
         <a class="moment-link text-secondary" href="{{ review.permalink }}" title="{{ open_here }}">
-          {% viewing_time review.watched_date review.watched_precision %}
+          {% viewing_time review.watched_day review.watched_precision %}
           <span class="visually-hidden">{{ open_here }}</span>
         </a>
       {% else %}
-        {% viewing_time review.watched_date review.watched_precision "text-secondary" %}
+        {% viewing_time review.watched_day review.watched_precision "text-secondary" %}
       {% endif %}
       {% include 'moviebuff/partials/reach.html' with visibility=review.visibility %}
       {% if review.says_spoiler %}{% include 'moviebuff/partials/says_spoiler.html' %}{% endif %}

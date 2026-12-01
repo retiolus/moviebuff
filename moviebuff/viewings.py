@@ -14,11 +14,12 @@ from django.utils.translation import gettext_lazy as _
 from moviebuff.viewing_dates import (
     OLDEST_FIRST,
     Precision,
+    day_in,
     is_still_to_come,
     last_moment_of,
     recency,
     spelled,
-    start_of,
+    watched_day,
 )
 
 # Logged by hand here: the default, and the only source with no reference outside this server.
@@ -94,7 +95,7 @@ class BeforeTheFirst(Exception):
 def before_the_first(refused: BeforeTheFirst) -> str:
     first = refused.first
     return _("Your first viewing is dated %(day)s: change that one instead.") % {
-        "day": spelled(first.watched_date, first.watched_precision)
+        "day": spelled(first.watched_day, first.watched_precision)
     }
 
 
@@ -103,12 +104,12 @@ def same_day_as(viewings, moment, precision):
         return viewings.order_by(*OLDEST_FIRST).first()
     if precision != Precision.DAY:
         return None
-    day = start_of(timezone.localdate(moment), Precision.DAY)
-    return viewings.filter(
-        watched_precision=Precision.DAY,
-        watched_date__gte=day,
-        watched_date__lt=day + datetime.timedelta(days=1),
-    ).first()
+    # Each row on its own day: one dated elsewhere is still the day it was given.
+    return (
+        viewings.alias(day=watched_day())
+        .filter(watched_precision=Precision.DAY, day=timezone.localdate(moment))
+        .first()
+    )
 
 
 def undated_among(viewings):
@@ -143,16 +144,15 @@ def taken_back_that_day(removals, viewings, moment, precision) -> bool:
     )
 
 
-def refuse_before_the_first(entry, stored, moment, precision, others) -> None:
+def refuse_before_the_first(entry, stored, moment, precision, zone, others) -> None:
     """Raise :class:`BeforeTheFirst` for a rewatch dated before the first viewing.
 
-    A month or a year is before it only if all of it is.
+    A month or a year is before it only if all of it is; each is read in the zone it was dated in.
     """
     first = others.filter(watched_date__isnull=False).order_by(*OLDEST_FIRST).first()
     if first is None or moment is None:
         return
-    latest = last_moment_of(moment, precision)
-    if timezone.localdate(latest) >= timezone.localdate(first.watched_date):
+    if day_in(last_moment_of(moment, precision, zone), zone) >= first.watched_day:
         return
     if entry.pk is None or (stored is not None and stored >= first.watched_date):
         raise BeforeTheFirst(first)

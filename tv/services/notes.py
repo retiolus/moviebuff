@@ -16,6 +16,7 @@ from fedi.services.tv import SHELF_STATE_TO_WIRE
 from fedi.services.tv_notes import tv_body
 from fedi.utils import absolute_url, may_deliver
 from moviebuff.shelf_rows import CORRECTION_WINDOW
+from moviebuff.time_zones import counting_days_for
 from moviebuff.visibility import sayable_in
 
 from ..models import TvProgress, TvWatch, TvWatchlist
@@ -66,6 +67,7 @@ def publish_tv_note(
     sent=None,
     watched=(),
     watched_precision=None,
+    watched_zone="",
     post="",
     news=False,
 ) -> FediActivity | None:
@@ -76,17 +78,20 @@ def publish_tv_note(
     subject, level = row.subject, row.level
     if subject is None or level is None:
         return None
-    body = tv_body(
-        row,
-        wire_state=wire_state,
-        verb=verb,
-        watched_date=watched_date,
-        watched=watched,
-        watched_precision=watched_precision,
-        post=post,
-        stands=stands_on(row.user, subject, level, row.visibility),
-        mentions=links_names(row, delivered=delivered),
-    )
+    # An evening's day is its author's, whoever rewrites its note; a viewing's is its own.
+    with counting_days_for(row.user):
+        body = tv_body(
+            row,
+            wire_state=wire_state,
+            verb=verb,
+            watched_date=watched_date,
+            watched=watched,
+            watched_precision=watched_precision,
+            watched_zone=watched_zone,
+            post=post,
+            stands=stands_on(row.user, subject, level, row.visibility),
+            mentions=links_names(row, delivered=delivered),
+        )
     return write_entry_note(
         row.user,
         row,
@@ -187,6 +192,7 @@ def said(watch: TvWatch) -> tuple:
         watch.spoiler,
         watch.visibility,
         watch.watched_precision,
+        watch.watched_zone,
         watch.language,
     )
 

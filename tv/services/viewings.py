@@ -5,7 +5,8 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from moviebuff.viewing_dates import NEWEST_FIRST, Precision, redated, start_of
+from moviebuff.time_zones import active_zone_name
+from moviebuff.viewing_dates import NEWEST_FIRST, Precision, date_of, redated, start_of
 from moviebuff.viewings import (
     SOURCE_MANUAL,
     given_grade,
@@ -135,6 +136,7 @@ def set_watched(
     episodes_unwatched=(),
     watched_date=None,
     watched_precision=Precision.DAY,
+    watched_zone="",
     rating=None,
     review="",
     spoiler=False,
@@ -160,7 +162,8 @@ def set_watched(
     chosen = visibility or (held.visibility if held is not None else default_for(user))
     # Before anything is ticked: what this gesture finishes, it did not grade afterwards.
     finished_before = not fill_only and finish_already_said(user, subject, chosen)
-    was = (held.watched_date, held.watched_precision) if held is not None else None
+    was = date_of(held) if held is not None else None
+    watched_zone = watched_zone or active_zone_name()
     ticked = _tick_episodes(
         user,
         episodes_watched,
@@ -168,6 +171,7 @@ def set_watched(
         source=source,
         visibility=chosen,
         precision=watched_precision,
+        zone=watched_zone,
     )
     untick_episodes(user, episodes_unwatched, forget=forget)
     # Settled before the viewing is written: its note reads the standing, so a season still airing
@@ -189,6 +193,7 @@ def set_watched(
         watched_precision,
         rating,
         review,
+        zone=watched_zone,
         spoiler=spoiler,
         language=language,
         fill_only=fill_only,
@@ -203,7 +208,7 @@ def set_watched(
     restamp_the_sweep(user, watch)
     watches_rewritten(carry_completion_up(user, subject), quiet=quiet)
     # Never for an import, which only fills in.
-    if not fill_only and (ticked or redated(was, (watch.watched_date, watch.watched_precision))):
+    if not fill_only and (ticked or redated(was, date_of(watch))):
         clear_watchlist_after(watch)
     return watch
 
@@ -236,7 +241,7 @@ def _same_evening(watch: TvWatch, session) -> bool:
     """Whether ``watch``'s new date still falls inside the evening it was ticked in."""
     if watch.watched_date is None or watch.watched_precision != Precision.DAY:
         return False
-    day = timezone.localdate(watch.watched_date)
+    day = watch.watched_day
     if day != timezone.localdate(session.last_tick_at):
         return False
     return day != timezone.localdate() or (
@@ -285,7 +290,14 @@ def tick_episodes(
 
 
 def _tick_episodes(
-    user, episodes, watched_date, *, source=SOURCE_MANUAL, visibility=None, precision=Precision.DAY
+    user,
+    episodes,
+    watched_date,
+    *,
+    source=SOURCE_MANUAL,
+    visibility=None,
+    precision=Precision.DAY,
+    zone="",
 ):
     """Ensure a plain viewing exists for each episode, without a note each.
 
@@ -303,6 +315,7 @@ def _tick_episodes(
             episode=episode,
             watched_date=watched_date,
             watched_precision=precision,
+            watched_zone=zone or active_zone_name(),
             source=source,
             visibility=visibility or default_for(user),
         )
@@ -322,6 +335,7 @@ def _upsert_subject_watch(
     rating,
     review,
     *,
+    zone,
     spoiler=False,
     language="",
     fill_only=False,
@@ -362,9 +376,10 @@ def _upsert_subject_watch(
         )
         return entry
     before = said(entry) if entry.pk else None
-    was = (entry.watched_date, entry.watched_precision) if entry.pk else None
+    was = date_of(entry) if entry.pk else None
     entry.watched_date = watched_date
     entry.watched_precision = watched_precision
+    entry.watched_zone = zone
     entry.rating = rating
     entry.review = review or ""
     entry.spoiler = bool(spoiler and entry.review)

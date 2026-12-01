@@ -80,6 +80,7 @@ from moviebuff.shelves import (
     watchlist_cards,
 )
 from moviebuff.throttle import log_in_first, may_reach_out
+from moviebuff.time_zones import is_offered, regions
 from moviebuff.visibility import narrowed, visible_to
 from moviebuff.watchlist_comparison import compared
 from moviebuff.year_page import year_page
@@ -637,7 +638,7 @@ def settings_view(request):
                         "profile": profile,
                         "tab": tab,
                         "profile_form": profile_form,
-                        **_account_panel(),
+                        **_account_panel(profile),
                     },
                 )
             # Validating wrote the cleaned values onto ``profile``; the save below settles them.
@@ -679,6 +680,11 @@ def settings_view(request):
                     updated_fields.append("country")
                     # The set of countries fetched for changed; it is cached for an hour.
                     forget_served_countries()
+            if "time_zone" in request.POST:
+                zone = request.POST["time_zone"]
+                if (not zone or is_offered(zone)) and profile.time_zone != zone:
+                    profile.time_zone = zone
+                    updated_fields.append("time_zone")
             if "appearance" in request.POST:
                 appearance = request.POST["appearance"]
                 if appearance in Appearance.values and profile.appearance != appearance:
@@ -709,7 +715,7 @@ def settings_view(request):
 
     context = {"profile": profile, "tab": tab, "profile_form": profile_form}
     if tab == "account":
-        context.update(_account_panel())
+        context.update(_account_panel(profile))
     if tab == "import":
         context.update(_import_panel(request.user))
     elif tab == "connections":
@@ -729,10 +735,14 @@ def settings_view(request):
     return render(request, "users/settings.html", context)
 
 
-def _account_panel() -> dict:
+def _account_panel(profile) -> dict:
+    chosen = profile.time_zone
     return {
         "countries": [{"code": code, "name": name, "flag": flag(code)} for code, name in COUNTRIES],
         "appearances": Appearance.choices,
+        "time_zone_regions": regions(),
+        # A zone the list does not offer stays selected, or the next save would clear it.
+        "time_zone_unlisted": chosen if chosen and not is_offered(chosen) else "",
     }
 
 

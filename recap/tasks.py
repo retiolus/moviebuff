@@ -5,6 +5,7 @@ import logging
 from celery import shared_task
 from django.utils import timezone, translation
 
+from moviebuff.time_zones import counting_days_for
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
 from users.models import language_of
@@ -27,7 +28,7 @@ def draw_card(recap_id: int, made_at: str, language: str = "") -> bool:
         return False
     try:
         language = language or language_of(recap.user)
-        with translation.override(language):
+        with translation.override(language), counting_days_for(recap.user):
             page = draw(revive(recap.facts))
         png = render(card_svg(recap.user, page, read_posters(chosen_titles(page)), language))
     except Exception:

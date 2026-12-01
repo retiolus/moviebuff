@@ -224,7 +224,7 @@ def review_row(entry, strips, own=False) -> dict:
         "id": entry.id,
         "user": entry.user,
         "avatar_url": getattr(profile, "avatar_url", "") or "",
-        "watched_date": entry.watched_date,
+        "watched_day": entry.watched_day,
         "watched_precision": entry.watched_precision,
         "rating": entry.rating,
         "review": entry.review,

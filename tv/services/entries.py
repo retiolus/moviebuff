@@ -8,7 +8,8 @@ from __future__ import annotations
 from django.db import transaction
 from django.utils import timezone
 
-from moviebuff.viewing_dates import Precision, is_news, redated
+from moviebuff.time_zones import active_zone_name
+from moviebuff.viewing_dates import Precision, date_of, day_in, is_news, redated
 from moviebuff.viewings import (
     BARE,
     NotOutYet,
@@ -89,7 +90,8 @@ def _tonight(subject, viewing) -> bool:
         isinstance(subject, TvEpisode)
         and viewing["watched_precision"] == Precision.DAY
         and moment is not None
-        and timezone.localdate(moment) == timezone.localdate()
+        and day_in(moment, viewing.get("watched_zone") or active_zone_name())
+        == timezone.localdate()
     )
 
 
@@ -108,7 +110,7 @@ def _into_the_evening(user, episode, viewing):
     entry.review = review
     entry.spoiler = bool(viewing.get("spoiler") and review)
     entry.language = viewing.get("language", "") if review else ""
-    return log_viewing(user, entry, was=(entry.watched_date, entry.watched_precision))
+    return log_viewing(user, entry, was=date_of(entry))
 
 
 def _picked_as_it_stands(user, held, viewing) -> bool:
@@ -121,6 +123,7 @@ def _picked_as_it_stands(user, held, viewing) -> bool:
         bool(viewing.get("spoiler") and review),
         viewing.get("visibility") or held.visibility,
         viewing["watched_precision"],
+        viewing.get("watched_zone") or held.watched_zone,
         viewing.get("language", "") if review else "",
     )
     if asked != said(held):
@@ -191,7 +194,11 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
             and not viewings.exists()
             and _tonight(
                 subject,
-                {"watched_date": entry.watched_date, "watched_precision": entry.watched_precision},
+                {
+                    "watched_date": entry.watched_date,
+                    "watched_precision": entry.watched_precision,
+                    "watched_zone": entry.watched_zone,
+                },
             )
         ):
             return _into_the_evening(
@@ -210,7 +217,8 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
         if undated is not None:
             undated.watched_date = entry.watched_date
             undated.watched_precision = entry.watched_precision
-            entry, was = undated, (None, Precision.UNKNOWN)
+            undated.watched_zone = entry.watched_zone
+            entry, was = undated, (None, Precision.UNKNOWN, "")
             dated_now = is_news(entry.watched_date, entry.watched_precision)
     # Read from the database: the form has already written onto ``entry``.
     stored = TvWatch.all_viewings.get(pk=entry.pk) if entry.pk is not None else None
@@ -222,6 +230,7 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
             stored.watched_date if stored else None,
             entry.watched_date,
             entry.watched_precision,
+            entry.watched_zone,
             others,
         )
     holder, holds_the_grade = beside_the_grade_holder(entry, entry.watched_date, others)
@@ -274,8 +283,8 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
         # A date corrected on an episode moves the season it finished; one on the season is the
         # member's own.
         watches_rewritten(carry_completion_up(user, subject), quiet=imported)
-    stood = (stored.watched_date, stored.watched_precision) if stored is not None else None
-    if not imported and redated(stood, (entry.watched_date, entry.watched_precision)):
+    stood = date_of(stored) if stored is not None else None
+    if not imported and redated(stood, date_of(entry)):
         clear_watchlist_after(entry)
     return entry
 

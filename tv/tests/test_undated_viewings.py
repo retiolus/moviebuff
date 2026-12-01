@@ -153,7 +153,4 @@ class DatingASeriesTests(TestCase):
             watched_precision=Precision.YEAR,
         )
 
-        self.assertEqual(
-            timezone.localdate(marked_watched_on(self.user, self.season)),
-            datetime.date(2015, 12, 31),
-        )
+        self.assertEqual(marked_watched_on(self.user, self.season), datetime.date(2015, 12, 31))

@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from django.db.models import Max
-
 from fedi.services.pieces import WIRE_COMPLETE
 from moviebuff.viewing_dates import Precision
 from moviebuff.visibility import sayable_in
@@ -78,11 +76,11 @@ def _redate_if_finished(user, subject):
     finished = finished_on(user, subject)
     if finished is None:
         return None
-    moment, precision = finished
+    moment, precision, zone = finished
     if precision != Precision.DAY or moment <= entry.watched_date:
         return None
     was = said(entry)
-    entry.watched_date = moment
+    entry.watched_date, entry.watched_zone = moment, zone
     entry.save()
     return entry, was
 
@@ -90,7 +88,8 @@ def _redate_if_finished(user, subject):
 def finished_on(user, subject):
     """When the member saw the last of a season or a series, once every episode is seen.
 
-    ``(None, UNKNOWN)`` when none is dated, ``None`` while one is unseen; specials only if counted.
+    ``(moment, precision, zone)``: ``(None, UNKNOWN, "")`` when none is dated, ``None`` while one is
+    unseen; specials only if counted.
     """
     if isinstance(subject, TvEpisode) or not is_finished(user, subject):
         return None
@@ -103,17 +102,23 @@ def finished_on(user, subject):
     last = (
         viewings.filter(watched_date__isnull=False)
         .order_by("-watched_date")
-        .values_list("watched_date", "watched_precision")
+        .values_list("watched_date", "watched_precision", "watched_zone")
         .first()
     )
-    return last or (None, Precision.UNKNOWN)
+    return last or (None, Precision.UNKNOWN, "")
 
 
-def last_episode_seen(user, subject):
-    """The latest day any episode under ``subject`` was logged."""
+def last_episode_seen(user, subject) -> tuple:
+    """The latest moment any episode under ``subject`` was logged, and its zone."""
     under = (
         {"episode__season": subject}
         if isinstance(subject, TvSeason)
         else {"episode__season__show": subject}
     )
-    return TvWatch.objects.filter(user=user, **under).aggregate(last=Max("watched_date"))["last"]
+    latest = (
+        TvWatch.objects.filter(user=user, watched_date__isnull=False, **under)
+        .order_by("-watched_date")
+        .values_list("watched_date", "watched_zone")
+        .first()
+    )
+    return latest or (None, "")

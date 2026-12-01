@@ -67,7 +67,7 @@ def take_off_after(
     Returns those a ``Remove`` must announce.
     """
     profile = getattr(viewing.user, "userprofile", None)
-    latest = end_of(viewing.watched_date, viewing.watched_precision)
+    latest = end_of(viewing.watched_date, viewing.watched_precision, viewing.watched_zone)
     if latest is None or not getattr(profile, "watching_clears_watchlist", True):
         return []
     answered = entries.live().filter(added_date__lte=latest)

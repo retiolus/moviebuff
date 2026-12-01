@@ -67,9 +67,8 @@ def build_activity_content(watched, *, verb: str = "Watched", review_html: str =
 
     parts: list[str] = []
 
-    # The sentence says the member's day, not the UTC one, and no more precisely than they gave
-    # it.
-    when = on_the_wire(watched.watched_date, watched.watched_precision)
+    # The day it was dated to where it was dated, no more precisely than the member gave it.
+    when = on_the_wire(watched.watched_day, watched.watched_precision)
     parts.append(f'{verb} <a href="{movie_url}">{title} ({year})</a>{f" {when}" if when else ""}.')
 
     if watched.rating is not None:

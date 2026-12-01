@@ -15,7 +15,13 @@ from moviebuff.catalogues import provider_pattern
 from moviebuff.facts import language_name
 from moviebuff.languages import language_field
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
-from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
+from moviebuff.viewing_dates import (
+    NEWEST_FIRST,
+    DatedViewing,
+    dated_as_precise,
+    precision_field,
+    zone_field,
+)
 from moviebuff.viewings import REVIEW_KEPT, source_field
 
 from .utils import tmdb_poster_url
@@ -239,11 +245,12 @@ class MovieExternalId(models.Model):
         return f"{self.provider}:{self.value}"
 
 
-class Watched(models.Model):
+class Watched(DatedViewing, models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE)
     watched_date = models.DateTimeField(null=True, blank=True)
     watched_precision = precision_field()
+    watched_zone = zone_field()
     rating = models.FloatField(
         validators=[MinValueValidator(0.0), MaxValueValidator(5.0)], null=True, blank=True
     )
@@ -329,7 +336,7 @@ class Watchlist(models.Model):
         return f"{self.user} · {self.movie}"
 
 
-class WatchedRemoval(models.Model):
+class WatchedRemoval(DatedViewing, models.Model):
     """A viewing of a film the member took back: which film, which day, from where.
 
     Apart from :class:`Watched`: a source that sent it must find it was taken back.
@@ -339,6 +346,7 @@ class WatchedRemoval(models.Model):
     movie = models.ForeignKey(Movie, on_delete=models.CASCADE, related_name="removals")
     watched_date = models.DateTimeField(null=True, blank=True)
     watched_precision = precision_field()
+    watched_zone = zone_field()
     source = source_field()
     removed_at = models.DateTimeField(default=timezone.now)
 

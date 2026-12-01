@@ -57,7 +57,8 @@ def letterboxd_files(user) -> dict[str, str]:
         logged = _day(viewing.created_at or viewing.watched_date)
         # Letterboxd keeps a day or nothing: a month or year written as a day would be a date the
         # member never gave.
-        day = _day(viewing.watched_date) if viewing.watched_precision == Precision.DAY else ""
+        on = viewing.watched_day if viewing.watched_precision == Precision.DAY else None
+        day = on.isoformat() if on else ""
         rating = _grade(viewing.rating)
         diary.append(
             {

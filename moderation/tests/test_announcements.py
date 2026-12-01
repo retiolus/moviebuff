@@ -27,6 +27,7 @@ from moderation.services.instance import (
     announcement_publish,
     announcement_update,
 )
+from users.models import UserProfile
 
 from .harness import a_member, a_role, staff
 
@@ -219,6 +220,8 @@ class AnnouncementTests(TestCase):
         page = self.client.get(reverse("moderation_announcements"))
 
         self.assertContains(page, settings.TIME_ZONE)
+        UserProfile.objects.filter(user=self.herald).update(time_zone="Asia/Tokyo")
+        self.assertContains(self.client.get(reverse("moderation_announcements")), "Asia/Tokyo")
 
     def test_a_generation_the_cache_lost_is_replaced_not_reused(self):
         running = announcement_publish(by=self.herald, text="Now")

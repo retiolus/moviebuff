@@ -37,6 +37,7 @@ def said(watched: Watched) -> tuple:
         watched.language,
         watched.watched_date,
         watched.watched_precision,
+        watched.watched_zone,
         watched.visibility,
     )
 

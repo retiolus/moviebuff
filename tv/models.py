@@ -23,7 +23,13 @@ from moviebuff.languages import language_field
 # Where a viewing came from is :func:`moviebuff.viewings.source_field`; an id's pairing is a
 # different question.
 from moviebuff.shelf_rows import ShelfQuerySet, ViewingManager
-from moviebuff.viewing_dates import NEWEST_FIRST, dated_as_precise, precision_field
+from moviebuff.viewing_dates import (
+    NEWEST_FIRST,
+    DatedViewing,
+    dated_as_precise,
+    precision_field,
+    zone_field,
+)
 from moviebuff.viewings import REVIEW_KEPT, source_field
 from movies.utils import tmdb_poster_url
 
@@ -569,7 +575,7 @@ class TvProgress(SubjectMixin, models.Model):
         self._validate_subject()
 
 
-class TvWatch(SubjectMixin, models.Model):
+class TvWatch(DatedViewing, SubjectMixin, models.Model):
     """One viewing of a show, season or episode by one member.
 
     A rewatch is another row. A replayed provider event is a no-op; a manual log carries none.
@@ -598,6 +604,7 @@ class TvWatch(SubjectMixin, models.Model):
     # Null when the member does not remember; see :mod:`moviebuff.viewing_dates`.
     watched_date = models.DateTimeField(null=True, blank=True)
     watched_precision = precision_field()
+    watched_zone = zone_field()
     rating = models.FloatField(
         null=True,
         blank=True,
@@ -682,7 +689,7 @@ class TvWatch(SubjectMixin, models.Model):
         self._validate_subject()
 
 
-class TvWatchRemoval(SubjectMixin, models.Model):
+class TvWatchRemoval(DatedViewing, SubjectMixin, models.Model):
     """A viewing of a series, a season or an episode the member took back.
 
     Counterpart of :class:`movies.models.WatchedRemoval`: the source must find it taken back.
@@ -702,6 +709,7 @@ class TvWatchRemoval(SubjectMixin, models.Model):
     )
     watched_date = models.DateTimeField(null=True, blank=True)
     watched_precision = precision_field()
+    watched_zone = zone_field()
     source = source_field()
     removed_at = models.DateTimeField(default=timezone.now)
 

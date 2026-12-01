@@ -23,6 +23,7 @@ from fedi.services.tv import (
 )
 from fedi.utils import absolute_url
 from moviebuff.languages import sentence_language
+from moviebuff.time_zones import zone_named
 from moviebuff.viewing_dates import Precision, on_the_wire
 
 
@@ -41,15 +42,18 @@ def tv_body(
     watched_date,
     watched=(),
     watched_precision=None,
+    watched_zone: str = "",
     post: str = "",
     stands: str = "",
     mentions: bool = False,
 ) -> dict:
     """What ``row`` says about its subject, in the note that carries it.
 
-    ``watched_precision`` is set for a viewing, not a standing; ``mentions`` links the accounts
-    its words name.
+    ``watched_precision`` is set for a viewing, not a standing, ``watched_zone`` when it was dated
+    elsewhere than where days are counted now; ``mentions`` links the accounts its words name.
     """
+    zone = zone_named(watched_zone) or timezone.get_current_timezone()
+    day = timezone.localdate(watched_date, zone) if watched_date else None
     afterwards = bool(post)
     seen_that_day = watched_precision is not None and not afterwards
     subject, level = row.subject, row.level
@@ -61,9 +65,8 @@ def tv_body(
     words = written(review, mentions=mentions, author=getattr(row.user, "fediactor", None))
     # ``verb`` is lazy, so it is spelled here, in the review's language.
     with translation.override(sentence_language(language)):
-        # The member's day, not UTC's: a Max() read back off the database is a day early after
-        # midnight. Not on a grading.
-        when = "" if afterwards else on_the_wire(watched_date, watched_precision or Precision.DAY)
+        # The day it was dated to there, not UTC's. Not on a grading.
+        when = "" if afterwards else on_the_wire(day, watched_precision or Precision.DAY)
         content = build_tv_activity_content(
             label=tv_subject_label(subject, level),
             url=absolute_url(subject.get_absolute_url()),
@@ -100,7 +103,7 @@ def tv_body(
     if watched_date:
         # AS2 §4.5. Localised for the same reason the day above is: the offset written here is
         # what says which day a peer is being told about.
-        body["startTime"] = timezone.localtime(watched_date).isoformat()
+        body["startTime"] = timezone.localtime(watched_date, zone).isoformat()
         body.update(start_time_precision(watched_precision))
     if rating is not None:
         body["rating"] = rating

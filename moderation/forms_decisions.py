@@ -6,6 +6,8 @@ from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.time_zones import server_day
+
 from .forms_reports import RuleChoice
 from .models import DECISION_REASON_MAX, DecisionKind
 from .selectors import active_rules
@@ -60,7 +62,7 @@ class DecisionForm(forms.Form):
 
     def clean_until(self):
         day = self.cleaned_data["until"]
-        if day is not None and day <= timezone.localdate():
+        if day is not None and day <= server_day():
             raise forms.ValidationError(_("Pick a day after today."))
         return day
 
@@ -70,4 +72,6 @@ class DecisionForm(forms.Form):
         day = self.cleaned_data.get("until")
         if day is None:
             return None
-        return timezone.make_aware(datetime.combine(day, time(23, 59, 59)))
+        return timezone.make_aware(
+            datetime.combine(day, time(23, 59, 59)), timezone.get_default_timezone()
+        )

@@ -37,6 +37,7 @@ def remember_taken_back(watches) -> None:
             episode_id=watch.episode_id,
             watched_date=watch.watched_date,
             watched_precision=watch.watched_precision,
+            watched_zone=watch.watched_zone,
             source=watch.source,
         )
         for watch in watches

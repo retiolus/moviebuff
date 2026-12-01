@@ -10,6 +10,7 @@ from django.db.models import Q
 
 from connectors.letterboxd_export import plain_text
 from imports.models import ImportItem
+from moviebuff.viewing_dates import date_of
 from moviebuff.viewings import SOURCE_LETTERBOXD, kept_review
 from movies.entries import log_viewing as log_film
 from movies.models import Watched
@@ -68,6 +69,7 @@ def _rewrite(row, whole: str) -> None:
             row,
             watched_date=row.watched_date,
             watched_precision=row.watched_precision,
+            watched_zone=row.watched_zone,
             rating=row.rating,
             review=whole,
             spoiler=row.spoiler,
@@ -75,7 +77,7 @@ def _rewrite(row, whole: str) -> None:
             imported=True,
         )
         return
-    was = (row.watched_date, row.watched_precision)
+    was = date_of(row)
     row.review = whole
     log_series(row.user, row, was=was, imported=True)
 

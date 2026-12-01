@@ -81,7 +81,11 @@ def carry_the_sweep(user, viewing, was) -> list:
 
     Only swept episodes follow, or the viewing is dragged back; one with its own note is returned.
     """
-    dated = {"watched_date": viewing.watched_date, "watched_precision": viewing.watched_precision}
+    dated = {
+        "watched_date": viewing.watched_date,
+        "watched_precision": viewing.watched_precision,
+        "watched_zone": viewing.watched_zone,
+    }
     if was is None or was == tuple(dated.values()):
         return []
     if viewing.episode_id is not None:
@@ -98,6 +102,7 @@ def carry_the_sweep(user, viewing, was) -> list:
         before = said(published)
         published.watched_date = viewing.watched_date
         published.watched_precision = viewing.watched_precision
+        published.watched_zone = viewing.watched_zone
         published.save()
         rewritten.append((published, before))
     # What is left still needs moving: the ones saved above are on the new day.

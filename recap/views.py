@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from fedi.audience import Visibility
 from fedi.utils import absolute_url
+from moviebuff.time_zones import counting_days_for
 from moviebuff.visibility import default_for
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
@@ -175,7 +176,9 @@ def shared(request, key):
     if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
     card_url = absolute_url(recap.get_card_url()) if recap.card_drawn_at else ""
-    year = draw(revive(recap.facts))
+    # Its days are its owner's, whoever reads it.
+    with counting_days_for(recap.user):
+        year = draw(revive(recap.facts))
     # A recap of public entries leads to the member's shelves, which show a visitor the same titles.
     if recap.audience == Recap.Audience.PUBLIC:
         year["shelf"] = reverse("actor", args=[recap.user.username]) + "?tab=watched"

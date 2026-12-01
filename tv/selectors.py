@@ -15,7 +15,7 @@ from fedi.services.blocks import unseen_by
 from fedi.services.tv import episode_code, rated_or_reviewed
 from moviebuff.catalogues import SOURCE_PEER
 from moviebuff.shelf_rows import asks_before_retracting
-from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, last_moment_of, recency
+from moviebuff.viewing_dates import NEWEST_FIRST, OLDEST_FIRST, day_in, last_moment_of, recency
 from moviebuff.viewings import grade_holder
 from moviebuff.visibility import narrowed, readable
 
@@ -217,6 +217,8 @@ def _row(kind, entry, subject, when, *, page=None, **extra):
         "action_level": level,
         "action_id": subject.pk,
         "when": when,
+        # What the row shows: a viewing's own day, else the moment of the gesture.
+        "day": extra.pop("day", when),
         "rating": None,
         "review": "",
         "note_url": getattr(entry, "ap_object_id", ""),
@@ -256,6 +258,7 @@ def subject_history(subject, user):
                 entry.subject,
                 entry.watched_date,
                 page=subject,
+                day=entry.watched_day,
                 precision=entry.watched_precision,
                 state=_viewing_badge(entry),
                 rating=entry.rating,
@@ -725,19 +728,21 @@ def marked_watched_on(user, subject):
     latest = (
         TvWatch.objects.filter(user=user, **{field: subject}, watched_date__isnull=False)
         .order_by(*NEWEST_FIRST)
-        .values_list("watched_date", "watched_precision")
+        .values_list("watched_date", "watched_precision", "watched_zone")
         .first()
     )
     if latest is not None:
-        return last_moment_of(*latest)
+        # The last day it may stand for, there where it was dated.
+        return day_in(last_moment_of(*latest), latest[2])
     if isinstance(subject, TvEpisode):
         return None
-    return (
+    shelved = (
         TvProgress.objects.live()
         .filter(user=user, state=TvProgress.WATCHED, **{field: subject})
         .values_list("updated_at", flat=True)
         .first()
     )
+    return timezone.localdate(shelved) if shelved is not None else None
 
 
 def _seasons_under(user, subject):
@@ -828,10 +833,9 @@ def _progress_under(user, subject):
     seasons = _seasons_under(user, subject)
     if not user.is_authenticated or seasons is None:
         return 0
-    claimed_on = _claimed_whole_on(user, subject)
-    if claimed_on is None:
+    claimed_day = _claimed_whole_on(user, subject)
+    if claimed_day is None:
         return _ticked(user, seasons)
-    claimed_day = timezone.localtime(claimed_on).date()
     return _out_by(seasons, claimed_day) + _ticked(user, seasons, episode__air_date__gt=claimed_day)
 
 
@@ -855,13 +859,13 @@ def episodes_to_catch_up(user, subject):
     The rows behind :func:`new_episodes_for`'s count; the catch-up dialog offers them one by one.
     """
     seasons = _seasons_under(user, subject)
-    claimed_on = _claimed_whole_on(user, subject) if seasons is not None else None
-    if claimed_on is None:
+    claimed_day = _claimed_whole_on(user, subject) if seasons is not None else None
+    if claimed_day is None:
         return []
     return list(
         TvEpisode.objects.filter(
             season__in=seasons,
-            air_date__gt=timezone.localtime(claimed_on).date(),
+            air_date__gt=claimed_day,
             air_date__lte=timezone.localdate(),
         )
         .exclude(watches__user=user)
@@ -1055,6 +1059,19 @@ def latest_watch_dates(user, show_ids=None, visible: tuple[str, ...] | None = No
         rows = rows.filter(owner__in=show_ids)
     rows = rows.values("owner").annotate(latest=Max("watched_date"))
     return {row["owner"]: row["latest"] for row in rows}
+
+
+def latest_watch_days(user, show_ids) -> dict:
+    """Map each show to the day of the member's latest dated viewing of any of it, its own day."""
+    rows = (
+        TvWatch.objects.filter(user=user, watched_date__isnull=False)
+        .annotate(owner=Coalesce("show_id", "season__show_id", "episode__season__show_id"))
+        .filter(owner__in=show_ids)
+        .order_by("owner", "-watched_date")
+        .distinct("owner")
+        .values_list("owner", "watched_date", "watched_zone")
+    )
+    return {owner: day_in(moment, zone) for owner, moment, zone in rows}
 
 
 def _not_given_up(user, shelved, visible=None):

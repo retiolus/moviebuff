@@ -1,4 +1,4 @@
-"""What a member's profile decides for every request: their language, and how far they may act."""
+"""What a member's profile decides for every request: language, zone, and how far they may act."""
 
 from django.conf import settings
 from django.contrib import messages
@@ -9,6 +9,7 @@ from django.utils import timezone, translation
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
+from moviebuff.time_zones import COOKIE_NAME, is_usable, server_day, zone_named
 from users.models import HIDDEN_RESTRICTIONS, Restriction, UserProfile
 from users.selectors_restrictions import restriction_in_force
 
@@ -52,9 +53,9 @@ STILL_ALLOWED_FROZEN = frozenset(
 )
 
 
-def profile_columns(request) -> tuple[str, str, object, object] | None:
-    """Return the signed-in member's language, restriction, its end and the last day they were
-    seen, in one query per request.
+def profile_columns(request) -> tuple | None:
+    """Return the signed-in member's language, restriction, its end, the last day they were seen
+    and their chosen and browser zones, in one query per request.
     """
     if hasattr(request, "_profile_columns"):
         return request._profile_columns
@@ -64,7 +65,14 @@ def profile_columns(request) -> tuple[str, str, object, object] | None:
         # Columns, not the profile: this runs on every authenticated request.
         row = (
             UserProfile.objects.filter(user=user)
-            .values_list("language", "restriction", "restriction_ends_at", "last_seen_on")
+            .values_list(
+                "language",
+                "restriction",
+                "restriction_ends_at",
+                "last_seen_on",
+                "time_zone",
+                "browser_time_zone",
+            )
             .first()
         )
     request._profile_columns = row
@@ -108,13 +116,42 @@ class MemberSeenMiddleware:
 
     def __call__(self, request):
         row = profile_columns(request)
-        today = timezone.localdate()
+        # NodeInfo counts active members by it.
+        today = server_day()
         # A tab left in the background still asks for news, saying so: nobody is there.
         if row and row[3] != today and request.GET.get("away") != "1":
             UserProfile.objects.filter(user=request.user).filter(
                 Q(last_seen_on__lt=today) | Q(last_seen_on__isnull=True)
             ).update(last_seen_on=today)
         return self.get_response(request)
+
+
+class UserTimeZoneMiddleware:
+    """Count a signed-in member's days in their zone, and anybody else's in the server's.
+
+    A member who chose none follows the zone their browser leaves in a cookie.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        # Always set: a zone left active by the previous request on this thread would leak.
+        with timezone.override(self.zone(request)):
+            return self.get_response(request)
+
+    @staticmethod
+    def zone(request):
+        row = profile_columns(request)
+        if not row:
+            return None
+        chosen, seen = row[4], row[5]
+        browser = request.COOKIES.get(COOKIE_NAME, "")
+        # Kept fresh even under a chosen zone: Settings names it beside "Follow my browser".
+        if browser != seen and is_usable(browser):
+            UserProfile.objects.filter(user=request.user).update(browser_time_zone=browser)
+            seen = browser
+        return zone_named(chosen or seen)
 
 
 class MemberRestrictionMiddleware:

@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from fedi.models import FediServer, server_of
 from moviebuff.logs import log_evt
+from moviebuff.time_zones import server_day
 
 # Distinct days with a failed delivery after which deliveries stop.
 FAILING_DAYS_TO_PAUSE = 7
@@ -150,7 +151,7 @@ def _failed(host: str) -> None:
     server = FediServer.objects.select_for_update().filter(host=host).first()
     if server is None:
         return
-    today = timezone.localdate().isoformat()
+    today = server_day().isoformat()
     cache.delete(CLEAN_KEY.format(host=host))
     if today in server.failure_days:
         return

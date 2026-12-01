@@ -6,11 +6,11 @@ from datetime import datetime, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q, QuerySet
-from django.utils import timezone
 
 from fedi.audience import Visibility
 from fedi.models import FediActivity
 from fedi.services.topic import CARRIES_A_POST
+from moviebuff.time_zones import server_day
 from users.models import HIDDEN_RESTRICTIONS
 
 ACTIVE_MONTH = timedelta(days=30)
@@ -31,7 +31,7 @@ def nodeinfo_usage(now: datetime) -> dict:
     members = counted_members()
 
     def since(period: timedelta):
-        return timezone.localdate(now - period)
+        return server_day(now - period)
 
     users = members.aggregate(
         total=Count("pk"),

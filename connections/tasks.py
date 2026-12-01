@@ -21,6 +21,7 @@ from connectors.plex_connector import SignInLapsed
 from imports import tasks as import_tasks
 from imports.services import UnreadableExport
 from moviebuff import refusals
+from moviebuff.time_zones import counting_days_for
 from tv.models import TvShow
 from tv.services.catalogue import TmdbUnreachable, ensure_season
 from users.selectors_restrictions import is_held_back
@@ -56,7 +57,8 @@ def process_event(self, event_id):
         # The member deleted the connection while this was queued: its events went with it.
         return
     try:
-        ingest.process(event)
+        with counting_days_for(event.connection.user):
+            ingest.process(event)
     except Exception as error:
         # Written on the event before the worker is told, so the panel is legible either way.
         fail(event, error)
@@ -110,7 +112,8 @@ def name_title(self, connection_id, event_pk, tmdb_id):
         return
     name = links.link_film if item.watch.is_movie else links.link_series
     try:
-        name(connection=connection, event_pk=event_pk, tmdb_id=tmdb_id)
+        with counting_days_for(connection.user):
+            name(connection=connection, event_pk=event_pk, tmdb_id=tmdb_id)
     except TmdbUnreachable as error:
         raise self.retry(exc=error, countdown=RETRY_DELAY) from error
 
@@ -124,7 +127,8 @@ def keep_title(self, connection_id, event_pk):
     if connection is None or is_held_back(connection.user_id):
         return
     try:
-        links.keep_held(connection=connection, event_pk=event_pk)
+        with counting_days_for(connection.user):
+            links.keep_held(connection=connection, event_pk=event_pk)
     except TmdbUnreachable as error:
         raise self.retry(exc=error, countdown=RETRY_DELAY) from error
 
@@ -150,11 +154,14 @@ def open_season(show_pk, season_number):
 @shared_task(**KILLED_MEANS_UNDONE)
 def cross_waiting(connection_id):
     """Look again for where the episodes waiting on a connection belong."""
-    connection = MediaServerConnection.objects.filter(pk=connection_id).first()
+    connection = (
+        MediaServerConnection.objects.select_related("user").filter(pk=connection_id).first()
+    )
     if connection is None or is_held_back(connection.user_id):
         return
     try:
-        preparing.cross_what_waits(connection)
+        with counting_days_for(connection.user):
+            preparing.cross_what_waits(connection)
     except TmdbUnreachable as error:
         logger.warning(
             "Could not look up what waits on connection %s: %s",
@@ -233,7 +240,8 @@ def pull_library(connection_id):
     # Whether this run took the credential, and so owns the armed state.
     ours = True
     try:
-        job = services.pull(connection)
+        with counting_days_for(connection.user):
+            job = services.pull(connection)
     except services.NothingArmed:
         ours = False
     except (UnreachableServer, UnreadableExport) as error:

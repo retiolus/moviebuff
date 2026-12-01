@@ -1,6 +1,9 @@
 """A viewing's date at the precision the member gave it: stored, spelled, judged."""
 
 import datetime
+import os
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
@@ -319,3 +322,40 @@ class ViewingDateFormTests(SimpleTestCase):
             form.fields["watched_date"].help_text,
             f"{today:%d/%m/%Y}, {today:%m/%Y}, {today:%Y}, ou vide",
         )
+
+
+class ReadInItsOwnZoneTests(SimpleTestCase):
+    """A viewing's day is read in the zone it was dated in, never in the reader's."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+    SKIPPED = {"venv", "node_modules", "static", "docs", "tests", "migrations", "jellyfin-plugin"}
+    # Reading a stored ``watched_date`` in whatever zone is active, in Python or a template.
+    PYTHON = re.compile(
+        r"local(?:date|time)\(\s*[\w.]*watched_date\s*\)"
+        r"|watched_date__(?:year|month|day|date|week|quarter)\b"
+        r"|(?:Extract\w*|Trunc\w*|\.dates)\(\s*[\"'][\w]*watched_date"
+    )
+    TEMPLATE = re.compile(r"watched_date\s*\|\s*(?:date|time|naturalday|viewing_)")
+    # Plain dates: an import item's day, and a card's, read off its note's own offset.
+    PLAIN_DATES = {
+        Path("imports/templates/imports/components/item_row.html"),
+        Path("moviebuff/templates/moviebuff/partials/activity_card.html"),
+    }
+
+    def _sources(self):
+        for folder, folders, files in os.walk(self.ROOT):
+            # Pruned while walking: a virtualenv or a checkout's history is never read.
+            folders[:] = [f for f in folders if not f.startswith(".") and f not in self.SKIPPED]
+            for name in files:
+                relative = (Path(folder) / name).relative_to(self.ROOT)
+                if relative.suffix in (".py", ".html") and relative not in self.PLAIN_DATES:
+                    yield relative, (self.ROOT / relative).read_text(encoding="utf-8")
+
+    def test_nothing_reads_a_viewing_s_day_in_the_active_zone(self):
+        found = [
+            f"{relative}:{number}"
+            for relative, text in self._sources()
+            for number, line in enumerate(text.splitlines(), 1)
+            if (self.PYTHON if relative.suffix == ".py" else self.TEMPLATE).search(line)
+        ]
+        self.assertEqual(found, [])

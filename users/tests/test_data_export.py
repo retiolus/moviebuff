@@ -491,6 +491,13 @@ class LetterboxdFilesTests(ArchiveCase):
         self.assertEqual(heat[0]["Year"], "1995")
         self.assertNotIn("Dune", {r["Name"] for r in rows})
 
+    def test_the_diary_keeps_each_day_where_it_was_given_wherever_the_member_is_now(self):
+        UserProfile.objects.filter(user=self.user).update(time_zone="America/New_York")
+        rows = self.read_csv(self.archive(), "letterboxd/diary.csv")
+        self.assertEqual(
+            [r["Watched Date"] for r in rows if r["Name"] == "Heat"], ["2024-03-01", "2024-03-10"]
+        )
+
     def test_a_grade_off_the_half_star_scale_is_rounded_and_zero_is_no_grade(self):
         rows = self.read_csv(self.archive(), "letterboxd/diary.csv")
         self.assertEqual({r["Rating"] for r in rows if r["Name"] == "Heat"}, {"3.5", "4.5"})

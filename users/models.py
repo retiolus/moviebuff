@@ -265,6 +265,9 @@ class UserProfile(models.Model):
     language = models.CharField(max_length=10, blank=True, default="", choices=language_choices)
     # Release-calendar country. Empty follows the reading language: never store the derived one.
     country = models.CharField(max_length=2, blank=True, default="", choices=country_choices)
+    # Empty follows the browser, whose last zone is kept beside it (:mod:`moviebuff.time_zones`).
+    time_zone = models.CharField(max_length=64, blank=True, default="", db_default="")
+    browser_time_zone = models.CharField(max_length=64, blank=True, default="", db_default="")
     # Stored as "auto", not today's device scheme, so a member who never chose follows the device.
     appearance = models.CharField(max_length=5, choices=Appearance.choices, default=Appearance.AUTO)
     swipes_tabs = models.BooleanField(default=True, db_default=True)

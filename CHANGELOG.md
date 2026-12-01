@@ -9,6 +9,7 @@
 - An empty library offers the same.
 - A sign-up link can name who shares it, for the newcomer to follow.
 - Guests land on the best rated titles, the services and members' latest grades.
+- Your days follow your own time zone, taken from your browser or chosen in Settings.
 
 ### Changed
 
