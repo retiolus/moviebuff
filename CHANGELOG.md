@@ -5,6 +5,10 @@
 ### Added
 
 - A My year tab on your profile, and a recap to share by link in January.
+- A new member starts on a welcome page offering a search and every service
+  to bring films from.
+- An empty library offers the same search and services instead of an empty
+  shelf.
 
 ## 0.5.0 — 2026-11-30
 

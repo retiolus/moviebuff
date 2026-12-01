@@ -72,7 +72,12 @@ class LoginView(auth_views.LoginView):
     def form_valid(self, form):
         user = form.get_user()
         if not has_two_factor(user):
-            return super().form_valid(form)
+            # Read before signing in, which is what stamps the date.
+            first_time = user.last_login is None
+            response = super().form_valid(form)
+            if first_time and not self.get_redirect_url():
+                return redirect("welcome")
+            return response
         self.request.session[PENDING] = {
             "user": user.pk,
             # The password as given: changing it since voids the sign-in, as it voids sessions.

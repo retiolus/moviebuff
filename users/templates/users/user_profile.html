@@ -6,7 +6,7 @@
 
 {% comment %}Only where it is read: the calendar and the year are two tabs of seven.{% endcomment %}
 {% comment %}Wherever they are tabs, not only on them: a tab opened in place leaves this head as it was.{% endcomment %}
-{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet"><link href="{% static 'users/year.css' %}" rel="stylesheet">{% endif %}{% endblock %}
+{% block head_extra %}{% if is_owner %}<link href="{% static 'users/calendar.css' %}" rel="stylesheet"><link href="{% static 'users/year.css' %}" rel="stylesheet"><link href="{% static 'css/services.css' %}" rel="stylesheet">{% endif %}{% endblock %}
 
 {% block content %}
 <header class="d-flex flex-wrap align-items-center gap-3 mb-3">
@@ -160,7 +160,12 @@ The hidden one is `display: none`, so the agenda's sentinel never intersects and
 <div class="row row-cols-3 row-cols-md-4 row-cols-lg-6 g-3" data-infinite-list>
   {% include 'users/components/poster_card_list.html' %}
 </div>
-{% if not page_obj.object_list %}
+{% if starter_tiles %}
+<div class="col-lg-7">
+  <div class="mb-4">{% include 'moviebuff/components/start_search.html' %}</div>
+  {% include 'moviebuff/components/start_tiles.html' with tiles=starter_tiles origin='library' %}
+</div>
+{% elif not page_obj.object_list %}
 <p class="text-secondary">
   {% if shelf.narrowed %}
     {% translate "Nothing on this shelf matches." %}

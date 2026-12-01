@@ -1,0 +1,5 @@
+{% load i18n %}
+<form class="input-group start-search" method="get" action="{% url 'search' %}" role="search" aria-label="{% translate 'Find a movie, a series or an actor' %}">
+  <input type="search" name="q" class="form-control" placeholder="{% translate 'a movie, a series, an actor…' %}" aria-label="{% translate 'Search' %}">
+  <button class="btn btn-primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">{% translate "Search" %}</span></button>
+</form>

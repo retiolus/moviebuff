@@ -9,9 +9,17 @@
 {% endblock %}
 
 {% block breadcrumb %}
+{% if back_tab == 'welcome' %}
+{% url 'welcome' as welcome_url %}{% translate "Welcome" as welcome_label %}
+{% crumbs welcome_url welcome_label as ancestors %}
+{% elif back_tab == 'library' %}
+{% url 'my_movies' as library_url %}{% translate "Library" as library_label %}
+{% crumbs library_url library_label as ancestors %}
+{% else %}
 {% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}
 {% if back_tab == 'connections' %}{% translate "Connections" as tab_label %}{% else %}{% translate "Import" as tab_label %}{% endif %}
 {% crumbs settings_url settings_label settings_url|add:'?tab='|add:back_tab tab_label as ancestors %}
+{% endif %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=name %}
 {% endblock %}
 

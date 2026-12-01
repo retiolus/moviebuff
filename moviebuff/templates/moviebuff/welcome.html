@@ -1,0 +1,19 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+{% comment %}The page a member lands on after their first sign-in. Takes `tiles`.{% endcomment %}
+
+{% block page_title %}{% translate "Welcome" %}{% endblock %}
+{% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet"><link href="{% static 'css/welcome.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="col-lg-7 mx-auto">
+  <div class="card welcome-card shadow-sm mb-4">
+    <div class="card-body p-4 text-center">
+      <h1 class="h3 mb-3">{% translate "Welcome to MovieBuff" %}</h1>
+      {% include 'moviebuff/components/start_search.html' %}
+    </div>
+  </div>
+  {% include 'moviebuff/components/start_tiles.html' with origin='welcome' %}
+  <p class="text-center mt-4 mb-0"><a class="welcome-later" href="{% url 'home' %}">{% translate "Later" %}</a></p>
+</div>
+{% endblock %}

@@ -184,6 +184,8 @@ See [federation.md](federation.md) for what travels between servers.
 - Where the server sends e-mail, you confirm your address first.
 - You agree to the server's rules and terms, linked from one checkbox, when signing up.
 - **Invitation links** create an account without waiting for approval, even when sign-ups are closed.
+- **A welcome page** greets your first sign-in: a search, and every service to bring your films from, imports and connections alike. Later leads to the feed, and the page does not come back on its own.
+- **An empty library** — no entry at all, and no import or connection under way — shows the same search and services on its shelves.
 
 See [deployment.md](deployment.md) to run a server of your own.
 

@@ -312,8 +312,11 @@ class HomeTests(TestCase):
         self.assertNotEqual(landed_on, reverse("actor", args=["bob"]))
 
     def test_signing_in_lands_where_opening_the_app_lands(self):
+        # A first sign-in goes to the welcome page instead.
         User = get_user_model()
-        User.objects.create_user(username="bob", password="hunter2hunter2")
+        User.objects.create_user(
+            username="bob", password="hunter2hunter2", last_login=timezone.now()
+        )
         signed_in = self.client.post(
             reverse("login"), {"username": "bob", "password": "hunter2hunter2"}
         )

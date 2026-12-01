@@ -359,6 +359,7 @@ def user_profile(request, username):
     calendar = None
     year = None
     shared_lists = []
+    starter_tiles = None
     fragment = "users/components/poster_card_list.html"
     # What drawing this tab worked out, so the strip of tabs does not ask again.
     known_counts = {}
@@ -381,6 +382,8 @@ def user_profile(request, username):
             held, comparison = compared(request, held)
         cards, shelf = read_shelf(request, tab, held)
         page_obj, next_page_url = page_of(request, cards, POSTERS_PER_PAGE)
+        if is_owner and not shelf["holds"]:
+            starter_tiles = _starter_tiles(user)
     elif tab == "calendar":
         fragment, page_obj, next_page_url, calendar = _calendar_page(request, user)
     elif tab == "year":
@@ -429,6 +432,7 @@ def user_profile(request, username):
             "calendar": calendar,
             "year": year,
             "shared_lists": shared_lists,
+            "starter_tiles": starter_tiles,
             "counts": SimpleLazyObject(
                 lambda: _profile_counts(
                     user,
@@ -447,6 +451,13 @@ def user_profile(request, username):
     if any(visibility != Visibility.PUBLIC for visibility in drawn):
         response["X-Robots-Tag"] = "noindex"
     return response
+
+
+def _starter_tiles(user):
+    """The services to start from on an empty shelf, ``None`` once the library holds anything."""
+    from moviebuff.welcome import library_is_empty, tiles
+
+    return tiles(user) if library_is_empty(user) else None
 
 
 def _calendar_page(request, user):

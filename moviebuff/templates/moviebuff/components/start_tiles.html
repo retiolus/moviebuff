@@ -1,0 +1,4 @@
+{% load i18n %}
+{% comment %}Takes `tiles` (`moviebuff.welcome.tiles`) and `origin`, what a service's page leads back to.{% endcomment %}
+<h2 class="h6 mb-3">{% translate "Where do your movies come from?" %}</h2>
+{% include 'moviebuff/components/service_tiles.html' %}

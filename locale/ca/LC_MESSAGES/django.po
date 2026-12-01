@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 22:58+0100\n"
+"POT-Creation-Date: 2026-12-01 20:08+0100\n"
 "PO-Revision-Date: 2026-11-30 04:30+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -695,6 +695,7 @@ msgstr ""
 #: imports/templates/imports/find.html moviebuff/pwa/views.py
 #: moviebuff/templates/403.html moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/components/start_search.html
 #: moviebuff/templates/moviebuff/search_results.html
 #: users/templates/users/home.html
 msgid "Search"
@@ -2094,6 +2095,7 @@ msgid "Save what it shows, then choose the file"
 msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
+#: moviebuff/templates/moviebuff/components/start_tiles.html
 msgid "Where do your movies come from?"
 msgstr ""
 
@@ -8028,7 +8030,7 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: moviebuff/navigation.py
+#: moviebuff/navigation.py moviebuff/templates/moviebuff/bring_from.html
 msgid "Library"
 msgstr ""
 
@@ -8328,6 +8330,11 @@ msgid "Next tabs"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/bring_from.html
+#: moviebuff/templates/moviebuff/welcome.html
+msgid "Welcome"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/bring_from.html
 #: moviebuff/templates/moviebuff/components/service_tiles.html
 msgid "Linked"
 msgstr ""
@@ -8513,6 +8520,7 @@ msgid "Primary"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/components/start_search.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "a movie, a series, an actor…"
 msgstr ""
@@ -8735,6 +8743,10 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/stars.html
 #, python-format
 msgid "Rated %(rating)s out of 5"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/start_search.html
+msgid "Find a movie, a series or an actor"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
@@ -9376,6 +9388,14 @@ msgstr ""
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
 msgid "Watched again"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/welcome.html users/templates/users/home.html
+msgid "Welcome to MovieBuff"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/welcome.html
+msgid "Later"
 msgstr ""
 
 #: moviebuff/templatetags/moment.py
@@ -11928,10 +11948,6 @@ msgid "Kept %(days)s day, for you only, then deleted."
 msgid_plural "Kept %(days)s days, for you only, then deleted."
 msgstr[0] ""
 msgstr[1] ""
-
-#: users/templates/users/home.html
-msgid "Welcome to MovieBuff"
-msgstr ""
 
 #: users/templates/users/home.html
 msgid "Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface."

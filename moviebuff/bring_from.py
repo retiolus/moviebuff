@@ -63,8 +63,8 @@ def page(user, key, **live_forms) -> dict | None:
     }
 
 
-# The tabs a service's page can be reached from, and led back to.
-ORIGINS = ("import", "connections")
+# The pages a service's page can be reached from, and led back to.
+ORIGINS = ("import", "connections", "welcome", "library")
 ORIGIN_KEY = "bring_from_origin"
 
 
