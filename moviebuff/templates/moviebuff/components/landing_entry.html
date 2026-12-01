@@ -1,0 +1,12 @@
+{% load i18n ratings %}{% comment %}Takes `entry` (moviebuff.landing.Entry), and `big` for the one set apart, alone with its review.{% endcomment %}
+{% url 'actor' entry.member.username as member_url %}
+<li class="landing-entry{% if big %} is-big{% endif %}">
+  <a class="landing-poster-link" href="{{ entry.title.get_absolute_url }}" tabindex="-1" aria-hidden="true"><img class="landing-poster" src="{% if big %}{{ entry.title.poster_url_card }}{% else %}{{ entry.title.poster_url_small }}{% endif %}" alt="" width="{% if big %}168{% else %}56{% endif %}" height="{% if big %}252{% else %}84{% endif %}" loading="lazy"></a>
+  <div class="landing-entry-body">
+    <p class="landing-who"><a href="{{ member_url }}">{% include 'moviebuff/components/avatar.html' with src=entry.member.userprofile.avatar_url size=24 %}<strong>{{ entry.member.userprofile.name }}</strong></a> {{ entry.verb }}</p>
+    <p class="landing-title"><a href="{{ entry.title.get_absolute_url }}">{{ entry.title.display_title }}</a>{% if entry.title.release_date %} <span class="landing-year">{{ entry.title.release_date.year }}</span>{% endif %}</p>
+    {% if entry.part %}<p class="landing-part">{{ entry.part }}</p>{% endif %}
+    <p class="landing-stars">{% stars entry.rating %}</p>
+    {% if big and entry.review %}<p class="landing-review">{{ entry.review|truncatechars:280 }}</p>{% endif %}
+  </div>
+</li>

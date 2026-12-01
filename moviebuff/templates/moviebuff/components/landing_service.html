@@ -1,0 +1,5 @@
+{% load static %}{% comment %}Takes `service`, from moviebuff.landing.services.{% endcomment %}
+<li>
+  {% if service.logo %}<img src="{% static service.logo %}" alt="" width="26" height="26">{% else %}<span class="landing-initial" aria-hidden="true">{{ service.name|first|upper }}</span>{% endif %}
+  <span><strong>{{ service.name }}</strong><small>{{ service.line }}</small></span>
+</li>

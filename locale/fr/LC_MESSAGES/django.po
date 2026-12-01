@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 20:27+0100\n"
+"POT-Creation-Date: 2026-12-01 22:03+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -695,7 +695,6 @@ msgstr "Rien à choisir dans cette saison : rien n'en est sorti, ou elle est en 
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/components/start_search.html
 #: moviebuff/templates/moviebuff/search_results.html
-#: users/templates/users/home.html
 msgid "Search"
 msgstr "Recherche"
 
@@ -1361,6 +1360,7 @@ msgid "Requests"
 msgstr "Demandes"
 
 #: fedi/templates/fedi/follow_list.html
+#: moviebuff/templates/moviebuff/landing.html
 msgid "Followers"
 msgstr "Abonnés"
 
@@ -8026,6 +8026,36 @@ msgstr "Sortie numérique"
 msgid "Physical release"
 msgstr "Sortie physique"
 
+#: moviebuff/landing.py
+msgctxt "what a member did, before the title"
+msgid "watched"
+msgstr "a vu"
+
+#: moviebuff/landing.py
+msgctxt "what a member did, before the title"
+msgid "rewatched"
+msgstr "a revu"
+
+#: moviebuff/landing.py
+msgctxt "what a member did, before the title"
+msgid "finished"
+msgstr "a fini"
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Import, live"
+msgstr "Import, en direct"
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Import"
+msgstr "Import"
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Live"
+msgstr "En direct"
+
 #: moviebuff/languages.py
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: moviebuff/templates/moviebuff/partials/activity_compose.html
@@ -8058,7 +8088,7 @@ msgstr "Ce que les autres regardent"
 msgid "What happened while you were away"
 msgstr "Ce qui s'est passé en votre absence"
 
-#: moviebuff/pwa/views.py users/templates/users/home.html
+#: moviebuff/pwa/views.py
 msgid "Search for a movie or series"
 msgstr "Rechercher un film ou une série"
 
@@ -8209,7 +8239,7 @@ msgstr "Les lecteurs voient d'abord un avertissement, et l'ouvrent s'ils le souh
 msgid "Optional, %(limit)s characters at most."
 msgstr "Facultatif, %(limit)s caractères maximum."
 
-#: moviebuff/reviews.py users/templates/users/home.html
+#: moviebuff/reviews.py
 msgid "Review"
 msgstr "Critique"
 
@@ -8308,7 +8338,7 @@ msgstr "Page introuvable"
 msgid "Nothing lives at this address — it may have been removed, or the link may be wrong."
 msgstr "Rien n’habite à cette adresse — elle a peut-être été supprimée, ou le lien est erroné."
 
-#: moviebuff/templates/404.html users/templates/users/home.html
+#: moviebuff/templates/404.html
 msgid "See what people are watching"
 msgstr "Voir ce que les autres regardent"
 
@@ -8563,7 +8593,8 @@ msgid "Logout"
 msgstr "Déconnexion"
 
 #: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/users/home.html users/templates/users/register.html
+#: moviebuff/templates/moviebuff/landing.html
+#: users/templates/users/register.html
 msgid "Register"
 msgstr "Inscription"
 
@@ -8915,6 +8946,54 @@ msgid "This archive can be downloaded for %(days)s day after it is ready, then i
 msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] "Cette archive peut être téléchargée pendant %(days)s jour après sa préparation, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
 msgstr[1] "Cette archive peut être téléchargée pendant %(days)s jours après sa préparation, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Your diary of movies and series"
+msgstr "Votre journal de films et de séries"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Rate, review, and keep your whole history."
+msgstr "Notez, critiquez, gardez votre historique."
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "See the feed"
+msgstr "Voir le fil"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Members' average:"
+msgstr "Moyenne des membres :"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Highest rated by members"
+msgstr "Les mieux notés par les membres"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Works with"
+msgstr "Fonctionne avec"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Fediverse"
+msgstr "Fédiverse"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Rated by members"
+msgstr "Notés par les membres"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Disclaimer"
+msgstr "Avertissement"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
+msgstr "Ce site est réservé à la démonstration et au développement. Il tourne sur les derniers commits de développement et les données peuvent être réinitialisées ou supprimées à tout moment. N’y conservez rien de critique ni de sensible."
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "For more information, visit the"
+msgstr "Pour en savoir plus, voir le"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Codeberg repository"
+msgstr "dépôt Codeberg"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -9398,7 +9477,7 @@ msgstr "Revu"
 msgid "<a href=\"%(url)s\"><strong>%(name)s</strong></a> invited you"
 msgstr "Vous venez de la part de <a href=\"%(url)s\"><strong>%(name)s</strong></a>"
 
-#: moviebuff/templates/moviebuff/welcome.html users/templates/users/home.html
+#: moviebuff/templates/moviebuff/welcome.html
 msgid "Welcome to MovieBuff"
 msgstr "Bienvenue sur MovieBuff"
 
@@ -11964,58 +12043,6 @@ msgid "Kept %(days)s day, for you only, then deleted."
 msgid_plural "Kept %(days)s days, for you only, then deleted."
 msgstr[0] "Gardée %(days)s jour, rien que pour vous, puis supprimée."
 msgstr[1] "Gardée %(days)s jours, rien que pour vous, puis supprimée."
-
-#: users/templates/users/home.html
-msgid "Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface."
-msgstr "Suivez ce que vous regardez, découvrez de nouveaux favoris et partagez vos critiques — le tout dans une interface simple et rapide."
-
-#: users/templates/users/home.html
-msgid "Search for a movie or series…"
-msgstr "Rechercher un film ou une série…"
-
-#: users/templates/users/home.html
-msgid "Movie or series title"
-msgstr "Titre du film ou de la série"
-
-#: users/templates/users/home.html
-msgid "Key features"
-msgstr "Points forts"
-
-#: users/templates/users/home.html
-msgid "Discover"
-msgstr "Découvrir"
-
-#: users/templates/users/home.html
-msgid "Find movies by title and explore details like ratings, runtime, posters, and more."
-msgstr "Trouvez des films par leur titre et explorez les notes, la durée, les affiches et le reste."
-
-#: users/templates/users/home.html
-msgid "Track"
-msgstr "Suivre"
-
-#: users/templates/users/home.html
-msgid "Add movies to your watchlist or mark them as watched to keep your history tidy."
-msgstr "Ajoutez des films à votre liste à voir ou marquez-les comme vus pour garder un historique net."
-
-#: users/templates/users/home.html
-msgid "Rate and review what you’ve seen, and revisit your thoughts anytime."
-msgstr "Notez ce que vous avez vu, écrivez-en la critique, et relisez-vous quand vous voulez."
-
-#: users/templates/users/home.html
-msgid "Disclaimer"
-msgstr "Avertissement"
-
-#: users/templates/users/home.html
-msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
-msgstr "Ce site est réservé à la démonstration et au développement. Il tourne sur les derniers commits de développement et les données peuvent être réinitialisées ou supprimées à tout moment. N’y conservez rien de critique ni de sensible."
-
-#: users/templates/users/home.html
-msgid "For more information, visit the"
-msgstr "Pour en savoir plus, voir le"
-
-#: users/templates/users/home.html
-msgid "Codeberg repository"
-msgstr "dépôt Codeberg"
 
 #: users/templates/users/login.html
 msgid "Welcome back"

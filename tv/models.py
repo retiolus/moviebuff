@@ -201,6 +201,10 @@ class TvShow(models.Model):
         # The size a poster grid draws at, matching ``Movie.poster_url_card``.
         return tmdb_poster_url(self.tmdb_poster_path, size="w342")
 
+    @property
+    def poster_url_small(self):
+        return tmdb_poster_url(self.tmdb_poster_path, size="w154")
+
 
 class TvSeason(models.Model):
     """A season, anchored on ``(show, season_number)``: TMDB gives it no id of its own."""
@@ -605,6 +609,8 @@ class TvWatch(SubjectMixin, models.Model):
     spoiler = models.BooleanField(default=False)
     # The language ``review`` is written in; empty without one, or when nobody said.
     language = language_field()
+    # When the member gave the grade this viewing holds; see :func:`moviebuff.viewings.graded_at`.
+    graded_at = models.DateTimeField(null=True, blank=True, editable=False)
     source = source_field()
     # The provider's id for this event, so a replay lands on the same row. Empty for a manual log
     # (partial uniqueness).

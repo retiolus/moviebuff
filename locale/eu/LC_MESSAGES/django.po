@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 20:27+0100\n"
+"POT-Creation-Date: 2026-12-01 22:03+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -716,7 +716,6 @@ msgstr "Ez dago denboraldi honetan aukeratzeko ezer: atalak ez dira oraindik est
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/components/start_search.html
 #: moviebuff/templates/moviebuff/search_results.html
-#: users/templates/users/home.html
 msgid "Search"
 msgstr "Bilatu"
 
@@ -1395,6 +1394,7 @@ msgid "Requests"
 msgstr "Eskaerak"
 
 #: fedi/templates/fedi/follow_list.html
+#: moviebuff/templates/moviebuff/landing.html
 msgid "Followers"
 msgstr "Jarraitzaileak"
 
@@ -8098,6 +8098,41 @@ msgstr "Estreinaldi digitala"
 msgid "Physical release"
 msgstr "Euskarri fisikoko estreinaldia"
 
+#: moviebuff/landing.py
+#, fuzzy
+msgctxt "what a member did, before the title"
+msgid "watched"
+msgstr "Berrikusita"
+
+#: moviebuff/landing.py
+#, fuzzy
+msgctxt "what a member did, before the title"
+msgid "rewatched"
+msgstr "Berrikusita"
+
+#: moviebuff/landing.py
+#, fuzzy
+msgctxt "what a member did, before the title"
+msgid "finished"
+msgstr "Bukatua"
+
+#: moviebuff/landing.py
+#, fuzzy
+msgctxt "how a service works with MovieBuff"
+msgid "Import, live"
+msgstr "Inportatutako zerrenda"
+
+#: moviebuff/landing.py
+#, fuzzy
+msgctxt "how a service works with MovieBuff"
+msgid "Import"
+msgstr "Inportatu"
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Live"
+msgstr ""
+
 #: moviebuff/languages.py
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: moviebuff/templates/moviebuff/partials/activity_compose.html
@@ -8130,7 +8165,7 @@ msgstr "Jendea zer ikusten ari den"
 msgid "What happened while you were away"
 msgstr "Kanpoan egon zaren bitartean gertatutakoa"
 
-#: moviebuff/pwa/views.py users/templates/users/home.html
+#: moviebuff/pwa/views.py
 msgid "Search for a movie or series"
 msgstr "Bilatu film edo telesail bat"
 
@@ -8288,7 +8323,7 @@ msgstr "Hemengo eta beste zerbitzarietako irakurleek abisua ikusiko dute lehenik
 msgid "Optional, %(limit)s characters at most."
 msgstr "Aukerakoa; gehienez %(limit)s karaktere."
 
-#: moviebuff/reviews.py users/templates/users/home.html
+#: moviebuff/reviews.py
 msgid "Review"
 msgstr "Iritzia"
 
@@ -8387,7 +8422,7 @@ msgstr "Ez da orria aurkitu"
 msgid "Nothing lives at this address — it may have been removed, or the link may be wrong."
 msgstr "Helbide honetan ez dago ezer; agian kendu egin da edo esteka oker dago."
 
-#: moviebuff/templates/404.html users/templates/users/home.html
+#: moviebuff/templates/404.html
 msgid "See what people are watching"
 msgstr "Ikusi jendea zer ikusten ari den"
 
@@ -8647,7 +8682,8 @@ msgid "Logout"
 msgstr "Saioa amaitu"
 
 #: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/users/home.html users/templates/users/register.html
+#: moviebuff/templates/moviebuff/landing.html
+#: users/templates/users/register.html
 msgid "Register"
 msgstr "Erregistratu"
 
@@ -9011,6 +9047,60 @@ msgid "This archive can be downloaded for %(days)s day after it is ready, then i
 msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] "Artxiboa prest dagoenetik %(days)s egunez deskarga dezakezu; ondoren, ezabatu egingo da. Ezarpenetatik beste bat eskatu dezakezu, gehienez egunean behin."
 msgstr[1] "Artxiboa prest dagoenetik %(days)s egunez deskarga dezakezu; ondoren, ezabatu egingo da. Ezarpenetatik beste bat eskatu dezakezu, gehienez egunean behin."
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+msgid "Your diary of movies and series"
+msgstr "Beste %(counter)s"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Rate, review, and keep your whole history."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+msgid "See the feed"
+msgstr "Ikusi orria"
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+msgid "Members' average:"
+msgstr "Kideari abisua eman zaio"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Highest rated by members"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Works with"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+msgid "Fediverse"
+msgstr "Bidalketak"
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+msgid "Rated by members"
+msgstr "Kide berriak"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Disclaimer"
+msgstr "Lege-oharra"
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
+msgstr "Zerbitzari hau erakustaldirako eta garapenerako bakarrik da. Garapeneko azken aldaketak erabiltzen ditu, eta datuak edozein unetan berrezarri edo ezaba daitezke. Ez gorde informazio garrantzitsu edo sentikorrik."
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "For more information, visit the"
+msgstr "Informazio gehiago nahi izanez gero, bisitatu"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Codeberg repository"
+msgstr "Codebergeko biltegia"
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -9500,7 +9590,7 @@ msgstr "Ikusi berriro"
 msgid "<a href=\"%(url)s\"><strong>%(name)s</strong></a> invited you"
 msgstr "<a href=\"%(url)s\">%(name)s</a> erabiltzaileak partekatu du"
 
-#: moviebuff/templates/moviebuff/welcome.html users/templates/users/home.html
+#: moviebuff/templates/moviebuff/welcome.html
 msgid "Welcome to MovieBuff"
 msgstr "Ongi etorri MovieBuffera"
 
@@ -12155,59 +12245,6 @@ msgid "Kept %(days)s day, for you only, then deleted."
 msgid_plural "Kept %(days)s days, for you only, then deleted."
 msgstr[0] "Atzeko planoan prestatzen da, %(days)s egunez zuretzat bakarrik gordetzen da eta gero ezabatzen da."
 msgstr[1] "Atzeko planoan prestatzen da, %(days)s egunez zuretzat bakarrik gordetzen da eta gero ezabatzen da."
-
-#: users/templates/users/home.html
-msgid "Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface."
-msgstr "Egin ikusten duzunaren jarraipena, aurkitu gogoko berriak eta partekatu iritziak — interfaze argi eta azkar batean."
-
-#: users/templates/users/home.html
-msgid "Search for a movie or series…"
-msgstr "Bilatu film edo telesail bat…"
-
-#: users/templates/users/home.html
-msgid "Movie or series title"
-msgstr "Filmaren edo telesailaren izenburua"
-
-#: users/templates/users/home.html
-msgid "Key features"
-msgstr "Ezaugarri nagusiak"
-
-#: users/templates/users/home.html
-msgid "Discover"
-msgstr "Ezagutu"
-
-#: users/templates/users/home.html
-msgid "Find movies by title and explore details like ratings, runtime, posters, and more."
-msgstr "Bilatu filmak izenburuz eta aztertu xehetasunak: balorazioak, iraupena, kartelak eta gehiago."
-
-#: users/templates/users/home.html
-msgid "Track"
-msgstr "Jarraipena egin"
-
-#: users/templates/users/home.html
-msgid "Add movies to your watchlist or mark them as watched to keep your history tidy."
-msgstr "Gehitu filmak ikustekoen zerrendara edo markatu ikusita, zure historia antolatuta izateko."
-
-#: users/templates/users/home.html
-msgid "Rate and review what you’ve seen, and revisit your thoughts anytime."
-msgstr "Baloratu eta iruzkindu ikusitakoa, eta berrirakurri zure iritziak nahi duzunean."
-
-#: users/templates/users/home.html
-msgid "Disclaimer"
-msgstr "Lege-oharra"
-
-#: users/templates/users/home.html
-#, fuzzy
-msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
-msgstr "Zerbitzari hau erakustaldirako eta garapenerako bakarrik da. Garapeneko azken aldaketak erabiltzen ditu, eta datuak edozein unetan berrezarri edo ezaba daitezke. Ez gorde informazio garrantzitsu edo sentikorrik."
-
-#: users/templates/users/home.html
-msgid "For more information, visit the"
-msgstr "Informazio gehiago nahi izanez gero, bisitatu"
-
-#: users/templates/users/home.html
-msgid "Codeberg repository"
-msgstr "Codebergeko biltegia"
 
 #: users/templates/users/login.html
 msgid "Welcome back"

@@ -1,0 +1,77 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+{% comment %}Takes `fan`, `services`, `featured` and `rows` (moviebuff.landing); nothing is dated.{% endcomment %}
+
+{% block page_title %}MovieBuff{% endblock %}
+{% block title_suffix %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'css/landing.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="landing">
+  <section class="landing-hero{% if fan %} has-fan{% endif %}" aria-labelledby="landing-title">
+    <div class="landing-copy">
+      <h1 id="landing-title">{% translate "Your diary of movies and series" %}</h1>
+      <p class="landing-lead">{% translate "Rate, review, and keep your whole history." %}</p>
+      {% include 'moviebuff/components/start_search.html' with labelled=True %}
+      <div class="landing-actions">
+        <a class="btn btn-primary" href="{% url 'register' %}">{% translate "Register" %}</a>
+        <a class="btn btn-outline-secondary" href="{% url 'local_timeline' %}">{% translate "See the feed" %}</a>
+      </div>
+    </div>
+    {% if fan %}
+    <figure class="landing-fanbox">
+      <ul class="landing-fan">
+        {% for rated in fan %}
+        <li class="landing-card landing-card-{{ forloop.counter0 }}">
+          <a href="{{ rated.title.get_absolute_url }}">
+            <img src="{{ rated.title.poster_url_card }}" alt="{{ rated.title.display_title }}" width="154" height="231">
+            <span class="landing-average{% if forloop.counter0 > 2 %} is-right{% endif %}"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{% translate "Members' average:" %} </span>{{ rated.average|floatformat:1 }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      <figcaption>{% translate "Highest rated by members" %}</figcaption>
+    </figure>
+    {% endif %}
+  </section>
+
+  <section class="landing-works" aria-labelledby="landing-works-title">
+    <h2 id="landing-works-title">{% translate "Works with" %}</h2>
+    <ul>
+      {% for service in services %}{% include 'moviebuff/components/landing_service.html' %}{% endfor %}
+      <li>
+        <img src="{% static 'img/fediverse.svg' %}" alt="" width="26" height="26">
+        <span><strong>{% translate "Fediverse" %}</strong><small>{% translate "Followers" %}</small></span>
+      </li>
+    </ul>
+  </section>
+
+  {% if featured %}
+  <section class="landing-rated" aria-labelledby="landing-rated-title">
+    <h2 id="landing-rated-title">{% translate "Rated by members" %}</h2>
+    <ul class="landing-panel">
+      {% include 'moviebuff/components/landing_entry.html' with entry=featured big=True %}
+      <li class="landing-rows">
+        <ul>
+          {% for entry in rows %}{% include 'moviebuff/components/landing_entry.html' %}{% endfor %}
+        </ul>
+      </li>
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if dev_server_notice %}
+  <div class="alert alert-warning" role="alert">
+    <h2 class="h6 mb-2">{% translate "Disclaimer" %}</h2>
+    <p class="mb-1 small">
+      {% blocktranslate trimmed %}This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information.{% endblocktranslate %}
+    </p>
+    <p class="mb-0 small">
+      {% blocktranslate trimmed %}For more information, visit the{% endblocktranslate %}
+      <a href="https://codeberg.org/retiolus/moviebuff" target="_blank" rel="noopener">{% translate "Codeberg repository" %}</a>.
+    </p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

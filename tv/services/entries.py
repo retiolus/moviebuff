@@ -13,8 +13,10 @@ from moviebuff.viewings import (
     BARE,
     NotOutYet,
     beside_the_grade_holder,
+    given_grade,
     grade_holder,
     grade_of,
+    graded_at,
     one_gesture_at_a_time,
     refuse_before_the_first,
     regrade,
@@ -223,11 +225,13 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
             others,
         )
     holder, holds_the_grade = beside_the_grade_holder(entry, entry.watched_date, others)
+    given = given_grade(grade_holder(viewings))
     grade = grade_of(entry)
     if (stored is None or dated_now) and grade == BARE:
-        current = grade_holder(viewings)
-        grade = grade_of(current) if current else BARE
+        grade = given[0]
+    at = graded_at(grade, given, imported=imported)
     entry.rating, entry.review, entry.spoiler, entry.language = grade if holds_the_grade else BARE
+    entry.graded_at = at if holds_the_grade else None
     held_grade = BARE if holds_the_grade else grade
     if (
         before is not None
@@ -256,7 +260,7 @@ def _write_viewing(user, entry, viewings, *, was, announce, imported=False, rewa
         watches_rewritten(carry_the_sweep(user, entry, was), quiet=imported)
         if holder is not None:
             held = said(holder)
-            if regrade(holder, held_grade):
+            if regrade(holder, held_grade, None if holds_the_grade else at):
                 watch_written(
                     holder,
                     was=held,

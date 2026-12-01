@@ -8,10 +8,11 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from fedi.models import FediActivity, FediRemoteActor
 from moviebuff.throttle import log_in_first
-from movies.models import Movie
+from movies.models import Movie, Watched
 from notifications.tests.harness import PUBLIC, a_member
 from people.filmography import PAGE_CACHE_KEY
 from people.models import Credit, Person
@@ -94,6 +95,28 @@ class VisitorsStayLocalTests(TestCase):
                 self.assertEqual(self.client.get(url).status_code, 200)
         self.assertNobodyAsked()
         self.assertIsNone(Movie.objects.get(pk=self.film.pk).last_updated)
+
+    def test_the_landing_page_is_drawn_from_what_is_held(self):
+        # Graded by enough members to draw both the fan and the latest grades.
+        members = [a_member(f"member{number}") for number in range(4)]
+        for number in range(5):
+            film = Movie.objects.create(
+                tmdb_id=900 + number, title=f"Held {number}", overview="", tmdb_poster_path="/h.jpg"
+            )
+            for member in members[:2] if number else members:
+                Watched.objects.create(
+                    user=member,
+                    movie=film,
+                    rating=4.0,
+                    watched_date=timezone.now(),
+                    graded_at=timezone.now(),
+                )
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, "Highest rated by members")
+        self.assertContains(response, "Rated by members")
+        self.assertNobodyAsked()
 
     def test_the_feeds_and_a_post_are_drawn_from_what_is_held(self):
         member = a_member("alice")

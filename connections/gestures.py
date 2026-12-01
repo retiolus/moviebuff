@@ -14,6 +14,8 @@ from moviebuff.viewings import (
     BeforeTheFirst,
     Held,
     before_the_first,
+    given_grade,
+    graded_at,
     is_to_come,
     same_day_as,
     taken_back_that_day,
@@ -358,9 +360,11 @@ def grade(user, subject, watch, *, source, kept=()) -> Done:
         )
     if isinstance(subject, Movie):
         before = said(entry)
+        given = given_grade(entry)
         entry.rating = watch.rating
+        entry.graded_at = graded_at((entry.rating, entry.review, entry.spoiler), given)
         with transaction.atomic():
-            entry.save(update_fields=["rating"])
+            entry.save(update_fields=["rating", "graded_at"])
             if said(entry) != before:
                 publish_viewing(entry, sent=is_news(entry.watched_date, entry.watched_precision))
     else:

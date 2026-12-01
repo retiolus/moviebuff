@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import SOURCE_LETTERBOXD, SOURCE_MANUAL
+from movies.entries import log_viewing
 from movies.models import Watched, WatchedRemoval, Watchlist
 from movies.tests.test_logging import complete_movie
 
@@ -72,6 +73,48 @@ class RemovedViewingsLeaveATraceTests(TestCase):
         self.user.delete()
 
         self.assertFalse(WatchedRemoval.objects.exists())
+
+
+class GradeDateTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.movie = complete_movie()
+        cls.movie.refresh_from_db()
+        cls.user = User.objects.create_user("viewer", password="pass-for-tests")
+        cls.day = timezone.now() - datetime.timedelta(days=300)
+
+    def log(self, entry, *, day=None, rating=4.0, imported=False):
+        return log_viewing(
+            self.user,
+            entry,
+            watched_date=day or self.day,
+            watched_precision=Precision.DAY,
+            rating=rating,
+            review="",
+            spoiler=False,
+            visibility=entry.visibility,
+            imported=imported,
+        )
+
+    def test_a_grade_is_dated_when_given_and_kept_through_a_new_day(self):
+        before = timezone.now()
+        entry = self.log(Watched(user=self.user, movie=self.movie))
+        given = entry.graded_at
+
+        redated = self.log(Watched.objects.get(pk=entry.pk), day=self.day + datetime.timedelta(1))
+
+        self.assertGreaterEqual(given, before)
+        self.assertEqual(redated.graded_at, given)
+
+    def test_a_grade_taken_off_loses_its_date(self):
+        entry = self.log(Watched(user=self.user, movie=self.movie))
+
+        self.assertIsNone(self.log(Watched.objects.get(pk=entry.pk), rating=None).graded_at)
+
+    def test_a_grade_an_import_brought_is_not_dated(self):
+        entry = self.log(Watched(user=self.user, movie=self.movie), imported=True)
+
+        self.assertIsNone(entry.graded_at)
 
 
 class WatchlistProvenanceTests(TestCase):

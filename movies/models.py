@@ -253,6 +253,8 @@ class Watched(models.Model):
     spoiler = models.BooleanField(default=False, db_default=False)
     # The language ``review`` is written in; empty without one, or when nobody said.
     language = language_field()
+    # When the member gave the grade this viewing holds; see :func:`moviebuff.viewings.graded_at`.
+    graded_at = models.DateTimeField(null=True, blank=True, editable=False)
     # An imported viewing carries the far side's reference: the same file read twice lands on one
     # row. Logged here carries none, so the uniqueness is partial and a rewatch stays free.
     source = source_field()

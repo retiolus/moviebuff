@@ -201,11 +201,30 @@ def _place(day, pk):
     return (day is not None, recency(day), pk or float("inf"))
 
 
-def regrade(viewing, grade) -> bool:
-    """Give ``viewing`` this grade (:data:`BARE`'s shape) unless it has it; say if so."""
+def given_grade(viewing) -> tuple:
+    """The grade ``viewing`` holds, and when it was given; bare for no viewing."""
+    if viewing is None:
+        return BARE, None
+    return grade_of(viewing), viewing.graded_at
+
+
+def graded_at(grade, given, *, imported=False):
+    """When a title's ``grade`` was given, ``given`` being what :func:`given_grade` read before.
+
+    An import dates no grade: it was not given here.
+    """
+    before, at = given
+    if grade == BARE or (imported and grade != before):
+        return None
+    return at if grade == before else timezone.now()
+
+
+def regrade(viewing, grade, at=None) -> bool:
+    """Give ``viewing`` this grade (:data:`BARE`'s shape), given ``at``; say if it changed."""
     if grade_of(viewing) == grade:
         return False
     viewing.rating, viewing.review, viewing.spoiler, viewing.language = grade
+    viewing.graded_at = at
     viewing.save()
     return True
 

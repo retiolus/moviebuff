@@ -178,6 +178,11 @@ See [federation.md](federation.md) for what travels between servers.
 
 ## Joining a server
 
+- **The front page** a guest lands on says what MovieBuff is, offers the search, and shows only what this server holds, with no date anywhere:
+  - **the titles members rate highest**: the members' average of each film or whole series graded publicly by at least two of them, each counted once at their latest grade; five are drawn from the best ten at every visit, the best in front, and the fan is left out below five;
+  - **what MovieBuff works with**: every service a history is imported from or that reports what is watched, read from the same registers as the Import and Connections tiles, the Fediverse among them; a service due in a coming release is greyed with "Soon" until it is there;
+  - **members' latest grades**: one per member, public, written in the last six months, never a review marked as a spoiler nor what an import or a catch-up of past viewings wrote; the newest with a review is set apart, and the section is left out below four members.
+  - Only members in good standing who let themselves be found are shown. Titles TMDB marks as sexual content, by its adult flag or by keywords such as ecchi, hentai or softcore, are left out; a title TMDB marks with neither cannot be told apart, and one catalogued before the flag was kept counts as unmarked until a member opens it or `backfill_adult` runs.
 - **Each server chooses** whether sign-ups are open, need a moderator's approval, or are closed.
 - A new username is up to 30 letters without accents, digits and `_`, as on Mastodon, so any server can mention it; accounts named before keep their names.
 - On approval, you are told the answer, and say why you want to join when the moderators ask.

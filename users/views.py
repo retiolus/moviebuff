@@ -98,14 +98,6 @@ from .models import (
 from .selectors import accounts_named
 from .views_two_factor import security_panel
 
-
-def home(request):
-    # The installed app starts at "/": open on the feed, not on the member's own page.
-    if request.user.is_authenticated:
-        return redirect("subscribed_timeline")
-    return render(request, "users/home.html", {"dev_server_notice": settings.DEV_SERVER_NOTICE})
-
-
 ACCOUNTS_SHOWN = 30
 
 

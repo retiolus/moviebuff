@@ -7,7 +7,6 @@ from .forms import PasswordChangeWithCodeForm
 from .views import logout_view
 
 urlpatterns = [
-    path("", views.home, name="home"),
     path("register/", views_sign_up.register, name="register"),
     path("register/sent/", views_sign_up.sign_up_sent, name="sign_up_sent"),
     path("register/send-again/", views_sign_up.sign_up_send_again, name="sign_up_send_again"),

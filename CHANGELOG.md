@@ -8,6 +8,7 @@
 - New members start on a welcome page with a search and every service.
 - An empty library offers the same.
 - A sign-up link can name who shares it, for the newcomer to follow.
+- Guests land on the best rated titles, the services and members' latest grades.
 
 ### Upgrading
 

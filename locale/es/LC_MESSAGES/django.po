@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 20:27+0100\n"
+"POT-Creation-Date: 2026-12-01 22:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -697,7 +697,6 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/components/start_search.html
 #: moviebuff/templates/moviebuff/search_results.html
-#: users/templates/users/home.html
 msgid "Search"
 msgstr ""
 
@@ -1363,6 +1362,7 @@ msgid "Requests"
 msgstr ""
 
 #: fedi/templates/fedi/follow_list.html
+#: moviebuff/templates/moviebuff/landing.html
 msgid "Followers"
 msgstr ""
 
@@ -8028,6 +8028,36 @@ msgstr ""
 msgid "Physical release"
 msgstr ""
 
+#: moviebuff/landing.py
+msgctxt "what a member did, before the title"
+msgid "watched"
+msgstr ""
+
+#: moviebuff/landing.py
+msgctxt "what a member did, before the title"
+msgid "rewatched"
+msgstr ""
+
+#: moviebuff/landing.py
+msgctxt "what a member did, before the title"
+msgid "finished"
+msgstr ""
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Import, live"
+msgstr ""
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Import"
+msgstr ""
+
+#: moviebuff/landing.py
+msgctxt "how a service works with MovieBuff"
+msgid "Live"
+msgstr ""
+
 #: moviebuff/languages.py
 #: moviebuff/templates/moviebuff/components/language_switcher.html
 #: moviebuff/templates/moviebuff/partials/activity_compose.html
@@ -8060,7 +8090,7 @@ msgstr ""
 msgid "What happened while you were away"
 msgstr ""
 
-#: moviebuff/pwa/views.py users/templates/users/home.html
+#: moviebuff/pwa/views.py
 msgid "Search for a movie or series"
 msgstr ""
 
@@ -8211,7 +8241,7 @@ msgstr ""
 msgid "Optional, %(limit)s characters at most."
 msgstr ""
 
-#: moviebuff/reviews.py users/templates/users/home.html
+#: moviebuff/reviews.py
 msgid "Review"
 msgstr ""
 
@@ -8310,7 +8340,7 @@ msgstr ""
 msgid "Nothing lives at this address — it may have been removed, or the link may be wrong."
 msgstr ""
 
-#: moviebuff/templates/404.html users/templates/users/home.html
+#: moviebuff/templates/404.html
 msgid "See what people are watching"
 msgstr ""
 
@@ -8565,7 +8595,8 @@ msgid "Logout"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/nav.html
-#: users/templates/users/home.html users/templates/users/register.html
+#: moviebuff/templates/moviebuff/landing.html
+#: users/templates/users/register.html
 msgid "Register"
 msgstr ""
 
@@ -8917,6 +8948,54 @@ msgid "This archive can be downloaded for %(days)s day after it is ready, then i
 msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] ""
 msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Your diary of movies and series"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Rate, review, and keep your whole history."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "See the feed"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Members' average:"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Highest rated by members"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Works with"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Fediverse"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Rated by members"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Disclaimer"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "For more information, visit the"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Codeberg repository"
+msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_actions.html
 #: moviebuff/templates/moviebuff/partials/reply_actions.html
@@ -9400,7 +9479,7 @@ msgstr ""
 msgid "<a href=\"%(url)s\"><strong>%(name)s</strong></a> invited you"
 msgstr ""
 
-#: moviebuff/templates/moviebuff/welcome.html users/templates/users/home.html
+#: moviebuff/templates/moviebuff/welcome.html
 msgid "Welcome to MovieBuff"
 msgstr ""
 
@@ -11966,58 +12045,6 @@ msgid "Kept %(days)s day, for you only, then deleted."
 msgid_plural "Kept %(days)s days, for you only, then deleted."
 msgstr[0] ""
 msgstr[1] ""
-
-#: users/templates/users/home.html
-msgid "Track what you watch, discover new favorites, and share reviews — all in a clean, fast interface."
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Search for a movie or series…"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Movie or series title"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Key features"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Discover"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Find movies by title and explore details like ratings, runtime, posters, and more."
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Track"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Add movies to your watchlist or mark them as watched to keep your history tidy."
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Rate and review what you’ve seen, and revisit your thoughts anytime."
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Disclaimer"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "This site is for demonstration and development only. It runs the latest development commits and data may be reset or deleted at any time. Do not store critical or sensitive information."
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "For more information, visit the"
-msgstr ""
-
-#: users/templates/users/home.html
-msgid "Codeberg repository"
-msgstr ""
 
 #: users/templates/users/login.html
 msgid "Welcome back"

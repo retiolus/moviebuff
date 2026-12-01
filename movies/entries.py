@@ -14,8 +14,10 @@ from moviebuff.viewings import (
     BARE,
     NotOutYet,
     beside_the_grade_holder,
+    given_grade,
     grade_holder,
     grade_of,
+    graded_at,
     one_gesture_at_a_time,
     refuse_before_the_first,
     regrade,
@@ -99,15 +101,17 @@ def log_viewing(
                 others,
             )
         holder, holds_the_grade = beside_the_grade_holder(entry, watched_date, others)
+        given = given_grade(grade_holder(viewings))
         grade = (rating, review, spoiler, language if review else "")
         if (stored is None or dated_now) and grade == BARE:
-            current = grade_holder(viewings)
-            grade = grade_of(current) if current else BARE
+            grade = given[0]
+        at = graded_at(grade, given, imported=imported)
         entry.watched_date, entry.watched_precision = watched_date, watched_precision
         entry.visibility = visibility
         entry.rating, entry.review, entry.spoiler, entry.language = (
             grade if holds_the_grade else BARE
         )
+        entry.graded_at = at if holds_the_grade else None
         held_grade = BARE if holds_the_grade else grade
         if (
             before is not None
@@ -125,7 +129,7 @@ def log_viewing(
                 quiet=imported,
             )
         held = said(holder) if holder is not None else None
-        if holder is not None and regrade(holder, held_grade):
+        if holder is not None and regrade(holder, held_grade, None if holds_the_grade else at):
             publish_viewing(
                 holder,
                 sent=is_news(holder.watched_date, holder.watched_precision),

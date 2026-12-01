@@ -1127,6 +1127,7 @@ html { scroll-padding-top: calc(var(--app-navbar-clearance) + 1rem); }
 .app-avatar-blank > .bi,
 .app-avatar-blank > .bi::before { display: block; }
 
+.app-avatar-24 { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; }
 .app-avatar-32 { width: 2rem; height: 2rem; font-size: 2rem; }
 .app-avatar-40 { width: 2.5rem; height: 2.5rem; font-size: 2.5rem; }
 .app-avatar-44 { width: 2.75rem; height: 2.75rem; font-size: 2.75rem; }

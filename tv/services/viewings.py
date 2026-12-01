@@ -6,7 +6,14 @@ from django.db import transaction
 from django.utils import timezone
 
 from moviebuff.viewing_dates import NEWEST_FIRST, Precision, redated, start_of
-from moviebuff.viewings import SOURCE_MANUAL, logging_horizon, review_written
+from moviebuff.viewings import (
+    SOURCE_MANUAL,
+    given_grade,
+    grade_of,
+    graded_at,
+    logging_horizon,
+    review_written,
+)
 from moviebuff.visibility import default_for
 
 from ..models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
@@ -333,6 +340,7 @@ def _upsert_subject_watch(
     entry = logged_watch(subject, user)
     if entry is None:
         entry = TvWatch(user=user, visibility=default_for(user), source=source, **{field: subject})
+    given = given_grade(entry)
     if fill_only and entry.pk:
         # Only the gaps: an existing viewing keeps its date, grade and words; a review brings its
         # spoiler warning and language.
@@ -342,6 +350,7 @@ def _upsert_subject_watch(
             entry.review = review
             entry.spoiler = bool(spoiler)
             entry.language = language
+        entry.graded_at = graded_at(grade_of(entry), given, imported=quiet)
         entry.save()
         watch_written(
             entry,
@@ -360,6 +369,7 @@ def _upsert_subject_watch(
     entry.review = review or ""
     entry.spoiler = bool(spoiler and entry.review)
     entry.language = language if entry.review else ""
+    entry.graded_at = graded_at(grade_of(entry), given, imported=quiet)
     if visibility:
         entry.visibility = visibility
     entry.save()

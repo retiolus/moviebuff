@@ -1,0 +1,488 @@
+.landing {
+    --landing-poster-shadow: 0 1px 2px rgb(16 19 40 / 0.2), 0 16px 34px -14px rgb(16 19 40 / 0.5);
+}
+
+[data-bs-theme="dark"] .landing {
+    --landing-poster-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 16px 34px -14px rgb(0 0 0 / 0.9);
+}
+
+.landing h2 {
+    margin: 0 0 0.9rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--mb-ink-strong);
+}
+
+.landing a:focus-visible {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: 3px;
+    border-radius: var(--mb-radius-sm);
+}
+
+.landing-hero {
+    display: grid;
+    gap: 1.25rem;
+    align-items: center;
+    padding: 0.75rem 0 1.5rem;
+}
+
+.landing-copy {
+    min-width: 0;
+}
+
+.landing-copy h1 {
+    margin: 0 0 0.8rem;
+    font-size: clamp(2.1rem, 4.4vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.028em;
+    color: var(--mb-ink-strong);
+    text-wrap: balance;
+}
+
+.landing-lead {
+    margin: 0 0 1.2rem;
+    font-size: 1.05rem;
+    color: var(--mb-ink-muted);
+}
+
+.landing .start-search {
+    margin-bottom: 0.9rem;
+}
+
+.landing .start-search .form-control {
+    padding: 0.65rem 0.9rem;
+    font-size: 1rem;
+}
+
+.landing .start-search .btn {
+    padding-inline: 0.9rem;
+    font-weight: 600;
+}
+
+/* Only the icon on a phone; the word stays the button's name for a screen reader. */
+.start-search-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.landing-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.landing-actions .btn {
+    flex: 1 1 0;
+    padding: 0.6rem 1.2rem;
+    font-weight: 600;
+}
+
+@media (min-width: 576px) {
+    .landing-lead {
+        margin-bottom: 1.6rem;
+        font-size: 1.15rem;
+    }
+
+    .landing .start-search {
+        max-width: 29rem;
+    }
+
+    .landing .start-search .btn {
+        padding-inline: 1rem;
+    }
+
+    .start-search-label {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip: auto;
+        margin-left: 0.45rem;
+    }
+
+    .landing-actions .btn {
+        flex: none;
+    }
+}
+
+.landing-fanbox {
+    order: -1;
+    min-width: 0;
+    margin: 0;
+}
+
+/* The edge posters lean out by less than the box's side padding. */
+.landing-fan {
+    position: relative;
+    width: 100%;
+    max-width: 30rem;
+    margin: 0 auto;
+    padding: 0;
+    list-style: none;
+    aspect-ratio: 9 / 4;
+}
+
+.landing-card {
+    position: absolute;
+    bottom: 13%;
+    left: calc(50% + var(--px, 0%));
+    width: 20.5%;
+    transform-origin: 50% 120%;
+    transform: translateX(-50%) rotate(var(--r, 0deg)) translateY(var(--py, 0%));
+}
+
+.landing-card a {
+    display: block;
+    position: relative;
+    border-radius: var(--mb-radius);
+}
+
+.landing-card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--mb-radius);
+    background: var(--mb-surface-sunken);
+    box-shadow: var(--landing-poster-shadow);
+}
+
+.landing-card-0 { --r: -11deg; --px: -32%; --py: -16%; z-index: 1; }
+.landing-card-1 { --r: -5deg; --px: -17%; --py: -9%; z-index: 2; }
+.landing-card-2 { z-index: 4; }
+.landing-card-3 { --r: 5deg; --px: 17%; --py: -9%; z-index: 2; }
+.landing-card-4 { --r: 11deg; --px: 32%; --py: -16%; z-index: 1; }
+
+/* On the corner the neighbour leaves bare, so it never lies under the next poster. */
+.landing-average {
+    position: absolute;
+    top: calc(100% - 0.2rem);
+    left: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.14rem 0.32rem;
+    border: 1px solid var(--mb-border-faint);
+    border-radius: var(--mb-radius-sm);
+    background: var(--mb-surface);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+    color: var(--mb-ink-strong);
+    font-size: 0.62rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.landing-average.is-right {
+    left: auto;
+    right: 0.25rem;
+}
+
+.landing-average .bi {
+    color: var(--mb-star);
+}
+
+.landing-fanbox figcaption {
+    margin-top: 0.9rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--mb-ink-muted);
+}
+
+@media (min-width: 561px) {
+    .landing-card {
+        width: 22%;
+    }
+
+    .landing-card-0 { --px: -36%; }
+    .landing-card-1 { --px: -19%; }
+    .landing-card-3 { --px: 19%; }
+    .landing-card-4 { --px: 36%; }
+
+    .landing-average {
+        left: 0.45rem;
+        gap: 0.25rem;
+        padding: 0.2rem 0.4rem;
+        font-size: 0.7rem;
+    }
+
+    .landing-average.is-right {
+        right: 0.45rem;
+    }
+}
+
+@media (min-width: 901px) {
+    .landing-hero {
+        padding: clamp(1rem, 3vw, 2rem) 0 clamp(1.5rem, 4vw, 2.75rem);
+    }
+
+    .landing-hero.has-fan {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 2.5rem;
+    }
+
+    .landing-hero.has-fan .landing-copy h1 {
+        max-width: 15ch;
+    }
+
+    .landing-fanbox {
+        order: 0;
+    }
+
+    /* The edge posters lean out of the fan's box: inset so they stay in the column. */
+    .landing-hero.has-fan .landing-fan {
+        width: 90%;
+    }
+
+    .landing-average {
+        padding: 0.28rem 0.55rem;
+        font-size: 0.78rem;
+    }
+}
+
+.landing-works {
+    margin-bottom: 2.5rem;
+}
+
+.landing-works ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.landing-works li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.landing-works img,
+.landing-initial {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--mb-radius-sm);
+}
+
+.landing-initial {
+    display: inline-grid;
+    place-items: center;
+    background: var(--mb-surface-sunken);
+    color: var(--mb-ink-muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.landing-works li > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.landing-works strong {
+    font-size: 0.92rem;
+    color: var(--mb-ink-strong);
+}
+
+.landing-works small {
+    font-size: 0.78rem;
+    color: var(--mb-ink-muted);
+}
+
+@media (min-width: 561px) {
+    .landing-works ul {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.25rem;
+    }
+}
+
+@media (min-width: 992px) {
+    .landing-works ul {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+.landing-rated {
+    padding-bottom: 3rem;
+}
+
+.landing-panel,
+.landing-rows ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.landing-panel {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--mb-border-faint);
+    border-radius: var(--mb-radius-lg);
+    background: var(--mb-surface);
+}
+
+.landing-rows {
+    border-top: 1px solid var(--mb-border-faint);
+}
+
+.landing-entry {
+    display: flex;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem;
+}
+
+.landing-rows .landing-entry + .landing-entry {
+    border-top: 1px solid var(--mb-border-faint);
+}
+
+.landing-entry.is-big {
+    align-items: center;
+    padding: 1rem 1.1rem 1.1rem;
+}
+
+/* Never stretched by the row it sits in: a poster keeps its 2:3. */
+.landing-poster-link {
+    flex: none;
+    align-self: flex-start;
+}
+
+.landing-entry.is-big .landing-poster-link {
+    align-self: center;
+}
+
+.landing-poster {
+    display: block;
+    width: 3.5rem;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--mb-radius-sm);
+    background: var(--mb-surface-sunken);
+    box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.6);
+}
+
+.landing-entry.is-big .landing-poster {
+    width: 5.5rem;
+    border-radius: var(--mb-radius);
+    box-shadow: var(--landing-poster-shadow);
+}
+
+.landing-entry-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.landing-entry-body p {
+    margin: 0;
+}
+
+.landing-entry-body a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.landing-entry-body a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.landing-who {
+    font-size: 0.85rem;
+    line-height: 1.5rem;
+    color: var(--mb-ink-muted);
+    overflow-wrap: anywhere;
+}
+
+.landing-who .app-avatar {
+    margin: -0.15rem 0.4rem 0 0;
+    vertical-align: middle;
+}
+
+.landing-who strong {
+    font-weight: 650;
+    color: var(--mb-ink-strong);
+}
+
+.landing-title {
+    margin-top: 0.35rem !important;
+    font-weight: 700;
+    color: var(--mb-ink-strong);
+}
+
+.landing-entry.is-big .landing-title {
+    margin-top: 0.6rem !important;
+    font-size: 1.1rem;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+}
+
+.landing-year {
+    font-weight: 400;
+    color: var(--mb-ink-faint);
+}
+
+.landing-part {
+    font-size: 0.85rem;
+    color: var(--mb-ink-muted);
+}
+
+.landing-stars {
+    margin-top: 0.3rem !important;
+    font-size: 0.85rem;
+}
+
+.landing-entry.is-big .landing-stars {
+    font-size: 1.05rem;
+}
+
+.landing-review {
+    max-width: 36ch;
+    margin-top: 0.8rem !important;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--mb-ink);
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 561px) {
+    .landing-entry {
+        padding: 1rem 1.25rem;
+    }
+
+    .landing-entry.is-big {
+        gap: 1.5rem;
+        padding: 1.5rem;
+    }
+
+    .landing-entry.is-big .landing-poster {
+        width: 10.5rem;
+    }
+
+    .landing-entry.is-big .landing-title {
+        font-size: 1.3rem;
+    }
+
+    .landing-review {
+        font-size: 1.05rem;
+    }
+}
+
+@media (min-width: 901px) {
+    .landing-panel {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    }
+
+    .landing-rows {
+        border-top: 0;
+        border-left: 1px solid var(--mb-border-faint);
+    }
+}

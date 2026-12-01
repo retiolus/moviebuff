@@ -72,8 +72,10 @@ def _one_grade_each(keep, user_ids):
             continue
         latest = graded[-1]
         grade = grade_of(latest)
-        for viewing in viewings:
-            regrade(viewing, grade if viewing is viewings[0] else BARE)
+        first, *later = viewings
+        regrade(first, grade, latest.graded_at)
+        for viewing in later:
+            regrade(viewing, BARE)
 
 
 def _keep_the_old_address(keep, drop):

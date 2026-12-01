@@ -3,7 +3,6 @@ import uuid
 from datetime import date
 from unittest.mock import Mock, patch
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import connection
@@ -286,43 +285,7 @@ class ProfileFollowLinksTests(TestCase):
         self.assertContains(resp, reverse("following", args=["bob"]))
 
 
-class HomeTests(TestCase):
-    def test_a_guest_gets_the_landing_page(self):
-        resp = self.client.get(reverse("home"))
-        self.assertEqual(resp.status_code, 200)
-        self.assertTemplateUsed(resp, "users/home.html")
-
-    def test_the_landing_page_makes_no_development_claim_by_default(self):
-        self.assertNotContains(self.client.get(reverse("home")), "development only")
-
-    @override_settings(DEV_SERVER_NOTICE=True)
-    def test_a_development_server_warns_its_guests(self):
-        self.assertContains(self.client.get(reverse("home")), "development only")
-
-    def test_a_signed_in_member_goes_to_the_feed(self):
-        # "/" is the installed app's start_url.
-        User = get_user_model()
-        self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
-        self.assertRedirects(self.client.get(reverse("home")), reverse("subscribed_timeline"))
-
-    def test_the_page_the_bar_leads_to_is_not_the_one_the_brand_leads_to(self):
-        User = get_user_model()
-        self.client.force_login(User.objects.create_user(username="bob", password="pwd"))
-        landed_on = self.client.get(reverse("home"), follow=True).redirect_chain[-1][0]
-        self.assertNotEqual(landed_on, reverse("actor", args=["bob"]))
-
-    def test_signing_in_lands_where_opening_the_app_lands(self):
-        # A first sign-in goes to the welcome page instead.
-        User = get_user_model()
-        User.objects.create_user(
-            username="bob", password="hunter2hunter2", last_login=timezone.now()
-        )
-        signed_in = self.client.post(
-            reverse("login"), {"username": "bob", "password": "hunter2hunter2"}
-        )
-        self.assertRedirects(signed_in, settings.LOGIN_REDIRECT_URL)
-        self.assertEqual(settings.LOGIN_REDIRECT_URL, reverse("subscribed_timeline"))
-
+class OwnPageAddressTests(TestCase):
     def test_the_address_that_stands_for_your_own_page_still_leads_to_it(self):
         # The launcher shortcut and the way back from a missing page cannot spell out a username.
         User = get_user_model()
