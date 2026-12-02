@@ -12,7 +12,7 @@ from fedi.services.blocks import block
 from moviebuff import year_charts
 from moviebuff.viewing_dates import Precision
 from moviebuff.year_against import against_others, others_for
-from moviebuff.year_facts import gather, revive, snapshot
+from moviebuff.year_facts import Facts, gather, revive, snapshot
 from moviebuff.year_page import offered_years, wall_size
 from moviebuff.year_review import (
     best_rated,
@@ -173,8 +173,12 @@ class SeriesYearTests(TestCase):
     def test_a_season_marked_at_once_counts_its_episodes_once(self):
         for episode in self.episodes:
             self.tick(episode, at(2026, 3, 14), swept_by=self.season_row)
-        figures = totals(read_year(self.user, 2026))
+        read = read_year(self.user, 2026)
+        figures = totals(read)
         self.assertEqual((figures["episodes"], figures["series"]), (5, 1))
+        # Marked in one go, not watched in one evening; a shared recap knows it too.
+        for kept in (read, revive(snapshot(Facts(read=read))).read):
+            self.assertIsNone(series(kept, set())[1])
 
     def test_a_series_knows_its_months_its_end_and_its_longest_evening(self):
         for episode in self.episodes[:3]:

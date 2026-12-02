@@ -40,6 +40,8 @@ class Viewing:
     rating: float | None = None
     # The zone it was dated in, whose day it is.
     zone: str = ""
+    # Written by marking a whole season or series watched: its day says when, not how many.
+    swept: bool = False
 
     @cached_property
     def day(self) -> datetime.date | None:
@@ -128,6 +130,7 @@ def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> li
             "watched_date",
             "watched_precision",
             "watched_zone",
+            "swept_by_id",
         ),
         lambda row: row["episode_id"],
     )
@@ -135,7 +138,12 @@ def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> li
     return [
         (
             shows[row["episode__season__show_id"]],
-            Viewing(row["watched_date"], row["watched_precision"], zone=row["watched_zone"]),
+            Viewing(
+                row["watched_date"],
+                row["watched_precision"],
+                zone=row["watched_zone"],
+                swept=row["swept_by_id"] is not None,
+            ),
         )
         for row in rows
     ]
@@ -345,7 +353,7 @@ def series(read: Year, finished: set[int]) -> tuple[list[SeriesYear], tuple | No
         row.episodes += 1
         if viewing.month:
             row.months.add(viewing.month)
-        if viewing.day:
+        if viewing.day and not viewing.swept:
             evenings[(show.pk, viewing.day)] += 1
     for pk in finished & by_show.keys():
         by_show[pk].finished = True

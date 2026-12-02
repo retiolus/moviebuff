@@ -74,7 +74,14 @@ def snapshot(facts: Facts) -> dict:
 
 
 def _viewing(pk: int, viewing: Viewing) -> list:
-    return [pk, viewing.when.isoformat(), viewing.precision, viewing.rating, viewing.zone]
+    return [
+        pk,
+        viewing.when.isoformat(),
+        viewing.precision,
+        viewing.rating,
+        viewing.zone,
+        viewing.swept,
+    ]
 
 
 def revive(data: dict) -> Facts:
@@ -115,8 +122,8 @@ def revive(data: dict) -> Facts:
 
 def _titled(rows, titles) -> list:
     return [
-        (titles[pk], Viewing(datetime.datetime.fromisoformat(when), precision, rating, *zone))
-        # A snapshot without zones is read in the server's.
-        for pk, when, precision, rating, *zone in rows
+        (titles[pk], Viewing(datetime.datetime.fromisoformat(when), precision, rating, *kept))
+        # An older snapshot lacks the zone (read in the server's) and the sweep (none).
+        for pk, when, precision, rating, *kept in rows
         if pk in titles
     ]
