@@ -11,6 +11,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import models
+from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -418,6 +419,28 @@ class FediFarewell(models.Model):
 
     def __str__(self):
         return f"Farewell for {self.actor_id} to {self.inbox}"
+
+
+class FediErasedAccount(models.Model):
+    """The name of an account erased here, whose address answers ``410`` to other servers."""
+
+    username = models.CharField(max_length=150)
+    erased_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["username"]
+        constraints = [
+            # Names are matched whatever their case, as members are.
+            models.UniqueConstraint(Lower("username"), name="fedi_erased_account_unique_name"),
+        ]
+
+    def __str__(self):
+        return self.username
+
+
+def was_erased(username: str) -> bool:
+    """Whether an account by that name, in any case, was erased here."""
+    return FediErasedAccount.objects.filter(username__iexact=username).exists()
 
 
 class FediAddressedInbox(models.Model):

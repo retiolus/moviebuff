@@ -408,13 +408,19 @@ def say_goodbye_for(sender, instance, **kwargs):
     Runs before the cascade destroys the actor and signing key; sent once the deletion commits.
     """
     from fedi.models import FediActivity
-    from fedi.services.farewell import deliver_when_the_account_is_gone, say_goodbye
+    from fedi.services.farewell import (
+        deliver_when_the_account_is_gone,
+        remember_erasure,
+        say_goodbye,
+    )
     from fedi.services.profiles import forget_the_person_behind
 
     actor = getattr(instance, "fediactor", None)
     if not actor:
         return
     actor_id = actor.actor_id
+    if getattr(getattr(instance, "userprofile", None), "fedi_enabled", False):
+        remember_erasure(instance.username)
     if say_goodbye(instance):
         deliver_when_the_account_is_gone(actor_id)
     # Read before the cascade: likes and boosts are filed under the note they are about.

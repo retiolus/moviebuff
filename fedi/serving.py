@@ -5,6 +5,7 @@ from functools import wraps
 from math import ceil
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db.models import Model, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseNotFound, JsonResponse
 from django.urls import get_resolver
@@ -144,6 +145,16 @@ class BudgetSpent(Exception):
     """A reader signing its GETs has asked for more than its budget this minute."""
 
 
+class AuthorSuspended(PermissionDenied):
+    """Something open of a member suspended or awaiting erasure: ``403``, as Mastodon answers."""
+
+
+def kept_back(actor: FediActor, visibility: str) -> None:
+    """Refuse what is ``actor``'s while they are suspended; what is closed reads as absent."""
+    if is_suspended(actor.actor_id):
+        raise AuthorSuspended if visibility in OPEN_VISIBILITIES else Http404
+
+
 class ReaderRefused(Http404):
     """An open post asked for by an account kept from its author, signing as itself.
 
@@ -186,10 +197,9 @@ def reader_for(
 ) -> str | None:
     """Return who something of ``actor``'s is read for, reading the signature only when it decides.
 
-    What is open takes no signer; what is closed, or a suspended member's, answers as though absent.
+    What is open takes no signer; what is closed answers as though absent.
     """
-    if is_suspended(actor.actor_id):
-        raise Http404
+    kept_back(actor, visibility)
     if visibility in OPEN_VISIBILITIES:
         if refused(request, actor):
             raise ReaderRefused
@@ -204,8 +214,7 @@ def reader_given(
 
     For a view that reads the signature before it knows what is asked.
     """
-    if is_suspended(actor.actor_id):
-        raise Http404
+    kept_back(actor, visibility)
     if visibility in OPEN_VISIBILITIES:
         if reads_nothing_of(actor, signer):
             raise ReaderRefused

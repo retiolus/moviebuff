@@ -312,6 +312,40 @@ class AFarewellOutlivesTheAccountTests(TestCase):
         self.assertFalse(FediActor.objects.exists())
         self.assertEqual(FediFarewell.objects.count(), 1)
 
+    def test_its_address_says_it_is_gone_until_somebody_takes_the_name(self):
+        self.erase()
+
+        as2 = {"HTTP_ACCEPT": "application/activity+json"}
+        for path in (
+            "/users/alice",
+            "/users/ALICE",
+            "/users/alice/outbox",
+            "/users/alice/followers",
+        ):
+            self.assertEqual(self.client.get(path, **as2).status_code, 410, path)
+        for resource in ("acct:Alice@example.com", "https://example.com/users/alice"):
+            finger = self.client.get("/.well-known/webfinger", {"resource": resource})
+            self.assertEqual(finger.status_code, 410, resource)
+        self.assertEqual(self.client.get("/users/alice").status_code, 404)
+        self.assertEqual(self.client.get("/users/zoe", **as2).status_code, 404)
+
+        get_user_model().objects.create_user(username="Alice", password="pwd")
+        self.assertEqual(self.client.get("/users/Alice", **as2).status_code, 200)
+        self.assertEqual(self.client.get("/users/alice", **as2).status_code, 301)
+
+    def test_a_member_who_never_federated_leaves_no_name_behind(self):
+        quiet = get_user_model().objects.create_user(username="dora", password="pwd")
+        quiet.userprofile.fedi_enabled = False
+        quiet.userprofile.save()
+        quiet.delete()
+
+        self.assertEqual(
+            self.client.get("/users/dora", HTTP_ACCEPT="application/activity+json").status_code,
+            404,
+        )
+        finger = self.client.get("/.well-known/webfinger", {"resource": "acct:dora@example.com"})
+        self.assertEqual(finger.status_code, 404)
+
     def test_it_is_queued_once_the_deletion_has_committed(self):
         queued = self.erase()
 

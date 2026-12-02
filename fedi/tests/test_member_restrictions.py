@@ -296,26 +296,55 @@ class MemberRestrictionTests(TestCase):
         self.assertEqual(document["@context"][2]["suspended"], "toot:suspended")
         self.assertTrue(document["publicKey"]["publicKeyPem"])
 
-    def test_a_suspended_member_s_documents_answer_as_though_missing(self):
+    def test_a_suspended_or_leaving_member_s_documents_are_refused_and_closed_ones_missing(self):
         note_id = self.post()
-        self.kept(Restriction.SUSPENDED)
-
-        for path in (
-            reverse("outbox", args=["alice"]),
-            reverse("followers", args=["alice"]),
-            reverse("following", args=["alice"]),
-            note_id.removeprefix("https://example.com"),
-        ):
-            self.assertEqual(self.as2(path).status_code, 404, path)
-        self.client.force_login(self.carol)
-        shelf = reverse("shelf", args=["alice", "complete"])
-        self.assertEqual(self.as2(shelf).status_code, 404)
-        self.assertEqual(
-            self.client.get(note_id.removeprefix("https://example.com")).status_code, 404
+        activity_id = FediActivity.objects.get(payload__object__id=note_id).ap_id
+        closed_id = self.post(visibility="followers")
+        lst = list_create(
+            owner=self.alice,
+            title="Epics",
+            visibility="public",
+            first_work=self.movie,
+            by=self.alice,
         )
-        # Still found: a peer asking who the account is learns it is suspended.
-        finger = self.client.get(reverse("webfinger"), {"resource": "acct:alice@example.com"})
-        self.assertEqual(finger.status_code, 200)
+        for restriction in (Restriction.SUSPENDED, Restriction.LEAVING):
+            with self.subTest(restriction=restriction):
+                self.kept(restriction)
+                for path in (
+                    reverse("outbox", args=["alice"]),
+                    reverse("followers", args=["alice"]),
+                    reverse("following", args=["alice"]),
+                    reverse("shelf", args=["alice", "complete"]),
+                    reverse("list_detail", args=[lst.pk]),
+                    note_id.removeprefix("https://example.com"),
+                    activity_id.removeprefix("https://example.com"),
+                ):
+                    self.assertEqual(self.as2(path).status_code, 403, path)
+                self.assertEqual(
+                    self.as2(closed_id.removeprefix("https://example.com")).status_code, 404
+                )
+                self.client.force_login(self.carol)
+                for page in (note_id, f"https://example.com{reverse('outbox', args=['alice'])}"):
+                    self.assertEqual(
+                        self.client.get(page.removeprefix("https://example.com")).status_code, 404
+                    )
+                self.client.logout()
+                # Unless they never federated: nothing then says they exist.
+                profile = self.alice.userprofile
+                profile.fedi_enabled = False
+                profile.save(update_fields=["fedi_enabled"])
+                for path in (
+                    reverse("outbox", args=["alice"]),
+                    reverse("followers", args=["alice"]),
+                ):
+                    self.assertEqual(self.as2(path).status_code, 404, path)
+                profile.fedi_enabled = True
+                profile.save(update_fields=["fedi_enabled"])
+                # Still found: a peer asking who the account is learns it is suspended.
+                finger = self.client.get(
+                    reverse("webfinger"), {"resource": "acct:alice@example.com"}
+                )
+                self.assertEqual(finger.status_code, 200)
 
     def test_a_suspended_member_s_profile_is_missing_to_everybody_else(self):
         self.kept(Restriction.SUSPENDED)

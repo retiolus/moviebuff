@@ -146,6 +146,7 @@ from .models import (
     FediRemoteState,
     FediReply,
     is_suspended_member,
+    was_erased,
 )
 from .selectors_nodeinfo import nodeinfo_usage
 from .services.hashtags import hidden_hashtags
@@ -160,6 +161,7 @@ from .services.standings import shelf_items
 from .services.threads import ask_for_thread, thread_walking
 from .services.tv import WIRE_TO_SHELF_STATE
 from .serving import (
+    AuthorSuspended,
     as2,
     open_to_browsers,
     page_number,
@@ -1138,6 +1140,8 @@ def webfinger(request):
 
     user = _member_named(username)
     if user is None:
+        if was_erased(username):
+            return _gone()
         raise Http404
 
     # Found whatever ``fedi_discoverable`` says, as on Mastodon: it keeps a member out of searches.
@@ -1199,12 +1203,17 @@ def _member_named(username: str):
 def _federated_member(username: str) -> AbstractBaseUser:
     """Return the member whose collections ``username`` addresses, spelled exactly; else 404.
 
-    A suspended member has none to serve.
+    A suspended member has none to serve: ``403``, if they federate at all.
     """
     user = get_object_or_404(get_user_model(), username=username)
     if is_suspended_member(user):
-        raise Http404
+        raise AuthorSuspended if get_or_create_profile(user).fedi_enabled else Http404
     return user
+
+
+def _gone() -> HttpResponse:
+    """Answer for the address of an account erased here, as Mastodon does."""
+    return shared(HttpResponse(status=410))
 
 
 # How long a browser keeps a 301 to a member's spelling.
@@ -1220,6 +1229,10 @@ def in_members_spelling(view: Callable[..., HttpResponse]) -> Callable[..., Http
             return view(request, username, *args, **kwargs)
         except Http404:
             member = _member_named(username) if request.method in ("GET", "HEAD") else None
+            if member is None and wants_activitypub(request) and was_erased(username):
+                response = _gone()
+                patch_vary_headers(response, ["Accept"])
+                return response
             # A member hidden from others is not confirmed by another spelling either.
             if (
                 member is None
@@ -1319,15 +1332,17 @@ def outbox(request, username):
     if not settings.ACTIVITYPUB_ENABLED:
         raise Http404
 
-    user = _federated_member(username)
-    profile = get_or_create_profile(user)
     if not wants_activitypub(request):
         # An outbox is for other servers; a reader wants the account's page. The redirect must still
         # say it is one of two answers this address gives, or a cache hands it to the next peer.
+        if is_suspended_member(get_object_or_404(get_user_model(), username=username)):
+            raise Http404
         response = redirect(f"{reverse('actor', args=[username])}?tab=activity")
         patch_vary_headers(response, ["Accept"])
         return response
 
+    user = _federated_member(username)
+    profile = get_or_create_profile(user)
     if not profile.fedi_enabled:
         raise Http404
 

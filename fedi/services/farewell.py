@@ -14,7 +14,13 @@ from django.utils import timezone
 from moviebuff.logs import log_evt
 
 from ..audience import AS_PUBLIC
-from ..models import FediAddressedInbox, FediFarewell, FediFollower, server_of
+from ..models import (
+    FediAddressedInbox,
+    FediErasedAccount,
+    FediFarewell,
+    FediFollower,
+    server_of,
+)
 from ..utils import AP_CONTEXT, ap_actor, build_signed_headers, fragment_id
 from .domains import is_suspended
 
@@ -78,6 +84,13 @@ def inboxes_holding(actor) -> list[str]:
         if inbox and inbox not in seen and not is_suspended(inbox):
             seen.append(inbox)
     return seen
+
+
+def remember_erasure(username: str) -> None:
+    """Keep the name of an account being erased, for its address to answer that it is gone."""
+    FediErasedAccount.objects.update_or_create(
+        username__iexact=username, defaults={"username": username, "erased_at": timezone.now()}
+    )
 
 
 def say_goodbye(user) -> int:

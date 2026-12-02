@@ -402,7 +402,8 @@ incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` c
 - **Suspended member** (also during the 30 days before a self-requested deletion): the actor
   document shrinks to `id`, `type`, `preferredUsername`, `inbox`, `outbox`, `followers`, `following`
   and `publicKey`, plus `"suspended": true` (Mastodon's `toot:suspended`). Their outbox,
-  collections, shelves, notes and lists answer `404`. Followers receive an `Update` of the actor on
+  collections, shelves, and public or unlisted notes and lists answer `403`, as on Mastodon; the
+  rest answers `404`. Followers receive an `Update` of the actor on
   suspension and on lift. While suspended, only withdrawals and `Reject`s go out.
 - **Limited member:** posts they make public go out unlisted.
 - **A member's entry removed by a moderator:** a whole post gets a `Delete` like any withdrawal and
@@ -410,7 +411,8 @@ incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` c
   the note without it.
 - **Erasure:** a single `Delete` of the actor goes to every follower inbox, every inbox the member
   wrote to directly, and every account that reacted to their posts. It is signed before the key is
-  destroyed, so it is abandoned if not delivered within an hour.
+  destroyed, so it is abandoned if not delivered within an hour. Afterwards WebFinger, the actor
+  and the pages under it answer `410` to other servers, until somebody takes the name again.
 - **Held mentions:** a `Create` from an unfollowed account mentioning members may be held as spam,
   for example for many mentions, listed words, or links from a new account. The sender is not told.
   Posts removed by moderators stay hidden, and their server is not told either.
