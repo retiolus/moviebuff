@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 19:32+0100\n"
+"POT-Creation-Date: 2026-12-02 19:44+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -12391,8 +12391,8 @@ msgid "Post what I do to the Fediverse"
 msgstr "Publier ce que je fais sur le Fédivers"
 
 #: users/templates/users/settings.html
-msgid "Let other servers find my account"
-msgstr "Laisser les autres serveurs trouver mon compte"
+msgid "Show my account in search and directories"
+msgstr "Montrer mon compte dans les recherches et les annuaires"
 
 #: users/templates/users/settings.html
 msgid "Approve new followers"

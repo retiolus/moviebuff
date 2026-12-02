@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 19:32+0100\n"
+"POT-Creation-Date: 2026-12-02 19:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -12393,7 +12393,7 @@ msgid "Post what I do to the Fediverse"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Let other servers find my account"
+msgid "Show my account in search and directories"
 msgstr ""
 
 #: users/templates/users/settings.html

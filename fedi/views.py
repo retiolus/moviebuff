@@ -1140,8 +1140,9 @@ def webfinger(request):
     if user is None:
         raise Http404
 
+    # Found whatever ``fedi_discoverable`` says, as on Mastodon: it keeps a member out of searches.
     profile = get_or_create_profile(user)
-    if not profile.fedi_enabled or not profile.fedi_discoverable:
+    if not profile.fedi_enabled:
         raise Http404
 
     # Answered in the member's own spelling, whatever the peer asked with.

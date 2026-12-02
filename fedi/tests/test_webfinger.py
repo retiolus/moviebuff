@@ -97,19 +97,19 @@ class WebfingerTests(TestCase):
             "https://example.com/user/alice/",
         )
 
-    def test_webfinger_not_found_for_non_discoverable(self):
+    def test_webfinger_finds_a_member_kept_out_of_search_but_not_one_off_the_fediverse(self):
         User = get_user_model()
-        user = User.objects.create_user(username="bob", password="pwd")
-        profile = user.userprofile
-        profile.fedi_enabled = True
-        profile.fedi_discoverable = False
-        profile.save()
+        for username, enabled, found in (("bob", True, 200), ("eve", False, 404)):
+            with self.subTest(username=username):
+                profile = User.objects.create_user(username=username, password="pwd").userprofile
+                profile.fedi_enabled = enabled
+                profile.fedi_discoverable = False
+                profile.save()
 
-        response = self.client.get(
-            "/.well-known/webfinger",
-            {"resource": "acct:bob@example.com"},
-        )
-        self.assertEqual(response.status_code, 404)
+                response = self.client.get(
+                    "/.well-known/webfinger", {"resource": f"acct:{username}@example.com"}
+                )
+                self.assertEqual(response.status_code, found)
 
     def test_webfinger_answers_any_case_in_the_members_own_spelling(self):
         get_user_model().objects.create_user(username="TheLazyMovieGoer", password="pwd")

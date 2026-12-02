@@ -15,6 +15,7 @@
 ### Changed
 
 - On a phone, the search in the top bar is a magnifier leading to the search page.
+- Other servers can always find your account; the switch now only keeps it out of searches and directories.
 
 ### Upgrading
 

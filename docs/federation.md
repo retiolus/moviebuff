@@ -23,7 +23,7 @@ Every path answers HTML or JSON depending on `Accept`. JSON is served as
 
 | Path | Serves |
 | --- | --- |
-| `/.well-known/webfinger?resource=` | JRD (`application/jrd+json`). Takes `acct:name@domain` or an `https` actor URL, in any case, and answers in the member's own spelling. A member who opted out of discovery answers 404. CORS open, a 404 included. |
+| `/.well-known/webfinger?resource=` | JRD (`application/jrd+json`). Takes `acct:name@domain` or an `https` actor URL, in any case, and answers in the member's own spelling. Every member who posts to the Fediverse is found, whether or not they show in searches and directories (`discoverable`). CORS open, a 404 included. |
 | `/.well-known/host-meta`, `/.well-known/host-meta.json` | The WebFinger address as an `lrdd` template (RFC 6415): XRD (`application/xrd+xml`), or JSON at `.json` and when `Accept` prefers it. CORS open. |
 | `/.well-known/nodeinfo` | Links to `/nodeinfo/2.1` and `/nodeinfo/2.0`. `software.name` is `moviebuff`, `protocols` is `["activitypub", "neodb"]`. `usage.users.total` counts active accounts that are neither suspended nor awaiting erasure; `activeMonth` and `activeHalfyear` count those who used the site signed in within 30 and 180 days, noted once a day as Mastodon does; `localPosts` counts their standing posts, edited ones included and those kept to their author aside. CORS open. |
 | `/.well-known/moviebuff` | `{"software": "moviebuff"}` |
