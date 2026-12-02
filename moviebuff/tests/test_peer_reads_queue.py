@@ -29,6 +29,7 @@ READS_FROM_A_PEER = {
 STAYS_ON_THE_DEFAULT_QUEUE = {
     # The inbox, and what is sent. Reads a key or an inbox on the way, as it must.
     "fedi.tasks.process_inbox_activity",
+    "fedi.tasks.relearn_key",
     "fedi.tasks.deliver_activity",
     "fedi.tasks.backfill_posts",
     "fedi.tasks.send_follow",

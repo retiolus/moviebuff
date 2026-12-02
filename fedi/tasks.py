@@ -1,3 +1,4 @@
+import hashlib
 import json
 import random
 import time
@@ -92,6 +93,7 @@ from .utils import (
     same_actor,
     same_host_path,
     save_activity,
+    signing_actor,
     undo_id,
     verify_http_signature,
 )
@@ -881,6 +883,28 @@ def _take_released(rec: FediInboxActivity) -> None:
     rec.last_error = ""
     rec.save(update_fields=["status", "last_error", "updated_at"])
     log_evt("inbox.released.processed", inbox_activity_id=rec.id, kept_out=kept_out, **taken)
+
+
+# A key is read again at most this often, however many deliveries it fails to sign.
+RELEARN_KEY_EVERY_S = 10 * 60
+
+
+def relearn_key_soon(key_id: str) -> None:
+    """Have a worker read the key at ``key_id`` again: a delivery it failed may be signed anew."""
+    marker = "fedi:relearn-key:" + hashlib.sha256(key_id.encode()).hexdigest()
+    if cache.add(marker, 1, RELEARN_KEY_EVERY_S):
+        _queue(relearn_key, key_id)
+
+
+@shared_task(**KILLED_MEANS_UNDONE)
+def relearn_key(key_id: str) -> bool:
+    """Hold the key its owner publishes at ``key_id`` now, in place of the one held."""
+    try:
+        signer, _ = signing_actor(key_id, refresh=True)
+    except HttpSignatureError as exc:
+        log_evt("signature.key.relearn_failed", key_id=key_id, error=str(exc))
+        return False
+    return remember_key(key_id, signer["id"], signer["publicKey"]["publicKeyPem"])
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY, **KILLED_MEANS_UNDONE)

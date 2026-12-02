@@ -1,6 +1,7 @@
 import base64
 import binascii
 import hashlib
+import hmac
 import ipaddress
 import json
 import logging
@@ -11,8 +12,9 @@ import uuid
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import formatdate, parsedate_to_datetime
+from typing import NamedTuple
 from urllib.parse import urlencode, urljoin, urlparse, urlunparse
 
 import bleach
@@ -1057,6 +1059,7 @@ def signed_string(
     headers_list: list[str],
     *,
     host: str,
+    params: dict,
     content_type: str | None = None,
     target: str | None = None,
 ) -> str:
@@ -1068,6 +1071,10 @@ def signed_string(
     for header in headers_list:
         if header == "(request-target)":
             value = f"{request.method.lower()} {target or request.get_full_path()}"
+        elif header in TIME_PARAMETERS:
+            value = params.get(TIME_PARAMETERS[header], "")
+            if not value:
+                raise HttpSignatureError(f"Missing parameter for {header}")
         elif header == "host":
             value = host
         elif header == "content-type" and content_type is not None:
@@ -1080,7 +1087,7 @@ def signed_string(
     return "\n".join(parts)
 
 
-def _signed_string_candidates(request, headers_list) -> list[str]:
+def _signed_string_candidates(request, headers_list, params) -> list[str]:
     """Return the strings the peer may have signed, the likeliest first.
 
     Some servers sign ``Content-Type`` without the charset; both readings are tried.
@@ -1096,7 +1103,7 @@ def _signed_string_candidates(request, headers_list) -> list[str]:
             )
         )
     return [
-        signed_string(request, headers_list, content_type=kind, host=host)
+        signed_string(request, headers_list, content_type=kind, host=host, params=params)
         for host in signed_host_spellings()
         for kind in content_types
     ]
@@ -1139,8 +1146,77 @@ def key_signed(pem: str | None, signature: bytes, candidates: list[str]) -> bool
     return False
 
 
-# What a delivery has to have signed: the request, the body (digest) and the date, against replay.
-SIGNED_POST_HEADERS = frozenset({"(request-target)", "digest", "date"})
+# Algorithms read as RSA with SHA-256, the one key the Fediverse signs with; ``hs2019`` by default.
+SIGNATURE_ALGORITHMS = ("rsa-sha256", "hs2019")
+# The pseudo-headers that sign a parameter of the signature itself, ``hs2019`` only.
+TIME_PARAMETERS = {"(created)": "created", "(expires)": "expires"}
+
+
+class SignedRequest(NamedTuple):
+    """What a request's signature claims, checked as far as it can be without the key."""
+
+    key_id: str
+    signature: bytes
+    candidates: list[str]
+
+
+def signature_parameters(header: str) -> tuple[dict, list[str]]:
+    """Return a ``Signature`` header's parameters and the headers it covers, as Mastodon reads them.
+
+    Any algorithm but RSA with SHA-256 is refused.
+    """
+    params = parse_signature_header(header)
+    algorithm = params.get("algorithm", "hs2019").lower()
+    if algorithm not in SIGNATURE_ALGORITHMS:
+        raise HttpSignatureError(f"Unsupported signature algorithm {algorithm}")
+    default = "(created)" if algorithm == "hs2019" else "date"
+    covered = params.get("headers", default).lower().split()
+    if algorithm != "hs2019" and set(TIME_PARAMETERS) & set(covered):
+        raise HttpSignatureError("(created) and (expires) are signed with hs2019 only")
+    if not ({"date", "(created)"} & set(covered)):
+        raise HttpSignatureError("Signature leaves its date out")
+    return params, covered
+
+
+def checked_delivery(request, *, received_at: datetime | None = None) -> SignedRequest:
+    """Check a delivery's signature for all but its key: what it covers, the digest, its time.
+
+    ``received_at`` stands for now when given.
+    """
+    sig_header = request.headers.get("Signature")
+    if not sig_header:
+        raise HttpSignatureError("Missing Signature header")
+    params, headers_list = signature_parameters(sig_header)
+    key_id = params.get("keyId")
+    signature_b64 = params.get("signature")
+    if not key_id or not signature_b64:
+        raise HttpSignatureError("Invalid Signature header")
+    # As Mastodon: the request line may be left out of a POST whose digest is signed.
+    if "digest" not in headers_list:
+        raise HttpSignatureError("Signature leaves the digest out")
+    try:
+        signature = base64.b64decode(signature_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HttpSignatureError("Invalid signature encoding") from exc
+    candidates = _signed_string_candidates(request, headers_list, params)
+    check_digest(request.headers.get("Digest"), request.body)
+    check_signature_time(params, headers_list, request.headers.get("Date"), now=received_at)
+    return SignedRequest(key_id, signature, candidates)
+
+
+def check_digest(header: str | None, body: bytes) -> None:
+    """Refuse a body its ``Digest`` header does not describe, read as a list with SHA-256 in it."""
+    if not header:
+        raise HttpSignatureError("Missing Digest header")
+    digests = {}
+    for part in header.split(","):
+        algorithm, _, value = part.partition("=")
+        digests[algorithm.strip().lower()] = value.strip()
+    if "sha-256" not in digests:
+        raise HttpSignatureError("Digest without SHA-256")
+    body_digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
+    if not hmac.compare_digest(digests["sha-256"].encode(), body_digest.encode()):
+        raise HttpSignatureError("Bad digest")
 
 
 def verify_http_signature(
@@ -1148,35 +1224,12 @@ def verify_http_signature(
 ) -> tuple[dict, str]:
     """Verify the HTTP signature of a delivery, and return its signer's actor and ``keyId``.
 
-    Out of band only: it fetches the key. ``Date`` is weighed against ``received_at`` when given.
+    Out of band only: it fetches the key. Its time is weighed against ``received_at`` when given.
     """
-    sig_header = request.headers.get("Signature")
-    if not sig_header:
-        raise HttpSignatureError("Missing Signature header")
-    params = parse_signature_header(sig_header)
-    key_id = params.get("keyId")
-    headers_list = params.get("headers", "date").lower().split()
-    signature_b64 = params.get("signature")
-    if not key_id or not signature_b64:
-        raise HttpSignatureError("Invalid Signature header")
-    if not SIGNED_POST_HEADERS <= set(headers_list):
-        raise HttpSignatureError("Signature leaves the request, its digest or its date out")
-    try:
-        signature = base64.b64decode(signature_b64, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise HttpSignatureError("Invalid signature encoding") from exc
-    candidates = _signed_string_candidates(request, headers_list)
-    # Checked before the key is asked for: a delivery failing them is not worth waiting for.
-    digest_header = request.headers.get("Digest")
-    if not digest_header:
-        raise HttpSignatureError("Missing Digest header")
-    body_digest = base64.b64encode(hashlib.sha256(request.body).digest()).decode()
-    if digest_header != f"SHA-256={body_digest}":
-        raise HttpSignatureError("Bad digest")
-    check_signature_date(request.headers.get("Date"), now=received_at)
+    key_id, signature, candidates = checked_delivery(request, received_at=received_at)
 
     try:
-        actor_data, from_cache = _signing_actor(key_id)
+        actor_data, from_cache = signing_actor(key_id)
         unanswered = None
     except HttpSignatureError as exc:
         # As Mastodon: a server that cannot say its key now is checked against the key held.
@@ -1194,14 +1247,14 @@ def verify_http_signature(
         # A key rotated since cached fails like a forgery: give the current one a chance first.
         if not from_cache:
             raise HttpSignatureError("Bad signature")
-        actor_data, _ = _signing_actor(key_id, refresh=True)
+        actor_data, _ = signing_actor(key_id, refresh=True)
         if not _key_signed(actor_data, signature, candidates):
             raise HttpSignatureError("Bad signature")
         log_evt("signature.key.rotated", remote_actor=actor_data.get("id"), key_id=key_id)
     return actor_data, key_id
 
 
-def _signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
+def signing_actor(key_id: str, *, refresh: bool = False) -> tuple[dict, bool]:
     """Return the actor that publishes ``key_id``, and whether it came from the cache.
 
     A document answers only for the address it was fetched from: where the key was read decides.
@@ -1260,12 +1313,46 @@ def _held_key(key_id: str) -> dict | None:
     return document
 
 
-# How far a signed request's Date may stand from our clock, either way.
-SIGNATURE_DATE_SKEW_S = 300
+# Mastodon's: a signature lasts five minutes unless it says otherwise, half a day at most, and
+# either end of that is read an hour loosely, for clocks that drift.
+SIGNATURE_LIFETIME = timedelta(minutes=5)
+SIGNATURE_LIFETIME_MAX = timedelta(hours=12)
+CLOCK_SKEW = timedelta(hours=1)
 
 
-def check_signature_date(date_header: str | None, *, now: datetime | None = None) -> None:
-    """Refuse a signed request dated too far from ``now``: it may be one replayed."""
+def check_signature_time(
+    params: dict, covered: list[str], date_header: str | None, *, now: datetime | None = None
+) -> None:
+    """Refuse a signature made too far ahead or past its time: it may be one replayed.
+
+    Its time is ``(created)`` when signed, otherwise ``Date``.
+    """
+    if "(created)" in covered:
+        created = _signed_instant(params.get("created"))
+    else:
+        created = _http_date(date_header)
+    now = now or datetime.now(UTC)
+    try:
+        expires = created + SIGNATURE_LIFETIME
+        if "(expires)" in covered:
+            expires = _signed_instant(params.get("expires"))
+        expires = min(expires, created + SIGNATURE_LIFETIME_MAX)
+        in_time = created <= now + CLOCK_SKEW and now <= expires + CLOCK_SKEW
+    except OverflowError as exc:
+        raise HttpSignatureError("Signature out of its time") from exc
+    if not in_time:
+        raise HttpSignatureError("Signature out of its time")
+
+
+def _signed_instant(value: str | None) -> datetime:
+    """Read a ``created`` or ``expires`` parameter, seconds since the epoch."""
+    try:
+        return datetime.fromtimestamp(int(value or ""), tz=UTC)
+    except (ValueError, OverflowError, OSError) as exc:
+        raise HttpSignatureError("Invalid signature time") from exc
+
+
+def _http_date(date_header: str | None) -> datetime:
     if not date_header:
         raise HttpSignatureError("Missing Date header")
     try:
@@ -1274,10 +1361,7 @@ def check_signature_date(date_header: str | None, *, now: datetime | None = None
         raise HttpSignatureError("Invalid Date header") from exc
     if parsed_date is None:
         raise HttpSignatureError("Invalid Date header")
-    if parsed_date.tzinfo is None:
-        parsed_date = parsed_date.replace(tzinfo=UTC)
-    if abs(((now or datetime.now(UTC)) - parsed_date).total_seconds()) > SIGNATURE_DATE_SKEW_S:
-        raise HttpSignatureError("Date header out of range")
+    return parsed_date if parsed_date.tzinfo else parsed_date.replace(tzinfo=UTC)
 
 
 def build_signed_headers(

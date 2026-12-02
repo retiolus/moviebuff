@@ -20,7 +20,7 @@ from fedi.models import (
     FediServer,
 )
 from fedi.services.spam import drop_held
-from fedi.tasks import MAX_RETRY, process_inbox_activity
+from fedi.tasks import MAX_RETRY, process_inbox_activity, relearn_key
 from fedi.tests.fakes import APeer
 from fedi.utils import HttpSignatureError
 from fedi.views import inbox, shared_inbox
@@ -141,6 +141,65 @@ class DeliverySignatureTests(TestCase):
         )
 
         self.assertTrue(self.verified())
+
+    def test_what_a_signature_may_say_follows_mastodon(self):
+        now = timezone.now()
+
+        def date(**delta):
+            return format_datetime(now + timedelta(**delta), usegmt=True)
+
+        def epoch(**delta):
+            return str(int((now + timedelta(**delta)).timestamp()))
+
+        good = BOB.delivers(PATH, self.body)["Digest"].removeprefix("SHA-256=")
+        hs2019 = {"algorithm": "hs2019", "covered": "(request-target) (created) digest"}
+        for case, signed, read in (
+            ("dated within the hour", {"date": date(minutes=-50)}, True),
+            ("dated past it", {"date": date(minutes=-70)}, False),
+            ("dated ahead within the hour", {"date": date(minutes=50)}, True),
+            ("dated ahead past it", {"date": date(minutes=70)}, False),
+            ("its digest one of a list", {"digest": f"SHA-512=AAAA, sha-256={good}"}, True),
+            ("a list without SHA-256", {"digest": "SHA-512=AAAA"}, False),
+            ("without the request line", {"covered": "host date digest"}, True),
+            ("by hs2019 at its creation", {**hs2019, "created": epoch()}, True),
+            ("created too long ago", {**hs2019, "created": epoch(minutes=-70)}, False),
+            (
+                "lasting as long as it says",
+                {
+                    "algorithm": "hs2019",
+                    "covered": "(request-target) (created) (expires) digest",
+                    "created": epoch(hours=-3),
+                    "expires": epoch(hours=1),
+                },
+                True,
+            ),
+            (
+                "rsa-sha256 claiming a creation",
+                {**hs2019, "algorithm": "rsa-sha256", "created": epoch()},
+                False,
+            ),
+            ("another algorithm", {"algorithm": "rsa-sha512"}, False),
+            (
+                "its creation said but not signed",
+                {"algorithm": "hs2019", "date": date(minutes=-70), "created": epoch()},
+                False,
+            ),
+            (
+                "lasting past half a day",
+                {
+                    "algorithm": "hs2019",
+                    "covered": "(request-target) (created) (expires) digest",
+                    "created": epoch(hours=-14),
+                    "expires": epoch(hours=1),
+                },
+                False,
+            ),
+            ("dated at the end of time", {"date": "Fri, 31 Dec 9999 23:58:00 GMT"}, False),
+        ):
+            with self.subTest(case):
+                FediRemoteKey.objects.all().delete()
+                self.deliver(BOB.delivers(PATH, self.body, **signed))
+                self.assertEqual(self.verified(), read)
 
     def test_a_key_published_apart_from_its_actor_is_read_where_it_lives(self):
         key_id = f"{BOB.actor_id}/main-key"
@@ -555,6 +614,38 @@ class DeliverySignatureTests(TestCase):
         )
 
         self.assertTrue(self.verified())
+
+    def test_a_delivery_from_a_key_held_is_checked_before_anything_is_kept(self):
+        another_key = self.alice.fediactor.public_key_pem
+        too_old = "Mon, 01 Jan 2024 00:00:00 GMT"
+        for case, held, headers, status, relearned in (
+            ("signed by it", BOB.public_key_pem, {}, 202, False),
+            ("signed by another", another_key, {}, 401, True),
+            ("its digest wrong", BOB.public_key_pem, {"digest": "SHA-256=AAAA"}, 401, False),
+            ("too old", BOB.public_key_pem, {"date": too_old}, 401, False),
+            ("from a key not held", None, {"signature": "c2ln"}, 202, False),
+        ):
+            with self.subTest(case), patch("fedi.views.relearn_key_soon") as relearn:
+                FediRemoteKey.objects.all().delete()
+                if held:
+                    remember_key(BOB.key_id, BOB.actor_id, held)
+                FediInboxActivity.objects.all().delete()
+                headers = BOB.delivers(PATH, self.body, **headers)
+                request = RequestFactory().post(
+                    PATH, self.body, content_type="application/activity+json", headers=headers
+                )
+                with patch("fedi.views.process_inbox_activity.delay"):
+                    self.assertEqual(inbox(request, "alice").status_code, status)
+                self.assertEqual(FediInboxActivity.objects.exists(), status == 202)
+                self.assertEqual(relearn.called, relearned)
+
+    def test_a_key_held_that_no_longer_signs_is_read_anew(self):
+        remember_key(BOB.key_id, BOB.actor_id, self.alice.fediactor.public_key_pem)
+
+        with patch("fedi.utils.fetch_actor", return_value=BOB.document()):
+            relearn_key(BOB.key_id)
+
+        self.assertEqual(FediRemoteKey.objects.get().public_key_pem, BOB.public_key_pem)
 
     def test_a_signature_this_server_cannot_read_is_turned_away_at_the_door(self):
         request = RequestFactory().post(

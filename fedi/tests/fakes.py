@@ -156,34 +156,51 @@ class APeer:
         }
 
     def delivers(
-        self, path, body, *, covered="(request-target) host date digest", key_id=None, **sent
+        self,
+        path,
+        body,
+        *,
+        covered="(request-target) host date digest",
+        key_id=None,
+        algorithm="rsa-sha256",
+        **sent,
     ):
-        """Return the headers a delivery of ``body`` to ``path`` carries, signed as asked."""
+        """Return the headers a delivery of ``body`` to ``path`` carries, signed as asked.
+
+        ``created`` and ``expires`` in ``sent`` are parameters of the signature, as ``hs2019`` has.
+        """
         digest = "SHA-256=" + base64.b64encode(hashlib.sha256(body).digest()).decode()
         values = {"host": "example.com", "date": formatdate(usegmt=True), "digest": digest, **sent}
         return {
             "Host": values["host"],
             "Date": values["date"],
-            "Digest": digest,
+            "Digest": values["digest"],
             "Content-Type": "application/activity+json",
-            "Signature": self._signature(f"post {path}", covered, values, key_id=key_id),
+            "Signature": self._signature(
+                f"post {path}", covered, values, key_id=key_id, algorithm=algorithm
+            ),
         }
 
-    def _signature(self, request_target, covered, values, *, key_id=None):
+    def _signature(self, request_target, covered, values, *, key_id=None, algorithm="rsa-sha256"):
         """Return the ``Signature`` header over ``covered``, or the one ``values`` stands in."""
-        lines = [
-            f"{name}: {request_target if name == '(request-target)' else values[name]}"
-            for name in covered.split()
-        ]
+        named = {
+            "(request-target)": request_target,
+            "(created)": values.get("created"),
+            "(expires)": values.get("expires"),
+        }
+        lines = [f"{name}: {named.get(name) or values[name]}" for name in covered.split()]
         signature = (
             values.get("signature")
             or base64.b64encode(
                 _a_key().sign("\n".join(lines).encode(), padding.PKCS1v15(), hashes.SHA256())
             ).decode()
         )
+        times = "".join(
+            f",{name}={values[name]}" for name in ("created", "expires") if name in values
+        )
         return (
-            f'keyId="{key_id or self.key_id}",algorithm="rsa-sha256",'
-            f'headers="{covered}",signature="{signature}"'
+            f'keyId="{key_id or self.key_id}",algorithm="{algorithm}",'
+            f'headers="{covered}"{times},signature="{signature}"'
         )
 
 

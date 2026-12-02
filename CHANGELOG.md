@@ -17,6 +17,7 @@
 - On a phone, the search in the top bar is a magnifier leading to the search page.
 - Other servers can always find your account; the switch now only keeps it out of searches and directories.
 - Other servers are told an account is suspended or erased, rather than missing.
+- Incoming signatures are read as Mastodon reads them, and checked on arrival when the key is known.
 
 ### Upgrading
 

@@ -16,18 +16,19 @@ from .models import FediRemoteKey
 from .utils import (
     HttpSignatureError,
     actor_spellings,
-    check_signature_date,
+    check_signature_time,
+    checked_delivery,
     files_under,
     key_signed,
     parse_signature_header,
     same_actor,
+    signature_parameters,
     signed_host_spellings,
     signed_string,
 )
 
-# What a signed GET must have signed to say who asks: the request, the host and the date, against
-# replay.
-SIGNED_GET_HEADERS = frozenset({"(request-target)", "host", "date"})
+# What a signed GET must have signed to say who asks: the request and the host, its time besides.
+SIGNED_GET_HEADERS = frozenset({"(request-target)", "host"})
 
 
 def remember_key(key_id: str, owner: str, public_key_pem: str) -> bool:
@@ -95,14 +96,13 @@ def signer_of(request: HttpRequest) -> str | None:
     header = request.headers.get("Signature")
     if not header:
         return None
-    params = parse_signature_header(header)
-    covered = params.get("headers", "date").lower().split()
-    if not SIGNED_GET_HEADERS <= set(covered):
-        return None
     try:
+        params, covered = signature_parameters(header)
         signature = base64.b64decode(params.get("signature", ""), validate=True)
-        check_signature_date(request.headers.get("Date"))
+        check_signature_time(params, covered, request.headers.get("Date"))
     except (binascii.Error, ValueError, HttpSignatureError):
+        return None
+    if not SIGNED_GET_HEADERS <= set(covered):
         return None
     key = stored_key(params.get("keyId", ""))
     if key is None or not signature:
@@ -111,7 +111,7 @@ def signer_of(request: HttpRequest) -> str | None:
     targets = dict.fromkeys([request.get_full_path(), request.path])
     try:
         candidates = [
-            signed_string(request, covered, target=target, host=host)
+            signed_string(request, covered, target=target, host=host, params=params)
             for target in targets
             for host in signed_host_spellings()
         ]
@@ -120,3 +120,17 @@ def signer_of(request: HttpRequest) -> str | None:
     if not key_signed(key.public_key_pem, signature, candidates):
         return None
     return key.owner
+
+
+def held_key_verdict(request: HttpRequest) -> bool | None:
+    """Return whether the key held for a delivery's ``keyId`` signed it; ``None`` when none is held.
+
+    Raises :class:`HttpSignatureError` for a held key's delivery that fails before the key: what
+    it covers, digest or time. A delivery from a key not held is a worker's to check.
+    """
+    params = parse_signature_header(request.headers.get("Signature", ""))
+    key = stored_key(params.get("keyId", ""))
+    if key is None:
+        return None
+    _, signature, candidates = checked_delivery(request)
+    return key_signed(key.public_key_pem, signature, candidates)

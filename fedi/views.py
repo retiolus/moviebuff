@@ -127,6 +127,7 @@ from .cards import (
 )
 from .forms import FollowAnswerForm, FollowerForm, ReplyDeleteForm, ReplyForm
 from .hashtags import hashtag_key
+from .keys import held_key_verdict
 from .list_cards import (
     how_far_read,
     list_previews,
@@ -178,9 +179,11 @@ from .spoilers import folded_marks, guard
 from .tasks import (
     _queue,
     process_inbox_activity,
+    relearn_key_soon,
     sync_remote_actor_task,
 )
 from .utils import (
+    HttpSignatureError,
     absolute_url,
     activity_address,
     address_in,
@@ -2252,6 +2255,15 @@ def _inbox_refusal(request):
         return HttpResponse(status=400)
     if not isinstance(activity, dict):
         return HttpResponse(status=400)
+    # Checked before anything is kept against a key held; one not held yet is a worker's to read.
+    try:
+        signed = held_key_verdict(request)
+    except HttpSignatureError:
+        return HttpResponse(status=401)
+    if signed is False:
+        # The sender may have a new key: read it again for their next try, as Mastodon does at once.
+        relearn_key_soon(key_id)
+        return HttpResponse(status=401)
     return None
 
 

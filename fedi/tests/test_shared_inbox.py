@@ -389,7 +389,10 @@ class APublicDeleteReachesWhoHoldsACopyTests(TestCase):
             content_type=AP_CT,
             HTTP_SIGNATURE=f'keyId="{actor}#main-key",signature="c2ln"',
         )
-        with patch("fedi.views.process_inbox_activity.delay"):
+        with (
+            patch("fedi.views.process_inbox_activity.delay"),
+            patch("fedi.views.held_key_verdict", return_value=True),
+        ):
             self.assertEqual(shared_inbox(request).status_code, 202)
         return sorted(FediInboxActivity.objects.values_list("actor__user__username", flat=True))
 

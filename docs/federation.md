@@ -344,16 +344,21 @@ incoming delivery. No answer, a `5xx` other than `501`, `401`, `408` and `429` c
 - At the door: `401` without a `Signature` `keyId` (an RFC 9421-only sender falls back to
   draft-cavage), `415` for another media type, `413` when `Content-Length` says over 1 MiB, `429`
   past the rate limit, `403` from a suspended server or account, `400` for a body that is not one
-  JSON object in UTF-8; otherwise `202`.
-- The signature is verified after the `202` and before any side effect; a delivery that fails
-  verification is dropped, its body with it. When the signer's actor cannot be read for now (no
-  answer, a `5xx` other than `501`, `401`, `408`, `429`), the key last read from them is used. With
-  no key held, when their server does not answer or answers `429` or `502` and above, the delivery
+  JSON object in UTF-8; `401` when the signer's key is already held and the signature, its digest
+  or its time fail, nothing kept (a key that no longer verifies is read again for the next try);
+  otherwise `202`.
+- A signature from a key not held yet is verified after the `202` and before any side effect; a
+  delivery that fails verification is dropped, its body with it. When the signer's actor cannot be
+  read for now (no answer, a `5xx` other than `501`, `401`, `408`, `429`), the key last read from
+  them is used. With no key held, when their server does not answer or answers `429` or `502` and above, the delivery
   is tried again for about an hour if that server delivered here before, and the server is not
   asked again for a few minutes.
-- The signature must cover `(request-target)`, `digest` and `date`. `Digest` must be `SHA-256=…` and
-  `Date` within 300 s of arrival. Only RSA keys up to 4096 bits are accepted. The body's `actor`
-  must be the signer.
+- As on Mastodon, the signature must cover `digest` and `date` or `(created)`; `(request-target)`
+  may be left out. `algorithm` is `rsa-sha256` or `hs2019` (the default), both read as RSA with
+  SHA-256, and only `hs2019` may sign `(created)` and `(expires)`. `Digest` may list several
+  digests, one of them `SHA-256`. A signature lasts until `(expires)` or for five minutes, twelve
+  hours at most, with an hour's leeway either side; signed GETs are timed the same way. Only RSA
+  keys up to 4096 bits are accepted. The body's `actor` must be the signer.
 - `keyId` is either `<actor>#main-key` or a separate key document naming its owner (GoToSocial
   style). In the second case the owner's actor document must carry the same key.
 

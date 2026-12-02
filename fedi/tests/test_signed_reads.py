@@ -117,7 +117,7 @@ class ReadingByASignedGetTests(TestCase):
         self.assertNotIn(self.kept.ap_object_id, self.outbox(BOB, host="elsewhere.example"))
 
     def test_and_one_made_long_ago(self):
-        stale = format_datetime(timezone.now() - timedelta(hours=1), usegmt=True)
+        stale = format_datetime(timezone.now() - timedelta(minutes=70), usegmt=True)
 
         self.assertNotIn(self.kept.ap_object_id, self.outbox(BOB, date=stale))
 
@@ -125,9 +125,12 @@ class ReadingByASignedGetTests(TestCase):
         self.assertNotIn(self.kept.ap_object_id, self.outbox(BOB, signature="not*base64"))
 
     def test_so_is_a_date_no_clock_can_hold(self):
-        absurd = "Tue, 01 Jan 10000000000000000000 00:00:00 GMT"
-
-        self.assertNotIn(self.kept.ap_object_id, self.outbox(BOB, date=absurd))
+        for absurd in (
+            "Tue, 01 Jan 10000000000000000000 00:00:00 GMT",
+            "Fri, 31 Dec 9999 23:58:00 GMT",
+        ):
+            with self.subTest(absurd):
+                self.assertNotIn(self.kept.ap_object_id, self.outbox(BOB, date=absurd))
 
     def test_the_request_line_counts_with_its_query_or_without(self):
         page = self.client.get("/users/alice/outbox?page=1", **BOB.signs("/users/alice/outbox"))
