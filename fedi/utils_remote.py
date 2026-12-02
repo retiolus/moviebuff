@@ -65,14 +65,17 @@ def address_spellings(text: str | None, *, limit: int = 8) -> list[str]:
         if not _LOOKS_LIKE_HOST.match(text):
             return []
         text = f"https://{text}"
-    parsed = urlparse(text)
-    host = (parsed.hostname or "").lower()
+    try:
+        parsed = urlparse(text)
+        host = (parsed.hostname or "").lower()
+        port = f":{parsed.port}" if parsed.port else ""
+    except ValueError:
+        return []
     if parsed.scheme not in ("http", "https") or not host:
         return []
     hosts = [host]
     # Both directions: a server may publish under ``www`` and be linked without it.
     hosts.append(host[4:] if host.startswith("www.") else f"www.{host}")
-    port = f":{parsed.port}" if parsed.port else ""
     paths = [parsed.path or "/"]
     trimmed = parsed.path.rstrip("/")
     if trimmed and trimmed != parsed.path:

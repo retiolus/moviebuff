@@ -14,15 +14,28 @@ from django.db.models import Q
 from django.urls import Resolver404, resolve, reverse
 
 from connectors.tmdb_connector import TmdbUnavailable
-from fedi.models import FediRemoteActor
+from fedi.answers import absorb_answered_note, keep_fetched_note, note_in
+from fedi.models import FediRemoteActor, server_of
 from fedi.selectors import post_page_for
 from fedi.services.domains import is_suspended
 from fedi.services.movies import film_on_a_peers_word, movie_from_catalogue_object
 from fedi.services.pieces import MOVIE_TYPE, TVSHOW_TYPE, type_of
 from fedi.services.remote_sync import remember_actor
 from fedi.services.tv import TYPE_LEVELS, subject_from_catalogue_object
-from fedi.utils import HttpSignatureError, fetch_actor, fetch_ap_object, is_actor_type
-from fedi.utils_remote import address_spellings, local_movie, local_movie_id, remote_profile_url
+from fedi.utils import (
+    HttpSignatureError,
+    address_in,
+    fetch_actor,
+    fetch_ap_object,
+    is_actor_type,
+)
+from fedi.utils_remote import (
+    address_spellings,
+    is_local_iri,
+    local_movie,
+    local_movie_id,
+    remote_profile_url,
+)
 from moviebuff.catalogues import CATALOGUES, MOVIE, TV, ids_in
 from moviebuff.throttle import within_budget
 from movies.models import Movie, MovieAlias
@@ -68,7 +81,7 @@ def page_for_address(
     if title is None and not may_catalogue:
         return _door_by_tmdb_number(spellings)
     if title is None and allow_fetch and may_ask(client_ip):
-        return _asked_for(spellings)
+        return _asked_for(spellings, reader)
     return title.get_absolute_url() if title is not None else None
 
 
@@ -103,6 +116,21 @@ def _account_page(data: dict, fetched_from: str) -> str | None:
     except HttpSignatureError:
         return None
     return remote_profile_url(actor.host, actor.username) if actor is not None else None
+
+
+def _post_page(data: dict, fetched_from: str, reader) -> str | None:
+    """Return the page here of the peer's post ``data`` is, kept for ``reader`` to answer.
+
+    A post's page elsewhere answers with the post at its own address: that one is read again.
+    """
+    note_id = address_in(note_in(data).get("id"))
+    if not note_id or is_local_iri(note_id) or server_of(note_id) != server_of(fetched_from):
+        return None
+    if note_id == fetched_from:
+        keep_fetched_note(note_id, data, opened=True)
+    else:
+        absorb_answered_note(note_id, named_from=fetched_from, opened=True)
+    return post_page_for(note_id, reader=reader)
 
 
 def _door_by_tmdb_number(spellings: list[str]) -> str | None:
@@ -160,8 +188,8 @@ def _by_catalogue_number(spellings: list[str], may_catalogue: bool):
     return None
 
 
-def _asked_for(spellings: list[str]) -> str | None:
-    """Return the page of the account or title standing at that address, by its own server.
+def _asked_for(spellings: list[str], reader) -> str | None:
+    """Return the page of the account, post or title standing at that address, by its own server.
 
     Catalogues hold books too: what stands there must say it is a film or a series.
     """
@@ -172,6 +200,8 @@ def _asked_for(spellings: list[str]) -> str | None:
         # A profile page answers with its account, whose address is spelled otherwise.
         if is_actor_type(data.get("type")):
             return _account_page(data, url)
+        if note_in(data) is not None:
+            return _post_page(data, url, reader)
         # A document is only allowed to speak for the address it was fetched from, whichever of
         # that address's spellings it writes it in.
         if data.get("id") not in spellings:

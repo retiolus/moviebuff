@@ -1177,6 +1177,11 @@ def webfinger(request):
                 "type": "text/html",
                 "href": profile_url,
             },
+            # Where a member reading another server is sent back here to follow or answer.
+            {
+                "rel": "http://ostatus.org/schema/1.0/subscribe",
+                "template": f"{absolute_url(reverse('authorize_interaction'))}?uri={{uri}}",
+            },
         ],
     }
     if profile.avatar_url:

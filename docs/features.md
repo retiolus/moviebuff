@@ -42,7 +42,8 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Find people** too: actors, directors, writers, in a filter of their own.
 - Keep results to films, series or people.
 - Type `@name` to find accounts here or on other servers, by handle or name — the exact handle first, and a full `@name@server` asked of its server when it is new here; `#word` opens a hashtag.
-- Paste a link to a post, an account or a title, and it opens here.
+- Paste a link to a post, an account or a title, and it opens here, a public post on another server too.
+- On Mastodon, following or answering "from your server" with your MovieBuff handle opens that account or post here.
 - A title of a kind hidden from you is never among the results, in the search or an import (see Sensitive titles below).
 - Without an account, the search finds what this server already holds: its titles, the people credited on them and the accounts it knows.
 - On a phone the top bar carries a magnifier leading to the search page instead of a field.

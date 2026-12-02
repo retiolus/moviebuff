@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_blocks, views_lists
+from . import views, views_blocks, views_interactions, views_lists
 
 urlpatterns = [
     path(".well-known/webfinger", views.webfinger, name="webfinger"),
@@ -8,6 +8,11 @@ urlpatterns = [
     path(".well-known/host-meta.json", views.host_meta, {"as_json": True}, name="host_meta_json"),
     path(".well-known/nodeinfo", views.nodeinfo_wellknown, name="nodeinfo_wellknown"),
     path(".well-known/moviebuff", views.moviebuff_wellknown, name="moviebuff_wellknown"),
+    path(
+        "authorize_interaction",
+        views_interactions.authorize_interaction,
+        name="authorize_interaction",
+    ),
     path("nodeinfo/2.1", views.nodeinfo_2_1, name="nodeinfo_2_1"),
     path("nodeinfo/2.0", views.nodeinfo_2_0, name="nodeinfo_2_0"),
     path("local", views.local_timeline, name="local_timeline"),

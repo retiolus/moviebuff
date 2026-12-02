@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 19:44+0100\n"
+"POT-Creation-Date: 2026-12-02 20:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -9528,7 +9528,7 @@ msgid "Look for everyone in movies instead"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a movie or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name."
+msgid "A link opens an account, a public post, or a movie or series that a catalogue's address names."
 msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html

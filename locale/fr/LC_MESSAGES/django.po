@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 19:44+0100\n"
+"POT-Creation-Date: 2026-12-02 20:49+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -9526,8 +9526,8 @@ msgid "Look for everyone in movies instead"
 msgstr "Chercher plutôt parmi toutes les personnes du cinéma"
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a movie or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name."
-msgstr "Un lien ouvre une publication que ce serveur a reçue — écrite ici, ou publiée par un compte que quelqu’un d’ici suit — et il ouvre le film ou la série que désigne l’adresse d’un catalogue. Celui-ci n’est ni l’un ni l’autre : abonnez-vous au compte dont vous voulez les publications, ou cherchez le titre par son nom."
+msgid "A link opens an account, a public post, or a movie or series that a catalogue's address names."
+msgstr "Un lien ouvre un compte, une publication publique, ou un film ou une série que nomme l’adresse d’un catalogue."
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Check the spelling, or try the original title. To look for accounts, begin with @."

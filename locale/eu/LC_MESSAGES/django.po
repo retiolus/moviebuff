@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 19:44+0100\n"
+"POT-Creation-Date: 2026-12-02 20:49+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -9645,8 +9645,8 @@ msgid "Look for everyone in movies instead"
 msgstr "Bilatu filmgintzako pertsona guztien artean"
 
 #: moviebuff/templates/moviebuff/search_results.html
-msgid "A link opens a post this server has received — one written here, or one from an account somebody here follows — and it opens a movie or a series that a catalogue's address names. This one is neither: follow the account whose posts you want, or look the title up by its name."
-msgstr "Esteka batek zerbitzari honek jasotako argitalpen bat irekitzen du — hemen idatzitakoa edo hemengo norbaitek jarraitzen duen kontu batekoa —, edo katalogo bateko helbideak izendatutako film edo telesail bat. Hau ez da halako bat: jarraitu irakurri nahi dituzun argitalpenen kontuari, edo bilatu izenburua izenez."
+msgid "A link opens an account, a public post, or a movie or series that a catalogue's address names."
+msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Check the spelling, or try the original title. To look for accounts, begin with @."

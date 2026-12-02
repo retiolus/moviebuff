@@ -18,7 +18,7 @@ from moviebuff.throttle import within_budget
 
 from .audience import PUBLIC_AUDIENCE
 from .cards import local_author, note_movie, remote_author
-from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
+from .models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply, server_of
 from .selectors import posts_held
 from .services.addressing import PUBLIC, account_named, addressed_in
 from .services.domains import is_suspended
@@ -208,7 +208,9 @@ def _may_chase(named_from: str, target: str) -> bool:
     return cache.add(key, 1, CHASED_S)
 
 
-def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") -> bool:
+def absorb_answered_note(
+    note_id: str, height: int = 1, named_from: str = "", *, opened: bool = False
+) -> bool:
     """Fetch the post a reply answers and keep it, so the reply can name it.
 
     Walks up until a post is about a film or series, at most ``ANCESTORS_MAX`` posts.
@@ -222,8 +224,21 @@ def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") ->
     except PeerUnavailable as exc:
         log_evt("answer.post.put_off", object_id=note_id, reason=str(exc))
         return False
+    return keep_fetched_note(note_id, document, height=height, named_from=named_from, opened=opened)
+
+
+def keep_fetched_note(
+    note_id: str, document, *, height: int = 1, named_from: str = "", opened: bool = False
+) -> bool:
+    """Keep the post ``document`` is, read at ``note_id``, when it is that post and its author's.
+
+    ``opened`` by a member: kept for them alone, on no other page, its thread not walked.
+    """
     note = note_in(document)
-    if note is None or address_in(note.get("id")) != note_id:
+    # One held stays as it was: a member's opening it must not change it for everybody.
+    if held(note_id):
+        return False
+    if note is None or address_in(note.get("id")) != note_id or is_local_iri(note_id):
         # A document that is not the post asked for: that server answered for something else.
         log_evt("answer.post.unreadable", object_id=note_id)
         return False
@@ -231,17 +246,22 @@ def absorb_answered_note(note_id: str, height: int = 1, named_from: str = "") ->
     author = note.get("attributedTo")
     if isinstance(author, dict):
         author = author.get("id")
-    if not isinstance(author, str) or urlparse(author).hostname != urlparse(note_id).hostname:
+    if not isinstance(author, str) or server_of(author) != server_of(note_id):
         # A post is published by the server that serves it; anything else claims to be written
         # elsewhere.
         log_evt("answer.post.refused", object_id=note_id)
         return False
 
-    if writer_of(author) is None:
+    writer = writer_of(author)
+    if writer is None:
         return False
 
-    from .services.remote_sync import record_remote_activity
+    from .services.remote_sync import keep_opened, record_remote_activity
 
+    if opened:
+        kept = keep_opened(writer, note) is not None
+        log_evt("answer.post.opened", object_id=note_id, remote_actor=author, stored=kept)
+        return kept
     row = record_remote_activity(author, note, chase_answers=False)
     log_evt("answer.post.stored", object_id=note_id, remote_actor=author, stored=row is not None)
     if row is not None and not row.about_a_title and height < ANCESTORS_MAX:

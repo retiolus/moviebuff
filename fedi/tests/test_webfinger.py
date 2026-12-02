@@ -128,7 +128,7 @@ class WebfingerTests(TestCase):
                 data = response.json()
                 self.assertEqual(data["subject"], subject)
                 self.assertEqual(data["aliases"], [profile, alias])
-                links = {link["rel"]: link["href"] for link in data["links"]}
+                links = {link["rel"]: link.get("href") for link in data["links"]}
                 self.assertEqual(links["self"], actor)
                 self.assertEqual(links["http://webfinger.net/rel/profile-page"], profile)
 

@@ -696,6 +696,23 @@ def keep_mention(
     remote_actor = remember_actor(remote_actor_id, document)
     if remote_actor is None:
         return None
+    kept = _kept_off_every_page(remote_actor, ap_id, payload)
+    log_evt("remote.mention.kept", remote_actor=remote_actor_id, ap_id=ap_id)
+    return kept
+
+
+def keep_opened(remote_actor: FediRemoteActor, note: dict) -> FediRemoteActivity | None:
+    """Keep a peer's note a member opened here, for them to answer: a row only, as a mention is."""
+    parsed = _note_of(note)
+    if parsed is None:
+        return None
+    ap_id, payload = parsed
+    if not _theirs_to_store(remote_actor.id, remote_actor.host, ap_id, payload):
+        return None
+    return _kept_off_every_page(remote_actor, ap_id, payload)
+
+
+def _kept_off_every_page(remote_actor, ap_id: str, payload: dict) -> FediRemoteActivity:
     kept, _ = FediRemoteActivity.objects.update_or_create(
         ap_id=ap_id,
         defaults={
@@ -709,7 +726,6 @@ def keep_mention(
     FediRemoteActivity.objects.filter(pk=kept.pk).update(
         listed=False, about_a_title=False, hashtags=""
     )
-    log_evt("remote.mention.kept", remote_actor=remote_actor_id, ap_id=ap_id)
     return kept
 
 
