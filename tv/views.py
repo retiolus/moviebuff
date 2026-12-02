@@ -30,6 +30,7 @@ from moviebuff.pagination import (
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.reviews import language_to_offer, review_row
 from moviebuff.search import out_of_budget
+from moviebuff.sensitive_titles import hidden_title, title_kept_from, warning_for
 from moviebuff.shelf_rows import (
     ask_first,
     asks_before_retracting,
@@ -160,6 +161,9 @@ def tv_show(request, show_id):
         return HttpResponse()
     if show.tmdb_id and may_reach_out(request):
         show = ensure_show(show.tmdb_id) or show
+    # After the refresh: a series read for the first time may only now say what it is.
+    if title_kept_from(request.user, show):
+        return hidden_title(request, show)
     show.poster_url_large = tmdb_poster_url(show.tmdb_poster_path, size="w500")
 
     seasons = list(show.seasons.annotate(ingested=Count("episodes")).order_by("season_number"))
@@ -179,6 +183,7 @@ def tv_show(request, show_id):
         "tv/show_detail.html",
         {
             "show": show,
+            "poster_warning": warning_for(request.user, show),
             "canonical_url": absolute_url(show.get_absolute_url()),
             "level": "show",
             "subject_id": show.id,
@@ -217,6 +222,8 @@ def tv_season(request, show_id, season_number):
     if _wants_ap(request):
         season = get_object_or_404(TvSeason, show=show, season_number=season_number)
         return _ap_document(season, "season")
+    if title_kept_from(request.user, show):
+        return hidden_title(request, show)
     if may_reach_out(request):
         season = ensure_season(show, season_number, opened=True)
     else:
@@ -243,6 +250,7 @@ def tv_season(request, show_id, season_number):
         "tv/season_detail.html",
         {
             "show": show,
+            "poster_warning": warning_for(request.user, show),
             "season": season,
             "season_label": _season_label(season),
             "episodes": episodes,
@@ -279,6 +287,8 @@ def tv_episode(request, episode_id):
     # An episode's credits come with its season: read them once more for one opened straight from a
     # link.
     show = episode.season.show
+    if title_kept_from(request.user, show):
+        return hidden_title(request, show)
     if not episode.season.credits_read and show.tmdb_id and may_reach_out(request):
         ensure_season(show, episode.season.season_number, opened=True)
         episode.refresh_from_db()
@@ -290,6 +300,7 @@ def tv_episode(request, episode_id):
         "tv/episode_detail.html",
         {
             "episode": episode,
+            "poster_warning": warning_for(request.user, show),
             "season": episode.season,
             "season_label": _season_label(episode.season),
             "episode_code": _episode_code(episode),
@@ -317,7 +328,7 @@ def tv_episode(request, episode_id):
 
 def tv_ratings(request, level, subject_id):
     """Fetch and cache a TV subject's external badges, returning just the strip."""
-    subject = _get_subject(level, subject_id)
+    subject = _get_subject(level, subject_id, request.user)
     badges = tv_ratings_fetch(
         subject, level, client_ip=client_address(request), reach_out=may_reach_out(request)
     )
@@ -332,7 +343,7 @@ def tv_ratings(request, level, subject_id):
 @require_POST
 def tv_set_progress(request, level, subject_id):
     """Set where the member stands on a show or a season, by hand."""
-    subject = _get_container(level, subject_id)
+    subject = _get_container(level, subject_id, request.user)
     # "Watching" and "Dropped" need a started run; clearing a standing stays open.
     form = TvProgressForm(request.POST)
     if form.is_valid():
@@ -450,7 +461,7 @@ def _retract_flags(user, subject):
 @require_POST
 def tv_watchlist_add(request, level, subject_id):
     """Put a show or a season on the member's watchlist — the intention axis."""
-    subject = _get_container(level, subject_id)
+    subject = _get_container(level, subject_id, request.user)
     set_watchlist(request.user, subject)
     return redirect(_subject_url(subject))
 
@@ -478,7 +489,7 @@ _AXES = {
 @require_POST
 def tv_quick_watch(request, level, subject_id):
     """Log a viewing dated today, the one-tap way to tick off an episode."""
-    subject = _get_subject(level, subject_id)
+    subject = _get_subject(level, subject_id, request.user)
     try:
         if tick(request.user, subject) is None:
             messages.info(request, NOTHING_CHANGED)
@@ -490,7 +501,7 @@ def tv_quick_watch(request, level, subject_id):
 @login_required
 def tv_watch_again(request, level, subject_id):
     """Log a rewatch of a subject on another day."""
-    subject = _get_subject(level, subject_id)
+    subject = _get_subject(level, subject_id, request.user)
     if logged_watch(subject, request.user) is None:
         return redirect("tv_mark_watched", level=level, subject_id=subject_id)
     form = WatchAgainForm(
@@ -539,7 +550,7 @@ def tv_watch_again(request, level, subject_id):
 @login_required
 def tv_log(request, level, subject_id):
     """Log, rate or review a subject, reopening the member's entry if it has one."""
-    subject = _get_subject(level, subject_id)
+    subject = _get_subject(level, subject_id, request.user)
     entry = logged_watch(subject, request.user)
     # An entry already on the books stays reachable: a date pushed back must not lock a member out
     # of their log.
@@ -600,7 +611,7 @@ def tv_mark_watched(request, level, subject_id):
 
     Saving logs the checked ones and clears the rest; only the one viewing on the subject federates.
     """
-    subject = _get_subject(level, subject_id)
+    subject = _get_subject(level, subject_id, request.user)
     held = logged_watch(subject, request.user)
     if held is None and (refusal := _not_out_yet(request, subject)):
         return refusal
@@ -701,7 +712,7 @@ def tv_mark_watched(request, level, subject_id):
 @login_required
 def tv_catch_up(request, level, subject_id):
     """Tick off what aired since a show or a season was marked watched, each free to untick."""
-    subject = _get_container(level, subject_id)
+    subject = _get_container(level, subject_id, request.user)
     if request.method == "GET" and may_reach_out(request):
         _read_unopened_seasons(subject)
     episodes = episodes_to_catch_up(request.user, subject)
@@ -997,18 +1008,22 @@ def _log_viewing(request, subject, entry):
     )
 
 
-def _get_subject(level, subject_id):
+def _get_subject(level, subject_id, viewer=None):
+    """Resolve a subject; with ``viewer``, 404 for one hidden from them."""
     model = _LEVELS.get(level)
     if model is None:
         raise Http404("Unknown subject level")
-    return get_object_or_404(model, pk=subject_id)
+    subject = get_object_or_404(model, pk=subject_id)
+    if viewer is not None and title_kept_from(viewer, subject):
+        raise Http404
+    return subject
 
 
-def _get_container(level, subject_id):
+def _get_container(level, subject_id, viewer=None):
     """Resolve a show or a season, 404 on an episode: no interface offers a standing on one."""
     if level == "episode":
         raise Http404("An episode holds no shelf of its own")
-    return _get_subject(level, subject_id)
+    return _get_subject(level, subject_id, viewer)
 
 
 def _subject_url(subject):
@@ -1136,7 +1151,7 @@ def tv_review_page(request, level, subject_id, whose):
 
     One list per address: two paginated lists on one address cannot say which one a request is for.
     """
-    subject = _get_subject(level, subject_id)
+    subject = _get_subject(level, subject_id, request.user)
     circle = circle_on(subject, request.user)
     mine = whose == "members"
     rows = _reviews(request, subject, circle) if mine else _remote_reviews(request, subject, circle)

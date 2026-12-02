@@ -14,6 +14,7 @@ from django.urls import reverse
 
 from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogue_language import translations_from
+from moviebuff.sensitive import Category
 from moviebuff.shelves import (
     WATCHED,
     WATCHING,
@@ -164,6 +165,7 @@ def _held_work(credit) -> dict | None:
         "genres": list(title.genres or ()),
         "votes": title.tmdb_vote_count or 0,
         "vote_average": title.tmdb_vote_average or 0,
+        "categories": title.sensitive_categories or [],
     }
 
 
@@ -242,6 +244,8 @@ def _work(entry, department):
         "genres": [GENRES[g] for g in entry.get("genre_ids") or () if g in GENRES],
         "votes": _number(entry.get("vote_count")),
         "vote_average": _number(entry.get("vote_average")),
+        # TMDB's credits carry its flag alone.
+        "categories": [Category.PORNOGRAPHY.value] if entry.get("adult") else [],
     }
 
 
@@ -372,6 +376,7 @@ def _card(entry) -> dict:
         "seen": None,
         "caption": "",
         "shelf": "",
+        "categories": entry.get("categories") or [],
     }
 
 

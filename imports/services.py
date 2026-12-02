@@ -28,6 +28,13 @@ from imports.writing.films import held_movie, write_movie
 from imports.writing.series import held_series, write_series
 from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
+from moviebuff.sensitive_titles import (
+    categories_of,
+    hidden_categories,
+    hit_categories,
+    shown_to,
+    warned_hits,
+)
 from moviebuff.viewing_dates import recorded_on
 from moviebuff.viewings import Held, one_gesture_at_a_time
 from movies.services import catalogue_movie
@@ -189,14 +196,15 @@ def scan(job, *, matcher=None, limit=None) -> int:
 
     Saved item by item so an interrupted job resumes; ``limit`` makes a dying run cost one batch.
     """
-    matcher = matcher or Matcher()
+    hidden = hidden_categories(job.user)
+    matcher = matcher or Matcher(hidden=hidden)
     _mark(job, ImportJob.SCANNING)
     pending = _unsettled(job)
     batch = list(pending[:limit] if limit else pending)
     before = _last_decisions(job, [item.source_ref for item in batch])
     done = job.scanned
     for item in batch:
-        _scan_one(item, matcher, before.get(item.source_ref))
+        _scan_one(item, matcher, before.get(item.source_ref), hidden)
         done += 1
         job.scanned = done
         job.save(update_fields=["scanned", "updated_at"])
@@ -260,9 +268,10 @@ def _last_decisions(job, refs) -> dict[str, ImportItem]:
     }
 
 
-def _scan_one(item, matcher, before=None):
+def _scan_one(item, matcher, before=None, hidden=()):
     left_out = before is not None and before.state == ImportItem.LEFT_OUT
-    if before is not None and not left_out and (before.movie or before.show):
+    picked = before.movie or before.show if before is not None and not left_out else None
+    if picked is not None and not set(hidden).intersection(categories_of(picked)):
         _picked_again(item, before)
         return
     try:
@@ -348,11 +357,12 @@ def candidates(item, query: str, *, year=None) -> list[dict]:
     found = []
     for kind in kinds:
         found.extend(_offer(connector, query, year, kind))
-    return [
+    offered = [
         _candidate(result, result["media_type"] == MOVIE)
         for result in found
         if isinstance(result.get("id"), int) and result["id"] > 0
     ]
+    return warned_hits(offered, item.job.user)
 
 
 def _offer(connector, query, year, kind) -> list:
@@ -380,6 +390,7 @@ def _candidate(result, is_movie) -> dict:
         "year": (date or "")[:4],
         "overview": result.get("overview") or "",
         "poster_url_thumb": tmdb_poster_url(result.get("poster_path"), size="w185"),
+        "categories": hit_categories(result),
     }
 
 
@@ -394,12 +405,16 @@ def _picked_again(item, before) -> None:
 def choose(item, tmdb_id: int, kind: str = "") -> bool | None:
     """Tie a row to the title the member picked, cataloguing it if need be.
 
-    ``False`` if TMDB could not be read, ``None`` if the row was settled meanwhile.
+    ``False`` if TMDB could not be read, ``None`` if the row was settled meanwhile or the title is
+    of a kind hidden from the member.
     """
     kind = kind if kind in (MOVIE, TV) else item.kind
     work = catalogue_movie(tmdb_id) if kind == MOVIE else ensure_show(tmdb_id)
     if work is None:
         return False
+    # The picker leaves these out (:func:`candidates`): only a crafted request names one.
+    if not shown_to(item.job.user, work):
+        return None
     _tie(item, work)
     item.note = ""
     _hold(item)

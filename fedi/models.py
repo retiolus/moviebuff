@@ -222,23 +222,27 @@ def note_id_of(payload) -> str:
 
 
 def settle_topic(row, obj) -> None:
-    """Fill ``answers`` and ``about_a_title`` on an activity about to be saved."""
+    """Fill ``answers``, ``about_a_title`` and an answer's title on an activity being saved."""
     from fedi.answers import answered_id
-    from fedi.services.topic import names_a_title, thread_about_a_title
+    from fedi.services.topic import names_a_title, thread_topic
 
     obj = obj if isinstance(obj, dict) else {}
     row.answers = answered_id(obj)[:NOTE_ID_MAX]
+    about, movie_id, show_id = thread_topic(row.answers)
+    if not (row.movie_id or row.show_id):
+        # An answer is filed under what it answers, and kept from whoever that title is.
+        row.movie_id, row.show_id = movie_id, show_id
     # A peer's post filed under one of our titles is about it, whatever its payload spells.
-    filed = bool(getattr(row, "movie_id", None) or getattr(row, "show_id", None))
-    row.about_a_title = filed or names_a_title(obj) or thread_about_a_title(row.answers)
+    filed = bool(row.movie_id or row.show_id)
+    row.about_a_title = filed or names_a_title(obj) or about
 
 
 def carry_topic_down(row, adding: bool) -> None:
-    """Tell the answers already held under a post just stored that it is about a title."""
+    """Tell the answers already held under a post just stored what title it is about."""
     if adding and row.about_a_title and row.type in ("Create", "Update"):
         from fedi.services.topic import spread_to_answers
 
-        spread_to_answers(row.object_id)
+        spread_to_answers(row.object_id, movie_id=row.movie_id, show_id=row.show_id)
 
 
 class FediActivity(models.Model):
@@ -264,10 +268,25 @@ class FediActivity(models.Model):
         max_length=NOTE_ID_MAX, blank=True, default="", db_default="", db_index=True
     )
     about_a_title = models.BooleanField(default=False, db_default=False)
+    # The title the note is about, filed as ``FediRemoteActivity`` files it.
+    movie = models.ForeignKey(
+        "movies.Movie",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="local_entries",
+    )
+    show = models.ForeignKey(
+        "tv.TvShow",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="local_entries",
+    )
     # What ``/tags/<word>`` reads; spelling in ``fedi.services.notes.filed_under``.
     hashtags = models.CharField(max_length=HASHTAGS_MAX, blank=True, default="", db_default="")
-    # Addressed narrower only because its author was limited at the time; an edit keeps it so after
-    # the limit lifts.
+    # Addressed narrower than its entry by a cap: its author's limit, or an adult title. An edit
+    # keeps it so after a limit lifts.
     narrowed_by_limit = models.BooleanField(default=False, db_default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -283,12 +302,14 @@ class FediActivity(models.Model):
 
     def save(self, *args, **kwargs):
         from fedi.cards import note_action, note_seen_at
+        from fedi.shelves import title_named_by
 
         self.object_id = note_id_of(self.payload)
         obj = self.payload.get("object") if isinstance(self.payload, dict) else None
         self.action = note_action(obj) if isinstance(obj, dict) else ""
         seen = note_seen_at(obj) if isinstance(obj, dict) else None
         self.stands_at = (seen or self.recorded_at) if self.backfilled else None
+        self.movie, self.show = title_named_by(obj) if isinstance(obj, dict) else (None, None)
         adding = self._state.adding
         settle_topic(self, obj)
         self.hashtags = filed_under(obj)
@@ -300,6 +321,8 @@ class FediActivity(models.Model):
                 "object_id",
                 "action",
                 "stands_at",
+                "movie",
+                "show",
                 "answers",
                 "about_a_title",
                 "hashtags",

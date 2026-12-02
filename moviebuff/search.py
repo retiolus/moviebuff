@@ -20,6 +20,8 @@ from moviebuff.pagination import (
     paged_render,
     wants_page_fragment,
 )
+from moviebuff.sensitive import Category
+from moviebuff.sensitive_titles import hidden_categories, hit_categories, warned_hits
 from moviebuff.shelves import shelves_on
 from moviebuff.throttle import client_address, log_in_first, may_reach_out, within_budget
 from movies.models import Movie
@@ -89,6 +91,7 @@ def _card(result):
         "poster_url_thumb": tmdb_poster_url(result.get("poster_path"), size="w185"),
         "directors": [],
         "alternative_titles": [],
+        "categories": hit_categories(result),
     }
 
 
@@ -164,6 +167,7 @@ def search(request):
     # Directors and other titles cost a call per movie: only for the movies about to be shown.
     if reaches_out:
         _attach_movie_extras(page_obj.object_list)
+    page_obj.object_list = warned_hits(list(page_obj.object_list), request.user)
     shelves = shelves_on(request.user, page_obj.object_list)
     for card in page_obj.object_list:
         card["shelves"] = shelves.get((card["kind"], card["tmdb_id"]), set())
@@ -237,7 +241,7 @@ def _find(request, query, kind, spend) -> catalogue_search.Found:
         if not may_search(client_address(request)):
             messages.error(request, _("Too many searches at once. Wait a minute and try again."))
             return catalogue_search.Found(cut_short=True)
-        return catalogue_search.find_here(query, kind)
+        return catalogue_search.find_here(query, kind, hidden=hidden_categories(request.user))
     try:
         found = catalogue_search.find(
             query,
@@ -247,6 +251,7 @@ def _find(request, query, kind, spend) -> catalogue_search.Found:
             # TMDB answers in English unless told otherwise; this only says which translation to
             # show.
             language=get_language(),
+            adult=Category.PORNOGRAPHY not in hidden_categories(request.user),
         )
     except (requests.RequestException, ValueError):
         messages.error(request, _("Search is unavailable right now. Please try again."))
@@ -285,10 +290,10 @@ def _attach_movie_extras(cards):
         card["alternative_titles"] = extra["alternative_titles"]
 
 
-def _suggested(query, spend) -> catalogue_search.Found:
+def _suggested(query, spend, adult) -> catalogue_search.Found:
     try:
         return catalogue_search.find(
-            query, wanted=SUGGESTIONS, spend=spend, language=get_language()
+            query, wanted=SUGGESTIONS, spend=spend, language=get_language(), adult=adult
         )
     except (requests.RequestException, ValueError):
         return catalogue_search.Found()
@@ -316,16 +321,19 @@ def suggest(request):
 
         if may_reach_out(request):
             spend = catalogue_search.budget_of(allowed)
-            found = _suggested(query, spend)
+            found = _suggested(
+                query, spend, Category.PORNOGRAPHY not in hidden_categories(request.user)
+            )
             people = _people_named(query, spend, PEOPLE_SUGGESTED)
         elif allowed():
-            found = catalogue_search.find_here(query)
+            found = catalogue_search.find_here(query, hidden=hidden_categories(request.user))
             people = _people_named(query, None, PEOPLE_SUGGESTED)
         else:
             found, people = catalogue_search.Found(), []
         hits = catalogue_search.rank(found.hits, query, held=_held(found.hits))[:SUGGESTIONS]
         # Whoever the words name comes first.
-        suggestions = people + [_card(hit) for hit in hits][: SUGGESTIONS - len(people)]
+        titles = warned_hits([_card(hit) for hit in hits], request.user)
+        suggestions = people + titles[: SUGGESTIONS - len(people)]
     log_in_url = (
         ""
         if may_reach_out(request)

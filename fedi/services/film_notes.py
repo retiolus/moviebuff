@@ -10,7 +10,7 @@ from django.utils.html import escape
 from django.utils.translation import pgettext
 
 from activities.utils import build_activity_content, hashtags_for, spoiler_warning
-from fedi.services.entry_notes import poster_attachment
+from fedi.services.entry_notes import pictured
 from fedi.services.languages import labelled
 from fedi.services.markup import hashtag_tags, with_words, written
 from fedi.services.movies import (
@@ -88,9 +88,7 @@ def viewing_body(watched, *, rewatch: bool = False, mentions: bool = False) -> d
         if warning:
             body["summary"] = warning
             body["sensitive"] = True
-    if movie.poster_url_card:
-        body["attachment"] = poster_attachment(movie.poster_url_card, f"Poster: {movie.title}")
-    return body
+    return pictured(body, movie)
 
 
 def watchlist_body(movie) -> dict:
@@ -101,6 +99,4 @@ def watchlist_body(movie) -> dict:
         "tag": [movie_tag(movie)],
         ACTION_FIELD: WATCHLIST,
     }
-    if movie.poster_url_card:
-        body["attachment"] = poster_attachment(movie.poster_url_card, f"Poster: {movie.title}")
-    return body
+    return pictured(body, movie)

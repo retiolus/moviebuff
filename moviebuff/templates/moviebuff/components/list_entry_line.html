@@ -3,7 +3,7 @@
 <span class="list-entry-rank">{{ card.rank }}</span>
 <a href="{{ card.href }}" tabindex="-1" aria-hidden="true">
   {% if card.poster_url %}
-  <img class="list-entry-poster" src="{{ card.poster_url }}" alt="" loading="lazy" width="48" height="72">
+  <img class="list-entry-poster{% if card.poster_warning %} poster-blurred{% endif %}" src="{{ card.poster_url }}" alt="" loading="lazy" width="48" height="72">
   {% else %}
   <span class="list-entry-poster"></span>
   {% endif %}

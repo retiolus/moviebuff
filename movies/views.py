@@ -21,6 +21,7 @@ from moviebuff.pagination import REVIEWS_PER_PAGE, opening_slice, page_of, paged
 from moviebuff.rating_scopes import rating_scopes
 from moviebuff.reviews import review_row
 from moviebuff.search import out_of_budget
+from moviebuff.sensitive_titles import hidden_title, title_kept_from, warning_for
 from moviebuff.shelf_rows import (
     ask_first,
     asks_before_retracting,
@@ -70,6 +71,14 @@ from .services import (
 )
 
 
+def _shown_movie(request, movie_id) -> Movie:
+    """The film at ``movie_id``, 404 for a reader it is hidden from."""
+    movie = get_object_or_404(Movie, id=movie_id)
+    if title_kept_from(request.user, movie):
+        raise Http404
+    return movie
+
+
 def movie_details(request, movie_id):
     movie = get_object_or_404(Movie, id=movie_id)
 
@@ -92,6 +101,9 @@ def movie_details(request, movie_id):
     reaches_out = may_reach_out(request)
     if reaches_out:
         refresh_movie(movie)
+    # After the refresh: a title read for the first time may only now say what it is.
+    if title_kept_from(request.user, movie):
+        return hidden_title(request, movie)
 
     in_watchlist = False
     watchlist_asks = False
@@ -135,6 +147,7 @@ def movie_details(request, movie_id):
         "movies/movie_details.html",
         {
             "movie": movie,
+            "poster_warning": warning_for(request.user, movie),
             "canonical_url": absolute_url(movie.get_absolute_url()),
             "in_watchlist": in_watchlist,
             "watchlist_asks": watchlist_asks,
@@ -220,7 +233,7 @@ def movie_review_page(request, movie_id, whose):
 
     A page, not a slice: reachable without script. One list per address, so "more" is unambiguous.
     """
-    movie = get_object_or_404(Movie, id=movie_id)
+    movie = _shown_movie(request, movie_id)
     own = []
     if request.user.is_authenticated:
         own = [entry for entry in movie_diary(movie, request.user) if entry.review]
@@ -249,7 +262,7 @@ def movie_ratings(request, movie_id):
 
     HTMX asks for it once the page is up; a reader without script keeps the TMDB score.
     """
-    movie = get_object_or_404(Movie, id=movie_id)
+    movie = _shown_movie(request, movie_id)
     badges = movie_ratings_fetch(
         movie, client_ip=client_address(request), reach_out=may_reach_out(request)
     )
@@ -290,7 +303,7 @@ def _remote_review_rows(entries, strips):
 @login_required
 @require_POST
 def add_watchlist(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
+    movie = _shown_movie(request, movie_id)
     shelve_movie(request.user, movie)
     return redirect("movie_details", movie_id=movie_id)
 
@@ -347,7 +360,7 @@ def _retract_page(request, entry, *, action, question, title, movie):
 @login_required
 @require_POST
 def add_watched(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
+    movie = _shown_movie(request, movie_id)
     try:
         if watch_today(request.user, movie) is None:
             messages.info(request, NOTHING_CHANGED)
@@ -358,7 +371,7 @@ def add_watched(request, movie_id):
 
 @login_required
 def watch_again(request, movie_id):
-    movie = get_object_or_404(Movie, id=movie_id)
+    movie = _shown_movie(request, movie_id)
     if not Watched.objects.filter(user=request.user, movie=movie).exists():
         return redirect("add_to_watched", movie_id=movie.id)
     form = WatchAgainForm(
@@ -441,7 +454,7 @@ def add_to_watched(request, movie_id):
 
     One log per movie: logging one already logged reopens that entry.
     """
-    movie = get_object_or_404(Movie, id=movie_id)
+    movie = _shown_movie(request, movie_id)
     entry = logged_entry(movie, request.user) or Watched(movie=movie, user=request.user)
     return _log_viewing(request, entry)
 
@@ -496,7 +509,12 @@ def _log_viewing(request, entry):
     return render(
         request,
         "movies/add_to_watched.html",
-        {"form": form, "movie": entry.movie, "entry": entry},
+        {
+            "form": form,
+            "movie": entry.movie,
+            "entry": entry,
+            "poster_warning": warning_for(request.user, entry.movie),
+        },
     )
 
 

@@ -112,6 +112,21 @@
       <div class="form-text">{% translate "What people say about an episode you have not reached yet stays folded until you open it, on the series you are watching or mean to watch." %}</div>
     </div>
   </fieldset>
+  {% if sensitive_choices %}
+  <fieldset class="mb-3" id="sensitive-titles">
+    <legend class="h6">{% translate "Sensitive titles" %}</legend>
+    {% for choice in sensitive_choices %}
+    <div class="row g-2 align-items-center mb-2">
+      <label class="col col-form-label" for="id_sensitive_{{ choice.kind }}">{{ choice.label }}</label>
+      <div class="col-auto">
+        <select class="form-select form-select-sm" id="id_sensitive_{{ choice.kind }}" name="sensitive_{{ choice.kind }}">
+          {% for value, label in treatments %}<option value="{{ value }}"{% if value == choice.chosen %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
     <a class="btn btn-link" href="{% url 'password_change' %}">{% translate "Change password" %}</a>

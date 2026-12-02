@@ -2614,3 +2614,32 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
         column-gap: 3rem;
     }
 }
+
+/* A sensitive title behind a warning: its poster blurred, the kind named over it. */
+.poster-warned { position: relative; overflow: hidden; }
+.poster-warned img { filter: blur(14px); transform: scale(1.1); }
+.poster-warned > .poster-warning {
+    position: absolute;
+    top: 50%;
+    right: 0.35rem;
+    left: 0.35rem;
+    width: auto;
+    height: auto;
+    transform: translateY(-50%);
+    z-index: 1;
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.4rem;
+    background: rgb(0 0 0 / 0.7);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+}
+/* A smaller picture of a warned title, blurred without a word over it. */
+.poster-blurred { filter: blur(10px); clip-path: inset(0 round 0.375rem); }
+/* On a title's own page the warning is a switch: ticked, the poster shows. */
+.poster-reveal:checked ~ .poster-warned img { filter: none; transform: none; }
+.poster-reveal:checked ~ .poster-warned > .poster-warning { display: none; }
+label.poster-warned { cursor: pointer; display: block; }
+.poster-reveal:focus-visible ~ .poster-warned { outline: 2px solid var(--bs-focus-ring-color, #0d6efd); outline-offset: 2px; }

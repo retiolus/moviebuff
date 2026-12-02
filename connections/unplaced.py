@@ -16,6 +16,7 @@ from connectors.plugin_payload import (
     read,
 )
 from fedi.services.tv import episode_code
+from moviebuff.sensitive_titles import shown_to
 from moviebuff.viewing_dates import NEWEST_FIRST
 from moviebuff.viewings import Held
 from movies.utils import tmdb_poster_url
@@ -282,7 +283,15 @@ def _season_group(connection, series, season_number, members) -> Group:
 
 
 def show_of(connection: MediaServerConnection, watch: Watch) -> TvShow | None:
-    """Return the series an event belongs to, by its numbers or by what the member said."""
+    """Return the series an event belongs to, by its numbers or by what the member said.
+
+    ``None`` for one of a kind hidden from the member.
+    """
+    show = _series_of(connection, watch)
+    return show if show is None or shown_to(connection.user, show) else None
+
+
+def _series_of(connection: MediaServerConnection, watch: Watch) -> TvShow | None:
     for provider in _SERIES_PROVIDERS:
         subject = resolve_subject(provider, watch.series_ids.get(provider))
         # The secondary table holds seasons and episodes under providers of their own: not this

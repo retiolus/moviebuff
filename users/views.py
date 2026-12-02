@@ -67,6 +67,16 @@ from moviebuff.countries import (
 from moviebuff.facts import flag
 from moviebuff.iso_names import country_name
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.sensitive import Category, Treatment
+from moviebuff.sensitive_titles import (
+    TITLE_PATHS,
+    server_treatments,
+    shown_to,
+    treatments_for,
+    warn_posts,
+    warned,
+    without_hidden,
+)
 from moviebuff.shelves import (
     ACTIVITY,
     POSTERS_PER_PAGE,
@@ -208,8 +218,8 @@ _SHELF_READERS = {
 SHELF_TABS = tuple(_SHELF_READERS)
 
 
-def _profile_activities(actor, *, visible):
-    """Return what ``actor`` has posted that the reader is allowed to see.
+def _profile_activities(actor, *, visible, viewer):
+    """Return the newest row of each note ``actor`` has posted that ``viewer`` is allowed to see.
 
     ``visible`` is :func:`moviebuff.visibility.visible_to` for that reader.
     """
@@ -222,7 +232,9 @@ def _profile_activities(actor, *, visible):
         payload__object__inReplyTo__isnull=True,
         deleted_at__isnull=True,
     )
-    return narrowed(qs, visible)
+    return without_hidden(
+        newest_per_note(narrowed(qs, visible)), viewer, TITLE_PATHS, owner="actor__user"
+    )
 
 
 def _profile_counts(user, actor, *, viewer, visible, known=None) -> dict:
@@ -236,19 +248,26 @@ def _profile_counts(user, actor, *, viewer, visible, known=None) -> dict:
         counts["activity"] = known["activity"]
     else:
         # An edit posts a second activity about the same note: count notes, not activities.
-        counts["activity"] = newest_per_note(_profile_activities(actor, visible=visible)).count()
+        counts["activity"] = _profile_activities(actor, visible=visible, viewer=viewer).count()
+
+    def films(rows):
+        return without_hidden(rows, viewer, owner="user").count()
+
+    def series(pairs):
+        return sum(1 for show, _when in pairs if shown_to(viewer, show, owner=user))
+
     for key, query in (
         # Watched and watchlist count films and shows together; watching holds only series.
-        ("watching", lambda: len(watching_shows(user, visible))),
+        ("watching", lambda: series(watching_shows(user, visible))),
         (
             "watched",
-            lambda: watched_movies(user, visible).count() + len(watched_shows(user, visible)),
+            lambda: films(watched_movies(user, visible)) + series(watched_shows(user, visible)),
         ),
         (
             "watchlist",
             lambda: (
-                narrowed(Watchlist.objects.live(), visible).filter(user=user).count()
-                + len(watchlist_shows(user, visible))
+                films(narrowed(Watchlist.objects.live(), visible).filter(user=user))
+                + series(watchlist_shows(user, visible))
             ),
         ),
         ("lists", lambda: _lists_count(user, viewer)),
@@ -274,7 +293,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
 
     ``shelf`` narrows it to the entries that put something on one shelf (the shelf's Activity view).
     """
-    qs = newest_per_note(_profile_activities(actor, visible=visible))
+    qs = _profile_activities(actor, visible=visible, viewer=request.user)
     if shelf:
         qs = qs.filter(action=shelf)
     # A record of the past stands where it happened; the pk keeps pages from overlapping.
@@ -326,6 +345,7 @@ def _activity_page(request, actor, *, visible, shelf: str = ""):
             )
         )
     guard(activities, request.user)
+    warn_posts(activities, request.user)
     return page_obj, next_page_url, activities
 
 
@@ -368,7 +388,7 @@ def user_profile(request, username):
         )
         drawn = (act["visibility"] for act in page_obj.object_list)
     elif tab in SHELF_TABS:
-        held = _SHELF_READERS[tab](user, visible)
+        held = warned(_SHELF_READERS[tab](user, visible), request.user, owner=user)
         # The tab counts the whole shelf, never the part being read.
         known_counts[tab] = len(held)
         if tab == WATCHLIST and not is_owner:
@@ -661,6 +681,10 @@ def settings_view(request):
                     if getattr(profile, field) != on:
                         setattr(profile, field, on)
                         updated_fields.append(field)
+            chosen = _sensitive_titles_chosen(request.POST, profile.sensitive_titles)
+            if chosen != profile.sensitive_titles:
+                profile.sensitive_titles = chosen
+                updated_fields.append("sensitive_titles")
             # A select always submits: absent means no field in the form, "" a cleared choice.
             if "language" in request.POST:
                 language = request.POST["language"]
@@ -743,7 +767,35 @@ def _account_panel(profile) -> dict:
         "time_zone_regions": regions(),
         # A zone the list does not offer stays selected, or the next save would clear it.
         "time_zone_unlisted": chosen if chosen and not is_offered(chosen) else "",
+        "sensitive_choices": _sensitive_choices(profile),
+        "treatments": Treatment.choices,
     }
+
+
+def _sensitive_choices(profile) -> list[dict]:
+    """The kinds the server does not hide, each with how the member meets it."""
+    server = server_treatments()
+    own = treatments_for(profile.user)
+    return [
+        {"kind": kind, "label": kind.label, "chosen": own[kind]}
+        for kind in Category
+        if server[kind] != Treatment.HIDDEN
+    ]
+
+
+def _sensitive_titles_chosen(posted, kept: dict) -> dict:
+    """The member's treatments after the form, each kept only where it is not the server's."""
+    server = server_treatments()
+    chosen = dict(kept)
+    for kind, treatment in server.items():
+        picked = posted.get(f"sensitive_{kind}")
+        if treatment == Treatment.HIDDEN or picked not in Treatment.values:
+            continue
+        if picked == treatment:
+            chosen.pop(kind, None)
+        else:
+            chosen[kind] = picked
+    return chosen
 
 
 PAST_IMPORTS_SHOWN = 10

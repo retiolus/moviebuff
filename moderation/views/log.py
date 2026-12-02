@@ -11,6 +11,7 @@ from django.utils.translation import ngettext
 
 from fedi.models import FediAccountBlock, FediDomainBlock, ReportCategory, ReportOutcome
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.sensitive import Category, Treatment
 from users.models import RegistrationMode
 
 from ..access import can, staff_required
@@ -123,6 +124,13 @@ def _changes(line: ModerationAction) -> list[str]:
         said.extend(_held_changes(data))
     elif line.kind == ModerationAction.Kind.SPAM_SETTINGS_CHANGED:
         said.extend(_spam_settings_changes(data))
+    elif line.kind == ModerationAction.Kind.SENSITIVE_TITLES_CHANGED:
+        treatments = dict(Treatment.choices)
+        said.extend(
+            f"{Category(kind).label}: {treatments.get(was, was)} → {treatments.get(now, now)}"
+            for kind, (was, now) in data.items()
+            if kind in Category.values
+        )
     elif line.kind == ModerationAction.Kind.INSTANCE_CHANGED and data.get("fields"):
         labels = InstanceForm.base_fields
         said.append(

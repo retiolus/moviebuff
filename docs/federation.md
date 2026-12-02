@@ -97,6 +97,7 @@ activity's) are trimmed:
 | `rating` | 0.5 to 5 in half steps. Absent when no grade was given. |
 | `review` | Plain text: at most 2,000 characters written here, up to 10,000 brought by an import; up to 10,000 kept from a peer. `content` carries the HTML. |
 | `summary`, `sensitive` | Only on a review its author marked as a spoiler: `"Spoiler: <Title> (<year>)"` for a film, `"Spoiler: <Show> S01E09"` for TV (see below), in the review's language like the sentence, and `true`. The `summary` of a received entry is kept as its warning and folds its review on the title's page. |
+| `sensitive`, sensitive title | Also `true`, with no `summary` of its own, on every entry about a sensitive title (pornography, erotica, hentai, ecchi), so the poster is hidden. An entry about a title TMDB flags adult never goes out public: a public one is sent unlisted, as for a limited member. |
 | `relatedWith` | NeoDB pieces. `Status` is always present (`wishlist`, `progress`, `complete`, `dropped`). `Rating` (`best` 5, `worst` 0.5) and `Comment` appear only when given. On an episode's note, only `Status`, saying where its season stands (`tv.stands`): `progress` from the first episode, `complete` once every episode is logged. Each piece has an `id` (a fragment of the note), `withRegardTo`, `attributedTo`, `href`, `published`, and `updated` once edited. |
 
 **Words written here** — a review, an answer — are marked up as Mastodon marks them up, paragraphs

@@ -3,6 +3,8 @@ from django.core.validators import MaxValueValidator
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from moviebuff.sensitive import Category, Treatment
+
 from .access import capabilities_of, position_of
 from .models import HIGHEST_POSITION, LOWEST_POSITION, ROLE_NAME_MAX_LENGTH, Capability
 from .selectors import member_named
@@ -197,3 +199,16 @@ class AnnouncementForm(forms.Form):
         if starts and ends and ends < starts:
             self.add_error("ends_at", _("It can't end before it starts."))
         return cleaned
+
+
+class SensitiveTitlesForm(forms.Form):
+    """How this server treats each kind of sensitive title, a field per kind."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for kind in Category:
+            self.fields[kind.value] = forms.ChoiceField(
+                label=kind.label,
+                choices=Treatment.choices,
+                widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+            )

@@ -25,11 +25,12 @@ from moviebuff.ratings import (
     tmdb_badge,
     tmdb_movie_url,
 )
-from moviebuff.sensitive import categories_in
+from moviebuff.sensitive import DEFAULTS, categories_in
 from moviebuff.where_to_watch import where_to_watch
 
 from .models import (
     CANONICAL_PROVIDERS,
+    CatalogueSettings,
     Movie,
     MovieExternalId,
 )
@@ -370,3 +371,21 @@ def warm_movie_ratings(movie):
     external = any(b["source"] != "tmdb" for b in badges)
     cache.set(key, badges, CACHE_TTL if external else MISS_TTL)
     return badges
+
+
+@transaction.atomic
+def sensitive_titles_save(treatments: dict[str, str]) -> dict:
+    """Save how this server treats each kind of sensitive title; what changed, by kind."""
+    row = CatalogueSettings.objects.select_for_update().filter(pk=1).first()
+    row = row or CatalogueSettings(pk=1)
+    before = {kind: row.sensitive_titles.get(kind, DEFAULTS[kind]) for kind in DEFAULTS}
+    changes = {
+        kind: [before[kind], treatments[kind]]
+        for kind in DEFAULTS
+        if before[kind] != treatments[kind]
+    }
+    if changes:
+        row.sensitive_titles = {kind: treatments[kind] for kind in DEFAULTS}
+        row.full_clean()
+        row.save()
+    return changes

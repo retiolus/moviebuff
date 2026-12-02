@@ -58,6 +58,7 @@ def tmdb_page(endpoint, query, page, *, year=None, language=None, spend) -> dict
         return kept
     if not spend():
         raise OutOfBudget
+    # Kept with its adult titles, so one answer serves every reader: :func:`find` drops them.
     answer = TMDbConnector(api_key=settings.TMDB_API_KEY).search_page(
         endpoint, query, page=page, year=year, language=language
     )
@@ -140,8 +141,8 @@ def _streams(query, kind) -> list[_Stream]:
     return [_Stream(endpoints, words, year), typed]
 
 
-def find(query, kind=None, *, wanted, spend, language=None) -> Found:
-    """Read the search until ``wanted`` hits are in hand, or there are no more."""
+def find(query, kind=None, *, wanted, spend, language=None, adult=False) -> Found:
+    """Read the search until ``wanted`` hits are in hand, or no more; ``adult`` keeps those."""
     found = Found()
     seen = set()
     streams = _streams(query, kind)
@@ -164,7 +165,11 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
                 except OutOfBudget:
                     found.cut_short = True
                     return found
-                this_round += [{**hit, "media_type": endpoint} for hit in answer["results"]]
+                this_round += [
+                    {**hit, "media_type": endpoint}
+                    for hit in answer["results"]
+                    if adult or not hit.get("adult")
+                ]
                 if page >= min(answer["total_pages"], MAX_TMDB_PAGES):
                     open_endpoints.remove(endpoint)
             # Sorted is stable: equally popular hits keep TMDB's order.
@@ -180,7 +185,7 @@ def find(query, kind=None, *, wanted, spend, language=None) -> Found:
     return found
 
 
-def find_here(query, kind=None) -> Found:
+def find_here(query, kind=None, *, hidden=()) -> Found:
     """Find what this server holds that the words name, as :func:`find` hands it.
     Only names are matched, and only titles with a TMDB number, since a hit opens by it.
     """
@@ -193,12 +198,12 @@ def find_here(query, kind=None) -> Found:
             continue
         found = []
         if "movie" in stream.endpoints:
-            films = _named(Movie.objects.exclude(tmdb_id=None), words)
+            films = _named(_kept(Movie, hidden), words)
             if stream.year is not None:
                 films = films.filter(release_date__year=stream.year)
             found += [_film_hit(movie) for movie in _named_first(films, words)]
         if "tv" in stream.endpoints:
-            shows = _named(TvShow.objects.exclude(tmdb_id=None), words)
+            shows = _named(_kept(TvShow, hidden), words)
             if stream.year is not None:
                 shows = shows.filter(first_air_date__year=stream.year)
             found += [_show_hit(show) for show in _named_first(shows, words)]
@@ -231,6 +236,11 @@ def people_here(query) -> list[dict]:
         }
         for person in people
     ]
+
+
+def _kept(model, hidden):
+    titles = model.objects.exclude(tmdb_id=None)
+    return titles.exclude(sensitive_categories__has_any_keys=hidden) if hidden else titles
 
 
 def _named(titles, words):

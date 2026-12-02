@@ -11,6 +11,8 @@ from fedi.models import FediFollowing, is_suspended_member, out_of_sight
 from fedi.services.blocks import kept_apart
 from fedi.services.list_notes import ListedWork, ListHeader
 from fedi.utils import absolute_url
+from moviebuff.sensitive import Category, without_kinds
+from moviebuff.sensitive_titles import TITLE_PATHS, warned
 from moviebuff.shelves import movie_card, show_card, show_length, what_the_reader_made_of
 from moviebuff.visibility import follows
 from movies.models import Movie
@@ -133,8 +135,11 @@ def _readable_by(viewer) -> Q:
 def _preview_entries() -> Prefetch:
     return Prefetch(
         "entries",
-        # Sliced inside the prefetch: do not read two hundred titles to draw six posters.
-        queryset=ListEntry.objects.select_related("movie", "show")[:PREVIEW_SIZE],
+        # Sliced inside the prefetch: do not read two hundred titles to draw six posters. Drawn for
+        # any reader, so never a sensitive title's.
+        queryset=without_kinds(
+            ListEntry.objects.select_related("movie", "show"), Category.values, TITLE_PATHS
+        )[:PREVIEW_SIZE],
         to_attr="preview_entries",
     )
 
@@ -228,7 +233,7 @@ def list_cards(lst: List, reader) -> list[dict]:
             )
         card.update(entry=entry, rank=rank, seen=seen.get(key))
         cards.append(card)
-    return cards
+    return warned(cards, reader, owner=lst.owner)
 
 
 def list_header(lst: List) -> ListHeader:

@@ -17,17 +17,10 @@
 
     <div class="col-12 col-md-4 col-lg-3">
       <div class="tv-poster tv-poster-rail mx-auto mx-md-0">
-        <div class="ratio ratio-2x3">
-          {% with poster=season.tmdb_poster_path|default:show.tmdb_poster_path %}
-            {% if poster %}
-              <img src="https://image.tmdb.org/t/p/w500{{ poster }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm" alt="">
-            {% else %}
-              <div class="media-placeholder d-flex align-items-center justify-content-center">
-                <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
-              </div>
-            {% endif %}
-          {% endwith %}
-        </div>
+        {% with poster=season.tmdb_poster_path|default:show.tmdb_poster_path %}
+          {% if poster %}{% with src="https://image.tmdb.org/t/p/w500"|add:poster %}{% include 'moviebuff/components/title_poster.html' with src=src alt="" warning=poster_warning %}{% endwith %}
+          {% else %}{% include 'moviebuff/components/title_poster.html' with src="" alt="" warning=poster_warning %}{% endif %}
+        {% endwith %}
       </div>
     </div>
 

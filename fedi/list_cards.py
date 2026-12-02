@@ -13,6 +13,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Count, Prefetch, Q, QuerySet
 from django.dispatch import Signal
 
+from moviebuff.sensitive import Category, without_kinds
+from moviebuff.sensitive_titles import TITLE_PATHS, warned
 from moviebuff.shelves import movie_card, show_card, show_length, what_the_reader_made_of
 from movies.models import Movie
 from tv.models import TvShow
@@ -136,7 +138,12 @@ def _with_previews(lists: QuerySet[FediRemoteList]) -> QuerySet[FediRemoteList]:
 
     Counted as works: two spellings of one work, or merged films, are one title.
     """
-    named = FediRemoteListItem.objects.filter(_SHOWN).select_related("movie", "show")
+    # Drawn for any reader, so never a sensitive title's poster.
+    named = without_kinds(
+        FediRemoteListItem.objects.filter(_SHOWN).select_related("movie", "show"),
+        Category.values,
+        TITLE_PATHS,
+    )
     return (
         lists.select_related("remote_actor")
         .annotate(
@@ -278,7 +285,7 @@ def remote_list_cards(
             )
         card.update(rank=rank, seen=seen.get(key), note=folded_marks(item.note))
         cards.append(card)
-    return cards
+    return warned(cards, reader)
 
 
 def what_was_read(row: FediRemoteList) -> dict:

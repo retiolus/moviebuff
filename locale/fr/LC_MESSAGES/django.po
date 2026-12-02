@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 18:34+0100\n"
+"POT-Creation-Date: 2026-12-02 19:32+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -694,6 +694,7 @@ msgstr "Rien à choisir dans cette saison : rien n'en est sorti, ou elle est en 
 #: moviebuff/templates/403.html moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/components/start_search.html
+#: moviebuff/templates/moviebuff/hidden_title.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Search"
 msgstr "Recherche"
@@ -3702,6 +3703,10 @@ msgstr "Mention en attente rejetée"
 msgid "Mention filter changed"
 msgstr "Filtre des mentions modifié"
 
+#: moderation/models.py
+msgid "Sensitive titles changed"
+msgstr "Titres sensibles modifiés"
+
 #: moderation/models.py moderation/templates/moderation/health.html
 msgid "Warning"
 msgstr "Avertissement"
@@ -4737,6 +4742,11 @@ msgstr "<strong>%(by)s</strong> a libéré une mention en attente de <strong>%(t
 #, python-format
 msgid "<strong>%(by)s</strong> rejected a held mention from <strong>%(target)s</strong>."
 msgstr "<strong>%(by)s</strong> a rejeté une mention en attente de <strong>%(target)s</strong>."
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> changed how <strong>sensitive titles</strong> are treated."
+msgstr "<strong>%(by)s</strong> a modifié le traitement des <strong>titres sensibles</strong>."
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
@@ -6918,6 +6928,11 @@ msgstr "Filtre des mentions"
 msgid "A post from another server that mentions members here is held for the moderators, under Held, when it looks like spam. Posts from accounts a member follows are never held."
 msgstr "Une publication d'un autre serveur qui mentionne des membres d'ici est mise en attente pour les modérateurs, sous Retenus, quand elle ressemble à du spam. Les publications des comptes qu'un membre suit ne sont jamais mises en attente."
 
+#: moderation/templates/moderation/settings.html
+#: users/templates/users/settings.html
+msgid "Sensitive titles"
+msgstr "Titres sensibles"
+
 #: moderation/templates/moderation/sign_ups.html
 msgid "Sign-ups are open: accounts are made without a moderator."
 msgstr "Les inscriptions sont ouvertes : les comptes sont créés sans modérateur."
@@ -8276,6 +8291,25 @@ msgstr "Hentai"
 msgid "Ecchi"
 msgstr "Ecchi"
 
+#: moviebuff/sensitive.py
+msgctxt "sensitive title"
+msgid "Hidden"
+msgstr "Masqué"
+
+#: moviebuff/sensitive.py
+msgctxt "sensitive title"
+msgid "Content warning"
+msgstr "Avertissement"
+
+#: moviebuff/sensitive.py
+msgctxt "sensitive title"
+msgid "Shown"
+msgstr "Affiché"
+
+#: moviebuff/sensitive_titles.py
+msgid "Titles of this kind are hidden here."
+msgstr "Les titres de ce genre sont masqués ici."
+
 #: moviebuff/shelf_rows.py
 msgid "Taken off, and the post deleted."
 msgstr "Retiré, et la publication supprimée."
@@ -8799,6 +8833,14 @@ msgstr "Noté %(rating)s sur 5"
 msgid "Find a movie, a series or an actor"
 msgstr "Trouver un film, une série ou un acteur"
 
+#: moviebuff/templates/moviebuff/components/title_poster.html
+msgid "Show the poster"
+msgstr "Afficher l'affiche"
+
+#: moviebuff/templates/moviebuff/components/title_poster.html
+msgid "No poster"
+msgstr "Pas d'affiche"
+
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
 msgstr "Choisir un jour"
@@ -8962,6 +9004,15 @@ msgid "This archive can be downloaded for %(days)s day after it is ready, then i
 msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] "Cette archive peut être téléchargée pendant %(days)s jour après sa préparation, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
 msgstr[1] "Cette archive peut être téléchargée pendant %(days)s jours après sa préparation, puis elle est supprimée. Demandez-en une autre depuis les Paramètres, une fois par jour au plus."
+
+#: moviebuff/templates/moviebuff/hidden_title.html
+msgid "Hidden title"
+msgstr "Titre masqué"
+
+#: moviebuff/templates/moviebuff/hidden_title.html
+#, python-format
+msgid "You can choose how you see these titles in <a href=\"%(url)s\">your settings</a>."
+msgstr "Vous pouvez choisir comment voir ces titres dans <a href=\"%(url)s\">vos paramètres</a>."
 
 #: moviebuff/templates/moviebuff/landing.html
 msgid "Your diary of movies and series"
@@ -9843,11 +9894,6 @@ msgstr "Critiques"
 #: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
 msgstr "Personne n'a encore écrit de critique sur ce film."
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
-msgid "No poster"
-msgstr "Pas d'affiche"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/rating_summary.html
@@ -10831,8 +10877,8 @@ msgid "This recap is final and can no longer change."
 msgstr "Ce récap est définitif et ne peut plus changer."
 
 #: recap/services.py
-msgid "Too little was dated in this year to make a recap of it."
-msgstr "Trop peu de visionnages datés cette année pour en faire un récap."
+msgid "Too few titles for a recap of these entries."
+msgstr "Trop peu de titres pour un récap de ces entrées."
 
 #: recap/services.py
 msgid "This recap is already being made."

@@ -280,6 +280,9 @@ class UserProfile(models.Model):
     watching_clears_watchlist = models.BooleanField(default=True, db_default=True)
     # Posts about an episode past the member's own are folded shut.
     hides_spoilers = models.BooleanField(default=True)
+    # How the member treats each kind of sensitive title the server does not hide, where it differs
+    # from the server's.
+    sensitive_titles = models.JSONField(default=dict, blank=True, db_default={})
     feed_shows_own_posts = models.BooleanField(default=False)
     # Sixty characters is what the rest of the network shows before it truncates.
     display_name = models.CharField(max_length=60, blank=True, default="")

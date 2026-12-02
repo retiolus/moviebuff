@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 18:34+0100\n"
+"POT-Creation-Date: 2026-12-02 19:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -697,6 +697,7 @@ msgstr ""
 #: moviebuff/templates/403.html moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/components/start_search.html
+#: moviebuff/templates/moviebuff/hidden_title.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Search"
 msgstr ""
@@ -3705,6 +3706,10 @@ msgstr ""
 msgid "Mention filter changed"
 msgstr ""
 
+#: moderation/models.py
+msgid "Sensitive titles changed"
+msgstr ""
+
 #: moderation/models.py moderation/templates/moderation/health.html
 msgid "Warning"
 msgstr ""
@@ -4739,6 +4744,11 @@ msgstr ""
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
 msgid "<strong>%(by)s</strong> rejected a held mention from <strong>%(target)s</strong>."
+msgstr ""
+
+#: moderation/templates/moderation/components/log_line.html
+#, python-format
+msgid "<strong>%(by)s</strong> changed how <strong>sensitive titles</strong> are treated."
 msgstr ""
 
 #: moderation/templates/moderation/components/log_line.html
@@ -6921,6 +6931,11 @@ msgstr ""
 msgid "A post from another server that mentions members here is held for the moderators, under Held, when it looks like spam. Posts from accounts a member follows are never held."
 msgstr ""
 
+#: moderation/templates/moderation/settings.html
+#: users/templates/users/settings.html
+msgid "Sensitive titles"
+msgstr ""
+
 #: moderation/templates/moderation/sign_ups.html
 msgid "Sign-ups are open: accounts are made without a moderator."
 msgstr ""
@@ -8279,6 +8294,25 @@ msgstr ""
 msgid "Ecchi"
 msgstr ""
 
+#: moviebuff/sensitive.py
+msgctxt "sensitive title"
+msgid "Hidden"
+msgstr ""
+
+#: moviebuff/sensitive.py
+msgctxt "sensitive title"
+msgid "Content warning"
+msgstr ""
+
+#: moviebuff/sensitive.py
+msgctxt "sensitive title"
+msgid "Shown"
+msgstr ""
+
+#: moviebuff/sensitive_titles.py
+msgid "Titles of this kind are hidden here."
+msgstr ""
+
 #: moviebuff/shelf_rows.py
 msgid "Taken off, and the post deleted."
 msgstr ""
@@ -8802,6 +8836,14 @@ msgstr ""
 msgid "Find a movie, a series or an actor"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/title_poster.html
+msgid "Show the poster"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/title_poster.html
+msgid "No poster"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
 msgstr ""
@@ -8965,6 +9007,15 @@ msgid "This archive can be downloaded for %(days)s day after it is ready, then i
 msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] ""
 msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/hidden_title.html
+msgid "Hidden title"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/hidden_title.html
+#, python-format
+msgid "You can choose how you see these titles in <a href=\"%(url)s\">your settings</a>."
+msgstr ""
 
 #: moviebuff/templates/moviebuff/landing.html
 msgid "Your diary of movies and series"
@@ -9845,11 +9896,6 @@ msgstr ""
 #: movies/templates/movies/movie_details.html
 #: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
-msgid "No poster"
 msgstr ""
 
 #: movies/templates/movies/movie_details.html
@@ -10834,7 +10880,7 @@ msgid "This recap is final and can no longer change."
 msgstr ""
 
 #: recap/services.py
-msgid "Too little was dated in this year to make a recap of it."
+msgid "Too few titles for a recap of these entries."
 msgstr ""
 
 #: recap/services.py

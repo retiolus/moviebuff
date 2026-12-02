@@ -246,7 +246,7 @@ class ServerTabTests(TestCase):
 # Session, member, profile twice, actor; piles, their faces, answers and posts; read marker;
 # the server's tab; then what every page draws (titles to sort, an import left open, staff, badge,
 # decision, notices).
-QUERIES_FOR_THE_PAGE = 18
+QUERIES_FOR_THE_PAGE = 19
 
 
 class PollingTests(TestCase):

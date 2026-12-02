@@ -267,6 +267,7 @@ class ActionKind(models.TextChoices):
     MENTION_RELEASED = "mention.released", _("Held mention released")
     MENTION_REJECTED = "mention.rejected", _("Held mention rejected")
     SPAM_SETTINGS_CHANGED = "mention.filter_changed", _("Mention filter changed")
+    SENSITIVE_TITLES_CHANGED = "instance.sensitive_titles", _("Sensitive titles changed")
 
 
 class ModerationAction(models.Model):

@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass, field
 
+from moviebuff.sensitive import Category, without_kinds
 from moviebuff.shelves import MOVIE, SERIES
 from moviebuff.year_against import others_for
 from moviebuff.year_review import (
@@ -77,13 +78,18 @@ def _viewing(pk: int, viewing: Viewing) -> list:
 
 
 def revive(data: dict) -> Facts:
-    """Facts read back from :func:`snapshot`; a title gone from the catalogue since is left out."""
-    movies = Movie.objects.in_bulk(
+    """Facts read back from :func:`snapshot` for anyone with the link.
+
+    A title gone from the catalogue since is left out, and so is a sensitive one.
+    """
+    movies = without_kinds(Movie.objects.all(), Category.values, ("",)).in_bulk(
         {row[0] for row in data["films"]}
         | set(data["caught"])
         | {pk for kind, pk, _ in data["grades"] if kind == MOVIE}
     )
-    shows = TvShow.objects.in_bulk({row[0] for row in data["episodes"]})
+    shows = without_kinds(TvShow.objects.all(), Category.values, ("",)).in_bulk(
+        {row[0] for row in data["episodes"]}
+    )
     titles = {MOVIE: movies, SERIES: shows}
     read = Year(
         year=data["year"],

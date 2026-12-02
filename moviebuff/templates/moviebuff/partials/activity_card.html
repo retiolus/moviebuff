@@ -20,7 +20,8 @@ Bands: byline, subject, actions with the menu, conversation. The card is unpadde
         {% comment %}No title, no column: a placeholder poster reads as a hole. An attachment is shown regardless.{% endcomment %}
         {% if card.kind or card.poster %}
         <div class="activity-poster">
-            <div class="ratio ratio-2x3">
+            <div class="ratio ratio-2x3{% if card.poster_warning %} poster-warned{% endif %}">
+                {% if card.poster_warning %}<span class="poster-warning">{{ card.poster_warning }}</span>{% endif %}
                 {% comment %}The poster opens the same page as the title (the series, for a season or episode).{% endcomment %}
                 {% with to=card.show_href|default:card.href %}<a{% if to %} href="{{ to }}"{% endif %} class="d-block text-decoration-none"{% if to and card.headline %} aria-label="{{ card.headline }}"{% endif %}>{% endwith %}
                     {% if card.poster %}

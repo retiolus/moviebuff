@@ -22,6 +22,8 @@ from connections.views import _back, _own
 from fedi.services.tv import episode_code
 from moviebuff import catalogue_search
 from moviebuff.search import may_search
+from moviebuff.sensitive import Category
+from moviebuff.sensitive_titles import hidden_categories, hit_categories, warned_hits
 from moviebuff.throttle import client_address
 from movies.utils import tmdb_poster_url
 from tv.models import TvSeason
@@ -246,15 +248,28 @@ def _title_search(request, watch) -> dict:
     spend = catalogue_search.budget_of(lambda: may_search(client_address(request)))
     try:
         answer = catalogue_search.find(
-            form.cleaned_data["q"], kind, wanted=SEARCH_HITS, spend=spend, language=get_language()
+            form.cleaned_data["q"],
+            kind,
+            wanted=SEARCH_HITS,
+            spend=spend,
+            language=get_language(),
+            adult=Category.PORNOGRAPHY not in hidden_categories(request.user),
         )
     except (requests.RequestException, ValueError):
         found["failed"] = True
         return found
     found["searched"] = True
     found["cut_short"] = answer.cut_short
+    offered = [
+        {
+            **preparing.candidate_from(hit),
+            "kind": hit.get("media_type") or kind,
+            "categories": hit_categories(hit),
+        }
+        for hit in answer.hits[:SEARCH_HITS]
+    ]
     found["hits"] = [
         {**hit, "poster_url": tmdb_poster_url(hit["poster_path"])}
-        for hit in map(preparing.candidate_from, answer.hits[:SEARCH_HITS])
+        for hit in warned_hits(offered, request.user)
     ]
     return found

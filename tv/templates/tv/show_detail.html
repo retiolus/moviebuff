@@ -9,7 +9,7 @@
 <meta property="og:site_name" content="MovieBuff">
 <meta property="og:title" content="{{ show.display_title }}">
 <meta property="og:url" content="{{ canonical_url }}">
-{% if show.poster_url_large %}
+{% if show.poster_url_large and not poster_warning %}
 <meta property="og:image" content="{{ show.poster_url_large }}">
 <meta property="og:image:alt" content="{% blocktranslate with title=show.display_title %}Poster of {{ title }}{% endblocktranslate %}">
 {% endif %}
@@ -90,16 +90,8 @@
 
     <div class="title-rail">
       <div class="tv-poster title-poster mx-auto mx-md-0">
-        <div class="ratio ratio-2x3">
-          {% if show.poster_url_large %}
-            <img src="{{ show.poster_url_large }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm"
-                 alt="{% blocktranslate with title=show.display_title %}Poster of {{ title }}{% endblocktranslate %}">
-          {% else %}
-            <div class="media-placeholder d-flex align-items-center justify-content-center">
-              <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
-            </div>
-          {% endif %}
-        </div>
+        {% blocktranslate with title=show.display_title asvar alt %}Poster of {{ title }}{% endblocktranslate %}
+        {% include 'moviebuff/components/title_poster.html' with src=show.poster_url_large alt=alt warning=poster_warning %}
       </div>
       {% include 'moviebuff/components/media_facts.html' with folded=True classes="title-facts-folded d-md-none" %}
       {% include 'tv/components/rating_summary.html' with classes="title-ratings mt-3 mt-md-4" circle_folded=True %}

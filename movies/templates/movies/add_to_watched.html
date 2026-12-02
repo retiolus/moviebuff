@@ -23,7 +23,7 @@
 
         <div class="d-flex gap-3 mb-4">
           {% if movie.poster_url_small %}
-            <img src="{{ movie.poster_url_small }}" width="72" class="rounded flex-shrink-0" alt="" loading="lazy">
+            <img src="{{ movie.poster_url_small }}" width="72" class="rounded flex-shrink-0{% if poster_warning %} poster-blurred{% endif %}" alt="" loading="lazy">
           {% endif %}
           <p class="mb-0 fw-semibold">
             <a href="{% url 'movie_details' movie.id %}">{{ movie.display_title }}</a>{% if movie.release_date %}

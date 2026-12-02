@@ -281,3 +281,6 @@
         font-size: 0.6875rem;
     }
 }
+
+/* One kind of sensitive title a line: its name, then the treatment, close by. */
+.mod-kinds .row { max-width: 30rem; }

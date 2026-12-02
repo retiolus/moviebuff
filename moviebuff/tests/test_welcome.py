@@ -231,7 +231,7 @@ class EmptyLibraryTests(TestCase):
         self.client.force_login(self.member)
         self.shelf()
 
-        with self.assertNumQueries(37):
+        with self.assertNumQueries(38):
             self.shelf()
 
     def test_it_costs_two_queries_more_than_any_other_empty_shelf(self):

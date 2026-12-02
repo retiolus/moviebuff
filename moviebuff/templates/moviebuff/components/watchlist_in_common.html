@@ -21,7 +21,7 @@
   <ul class="shelf-common-strip">
     {% for card in comparison.strip %}
     <li class="shelf-common-poster">
-      {% include 'partials/poster_card.html' with href=card.href poster_url=card.poster_url title=card.title year=card.year %}
+      {% include 'partials/poster_card.html' with href=card.href poster_url=card.poster_url title=card.title year=card.year warning=card.poster_warning %}
       {% include 'moviebuff/partials/kind_badge.html' with kind=card.kind %}
     </li>
     {% endfor %}

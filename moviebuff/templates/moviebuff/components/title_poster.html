@@ -1,0 +1,13 @@
+{% load i18n %}
+{% comment %}A title's own poster. Behind a warning it is a switch: a click on it shows it.{% endcomment %}
+{% if warning %}<input type="checkbox" id="poster-reveal" class="poster-reveal visually-hidden" aria-label="{% translate 'Show the poster' %}">{% endif %}
+<{% if warning %}label for="poster-reveal"{% else %}div{% endif %} class="ratio ratio-2x3{% if warning %} poster-warned rounded{% endif %}">
+  {% if warning %}<span class="poster-warning">{{ warning }}</span>{% endif %}
+  {% if src %}
+    <img src="{{ src }}" class="img-fluid w-100 h-100 object-fit-cover rounded shadow-sm" alt="{{ alt }}">
+  {% else %}
+    <div class="media-placeholder d-flex align-items-center justify-content-center">
+      <span class="small text-secondary px-2 text-center">{% translate "No poster" %}</span>
+    </div>
+  {% endif %}
+</{% if warning %}label{% else %}div{% endif %}>

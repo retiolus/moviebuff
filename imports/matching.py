@@ -15,6 +15,8 @@ from django.utils.translation import gettext_lazy as _
 from connectors.anime_lists_connector import AnimeListsConnector, mappings_in
 from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogues import MOVIE, SOURCE_MAPPING, SOURCE_TMDB
+from moviebuff.sensitive import Category
+from moviebuff.sensitive_titles import NOT_SHOWN, categories_of
 from movies.selectors import resolve_movie
 from movies.services import catalogue_movie
 from movies.services import remember_external_id as remember_movie_id
@@ -87,8 +89,12 @@ class Matcher:
     costly.
     """
 
-    def __init__(self, *, connector=None, mapping=None):
+    def __init__(self, *, connector=None, mapping=None, hidden=(Category.PORNOGRAPHY,)):
+        """``hidden`` are the kinds of sensitive title left unplaced for the member."""
         self._connector = connector
+        self._hidden = set(hidden)
+        # TMDB's search leaves out what it flags adult unless asked.
+        self._adult = Category.PORNOGRAPHY not in self._hidden
         # Read on first use: a Letterboxd list never needs the table, and a re-imported anime list
         # only reads it for a cour's start.
         self._mapping = mapping
@@ -101,7 +107,13 @@ class Matcher:
         return self._connector
 
     def match(self, entry) -> Match:
-        """Return where ``entry`` lands in this catalogue."""
+        """Return where ``entry`` lands in this catalogue, a hidden kind of title nowhere."""
+        found = self._placed(entry)
+        if self._hidden.intersection(categories_of(found.movie or found.show or found.season)):
+            return Match(note=NOT_SHOWN)
+        return found
+
+    def _placed(self, entry) -> Match:
         if entry.lone_episode:
             return self._the_episode(entry)
         found = self._by_known_id(entry)
@@ -389,8 +401,8 @@ class Matcher:
 
     def _ask(self, title, year, is_movie):
         if is_movie:
-            return self.connector.search_movie(title, year=year) or []
-        return self.connector.search_tv(title, year=year) or []
+            return self.connector.search_movie(title, year=year, adult=self._adult) or []
+        return self.connector.search_tv(title, year=year, adult=self._adult) or []
 
     def _catalogue(self, entry, result, is_movie, *, certain=False, note=""):
         """Bring the film or show a search result names into this catalogue."""

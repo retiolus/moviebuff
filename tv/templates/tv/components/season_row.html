@@ -3,7 +3,7 @@
 <li class="tv-season-row d-flex gap-3 py-2 border-bottom align-items-center" data-item-key="season-{{ season.id }}">
   <a href="{{ season.get_absolute_url }}" class="tv-season-poster flex-shrink-0" tabindex="-1" aria-hidden="true">
     {% if season.poster_url %}
-      <img src="{{ season.poster_url }}" class="w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
+      <img src="{{ season.poster_url }}" class="w-100 h-100 object-fit-cover rounded{% if poster_warning %} poster-blurred{% endif %}" alt="" loading="lazy">
     {% else %}
       <span class="d-block w-100 h-100 media-placeholder"></span>
     {% endif %}

@@ -69,7 +69,8 @@ class MakingTests(TestCase):
             self.make(today=IN_MARCH)
 
     def test_a_year_with_too_little_in_it_makes_no_recap(self):
-        Watched.objects.filter(user=self.user, movie__title="Film 0").delete()
+        # A sensitive title is left out of a recap, so it does not count towards one.
+        Movie.objects.filter(title="Film 0").update(sensitive_categories=["erotica"])
         with self.assertRaises(ValidationError):
             self.make()
 

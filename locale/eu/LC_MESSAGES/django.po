@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 18:34+0100\n"
+"POT-Creation-Date: 2026-12-02 19:32+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -715,6 +715,7 @@ msgstr "Ez dago denboraldi honetan aukeratzeko ezer: atalak ez dira oraindik est
 #: moviebuff/templates/403.html moviebuff/templates/404.html
 #: moviebuff/templates/moviebuff/components/nav.html
 #: moviebuff/templates/moviebuff/components/start_search.html
+#: moviebuff/templates/moviebuff/hidden_title.html
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Search"
 msgstr "Bilatu"
@@ -3768,6 +3769,11 @@ msgstr "Atxikitako aipamena baztertu da"
 msgid "Mention filter changed"
 msgstr "Aipamenen iragazkia aldatu da"
 
+#: moderation/models.py
+#, fuzzy
+msgid "Sensitive titles changed"
+msgstr "Aipamenen iragazkia aldatu da"
+
 #: moderation/models.py moderation/templates/moderation/health.html
 msgid "Warning"
 msgstr "Abisua"
@@ -4806,6 +4812,11 @@ msgstr "<strong>%(by)s</strong> erabiltzaileak <strong>%(target)s</strong> kontu
 #, python-format
 msgid "<strong>%(by)s</strong> rejected a held mention from <strong>%(target)s</strong>."
 msgstr "<strong>%(by)s</strong> erabiltzaileak <strong>%(target)s</strong> kontuaren atxikitako aipamena baztertu du."
+
+#: moderation/templates/moderation/components/log_line.html
+#, fuzzy, python-format
+msgid "<strong>%(by)s</strong> changed how <strong>sensitive titles</strong> are treated."
+msgstr "<strong>%(by)s</strong> erabiltzaileak <strong>aipamenen iragazkia</strong> aldatu du."
 
 #: moderation/templates/moderation/components/log_line.html
 #, python-format
@@ -6990,6 +7001,11 @@ msgstr "Aipamenen iragazkia"
 msgid "A post from another server that mentions members here is held for the moderators, under Held, when it looks like spam. Posts from accounts a member follows are never held."
 msgstr "Beste zerbitzari bateko argitalpen batek hemengo kideak aipatzen baditu eta spam itxura badu, moderatzaileek atxikiko dute Atxikitakoak atalean. Kide batek jarraitzen dituen kontuen argitalpenak ez dira inoiz atxikiko."
 
+#: moderation/templates/moderation/settings.html
+#: users/templates/users/settings.html
+msgid "Sensitive titles"
+msgstr ""
+
 #: moderation/templates/moderation/sign_ups.html
 msgid "Sign-ups are open: accounts are made without a moderator."
 msgstr "Izen-emateak irekita daude: kontuak moderatzailerik gabe sortzen dira."
@@ -8361,6 +8377,28 @@ msgstr ""
 msgid "Ecchi"
 msgstr ""
 
+#: moviebuff/sensitive.py
+#, fuzzy
+msgctxt "sensitive title"
+msgid "Hidden"
+msgstr "Ezkutatuta"
+
+#: moviebuff/sensitive.py
+#, fuzzy
+msgctxt "sensitive title"
+msgid "Content warning"
+msgstr "Abisurik ez."
+
+#: moviebuff/sensitive.py
+#, fuzzy
+msgctxt "sensitive title"
+msgid "Shown"
+msgstr "Erakutsi"
+
+#: moviebuff/sensitive_titles.py
+msgid "Titles of this kind are hidden here."
+msgstr ""
+
 #: moviebuff/shelf_rows.py
 msgid "Taken off, and the post deleted."
 msgstr "Kenduta, eta argitalpena ezabatuta."
@@ -8895,6 +8933,15 @@ msgstr "5etik %(rating)s punturekin baloratua"
 msgid "Find a movie, a series or an actor"
 msgstr "film bat, telesail bat, aktore bat…"
 
+#: moviebuff/templates/moviebuff/components/title_poster.html
+#, fuzzy
+msgid "Show the poster"
+msgstr "Erakutsi zerrenda osoa"
+
+#: moviebuff/templates/moviebuff/components/title_poster.html
+msgid "No poster"
+msgstr "Kartelik gabe"
+
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
 msgstr "Aukeratu eguna"
@@ -9064,6 +9111,16 @@ msgid "This archive can be downloaded for %(days)s day after it is ready, then i
 msgid_plural "This archive can be downloaded for %(days)s days after it is ready, then it is deleted. Ask for another from Settings, once a day at most."
 msgstr[0] "Artxiboa prest dagoenetik %(days)s egunez deskarga dezakezu; ondoren, ezabatu egingo da. Ezarpenetatik beste bat eskatu dezakezu, gehienez egunean behin."
 msgstr[1] "Artxiboa prest dagoenetik %(days)s egunez deskarga dezakezu; ondoren, ezabatu egingo da. Ezarpenetatik beste bat eskatu dezakezu, gehienez egunean behin."
+
+#: moviebuff/templates/moviebuff/hidden_title.html
+#, fuzzy
+msgid "Hidden title"
+msgstr "Ezkutatuta"
+
+#: moviebuff/templates/moviebuff/hidden_title.html
+#, python-format
+msgid "You can choose how you see these titles in <a href=\"%(url)s\">your settings</a>."
+msgstr ""
 
 #: moviebuff/templates/moviebuff/landing.html
 #, fuzzy
@@ -9963,11 +10020,6 @@ msgstr "Iritziak"
 #: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
 msgstr "Oraindik inork ez du film honi buruzko iritzirik idatzi."
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
-msgid "No poster"
-msgstr "Kartelik gabe"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/rating_summary.html
@@ -10981,7 +11033,7 @@ msgid "This recap is final and can no longer change."
 msgstr "Argitalpen hau ez dago jada hemen."
 
 #: recap/services.py
-msgid "Too little was dated in this year to make a recap of it."
+msgid "Too few titles for a recap of these entries."
 msgstr ""
 
 #: recap/services.py

@@ -1,22 +1,52 @@
-"""The kinds of sensitive title TMDB files titles under, as kept from its answers."""
+"""Sensitive titles: the kinds TMDB files them under, and how each reader meets them."""
 
 from io import StringIO
 from unittest.mock import Mock, patch
 
 import requests
+from django.contrib.auth.models import AnonymousUser
+from django.core.cache import cache
 from django.core.management import call_command
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
+from fedi.models import FediActivity
+from fedi.services.topic import spread_to_answers
+from imports.matching import Matcher
+from imports.sources import Entry
+from moderation.models import ModerationAction
+from moviebuff.catalogue_search import find_here
+from moviebuff.catalogues import MOVIE
 from moviebuff.sensitive import categories_in
-from movies.models import Movie
+from moviebuff.sensitive_titles import treatments_for
+from moviebuff.welcome import invitation_posters
+from moviebuff.year_facts import revive
+from movies.models import CatalogueSettings, Movie, Watched
 from movies.services import refresh_movie
-from tv.models import TvShow
+from movies.tests.factories import logged, shelved
+from notifications.tests.harness import PUBLIC, a_member
+from people.models import Person
+from tv.models import TvShow, TvWatchlist
 from tv.services.catalogue import ensure_show
 
 NOW = timezone.now()
 ECCHI = {"keywords": {"results": [{"id": 1, "name": "Ecchi"}]}}
 PORN, EROTICA = ["pornography"], ["erotica"]
+
+
+def a_film(tmdb_id, title, kinds):
+    return Movie.objects.create(
+        tmdb_id=tmdb_id,
+        title=title,
+        overview="",
+        tmdb_poster_path="/p.jpg",
+        sensitive_categories=kinds,
+    )
+
+
+def the_server(**treatments):
+    CatalogueSettings.objects.update_or_create(pk=1, defaults={"sensitive_titles": treatments})
 
 
 class ReadingTheAnswerTests(SimpleTestCase):
@@ -115,3 +145,260 @@ class BackfillTests(TestCase):
 
         self.assertEqual(connector.get_movie_details.call_count, 2)
         connector.get_tv_details.assert_not_called()
+
+
+class WhoMeetsWhatTests(TestCase):
+    def test_the_server_decides_and_a_member_changes_only_what_it_does_not_hide(self):
+        member = a_member("member", sensitive_titles={"pornography": "shown", "erotica": "shown"})
+        self.assertEqual(treatments_for(AnonymousUser())["erotica"], "warning")
+        for server, member_meets in (
+            ({}, {"pornography": "hidden", "erotica": "shown", "ecchi": "warning"}),
+            ({"pornography": "warning"}, {"pornography": "shown"}),
+            ({"erotica": "hidden"}, {"erotica": "hidden"}),
+        ):
+            with self.subTest(server=server):
+                the_server(**server)
+                meets = treatments_for(type(member).objects.get(pk=member.pk))
+                self.assertEqual({kind: meets[kind] for kind in member_meets}, member_meets)
+
+
+@override_settings(ACTIVITYPUB_ENABLED=True, ACTIVITYPUB_DOMAIN="https://example.com")
+class MeetingThemTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.author = a_member("author")
+        cls.reader = a_member("reader")
+        cls.chose = a_member("chose", sensitive_titles={"erotica": "shown"})
+        # Of two kinds, the stricter decides.
+        cls.porn = a_film(1, "Hidden Film", PORN + EROTICA)
+        cls.erotica = a_film(2, "Warned Film", EROTICA)
+        cls.plain = a_film(3, "Plain Film", [])
+        for movie in (cls.porn, cls.erotica, cls.plain):
+            logged(cls.author, movie, watched_date=NOW, watched_precision="day", rating=4.0)
+
+    def setUp(self):
+        cache.clear()
+
+    def page(self, viewer, url):
+        self.client.force_login(viewer) if viewer else self.client.logout()
+        return self.client.get(url)
+
+    def test_a_hidden_title_opens_only_for_whoever_keeps_an_entry_on_it(self):
+        url = reverse("movie_details", args=[self.porn.pk])
+        for viewer, status in ((None, 404), (self.reader, 404), (self.author, 200)):
+            with self.subTest(viewer=viewer):
+                self.assertEqual(self.page(viewer, url).status_code, status)
+        hidden = self.page(self.reader, url)
+        self.assertContains(hidden, "Pornography", status_code=404)
+        self.assertNotContains(hidden, "Hidden Film", status_code=404)
+        self.assertNotContains(hidden, "sensitive-titles", status_code=404)
+
+    def test_a_warned_title_is_blurred_until_the_member_says_otherwise(self):
+        url = reverse("movie_details", args=[self.erotica.pk])
+        for viewer, warned in ((None, True), (self.reader, True), (self.chose, False)):
+            with self.subTest(viewer=viewer):
+                body = self.page(viewer, url).content.decode()
+                self.assertIn("Warned Film", body)
+                self.assertIs("poster-warned" in body, warned)
+
+    def test_adding_one_is_refused_and_taking_one_back_is_not(self):
+        self.client.force_login(self.reader)
+        added = self.client.post(reverse("add_watchlist", args=[self.porn.pk]))
+        self.assertEqual(added.status_code, 404)
+
+        self.client.force_login(self.author)
+        shelved(self.author, self.porn)
+        self.client.post(reverse("remove_watchlist", args=[self.porn.pk]))
+        self.assertFalse(self.author.watchlist_set.live().exists())
+
+    def test_others_meet_the_entries_as_they_meet_the_titles(self):
+        # A boost names the note it passes on and no title: it must not unveil it.
+        note = Watched.objects.get(movie=self.erotica).activity
+        FediActivity.objects.create(
+            actor=self.reader.fediactor,
+            ap_id="https://example.com/activities/boost",
+            type="Announce",
+            payload={"type": "Announce", "object": note.object_id},
+        )
+        for viewer, hidden_shown, warned in (
+            (self.reader, False, True),
+            (self.chose, False, False),
+            (self.author, True, False),
+        ):
+            for tab in ("watched", "activity"):
+                with self.subTest(viewer=viewer, tab=tab):
+                    body = self.page(viewer, reverse("actor", args=["author"]) + f"?tab={tab}")
+                    self.assertContains(body, "Warned Film")
+                    self.assertIs("Hidden Film" in body.content.decode(), hidden_shown)
+                    self.assertIs("poster-warning" in body.content.decode(), warned)
+
+    def test_a_public_feed_never_shows_what_never_goes_out_public(self):
+        the_server(pornography="warning")
+        member = a_member("member", sensitive_titles={"pornography": "shown"})
+        # As a note sent before TMDB flagged its title.
+        FediActivity.objects.filter(movie=self.porn).update(visibility="public")
+
+        body = self.page(member, reverse("local_timeline")).content.decode()
+
+        self.assertIn("Warned Film", body)
+        self.assertNotIn("Hidden Film", body)
+
+    def test_an_answer_is_kept_as_what_it_answers(self):
+        note = Watched.objects.get(movie=self.porn).activity
+        answer = FediActivity.objects.create(
+            actor=self.reader.fediactor,
+            ap_id="https://example.com/activities/answer",
+            type="Create",
+            payload={
+                "object": {
+                    "type": "Note",
+                    "id": "https://example.com/notes/answer",
+                    "inReplyTo": note.object_id,
+                    "content": "Hm.",
+                }
+            },
+        )
+
+        self.assertEqual(answer.movie, self.porn)
+
+        # An answer held before what it answers is filed once that arrives.
+        early = FediActivity.objects.create(
+            actor=self.reader.fediactor,
+            ap_id="https://example.com/activities/early",
+            type="Create",
+            payload={
+                "object": {
+                    "type": "Note",
+                    "id": "https://example.com/notes/early",
+                    "inReplyTo": "https://peer.example/notes/1",
+                    "content": "First!",
+                }
+            },
+        )
+        self.assertIsNone(early.movie)
+        spread_to_answers("https://peer.example/notes/1", movie_id=self.porn.pk)
+        early.refresh_from_db()
+        self.assertEqual(early.movie, self.porn)
+
+    def test_a_search_of_what_is_held_leaves_out_the_hidden_kinds(self):
+        for hidden, found in (([], 3), (["pornography"], 2), (["pornography", "erotica"], 1)):
+            with self.subTest(hidden=hidden):
+                self.assertEqual(len(find_here("Film", "movie", hidden=hidden).hits), found)
+
+    def test_a_member_chooses_only_what_the_server_does_not_hide(self):
+        self.client.force_login(self.reader)
+        page = self.page(self.reader, reverse("settings")).content.decode()
+        self.assertIn('name="sensitive_erotica"', page)
+        self.assertNotIn('name="sensitive_pornography"', page)
+
+        self.client.post(
+            reverse("settings"),
+            {"tab": "account", "sensitive_erotica": "shown", "sensitive_ecchi": "warning"},
+        )
+
+        self.reader.userprofile.refresh_from_db()
+        self.assertEqual(self.reader.userprofile.sensitive_titles, {"erotica": "shown"})
+
+    def test_the_moderators_choice_is_logged_when_it_changes(self):
+        staff = a_member("staff")
+        staff.is_superuser = True
+        staff.save()
+        self.client.force_login(staff)
+        defaults = {"pornography": "hidden", "erotica": "warning", "hentai": "hidden"}
+        for sent, logged_changes in (
+            ({**defaults, "ecchi": "shown"}, 1),
+            ({**defaults, "ecchi": "shown"}, 1),
+        ):
+            self.client.post(reverse("moderation_settings"), {"form": "titles", **sent})
+            self.assertEqual(ModerationAction.objects.count(), logged_changes)
+        line = ModerationAction.objects.get()
+        self.assertEqual(line.kind, ModerationAction.Kind.SENSITIVE_TITLES_CHANGED)
+        self.assertEqual(line.data, {"ecchi": ["warning", "shown"]})
+
+        self.client.force_login(self.reader)
+        refused = self.client.post(reverse("moderation_settings"), {"form": "titles"})
+        self.assertEqual(refused.status_code, 404)
+
+    def test_what_leaves_for_other_servers_is_sensitive_and_never_public_if_explicit(self):
+        for movie, sensitive, public in (
+            (self.porn, True, False),
+            (self.erotica, True, True),
+            (self.plain, False, True),
+        ):
+            note = Watched.objects.get(movie=movie).activity.payload
+            with self.subTest(movie=movie.title):
+                self.assertIs(note["object"].get("sensitive", False), sensitive)
+                self.assertIs(PUBLIC in note["to"], public)
+        line = shelved(self.author, self.porn)
+        note = FediActivity.objects.get(object_id=line.ap_object_id).payload
+        self.assertIs(note["object"]["sensitive"], True)
+        self.assertNotIn(PUBLIC, note["to"])
+
+    def test_a_series_is_kept_and_sent_as_a_film_is(self):
+        show = TvShow.objects.create(tmdb_id=9, title="Hidden Series", sensitive_categories=PORN)
+        added = reverse("tv_watchlist_add", args=["show", show.pk])
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.post(added).status_code, 404)
+        the_server(pornography="warning")
+        self.assertEqual(self.page(None, show.get_absolute_url()).status_code, 200)
+        self.client.force_login(self.reader)
+        self.client.post(added)
+
+        note = TvWatchlist.objects.get(user=self.reader, show=show).activity.payload
+        self.assertIs(note["object"]["sensitive"], True)
+        self.assertNotIn(PUBLIC, note["to"])
+        the_server()
+        self.assertEqual(self.page(self.chose, show.get_absolute_url()).status_code, 404)
+
+    def test_an_import_leaves_a_hidden_kind_unplaced(self):
+        for hidden, placed in ((["pornography"], None), ([], self.porn)):
+            with self.subTest(hidden=hidden):
+                match = Matcher(connector=Mock(), hidden=hidden).match(
+                    Entry(source_ref="x", kind=MOVIE, title="Hidden", ids={"tmdb": "1"})
+                )
+                self.assertEqual(match.movie, placed)
+
+    def test_a_persons_page_lists_one_only_for_who_may_see_it(self):
+        person = Person.objects.create(tmdb_id=5, name="Someone")
+        # Held here as hentai, which TMDB's credits do not say.
+        a_film(4, "Drawn Film", ["hentai"])
+        works = [
+            {"media_type": "movie", "id": 1, "title": "Hidden Film", "adult": True},
+            {"media_type": "movie", "id": 3, "title": "Plain Film", "adult": False},
+            {"media_type": "movie", "id": 4, "title": "Drawn Film", "adult": False},
+        ]
+        connector = Mock()
+        connector.return_value.get_person.return_value = {
+            "name": "Someone",
+            "combined_credits": {"cast": works, "crew": []},
+        }
+        with patch("people.filmography.TMDbConnector", connector):
+            for server, shown in (({}, False), ({"pornography": "shown", "hentai": "shown"}, True)):
+                with self.subTest(server=server):
+                    the_server(**server)
+                    cache.clear()
+                    body = self.page(self.reader, reverse("person", args=[person.pk]))
+                    self.assertContains(body, "Plain Film")
+                    self.assertIs("Hidden Film" in body.content.decode(), shown)
+                    self.assertIs("Drawn Film" in body.content.decode(), shown)
+
+    def test_what_strangers_see_of_an_inviter_leaves_them_out(self):
+        self.assertEqual(invitation_posters(self.author), [self.plain])
+
+    def test_a_shared_recap_leaves_them_out(self):
+        data = {
+            "year": 2026,
+            "films": [
+                [movie.pk, NOW.isoformat(), "day", None] for movie in (self.erotica, self.plain)
+            ],
+            "episodes": [],
+            "reviews": 0,
+            "grades": [],
+            "others": [],
+            "finished": [],
+            "caught": [],
+            "waiting_since": None,
+            "before": {},
+        }
+
+        self.assertEqual([movie for movie, _ in revive(data).read.films], [self.plain])

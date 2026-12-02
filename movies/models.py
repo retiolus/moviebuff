@@ -160,6 +160,25 @@ class Movie(models.Model):
         return tmdb_poster_url(self.poster_path, size="w500")
 
 
+class CatalogueSettings(models.Model):
+    """What of TMDB's catalogue this server shows, as the moderators set it: one row, or none."""
+
+    # How each kind of sensitive title is treated, by ``moviebuff.sensitive.Category``; the
+    # defaults stand for any kind left out.
+    sensitive_titles = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(pk=1), name="movies_catalogue_settings_is_one"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return "Catalogue settings"
+
+
 class MovieRelease(models.Model):
     """The day a film reached one country, one kind of release at a time.
 

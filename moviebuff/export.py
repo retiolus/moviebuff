@@ -57,6 +57,7 @@ SETTINGS_FIELDS = (
     "progress_includes_specials",
     "watching_clears_watchlist",
     "hides_spoilers",
+    "sensitive_titles",
     "feed_shows_own_posts",
     *PUSH_SWITCH_FIELDS,
     *ALERT_SWITCH_FIELDS,

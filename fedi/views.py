@@ -87,6 +87,14 @@ from moviebuff.pagination import (
     page_window,
     paged_render,
 )
+from moviebuff.sensitive import Category
+from moviebuff.sensitive_titles import (
+    TITLE_PATHS,
+    shown_to,
+    warn_posts,
+    warned,
+    without_hidden,
+)
 from moviebuff.shelves import (
     POSTERS,
     POSTERS_PER_PAGE,
@@ -208,11 +216,14 @@ def _sanitize_html(html: str) -> str:
     return sanitize_remote_html(html)
 
 
-def _local_stream(viewer, *, widely=False, **narrowing):
+def _local_stream(viewer, *, public=False, **narrowing):
     """This server's own posts, newest first, shaped for a feed to merge.
 
-    Nothing by an account kept from ``viewer`` (:func:`unseen_by`).
+    Nothing by an account kept from ``viewer`` (:func:`unseen_by`); ``public`` is for a feed open to
+    all, where adult titles never show.
     """
+    if public:
+        narrowing["visibility"] = Visibility.PUBLIC
     posts = FediActivity.objects.filter(
         type__in=["Create", "Update"],
         payload__object__type="Note",
@@ -222,8 +233,11 @@ def _local_stream(viewer, *, widely=False, **narrowing):
         backfilled=False,
         **narrowing,
     )
+    # A feed open to all never carries what never goes out public.
+    explicit = (Category.PORNOGRAPHY,) if public else ()
+    posts = newest_per_note(unseen_by(posts, viewer, "actor__actor_id", widely=public))
     return (
-        newest_per_note(unseen_by(posts, viewer, "actor__actor_id", widely=widely))
+        without_hidden(posts, viewer, TITLE_PATHS, owner="actor__user", also=explicit)
         .order_by("-created_at")
         .values(
             "id",
@@ -238,11 +252,14 @@ def _local_stream(viewer, *, widely=False, **narrowing):
     )
 
 
-def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowing):
+def _remote_stream(viewer, *, authors=None, reader=None, public=False, **narrowing):
     """What other servers have sent us, in the same shape and the same order.
 
-    ``narrowing`` applies to the post that stands for each note, after edits settle.
+    ``narrowing`` applies to the post that stands for each note, after edits settle; ``public``
+    keeps a feed open to all to listed posts about a title, never an adult one.
     """
+    if public:
+        narrowing.update(listed=True, about_a_title=True)
     posts = unseen_by(
         without_removed(
             FediRemoteActivity.objects.filter(
@@ -251,11 +268,16 @@ def _remote_stream(viewer, *, authors=None, reader=None, widely=False, **narrowi
         ),
         viewer,
         "remote_actor__id",
-        widely=widely,
+        widely=public,
     )
     if authors is not None:
         posts = posts.filter(remote_actor_id__in=authors)
-    standing = newest_per_note(posts).filter(**narrowing)
+    standing = without_hidden(
+        newest_per_note(posts).filter(**narrowing),
+        viewer,
+        TITLE_PATHS,
+        also=(Category.PORNOGRAPHY,) if public else (),
+    )
     if reader is not None:
         standing = readable_posts(standing, reader)
     return (
@@ -399,6 +421,7 @@ def _feed_cards(request, rows) -> list:
         card["mine"] = act.get("actor__user__username") == request.user.get_username()
         activities.append(card)
     guard(activities, request.user)
+    warn_posts(activities, request.user)
     return activities
 
 
@@ -467,9 +490,7 @@ def subscribed_timeline(request):
 
 def local_timeline(request):
     """Everything posted on this server, whoever wrote it."""
-    return _feed_response(
-        request, (_local_stream(request.user, visibility="public", widely=True),), "local"
-    )
+    return _feed_response(request, (_local_stream(request.user, public=True),), "local")
 
 
 def network_timeline(request):
@@ -480,10 +501,8 @@ def network_timeline(request):
     return _feed_response(
         request,
         (
-            _local_stream(request.user, visibility="public", widely=True).filter(
-                about_a_title=True
-            ),
-            _remote_stream(request.user, listed=True, about_a_title=True, widely=True),
+            _local_stream(request.user, public=True).filter(about_a_title=True),
+            _remote_stream(request.user, public=True),
         ),
         "network",
     )
@@ -504,8 +523,8 @@ def tag_timeline(request, name):
         return _feed_response(request, (), "tag", tag=key, hidden=True)
     filed = {"hashtags__contains": f" {key} "}
     streams = (
-        _local_stream(request.user, visibility="public", widely=True, **filed),
-        _remote_stream(request.user, listed=True, about_a_title=True, widely=True, **filed),
+        _local_stream(request.user, public=True, **filed),
+        _remote_stream(request.user, public=True, **filed),
     )
     return _feed_response(request, streams, "tag", tag=key)
 
@@ -552,17 +571,28 @@ def remote_profile(request, actor_host, username):
     # Held here is not readable by all: a stranger is not the member the followers-only posts
     # reached.
     audiences = audiences_readable_by(request.user, remote_actor.id)
-    notes = newest_per_note(
-        without_removed(
-            FediRemoteActivity.objects.filter(
-                remote_actor=remote_actor,
-                type__in=["Create", "Update"],
-                payload__object__type="Note",
+    notes = without_hidden(
+        newest_per_note(
+            without_removed(
+                FediRemoteActivity.objects.filter(
+                    remote_actor=remote_actor,
+                    type__in=["Create", "Update"],
+                    payload__object__type="Note",
+                )
             )
-        )
-    ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {}))
+        ).filter(audience__in=audiences, **({"about_a_title": True} if about_titles_only else {})),
+        request.user,
+        TITLE_PATHS,
+    )
     # Each tab counts titles, as the grid below and a member's own page do.
-    shelves = peer_shelves(remote_actor, audiences) if remote_actor.publishes_entries else {}
+    shelves = (
+        {
+            name: warned(cards, request.user)
+            for name, cards in peer_shelves(remote_actor, audiences).items()
+        }
+        if remote_actor.publishes_entries
+        else {}
+    )
     counts = notes.aggregate(activity=Count("id"))
     for shelf_name in (WATCHING, WATCHED, WATCHLIST):
         counts[shelf_name] = len(shelves.get(shelf_name, ()))
@@ -676,6 +706,7 @@ def remote_profile(request, actor_host, username):
         for act, obj in zip(page_obj.object_list, objs, strict=True)
     ]
     guard(activities, request.user)
+    warn_posts(activities, request.user)
 
     context = {
         "remote_actor": remote_actor,
@@ -1920,6 +1951,8 @@ def remote_note(request, activity_id):
     # else as though not held.
     if not may_read_post(request.user, act):
         raise Http404
+    if not shown_to(request.user, act):
+        raise Http404
 
     obj = act.payload.get("object") or {}
     note_id = act.object_id or address_in(obj.get("id"))
@@ -1957,6 +1990,7 @@ def remote_note(request, activity_id):
     card["thread_walking"] = thread_walking(note_id)
     answered_card = _answered_card(obj, request.user, reaches_out=may_reach_out(request))
     guard([card, answered_card], request.user)
+    warn_posts([card, answered_card], request.user)
     response = render(
         request,
         "fedi/note.html",
@@ -1994,6 +2028,9 @@ def note_object(request, note_uuid):
         return as2(note_document(obj), signer=signer)
     if not may_read_ours(request.user, act):
         raise Http404
+    owner = getattr(act.actor, "user", None)
+    if not shown_to(request.user, act, owner=owner):
+        raise Http404
 
     # A post of ours holds only the answers addressed here; opening the page asks for the rest
     # (:mod:`fedi.services.threads`).
@@ -2015,7 +2052,6 @@ def note_object(request, note_uuid):
         reaches_out=may_reach_out(request),
     )
 
-    owner = getattr(act.actor, "user", None)
     context = {
         "card": build_card(
             obj,
@@ -2041,6 +2077,7 @@ def note_object(request, note_uuid):
     context["card"]["thread_next"] = next_page
     context["card"]["thread_walking"] = thread_walking(note_id)
     guard([context["card"], context["answered_card"]], request.user)
+    warn_posts([context["card"], context["answered_card"]], request.user)
 
     response = render(request, "fedi/note.html", context)
     response["Vary"] = "Accept"

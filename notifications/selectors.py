@@ -30,6 +30,7 @@ from fedi.services.accounts import removed_notes
 from fedi.utils import address_in
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import local_movie_id, local_movie_id_in
+from moviebuff.sensitive_titles import TITLE_PATHS, without_hidden
 from moviebuff.visibility import readable
 from movies.models import Movie
 from users.models import NotificationSound
@@ -328,6 +329,7 @@ def _posts(note_ids, *, reader: AbstractBaseUser | AnonymousUser | None) -> dict
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
     if suspended := blocked_accounts(FediDomainBlock.Severity.SUSPEND):
         ours = ours.exclude(actor__actor_id__in=suspended)
+    ours = without_hidden(ours, reader, TITLE_PATHS, owner="actor__user")
     held = {}
     for row in ours.order_by("created_at").values("object_id", "payload"):
         obj = (row["payload"] or {}).get("object")

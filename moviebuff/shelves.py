@@ -382,6 +382,7 @@ def movie_card(movie, when, *, rating=None):
         "rating": rating,
         "tmdb_rating": movie.tmdb_vote_average,
         "minutes": movie.runtime_minutes,
+        "categories": movie.sensitive_categories or [],
     }
 
 
@@ -401,6 +402,7 @@ def show_card(show, when, *, rating=None, minutes=None):
         "rating": rating,
         "tmdb_rating": show.tmdb_vote_average,
         "minutes": minutes,
+        "categories": show.sensitive_categories or [],
     }
 
 

@@ -3,7 +3,7 @@
 from django.db import transaction
 from django.dispatch import Signal
 
-from fedi.models import FediRemoteActivity, FediRemoteListItem, FediRemoteReview
+from fedi.models import FediActivity, FediRemoteActivity, FediRemoteListItem, FediRemoteReview
 from fedi.services.notes import withdraw_note_at
 from fedi.utils_remote import local_movie_url
 from moviebuff.viewing_dates import OLDEST_FIRST
@@ -19,6 +19,7 @@ ENTRIES_NAMING_A_MOVIE = (
     Watchlist,
     MovieAlias,
     MovieExternalId,
+    FediActivity,
     FediRemoteActivity,
     FediRemoteReview,
     FediRemoteListItem,

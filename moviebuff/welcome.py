@@ -17,6 +17,7 @@ from fedi.audience import Visibility
 from fedi.selectors import follow_panel
 from imports import selectors as import_selectors
 from imports.models import ImportJob
+from moviebuff.sensitive import Category, without_kinds
 from moviebuff.service_tiles import Tile
 from movies.models import Movie, Watched, Watchlist
 from tv.models import TvProgress, TvWatch, TvWatchlist
@@ -59,7 +60,11 @@ LATELY = timedelta(days=365)
 
 def invitation_posters(inviter) -> list[Movie]:
     """Return the inviter's last public movies, or else those most seen here lately, never a mix."""
-    public = Watched.objects.filter(visibility=Visibility.PUBLIC, movie__tmdb_poster_path__gt="")
+    # Shown to strangers, so never a sensitive title.
+    public = without_kinds(
+        Watched.objects.filter(visibility=Visibility.PUBLIC, movie__tmdb_poster_path__gt=""),
+        Category.values,
+    )
     # Dated by the viewings the page may show, never by a private one.
     shown = Q(
         watched__user=inviter,

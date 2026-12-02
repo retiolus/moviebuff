@@ -10,7 +10,8 @@
         {% url 'handle_movie_redirect' card.tmdb_id as card_url %}
     {% endif %}
     <li class="search-result d-flex gap-3 py-3 border-bottom" data-item-key="{{ card.kind }}-{{ card.tmdb_id }}">
-        <a href="{{ card_url }}" class="search-result-poster flex-shrink-0" tabindex="-1" aria-hidden="true">
+        <a href="{{ card_url }}" class="search-result-poster flex-shrink-0{% if card.poster_warning %} poster-warned rounded{% endif %}" tabindex="-1" aria-hidden="true">
+            {% if card.poster_warning %}<span class="poster-warning">{{ card.poster_warning }}</span>{% endif %}
             {% if card.poster_url_thumb %}
                 <img src="{{ card.poster_url_thumb }}" class="w-100 h-100 object-fit-cover rounded" alt="" loading="lazy">
             {% else %}

@@ -9,7 +9,7 @@ from django.utils import timezone, translation
 from django.utils.functional import Promise
 
 from activities.utils import build_tv_activity_content, hashtags_for, spoiler_warning
-from fedi.services.entry_notes import poster_attachment
+from fedi.services.entry_notes import pictured
 from fedi.services.languages import labelled
 from fedi.services.markup import hashtag_tags, with_words, written
 from fedi.services.movies import start_time_precision
@@ -112,8 +112,5 @@ def tv_body(
         if warning:
             body["summary"] = warning
             body["sensitive"] = True
-    show = show_of(subject, level)
-    if show.poster_url_card:
-        # The series' poster at every level, so named after the series, never a spoiled episode.
-        body["attachment"] = poster_attachment(show.poster_url_card, f"Poster: {show.title}")
-    return body
+    # The series' poster at every level, so named after the series, never a spoiled episode.
+    return pictured(body, show_of(subject, level))

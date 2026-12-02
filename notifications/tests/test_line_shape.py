@@ -269,8 +269,10 @@ class NotificationLineTests(TestCase):
                 f"{PEER}#likes/{n}",
             )
         rows = list(Notification.objects.all())
+        # A reader of their own, as each request has: what one call keeps on it is not the next's.
+        reader = type(self.user).objects.get(pk=self.user.pk)
         with CaptureQueriesContext(connection) as caught:
-            previews_for(rows, self.user)
+            previews_for(rows, reader)
         return len(caught)
 
     def test_the_cost_does_not_grow_with_the_screenful(self):

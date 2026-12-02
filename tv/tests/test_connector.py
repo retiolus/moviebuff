@@ -16,20 +16,22 @@ class TmdbTvConnectorTests(SimpleTestCase):
         tmdb.Search.return_value.tv.assert_called_once_with(query="thrones", include_adult=True)
 
     @patch("connectors.tmdb_connector.tmdb")
-    def test_every_search_drops_what_tmdb_flags_adult(self, tmdb):
+    def test_every_search_asks_for_adult_titles_and_drops_them_unless_kept(self, tmdb):
         # TMDB hides some titles that are not adult unless asked to include adult ones.
         found = [{"id": 1, "adult": False}, {"id": 2, "adult": True}, {"id": 3}]
         tmdb.Search.return_value.results = found
         tmdb.Search.return_value.movie.return_value = {"results": found, "total_pages": 1}
         connector = TMDbConnector(api_key="k")
-        for read, call in (
-            (lambda: connector.search_movie("antiporno", year=2017), "movie"),
-            (lambda: connector.search_tv("white lily"), "tv"),
-            (lambda: connector.search_page("movie", "white lily")["results"], "movie"),
+        for read, call, kept in (
+            (lambda: connector.search_movie("antiporno", year=2017), "movie", [1, 3]),
+            (lambda: connector.search_tv("white lily"), "tv", [1, 3]),
+            (lambda: connector.search_tv("white lily", adult=True), "tv", [1, 2, 3]),
+            # Cached for every reader: the search drops them for whoever does not see them.
+            (lambda: connector.search_page("movie", "white lily")["results"], "movie", [1, 2, 3]),
         ):
-            with self.subTest(call=call):
+            with self.subTest(call=call, kept=kept):
                 tmdb.Search.return_value.reset_mock()
-                self.assertEqual([hit["id"] for hit in read()], [1, 3])
+                self.assertEqual([hit["id"] for hit in read()], kept)
                 asked = getattr(tmdb.Search.return_value, call).call_args.kwargs
                 self.assertIs(asked["include_adult"], True)
 

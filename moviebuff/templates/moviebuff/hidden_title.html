@@ -1,0 +1,14 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% translate "Hidden title" %}{% endblock %}
+
+{% block content %}
+<h1 class="display-6 mb-3">{% translate "Hidden title" %}</h1>
+<p class="text-secondary">{{ kinds|join:", " }}</p>
+{% if may_choose %}
+{% url 'settings' as settings_url %}
+<p>{% blocktranslate with url=settings_url|add:"?tab=account#sensitive-titles" trimmed %}You can choose how you see these titles in <a href="{{ url }}">your settings</a>.{% endblocktranslate %}</p>
+{% endif %}
+<p class="mt-4"><a class="btn btn-link px-0" href="{% url 'search' %}">{% translate "Search" %}</a></p>
+{% endblock %}

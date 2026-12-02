@@ -35,6 +35,7 @@ from fedi.utils import (
     note_address,
     update_id,
 )
+from moviebuff.sensitive_titles import categories_of, is_explicit
 from moviebuff.viewing_dates import recorded_moment
 
 # What a note keeps when only its body is rewritten.
@@ -52,10 +53,22 @@ _NOTE_FRAME = (
 )
 
 
-def poster_attachment(url: str, name: str) -> list[dict]:
-    """Return the one-element attachment list a poster travels as, ``name`` its alt text."""
-    media_type, _ = mimetypes.guess_type(url)
-    return [{"type": "Document", "mediaType": media_type or "image/jpeg", "url": url, "name": name}]
+def pictured(body: dict, title) -> dict:
+    """``body`` with ``title``'s poster attached, marked sensitive for a sensitive title."""
+    url = title.poster_url_card
+    if url:
+        media_type, _ = mimetypes.guess_type(url)
+        body["attachment"] = [
+            {
+                "type": "Document",
+                "mediaType": media_type or "image/jpeg",
+                "url": url,
+                "name": f"Poster: {title.title}",
+            }
+        ]
+    if categories_of(title):
+        body["sensitive"] = True
+    return body
 
 
 def _note_id(row: models.Model) -> str:
@@ -189,10 +202,11 @@ def write_fresh_note(
     pieces: str,
     delivered: bool,
     sent: bool,
+    title=None,
 ) -> FediActivity | None:
     """Publish ``body`` as a note of its own, at an address no row keeps.
 
-    For a statement made once and never edited, such as a watchlist line.
+    For a statement made once and never edited, such as a watchlist line about ``title``.
     """
     actor = getattr(user, "fediactor", None)
     if not actor:
@@ -201,7 +215,7 @@ def write_fresh_note(
     note_uuid = uuid4()
     activity_id = new_activity_id()
     note_id = note_address(note_uuid)
-    visibility = published_as(actor, visibility)
+    visibility = published_as(actor, visibility, adult=is_explicit(title))
     addressing = addressed_as(visibility, actor.followers_url)
     note = {
         "id": note_id,

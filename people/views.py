@@ -10,6 +10,7 @@ from fedi.services.tv import episode_code
 from fedi.utils import absolute_url
 from moviebuff.ratings import person_links
 from moviebuff.search import may_search, out_of_budget
+from moviebuff.sensitive_titles import title_kept_from, warned_hits
 from moviebuff.shelves import FILMOGRAPHY, read_shelves
 from moviebuff.throttle import client_address, log_in_first, may_reach_out
 
@@ -43,6 +44,9 @@ def person(request, person_id):
     elif page is None and may_search(client_address(request)):
         page = read_page(person, language)
     sections = sections_of(page, person.known_for_department) if page else []
+    kept = {id(card) for card in warned_hits([w for s in sections for w in s.works], request.user)}
+    for section in sections:
+        section.works = [card for card in section.works if id(card) in kept]
     cards = [card for section in sections for card in section.works]
     titles = seen_by(request.user, cards)
     if not reaches_out:
@@ -120,6 +124,8 @@ def subject_credits(request, kind, subject_id):
     if kind not in SUBJECTS:
         raise Http404
     subject = get_object_or_404(SUBJECTS[kind], pk=subject_id)
+    if title_kept_from(request.user, subject):
+        raise Http404
     trail = _trail(kind, subject)
     return render(
         request,

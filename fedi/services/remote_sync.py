@@ -333,8 +333,11 @@ def file_under_title(activity, obj: dict) -> None:
     FediRemoteActivity.objects.filter(pk=activity.pk).update(
         movie=movie, show=show, about_a_title=True
     )
-    if not activity.about_a_title:
-        spread_to_answers(activity.object_id)
+    spread_to_answers(
+        activity.object_id,
+        movie_id=getattr(movie, "pk", None),
+        show_id=getattr(show, "pk", None),
+    )
 
 
 class _Read(NamedTuple):

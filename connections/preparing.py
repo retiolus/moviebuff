@@ -12,6 +12,8 @@ from django.db.models import Count
 
 from connectors.plugin_payload import EPISODE_ITEM, MARK_PLAYED, SCROBBLE, Watch
 from moviebuff import catalogue_search
+from moviebuff.sensitive import Category
+from moviebuff.sensitive_titles import hidden_categories, hit_categories, warned_hits
 from moviebuff.viewing_dates import NEWEST_FIRST
 from tv.models import TvWatch
 from tv.numbering import episode_at, episode_on_tmdb
@@ -83,8 +85,30 @@ def _keep_candidates(event, title, year, kind) -> None:
     if not title:
         return
     query = f"{title} {year}" if year else title
-    found = catalogue_search.find(query, kind, wanted=CANDIDATES_KEPT, spend=lambda: True)
-    event.candidates = [candidate_from(hit) for hit in found.hits[:CANDIDATES_KEPT]]
+    adult = Category.PORNOGRAPHY not in hidden_categories(event.connection.user)
+    found = catalogue_search.find(
+        query, kind, wanted=CANDIDATES_KEPT, spend=lambda: True, adult=adult
+    )
+    hits = found.hits[:CANDIDATES_KEPT]
+    shown = {
+        (card["kind"], card["tmdb_id"])
+        for card in warned_hits(
+            [
+                {
+                    "kind": hit.get("media_type") or kind,
+                    "tmdb_id": hit.get("id"),
+                    "categories": hit_categories(hit),
+                }
+                for hit in hits
+            ],
+            event.connection.user,
+        )
+    }
+    event.candidates = [
+        candidate_from(hit)
+        for hit in hits
+        if (hit.get("media_type") or kind, hit.get("id")) in shown
+    ]
     InboxEvent.objects.filter(pk=event.pk).update(candidates=event.candidates)
 
 

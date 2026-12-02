@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from connectors.plugin_payload import EPISODE_ITEM, RATE, Watch, read
+from moviebuff.sensitive_titles import shown_to
 from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import BeforeTheFirst, Held, NotOutYet, before_the_first, same_day_as
 from moviebuff.visibility import default_for
@@ -416,6 +417,8 @@ def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int)
     movie = resolve_movie(FILM_TMDB, tmdb_id) or catalogue_movie(tmdb_id)
     if not isinstance(movie, Movie):
         raise TmdbUnreachable
+    if not shown_to(connection.user, movie):
+        return
     with transaction.atomic():
         MediaServerConnection.objects.select_for_update().get(pk=connection.pk)
         item = item_holding(connection, event_pk)
@@ -449,6 +452,8 @@ def link_series(*, connection: MediaServerConnection, event_pk: int, tmdb_id: in
     show = ensure_show(tmdb_id)
     if not isinstance(show, TvShow):
         raise TmdbUnreachable
+    if not shown_to(connection.user, show):
+        return
     item = item_holding(connection, event_pk)
     if item is None or item.watch.item_kind != EPISODE_ITEM or not item.still_watched:
         return

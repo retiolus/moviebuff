@@ -269,7 +269,7 @@ class ScanTests(TestCase):
             "Heat": {"id": 949, "title": "Heat", "release_date": "1995-12-15"},
         }
         connector = Mock()
-        connector.search_movie.side_effect = lambda title, year=None: [found[title]]
+        connector.search_movie.side_effect = lambda title, year=None, adult=False: [found[title]]
 
         services.scan(self.job, matcher=Matcher(connector=connector))
 

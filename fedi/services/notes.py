@@ -27,6 +27,7 @@ from fedi.utils import (
     normalize_ap_id,
 )
 from fedi.utils_remote import is_local_iri
+from moviebuff.sensitive_titles import is_explicit
 
 
 def note_document(note: dict) -> dict:
@@ -68,21 +69,28 @@ def start_over_if_moved(user: AbstractBaseUser, row: models.Model) -> None:
     act = row.activity
     if act is None:
         return
-    if stands_in_place(act, getattr(user, "fediactor", None), row.visibility):
+    if stands_in_place(
+        act, getattr(user, "fediactor", None), row.visibility, adult=is_explicit(row)
+    ):
         return
     if act.deleted_at is None:
         withdraw_note(user, act, row.ap_object_id)
     forget_note(row)
 
 
-def stands_in_place(act: FediActivity, actor: FediActor | None, visibility: str) -> bool:
+def stands_in_place(
+    act: FediActivity, actor: FediActor | None, visibility: str, *, adult: bool = False
+) -> bool:
     """Whether the note ``act`` is edited in place for an entry now at ``visibility``.
 
     True also when only its author's limit narrowed it: the limit moved, not the entry.
     """
     if act.deleted_at is not None:
         return False
-    reaching = {visibility, published_as(actor, visibility)}
+    # A note that left public before its title was flagged starts over, never stays public.
+    if adult and act.visibility == Visibility.PUBLIC:
+        return False
+    reaching = {visibility, published_as(actor, visibility, adult=adult)}
     if act.narrowed_by_limit:
         reaching.add(narrower(visibility, Visibility.UNLISTED))
     if act.visibility not in reaching:
@@ -100,7 +108,7 @@ def note_visibility(user: AbstractBaseUser, row: models.Model) -> str:
     """
     if row.activity is not None:
         return row.activity.visibility
-    return published_as(getattr(user, "fediactor", None), row.visibility)
+    return published_as(getattr(user, "fediactor", None), row.visibility, adult=is_explicit(row))
 
 
 def tombstone(note_id: str) -> dict:

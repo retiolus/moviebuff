@@ -1,10 +1,11 @@
-"""The kinds of sensitive titles MovieBuff tells apart, as TMDB files them."""
+"""The kinds of sensitive titles MovieBuff tells apart, and how a server or a member treats each."""
 
 from __future__ import annotations
 
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 
 class Category(models.TextChoices):
@@ -15,11 +16,28 @@ class Category(models.TextChoices):
     ECCHI = "ecchi", _("Ecchi")
 
 
+class Treatment(models.TextChoices):
+    HIDDEN = "hidden", pgettext_lazy("sensitive title", "Hidden")
+    WARNING = "warning", pgettext_lazy("sensitive title", "Content warning")
+    SHOWN = "shown", pgettext_lazy("sensitive title", "Shown")
+
+
+# What a server does with each kind until its moderators choose.
+DEFAULTS = {
+    Category.PORNOGRAPHY: Treatment.HIDDEN,
+    Category.EROTICA: Treatment.WARNING,
+    Category.HENTAI: Treatment.HIDDEN,
+    Category.ECCHI: Treatment.WARNING,
+}
+
 KEYWORDS = {
     Category.EROTICA: frozenset({"softcore", "erotica", "erotic movie", "sexploitation"}),
     Category.HENTAI: frozenset({"hentai"}),
     Category.ECCHI: frozenset({"ecchi"}),
 }
+
+# The strictest of a title's kinds decides how it is treated.
+STRICTNESS = (Treatment.SHOWN, Treatment.WARNING, Treatment.HIDDEN)
 
 
 def categories_in(data) -> list[str] | None:
@@ -35,6 +53,11 @@ def categories_in(data) -> list[str] | None:
     entries = keywords.get("keywords") or keywords.get("results") or []
     named = {str(entry.get("name") or "").casefold() for entry in entries}
     return found + [kind.value for kind, words in KEYWORDS.items() if not named.isdisjoint(words)]
+
+
+def strictest(treatments) -> str:
+    """The strictest of some treatments, ``shown`` for none."""
+    return max(treatments, key=STRICTNESS.index, default=Treatment.SHOWN)
 
 
 def without_kinds(rows, kinds, paths=("movie",), *, unless=None):

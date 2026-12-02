@@ -22,6 +22,7 @@ from connectors.plugin_payload import (
     Watch,
 )
 from connectors.plugin_payload import read as read_payload
+from moviebuff.sensitive_titles import NOT_SHOWN, shown_to
 from moviebuff.viewings import Held
 from notifications.models import Notification
 from notifications.services import tell_member
@@ -201,6 +202,8 @@ def _read(event, watch):
         )
     else:
         subject, unplaceable = subject_of(watch)
+    if written is None and subject is not None and not shown_to(event.connection.user, subject):
+        subject, unplaceable = None, NOT_SHOWN
     return Reading(watch, summary, action, source, subject, str(unplaceable))
 
 

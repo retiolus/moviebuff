@@ -536,7 +536,7 @@ class TitleSearchTests(TestCase):
 
         self.assertTrue(match.certain)
         self.assertEqual(match.movie.tmdb_id, 129)
-        connector.search_movie.assert_called_once_with("Spirited Away", year=2001)
+        connector.search_movie.assert_called_once_with("Spirited Away", year=2001, adult=False)
 
     def test_a_title_matching_only_in_the_original_language_still_counts(self):
         connector = a_connector(

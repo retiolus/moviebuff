@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 from fedi.serving import signed_reads_budgeted
 from fedi.utils import wants_activitypub
 from moviebuff.pagination import page_of, paged_render
+from moviebuff.sensitive_titles import title_kept_from
 from moviebuff.shelves import LIST, LIST_ROWS_PER_PAGE, POSITION, read_shelf
 from movies.models import Movie
 from tv.models import TvShow
@@ -300,6 +301,8 @@ def list_add(request, kind, work_id):
     if model is None:
         raise Http404
     work = get_object_or_404(model, pk=work_id)
+    if title_kept_from(request.user, work):
+        raise Http404
     editable = list(lists_editable_by(request.user))
     holding = lists_holding(work, request.user)
     form = PickListForm(request.POST or None, lists=editable, holding=holding)

@@ -107,6 +107,7 @@ def publish_watchlist_line(entry: Watchlist, *, sent: bool) -> None:
         pieces=ACTION_TO_WIRE[WATCHLIST],
         delivered=may_deliver(user),
         sent=sent,
+        title=movie,
     )
     if activity is not None:
         Watchlist.objects.filter(pk=entry.pk).update(ap_object_id=activity.object_id)

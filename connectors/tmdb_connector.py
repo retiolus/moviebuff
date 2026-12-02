@@ -42,9 +42,12 @@ def _forget_the_key(error: requests.RequestException) -> None:
         error.response.status_code = status
 
 
-def _not_adult(results) -> list:
-    """Drop the hits TMDB flags ``adult``: asked for, or TMDB hides some that are not."""
-    return [result for result in results or [] if not result.get("adult")]
+def _not_adult(results, keep=False) -> list:
+    """Drop the hits TMDB flags ``adult``, unless ``keep``.
+
+    Asked for all the same: without them TMDB also hides some titles it does not flag.
+    """
+    return [result for result in results or [] if keep or not result.get("adult")]
 
 
 def _keeps_its_key(cls):
@@ -77,7 +80,7 @@ class TMDbConnector:
         tmdb.API_KEY = api_key
         tmdb.REQUESTS_TIMEOUT = (CONNECT_TIMEOUT, READ_TIMEOUT)
 
-    def search_movie(self, query, year=None):
+    def search_movie(self, query, year=None, adult=False):
         search = tmdb.Search()
         # ``year`` narrows a title nothing else identifies to one candidate instead of a page of
         # remakes.
@@ -85,7 +88,7 @@ class TMDbConnector:
             search.movie(query=query, year=year, include_adult=True)
         else:
             search.movie(query=query, include_adult=True)
-        return _not_adult(search.results)
+        return _not_adult(search.results, adult)
 
     def get_movie_details(self, movie_id, append=None):
         movie = tmdb.Movies(movie_id)
@@ -125,17 +128,17 @@ class TMDbConnector:
                 continue
         return None
 
-    def search_tv(self, query, year=None):
+    def search_tv(self, query, year=None, adult=False):
         search = tmdb.Search()
         # TMDB narrows a series by the year it started, under its own name for it.
         if year:
             search.tv(query=query, first_air_date_year=year, include_adult=True)
         else:
             search.tv(query=query, include_adult=True)
-        return _not_adult(search.results)
+        return _not_adult(search.results, adult)
 
     def search_page(self, kind, query, *, page=1, year=None, language=None):
-        """Return one page of a search, adult hits dropped (callers need ``total_pages``)."""
+        """Return one page of a search, adult titles kept for the caller to drop."""
         params = {"query": query, "page": page}
         if kind != "person":
             # Asked for titles only: adult performers would push the people a reader means off
@@ -148,7 +151,8 @@ class TMDbConnector:
         elif year and kind == "tv":
             params["first_air_date_year"] = year
         answer = getattr(tmdb.Search(), kind)(**params)
-        answer["results"] = _not_adult(answer.get("results"))
+        if kind == "person":
+            answer["results"] = _not_adult(answer.get("results"))
         return answer
 
     def get_person(self, person_id, append=None, language=None):

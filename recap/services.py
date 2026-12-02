@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 
 from fedi.services.recap_notes import write_recap_note
 from moviebuff.viewing_dates import EARLIEST_YEAR
-from moviebuff.year_facts import gather, snapshot
+from moviebuff.year_facts import gather, revive, snapshot
 from moviebuff.year_review import FEWEST_VIEWINGS
 
 from .models import BannerDismissal, Recap
@@ -76,10 +76,12 @@ def make_recap(
         # The link already handed out, or posted, was for fewer entries.
         recap.key = new_key()
     recap.audience = audience
-    facts = gather(user, year, recap.visible)
-    if len(facts.read.films) + len(facts.read.episodes) < FEWEST_VIEWINGS:
-        raise ValidationError(_("Too little was dated in this year to make a recap of it."))
-    recap.facts = snapshot(facts)
+    facts = snapshot(gather(user, year, recap.visible))
+    # Counted as a reader finds it: sensitive titles are left out of it.
+    shown = revive(facts).read
+    if len(shown.films) + len(shown.episodes) < FEWEST_VIEWINGS:
+        raise ValidationError(_("Too few titles for a recap of these entries."))
+    recap.facts = facts
     recap.made_at = timezone.now()
     # The old picture may show what the new audience leaves out; the task below draws the new one.
     recap.card = None

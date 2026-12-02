@@ -61,6 +61,7 @@ from fedi.services.pieces import content_warning
 from fedi.utils import absolute_url, normalize_ap_id, same_actor
 from fedi.utils_actor import actor_of
 from fedi.utils_remote import address_spellings, is_local_iri, peer_link, remote_profile_url
+from moviebuff.sensitive_titles import TITLE_PATHS, hidden_posts, without_hidden
 from moviebuff.visibility import may_read_ours, readable
 
 # How long a pending request keeps refreshing: a locked account can sit pending for days.
@@ -203,7 +204,7 @@ def posts_held(
     held: dict[str, dict] = {}
     peers = FediRemoteActivity.objects.filter(object_id__in=note_ids, type__in=["Create", "Update"])
     for row in (
-        readable_posts(newest_per_note(peers), reader)
+        without_hidden(readable_posts(newest_per_note(peers), reader), reader, TITLE_PATHS)
         .order_by("created_at")
         .values(
             "id",
@@ -229,11 +230,16 @@ def posts_held(
             "by": row["remote_actor__id"],
             "visibility": reach_of(row["audience"], listed=row["listed"]),
         }
-    ours = FediActivity.objects.filter(
-        readable(reader, owner="actor__user"),
-        object_id__in=note_ids,
-        type__in=["Create", "Update"],
-        deleted_at__isnull=True,
+    ours = without_hidden(
+        FediActivity.objects.filter(
+            readable(reader, owner="actor__user"),
+            object_id__in=note_ids,
+            type__in=["Create", "Update"],
+            deleted_at__isnull=True,
+        ),
+        reader,
+        TITLE_PATHS,
+        owner="actor__user",
     )
     if (actor := actor_of(reader)) is not None:
         ours = ours.exclude(out_of_sight(actor, "actor__actor_id", muted_too=False))
@@ -991,6 +997,10 @@ def answer_rows(actor_id: str, limit: int, viewer_actor=None, *, about_titles=Fa
     if about_titles:
         held = held.filter(under_a_post_about_a_title())
     answers = list(held.order_by("-published", "-id")[:limit])
+    kept_back = hidden_posts(
+        {reply.parent_note_id for reply in answers}, getattr(viewer_actor, "user", None)
+    )
+    answers = [reply for reply in answers if reply.parent_note_id not in kept_back]
     if not answers:
         return []
     pages = posts_held(
@@ -1044,6 +1054,7 @@ def shared_rows(
         ),
         reader,
     )
+    standing = without_hidden(standing, reader, TITLE_PATHS)
     boosts = list(
         unseen_by(
             FediBoost.objects.filter(booster_id__in=following_ids),

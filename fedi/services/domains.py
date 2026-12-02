@@ -52,14 +52,14 @@ def is_suspended(address: str) -> bool:
     return kept_away(address) == SUSPEND
 
 
-def published_as(actor: FediActor | None, visibility: str) -> str:
+def published_as(actor: FediActor | None, visibility: str, *, adult: bool = False) -> str:
     """Return the visibility a new post of ``actor``'s goes out with.
 
-    A limited member's public posts go out unlisted, as Mastodon does.
+    A limited member's public posts go out unlisted, as Mastodon does; so do ``adult`` ones.
     """
-    if actor is None or account_block_of(actor.actor_id) != LIMIT:
-        return visibility
-    return narrower(visibility, Visibility.UNLISTED)
+    if adult or (actor is not None and account_block_of(actor.actor_id) == LIMIT):
+        return narrower(visibility, Visibility.UNLISTED)
+    return visibility
 
 
 def unheard_by(actor: FediActor | None, address: str) -> bool:
