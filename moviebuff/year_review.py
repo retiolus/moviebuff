@@ -33,7 +33,7 @@ FEWEST_EVENING_EPISODES = 2
 
 @dataclass
 class Viewing:
-    """The one viewing a title is counted by in a year: its first."""
+    """The one viewing a title is counted by in a year: its first, as precisely as it is known."""
 
     when: datetime.datetime
     precision: str
@@ -81,12 +81,35 @@ def years_logged(user, visible: tuple[str, ...] | None = None) -> list[int]:
     return sorted(years, reverse=True)
 
 
-def _firsts(rows, key):
-    """Keep each title's first viewing of the year, from rows read oldest first."""
+# A viewing dated to the day says more than one dated to its month or year.
+SHARPNESS = {Precision.YEAR: 0, Precision.MONTH: 1, Precision.DAY: 2}
+
+
+def _firsts(rows, key, dated):
+    """Keep each title's first viewing of the year, from rows read oldest first.
+
+    ``dated`` gives a row's precision, moment and zone; see :func:`_sharpens`.
+    """
     kept = {}
     for row in rows:
-        kept.setdefault(key(row), row)
+        known = kept.get(key(row))
+        if known is None or _sharpens(dated(known), dated(row)):
+            kept[key(row)] = row
     return list(kept.values())
+
+
+def _sharpens(vague, later) -> bool:
+    """Whether ``later`` gives a sharper date inside the month or year ``vague`` stands for.
+
+    "In 2026" gives way to "on 14 July"; "in February" does not to "on 20 December".
+    """
+    (was, when, zone), (now, later_when, later_zone) = vague, later
+    if SHARPNESS[now] <= SHARPNESS[was]:
+        return False
+    # Rows are read within one year, which holds them all.
+    return was == Precision.YEAR or (
+        day_in(when, zone).month == day_in(later_when, later_zone).month
+    )
 
 
 def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
@@ -111,7 +134,11 @@ def films_seen(user, year: int, visible: tuple[str, ...] | None = None) -> list:
                 row.watched_date, row.watched_precision, graded.get(row.movie_id), row.watched_zone
             ),
         )
-        for row in _firsts(rows, lambda row: row.movie_id)
+        for row in _firsts(
+            rows,
+            lambda row: row.movie_id,
+            lambda row: (row.watched_precision, row.watched_date, row.watched_zone),
+        )
     ]
 
 
@@ -133,6 +160,7 @@ def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> li
             "swept_by_id",
         ),
         lambda row: row["episode_id"],
+        lambda row: (row["watched_precision"], row["watched_date"], row["watched_zone"]),
     )
     shows = TvShow.objects.in_bulk({row["episode__season__show_id"] for row in rows})
     return [

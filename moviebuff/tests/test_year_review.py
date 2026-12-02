@@ -91,6 +91,17 @@ class YearCountsTests(TestCase):
         read = read_year(self.user, 2026)
         self.assertEqual(totals(read)["films"], 1)
         self.assertEqual(days_watched(read), {})
+        # A day given within that month, or within a year, is the one the year keeps.
+        self.watch(self.new, at(2026, 7, 12))
+        self.assertEqual(days_watched(read_year(self.user, 2026)), {})
+        self.watch(self.new, at(2026, 5, 20))
+        self.watch(self.old, at(2026), watched_precision=Precision.YEAR)
+        self.watch(self.old, at(2026, 9, 3))
+        read = read_year(self.user, 2026)
+        self.assertEqual(totals(read)["films"], 2)
+        self.assertEqual(
+            days_watched(read), {datetime.date(2026, 5, 20): 1, datetime.date(2026, 9, 3): 1}
+        )
 
     def test_a_reader_kept_to_open_entries_does_not_see_the_private_ones(self):
         self.watch(self.new, at(2026, 1, 3))
