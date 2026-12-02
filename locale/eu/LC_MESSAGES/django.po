@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:40+0100\n"
+"POT-Creation-Date: 2026-12-02 18:34+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -8343,6 +8343,23 @@ msgstr "Bilaketa gehiegi batera. Itxaron minutu bat eta saiatu berriro."
 #: moviebuff/search.py
 msgid "Search is unavailable right now. Please try again."
 msgstr "Bilaketa ez dago eskuragarri une honetan. Saiatu berriro."
+
+#: moviebuff/sensitive.py
+#, fuzzy
+msgid "Pornography"
+msgstr "Koreografia"
+
+#: moviebuff/sensitive.py
+msgid "Erotica"
+msgstr ""
+
+#: moviebuff/sensitive.py
+msgid "Hentai"
+msgstr ""
+
+#: moviebuff/sensitive.py
+msgid "Ecchi"
+msgstr ""
 
 #: moviebuff/shelf_rows.py
 msgid "Taken off, and the post deleted."

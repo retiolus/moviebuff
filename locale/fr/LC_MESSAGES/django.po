@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 22:40+0100\n"
+"POT-Creation-Date: 2026-12-02 18:34+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8259,6 +8259,22 @@ msgstr "Trop de recherches d'un coup. Attendez une minute et réessayez."
 #: moviebuff/search.py
 msgid "Search is unavailable right now. Please try again."
 msgstr "La recherche est indisponible pour le moment. Veuillez réessayer."
+
+#: moviebuff/sensitive.py
+msgid "Pornography"
+msgstr "Pornographie"
+
+#: moviebuff/sensitive.py
+msgid "Erotica"
+msgstr "Érotique"
+
+#: moviebuff/sensitive.py
+msgid "Hentai"
+msgstr "Hentai"
+
+#: moviebuff/sensitive.py
+msgid "Ecchi"
+msgstr "Ecchi"
 
 #: moviebuff/shelf_rows.py
 msgid "Taken off, and the post deleted."

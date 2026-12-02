@@ -96,7 +96,7 @@ class HighestRatedTests(TestCase):
             ("a member held back", lambda: self.set(profile, restriction=Restriction.LIMITED)),
             ("a member not to be found", lambda: self.set(profile, fedi_discoverable=False)),
             ("a member gone", lambda: self.set(self.bob, is_active=False)),
-            ("sexual content", lambda: self.set(best, adult=True)),
+            ("sexual content", lambda: self.set(best, sensitive_categories=["ecchi"])),
             ("no poster", lambda: self.set(best, tmdb_poster_path="")),
         ):
             with self.subTest(reason), transaction.atomic():
@@ -186,7 +186,12 @@ class RatedByMembersTests(TestCase):
             ("a spoiler", lambda: self.ben_s().update(spoiler=True)),
             ("kept to followers", lambda: self.ben_s().update(visibility=Visibility.FOLLOWERS)),
             ("graded long ago", lambda: self.ben_s().update(graded_at=self.long_ago())),
-            ("sexual content", lambda: Movie.objects.filter(pk=self.film.pk).update(adult=True)),
+            (
+                "sexual content",
+                lambda: Movie.objects.filter(pk=self.film.pk).update(
+                    sensitive_categories=["ecchi"]
+                ),
+            ),
             ("imported", lambda: self.ben_s().update(activity=self.a_backfilled_note())),
             (
                 "a member held back",
@@ -203,7 +208,7 @@ class RatedByMembersTests(TestCase):
                 transaction.set_rollback(True)
 
     def test_a_series_marked_as_sexual_content_is_kept_out_at_every_level(self):
-        TvShow.objects.filter(pk=self.show.pk).update(adult=True)
+        TvShow.objects.filter(pk=self.show.pk).update(sensitive_categories=["ecchi"])
 
         self.assertNotIn(self.show, [entry.title for entry in self.shown()])
         self.assertEqual(len(self.shown()), 4)

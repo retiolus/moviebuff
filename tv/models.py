@@ -168,8 +168,8 @@ class TvShow(models.Model):
     wikidata_due_at = models.DateTimeField(null=True, blank=True)
     # A flag, not a separate type: NeoDB folds anime into a TV season.
     is_anime = models.BooleanField(default=False)
-    # As TMDB's flag and keywords say (``moviebuff.facts.tmdb_adult``); null until TMDB is asked.
-    adult = models.BooleanField(null=True, blank=True)
+    # The kinds of sensitive title TMDB files it under (``moviebuff.sensitive``); null until asked.
+    sensitive_categories = models.JSONField(null=True, blank=True)
     # The scheme canonical episode numbers are recorded in, almost always TMDB aired; a member's
     # display projection lives in a view setting and never changes it.
     ordering_scheme = models.CharField(

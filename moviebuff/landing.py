@@ -20,6 +20,7 @@ from connections.known_services import KNOWN
 from fedi.audience import Visibility
 from fedi.services.tv import episode_code
 from imports.sources import sources
+from moviebuff.sensitive import Category, without_kinds
 from moviebuff.service_tiles import logo_of
 from movies.models import Movie, Watched
 from tv.models import TvShow, TvWatch
@@ -101,8 +102,7 @@ def _current(grades: QuerySet, subject: str) -> QuerySet:
 def _ranked(model, subject: str) -> list[RatedTitle]:
     # Grouped from the grades, never the catalogue, which holds every title anybody looked up.
     rows = (
-        _current(_public_grades(model), subject)
-        .exclude(**{f"{subject}__adult": True})
+        without_kinds(_current(_public_grades(model), subject), Category.values, (subject,))
         .exclude(**{f"{subject}__tmdb_poster_path": ""})
         .values(subject)
         .annotate(members=Count("pk"), average=Avg("rating"))
@@ -158,7 +158,7 @@ def _movie_entries() -> list[Entry]:
         watched_date__lt=OuterRef("watched_date"),
     )
     rows = (
-        _latest_per_member(Watched.objects.exclude(movie__adult=True))
+        _latest_per_member(without_kinds(Watched.objects.all(), Category.values))
         .exclude(movie__tmdb_poster_path="")
         .annotate(rewatch=Exists(earlier))
         .select_related("user__userprofile", "movie")
@@ -184,10 +184,11 @@ def _tv_entries() -> list[Entry]:
         | Q(episode__season__show__tmdb_poster_path__gt="")
     )
     rows = _latest_per_member(
-        TvWatch.objects.filter(with_poster)
-        .exclude(show__adult=True)
-        .exclude(season__show__adult=True)
-        .exclude(episode__season__show__adult=True)
+        without_kinds(
+            TvWatch.objects.filter(with_poster),
+            Category.values,
+            ("show", "season__show", "episode__season__show"),
+        )
     ).select_related("user__userprofile", "show", "season__show", "episode__season__show")
     entries = []
     for row in rows:

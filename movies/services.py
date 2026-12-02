@@ -14,7 +14,7 @@ from connectors.tmdb_connector import TMDbConnector
 from moviebuff.catalogue_language import translations_from
 from moviebuff.catalogues import SOURCE_PEER, outranks
 from moviebuff.countries import served_countries
-from moviebuff.facts import tmdb_adult, tmdb_countries, tmdb_names
+from moviebuff.facts import tmdb_countries, tmdb_names
 from moviebuff.ratings import (
     CACHE_TTL,
     MISS_TTL,
@@ -25,6 +25,7 @@ from moviebuff.ratings import (
     tmdb_badge,
     tmdb_movie_url,
 )
+from moviebuff.sensitive import categories_in
 from moviebuff.where_to_watch import where_to_watch
 
 from .models import (
@@ -113,7 +114,8 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
     if data is None:
         connector = connector or TMDbConnector(api_key=settings.TMDB_API_KEY)
         try:
-            data = connector.get_movie_details(tmdb_id)
+            # With its keywords, in the same call: they say which kind of sensitive title it is.
+            data = connector.get_movie_details(tmdb_id, append="keywords")
         except (requests.RequestException, ValueError):
             return None
     # Keyed on the id TMDB answers with (it retires ids by pointing at the film that kept them);
@@ -128,6 +130,7 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
             # Kept when the details carry it (a search result does not): the next import finds the
             # film by it.
             "imdb_id": data.get("imdb_id") or "",
+            "sensitive_categories": categories_in(data),
         },
     )
     if created:
@@ -200,9 +203,9 @@ def _apply_details(movie, data):
     movie.tmdb_vote_average = data.get("vote_average", movie.tmdb_vote_average)
     movie.tmdb_vote_count = data.get("vote_count", movie.tmdb_vote_count)
     movie.imdb_id = _kept(data.get("imdb_id"), movie.imdb_id)
-    adult = tmdb_adult(data)
-    if adult is not None:
-        movie.adult = adult
+    kinds = categories_in(data)
+    if kinds is not None:
+        movie.sensitive_categories = kinds
     # TMDB sends a null poster for an announced film: the column holds text, so keep an empty path.
     movie.tmdb_poster_path = data.get("poster_path") or movie.tmdb_poster_path
     digital, physical = home_releases(data.get("release_dates"))

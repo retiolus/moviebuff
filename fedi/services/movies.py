@@ -55,6 +55,7 @@ from moviebuff.catalogues import (
     source_rank,
 )
 from moviebuff.logs import log_evt
+from moviebuff.sensitive import categories_in
 from moviebuff.viewing_dates import Precision
 from moviebuff.viewings import kept_review
 from movies.models import CANONICAL_PROVIDERS, Movie, MovieAlias
@@ -168,6 +169,10 @@ def _filled_from(movie: Movie, data: dict) -> Movie:
         if value and not getattr(movie, dest):
             setattr(movie, dest, value)
             fields.append(dest)
+    kinds = categories_in(data)
+    if kinds is not None and movie.sensitive_categories is None:
+        movie.sensitive_categories = kinds
+        fields.append("sensitive_categories")
     if fields:
         movie.save(update_fields=fields)
         # TMDB values arrive as strings and floats; reload so callers get them with the types
