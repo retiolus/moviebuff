@@ -43,6 +43,11 @@ def _end(which: str, movie) -> dict:
     return {"which": which, "title": movie, "hours": hours, "minutes": minutes, "year": released}
 
 
+def stars(grade: float) -> str:
+    """A grade as the stars that draw it, a half one included."""
+    return "★" * int(grade) + ("½" if grade % 1 else "")
+
+
 def grade_rows(graded: list[dict]) -> list[dict]:
     """How many titles were given each step of grade, from the highest given to the lowest.
 
@@ -64,7 +69,7 @@ def grade_rows(graded: list[dict]) -> list[dict]:
         drawn.append(
             {
                 "step": step,
-                "stars": "★" * int(step) + ("½" if step % 1 else ""),
+                "stars": stars(step),
                 "count": len(rows),
                 "shown": rows[:POSTERS_PER_GRADE],
                 "width": round(100 * len(rows) / most, 1),
