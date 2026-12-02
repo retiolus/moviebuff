@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from django.db.models import Q
 from django.db.models.functions import ExtractYear
@@ -17,8 +18,8 @@ from moviebuff.shelves import MOVIE, SERIES, decade_of
 from moviebuff.viewing_dates import OLDEST_FIRST, Precision, day_in, watched_day
 from moviebuff.visibility import narrowed
 from movies.models import Watched, Watchlist
-from people.models import Credit
-from tv.models import TvProgress, TvWatch
+from people.models import Credit, Person
+from tv.models import TvProgress, TvShow, TvWatch
 from tv.selectors import member_ratings
 
 # The fewest dated viewings that make a year worth drawing, and a recap worth making.
@@ -40,11 +41,11 @@ class Viewing:
     # The zone it was dated in, whose day it is.
     zone: str = ""
 
-    @property
+    @cached_property
     def day(self) -> datetime.date | None:
         return day_in(self.when, self.zone) if self.precision == Precision.DAY else None
 
-    @property
+    @cached_property
     def month(self) -> int | None:
         if self.precision in (Precision.DAY, Precision.MONTH):
             return day_in(self.when, self.zone).month
@@ -73,7 +74,7 @@ def years_logged(user, visible: tuple[str, ...] | None = None) -> list[int]:
         narrowed(Watched.objects.filter(user=user), visible),
         narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible),
     ):
-        dated = rows.filter(watched_date__isnull=False)
+        dated = rows.filter(watched_date__isnull=False).order_by()
         years.update(dated.values_list(ExtractYear(watched_day()), flat=True).distinct())
     return sorted(years, reverse=True)
 
@@ -117,17 +118,26 @@ def episodes_seen(user, year: int, visible: tuple[str, ...] | None = None) -> li
 
     Episode rows only: a season marked watched writes a row of its own beside its episodes'.
     """
-    rows = (
+    # Thousands of rows on a busy year: read as values, each series once.
+    rows = _firsts(
         in_year(narrowed(TvWatch.objects.filter(user=user, episode__isnull=False), visible), year)
-        .select_related("episode__season__show")
         .order_by(*OLDEST_FIRST)
+        .values(
+            "episode_id",
+            "episode__season__show_id",
+            "watched_date",
+            "watched_precision",
+            "watched_zone",
+        ),
+        lambda row: row["episode_id"],
     )
+    shows = TvShow.objects.in_bulk({row["episode__season__show_id"] for row in rows})
     return [
         (
-            row.episode.season.show,
-            Viewing(row.watched_date, row.watched_precision, zone=row.watched_zone),
+            shows[row["episode__season__show_id"]],
+            Viewing(row["watched_date"], row["watched_precision"], zone=row["watched_zone"]),
         )
-        for row in _firsts(rows, lambda row: row.episode_id)
+        for row in rows
     ]
 
 
@@ -286,19 +296,16 @@ def most_seen_people(read: Year) -> tuple[list, list]:
     """
     movie_ids = [movie.pk for movie, _ in read.films]
     show_ids = {show.pk for show, _ in read.episodes}
-    credits = Credit.objects.filter(
-        Q(movie_id__in=movie_ids) | Q(show_id__in=show_ids)
-    ).select_related("person")
-    made, led = Counter(), Counter()
-    people = {}
-    for credit in credits.filter(
-        Q(movie__isnull=False, job="Director") | Q(show__isnull=False, role=Credit.Role.CREATOR)
-    ):
-        made[credit.person_id] += 1
-        people[credit.person_id] = credit.person
-    for credit in credits.filter(role=Credit.Role.CAST, order__lt=10):
-        led[credit.person_id] += 1
-        people[credit.person_id] = credit.person
+    credits = Credit.objects.filter(Q(movie_id__in=movie_ids) | Q(show_id__in=show_ids))
+    made = Counter(
+        credits.filter(
+            Q(movie__isnull=False, job="Director") | Q(show__isnull=False, role=Credit.Role.CREATOR)
+        ).values_list("person_id", flat=True)
+    )
+    led = Counter(
+        credits.filter(role=Credit.Role.CAST, order__lt=10).values_list("person_id", flat=True)
+    )
+    people = Person.objects.in_bulk(made.keys() | led.keys())
 
     def ranked(counted):
         return sorted(
