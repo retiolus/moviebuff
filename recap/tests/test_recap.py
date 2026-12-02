@@ -148,6 +148,8 @@ class ReadingTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("recap_manage", args=[YEAR]))
         self.assertContains(response, self.recap.key)
+        self.assertContains(response, 'data-copy-link="http')
+        self.assertContains(response, "data-confirm=")
 
 
 # The smallest JPEG worth decoding: one white pixel.

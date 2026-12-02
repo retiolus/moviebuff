@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 22:08+0100\n"
+"POT-Creation-Date: 2026-12-02 23:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -11026,6 +11026,10 @@ msgstr ""
 
 #: recap/templates/recap/manage.html
 msgid "Make the link"
+msgstr ""
+
+#: recap/templates/recap/manage.html
+msgid "Take the link back? It stops working for everyone who has it."
 msgstr ""
 
 #: recap/templates/recap/manage.html
