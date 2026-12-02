@@ -458,12 +458,25 @@ def user_profile(request, username):
             "delete_activity_url": delete_activity_url,
             "follow": follow,
             "controls": controls,
+            **_remote_follow(request, user),
             "follow_counts": follow_counts(actor, include_pending=is_owner),
         },
     )
     if any(visibility != Visibility.PUBLIC for visibility in drawn):
         response["X-Robots-Tag"] = "noindex"
     return response
+
+
+def _remote_follow(request, user) -> dict:
+    """What a visitor's Follow needs: where it sends them, and how to sign in here instead."""
+    if request.user.is_authenticated or not settings.ACTIVITYPUB_ENABLED:
+        return {}
+    if not get_or_create_profile(user).fedi_enabled:
+        return {}
+    return {
+        "remote_follow": reverse("remote_follow", args=[user.username]),
+        "log_in": log_in_first(request.get_full_path()),
+    }
 
 
 def _starter_tiles(user):

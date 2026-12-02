@@ -13,5 +13,5 @@ class RobotsTests(TestCase):
         self.assertIn("User-agent: GPTBot", ai)
         self.assertIn("Disallow: /\n", ai)
         rest = body.split("User-agent: *", 1)[1]
-        for path in ("/people/", "/movies/search/tmdb/", "/tv/tmdb/"):
+        for path in ("/people/", "/movies/search/tmdb/", "/tv/tmdb/", "/users/*/remote-follow"):
             self.assertIn(f"Disallow: {path}", rest)

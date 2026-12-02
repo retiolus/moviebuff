@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 21:02+0100\n"
+"POT-Creation-Date: 2026-12-02 21:37+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -1267,6 +1267,7 @@ msgid "Request to follow"
 msgstr "Eskatu jarraitzeko baimena"
 
 #: fedi/templates/fedi/components/follow_button.html
+#: fedi/templates/fedi/components/remote_follow.html
 msgid "Follow"
 msgstr "Jarraitu"
 
@@ -1287,6 +1288,36 @@ msgstr "Zerbitzari honetako moderatzaileek kontu hau mugatu dute: haren argitalp
 #: fedi/templates/fedi/components/limited_banner.html
 msgid "This server's moderators limit the server this comes from: what it posts is kept off the feeds of whoever does not follow its accounts."
 msgstr "Zerbitzari honetako moderatzaileek jatorrizko zerbitzaria mugatu dute: bertako kontuak jarraitzen ez dituztenen jarioetan ez dira haren argitalpenak agertzen."
+
+#: fedi/templates/fedi/components/remote_follow.html
+#, fuzzy, python-format
+msgid "Follow %(name)s"
+msgstr "Kaixo %(name)s,"
+
+#: fedi/templates/fedi/components/remote_follow.html
+#: moviebuff/templates/moviebuff/components/nav.html
+#: moviebuff/templates/moviebuff/landing.html
+#: users/templates/users/register.html
+msgid "Register"
+msgstr "Erregistratu"
+
+#: fedi/templates/fedi/components/remote_follow.html
+#: movies/templates/movies/movie_details.html
+#: tv/templates/tv/components/log_card.html users/templates/users/login.html
+#: users/templates/users/register.html
+#: users/templates/users/sign_up_confirm.html
+#: users/templates/users/sign_up_sent.html
+msgid "Log in"
+msgstr "Hasi saioa"
+
+#: fedi/templates/fedi/components/remote_follow.html
+msgid "On Mastodon or elsewhere?"
+msgstr ""
+
+#: fedi/templates/fedi/components/remote_follow.html
+#, fuzzy
+msgid "Your server"
+msgstr "Beste zerbitzari bat"
 
 #: fedi/templates/fedi/components/remote_list_row.html
 #: fedi/templates/fedi/remote_list.html
@@ -1671,6 +1702,15 @@ msgstr "%(handle)s isilarazi duzu."
 #, python-format
 msgid "You unmuted %(handle)s."
 msgstr "%(handle)s erabiltzaileari isilaraztea kendu diozu."
+
+#: fedi/views_interactions.py
+msgid "Type the name of your server, like mastodon.social."
+msgstr ""
+
+#: fedi/views_interactions.py
+#, fuzzy
+msgid "Accounts on that server can't follow from there."
+msgstr "Lehen aldiz ezagututako beste zerbitzarietako kontuak"
 
 #: imports/decisions.py imports/services.py
 msgid "Nothing here answers to this title."
@@ -8726,12 +8766,6 @@ msgstr "Inportazioa baztertu da."
 msgid "Logout"
 msgstr "Saioa amaitu"
 
-#: moviebuff/templates/moviebuff/components/nav.html
-#: moviebuff/templates/moviebuff/landing.html
-#: users/templates/users/register.html
-msgid "Register"
-msgstr "Erregistratu"
-
 #: moviebuff/templates/moviebuff/components/nav_badge.html
 msgid "unread notification"
 msgid_plural "unread notifications"
@@ -9985,14 +10019,6 @@ msgstr "Markatu ikusitako gisa…"
 #: movies/templates/movies/movie_details.html
 msgid "Log in to track this movie, rate it and write a review."
 msgstr "Hasi saioa film honen jarraipena egiteko, baloratzeko eta iritzia idazteko."
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/log_card.html users/templates/users/login.html
-#: users/templates/users/register.html
-#: users/templates/users/sign_up_confirm.html
-#: users/templates/users/sign_up_sent.html
-msgid "Log in"
-msgstr "Hasi saioa"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html

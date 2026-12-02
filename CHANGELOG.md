@@ -12,6 +12,7 @@
 - Your days follow your own time zone, taken from your browser or chosen in Settings.
 - Pornography, erotica, hentai and ecchi can be hidden, blurred or shown, by the server and each member.
 - Follow or answer from MovieBuff what you find on Mastodon, through its "follow from your server".
+- Visitors can follow a member from their own Mastodon or other server.
 
 ### Changed
 

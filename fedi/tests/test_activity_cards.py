@@ -302,7 +302,8 @@ class RenderedCardTests(TestCase):
     def test_the_menu_sits_with_everything_else_that_may_be_done(self):
         shelved(user=self.user, movie=self.movie)
         body = self.client.get(f"/users/{self.user.username}?tab=activity").content.decode()
-        self.assertLess(body.index('class="activity-bar"'), body.index("menu-disclosure"))
+        card = body[body.index("<article") :]
+        self.assertLess(card.index('class="activity-bar"'), card.index("menu-disclosure"))
 
     def test_a_card_says_when_in_the_room_the_line_has(self):
         shelved(user=self.user, movie=self.movie)

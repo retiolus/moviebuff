@@ -15,8 +15,10 @@ User-agent: SemrushBot
 Disallow: /
 
 # A person's page and the links that open a title by its TMDB number lead to
-# titles this server does not hold: a graph with no end.
+# titles this server does not hold: a graph with no end. Following from another
+# server asks that server what it runs.
 User-agent: *
 Disallow: /people/
 Disallow: /movies/search/tmdb/
 Disallow: /tv/tmdb/
+Disallow: /users/*/remote-follow

@@ -398,11 +398,14 @@ def _nodeinfo_href(links) -> str:
     return found.get("2.1") or found.get("2.0", "")
 
 
-def _dialled_document(url: str, *, headers: dict, timeout: float):
+def _dialled_document(
+    url: str, *, headers: dict, timeout: float, body_seconds: float | None = None
+):
     """GET ``url`` at an address it has been checked at, and return the JSON it answers.
 
     Dials what was judged, not the name again (:mod:`moviebuff.dialling`); oversized raises.
     """
+    body_seconds = FETCH_BODY_SECONDS if body_seconds is None else body_seconds
     addresses = checked_addresses(url)
     if not addresses:
         raise requests.exceptions.InvalidURL(f"Refusing to fetch {url}")
@@ -411,12 +414,12 @@ def _dialled_document(url: str, *, headers: dict, timeout: float):
         addresses,
         headers=headers,
         timeout=timeout,
-        within=timeout + FETCH_BODY_SECONDS,
+        within=timeout + body_seconds,
         stream=True,
     )
     try:
         response.raise_for_status()
-        body = read_capped(response, FETCH_MAX_BYTES, seconds=FETCH_BODY_SECONDS)
+        body = read_capped(response, FETCH_MAX_BYTES, seconds=body_seconds)
     finally:
         response.close()
     if len(body) > FETCH_MAX_BYTES:
@@ -458,6 +461,37 @@ def nodeinfo_of_host(host: str, endpoint: str = "") -> dict:
 
         software_read(server_of(f"https://{host}"), document)
     return document
+
+
+# A visitor waits on this read: each of its two hops gets this to answer and as long for its body.
+SOFTWARE_READ_SECONDS = 1.0
+SOFTWARE_KEPT_FOR = 24 * 3600
+
+
+def software_named(host: str, *, may_ask: Callable[[], bool]) -> str:
+    """Return what ``host``'s NodeInfo says it runs, or ``""``; asked only when ``may_ask()``.
+
+    Read on that host alone, kept a day, a silence too; nothing of it is written down here.
+    """
+    key = f"fedi:software:{host}"
+    known = cache.get(key)
+    if known is not None or not may_ask():
+        return known or ""
+    name = ""
+    headers = {"Accept": "application/json", "User-Agent": user_agent()}
+    quick = {"timeout": SOFTWARE_READ_SECONDS, "body_seconds": SOFTWARE_READ_SECONDS}
+    try:
+        found = _dialled_document(f"https://{host}/.well-known/nodeinfo", headers=headers, **quick)
+        href = _nodeinfo_href(found.get("links") if isinstance(found, dict) else None)
+        if href and server_of(href) == host:
+            document = _dialled_document(href, headers=headers, **quick)
+            software = document.get("software") if isinstance(document, dict) else None
+            named = software.get("name") if isinstance(software, dict) else None
+            name = named[:64] if isinstance(named, str) else ""
+    except (requests.RequestException, ValueError, KeyError, RecursionError):
+        name = ""
+    cache.set(key, name, SOFTWARE_KEPT_FOR)
+    return name
 
 
 def _actor_nodeinfo(actor_id: str, data: dict) -> dict:

@@ -52,6 +52,11 @@ urlpatterns = [
         name="follow_state_user",
     ),
     path("users/<str:username>/outbox", views.outbox, name="outbox"),
+    path(
+        "users/<str:username>/remote-follow",
+        views_interactions.remote_follow,
+        name="remote_follow",
+    ),
     path("users/<str:username>/shelf/<str:shelf>", views.shelf, name="shelf"),
     path("users/<str:username>/followers", views.followers, name="followers"),
     path(

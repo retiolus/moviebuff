@@ -1,8 +1,9 @@
 {% load i18n %}{% comment %}
 The follow button, and Mute, Block and Report in a menu (blocking asks on its own page first).
-Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere); a visitor gets only the follow button.
+Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere), `remote_follow` (a visitor's Follow).
 {% endcomment %}<div class="account-controls d-flex align-items-start gap-2">
 {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
+{% if remote_follow %}{% include 'fedi/components/remote_follow.html' %}{% endif %}
 {% if controls.can_act %}
 {% if controls.blocked %}
 <form method="post" action="{% url 'unblock_account' %}">

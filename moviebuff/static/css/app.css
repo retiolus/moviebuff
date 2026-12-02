@@ -611,6 +611,12 @@ a > .ellipsis::after { content: "…"; }
 
 .account-controls .follow-panel > p { text-align: right; }
 
+.menu-disclosure[open] > .remote-follow { width: min(21rem, calc(100vw - 2rem)); }
+
+.remote-follow-elsewhere > summary { cursor: pointer; list-style: none; }
+
+.remote-follow-elsewhere > summary::-webkit-details-marker { display: none; }
+
 .menu-disclosure .dropdown-item { cursor: pointer; }
 
 .menu-disclosure .dropdown-item .bi { margin-right: 0.35em; }

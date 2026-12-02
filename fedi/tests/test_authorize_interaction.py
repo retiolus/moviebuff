@@ -4,14 +4,17 @@ import uuid
 from unittest.mock import patch
 from urllib.parse import quote
 
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from fedi.answers import writer_of
-from fedi.models import FediRemoteActivity, FediRemoteActor
+from fedi.models import FediRemoteActivity, FediRemoteActor, FediServer
 from fedi.services.blocks import block
+from fedi.services.domains import SUSPEND, block_domain
 from fedi.services.remote_sync import record_remote_activity
 from notifications.tests.harness import a_member
+from users.invitations import via_token
 from users.models import Restriction
 from users.services_restrictions import restrict
 
@@ -159,3 +162,133 @@ class AuthorizeInteractionTests(TestCase):
             links["http://ostatus.org/schema/1.0/subscribe"]["template"],
             "https://example.com/authorize_interaction?uri={uri}",
         )
+
+
+@override_settings(
+    ACTIVITYPUB_ENABLED=True,
+    ACTIVITYPUB_DOMAIN="https://example.com",
+    ROOT_URLCONF="moviebuff.urls",
+)
+class AVisitorFollowsFromTheirServerTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.maya = a_member("maya")
+
+    def setUp(self):
+        # The visitor's budget of servers asked is counted in the cache.
+        cache.clear()
+
+    def sent_to(self, server, username="maya", *, runs="", **headers):
+        """Follow ``username`` from ``server``; ``runs`` is what its NodeInfo would say."""
+
+        def read(url, **kwargs):
+            if url.endswith("/.well-known/nodeinfo"):
+                host = url.split("/")[2]
+                return {"links": [{"rel": "x/2.1", "href": f"https://{host}/nodeinfo/2.1"}]}
+            return {"software": {"name": runs}}
+
+        with patch("fedi.utils._dialled_document", side_effect=read) as asked:
+            response = self.client.get(
+                reverse("remote_follow", args=[username]), {"server": server}, headers=headers
+            )
+        self.asked = [call.args[0] for call in asked.call_args_list]
+        return response
+
+    def test_a_visitor_is_offered_to_follow_from_their_server_and_a_member_is_not(self):
+        quiet = a_member("quiet")
+        quiet.userprofile.fedi_enabled = False
+        quiet.userprofile.save()
+        form = f'action="{reverse("remote_follow", args=["maya"])}"'
+
+        page = self.client.get("/users/maya")
+        self.assertContains(page, form)
+        self.assertContains(page, f"?via={quote(via_token(self.maya), safe='')}")
+        self.assertNotContains(self.client.get("/users/quiet"), "remote-follow")
+        self.client.force_login(a_member("ines"))
+        self.assertNotContains(self.client.get("/users/maya"), form)
+
+    def test_the_visitor_is_sent_to_their_server_with_the_account(self):
+        there = "https://mastodon.social/authorize_interaction?uri=https%3A%2F%2Fexample.com%2Fusers%2Fmaya"
+        for server in ("mastodon.social", " @me@Mastodon.Social ", "https://mastodon.social/@me"):
+            with self.subTest(server):
+                self.assertRedirects(self.sent_to(server), there, fetch_redirect_response=False)
+
+    def test_a_server_met_here_is_sent_to_the_page_its_software_has(self):
+        actor = "https%3A%2F%2Fexample.com%2Fusers%2Fmaya"
+        for host, software, page in (
+            ("pleroma.example", "akkoma", f"ostatus_subscribe?acct={actor}"),
+            ("books.example", "bookwyrm", f"ostatus_subscribe?acct={actor}"),
+            ("misskey.example", "Misskey", f"authorize-follow?acct={actor}"),
+            ("films.example", "moviebuff", f"authorize_interaction?uri={actor}"),
+            ("neodb.example", "neodb", "search?q=%40maya%40example.com"),
+        ):
+            with self.subTest(software):
+                FediServer.objects.create(host=host, software=software)
+                self.assertRedirects(
+                    self.sent_to(host), f"https://{host}/{page}", fetch_redirect_response=False
+                )
+
+    def test_a_server_never_met_is_asked_what_it_runs_only_from_this_page_and_in_budget(self):
+        actor = "https%3A%2F%2Fexample.com%2Fusers%2Fmaya"
+        response = self.sent_to("books.example", runs="BookWyrm")
+        self.assertRedirects(
+            response,
+            f"https://books.example/ostatus_subscribe?acct={actor}",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(len(self.asked), 2)
+        self.sent_to("books.example", runs="BookWyrm")
+        self.assertEqual(self.asked, [], "kept a day")
+        # What it said is not written down: nobody can fill the list of servers by asking.
+        self.assertFalse(FediServer.objects.filter(host="books.example").exists())
+
+        FediServer.objects.create(host="known.example", software="mastodon")
+        self.sent_to("known.example", runs="akkoma")
+        self.assertEqual(self.asked, [])
+
+        mastodon = f"https://other.example/authorize_interaction?uri={actor}"
+        self.assertRedirects(
+            self.sent_to("other.example", runs="akkoma", sec_fetch_site="cross-site"),
+            mastodon,
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.asked, [], "a page elsewhere makes nothing be asked")
+        with patch("fedi.views_interactions.within_budget", return_value=False):
+            self.assertRedirects(
+                self.sent_to("other.example", runs="akkoma"),
+                mastodon,
+                fetch_redirect_response=False,
+            )
+        self.assertEqual(self.asked, [])
+
+    def test_its_nodeinfo_is_read_on_that_server_alone(self):
+        def read(url, **kwargs):
+            return {"links": [{"rel": "x/2.1", "href": "https://elsewhere.example/nodeinfo"}]}
+
+        with patch("fedi.utils._dialled_document", side_effect=read) as asked:
+            response = self.client.get(
+                reverse("remote_follow", args=["maya"]), {"server": "odd.example"}
+            )
+        self.assertEqual(asked.call_count, 1)
+        self.assertIn("/authorize_interaction?", response.url)
+
+    def test_what_names_no_server_brings_them_back_and_this_one_signs_them_in(self):
+        for server in ("", "not a server", "localhost", "127.0.0.1", "10.0.0.10", "https://[x"):
+            with self.subTest(server):
+                self.assertRedirects(
+                    self.sent_to(server), "/users/maya", fetch_redirect_response=False
+                )
+        response = self.sent_to("example.com")
+        self.assertRedirects(
+            response, f"{reverse('login')}?next=%2Fusers%2Fmaya", fetch_redirect_response=False
+        )
+
+    def test_nobody_is_sent_to_follow_a_hidden_member_nor_from_a_suspended_server(self):
+        block_domain(domain="kept.example", severity=SUSPEND)
+        self.assertRedirects(
+            self.sent_to("kept.example"), "/users/maya", fetch_redirect_response=False
+        )
+        self.assertEqual(self.asked, [])
+
+        restrict(self.maya, restriction=Restriction.SUSPENDED)
+        self.assertEqual(self.sent_to("mastodon.social").status_code, 404)

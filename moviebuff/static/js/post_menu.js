@@ -29,6 +29,10 @@
         if (!open || (event.key !== 'Escape' && !open.contains(event.target))) {
             return;
         }
+        /* A field typed into keeps its own keys. */
+        if (event.key !== 'Escape' && event.target.matches('input, textarea, select')) {
+            return;
+        }
         event.preventDefault();
         event.stopPropagation();
         var toggle = open.querySelector('summary');

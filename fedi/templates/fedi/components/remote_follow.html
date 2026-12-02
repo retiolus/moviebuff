@@ -1,0 +1,26 @@
+{% load i18n sign_ups %}{% comment %}
+A visitor's Follow: an account here first; one elsewhere is sent to its own server to follow from there.
+Reads `profile_user`, `remote_follow` (where the server form goes) and `log_in` (back here once signed in).
+{% endcomment %}<details class="menu-disclosure menu-disclosure-end">
+  <summary class="btn btn-primary btn-sm"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% translate "Follow" %}</summary>
+  <div class="dropdown-menu remote-follow p-3">
+    <p class="fw-semibold mb-2">{% blocktranslate with name=profile_user.userprofile.name %}Follow {{ name }}{% endblocktranslate %}</p>
+    <div class="d-flex gap-2 mb-2">
+      {% sign_ups_open as open %}{% if open %}
+      <a class="btn btn-primary btn-sm flex-fill" href="{% url 'register' %}?via={{ profile_user|via_token|urlencode }}">{% translate "Register" %}</a>
+      {% endif %}
+      <a class="btn btn-outline-secondary btn-sm flex-fill" href="{{ log_in }}">{% translate "Log in" %}</a>
+    </div>
+    <details class="remote-follow-elsewhere">
+      <summary class="small text-secondary text-decoration-underline">{% translate "On Mastodon or elsewhere?" %}</summary>
+      <form class="mt-2" method="get" action="{{ remote_follow }}" target="_blank" rel="noopener">
+        {% translate "Your server" as server_label %}
+        <div class="input-group input-group-sm">
+          <input class="form-control" name="server" placeholder="mastodon.social" aria-label="{{ server_label }}" required
+                 autocomplete="url" autocapitalize="none" spellcheck="false">
+          <button type="submit" class="btn btn-outline-secondary">{% translate "Follow" %}</button>
+        </div>
+      </form>
+    </details>
+  </div>
+</details>
