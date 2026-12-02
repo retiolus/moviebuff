@@ -1,6 +1,6 @@
 {% load i18n %}{% comment %}
 The follow button, and Mute, Block and Report in a menu (blocking asks on its own page first).
-Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere), `remote_follow` (a visitor's Follow).
+Reads `follow`, `controls`, `link` (the page's address), `moderate_url`, `moderate_id` (account elsewhere), `remote_follow` (a visitor's Follow).
 {% endcomment %}<div class="account-controls d-flex align-items-start gap-2">
 {% if not controls.apart %}{% include 'fedi/components/follow_button.html' %}{% endif %}
 {% if remote_follow %}{% include 'fedi/components/remote_follow.html' %}{% endif %}
@@ -19,6 +19,8 @@ Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere), `
     <i class="bi bi-three-dots" aria-hidden="true"></i>
   </summary>
   <div class="dropdown-menu">
+    {% include 'moviebuff/components/link_entries.html' with url=link %}
+    <div class="dropdown-divider link-copy"></div>
     {% if not controls.blocked %}
     <form method="post" action="{% if controls.muted %}{% url 'unmute_account' %}{% else %}{% url 'mute_account' %}{% endif %}">
       {% csrf_token %}
@@ -45,6 +47,8 @@ Reads `follow`, `controls`, `moderate_url`, `moderate_id` (account elsewhere), `
     {% endif %}
   </div>
 </details>
+{% else %}
+{% include 'moviebuff/components/link_menu.html' with url=link %}
 {% endif %}
 </div>
 {% if controls.blocked %}

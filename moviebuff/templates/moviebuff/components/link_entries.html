@@ -1,0 +1,9 @@
+{% load i18n %}
+{% comment %}Takes `url`. Both need script and are hidden without it; Share link… only where the device has a share sheet.{% endcomment %}
+<button type="button" class="dropdown-item link-share" data-share-link="{{ url }}">
+    <i class="bi bi-box-arrow-up" aria-hidden="true"></i> {% translate "Share link…" %}
+</button>
+<button type="button" class="dropdown-item link-copy" data-copy-link="{{ url }}"
+        data-copied-label="{% translate 'Link copied' %}" data-refused-label="{% translate "Couldn't copy" %}">
+    <i class="bi bi-clipboard" aria-hidden="true"></i> <span class="link-copy-label">{% translate "Copy link" %}</span>
+</button>

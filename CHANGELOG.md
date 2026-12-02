@@ -13,6 +13,7 @@
 - Pornography, erotica, hentai and ecchi can be hidden, blurred or shown, by the server and each member.
 - Follow or answer from MovieBuff what you find on Mastodon, through its "follow from your server".
 - Visitors can follow a member from their own Mastodon or other server.
+- Share or copy the link of a profile, title, person, list or post, from the installed app too.
 
 ### Changed
 

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 21:37+0100\n"
+"POT-Creation-Date: 2026-12-02 22:08+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -2907,10 +2907,6 @@ msgstr "Zurekin partekatua"
 msgid "Edit"
 msgstr "Editatu"
 
-#: lists/templates/lists/detail.html lists/templates/lists/share.html
-msgid "Share"
-msgstr "Partekatu"
-
 #: lists/templates/lists/detail.html
 msgid "Delete this list? The movies and series stay on the site."
 msgstr "Ezabatu zerrenda hau? Filmak eta telesailak gunean geldituko dira."
@@ -2944,6 +2940,10 @@ msgstr "Editatu %(name)s"
 #, python-format
 msgid "Share %(name)s"
 msgstr "Partekatu %(name)s"
+
+#: lists/templates/lists/share.html
+msgid "Share"
+msgstr "Partekatu"
 
 #: lists/templates/lists/share.html
 msgid "Anyone can already see it. Sharing lets someone edit it, or keeps them on it if you make it private later."
@@ -8663,6 +8663,29 @@ msgctxt "movies and series"
 msgid "All"
 msgstr "Guztiak"
 
+#: moviebuff/templates/moviebuff/components/link_entries.html
+#, fuzzy
+msgid "Share link…"
+msgstr "Partekatu"
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Link copied"
+msgstr "Esteka kopiatu da"
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Couldn't copy"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Copy link"
+msgstr "Kopiatu esteka"
+
+#: moviebuff/templates/moviebuff/components/link_menu.html
+#, fuzzy
+msgctxt "page menu"
+msgid "More"
+msgstr "Gehiago"
+
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #, python-format
 msgid "seen %(day)s"
@@ -8894,6 +8917,17 @@ msgstr "Beste aukera batzuk"
 #: moviebuff/templates/moviebuff/components/service_roads.html
 msgid "Nothing is added until you have looked at it."
 msgstr "Ez da ezer gehituko harik eta zuk begiratu arte."
+
+#: moviebuff/templates/moviebuff/components/share_menu.html
+#, fuzzy
+msgctxt "share menu"
+msgid "Share"
+msgstr "Partekatu"
+
+#: moviebuff/templates/moviebuff/components/share_menu.html
+#, fuzzy
+msgid "With accounts…"
+msgstr "Zein kontu"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "How to show this shelf"
@@ -9309,14 +9343,6 @@ msgstr "Gehiago"
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open the original post"
 msgstr "Ireki jatorrizko argitalpena"
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Link copied"
-msgstr "Esteka kopiatu da"
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Copy link"
-msgstr "Kopiatu esteka"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open the list"

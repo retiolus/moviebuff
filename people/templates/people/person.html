@@ -30,7 +30,10 @@
 
     <div class="person-hero-head">
       {% if person.known_for_department %}<p class="person-trade">{{ known_for }}</p>{% endif %}
-      <h1 class="person-name">{{ person.name }}</h1>
+      <div class="title-with-menu">
+        <h1 class="person-name">{{ person.name }}</h1>
+        {% include 'moviebuff/components/link_menu.html' with url=person.get_absolute_url %}
+      </div>
       <ul class="person-meta list-inline mb-0">
         {% if birthday %}
           <li class="list-inline-item">{% blocktranslate with born=birthday|date:"DATE_FORMAT" %}Born {{ born }}{% endblocktranslate %}</li>

@@ -256,6 +256,7 @@ class PersonPageTests(TestCase):
         # No biography in the language asked: the English one stands in.
         self.assertContains(response, "Born.")
         self.assertEqual(Person.objects.get(pk=self.person.pk).name, "Ben Stiller")
+        self.assertContains(response, f'data-copy-link="{self.person.get_absolute_url()}"')
         # Talk shows are left out, appearances last, undated titles after dated ones.
         self.assertNotIn("Late Night", body)
         self.assertLess(body.index("Zoolander"), body.index("A Rumour"))

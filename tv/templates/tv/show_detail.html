@@ -24,11 +24,14 @@
 
     <div class="title-main">
       <div class="title-head">
-        <h1 class="tv-title mb-3">
-          {{ show.display_title }}{% if show.first_air_date %}
-            <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
-          {% endif %}
-        </h1>
+        <div class="title-with-menu">
+          <h1 class="tv-title mb-3">
+            {{ show.display_title }}{% if show.first_air_date %}
+              <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
+            {% endif %}
+          </h1>
+          {% include 'moviebuff/components/link_menu.html' with url=show.get_absolute_url %}
+        </div>
         {% include 'people/components/byline.html' %}
       </div>
 

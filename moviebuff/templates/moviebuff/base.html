@@ -15,7 +15,7 @@
     <link href="{% static 'css/bootstrap-bridge.css' %}" rel="stylesheet">
     <link href="{% static 'css/app.css' %}" rel="stylesheet">
     {% comment %}Set before the page is drawn, so the hidden control never appears and vanishes.{% endcomment %}
-    <script nonce="{{ csp_nonce }}">document.documentElement.setAttribute('data-scripted', '');</script>
+    <script nonce="{{ csp_nonce }}">document.documentElement.setAttribute('data-scripted', ''); if (navigator.share) { document.documentElement.setAttribute('data-shares', ''); } if (navigator.clipboard) { document.documentElement.setAttribute('data-copies', ''); }</script>
     {% comment %}Runs before the body is drawn so a dark reader sees no white flash; the manifest is swapped too, for the installed app's bar colour.{% endcomment %}
     <script nonce="{{ csp_nonce }}">
         (function (root) {

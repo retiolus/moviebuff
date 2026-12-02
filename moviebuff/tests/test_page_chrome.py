@@ -9,9 +9,11 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from fedi.models import FediRemoteActor
+from fedi.audience import PUBLIC_AUDIENCE
+from fedi.models import FediRemoteActor, FediRemoteList
 from lists.models import List, ListEntry
 from movies.models import Movie, Watched, Watchlist
+from tv.models import TvEpisode, TvSeason, TvShow
 
 H1 = re.compile(r"<h1[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
 TITLE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
@@ -168,6 +170,57 @@ class EveryPageTests(TestCase):
                 body = response.content.decode()
                 self.assertEqual(body.count('id="tab-panel"'), panels)
                 self.assertEqual(body.count("<div"), body.count("</div>"))
+
+    def test_a_page_about_one_thing_offers_its_own_address_to_copy_or_share(self):
+        # The installed app has no address bar: js/post_menu.js copies or shares what these carry.
+        show = TvShow.objects.create(title="Severance")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        episode = TvEpisode.objects.create(season=season, episode_number=1)
+        get_user_model().objects.create_user(username="bob")
+        peer = FediRemoteActor.objects.create(
+            id="https://peer.example/users/carol", username="carol", host="peer.example"
+        )
+        kept = FediRemoteList.objects.create(
+            remote_actor=peer,
+            note_id="https://peer.example/notes/1",
+            list_id="https://peer.example/lists/1",
+            href="https://peer.example/lists/1",
+            name="Noir",
+            audience=PUBLIC_AUDIENCE,
+            published=timezone.now(),
+            updated=timezone.now(),
+        )
+        movie = Movie.objects.get().get_absolute_url()
+        alice = reverse("actor", args=["alice"])
+        # Alice's own page, then the menu of an account the reader may act on, here and elsewhere.
+        member = [
+            alice,
+            reverse("actor", args=["bob"]),
+            reverse("remote_profile", args=["peer.example", "carol"]),
+            movie,
+            show.get_absolute_url(),
+            season.get_absolute_url(),
+            episode.get_absolute_url(),
+            self.list.get_absolute_url(),
+            kept.get_absolute_url(),
+        ]
+        # A visitor may act on no account: the page has a menu of its own.
+        for reader, paths in ((self.user, member), (None, [alice, movie])):
+            if reader:
+                self.client.force_login(reader)
+            else:
+                self.client.logout()
+            for path in paths:
+                with (
+                    self.subTest(path=path, member=bool(reader)),
+                    patch("movies.views.refresh_movie"),
+                    patch("tv.views.ensure_show"),
+                    patch("tv.views.ensure_season", return_value=None),
+                    patch("fedi.views.sync_is_due", return_value=False),
+                ):
+                    body = self.client.get(path).content.decode()
+                    self.assertEqual(body.count(f'data-copy-link="{path}"'), 1)
+                    self.assertEqual(body.count(f'data-share-link="{path}"'), 1)
 
     def test_the_landing_page_is_whole_for_the_guest_it_is_written_for(self):
         body = self.client.get(reverse("home")).content.decode()

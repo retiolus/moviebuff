@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 21:37+0100\n"
+"POT-Creation-Date: 2026-12-02 22:08+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2841,10 +2841,6 @@ msgstr "Où l’on vous invite"
 msgid "Edit"
 msgstr "Modifier"
 
-#: lists/templates/lists/detail.html lists/templates/lists/share.html
-msgid "Share"
-msgstr "Inviter"
-
 #: lists/templates/lists/detail.html
 msgid "Delete this list? The movies and series stay on the site."
 msgstr "Supprimer cette liste ? Les films et séries restent sur le site."
@@ -2878,6 +2874,10 @@ msgstr "Modifier %(name)s"
 #, python-format
 msgid "Share %(name)s"
 msgstr "Inviter sur %(name)s"
+
+#: lists/templates/lists/share.html
+msgid "Share"
+msgstr "Inviter"
 
 #: lists/templates/lists/share.html
 msgid "Anyone can already see it. Sharing lets someone edit it, or keeps them on it if you make it private later."
@@ -8571,6 +8571,27 @@ msgctxt "movies and series"
 msgid "All"
 msgstr "Tout"
 
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Share link…"
+msgstr "Partager le lien…"
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Link copied"
+msgstr "Lien copié"
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Couldn't copy"
+msgstr "Copie impossible"
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Copy link"
+msgstr "Copier le lien"
+
+#: moviebuff/templates/moviebuff/components/link_menu.html
+msgctxt "page menu"
+msgid "More"
+msgstr "Plus"
+
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #, python-format
 msgid "seen %(day)s"
@@ -8799,6 +8820,15 @@ msgstr "Autres façons"
 #: moviebuff/templates/moviebuff/components/service_roads.html
 msgid "Nothing is added until you have looked at it."
 msgstr "Rien n'est ajouté avant que vous l'ayez vérifié."
+
+#: moviebuff/templates/moviebuff/components/share_menu.html
+msgctxt "share menu"
+msgid "Share"
+msgstr "Partager"
+
+#: moviebuff/templates/moviebuff/components/share_menu.html
+msgid "With accounts…"
+msgstr "Avec des comptes…"
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "How to show this shelf"
@@ -9193,14 +9223,6 @@ msgstr "Plus"
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open the original post"
 msgstr "Ouvrir la publication d'origine"
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Link copied"
-msgstr "Lien copié"
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Copy link"
-msgstr "Copier le lien"
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open the list"

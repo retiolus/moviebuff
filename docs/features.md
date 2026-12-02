@@ -169,6 +169,7 @@ See [federation.md](federation.md) for what travels between servers.
 - **Installs like an app** from the browser, full screen from a phone's home screen, with an offline page.
 - On a phone, swipe sideways between tabs, unless turned off in Settings › Account. A strip of tabs wider than the screen fades where more lie beyond, with an arrow to scroll on.
 - In the installed app, a page that takes a moment shows a bar across the top; the same link or form sent again meanwhile is ignored.
+- **Share link… and Copy link**, for the installed app has no address bar: in the ⋯ beside a title, a person or your own Settings, in the ⋯ of another account and of a post, and under Share on a list. Share link… opens the device's share sheet, where it has one. What came from another server is shared as its page here.
 - **English or French**, chosen per account; titles and summaries are shown in your language when TMDB has them.
 - **Light or dark**, or follow your device, in Settings › Account.
 - A server can give MovieBuff a look of its own (see [theming.md](theming.md)).

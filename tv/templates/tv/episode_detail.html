@@ -16,10 +16,13 @@
   <div class="tv-episode-layout">
 
     <div class="tv-episode-head">
-      <h1 class="tv-title h2 mb-3">
-        <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
-        {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
-      </h1>
+      <div class="title-with-menu">
+        <h1 class="tv-title h2 mb-3">
+          <span class="tv-episode-tag text-secondary">{{ episode_code }}</span>
+          {% if episode.display_name %}{{ episode.display_name }}{% else %}{% blocktranslate with number=episode.episode_number %}Episode {{ number }}{% endblocktranslate %}{% endif %}
+        </h1>
+        {% include 'moviebuff/components/link_menu.html' with url=episode.get_absolute_url %}
+      </div>
       {% include 'people/components/byline.html' %}
     </div>
 

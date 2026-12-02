@@ -643,9 +643,25 @@ a > .ellipsis::after { content: "…"; }
     font-size: 0.8125rem;
 }
 
-.activity-copy { display: none; }
+.link-copy,
+.link-share,
+.link-menu { display: none; }
 
-[data-scripted] .activity-copy { display: block; }
+[data-copies] .link-copy,
+[data-shares] .link-share,
+[data-copies] .link-menu,
+[data-shares] .link-menu { display: block; }
+
+.title-with-menu {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.title-with-menu > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
 
 .activity-posted {
     margin: 0.375rem 0.25rem 0;

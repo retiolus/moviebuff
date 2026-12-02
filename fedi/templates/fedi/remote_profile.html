@@ -16,7 +16,8 @@ An account on another server, drawn as much like a local one as its server tells
       <p class="text-secondary mb-0">@{{ remote_actor.username }}@{{ remote_actor.host }}</p>
     </div>
     {% if MODERATES.accounts %}{% url 'moderation_remote_account' as moderate_url %}{% endif %}
-    {% include 'fedi/components/account_controls.html' with moderate_id=remote_actor.id %}
+    {% url 'remote_profile' remote_actor.host remote_actor.username as page_link %}
+    {% include 'fedi/components/account_controls.html' with moderate_id=remote_actor.id link=page_link %}
 </header>
 
 {% if summary_html %}

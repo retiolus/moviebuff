@@ -25,7 +25,10 @@
     </div>
 
     <div class="col-12 col-md-8 col-lg-9">
-      <h1 class="tv-title mb-3">{{ season_label }}</h1>
+      <div class="title-with-menu">
+        <h1 class="tv-title mb-3">{{ season_label }}</h1>
+        {% include 'moviebuff/components/link_menu.html' with url=season.get_absolute_url %}
+      </div>
 
       {% comment %}What a tick redraws: the list and the card that counts it.{% endcomment %}
       <div id="tv-season-live" class="row g-4 g-lg-5">

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 21:37+0100\n"
+"POT-Creation-Date: 2026-12-02 22:08+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -2843,10 +2843,6 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-#: lists/templates/lists/detail.html lists/templates/lists/share.html
-msgid "Share"
-msgstr ""
-
 #: lists/templates/lists/detail.html
 msgid "Delete this list? The movies and series stay on the site."
 msgstr ""
@@ -2879,6 +2875,10 @@ msgstr ""
 #: lists/templates/lists/share.html
 #, python-format
 msgid "Share %(name)s"
+msgstr ""
+
+#: lists/templates/lists/share.html
+msgid "Share"
 msgstr ""
 
 #: lists/templates/lists/share.html
@@ -8573,6 +8573,27 @@ msgctxt "movies and series"
 msgid "All"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Share link…"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Link copied"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Couldn't copy"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/link_entries.html
+msgid "Copy link"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/link_menu.html
+msgctxt "page menu"
+msgid "More"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/list_entry_line.html
 #, python-format
 msgid "seen %(day)s"
@@ -8800,6 +8821,15 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/service_roads.html
 msgid "Nothing is added until you have looked at it."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/share_menu.html
+msgctxt "share menu"
+msgid "Share"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/share_menu.html
+msgid "With accounts…"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
@@ -9194,14 +9224,6 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html
 msgid "Open the original post"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Link copied"
-msgstr ""
-
-#: moviebuff/templates/moviebuff/partials/activity_menu.html
-msgid "Copy link"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/partials/activity_menu.html

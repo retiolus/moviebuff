@@ -23,11 +23,15 @@
       <a href="{% url 'followers' profile_user.username %}">{% blocktranslate count counter=follow_counts.followers %}<strong>{{ counter }}</strong> follower{% plural %}<strong>{{ counter }}</strong> followers{% endblocktranslate %}</a>
     </p>
   </div>
+  {% url 'actor' profile_user.username as page_link %}
   {% if is_owner %}
-    <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
+    <div class="d-flex gap-2 ms-auto">
+      <a class="btn btn-sm btn-outline-secondary" href="{% url 'settings' %}"><i class="bi bi-gear me-1" aria-hidden="true"></i>{% translate "Settings" %}</a>
+      {% include 'moviebuff/components/link_menu.html' with url=page_link %}
+    </div>
   {% else %}
     {% if MODERATES.members %}{% url 'moderation_local_account' profile_user.username as moderate_url %}{% endif %}
-    {% include 'fedi/components/account_controls.html' %}
+    {% include 'fedi/components/account_controls.html' with link=page_link %}
   {% endif %}
 </header>
 

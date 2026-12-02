@@ -24,11 +24,14 @@
 
     <div class="title-main">
       <div class="title-head">
-        <h1 class="movie-title mb-4">
-          {{ movie.display_title }}{% if movie.release_date %}
-            <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
-          {% endif %}
-        </h1>
+        <div class="title-with-menu">
+          <h1 class="movie-title mb-4">
+            {{ movie.display_title }}{% if movie.release_date %}
+              <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
+            {% endif %}
+          </h1>
+          {% include 'moviebuff/components/link_menu.html' with url=movie.get_absolute_url %}
+        </div>
         {% include 'people/components/byline.html' %}
       </div>
 

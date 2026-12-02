@@ -31,17 +31,15 @@
         {% endif %}
       </p>
     </div>
-    {% if can_edit or role %}
     <div class="d-flex flex-wrap gap-2">
       {% if can_edit %}
       <a class="btn btn-sm btn-outline-secondary" href="{% url 'list_edit' lst.pk %}">
         <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% translate "Edit" %}
       </a>
       {% endif %}
+      {% if can_manage %}{% url 'list_share' lst.pk as members_url %}{% endif %}
+      {% include 'moviebuff/components/share_menu.html' with url=lst.get_absolute_url %}
       {% if can_manage %}
-      <a class="btn btn-sm btn-outline-secondary" href="{% url 'list_share' lst.pk %}">
-        <i class="bi bi-person-plus me-1" aria-hidden="true"></i>{% translate "Share" %}
-      </a>
       {% translate "Delete this list? The movies and series stay on the site." as confirm_delete %}
       <form method="post" action="{% url 'list_delete' lst.pk %}"
             data-confirm="{{ confirm_delete }}">
@@ -61,7 +59,6 @@
       {% endif %}{% endfor %}
       {% endif %}
     </div>
-    {% endif %}
   </div>
   {% if lst.description %}
   <div class="text-secondary mt-3 mb-0 list-description">{{ lst.description|folded|linebreaksbr }}</div>

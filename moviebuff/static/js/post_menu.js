@@ -1,5 +1,5 @@
 /* Closes the <details> menus on outside click, Escape or another opening; arrows move between entries.
- * The copy-link entry is hidden until this runs: the clipboard is reachable from script only.
+ * The link entries are hidden until this runs: the clipboard and the share sheet are reachable from script only.
  */
 (function () {
     'use strict';
@@ -65,25 +65,75 @@
         entries[next].focus();
     }, true);
 
+    function linkOf(button, attribute) {
+        return new URL(button.getAttribute(attribute), window.location.href).href;
+    }
+
+    /* Called within the tap itself: the share sheet refuses to open once anything was awaited. */
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('[data-share-link]') : null;
+        if (!button || !navigator.share) {
+            return;
+        }
+        var menu = button.closest('details');
+        navigator.share({ url: linkOf(button, 'data-share-link') }).then(function () {
+            if (menu) {
+                menu.open = false;
+            }
+        }, function () {
+            /* Closing the sheet rejects too: nothing to say. */
+        });
+    });
+
+    /* One region for the whole page: a label changing inside the focused button is read twice or not at all. */
+    var status = document.createElement('div');
+    status.className = 'visually-hidden';
+    status.setAttribute('role', 'status');
+    document.body.appendChild(status);
+
+    function say(button, attribute) {
+        var label = button.querySelector('.link-copy-label');
+        var said = button.getAttribute(attribute);
+        status.textContent = said;
+        if (!label || label.dataset.was !== undefined) {
+            return;
+        }
+        label.dataset.was = label.textContent;
+        label.textContent = said;
+        window.setTimeout(function () {
+            label.textContent = label.dataset.was;
+            delete label.dataset.was;
+            status.textContent = '';
+        }, 2000);
+    }
+
     document.addEventListener('click', function (event) {
         var button = event.target.closest ? event.target.closest('[data-copy-link]') : null;
         if (!button || !navigator.clipboard) {
             return;
         }
-        var address = new URL(button.getAttribute('data-copy-link'), window.location.href).href;
-        navigator.clipboard.writeText(address).then(function () {
-            var label = button.querySelector('.activity-copy-label');
-            var said = button.getAttribute('data-copied-label');
-            if (!label || !said || label.dataset.saying) {
-                return;
-            }
-            var was = label.textContent;
-            label.dataset.saying = '1';
-            label.textContent = said;
-            window.setTimeout(function () {
-                label.textContent = was;
-                delete label.dataset.saying;
-            }, 2000);
+        navigator.clipboard.writeText(linkOf(button, 'data-copy-link')).then(function () {
+            say(button, 'data-copied-label');
+        }, function () {
+            say(button, 'data-refused-label');
         });
     });
+
+    /* A menu that would run past the screen opens towards the other side. */
+    document.addEventListener('toggle', function (event) {
+        var menu = event.target;
+        if (!menu.matches || !menu.matches('details.menu-disclosure') || !menu.open) {
+            return;
+        }
+        var list = menu.querySelector(':scope > .dropdown-menu');
+        if (!list) {
+            return;
+        }
+        var box = list.getBoundingClientRect();
+        if (box.right > document.documentElement.clientWidth) {
+            menu.classList.add('menu-disclosure-end');
+        } else if (box.left < 0) {
+            menu.classList.remove('menu-disclosure-end');
+        }
+    }, true);
 })();

@@ -270,6 +270,7 @@ class RenderedCardTests(TestCase):
         response = self.client.get(f"/users/{self.user.username}?tab=activity")
         self.assertContains(response, "menu-disclosure")
         self.assertContains(response, "Copy link")
+        self.assertContains(response, "Share link…")
         self.assertNotContains(response, "Open the original post")
 
     def test_only_the_account_that_posted_it_is_offered_the_delete(self):
