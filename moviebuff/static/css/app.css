@@ -606,6 +606,11 @@ a > .ellipsis::after { content: "…"; }
 
 .account-controls { margin-left: auto; }
 
+/* A request's state stays on one line beside the menu; a line that explains it goes under, right. */
+.account-controls .follow-panel { flex: 1 1 auto; min-width: 0; justify-content: flex-end; }
+
+.account-controls .follow-panel > p { text-align: right; }
+
 .menu-disclosure .dropdown-item { cursor: pointer; }
 
 .menu-disclosure .dropdown-item .bi { margin-right: 0.35em; }

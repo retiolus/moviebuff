@@ -23,6 +23,7 @@ Not following, requested, following. A settling request refreshes the panel; `ap
         {% csrf_token %}{% if follow.next_url %}<input type="hidden" name="next" value="{{ follow.next_url }}">{% endif %}
         <button type="submit" class="btn btn-outline-secondary btn-sm">{% translate "Cancel request" %}</button>
       </form>
+      {% if follow.trouble or follow.approves %}
       <p class="small text-secondary w-100 mb-0">
         {% if follow.trouble %}
           {{ follow.trouble }}
@@ -31,14 +32,11 @@ Not following, requested, following. A settling request refreshes the panel; `ap
           {% else %}
             {% translate "It is no longer being tried. You can ask again later." %}
           {% endif %}
-        {% elif follow.approves %}
-          {% translate "This account approves its followers. Waiting for an answer." %}
-        {% elif follow.is_settling %}
-          {% translate "Waiting for an answer. This page updates on its own." %}
         {% else %}
-          {% translate "Waiting for an answer." %}
+          {% translate "This account approves its followers. Waiting for an answer." %}
         {% endif %}
       </p>
+      {% endif %}
     {% else %}
       <form method="post" action="{{ follow.follow_url }}"
             hx-post="{{ follow.follow_url }}" hx-target="#{{ follow.panel_id }}" hx-swap="outerHTML">

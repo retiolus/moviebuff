@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 20:49+0100\n"
+"POT-Creation-Date: 2026-12-02 21:02+0100\n"
 "PO-Revision-Date: 2026-11-30 04:30+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -1233,14 +1233,6 @@ msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "This account approves its followers. Waiting for an answer."
-msgstr ""
-
-#: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for an answer. This page updates on its own."
-msgstr ""
-
-#: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for an answer."
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html

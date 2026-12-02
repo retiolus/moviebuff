@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 20:49+0100\n"
+"POT-Creation-Date: 2026-12-02 21:02+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1233,14 +1233,6 @@ msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "This account approves its followers. Waiting for an answer."
-msgstr ""
-
-#: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for an answer. This page updates on its own."
-msgstr ""
-
-#: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for an answer."
 msgstr ""
 
 #: fedi/templates/fedi/components/follow_button.html

@@ -123,7 +123,11 @@ class FollowRequestTests(TestCase):
         resp = self.pending_with("actor unreachable: status 301")
 
         self.assertNotContains(resp, "301")
-        self.assertContains(resp, "Waiting for an answer")
+        self.assertContains(resp, "Follow requested")
+        # The hourglass says it waits: no line under it, but for an account that approves.
+        self.assertNotContains(resp, "Waiting for an answer")
+        FediRemoteActor.objects.filter(id=REMOTE_ID).update(approves_followers=True)
+        self.assertContains(self.client.get(self.state_url), "approves its followers")
 
     def test_withdrawing_a_pending_request_says_so(self):
         FediFollowing.objects.create(

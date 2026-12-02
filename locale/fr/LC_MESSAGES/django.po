@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 20:49+0100\n"
+"POT-Creation-Date: 2026-12-02 21:02+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1232,14 +1232,6 @@ msgstr "Les tentatives sont terminées. Vous pouvez redemander plus tard."
 #: fedi/templates/fedi/components/follow_button.html
 msgid "This account approves its followers. Waiting for an answer."
 msgstr "Ce compte approuve ses abonnés. En attente de réponse."
-
-#: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for an answer. This page updates on its own."
-msgstr "En attente d'une réponse. Cette page se met à jour toute seule."
-
-#: fedi/templates/fedi/components/follow_button.html
-msgid "Waiting for an answer."
-msgstr "En attente d'une réponse."
 
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Request to follow"
