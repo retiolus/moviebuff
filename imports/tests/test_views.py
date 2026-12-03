@@ -599,6 +599,134 @@ class ReviewTests(TestCase):
         self.assertFalse(ImportJob.objects.filter(pk=self.job.pk).exists())
 
 
+class ReviewPagesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = get_user_model().objects.create_user("member", password="x")
+        cls.job = ImportJob.objects.create(
+            user=cls.user, source="letterboxd", state=ImportJob.REVIEW, total=13
+        )
+        show = TvShow.objects.create(tmdb_id=2, title="Jujutsu Kaisen")
+
+        def row(title, state, **fields):
+            return ImportItem.objects.create(
+                job=cls.job, source_ref=title, title=title, state=state, **fields
+            )
+
+        cls.films = [
+            row(
+                f"Film {n}",
+                ImportItem.MATCHED,
+                kind="movie",
+                selected=True,
+                movie=Movie.objects.create(tmdb_id=10 + n, title=f"Film {n}", tmdb_poster_path=""),
+            )
+            for n in range(5)
+        ]
+        cls.seasons = [
+            row(f"Jujutsu Kaisen {n}", ImportItem.MATCHED, kind="tv", selected=True, show=show)
+            for n in (1, 2)
+        ]
+        cls.doubts = [row(f"Doubt {n}", ImportItem.UNMATCHED, kind="movie") for n in range(3)]
+        for n in range(3):
+            row(f"Gone {n}", ImportItem.LEFT_OUT, kind="movie")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    @patch("imports.selectors.REVIEW_PAGE", 2)
+    def test_a_big_import_is_drawn_a_page_of_each_part_at_a_time(self):
+        review = reverse("import_review", args=[self.job.pk])
+
+        with self.assertNumQueries(20):
+            page = self.client.get(review)
+
+        # As many queries whatever the number of rows drawn, once the page's own reads are cached.
+        for size in (2, 50):
+            with (
+                self.subTest(size=size),
+                patch("imports.selectors.REVIEW_PAGE", size),
+                self.assertNumQueries(15),
+            ):
+                self.client.get(review)
+
+        self.assertContains(page, "7 titles were found beyond doubt")
+        self.assertContains(page, "Film 1")
+        self.assertNotContains(page, "Film 2")
+        self.assertContains(page, f'hx-get="{review}?ready=2&amp;part=ready"')
+        more = self.client.get(
+            review, {"ready": 3, "part": "ready"}, headers={"HX-Request": "true"}
+        )
+        self.assertNotContains(more, "<html")
+        self.assertNotContains(more, "Film 3")
+        # A page holds a series whole, and names a kind only where it starts.
+        for drawn in ("Film 4", "Jujutsu Kaisen 1", "Jujutsu Kaisen 2", ">Series<"):
+            self.assertContains(more, drawn)
+        self.assertNotContains(more, ">Movies<")
+        # The form learns the page reached, to come back to it; past the end, nothing comes twice.
+        self.assertContains(more, 'name="ready" value="3" id="import-at-ready" hx-swap-oob="true"')
+        past = self.client.get(
+            review, {"ready": 9, "part": "ready"}, headers={"HX-Request": "true"}
+        )
+        self.assertNotContains(past, "Film")
+        # Drawn whole, a page keeps those above it, and its first row is where a reader lands.
+        whole = self.client.get(review, {"ready": 2})
+        self.assertContains(whole, "Film 0")
+        self.assertContains(whole, "Film 3")
+        self.assertNotContains(whole, "Film 4")
+        row = whole.content.decode().index('id="import-ready-new"')
+        self.assertIn("Film 2", whole.content.decode()[row : row + 2000])
+        self.assertNotIn("Film 1", whole.content.decode()[row : row + 2000])
+        # A later page of a folded part opens it.
+        self.assertContains(self.client.get(review, {"set_aside": 2}), 'id="import-set_aside" open')
+
+    def test_ticks_sent_from_one_page_leave_the_other_pages_alone(self):
+        first, second, third, fourth = (film.pk for film in self.films[:4])
+        # Unticked on the first page as it changes, then imported from the second, one unticked.
+        self.client.post(
+            reverse("import_ticks", args=[self.job.pk]),
+            {"shown": ["", first, second], "keep": [second]},
+            headers={"HX-Request": "true"},
+        )
+        with patch("imports.views.tasks.queue_apply"):
+            self.client.post(
+                reverse("import_confirm", args=[self.job.pk]),
+                {"shown": ["", third, fourth], "keep": [fourth]},
+            )
+
+        ticked = set(self.job.items.filter(selected=True).values_list("pk", flat=True))
+        self.assertEqual(
+            ticked, {second, fourth, self.films[4].pk, *(season.pk for season in self.seasons)}
+        )
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.writing, len(ticked))
+
+    def test_without_scripts_each_way_off_a_page_comes_back_to_it(self):
+        ticks = reverse("import_ticks", args=[self.job.pk])
+        review = reverse("import_review", args=[self.job.pk])
+        at = {"doubtful": 2, "ready": 3, "shown": ""}
+        doubt = self.doubts[0]
+
+        for posted, landing in (
+            ({"more": "ready"}, f"{review}?doubtful=2&ready=4#import-ready-new"),
+            ({"find": doubt.pk}, f"{reverse('import_find', args=[doubt.pk])}?doubtful=2&ready=3"),
+            ({"leave_out": doubt.pk}, f"{review}?doubtful=2&ready=3#import-doubtful"),
+            ({"ready": "x", "more": "doubtful"}, f"{review}?doubtful=3#import-doubtful-new"),
+        ):
+            with self.subTest(posted=posted):
+                response = self.client.post(ticks, {**at, **posted})
+
+                self.assertRedirects(response, landing, fetch_redirect_response=False)
+
+        with patch("imports.services.TMDbConnector") as connector_cls:
+            connector_cls.return_value.search_movie.return_value = []
+            connector_cls.return_value.search_tv.return_value = []
+            found = self.client.get(reverse("import_find", args=[self.doubts[1].pk]), at)
+        self.assertContains(found, f'href="{review}?doubtful=2&amp;ready=3"', count=3)
+        skipped = self.client.post(reverse("import_skip", args=[self.doubts[1].pk]), at)
+        self.assertRedirects(skipped, f"{review}?doubtful=2&ready=3", fetch_redirect_response=False)
+
+
 class FindTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -759,11 +887,17 @@ class FindTests(TestCase):
                 "release_date": "1995-12-15",
             }
             response = self.client.post(
-                reverse("import_choose", args=[self.item.pk]), {"tmdb_id": "949"}
+                reverse("import_choose", args=[self.item.pk]),
+                {"tmdb_id": "949", "doubtful": 3},
             )
 
         self.item.refresh_from_db()
-        self.assertRedirects(response, reverse("import_review", args=[self.job.pk]))
+        # Back to the page of the review the search was opened from.
+        self.assertRedirects(
+            response,
+            f"{reverse('import_review', args=[self.job.pk])}?doubtful=3",
+            fetch_redirect_response=False,
+        )
         self.assertEqual(self.item.state, ImportItem.MATCHED)
         self.assertTrue(self.item.selected)
         self.assertEqual(self.item.movie.tmdb_id, 949)

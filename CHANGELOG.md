@@ -24,6 +24,7 @@
 - Other servers are told an account is suspended or erased, rather than missing.
 - Incoming signatures are read as Mastodon reads them, and checked on arrival when the key is known.
 - A follow request waiting for its answer fits on one line beside the account's menu.
+- A big import's review shows its titles a page at a time, so it opens quickly on a phone.
 
 ### Fixed
 

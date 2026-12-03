@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from django.core.paginator import Page
 from django.db.models import Count, Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
@@ -17,6 +18,9 @@ from lists.models import List
 from moviebuff.catalogues import MOVIE
 from moviebuff.service_tiles import Tile
 
+# Titles, or whole series, drawn at a time in each part of the review.
+REVIEW_PAGE = 50
+
 
 @dataclass
 class SeriesGroup:
@@ -24,63 +28,139 @@ class SeriesGroup:
     for.
     """
 
-    show: object = None
     title: str = ""
+    pks: list = field(default_factory=list)
     rows: list = field(default_factory=list)
 
     @property
-    def key(self):
-        return self.show.pk if self.show else f"?{self.title}"
+    def show(self):
+        return self.rows[0].show if self.rows and self.rows[0].show_id else None
 
 
 @dataclass
 class Half:
-    """One side of the review page: the films and the series it holds."""
+    """One part of the review page: its films and series, and the page of them drawn.
 
+    A page never splits a series: a film or a whole series counts as one.
+    """
+
+    name: str
     movies: list = field(default_factory=list)
     series: list = field(default_factory=list)
+    page: Page | None = None
+    more: str = ""
 
     @property
     def total(self) -> int:
-        return len(self.movies) + sum(len(group.rows) for group in self.series)
+        return len(self.movies) + sum(len(group.pks) for group in self.series)
 
     def __bool__(self) -> bool:
         return self.total > 0
 
+    @property
+    def units(self) -> list:
+        return [*self.movies, *self.series]
+
+    @property
+    def page_movies(self) -> list:
+        return [unit for unit in self.page if not isinstance(unit, SeriesGroup)]
+
+    @property
+    def page_series(self) -> list:
+        return [unit for unit in self.page if isinstance(unit, SeriesGroup)]
+
+    @property
+    def opens_series(self) -> bool:
+        """Whether this page holds the first series, which the heading goes above."""
+        series = self.page_series
+        return bool(series) and series[0] is self.series[0]
+
+    @property
+    def first_new(self) -> int | None:
+        """The first row this page adds to those above it, where a reader of it comes back to."""
+        if self.page.number == 1:
+            return None
+        unit = self.units[self.page.start_index() - 1]
+        return unit.pks[0] if isinstance(unit, SeriesGroup) else unit
+
+    @property
+    def readonly(self) -> bool:
+        return self.name not in HALVES[:2]
+
 
 DOUBTFUL = (ImportItem.DOUBTFUL, ImportItem.UNMATCHED)
+# The parts of the review, each paged under its own name; the first two take ticks.
+HALVES = ("doubtful", "ready", "failed", "written", "kept_as_is", "set_aside")
 
 
 def review(job) -> dict:
     """Return the proposal as the page draws it: what needs a decision first, then what is done.
 
+    Only which row goes where is read here; ``draw`` reads the rows of the pages shown.
     Once the import is finished, what was neither written nor failed counts as left out.
     """
-    rows = list(job.items.select_related("movie", "show", "season").order_by("kind", "title", "pk"))
+    rows = list(
+        job.items.order_by("kind", "title", "pk").values_list(
+            "pk", "kind", "state", "title", "show_id", "show__title", named=True
+        )
+    )
     finished = job.state == ImportJob.DONE
     aside = (ImportItem.LEFT_OUT, *ImportItem.PENDING) if finished else (ImportItem.LEFT_OUT,)
-    written = _half_of(rows, ImportItem.APPLIED)
-    kept_as_is = _half_of(rows, ImportItem.UNCHANGED)
-    failed = [row for row in rows if row.state == ImportItem.FAILED]
+    halves = {
+        "doubtful": () if finished else DOUBTFUL,
+        "ready": () if finished else (ImportItem.MATCHED,),
+        "failed": (ImportItem.FAILED,),
+        "written": (ImportItem.APPLIED,),
+        "kept_as_is": (ImportItem.UNCHANGED,),
+        "set_aside": aside,
+    }
+    proposal = {name: _half_of(rows, name, *states) for name, states in halves.items()}
     return {
-        "doubtful": _half_of(rows) if finished else _half_of(rows, *DOUBTFUL),
-        "ready": _half_of(rows) if finished else _half_of(rows, ImportItem.MATCHED),
-        "written": written,
-        "kept_as_is": kept_as_is,
-        "set_aside": _half_of(rows, *aside),
-        "failed": failed,
+        **proposal,
         # Something was written: the import ends by finishing it, no longer by discarding it.
-        "written_any": bool(written or kept_as_is or failed),
+        "written_any": bool(proposal["written"] or proposal["kept_as_is"] or proposal["failed"]),
         "made_lists": made_lists(job),
     }
 
 
-def _half_of(rows, *states) -> Half:
-    half = Half()
+def draw(job, halves) -> None:
+    """Read the rows of the pages the halves show, in one query."""
+    drawn = [half for half in halves if half.page is not None]
+    wanted = [
+        pk
+        for half in drawn
+        for unit in half.page
+        for pk in (unit.pks if isinstance(unit, SeriesGroup) else [unit])
+    ]
+    found = job.items.select_related("movie", "show", "season").in_bulk(wanted)
+    for half in drawn:
+        # A row taken away between the two reads is left out of the page, not a crash.
+        page = [_filled(unit, found) for unit in half.page]
+        half.page.object_list = [unit for unit in page if unit is not None]
+
+
+def _filled(unit, found):
+    if not isinstance(unit, SeriesGroup):
+        return found.get(unit)
+    unit.rows = [found[pk] for pk in unit.pks if pk in found]
+    return unit if unit.rows else None
+
+
+def _half_of(rows, name, *states) -> Half:
+    half = Half(name)
+    groups: dict = {}
     for row in rows:
-        if row.state in states:
-            _place(row, half)
-    half.series.sort(key=lambda group: (group.title or "").casefold())
+        if row.state not in states:
+            continue
+        if row.kind == MOVIE:
+            half.movies.append(row.pk)
+            continue
+        # Unmatched rows are named by the source's title, which keeps two cours of one anime apart.
+        key = row.show_id or f"?{row.title}"
+        if key not in groups:
+            groups[key] = SeriesGroup(title=row.show__title if row.show_id else row.title)
+        groups[key].pks.append(row.pk)
+    half.series = sorted(groups.values(), key=lambda group: (group.title or "").casefold())
     return half
 
 
@@ -94,31 +174,6 @@ def made_lists(job) -> list[dict]:
         for draft in drafts
         if draft["list"] in by_pk
     ]
-
-
-def _place(row, half):
-    if row.kind == MOVIE:
-        half.movies.append(row)
-        return
-    group = _group_for(row, half)
-    group.rows.append(row)
-
-
-def _group_for(row, half) -> SeriesGroup:
-    """Return the group this row belongs under, making it the first time.
-
-    Unmatched rows are named by the source's title, which keeps two cours of one anime apart.
-    """
-    wanted = row.show.pk if row.show_id else f"?{row.title}"
-    for group in half.series:
-        if group.key == wanted:
-            return group
-    group = SeriesGroup(
-        show=row.show,
-        title=row.show.title if row.show_id else row.title,
-    )
-    half.series.append(group)
-    return group
 
 
 def unfinished_job(user):

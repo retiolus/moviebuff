@@ -136,7 +136,7 @@ See [federation.md](federation.md) for what travels between servers.
 - From Jellyfin, each episode keeps the day it was last played.
 - A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
 - You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added, what was already there and what was left out.
-- **An import stays open until you finish it**: Import what is ticked writes what is ticked and not written yet, and the rest waits for you, counted at the top of the page as imported, ready, to check and left out. Your ticks are kept as you tick, and when you leave the page. Your lists fill as each part is written.
+- **An import stays open until you finish it**: Import what is ticked writes what is ticked and not written yet, and the rest waits for you, counted at the top of the page as imported, ready, to check and left out. Each part of the page shows fifty titles at a time, a series whole, and Show more adds the next fifty; your ticks are kept as you tick, from one page to the next, and when you leave the page. Your lists fill as each part is written.
 - Finish the import, at the top of the page and in the bar below it, ends it; what is not imported yet stays out. Leaving out the last title still waiting finishes it too. Before anything is written, an import is discarded instead.
 - Each title to check can be left out from the list, and taken back while the import is open.
 - A title found by its name alone is ticked only when TMDB dates it the year your list gives, or up to two years later; a movie dated more than a year before it is never offered.

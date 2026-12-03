@@ -22,17 +22,22 @@ def opening_slice(object_list, per_page, url):
     return list(page), f"{url}?page=2" if page.has_next() else ""
 
 
-def page_of(request, object_list, per_page, *, param="page") -> tuple[Page, str]:
-    """Return the slice that was asked for, and the URL that continues it, keeping the address."""
+def page_of(request, object_list, per_page, *, param="page", also=None) -> tuple[Page, str]:
+    """Return the slice that was asked for, and the URL that continues it, keeping the address.
+
+    ``also`` sets more of the continuation's query, such as which of several lists it continues.
+    """
     page = Paginator(object_list, per_page).get_page(request.GET.get(param))
     if not page.has_next():
         return page, ""
-    return page, continuation(request, page.next_page_number(), param=param)
+    return page, continuation(request, page.next_page_number(), param=param, also=also)
 
 
-def continuation(request, number, *, param="page") -> str:
+def continuation(request, number, *, param="page", also=None) -> str:
     query = request.GET.copy()
     query[param] = number
+    for key, value in (also or {}).items():
+        query[key] = value
     return f"{request.path}?{query.urlencode()}"
 
 

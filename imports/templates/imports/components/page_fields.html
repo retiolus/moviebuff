@@ -1,0 +1,2 @@
+{% comment %}The page each part of the review is at, sent along to come back to it; `prefix` names their ids.{% endcomment %}
+{% for name, number in pages.items %}<input type="hidden" name="{{ name }}" value="{{ number }}"{% if prefix %} id="{{ prefix }}{{ name }}"{% endif %}>{% endfor %}

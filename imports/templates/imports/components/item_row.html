@@ -1,12 +1,13 @@
 {% load i18n static tv_tags %}
-{% comment %}One entry: what the export said beside what was found here. Takes `item`, its `job`,
+{% comment %}One entry: what the export said beside what was found here. Takes `item`, its `job` and `half`,
 `nested` under a series, `readonly` once written or left out; the tick works with no script.{% endcomment %}
-<li class="import-row d-flex gap-2 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}">
+<li class="import-row d-flex gap-2 py-2 border-bottom align-items-start{% if nested %} import-row-nested{% endif %}"{% if not appended and not nested and item.pk == half.first_new %} id="import-{{ half.name }}-new"{% endif %}>
   {% if readonly or item.state == 'unmatched' %}
   <span class="import-tick" aria-hidden="true"></span>
   {% else %}
   <input class="form-check-input import-tick mt-1" type="checkbox" name="keep" value="{{ item.pk }}"
          id="keep-{{ item.pk }}" {% if item.selected %}checked{% endif %}>
+  <input type="hidden" name="shown" value="{{ item.pk }}">
   {% endif %}
 
   <div class="import-row-body row g-2 mx-0 flex-grow-1 align-items-start">

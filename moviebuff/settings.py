@@ -24,7 +24,7 @@ DEBUG = DJANGO_ENV != "production"
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS")
 
-# An import's review posts one field per ticked title, and an export holds thousands.
+# An import's review posts two fields per title it draws, and an export holds thousands.
 # The body stays capped by DATA_UPLOAD_MAX_MEMORY_SIZE.
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 50_000
 

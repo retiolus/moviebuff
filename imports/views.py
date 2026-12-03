@@ -8,8 +8,9 @@ from __future__ import annotations
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -18,7 +19,7 @@ from imports import decisions, selectors, services, sources, tasks
 from imports.forms import UploadForm
 from imports.models import ImportItem, ImportJob
 from moviebuff.catalogues import MOVIE, TV
-from moviebuff.pagination import page_of, paged_render
+from moviebuff.pagination import page_of, paged_render, wants_page_fragment
 from moviebuff.viewings import REVIEW_KEPT
 
 # The correction page shows the site's own search page size.
@@ -80,11 +81,22 @@ def start(request):
 
 @login_required
 def review(request, job_id):
-    """Show what the import found, and what it wants a decision on."""
+    """Show what the import found and what it wants a decision on, a page of each part at a time."""
     job = _job_of(request, job_id)
-    return render(
+    proposal = selectors.review(job)
+    appended = wants_page_fragment(request)
+    asked = request.GET.get("part")
+    if appended and asked in selectors.HALVES:
+        shown = [proposal[asked]]
+    else:
+        shown = [proposal[name] for name in selectors.HALVES]
+    for half in shown:
+        _page(request, half, appended)
+    selectors.draw(job, shown)
+    return paged_render(
         request,
         "imports/review.html",
+        "imports/components/half.html",
         {
             "job": job,
             **_trail(job),
@@ -92,9 +104,42 @@ def review(request, job_id):
             "progress": services.progress(job),
             "left_out": _left_out(job),
             "review_kept": REVIEW_KEPT,
-            **selectors.review(job),
+            "half": shown[0],
+            "appended": appended,
+            "pages": {half.name: half.page.number for half in shown},
+            **proposal,
         },
     )
+
+
+def _page(request, half, appended) -> None:
+    """Set the page of a part asked for: appended, that page alone; drawn whole, with all above."""
+    half.page, half.more = page_of(
+        request, half.units, selectors.REVIEW_PAGE, param=half.name, also={"part": half.name}
+    )
+    if not appended:
+        half.page.object_list = half.units[: half.page.end_index()]
+    elif half.page.number != _number(request.GET.get(half.name)):
+        # Past the end, from a page left open while rows moved: nothing is appended twice.
+        half.page.object_list, half.more = [], ""
+
+
+def _pages(query, *, more="") -> dict[str, int]:
+    """The page past the first each part of the review is at; ``more`` turns one a page further."""
+    pages = {name: _number(query.get(name)) or 1 for name in selectors.HALVES}
+    if more in pages:
+        pages[more] += 1
+    return {name: page for name, page in pages.items() if page > 1}
+
+
+def _review_url(job, pages, anchor="") -> str:
+    url = reverse("import_review", args=[job.pk])
+    return f"{url}?{urlencode(pages)}{anchor}" if pages else f"{url}{anchor}"
+
+
+def _find_url(item, pages) -> str:
+    url = reverse("import_find", args=[item.pk])
+    return f"{url}?{urlencode(pages)}" if pages else url
 
 
 def _closed(request, job):
@@ -119,10 +164,18 @@ def _number(value) -> int | None:
     return None
 
 
-def _ticked(request) -> set[int]:
-    """The rows the form carries ticked: an unticked box sends nothing."""
-    numbers = (_number(value) for value in request.POST.getlist("keep"))
+def _numbers(request, name) -> set[int]:
+    numbers = (_number(value) for value in request.POST.getlist(name))
     return {number for number in numbers if number is not None}
+
+
+def _keep_ticked(request, job) -> None:
+    """Store the ticks of the rows the form drew: an unticked box sends nothing.
+
+    A page drawn before the form named its rows drew them all.
+    """
+    shown = _numbers(request, "shown") if "shown" in request.POST else None
+    decisions.keep_ticked(job, _numbers(request, "keep"), shown)
 
 
 @login_required
@@ -132,7 +185,7 @@ def confirm(request, job_id):
     job = _job_of(request, job_id)
     if _closed(request, job):
         return redirect("import_review", job_id=job.pk)
-    decisions.keep_ticked(job, _ticked(request))
+    _keep_ticked(request, job)
     if not decisions.start_writing(job):
         job.refresh_from_db()
         # A form sent twice finds the import already writing.
@@ -157,22 +210,25 @@ def ticks(request, job_id):
             # The page is stale: reloaded, it says why.
             return HttpResponse(headers={"HX-Refresh": "true"})
         return redirect("import_review", job_id=job.pk)
-    decisions.keep_ticked(job, _ticked(request))
+    _keep_ticked(request, job)
     if from_script:
         return HttpResponse(status=204)
-    review = reverse("import_review", args=[job.pk])
+    pages = _pages(request.POST)
+    review = _review_url(job, pages)
     if item := _item_named(job, request.POST.get("find")):
-        return redirect("import_find", item_id=item.pk)
+        return redirect(_find_url(item, pages))
     if item := _item_named(job, request.POST.get("leave_out")):
         finished = _leave_out(request, item)
-        return redirect(review if finished else f"{review}#import-doubtful")
+        return redirect(review if finished else _review_url(job, pages, "#import-doubtful"))
     if item := _item_named(job, request.POST.get("take_back")):
         if decisions.take_back(item):
             messages.success(
                 request,
                 _("“%(title)s” is back among the titles to check.") % {"title": item.title},
             )
-        return redirect(f"{review}#import-doubtful")
+        return redirect(_review_url(job, pages, "#import-doubtful"))
+    if (more := request.POST.get("more")) in selectors.HALVES:
+        return redirect(_review_url(job, _pages(request.POST, more=more), f"#import-{more}-new"))
     if "away" in request.POST:
         return redirect(f"{reverse('settings')}?tab=import")
     return redirect(review)
@@ -227,8 +283,9 @@ def find(request, item_id):
     The export's year stays on the query only while the words are the export's own.
     """
     item = _own_item(request, item_id)
+    pages = _pages(request.GET)
     if _not_pending(request, item):
-        return redirect("import_review", job_id=item.job_id)
+        return redirect(_review_url(item.job, pages))
     query = (request.GET.get("q") or item.title).strip()
     year = item.year if query.casefold() == (item.title or "").strip().casefold() else None
     results = services.candidates(item, query, year=year) if query else []
@@ -244,6 +301,8 @@ def find(request, item_id):
             "query": query,
             "page_obj": page_obj,
             "next_page_url": next_page_url,
+            "pages": pages,
+            "review_url": _review_url(item.job, pages),
         },
     )
 
@@ -270,23 +329,25 @@ def _own_item(request, item_id) -> ImportItem:
 def choose(request, item_id):
     """Tie a row to the title the member picked, and tick it."""
     item = _own_item(request, item_id)
+    pages = _pages(request.POST)
+    review = _review_url(item.job, pages)
     if _not_pending(request, item):
-        return redirect("import_review", job_id=item.job_id)
+        return redirect(review)
     tmdb_id = _number(request.POST.get("tmdb_id", ""))
     if tmdb_id is None:
         messages.error(request, _("That is not a title MovieBuff can open."))
-        return redirect("import_find", item_id=item.pk)
+        return redirect(_find_url(item, pages))
     # The picker offers both catalogues; anything else is nothing this server offered.
     kind = request.POST.get("kind", "")
     chosen = services.choose(item, tmdb_id, kind if kind in (MOVIE, TV) else "")
     if chosen is None:
         messages.error(request, _("This title is no longer waiting for you."))
-        return redirect("import_review", job_id=item.job_id)
+        return redirect(review)
     if not chosen:
         messages.error(request, _("That title could not be read from TMDB. Try again in a moment."))
-        return redirect("import_find", item_id=item.pk)
+        return redirect(_find_url(item, pages))
     messages.success(request, _("“%(title)s” is set, and ticked.") % {"title": item.title})
-    return redirect("import_review", job_id=item.job_id)
+    return redirect(review)
 
 
 @login_required
@@ -296,7 +357,7 @@ def skip(request, item_id):
     item = _own_item(request, item_id)
     if not _not_pending(request, item):
         _leave_out(request, item)
-    return redirect("import_review", job_id=item.job_id)
+    return redirect(_review_url(item.job, _pages(request.POST)))
 
 
 @login_required

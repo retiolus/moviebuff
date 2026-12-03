@@ -21,6 +21,7 @@
       {% csrf_token %}
       <input type="hidden" name="tmdb_id" value="{{ result.tmdb_id }}">
       <input type="hidden" name="kind" value="{{ result.kind }}">
+      {% include 'imports/components/page_fields.html' %}
       <button type="submit" class="btn btn-sm btn-primary">{% translate "This is the one" %}</button>
     </form>
   </div>

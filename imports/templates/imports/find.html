@@ -8,7 +8,7 @@
 {% block breadcrumb %}
 {% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
 {% if service_key %}{% url 'bring_from' service_key as service_url %}{% endif %}
-{% url 'import_review' job.pk as review_url %}{% translate "Review your import" as review_label %}
+{% translate "Review your import" as review_label %}
 {% crumbs settings_url settings_label settings_url|add:'?tab=import' import_label service_url service_name review_url review_label as ancestors %}
 {% include 'moviebuff/components/breadcrumb.html' with crumbs=ancestors current=item.title %}
 {% endblock %}
@@ -32,6 +32,7 @@
       </p>
 
       <form method="get" role="search" class="d-flex gap-2 my-4">
+        {% include 'imports/components/page_fields.html' %}
         <label class="visually-hidden" for="import-find-q">{% translate "Search" %}</label>
         <input class="form-control" type="search" id="import-find-q" name="q" value="{{ query }}"
                placeholder="{% translate 'Type the title you remember' %}">

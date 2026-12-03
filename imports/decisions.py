@@ -22,12 +22,14 @@ def is_open(job) -> bool:
     return job.state == ImportJob.REVIEW
 
 
-def keep_ticked(job, kept: set[int]) -> None:
-    """Store which rows the member has ticked: every box drawn, so an unticked one sends nothing.
+def keep_ticked(job, kept: set[int], shown: set[int] | None = None) -> None:
+    """Store which of the rows ``shown`` (all when ``None``) the member has ticked.
 
-    A tick arriving after the import was finished changes nothing.
+    An unticked box sends nothing. A tick arriving after the import was finished changes nothing.
     """
     rows = job.items.filter(state__in=TICKABLE, job__state=ImportJob.REVIEW)
+    if shown is not None:
+        rows = rows.filter(pk__in=shown)
     rows.filter(pk__in=kept).update(selected=True)
     rows.exclude(pk__in=kept).update(selected=False)
 

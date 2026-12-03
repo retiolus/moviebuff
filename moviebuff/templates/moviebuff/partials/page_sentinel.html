@@ -1,15 +1,17 @@
 {% load i18n %}{% if next_page_url %}{% comment %}The end of what has been read, and the way past it: htmx swaps the next entries in where this stands; unscripted it is a link to the whole next page.
-The tag varies: a child of a list of <li> takes an <li>.{% endcomment %}<{{ sentinel_tag|default:"div" }} class="page-sentinel{% if sentinel_class %} {{ sentinel_class }}{% endif %}" data-page-sentinel data-error-text="{% translate 'Could not load the rest of the list.' %}">
-  <span class="page-sentinel-lead" aria-hidden="true"
+The tag varies: a child of a list of <li> takes an <li>. Beside ticks a link would lose, `sentinel_form` makes it a button sending that form to `sentinel_formaction`. `sentinel_trigger="click"` waits for the button.{% endcomment %}<{{ sentinel_tag|default:"div" }} class="page-sentinel{% if sentinel_class %} {{ sentinel_class }}{% endif %}" data-page-sentinel data-error-text="{% translate 'Could not load the rest of the list.' %}">
+  {% if sentinel_trigger != "click" %}<span class="page-sentinel-lead" aria-hidden="true"
         hx-get="{{ next_page_url }}"
         hx-trigger="{{ sentinel_trigger|default:'revealed' }}"
         hx-target="closest .page-sentinel"
         hx-swap="outerHTML"
         hx-indicator="closest .page-sentinel"
-        hx-sync="closest .page-sentinel:drop"></span>
+        hx-sync="closest .page-sentinel:drop"></span>{% endif %}
   {% comment %}Same id in whatever replaces it: htmx restores the cursor to the element carrying it.{% endcomment %}
-  <a id="{{ sentinel_id|default:'page-sentinel-link' }}"
-     class="page-sentinel-link btn btn-outline-secondary btn-sm" href="{{ next_page_url }}"
+  {% if sentinel_form %}<button type="submit" form="{{ sentinel_form }}" formaction="{{ sentinel_formaction }}" name="{{ sentinel_name }}" value="{{ sentinel_value }}" hx-params="not {{ sentinel_name }}"
+  {% else %}<a href="{{ next_page_url }}{{ sentinel_anchor }}"{% endif %}{% if sentinel_described_by %} aria-describedby="{{ sentinel_described_by }}"{% endif %}
+     id="{{ sentinel_id|default:'page-sentinel-link' }}"
+     class="page-sentinel-link btn btn-outline-secondary btn-sm"
      hx-get="{{ next_page_url }}"
      hx-target="closest .page-sentinel"
      hx-swap="outerHTML"
@@ -20,7 +22,7 @@ The tag varies: a child of a list of <li> takes an <li>.{% endcomment %}<{{ sent
     <span class="page-sentinel-label">{% translate "Show more" %}</span>
     <span class="page-sentinel-waiting">{% translate "Loading more…" %}</span>
     <span class="page-sentinel-again">{% translate "Try again" %}</span>
-  </a>
+  {% if sentinel_form %}</button>{% else %}</a>{% endif %}
   <p class="page-sentinel-error" aria-live="polite"></p>
 </{{ sentinel_tag|default:"div" }}>
 {% endif %}

@@ -1,20 +1,20 @@
 {% load i18n %}
-{% comment %}One side of the review. Takes `half` and `heading`.{% endcomment %}
+{% comment %}A page of one part of the review: takes `half`, and `appended` when it continues the page above it.{% endcomment %}
 
-{% if half.movies %}
-<h3 class="h6 text-body-secondary mt-4">{% translate "Movies" %}</h3>
+{% if half.page_movies %}
+{% if half.page.number == 1 or not appended %}<h3 class="h6 text-body-secondary mt-4">{% translate "Movies" %}</h3>{% endif %}
 <ul class="list-unstyled mb-0">
-  {% for item in half.movies %}
-    {% include 'imports/components/item_row.html' with item=item %}
+  {% for item in half.page_movies %}
+    {% include 'imports/components/item_row.html' with item=item readonly=half.readonly %}
   {% endfor %}
 </ul>
 {% endif %}
 
-{% if half.series %}
-<h3 class="h6 text-body-secondary mt-4">{% translate "Series" %}</h3>
+{% if half.page_series %}
+{% if half.opens_series or not appended %}<h3 class="h6 text-body-secondary mt-4">{% translate "Series" %}</h3>{% endif %}
 <ul class="list-unstyled mb-0">
-  {% for group in half.series %}
-  <li class="import-group py-2">
+  {% for group in half.page_series %}
+  <li class="import-group py-2"{% if not appended and group.pks.0 == half.first_new %} id="import-{{ half.name }}-new"{% endif %}>
     <p class="fw-semibold mb-1">
       {% if group.show %}
         <a href="{{ group.show.get_absolute_url }}">{{ group.title }}</a>
@@ -24,10 +24,21 @@
     </p>
     <ul class="list-unstyled mb-0">
       {% for item in group.rows %}
-        {% include 'imports/components/item_row.html' with item=item nested=True %}
+        {% include 'imports/components/item_row.html' with item=item nested=True readonly=half.readonly %}
       {% endfor %}
     </ul>
   </li>
   {% endfor %}
 </ul>
 {% endif %}
+
+{% comment %}More on a click only: the parts below stay within reach.{% endcomment %}
+{% with sentinel_id="import-more-"|add:half.name sentinel_described_by="import-"|add:half.name|add:"-title" %}
+{% if job.state == 'review' %}
+{% url 'import_ticks' job.pk as ticks_url %}
+{% if appended %}<input type="hidden" name="{{ half.name }}" value="{{ half.page.number }}" id="import-at-{{ half.name }}" hx-swap-oob="true">{% endif %}
+{% include 'moviebuff/partials/page_sentinel.html' with next_page_url=half.more sentinel_trigger="click" sentinel_form="import-form" sentinel_formaction=ticks_url sentinel_name="more" sentinel_value=half.name %}
+{% else %}
+{% include 'moviebuff/partials/page_sentinel.html' with next_page_url=half.more sentinel_trigger="click" sentinel_anchor="#import-"|add:half.name|add:"-new" %}
+{% endif %}
+{% endwith %}
