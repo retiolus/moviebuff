@@ -19,7 +19,11 @@ def banner_year(user, today: datetime.date) -> int | None:
     """
     if not user.is_authenticated or today.month != RECAP_MONTH:
         return None
-    year = today.year - 1
+    return _waiting(user, today.year - 1)
+
+
+def _waiting(user, year: int) -> int | None:
+    """``year`` while its recap waits to be made and nobody said not to tell of it again."""
     if BannerDismissal.objects.filter(user=user, year=year).exists():
         return None
     if Recap.objects.filter(user=user, year=year).exists():
@@ -34,8 +38,18 @@ BANNER_POSTERS = 3
 def banner(user, today: datetime.date) -> dict | None:
     """What the January banner draws: the year, and a few posters from it."""
     year = banner_year(user, today)
-    if year is None:
-        return None
+    return _drawn(user, year) if year is not None else None
+
+
+def last_year_ready(user, today: datetime.date) -> dict | None:
+    """Last year and a few of its posters while its recap waits to be made: an import's end says
+    so.
+    """
+    year = _waiting(user, today.year - 1)
+    return _drawn(user, year) if year is not None else None
+
+
+def _drawn(user, year: int) -> dict:
     seen = (
         in_year(Watched.objects.filter(user=user), year)
         .exclude(movie__tmdb_poster_path="")

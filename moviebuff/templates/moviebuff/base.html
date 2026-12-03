@@ -64,7 +64,7 @@
 
     <main id="main" class="container app-main">
         {% comment %}Emptied by the error pages, which must draw even when the announcements' database is what failed.{% endcomment %}
-        {% block announcements %}{% if RECAP_BANNER %}{% include 'recap/components/banner.html' %}{% endif %}{% if STANDING and request.resolver_match.url_name != 'account_standing' %}{% include 'moderation/components/standing_banner.html' %}{% endif %}{% if ANNOUNCEMENTS %}{% include 'moderation/components/announcements.html' %}{% endif %}{% endblock %}
+        {% block announcements %}{% if RECAP_BANNER %}{% include 'recap/components/banner.html' with banner=RECAP_BANNER closable=True %}{% endif %}{% if STANDING and request.resolver_match.url_name != 'account_standing' %}{% include 'moderation/components/standing_banner.html' %}{% endif %}{% if ANNOUNCEMENTS %}{% include 'moderation/components/announcements.html' %}{% endif %}{% endblock %}
         {% block content %}{% endblock %}
     </main>
 

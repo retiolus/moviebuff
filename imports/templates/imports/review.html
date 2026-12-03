@@ -1,9 +1,9 @@
 {% extends 'moviebuff/base.html' %}
-{% load i18n import_tally static trail %}
+{% load i18n import_tally recap_tags static trail %}
 
 {% block page_title %}{% if job.state == 'done' %}{% blocktranslate with source=job.get_source_display %}{{ source }}: done{% endblocktranslate %}{% else %}{% translate "Review your import" %}{% endif %}{% endblock %}
 
-{% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% endblock %}
+{% block head_extra %}<link href="{% static 'imports/imports.css' %}" rel="stylesheet">{% if job.state == 'done' and not RECAP_BANNER %}<link href="{% static 'recap/banner.css' %}" rel="stylesheet">{% endif %}{% endblock %}
 
 {% block breadcrumb %}
 {% url 'settings' as settings_url %}{% translate "Settings" as settings_label %}{% translate "Import" as import_label %}
@@ -172,6 +172,7 @@
 {% endif %}
 
 {% if job.state == 'done' %}
+{% if counts.applied and not RECAP_BANNER %}{% last_year_ready as year_ready %}{% if year_ready %}<div class="mt-4">{% include 'recap/components/banner.html' with banner=year_ready %}</div>{% endif %}{% endif %}
 <div class="d-flex flex-wrap gap-2 mt-4">
   <a class="btn btn-primary" href="{% url 'actor' request.user.username %}">{% translate "See your account" %}</a>
   <a class="btn btn-outline-secondary" href="{% url 'settings' %}?tab=import">{% translate "Import something else" %}</a>

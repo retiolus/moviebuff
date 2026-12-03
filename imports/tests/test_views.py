@@ -2,6 +2,7 @@
 absence.
 """
 
+import datetime
 import io
 import zipfile
 from unittest.mock import patch
@@ -16,7 +17,8 @@ from django.utils import timezone
 from imports import decisions
 from imports.models import STALLED_AFTER, ImportItem, ImportJob
 from imports.sources import MOVIE, Entry, Extras, Part, Source, sources
-from movies.models import Movie
+from movies.models import Movie, Watched
+from recap.models import Recap
 from tv.models import TvShow
 
 LETTERBOXD = reverse("bring_from", args=["letterboxd"])
@@ -542,6 +544,34 @@ class ReviewTests(TestCase):
         self.assertContains(response, "1 was already there and was left as it is.")
         self.assertNotContains(nothing_new, "added to your account")
         self.assertNotContains(nothing_new, "Nothing was imported")
+
+    def test_a_finished_import_tells_of_last_year_while_its_recap_waits(self):
+        ImportJob.objects.filter(pk=self.job.pk).update(state=ImportJob.DONE)
+        ImportItem.objects.filter(pk=self.sure.pk).update(state=ImportItem.APPLIED)
+        year = timezone.localdate().year
+        for n in range(5):
+            Watched.objects.create(
+                user=self.user,
+                movie=Movie.objects.create(title=f"Seen {n}"),
+                watched_date=timezone.make_aware(datetime.datetime(year - 1, 3, 1, 20)),
+            )
+        ready = f"Your {year - 1} in movies and series is ready."
+        review = reverse("import_review", args=[self.job.pk])
+        # In January the banner of every page says it once; the import's end does not repeat it.
+        for month, link in ((6, f"?tab=year&amp;year={year - 1}"), (1, 'id="recap-banner"')):
+            with (
+                self.subTest(month=month),
+                patch(
+                    "django.utils.timezone.localdate", return_value=datetime.date(year, month, 15)
+                ),
+            ):
+                page = self.client.get(review)
+                self.assertContains(page, ready, count=1)
+                self.assertContains(page, link)
+        Recap.objects.create(
+            user=self.user, year=year - 1, key="k", facts={}, made_at=timezone.now()
+        )
+        self.assertNotContains(self.client.get(review), ready)
 
     def test_the_review_and_its_search_sit_under_their_service(self):
         review = self.client.get(reverse("import_review", args=[self.job.pk]))
