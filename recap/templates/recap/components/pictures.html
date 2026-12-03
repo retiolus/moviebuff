@@ -1,0 +1,32 @@
+{% load i18n %}
+{% comment %}The recap's pictures on its owner's page: ticked ones download through the form, or go to the phone's share sheet by pictures.js.{% endcomment %}
+<section class="card shadow-sm recap-pictures">
+  <div class="card-body">
+    <h2 class="h6">{% translate "Pictures" %}</h2>
+    {% if stories %}
+    <div class="btn-group btn-group-sm mb-3" role="radiogroup" aria-label="{% translate 'Shape' %}">
+      <input class="btn-check" type="radio" name="recap-shape" id="recap-stories" checked>
+      <label class="btn btn-outline-primary" for="recap-stories"><i class="bi bi-phone me-1" aria-hidden="true"></i>{% translate "Stories" %}</label>
+      <input class="btn-check" type="radio" name="recap-shape" id="recap-post">
+      <label class="btn btn-outline-primary" for="recap-post"><i class="bi bi-image me-1" aria-hidden="true"></i>{% translate "Post" context "a picture's shape" %}</label>
+    </div>
+    <form class="recap-shape-stories" method="get" action="{% url 'recap_pictures' year %}" data-pictures>
+      <div class="recap-shots">
+        {% for picture in stories %}
+        <label class="recap-shot">
+          <input class="recap-shot-tick" type="checkbox" name="moment" value="{{ picture.moment }}" checked data-src="{{ picture.url }}" data-name="{{ picture.name }}">
+          <img src="{{ picture.url }}" alt="{{ picture.label }}" width="1080" height="1920">
+          <i class="bi bi-check-lg recap-shot-mark" aria-hidden="true"></i>
+        </label>
+        {% endfor %}
+      </div>
+      {% include 'recap/components/picture_actions.html' with count=stories|length %}
+    </form>
+    {% endif %}
+    <form class="recap-shape-post" method="get" action="{% url 'recap_pictures' year %}" data-pictures>
+      <input type="hidden" name="moment" value="post" data-src="{{ recap.get_card_url }}" data-name="{{ post_name }}">
+      <img class="img-fluid rounded-3 border recap-card" src="{{ recap.get_card_url }}" alt="{% translate 'The picture shown when the link is pasted' %}" width="1200" height="630">
+      {% include 'recap/components/picture_actions.html' with count=1 %}
+    </form>
+  </div>
+</section>

@@ -3,7 +3,7 @@
 
 {% block page_title %}{% blocktranslate %}Your {{ year }} recap{% endblocktranslate %}{% endblock %}
 
-{% block head_extra %}<link href="{% static 'users/year.css' %}" rel="stylesheet">{% endblock %}
+{% block head_extra %}<link href="{% static 'users/year.css' %}" rel="stylesheet"><link href="{% static 'recap/pictures.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <nav aria-label="{% translate 'Breadcrumb' %}"><ol class="breadcrumb small">
@@ -21,14 +21,17 @@
 {% else %}
 <div class="row g-4 align-items-start">
   <div class="col-lg-7">
+    {% comment %}While the pictures are drawn, the page asks for itself again and takes this part alone.{% endcomment %}
+    <div id="recap-pictures"{% if drawing %} hx-get="{{ request.path }}" hx-trigger="every 3s" hx-select="#recap-pictures" hx-swap="outerHTML"{% endif %}>
     {% if recap.card_drawn_at %}
-    <img class="img-fluid rounded-4 border shadow-sm recap-card" src="{{ recap.get_card_url }}" alt="{% translate 'The picture shown when the link is pasted' %}" width="1200" height="630">
+    {% include 'recap/components/pictures.html' %}
     {% else %}
     <div class="recap-card recap-card-waiting rounded-4 border">
-      <i class="bi bi-image fs-1" aria-hidden="true"></i>
-      <span>{% if recap %}{% translate "Its picture is being drawn; come back in a moment." %}{% else %}{% translate "The picture shown when the link is pasted appears here." %}{% endif %}</span>
+      <i class="bi bi-images fs-1" aria-hidden="true"></i>
+      <span>{% if drawing %}{% translate "Its pictures are being drawn; come back in a moment." %}{% elif recap %}{% translate "Its pictures could not be drawn." %}{% else %}{% translate "Your pictures to share appear here." %}{% endif %}</span>
     </div>
     {% endif %}
+    </div>
   </div>
 
   <div class="col-lg-5 d-flex flex-column gap-3">
@@ -38,7 +41,6 @@
       <input class="form-control mb-2" id="recap-link" readonly value="{{ link }}">
       <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-sm btn-outline-primary" href="{{ recap.get_absolute_url }}"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>{% translate "See the recap" %}</a>
-        {% if recap.card_drawn_at %}<a class="btn btn-sm btn-outline-secondary" href="{{ recap.get_card_url }}" download="moviebuff-{{ year }}.png"><i class="bi bi-download me-1" aria-hidden="true"></i>{% translate "Download the picture" %}</a>{% endif %}
         {% include 'moviebuff/components/share_menu.html' with url=link %}
       </div>
       <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>{% translate "Visible to whoever has the link, not indexed." %}</p>
@@ -83,3 +85,5 @@
 </div>
 {% endif %}
 {% endblock %}
+
+{% block scripts %}{% if recap %}{{ share_labels|json_script:"recap-share-labels" }}<script src="{% static 'recap/pictures.js' %}" defer></script>{% endif %}{% endblock %}

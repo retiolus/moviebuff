@@ -6,6 +6,7 @@ The renderer is handed every poster beforehand and fetches nothing.
 from __future__ import annotations
 
 import base64
+from itertools import islice
 from pathlib import Path
 
 import resvg_py
@@ -42,15 +43,35 @@ def chosen_titles(page: dict) -> list:
     return picked[:POSTERS]
 
 
-def read_posters(titles) -> list[str]:
-    """Each poster that could be read, as a data address the SVG can carry."""
-    images = []
-    for title in titles:
-        found = poster(poster_path(title))
-        if found:
-            body, kind = found
-            images.append(f"data:{kind};base64,{base64.b64encode(body).decode()}")
-    return images
+class Posters:
+    """Posters read once each, at each size asked, as data addresses an SVG can carry."""
+
+    def __init__(self):
+        self.read: dict[tuple[str, str], str] = {}
+
+    def __call__(self, title, size: str = "w185") -> str:
+        """The poster of ``title``, or ``""`` when it cannot be read."""
+        key = (poster_path(title), size)
+        if key not in self.read:
+            found = poster(key[0], size) if key[0] else None
+            self.read[key] = (
+                f"data:{found[1]};base64,{base64.b64encode(found[0]).decode()}" if found else ""
+            )
+        return self.read[key]
+
+
+def read_posters(titles, posters: Posters, most: int, size: str = "w185") -> list[str]:
+    """The first ``most`` posters that could be read, asking no further."""
+    return list(islice(filter(None, (posters(title, size) for title in titles)), most))
+
+
+def figure_words(totals: dict) -> dict:
+    """What the year's three figures are of, worded for their numbers."""
+    return {
+        "films": ngettext("movie", "movies", totals["films"]),
+        "episodes": ngettext("episode", "episodes", totals["episodes"]),
+        "hours": _("watched"),
+    }
 
 
 def card_svg(owner, page: dict, images: list[str], language: str) -> str:
@@ -71,23 +92,30 @@ def card_svg(owner, page: dict, images: list[str], language: str) -> str:
             "whose": _("The year of @%(name)s") % {"name": owner.username},
             "films_in": _("%(year)s in movies") % {"year": page["year"]},
             "series_in": _("and in series"),
-            "films": ngettext("movie", "movies", totals["films"]),
-            "episodes": ngettext("episode", "episodes", totals["episodes"]),
-            "hours": _("watched"),
+            **figure_words(totals),
             "genre": _("Genre of the year: %(genre)s") % {"genre": genre} if genre else "",
         }
         return render_to_string(
-            "recap/card.svg", {"y": page, "slots": slots, "words": words, "wide": not slots}
+            "recap/card.svg",
+            {
+                "y": page,
+                "slots": slots,
+                "words": words,
+                "wide": not slots,
+                "behind": images[0] if images else "",
+            },
         )
 
 
-def render(svg: str) -> bytes:
-    return resvg_py.svg_to_bytes(
-        svg_string=svg,
-        skip_system_fonts=True,
-        font_dirs=[str(FONTS)],
-        font_family="Inter",
-        sans_serif_family="Inter",
-        width=WIDTH,
-        height=HEIGHT,
+def render(svg: str, width: int = WIDTH, height: int = HEIGHT) -> bytes:
+    return bytes(
+        resvg_py.svg_to_bytes(
+            svg_string=svg,
+            skip_system_fonts=True,
+            font_dirs=[str(FONTS)],
+            font_family="Inter",
+            sans_serif_family="Inter",
+            width=width,
+            height=height,
+        )
     )

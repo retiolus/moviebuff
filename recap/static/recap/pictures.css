@@ -1,0 +1,78 @@
+/* A recap's pictures on its owner's page: the stories in a row, each ticked to be shared or kept. */
+
+.recap-pictures:has(#recap-stories:checked) .recap-shape-post,
+.recap-pictures:has(#recap-post:checked) .recap-shape-stories {
+    display: none;
+}
+
+.recap-shots {
+    display: flex;
+    gap: 0.6rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 0.15rem 0.15rem 0.35rem;
+}
+
+.recap-shot {
+    position: relative;
+    flex: 0 0 28%;
+    scroll-snap-align: start;
+    cursor: pointer;
+}
+
+@media (min-width: 992px) {
+    .recap-shot {
+        flex-basis: calc((100% - 2.4rem) / 5);
+    }
+}
+
+.recap-shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--mb-radius);
+    border: 1px solid var(--bs-border-color);
+    transition: opacity 0.15s;
+}
+
+.recap-shot:has(.recap-shot-tick:not(:checked)) img {
+    opacity: 0.4;
+}
+
+.recap-shot-tick {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    margin: 0;
+    appearance: none;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: rgb(0 0 0 / 0.35);
+    cursor: pointer;
+}
+
+.recap-shot-tick:checked {
+    background: var(--mb-accent);
+}
+
+.recap-shot-tick:focus-visible {
+    box-shadow: 0 0 0 0.25rem var(--mb-focus-ring);
+}
+
+.recap-shot-mark {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    width: 1.6rem;
+    line-height: 1.6rem;
+    text-align: center;
+    color: #fff;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.recap-shot-tick:checked ~ .recap-shot-mark {
+    visibility: visible;
+}

@@ -9,7 +9,7 @@ from django.db.models import F
 from moviebuff.year_review import FEWEST_VIEWINGS, in_year, titles_seen_in
 from movies.models import Watched
 
-from .models import BannerDismissal, Recap
+from .models import POST, BannerDismissal, Recap
 
 # The month a year's recap is announced in, while it can still be made again.
 ANNOUNCED_IN = 1
@@ -58,3 +58,26 @@ def recap_years(user) -> set[int]:
     if not user.is_authenticated:
         return set()
     return set(Recap.objects.filter(user=user).values_list("year", flat=True))
+
+
+def picture_files(recap) -> list[tuple[str, str]]:
+    """The recap's pictures and their files' names: the stories in reading order, then the post."""
+    moments = recap.pictures.values_list("moment", flat=True)
+    return [
+        *(
+            (moment, f"moviebuff-{recap.year}-{n}-{moment}.png")
+            for n, moment in enumerate(moments, 1)
+        ),
+        (POST, f"moviebuff-{recap.year}.png"),
+    ]
+
+
+def picture_bytes(recap, moments: list[str]) -> dict[str, bytes]:
+    """The PNG of each of ``moments`` the recap has."""
+    found = {
+        moment: bytes(png)
+        for moment, png in recap.pictures.filter(moment__in=moments).values_list("moment", "png")
+    }
+    if POST in moments:
+        found[POST] = bytes(Recap.objects.values_list("card", flat=True).get(pk=recap.pk))
+    return found

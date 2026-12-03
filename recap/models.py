@@ -70,6 +70,42 @@ class Recap(models.Model):
         ]
 
 
+# The horizontal picture, named beside the stories' moments where a member picks pictures.
+POST = "post"
+
+
+class Moment(models.TextChoices):
+    """What one of a recap's stories shows, in the order they are read."""
+
+    SUMMARY = "summary", _("Summary")
+    MOVIES = "movies", _("Movies")
+    BEST = "best", _("Best rated")
+    GENRES = "genres", _("Genres")
+    SERIES = "series", _("Series")
+
+
+class RecapPicture(models.Model):
+    """One of a recap's stories, a picture to share; drawn by recap.tasks with the recap's card."""
+
+    recap = models.ForeignKey(Recap, on_delete=models.CASCADE, related_name="pictures")
+    moment = models.CharField(max_length=7, choices=Moment.choices)
+    png = models.BinaryField(editable=False)
+
+    class Meta:
+        # Written in the order the stories are read.
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["recap", "moment"], name="uniq_recap_picture"),
+            models.CheckConstraint(
+                condition=models.Q(moment__in=Moment.values),
+                name="recap_picture_known_moment",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.recap} · {self.moment}"
+
+
 class BannerDismissal(models.Model):
     """A member who closed the banner announcing a year's recap, on every device of theirs."""
 

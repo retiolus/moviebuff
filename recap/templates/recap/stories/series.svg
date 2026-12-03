@@ -1,0 +1,10 @@
+{% extends 'recap/stories/story.svg' %}
+{% block body %}
+  {% for p in rows %}{% include 'recap/stories/poster.svg' %}
+  <svg x="{{ track_x }}" y="{{ p.y }}" width="{{ track }}" height="110" overflow="visible">
+    <text y="52" font-size="40" font-weight="700" fill="#ffffff">{{ p.title }}</text>
+    <text x="{{ track }}" y="52" font-size="36" fill="#a3a8bb" text-anchor="end">{{ p.episodes }}</text>
+    <rect y="82" width="{{ track }}" height="20" rx="10" fill="#ffffff" fill-opacity="0.12"/>
+    <rect y="82" width="{{ p.length }}" height="20" rx="10" fill="{{ p.shade }}"/>
+  </svg>{% endfor %}
+{% endblock %}

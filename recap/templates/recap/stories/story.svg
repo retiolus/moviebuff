@@ -1,0 +1,18 @@
+{% load l10n %}{% localize off %}<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920" font-family="Inter">
+  <defs>{% include 'recap/stories/defs.svg' %}{% block defs %}{% endblock %}</defs>
+  <rect width="1080" height="1920" fill="#0b0d14"/>
+  {% if behind %}<image href="{{ behind }}" width="1080" height="1920" preserveAspectRatio="xMidYMid slice" image-rendering="optimizeSpeed" filter="url(#blur)" opacity="0.6"/>
+  <rect width="1080" height="1920" fill="url(#fade)"/>{% endif %}
+  {% block heading %}
+  <text x="{{ margin }}" y="330" font-size="30" font-weight="700" letter-spacing="5" fill="#a5a1f8">{{ kicker }}</text>
+  <text x="{{ margin }}" y="455" font-size="{{ size }}" font-weight="700" letter-spacing="-3" fill="#ffffff">{{ title }}</text>
+  {% if under %}<text x="{{ margin }}" y="530" font-size="42" fill="#a3a8bb">{{ under }}</text>{% endif %}
+  {% endblock %}
+  {% block body %}{% endblock %}
+  <g transform="translate({{ margin }} 1612)">
+    <rect width="38" height="31" rx="5" fill="none" stroke="#ffffff" stroke-width="3.5"/>
+    <rect x="7" width="3.5" height="31" fill="#ffffff"/><rect x="27.5" width="3.5" height="31" fill="#ffffff"/>
+    <text x="54" y="27" font-size="32" font-weight="700" fill="#ffffff">MovieBuff</text>
+  </g>
+  <text x="984" y="1639" font-size="{{ whose_size }}" fill="#a3a8bb" text-anchor="end">{{ whose }}</text>
+</svg>{% endlocalize %}

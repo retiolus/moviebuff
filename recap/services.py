@@ -15,8 +15,8 @@ from moviebuff.viewing_dates import EARLIEST_YEAR
 from moviebuff.year_facts import gather, revive, snapshot
 from moviebuff.year_review import FEWEST_VIEWINGS
 
-from .models import BannerDismissal, Recap
-from .tasks import draw_card
+from . import tasks
+from .models import BannerDismissal, Recap, RecapPicture
 
 
 def opens_on(year: int) -> datetime.date:
@@ -83,7 +83,7 @@ def make_recap(
         raise ValidationError(_("Too few titles for a recap of these entries."))
     recap.facts = facts
     recap.made_at = timezone.now()
-    # The old picture may show what the new audience leaves out; the task below draws the new one.
+    # The old pictures may show what the new audience leaves out; the task below draws new ones.
     recap.card = None
     recap.card_drawn_at = None
     recap.full_clean(validate_unique=False)
@@ -92,9 +92,25 @@ def make_recap(
             recap.save()
     except IntegrityError as error:
         raise ValidationError(_("This recap is already being made.")) from error
+    RecapPicture.objects.filter(recap=recap).delete()
     made_at = recap.made_at.isoformat()
-    transaction.on_commit(lambda: draw_card.delay(recap.pk, made_at, language))
+    transaction.on_commit(lambda: tasks.draw_card.delay(recap.pk, made_at, language))
     return recap
+
+
+@transaction.atomic
+def keep_pictures(*, recap_id: int, made_at, card: bytes, stories: list[tuple[str, bytes]]) -> bool:
+    """Keep what was drawn of the recap made at ``made_at``; whether it is still that recap."""
+    # Two drawings of the same facts finish one after the other.
+    current = Recap.objects.select_for_update().filter(pk=recap_id, made_at=made_at)
+    if current.only("pk").first() is None:
+        return False
+    current.update(card=card, card_drawn_at=timezone.now())
+    RecapPicture.objects.filter(recap_id=recap_id).delete()
+    RecapPicture.objects.bulk_create(
+        RecapPicture(recap_id=recap_id, moment=moment, png=png) for moment, png in stories
+    )
+    return True
 
 
 def _widens(before: str, after: str) -> bool:

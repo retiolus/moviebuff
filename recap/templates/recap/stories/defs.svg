@@ -1,0 +1,3 @@
+<filter id="blur"><feGaussianBlur stdDeviation="60"/></filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b0d14" stop-opacity="0.45"/><stop offset="0.55" stop-color="#0b0d14" stop-opacity="0.85"/><stop offset="1" stop-color="#0b0d14" stop-opacity="0.97"/></linearGradient>

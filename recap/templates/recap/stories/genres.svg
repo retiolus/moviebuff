@@ -1,0 +1,18 @@
+{% extends 'recap/stories/story.svg' %}
+{% block body %}
+  {% for bar in bars %}
+  <text x="{{ margin }}" y="{{ bar.y }}" font-size="40" fill="#ffffff">{{ bar.label }}</text>
+  <text x="984" y="{{ bar.y }}" font-size="40" fill="#a3a8bb" text-anchor="end">{{ bar.percent }} %</text>
+  <svg x="{{ margin }}" y="{{ bar.y }}" width="{{ inner }}" height="64" overflow="visible">
+    <rect y="22" width="{{ inner }}" height="20" rx="10" fill="#ffffff" fill-opacity="0.12"/>
+    <rect y="22" width="{{ bar.length }}" height="20" rx="10" fill="{{ bar.shade }}"/>
+  </svg>
+  {% endfor %}
+  {% for tile in tiles %}
+  <rect x="{{ tile.x }}" y="1290" width="{{ half }}" height="250" rx="32" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.15" stroke-width="2"/>
+  <svg x="{{ tile.x }}" y="1290" width="{{ half }}" height="250" overflow="visible">
+    <text x="44" y="85" font-size="36" fill="#a3a8bb">{{ tile.label }}</text>
+    <text x="44" y="185" font-size="{{ tile.size }}" font-weight="700" letter-spacing="-1" fill="#a5a1f8">{{ tile.value }}</text>
+  </svg>
+  {% endfor %}
+{% endblock %}

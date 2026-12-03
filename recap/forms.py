@@ -3,7 +3,7 @@ from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import Visibility
 
-from .models import Recap
+from .models import POST, Moment, Recap
 
 # What a post says before the link, at most: room for a sentence or two.
 POST_MAX_LENGTH = 500
@@ -32,3 +32,10 @@ class PublishForm(forms.Form):
         self.fields["visibility"].choices = [
             choice for choice in Visibility.choices if choice[0] in visibilities
         ]
+
+
+class PicturesForm(forms.Form):
+    moment = forms.MultipleChoiceField(
+        choices=[*Moment.choices, (POST, _("Post"))],
+        error_messages={"required": _("Tick at least one picture.")},
+    )

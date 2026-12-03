@@ -1,6 +1,8 @@
 """Making a recap of a year, and reading it by its link."""
 
 import datetime
+import io
+import zipfile
 from unittest import mock
 from urllib.parse import quote, unquote
 
@@ -16,10 +18,14 @@ from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
 from movies.models import Movie, Watched
 from notifications.tests.harness import a_member
-from recap.card import card_svg
-from recap.models import Recap
+from recap import stories as recap_stories
+from recap.card import Posters, card_svg
+from recap.models import Moment, Recap, RecapPicture
 from recap.services import make_recap, publish_recap, revoke_recap
+from recap.stories import story_svgs
 from recap.tasks import draw_card
+from recap.views import DRAWN_WITHIN
+from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
 from users.invitations import username_in, via_token
 from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
@@ -170,9 +176,20 @@ class CardTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = get_user_model().objects.create_user(username="quinn", password="pwd")
+        cls.other = get_user_model().objects.create_user(username="rhea", password="pwd")
         for n in range(5):
-            movie = Movie.objects.create(title=f"Shown {n}", tmdb_poster_path=f"/p{n}.jpg")
+            movie = Movie.objects.create(
+                title=f"Shown {n}", tmdb_poster_path=f"/p{n}.jpg", genres=["Drama"]
+            )
             Watched.objects.create(user=cls.user, movie=movie, watched_date=at(n + 1), rating=4)
+        show = TvShow.objects.create(tmdb_id=1, title="", tmdb_poster_path="/s.jpg")
+        season = TvSeason.objects.create(show=show, season_number=1)
+        episode = TvEpisode.objects.create(season=season, episode_number=1)
+        TvWatch.objects.create(user=cls.user, episode=episode, watched_date=at(8))
+        hidden = Movie.objects.create(
+            title="Hidden", tmdb_poster_path="/hidden.jpg", sensitive_categories=["erotica"]
+        )
+        Watched.objects.create(user=cls.user, movie=hidden, watched_date=at(7), rating=5)
 
     def make(self):
         with self.captureOnCommitCallbacks(execute=False):
@@ -180,12 +197,26 @@ class CardTests(TestCase):
                 user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
             )
 
-    def test_the_picture_is_drawn_with_the_posters_and_served_with_the_link(self):
+    def drawn(self, recap, stories=("summary", "best")):
+        """``recap`` as if its task had drawn it, without spending a render on it."""
+        Recap.objects.filter(pk=recap.pk).update(card=b"card", card_drawn_at=at(12))
+        RecapPicture.objects.bulk_create(
+            RecapPicture(recap=recap, moment=moment, png=moment.encode()) for moment in stories
+        )
+
+    def test_the_pictures_are_drawn_with_the_posters_and_the_card_served_with_the_link(self):
         recap = self.make()
         self.assertEqual(self.client.get(recap.get_card_url()).status_code, 404)
         with mock.patch("recap.card.poster", return_value=(PIXEL, "image/jpeg")) as read:
             self.assertTrue(draw_card(recap.pk, recap.made_at.isoformat()))
-        self.assertEqual(read.call_count, 5)
+        asked = [call.args for call in read.call_args_list]
+        self.assertEqual(len(asked), len(set(asked)))
+        self.assertNotIn("/hidden.jpg", {path for path, _size in asked})
+        stories = list(recap.pictures.values_list("moment", "png"))
+        self.assertEqual(
+            [moment for moment, _png in stories], ["summary", "movies", "best", "genres", "series"]
+        )
+        self.assertTrue(all(bytes(png).startswith(b"\x89PNG") for _moment, png in stories))
         response = self.client.get(recap.get_card_url())
         self.assertEqual(response["Content-Type"], "image/png")
         self.assertTrue(response.content.startswith(b"\x89PNG"))
@@ -193,19 +224,41 @@ class CardTests(TestCase):
 
     def test_a_picture_is_drawn_even_when_no_poster_can_be_read(self):
         recap = self.make()
-        with mock.patch("recap.card.poster", return_value=None):
+        with (
+            mock.patch("recap.card.poster", return_value=None),
+            mock.patch("recap.tasks.render", return_value=b"png"),
+        ):
             self.assertTrue(draw_card(recap.pk, recap.made_at.isoformat()))
+        # A wall with no poster on it is left out.
+        self.assertEqual(
+            list(recap.pictures.values_list("moment", flat=True)),
+            ["summary", "best", "genres", "series"],
+        )
 
-    def test_making_it_again_drops_the_picture_of_the_facts_it_replaced(self):
+    def test_a_story_that_cannot_be_drawn_leaves_the_others_and_the_card(self):
         recap = self.make()
-        with mock.patch("recap.card.poster", return_value=(PIXEL, "image/jpeg")):
-            draw_card(recap.pk, recap.made_at.isoformat())
+        broken = {Moment.BEST: mock.Mock(side_effect=ValueError)}
+        with (
+            mock.patch("recap.card.poster", return_value=None),
+            mock.patch("recap.tasks.render", return_value=b"png"),
+            mock.patch.dict(recap_stories.DRAWN, broken),
+            self.assertLogs("recap.stories", "ERROR"),
+        ):
+            self.assertTrue(draw_card(recap.pk, recap.made_at.isoformat()))
+        recap.refresh_from_db()
+        self.assertIsNotNone(recap.card_drawn_at)
+        self.assertNotIn("best", recap.pictures.values_list("moment", flat=True))
+
+    def test_making_it_again_drops_the_pictures_of_the_facts_it_replaced(self):
+        recap = self.make()
+        self.drawn(recap)
         with self.captureOnCommitCallbacks(execute=False):
             recap = make_recap(
                 user=self.user, year=YEAR, audience=Recap.Audience.EVERYTHING, today=IN_JANUARY
             )
         self.assertEqual(self.client.get(recap.get_card_url()).status_code, 404)
         self.assertNotContains(self.client.get(recap.get_absolute_url()), "og:image")
+        self.assertFalse(recap.pictures.exists())
 
     def test_the_picture_speaks_the_language_it_is_drawn_in(self):
         recap = self.make()
@@ -213,6 +266,58 @@ class CardTests(TestCase):
         svg = card_svg(self.user, page, [], "fr")
         self.assertIn("L’année de @quinn", svg)
         self.assertIn(">de visionnage<", svg)
+        with mock.patch("recap.card.poster", return_value=None):
+            stories = dict(story_svgs(self.user, page, Posters(), "fr"))
+        self.assertIn(">MON ANNÉE EN FILMS ET EN SÉRIES<", stories["summary"])
+        self.assertIn(">Mon top 5<", stories["best"])
+
+    def test_the_member_downloads_the_pictures_they_tick(self):
+        recap = self.make()
+        self.drawn(recap)
+        self.client.force_login(self.user)
+        url = reverse("recap_pictures", args=[YEAR])
+        one = self.client.get(url, {"moment": "best"})
+        self.assertEqual(one["Content-Type"], "image/png")
+        self.assertIn('filename="moviebuff-2025-2-best.png"', one["Content-Disposition"])
+        self.assertEqual(one.content, b"best")
+        several = self.client.get(url, {"moment": ["summary", "post"]})
+        archive = zipfile.ZipFile(io.BytesIO(several.content))
+        self.assertEqual(archive.namelist(), ["moviebuff-2025-1-summary.png", "moviebuff-2025.png"])
+        self.assertEqual(archive.read("moviebuff-2025.png"), b"card")
+        self.assertRedirects(self.client.get(url), reverse("recap_manage", args=[YEAR]))
+
+    def test_only_the_member_sees_and_keeps_their_stories(self):
+        self.drawn(self.make())
+        story = reverse("recap_picture", args=[YEAR, "summary"])
+        every = reverse("recap_pictures", args=[YEAR]) + "?moment=summary"
+        self.assertEqual(self.client.get(story).status_code, 302)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(story).status_code, 404)
+        self.assertEqual(self.client.get(every).status_code, 404)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(story).content, b"summary")
+
+    def test_the_owner_ticks_each_story_to_share_or_keep(self):
+        self.drawn(self.make())
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("recap_manage", args=[YEAR]))
+        self.assertContains(page, 'name="moment" value="summary" checked', count=1)
+        self.assertContains(page, 'name="moment" value="best" checked', count=1)
+        self.assertContains(page, 'id="recap-share-labels"')
+
+    def test_the_page_asks_for_the_pictures_again_until_drawn_or_for_a_few_minutes(self):
+        recap = self.make()
+        self.client.force_login(self.user)
+        url = reverse("recap_manage", args=[YEAR])
+        waiting = self.client.get(url)
+        self.assertContains(waiting, 'hx-trigger="every 3s"')
+        self.assertContains(waiting, 'id="recap-share-labels"')
+        Recap.objects.filter(pk=recap.pk).update(made_at=timezone.now() - DRAWN_WITHIN)
+        given_up = self.client.get(url)
+        self.assertNotContains(given_up, "every 3s")
+        self.assertContains(given_up, "Its pictures could not be drawn.")
+        self.drawn(recap)
+        self.assertNotContains(self.client.get(url), "every 3s")
 
     def test_a_task_for_facts_since_replaced_draws_nothing(self):
         recap = self.make()
@@ -224,7 +329,7 @@ class CardTests(TestCase):
         self.client.force_login(self.user)
         make = reverse("recap_make", args=[YEAR])
         with (
-            mock.patch("recap.services.draw_card.delay") as queued,
+            mock.patch("recap.tasks.draw_card.delay") as queued,
             mock.patch("django.utils.timezone.localdate", return_value=IN_JANUARY),
         ):
             with self.captureOnCommitCallbacks(execute=True):

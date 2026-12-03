@@ -1,0 +1,11 @@
+{% extends 'recap/stories/story.svg' %}
+{% block body %}
+  {% with p=first %}<rect x="{{ p.x }}" y="628" width="{{ p.w }}" height="{{ p.h }}" rx="18" fill="#000000" opacity="0.28" filter="url(#soft)"/>
+  {% include 'recap/stories/poster.svg' %}{% endwith %}
+  <text x="572" y="740" font-size="150" font-weight="700" fill="#a5a1f8">1</text>
+  {% for line in lines %}<text x="572" y="{{ line.y }}" font-size="52" font-weight="700" fill="#ffffff">{{ line.text }}</text>{% endfor %}
+  <text x="572" y="{{ stars_y }}" font-size="48" fill="#ffc531">{{ first.stars }}</text>
+  {% for p in others %}{% include 'recap/stories/poster.svg' %}
+  <circle cx="{{ p.badge }}" cy="1304" r="24" fill="#0b0d14"/>
+  <text x="{{ p.badge }}" y="1316" font-size="32" font-weight="700" fill="#ffffff" text-anchor="middle">{{ p.rank }}</text>{% endfor %}
+{% endblock %}

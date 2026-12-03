@@ -8,6 +8,8 @@ urlpatterns = [
     path("<int:year>/publish/", views.publish, name="recap_publish"),
     path("<int:year>/revoke/", views.revoke, name="recap_revoke"),
     path("<int:year>/dismiss/", views.dismiss, name="recap_banner_dismiss"),
+    path("<int:year>/pictures/", views.pictures, name="recap_pictures"),
+    path("<int:year>/pictures/<str:moment>.png", views.picture, name="recap_picture"),
     path("<str:key>/", views.shared, name="recap"),
     path("<str:key>/card.png", views.card, name="recap_card"),
 ]

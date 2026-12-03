@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 23:00+0100\n"
+"POT-Creation-Date: 2026-12-03 18:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -1947,7 +1947,8 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/search_result_rows.html
 #: moviebuff/templates/moviebuff/components/search_suggestions.html
 #: moviebuff/templates/moviebuff/partials/kind_badge.html
-#: moviebuff/templates/moviebuff/search_results.html
+#: moviebuff/templates/moviebuff/search_results.html recap/models.py
+#: recap/stories.py
 msgid "Series"
 msgstr ""
 
@@ -1965,7 +1966,8 @@ msgstr ""
 
 #: imports/templates/imports/components/half.html moviebuff/shelves.py
 #: moviebuff/templates/moviebuff/components/kind_choice.html
-#: moviebuff/templates/moviebuff/search_results.html
+#: moviebuff/templates/moviebuff/search_results.html recap/models.py
+#: recap/stories.py
 msgid "Movies"
 msgstr ""
 
@@ -2009,7 +2011,7 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/log_history.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: people/templates/people/components/credit_row.html
-#: people/templates/people/components/credits.html
+#: people/templates/people/components/credits.html recap/stories.py
 #: recap/templates/recap/shared.html tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
@@ -10504,7 +10506,7 @@ msgstr ""
 msgid "Read why"
 msgstr ""
 
-#: notifications/told.py
+#: notifications/told.py recap/templates/recap/components/picture_actions.html
 msgid "Download"
 msgstr ""
 
@@ -10851,20 +10853,6 @@ msgstr[1] ""
 msgid "That person could not be found."
 msgstr ""
 
-#: recap/card.py
-#, python-format
-msgid "The year of @%(name)s"
-msgstr ""
-
-#: recap/card.py
-#, python-format
-msgid "%(year)s in movies"
-msgstr ""
-
-#: recap/card.py
-msgid "and in series"
-msgstr ""
-
 #: recap/card.py recap/templates/recap/shared.html
 #: users/templates/users/components/year.html
 msgid "movie"
@@ -10885,6 +10873,20 @@ msgstr ""
 
 #: recap/card.py
 #, python-format
+msgid "The year of @%(name)s"
+msgstr ""
+
+#: recap/card.py
+#, python-format
+msgid "%(year)s in movies"
+msgstr ""
+
+#: recap/card.py
+msgid "and in series"
+msgstr ""
+
+#: recap/card.py
+#, python-format
 msgid "Genre of the year: %(genre)s"
 msgstr ""
 
@@ -10894,6 +10896,14 @@ msgstr ""
 
 #: recap/forms.py
 msgid "Who sees the post"
+msgstr ""
+
+#: recap/forms.py recap/templates/recap/manage.html
+msgid "Post"
+msgstr ""
+
+#: recap/forms.py
+msgid "Tick at least one picture."
 msgstr ""
 
 #: recap/models.py
@@ -10906,6 +10916,20 @@ msgstr ""
 
 #: recap/models.py
 msgid "Everything, private entries included"
+msgstr ""
+
+#: recap/models.py
+msgid "Summary"
+msgstr ""
+
+#: recap/models.py recap/stories.py
+#: users/templates/users/components/year_podium.html
+msgid "Best rated"
+msgstr ""
+
+#: recap/models.py recap/stories.py
+#: users/templates/users/components/year_middle.html
+msgid "Genres"
 msgstr ""
 
 #: recap/services.py
@@ -10932,6 +10956,67 @@ msgstr ""
 msgid "Choose who sees the post again."
 msgstr ""
 
+#: recap/stories.py recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
+#, python-format
+msgid "%(hours)s h"
+msgstr ""
+
+#: recap/stories.py
+msgid "My year in movies and series"
+msgstr ""
+
+#: recap/stories.py
+msgid "Top movie"
+msgstr ""
+
+#: recap/stories.py
+msgid "Top series"
+msgstr ""
+
+#: recap/stories.py
+msgid "Top genre"
+msgstr ""
+
+#: recap/stories.py recap/templates/recap/shared.html
+#, python-format
+msgid "%(counter)s movie"
+msgid_plural "%(counter)s movies"
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/stories.py
+#, python-format
+msgid "My top %(count)s"
+msgstr ""
+
+#: recap/stories.py
+#, python-format
+msgid "%(count)s day"
+msgid_plural "%(count)s days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/stories.py
+msgid "Longest run"
+msgstr ""
+
+#: recap/stories.py
+msgid "Favourite day"
+msgstr ""
+
+#: recap/stories.py
+#, python-format
+msgid "Mostly %(genre)s"
+msgstr ""
+
+#: recap/stories.py
+#, python-format
+msgid "of %(count)s series"
+msgid_plural "of %(count)s series"
+msgstr[0] ""
+msgstr[1] ""
+
 #: recap/templates/recap/components/banner.html
 #: recap/templates/recap/manage.html users/templates/users/components/year.html
 #, python-format
@@ -10953,6 +11038,34 @@ msgstr ""
 
 #: recap/templates/recap/components/banner.html
 msgid "Close, and do not show it again"
+msgstr ""
+
+#: recap/templates/recap/components/picture_actions.html recap/views.py
+#, python-format
+msgid "Share %(counter)s picture…"
+msgid_plural "Share %(counter)s pictures…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/templates/recap/components/pictures.html
+msgid "Pictures"
+msgstr ""
+
+#: recap/templates/recap/components/pictures.html
+msgid "Shape"
+msgstr ""
+
+#: recap/templates/recap/components/pictures.html
+msgid "Stories"
+msgstr ""
+
+#: recap/templates/recap/components/pictures.html
+msgctxt "a picture's shape"
+msgid "Post"
+msgstr ""
+
+#: recap/templates/recap/components/pictures.html
+msgid "The picture shown when the link is pasted"
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -10981,15 +11094,15 @@ msgid "Your recap can be made from %(day)s."
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "The picture shown when the link is pasted"
+msgid "Its pictures are being drawn; come back in a moment."
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "Its picture is being drawn; come back in a moment."
+msgid "Its pictures could not be drawn."
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "The picture shown when the link is pasted appears here."
+msgid "Your pictures to share appear here."
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -11001,19 +11114,11 @@ msgid "See the recap"
 msgstr ""
 
 #: recap/templates/recap/manage.html
-msgid "Download the picture"
-msgstr ""
-
-#: recap/templates/recap/manage.html
 msgid "Visible to whoever has the link, not indexed."
 msgstr ""
 
 #: recap/templates/recap/manage.html
 msgid "Post it on MovieBuff"
-msgstr ""
-
-#: recap/templates/recap/manage.html
-msgid "Post"
 msgstr ""
 
 #: recap/templates/recap/manage.html
@@ -11048,24 +11153,12 @@ msgstr ""
 
 #: recap/templates/recap/shared.html
 #, python-format
-msgid "%(counter)s movie"
-msgid_plural "%(counter)s movies"
-msgstr[0] ""
-msgstr[1] ""
-
-#: recap/templates/recap/shared.html
-#, python-format
 msgid "The year %(year)s of @%(name)s on MovieBuff: %(films)s movies, %(episodes)s episodes, %(hours)s hours watched."
 msgstr ""
 
 #: recap/templates/recap/shared.html
 #, python-format
 msgid "%(year)s in movies and series"
-msgstr ""
-
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
-#, python-format
-msgid "%(hours)s h"
 msgstr ""
 
 #: recap/templates/recap/shared.html users/templates/users/components/year.html
@@ -11992,10 +12085,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: users/templates/users/components/year_middle.html
-msgid "Genres"
-msgstr ""
-
-#: users/templates/users/components/year_middle.html
 msgid "Others"
 msgstr ""
 
@@ -12013,10 +12102,6 @@ msgstr ""
 
 #: users/templates/users/components/year_people.html
 msgid "Actors"
-msgstr ""
-
-#: users/templates/users/components/year_podium.html
-msgid "Best rated"
 msgstr ""
 
 #: users/templates/users/components/year_podium.html

@@ -1,5 +1,9 @@
 """A member's recap of a year: made and taken back by them, read by whoever has its key."""
 
+import datetime
+import io
+import zipfile
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -8,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.translation import get_language
+from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -20,8 +24,9 @@ from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
 from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
-from .forms import PublishForm, RecapForm
-from .models import Recap
+from .forms import PicturesForm, PublishForm, RecapForm
+from .models import POST, Moment, Recap, RecapPicture
+from .selectors import picture_bytes, picture_files
 from .services import (
     can_make,
     can_remake,
@@ -33,6 +38,9 @@ from .services import (
     publish_recap,
     revoke_recap,
 )
+
+# Pictures not drawn by then are not coming: the page stops asking for them.
+DRAWN_WITHIN = datetime.timedelta(minutes=5)
 
 
 def shareable(visibility: str) -> str:
@@ -51,12 +59,17 @@ def manage(request, year):
     _known(year)
     today = timezone.localdate()
     recap = Recap.objects.filter(user=request.user, year=year).defer("card").first()
+    files = picture_files(recap) if recap and recap.card_drawn_at else []
+    stories = [_story(recap, moment, name) for moment, name in files if moment != POST]
     return render(
         request,
         "recap/manage.html",
         {
             "year": year,
             "recap": recap,
+            "drawing": recap is not None
+            and recap.card_drawn_at is None
+            and timezone.now() - recap.made_at < DRAWN_WITHIN,
             "form": RecapForm(instance=recap),
             "can_make": can_make(year, today),
             "can_remake": can_remake(year, today),
@@ -64,8 +77,26 @@ def manage(request, year):
             "closes_on": closes_on(year),
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
             "publish": _publish_form(request.user, recap),
+            "stories": stories,
+            "post_name": files[-1][1] if files else "",
+            "share_labels": {
+                n: ngettext("Share %(counter)s picture…", "Share %(counter)s pictures…", n)
+                % {"counter": n}
+                for n in range(1, len(Moment) + 1)
+            },
         },
     )
+
+
+def _story(recap, moment: str, name: str) -> dict:
+    """A story as its owner's page offers it, at an address that changes with each drawing."""
+    drawn = int(recap.card_drawn_at.timestamp())
+    return {
+        "moment": moment,
+        "label": Moment(moment).label,
+        "url": reverse("recap_picture", args=[recap.year, moment]) + f"?v={drawn}",
+        "name": name,
+    }
 
 
 def _publish_form(user, recap) -> PublishForm | None:
@@ -158,6 +189,48 @@ def revoke(request, year):
     if revoke_recap(user=request.user, year=year):
         messages.success(request, _("The link no longer works."))
     return redirect("recap_manage", year=year)
+
+
+@login_required
+def picture(request, year, moment):
+    """One of the member's stories of ``year``; its address changes when it is drawn again."""
+    _known(year)
+    found = get_object_or_404(
+        RecapPicture, recap__user=request.user, recap__year=year, moment=moment
+    )
+    response = HttpResponse(bytes(found.png), content_type="image/png")
+    response["X-Robots-Tag"] = "noindex, noarchive"
+    response["Cache-Control"] = "private, max-age=31536000, immutable"
+    return response
+
+
+@login_required
+def pictures(request, year):
+    """The ticked pictures of ``year`` to keep: one as it is, several in a zip."""
+    _known(year)
+    recap = get_object_or_404(
+        Recap.objects.defer("card"), user=request.user, year=year, card__isnull=False
+    )
+    form = PicturesForm(request.GET)
+    if not form.is_valid():
+        messages.error(request, " ".join(form.errors["moment"]))
+        return redirect("recap_manage", year=year)
+    asked = form.cleaned_data["moment"]
+    found = picture_bytes(recap, asked)
+    files = [(name, found[moment]) for moment, name in picture_files(recap) if moment in found]
+    if not files:
+        raise Http404
+    name, body, kind = *files[0], "image/png"
+    if len(files) > 1:
+        buffer = io.BytesIO()
+        # PNGs are compressed already.
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+            for each, png in files:
+                archive.writestr(each, png)
+        name, body, kind = f"moviebuff-{year}.zip", buffer.getvalue(), "application/zip"
+    response = HttpResponse(body, content_type=kind)
+    response["Content-Disposition"] = f'attachment; filename="{name}"'
+    return response
 
 
 def card(request, key):

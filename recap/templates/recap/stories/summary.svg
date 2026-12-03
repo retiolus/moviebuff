@@ -1,0 +1,17 @@
+{% extends 'recap/stories/story.svg' %}
+{% block heading %}
+  <text x="{{ margin }}" y="330" font-size="30" font-weight="700" letter-spacing="5" fill="#a5a1f8">{{ kicker }}</text>
+  <text x="88" y="540" font-size="230" font-weight="700" letter-spacing="-10" fill="#ffffff">{{ y.year }}</text>
+{% endblock %}
+{% block body %}
+  {% for p in tiles %}{% include 'recap/stories/poster.svg' %}{% endfor %}
+  {% for figure in figures %}
+  <text x="{{ figure.x }}" y="{{ figures_y }}" font-size="84" font-weight="700" letter-spacing="-2" fill="#a5a1f8">{{ figure.value }}</text>
+  <text x="{{ figure.x }}" y="{{ figures_y|add:50 }}" font-size="32" fill="#a3a8bb">{{ figure.label }}</text>
+  {% endfor %}
+  {% if facts %}<rect x="{{ margin }}" y="{{ rule_y }}" width="{{ inner }}" height="2" fill="#ffffff" fill-opacity="0.15"/>{% endif %}
+  {% for fact in facts %}
+  <text x="{{ fact.x }}" y="{{ facts_y }}" font-size="32" fill="#a3a8bb">{{ fact.label }}</text>
+  <text x="{{ fact.x }}" y="{{ facts_y|add:55 }}" font-size="{{ fact.size }}" font-weight="700" fill="#ffffff">{{ fact.value }}</text>
+  {% endfor %}
+{% endblock %}

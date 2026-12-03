@@ -1,0 +1,3 @@
+<clipPath id="{{ p.id }}"><rect x="{{ p.x }}" y="{{ p.y }}" width="{{ p.w }}" height="{{ p.h }}" rx="{{ p.r }}"/></clipPath>
+  <image href="{{ p.href }}" x="{{ p.x }}" y="{{ p.y }}" width="{{ p.w }}" height="{{ p.h }}" preserveAspectRatio="xMidYMid slice" clip-path="url(#{{ p.id }})"/>
+  <rect x="{{ p.x }}" y="{{ p.y }}" width="{{ p.w }}" height="{{ p.h }}" rx="{{ p.r }}" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="2"/>
