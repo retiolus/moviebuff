@@ -176,7 +176,12 @@ def entries(user, *, how, country):
     start, end = window(how)
     films, film_shelf = _films(user, how) if how["kind"] != SERIES else ({}, {})
     shows, show_shelf = _shows(user, how) if how["kind"] != MOVIE else ({}, {})
-    found = _film_entries(films, film_shelf, how, country=country, start=start, end=end)
+    found = film_entries(films, film_shelf, country=country, start=start, end=end)
+    if not how["shows_watchlist"]:
+        # By default the watchlist shows only films still to come.
+        found = [
+            entry for entry in found if entry["shelf"] != WATCHLIST or entry["day"] >= how["today"]
+        ]
     found += _episode_entries(user, shows, show_shelf, start=start, end=end)
     found.sort(key=lambda entry: (entry["day"], entry["title"].casefold(), entry["release"]))
     return found
@@ -219,7 +224,7 @@ def _stronger(held, offered):
     return min((held, offered), key=_SHELF_ORDER.index)
 
 
-def _film_entries(films, film_shelf, how, *, country, start, end):
+def film_entries(films, film_shelf, *, country, start, end):
     """One entry per release of each film, per kind, inside the window.
 
     Without a date for the reader's country the worldwide columns stand in, marked as a guess.
@@ -238,12 +243,6 @@ def _film_entries(films, film_shelf, how, *, country, start, end):
         for kind, day in _worldwide(movie):
             if start <= day <= end:
                 found.append(_film_entry(movie, film_shelf[movie_id], kind, day, country=""))
-    if not how["shows_watchlist"]:
-        # The calendar opens on films still to come; the full watchlist brings back those already
-        # opened.
-        found = [
-            entry for entry in found if entry["shelf"] != WATCHLIST or entry["day"] >= how["today"]
-        ]
     return found
 
 
@@ -264,6 +263,7 @@ def _film_entry(movie, shelf, kind, day, *, country):
     icon, note = RELEASE_KINDS[kind]
     return {
         "key": f"movie-{movie.id}-{kind}",
+        "movie_id": movie.id,
         "day": day,
         "kind": MOVIE,
         "release": kind,

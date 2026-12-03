@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 22:30+0100\n"
+"POT-Creation-Date: 2026-12-03 23:13+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -8115,6 +8115,10 @@ msgstr "Langue"
 msgid "Library"
 msgstr "Bibliothèque"
 
+#: moviebuff/navigation.py moviebuff/templates/moviebuff/up_next.html
+msgid "Up next"
+msgstr "À suivre"
+
 #: moviebuff/navigation.py
 msgid "Feed"
 msgstr "Fil"
@@ -8127,6 +8131,10 @@ msgstr "Notifications"
 #: moviebuff/navigation.py
 msgid "My library"
 msgstr "Ma bibliothèque"
+
+#: moviebuff/navigation.py
+msgid "What to watch next"
+msgstr "Ce que vous regardez ensuite"
 
 #: moviebuff/navigation.py
 msgid "What people are watching"
@@ -8907,6 +8915,18 @@ msgstr "Votre suivi"
 msgid "Not rated"
 msgstr "Pas de note"
 
+#: moviebuff/templates/moviebuff/components/up_next_row.html
+#, python-format
+msgid "%(counter)s episode left"
+msgid_plural "%(counter)s episodes left"
+msgstr[0] "%(counter)s épisode restant"
+msgstr[1] "%(counter)s épisodes restants"
+
+#: moviebuff/templates/moviebuff/components/up_next_tick.html
+#, python-format
+msgid "Mark %(code)s of %(title)s watched"
+msgstr "Marquer %(code)s de %(title)s comme vu"
+
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
 msgstr "Choisir un jour"
@@ -9609,6 +9629,19 @@ msgstr "Un lien ouvre un compte, une publication publique, ou un film ou une sé
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Check the spelling, or try the original title. To look for accounts, begin with @."
 msgstr "Vérifiez l’orthographe, ou essayez le titre original. Pour chercher des comptes, commencez par @."
+
+#: moviebuff/templates/moviebuff/up_next.html
+msgid "Series you are watching"
+msgstr "Séries en cours"
+
+#: moviebuff/templates/moviebuff/up_next.html
+msgid "Nothing to watch next."
+msgstr "Rien à suivre pour l’instant."
+
+#: moviebuff/templates/moviebuff/up_next.html
+msgctxt "up next heading"
+msgid "Start watching"
+msgstr "À commencer"
 
 #: moviebuff/templates/moviebuff/watch_again.html
 #: movies/templates/movies/movie_details.html

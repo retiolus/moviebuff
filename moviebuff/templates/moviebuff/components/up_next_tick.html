@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}The id names the series, not the episode, so focus survives the redraw. Reads show, episode, label.{% endcomment %}
+{% blocktranslate asvar tick_label with title=show.display_title code=label %}Mark {{ code }} of {{ title }} watched{% endblocktranslate %}
+<form class="up-next-tick" method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}"
+      hx-post="{% url 'tv_quick_watch' 'episode' episode.id %}"
+      hx-target="#up-next-live" hx-select="#up-next-live" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="hidden" name="from" value="up_next">
+    <button id="up-next-{{ show.id }}-tick" class="btn btn-outline-secondary" title="{{ tick_label }}" aria-label="{{ tick_label }}">
+        <i class="bi bi-check-lg" aria-hidden="true"></i>
+    </button>
+</form>

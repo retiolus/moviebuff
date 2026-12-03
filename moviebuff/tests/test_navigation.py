@@ -52,9 +52,11 @@ class WhoSeesWhatTests(TestCase):
         feed = next(item for item in bar if item["key"] == "feed")
         self.assertEqual(feed["url"], reverse("local_timeline"))
 
-    def test_a_member_is_offered_their_own_page_their_feed_and_what_happened(self):
+    def test_a_member_is_offered_their_page_what_is_next_their_feed_and_what_happened(self):
         bar = self.bar_for("/local", self.user)
-        self.assertEqual([item["key"] for item in bar], ["library", "feed", "notifications"])
+        self.assertEqual(
+            [item["key"] for item in bar], ["library", "up_next", "feed", "notifications"]
+        )
         self.assertEqual(bar[0]["url"], reverse("actor", args=["alice"]))
         feed = next(item for item in bar if item["key"] == "feed")
         self.assertEqual(feed["url"], reverse("subscribed_timeline"))
@@ -67,7 +69,7 @@ class WhoSeesWhatTests(TestCase):
 
     def test_an_entry_with_nothing_waiting_carries_no_count(self):
         bar = self.bar_for("/local", self.user)
-        self.assertEqual([item["badge"] for item in bar], [0, 0, 0])
+        self.assertEqual([item["badge"] for item in bar], [0, 0, 0, 0])
 
     def test_a_count_past_a_hundred_stops_being_a_number(self):
         from django.utils import timezone

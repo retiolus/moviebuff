@@ -50,6 +50,7 @@ from .services.tv import (
     episodes_in,
     is_tv_note,
     level_of,
+    names_only_the_number,
     note_subject,
     rated_or_reviewed,
     show_of,
@@ -279,19 +280,6 @@ def _movie_details(movie) -> dict:
     }
 
 
-def _names_only_the_number(name: str, number) -> bool:
-    """Whether an episode's name says nothing but the number already written.
-
-    TMDB fills an untitled one in as "Episode 8", "Épisode 8", "E8": one number, one word at most.
-    """
-    if not name or not number:
-        return False
-    written = re.findall(r"\d+", name)
-    if len(written) != 1 or int(written[0]) != int(number):
-        return False
-    return len(re.findall(r"\w+", re.sub(r"\d+", " ", name))) <= 1
-
-
 def _tv_details(subject, level, show) -> dict:
     """Return what a card states about a show, a season or an episode."""
     if level == "season":
@@ -309,7 +297,7 @@ def _tv_details(subject, level, show) -> dict:
             "episode_number": subject.episode_number,
             # Dropped when it repeats the number: TMDB fills an untitled episode in as "Episode 8".
             "episode_name": (
-                "" if _names_only_the_number(subject.name, subject.episode_number) else subject.name
+                "" if names_only_the_number(subject.name, subject.episode_number) else subject.name
             ),
             "episode_code": episode_code(number, subject.episode_number),
         }

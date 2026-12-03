@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 22:30+0100\n"
+"POT-Creation-Date: 2026-12-03 23:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -8117,6 +8117,10 @@ msgstr ""
 msgid "Library"
 msgstr ""
 
+#: moviebuff/navigation.py moviebuff/templates/moviebuff/up_next.html
+msgid "Up next"
+msgstr ""
+
 #: moviebuff/navigation.py
 msgid "Feed"
 msgstr ""
@@ -8128,6 +8132,10 @@ msgstr ""
 
 #: moviebuff/navigation.py
 msgid "My library"
+msgstr ""
+
+#: moviebuff/navigation.py
+msgid "What to watch next"
 msgstr ""
 
 #: moviebuff/navigation.py
@@ -8909,6 +8917,18 @@ msgstr ""
 msgid "Not rated"
 msgstr ""
 
+#: moviebuff/templates/moviebuff/components/up_next_row.html
+#, python-format
+msgid "%(counter)s episode left"
+msgid_plural "%(counter)s episodes left"
+msgstr[0] ""
+msgstr[1] ""
+
+#: moviebuff/templates/moviebuff/components/up_next_tick.html
+#, python-format
+msgid "Mark %(code)s of %(title)s watched"
+msgstr ""
+
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
 msgstr ""
@@ -9610,6 +9630,19 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Check the spelling, or try the original title. To look for accounts, begin with @."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/up_next.html
+msgid "Series you are watching"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/up_next.html
+msgid "Nothing to watch next."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/up_next.html
+msgctxt "up next heading"
+msgid "Start watching"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/watch_again.html

@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}A season never opened has no episode to tick: the row leads to it. Reads row.{% endcomment %}
+{% with show=row.show episode=row.episode %}
+<li class="up-next-row" id="up-next-{{ show.id }}">
+    <a class="up-next-poster" href="{{ show.get_absolute_url }}" tabindex="-1" aria-hidden="true">
+        {% if show.poster_url_card %}<img src="{{ show.poster_url_card }}" alt="" width="46" height="69" loading="lazy">{% endif %}
+    </a>
+    <div class="up-next-what">
+        <a class="up-next-title" href="{{ show.get_absolute_url }}">{{ show.display_title }}</a>
+        <div class="up-next-sub">
+            {% if episode %}
+            <a class="up-next-episode" href="{{ episode.get_absolute_url }}"><span class="up-next-code">{{ row.code }}</span>{% if row.name %} <span class="up-next-name">{{ row.name }}</span>{% endif %}</a>
+            {% else %}
+            <a class="up-next-episode" href="{{ row.season.get_absolute_url }}">{{ row.season.label }}</a>
+            {% endif %}
+        </div>
+        {% if row.behind > 1 %}
+        {% url 'tv_catch_up' 'show' show.id as catch_up_url %}
+        <a class="up-next-behind" href="{{ catch_up_url }}?from=up_next"
+           hx-get="{{ catch_up_url }}?from=up_next" hx-target="#tv-catch-up-dialog-body" hx-swap="innerHTML">
+            {% blocktranslate count counter=row.behind %}{{ counter }} episode left{% plural %}{{ counter }} episodes left{% endblocktranslate %}
+        </a>
+        {% endif %}
+    </div>
+    {% if episode %}
+    {% include 'moviebuff/components/up_next_tick.html' with label=row.code %}
+    {% endif %}
+</li>
+{% endwith %}

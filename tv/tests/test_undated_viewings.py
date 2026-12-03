@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from moviebuff.viewing_dates import Precision
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch
-from tv.selectors import logged_watch, marked_watched_on, subject_history, watched_shows
+from tv.selectors import logged_watch, subject_history, watched_moments, watched_shows
 from tv.services.viewings import set_watched
 from users.models import UserProfile
 
@@ -153,4 +153,7 @@ class DatingASeriesTests(TestCase):
             watched_precision=Precision.YEAR,
         )
 
-        self.assertEqual(marked_watched_on(self.user, self.season), datetime.date(2015, 12, 31))
+        self.assertEqual(
+            watched_moments(self.user, [self.show.id])[("season", self.season.id)],
+            datetime.date(2015, 12, 31),
+        )

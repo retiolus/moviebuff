@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 22:30+0100\n"
+"POT-Creation-Date: 2026-12-03 23:13+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -8308,6 +8308,10 @@ msgstr "Hizkuntza"
 msgid "Library"
 msgstr "Liburutegia"
 
+#: moviebuff/navigation.py moviebuff/templates/moviebuff/up_next.html
+msgid "Up next"
+msgstr ""
+
 #: moviebuff/navigation.py
 msgid "Feed"
 msgstr "Jarioa"
@@ -8320,6 +8324,12 @@ msgstr "Jakinarazpenak"
 #: moviebuff/navigation.py
 msgid "My library"
 msgstr "Nire liburutegia"
+
+#: moviebuff/navigation.py
+#, fuzzy
+#| msgid "What to do with it"
+msgid "What to watch next"
+msgstr "Zer egin horrekin"
 
 #: moviebuff/navigation.py
 msgid "What people are watching"
@@ -9161,6 +9171,21 @@ msgstr "Zure jarraipena"
 msgid "Not rated"
 msgstr "Baloratu gabe"
 
+#: moviebuff/templates/moviebuff/components/up_next_row.html
+#, fuzzy, python-format
+#| msgid "%(counter)s episode"
+#| msgid_plural "%(counter)s episodes"
+msgid "%(counter)s episode left"
+msgid_plural "%(counter)s episodes left"
+msgstr[0] "%(counter)s atal"
+msgstr[1] "%(counter)s atal"
+
+#: moviebuff/templates/moviebuff/components/up_next_tick.html
+#, fuzzy, python-format
+#| msgid "%(watched)s of %(total)s watched"
+msgid "Mark %(code)s of %(title)s watched"
+msgstr "%(watched)s / %(total)s ikusita"
+
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
 msgstr "Aukeratu eguna"
@@ -9911,6 +9936,25 @@ msgstr ""
 #: moviebuff/templates/moviebuff/search_results.html
 msgid "Check the spelling, or try the original title. To look for accounts, begin with @."
 msgstr "Egiaztatu idazkera edo saiatu jatorrizko izenburuarekin. Kontuak bilatzeko, hasi @ ikurrarekin."
+
+#: moviebuff/templates/moviebuff/up_next.html
+#, fuzzy
+#| msgid "Series on the watchlist"
+msgid "Series you are watching"
+msgstr "Telesaila ikustekoen zerrendan"
+
+#: moviebuff/templates/moviebuff/up_next.html
+#, fuzzy
+#| msgid "Nothing watched yet."
+msgid "Nothing to watch next."
+msgstr "Oraindik ez duzu ezer ikusi."
+
+#: moviebuff/templates/moviebuff/up_next.html
+#, fuzzy
+#| msgid "Start watching"
+msgctxt "up next heading"
+msgid "Start watching"
+msgstr "Hasi ikusten"
 
 #: moviebuff/templates/moviebuff/watch_again.html
 #: movies/templates/movies/movie_details.html

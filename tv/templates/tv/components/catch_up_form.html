@@ -1,7 +1,8 @@
 {% load i18n %}
-{% comment %}Reads form, rows, level, subject_id, back_url and in_dialog.{% endcomment %}
+{% comment %}Reads form, rows, level, subject_id, back_url, came_from and in_dialog.{% endcomment %}
 <form method="post" action="{% url 'tv_catch_up' level subject_id %}">
   {% csrf_token %}
+  {% if came_from %}<input type="hidden" name="from" value="{{ came_from }}">{% endif %}
   {% if form.non_field_errors %}
     <div class="alert alert-danger py-2" role="alert">{{ form.non_field_errors }}</div>
   {% endif %}

@@ -233,6 +233,18 @@ def watched_movies(user, visible: tuple[str, ...] | None = None):
     )
 
 
+def unseen_on_watchlist(user):
+    """Map each film on ``user``'s watchlist they have never logged to the film."""
+    films = {
+        row.movie_id: row.movie
+        for row in Watchlist.objects.live().filter(user=user).select_related("movie")
+    }
+    seen = Watched.objects.filter(user=user, movie_id__in=films).values_list("movie_id", flat=True)
+    for movie_id in seen:
+        films.pop(movie_id, None)
+    return films
+
+
 def releases_between(movie_ids, country, start, end):
     if not movie_ids:
         return []

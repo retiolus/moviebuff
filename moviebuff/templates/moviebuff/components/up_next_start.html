@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}A watchlist title just out. Reads item.{% endcomment %}
+<li class="up-next-row" id="up-next-{{ item.key }}">
+    <a class="up-next-poster" href="{{ item.href }}" tabindex="-1" aria-hidden="true">
+        {% if item.poster_url %}<img src="{{ item.poster_url }}" alt="" width="46" height="69" loading="lazy">{% endif %}
+    </a>
+    <div class="up-next-what">
+        <a class="up-next-title" href="{{ item.href }}">{{ item.title }}</a>
+        <div class="up-next-sub">
+            <i class="bi bi-{{ item.icon }}" aria-hidden="true"></i>
+            <span>{{ item.note }}</span>
+            <time datetime="{{ item.day|date:'Y-m-d' }}">{{ item.day|date:"DATE_FORMAT" }}</time>
+            {% if item.flag %}<span title="{{ item.country_name }}">{{ item.flag }}</span>{% endif %}
+        </div>
+    </div>
+    {% if item.first %}
+    {% include 'moviebuff/components/up_next_tick.html' with show=item.first.season.show episode=item.first label="S01E01" %}
+    {% endif %}
+</li>

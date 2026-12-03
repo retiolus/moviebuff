@@ -17,6 +17,7 @@
 - A year's recap comes with stories to share or download, one picture per highlight.
 - The end of an import offers last year's recap once it holds enough.
 - A posted recap carries the pictures you tick and shows as a recap card on MovieBuff.
+- Up next lists the next episode of each series you watch and what just came out.
 
 ### Changed
 

@@ -55,6 +55,7 @@ from movies.utils import tmdb_poster_url
 
 from .forms import TvCatchUpForm, TvMarkWatchedForm, TvProgressForm, TvWatchForm
 from .models import PROVIDER_TMDB, TvEpisode, TvProgress, TvSeason, TvShow, TvWatch, subject_field
+from .next_up import season_to_read, still_to_watch
 from .selectors import (
     claims_whole,
     episode_logs,
@@ -106,6 +107,8 @@ from .services.watchlist import clear_watchlist, set_watchlist
 from .spoilers import spoiler_on
 
 _LEVELS = {"show": TvShow, "season": TvSeason, "episode": TvEpisode}
+
+UP_NEXT = "up_next"
 
 
 def _not_out_yet(request, subject):
@@ -713,9 +716,8 @@ def tv_mark_watched(request, level, subject_id):
 def tv_catch_up(request, level, subject_id):
     """Tick off what aired since a show or a season was marked watched, each free to untick."""
     subject = _get_container(level, subject_id, request.user)
-    if request.method == "GET" and may_reach_out(request):
-        _read_unopened_seasons(subject)
-    episodes = episodes_to_catch_up(request.user, subject)
+    came_from = request.POST.get("from") or request.GET.get("from")
+    episodes = _to_catch_up(request, subject, came_from)
     in_dialog = bool(request.headers.get("HX-Request"))
     auto_id = "catch_up_%s" if in_dialog else "id_%s"
     if request.method == "POST":
@@ -733,7 +735,7 @@ def tv_catch_up(request, level, subject_id):
                 announce=form.cleaned_data.get("announce", False),
             )
             messages.success(request, _("Your viewing has been saved."))
-            return redirect(_subject_url(subject))
+            return _back_from(request, subject)
     else:
         chosen = {str(episode.pk) for episode in episodes}
         form = TvCatchUpForm(
@@ -761,11 +763,30 @@ def tv_catch_up(request, level, subject_id):
         "subject_label": _subject_label(subject),
         "trail": _subject_trail(subject),
         "rows": rows,
-        "back_url": _subject_url(subject),
+        "back_url": reverse("up_next") if came_from == UP_NEXT else _subject_url(subject),
+        "came_from": UP_NEXT if came_from == UP_NEXT else "",
         "in_dialog": in_dialog,
     }
     template = "tv/components/catch_up_form.html" if in_dialog else "tv/catch_up.html"
     return render(request, template, context)
+
+
+def _to_catch_up(request, subject, came_from):
+    """The episodes the catch-up offers, unopened seasons read in first on a GET.
+
+    A series under way offers what Up next counts, reading one season at most: the dialog waits.
+    """
+    under_way = isinstance(subject, TvShow) and (
+        came_from == UP_NEXT or not claims_whole(request.user, subject)
+    )
+    reads = request.method == "GET" and may_reach_out(request)
+    if not under_way:
+        if reads:
+            _read_unopened_seasons(subject)
+        return episodes_to_catch_up(request.user, subject)
+    if reads and (season := season_to_read(request.user, subject)) is not None:
+        ensure_season(subject, season.season_number)
+    return still_to_watch(request.user, subject)
 
 
 def _read_unopened_seasons(subject):
@@ -1032,7 +1053,10 @@ def _subject_url(subject):
 
 def _back_from(request, subject):
     """Return to the page a tick was pressed on; a tick in a season list returns to its row."""
-    if request.POST.get("from") == "season" and isinstance(subject, TvEpisode):
+    came_from = request.POST.get("from")
+    if came_from == UP_NEXT:
+        return redirect("up_next")
+    if came_from == "season" and isinstance(subject, TvEpisode):
         return redirect(f"{subject.season.get_absolute_url()}#episode-{subject.id}")
     return redirect(_subject_url(subject))
 

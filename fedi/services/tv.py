@@ -5,6 +5,7 @@ Identity is the show's TMDB id plus season and episode numbers, in the ``tv`` ex
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from connectors.tmdb_connector import TmdbUnavailable
@@ -226,6 +227,19 @@ def episode_code(season_number, episode_number) -> str:
     if not episode_number:
         return f"S{season_number:02d}"
     return f"S{season_number:02d}E{episode_number:02d}"
+
+
+def names_only_the_number(name: str, number) -> bool:
+    """Whether an episode's name is only the placeholder for its number ("Episode 8", "E8").
+
+    Read off the string, not a word list: the catalogue answers in the reader's language.
+    """
+    if not name or not number:
+        return False
+    written = re.findall(r"\d+", name)
+    if len(written) != 1 or int(written[0]) != int(number):
+        return False
+    return len(re.findall(r"\w+", re.sub(r"\d+", " ", name))) <= 1
 
 
 def stands_of(obj: dict) -> str:

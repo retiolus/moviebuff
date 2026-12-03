@@ -3,7 +3,7 @@ from django.urls import include, path
 from django.views.generic.base import RedirectView, TemplateView
 
 from moderation.views import report_form, standing
-from moviebuff import bring_from, landing, plugin_release, welcome
+from moviebuff import bring_from, landing, plugin_release, up_next, welcome
 from moviebuff import search as search_views
 from moviebuff.pwa import views as pwa_views
 
@@ -42,6 +42,7 @@ urlpatterns = [
     path("settings/from/<slug:key>/", bring_from.bring_from, name="bring_from"),
     path("", landing.home, name="home"),
     path("welcome/", welcome.welcome, name="welcome"),
+    path("up-next/", up_next.up_next, name="up_next"),
     path("", include("users.urls")),
     # At the root, beside the feed: one of the three places the bar leads.
     path("", include("notifications.urls")),

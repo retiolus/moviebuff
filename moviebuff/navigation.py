@@ -62,6 +62,13 @@ PRIMARY_NAV_ITEMS: tuple[NavItem, ...] = (
         audience=MEMBERS,
         args=lambda request: [request.user.username],
     ),
+    NavItem(
+        key="up_next",
+        label=_("Up next"),
+        url_name="up_next",
+        icon="bi-play-circle",
+        audience=MEMBERS,
+    ),
     # No TV entry: a show is found through the one search and on the member's own page.
     NavItem(
         key="feed",
@@ -98,6 +105,12 @@ SHORTCUT_ITEMS: tuple[dict, ...] = (
         "url_name": "my_movies",
         "name": _("My library"),
         "short_name": _("Library"),
+    },
+    {
+        "key": "up_next",
+        "url_name": "up_next",
+        "name": _("What to watch next"),
+        "short_name": _("Up next"),
     },
     {
         "key": "feed",

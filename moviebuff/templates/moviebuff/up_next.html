@@ -1,0 +1,35 @@
+{% extends 'moviebuff/base.html' %}
+{% load static i18n %}
+
+{% comment %}A tick redraws #up-next-live, both lists included: ticking a premiere moves its series up.{% endcomment %}
+
+{% block page_title %}{% translate "Up next" %}{% endblock %}
+
+{% block head_extra %}<link href="{% static 'tv/tv.css' %}" rel="stylesheet"><link href="{% static 'css/up_next.css' %}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<h1 class="h4 mb-3">{% translate "Up next" %}</h1>
+
+<div id="up-next-live">
+{% if under_way %}
+<ul class="up-next-list" aria-label="{% translate 'Series you are watching' %}">
+    {% for row in under_way %}
+    {% include 'moviebuff/components/up_next_row.html' %}
+    {% endfor %}
+</ul>
+{% elif not just_out %}
+<p class="text-secondary">{% translate "Nothing to watch next." %}</p>
+{% endif %}
+
+{% if just_out %}
+<h2 class="h6 text-secondary text-uppercase up-next-heading">{% translate "Start watching" context "up next heading" %}</h2>
+<ul class="up-next-list">
+    {% for item in just_out %}
+    {% include 'moviebuff/components/up_next_start.html' %}
+    {% endfor %}
+</ul>
+{% endif %}
+</div>
+
+{% include 'tv/components/catch_up_dialog.html' with new_episodes=True %}
+{% endblock %}

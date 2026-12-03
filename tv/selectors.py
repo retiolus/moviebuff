@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from dataclasses import dataclass
 from statistics import fmean
 
@@ -717,32 +718,52 @@ def others_show_grades(user, show_ids) -> dict[int, tuple[float, int]]:
     return totals
 
 
-def marked_watched_on(user, subject):
-    """Return the day the member declared ``subject`` watched, or ``None``.
+def watched_moments(user, show_ids) -> dict[tuple[str, int], datetime.date]:
+    """Map each series and season the member's word puts behind them to the day it speaks for.
 
-    The viewing is the statement; the shelf stands in for one set by hand or undated.
+    Keyed ``("show", id)`` and ``("season", id)``; a season without its own word takes the show's.
     """
-    if not user.is_authenticated:
-        return None
-    field = subject_field(subject)
-    latest = (
-        TvWatch.objects.filter(user=user, **{field: subject}, watched_date__isnull=False)
+    show_ids = list(show_ids)
+    if not user.is_authenticated or not show_ids:
+        return {}
+    on_shows = Q(show_id__in=show_ids) | Q(season__show_id__in=show_ids)
+    standings = {
+        _level_key(show_id, season_id): (state, derived, updated_at)
+        for show_id, season_id, state, derived, updated_at in TvProgress.objects.live()
+        .filter(on_shows, user=user)
+        .values_list("show_id", "season_id", "state", "derived", "updated_at")
+    }
+    latest = {}
+    for show_id, season_id, *dated in (
+        TvWatch.objects.filter(on_shows, user=user, watched_date__isnull=False)
         .order_by(*NEWEST_FIRST)
-        .values_list("watched_date", "watched_precision", "watched_zone")
-        .first()
-    )
-    if latest is not None:
-        # The last day it may stand for, there where it was dated.
-        return day_in(last_moment_of(*latest), latest[2])
-    if isinstance(subject, TvEpisode):
-        return None
-    shelved = (
-        TvProgress.objects.live()
-        .filter(user=user, state=TvProgress.WATCHED, **{field: subject})
-        .values_list("updated_at", flat=True)
-        .first()
-    )
-    return timezone.localdate(shelved) if shelved is not None else None
+        .values_list("show_id", "season_id", "watched_date", "watched_precision", "watched_zone")
+    ):
+        latest.setdefault(_level_key(show_id, season_id), dated)
+    days = {}
+    for key, (state, _derived, updated_at) in standings.items():
+        if state != TvProgress.WATCHED:
+            continue
+        # The picker files a viewing on any save: only a watched standing makes it a claim.
+        dated = latest.get(key)
+        days[key] = (
+            day_in(last_moment_of(*dated), dated[2]) if dated else timezone.localdate(updated_at)
+        )
+    specials = progress_includes_specials(user)
+    for season_id, show_id, number in TvSeason.objects.filter(show_id__in=show_ids).values_list(
+        "id", "show_id", "season_number"
+    ):
+        own = standings.get(("season", season_id))
+        # A season's own word, watched or set by hand, outranks its series'.
+        if own is not None and (own[0] == TvProgress.WATCHED or not own[1]):
+            continue
+        if ("show", show_id) in days and (number != 0 or specials):
+            days[("season", season_id)] = days[("show", show_id)]
+    return days
+
+
+def _level_key(show_id, season_id) -> tuple[str, int]:
+    return ("season", season_id) if season_id else ("show", show_id)
 
 
 def _seasons_under(user, subject):
@@ -797,27 +818,11 @@ def _ticked(user, seasons, **only):
 
 
 def _claimed_whole_on(user, subject):
-    """Return the day the member's word puts the whole of ``subject`` behind them.
-
-    Not the day a viewing was filed: the picker writes one on any save. The standing must say so.
-    """
-    entry = progress_entry(user, subject)
-    if isinstance(subject, TvSeason) and _inherits_show_standing(user, subject, entry):
-        subject = subject.show
-        entry = progress_entry(user, subject)
-    if entry is None or entry.state != TvProgress.WATCHED:
+    """Return the day the member's word puts the whole of a show or a season behind them."""
+    if not isinstance(subject, (TvShow, TvSeason)):
         return None
-    return marked_watched_on(user, subject)
-
-
-def _inherits_show_standing(user, season, entry):
-    """Whether a season is spoken for by its show's standing rather than its own.
-
-    Not when the member set the season's own standing; specials only when the member counts them.
-    """
-    if entry is not None and (entry.state == TvProgress.WATCHED or not entry.derived):
-        return False
-    return season.season_number != 0 or progress_includes_specials(user)
+    show_id = subject.pk if isinstance(subject, TvShow) else subject.show_id
+    return watched_moments(user, [show_id]).get((subject_field(subject), subject.pk))
 
 
 def claims_whole(user, subject) -> bool:

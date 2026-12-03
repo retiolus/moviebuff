@@ -1,0 +1,109 @@
+/* Shaped like a notification line: poster, words, then the tick. */
+
+.up-next-list {
+    margin: 0 0 1.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.up-next-heading {
+    margin: 0.5rem 0 0.25rem;
+    letter-spacing: 0.04em;
+}
+
+.up-next-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.25rem;
+    border-bottom: 1px solid var(--mb-border);
+}
+
+.up-next-row:last-child { border-bottom: 0; }
+
+.up-next-poster {
+    flex-shrink: 0;
+    align-self: flex-start;
+    width: 2.875rem;
+    height: 4.3125rem;
+    border-radius: 0.3rem;
+    overflow: hidden;
+    background-color: var(--mb-surface-sunken);
+}
+
+.up-next-poster img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.up-next-what {
+    min-width: 0;
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.up-next-title {
+    color: var(--mb-ink-strong);
+    font-weight: 600;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.up-next-sub {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: var(--mb-ink-muted);
+}
+
+.up-next-sub time::before {
+    content: "·";
+    margin-right: 0.4em;
+}
+
+.up-next-episode {
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.up-next-title:hover,
+.up-next-episode:hover { text-decoration: underline; }
+
+.up-next-code {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--mb-ink);
+}
+
+.up-next-behind {
+    align-self: flex-start;
+    font-size: 0.8125rem;
+    color: var(--mb-link);
+    text-decoration: none;
+}
+
+.up-next-behind:hover { text-decoration: underline; }
+
+.up-next-tick { flex-shrink: 0; }
+
+.up-next-tick .btn {
+    width: 2.75rem;
+    height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    border-radius: 50%;
+}

@@ -70,6 +70,14 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - Each title shows whether you have watched it, and the character they played.
 - Without an account, a person's page shows the titles this server holds, or the whole filmography if a member opened it that day in the same language.
 
+## Up next
+
+- **Up next**, in the bar, lists the next episode of each series you are watching, most recently watched first; one press marks it watched.
+- The next episode is the first one out after the furthest you have seen; an earlier gap returns once nothing lies past it.
+- The count of episodes left opens the catch-up.
+- Episodes not out yet are never offered; specials only if counted in Settings.
+- **Start watching** lists watchlist titles out in the last 30 days that you have not started.
+
 ## Shelves and calendar
 
 - **Watched, Watching and Watchlist** shelves on every profile.
