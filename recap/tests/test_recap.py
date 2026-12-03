@@ -117,6 +117,9 @@ class ReadingTests(TestCase):
         via = quote(via_token(self.user), safe="")
         self.assertContains(response, f'href="{reverse("register")}?via={via}"')
         self.assertEqual(username_in(unquote(via)), "omar")
+        # Told they can bring their own history along, the services named by their logos.
+        self.assertContains(response, "Bring your history from Letterboxd")
+        self.assertContains(response, "img/services/letterboxd.svg")
 
     def test_a_recap_of_public_entries_leads_to_the_shelf_and_one_of_more_does_not(self):
         shelf = reverse("actor", args=["omar"]) + "?tab=watched&amp;year=2025"

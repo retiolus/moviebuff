@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:13+0100\n"
+"POT-Creation-Date: 2026-12-03 20:32+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -11168,8 +11168,8 @@ msgid "Your year deserves its recap too"
 msgstr "Votre année mérite aussi son récap"
 
 #: recap/templates/recap/shared.html
-msgid "Log the movies and series you watch, follow your friends, and watch your own year take shape as you go. Free and without ads."
-msgstr "Notez les films et séries que vous regardez, suivez vos amis, et voyez votre propre année se dessiner au fil des jours. Gratuit et sans publicité."
+msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex, and your recap is ready at once. Free and without ads."
+msgstr "Amenez votre historique de Letterboxd, Trakt, MyAnimeList, Jellyfin ou Plex, et votre récap est prêt tout de suite. Gratuit et sans publicité."
 
 #: recap/templates/recap/shared.html
 msgid "Join MovieBuff"

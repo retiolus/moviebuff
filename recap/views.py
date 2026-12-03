@@ -18,6 +18,7 @@ from django.views.decorators.http import require_POST
 
 from fedi.audience import Visibility
 from fedi.utils import absolute_url
+from moviebuff.landing import services
 from moviebuff.time_zones import counting_days_for
 from moviebuff.visibility import default_for
 from moviebuff.year_facts import revive
@@ -258,7 +259,13 @@ def shared(request, key):
     response = render(
         request,
         "recap/shared.html",
-        {"recap": recap, "owner": recap.user, "year": year, "card_url": card_url},
+        {
+            "recap": recap,
+            "owner": recap.user,
+            "year": year,
+            "card_url": card_url,
+            "services": services(),
+        },
     )
     response["X-Robots-Tag"] = "noindex, noarchive"
     return response

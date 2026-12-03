@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:13+0100\n"
+"POT-Creation-Date: 2026-12-03 20:32+0100\n"
 "PO-Revision-Date: 2026-11-30 04:30+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -11170,7 +11170,7 @@ msgid "Your year deserves its recap too"
 msgstr ""
 
 #: recap/templates/recap/shared.html
-msgid "Log the movies and series you watch, follow your friends, and watch your own year take shape as you go. Free and without ads."
+msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex, and your recap is ready at once. Free and without ads."
 msgstr ""
 
 #: recap/templates/recap/shared.html
