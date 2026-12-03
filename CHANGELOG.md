@@ -24,6 +24,10 @@
 - Incoming signatures are read as Mastodon reads them, and checked on arrival when the key is known.
 - A follow request waiting for its answer fits on one line beside the account's menu.
 
+### Fixed
+
+- A series without a usual episode length on TMDB takes its latest episode's.
+
 ### Upgrading
 
 - `venv/bin/python manage.py backfill_adult`

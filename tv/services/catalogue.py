@@ -358,7 +358,7 @@ def _upsert_show(tmdb_id, data):
         "first_air_date": data.get("first_air_date") or None,
         "next_air_date": (data.get("next_episode_to_air") or {}).get("air_date") or None,
         "status": data.get("status") or "",
-        "episode_runtime": _episode_runtime(data.get("episode_run_time")),
+        "episode_runtime": _episode_runtime(data),
         "original_language": data.get("original_language") or "",
         "production_countries": tmdb_countries(data.get("production_countries")),
         "networks": tmdb_names(data.get("networks")),
@@ -386,12 +386,16 @@ def _upsert_show(tmdb_id, data):
     return show
 
 
-def _episode_runtime(runtimes):
-    """How long one episode runs: the first positive length of the several a show may list."""
-    for minutes in runtimes or []:
-        if minutes:
-            return minutes
-    return None
+def _episode_runtime(data):
+    """How long one episode runs: the first positive length the show lists, else its next or last
+    episode's (a finale often runs long), since TMDB has left most shows' list empty.
+    """
+    lengths = [
+        *(data.get("episode_run_time") or []),
+        (data.get("next_episode_to_air") or {}).get("runtime"),
+        (data.get("last_episode_to_air") or {}).get("runtime"),
+    ]
+    return next((minutes for minutes in lengths if isinstance(minutes, int) and minutes > 0), None)
 
 
 def _is_anime(keywords):

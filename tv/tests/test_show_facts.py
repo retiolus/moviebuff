@@ -77,12 +77,26 @@ class ShowIngestTests(TestCase):
 
         self.assertTrue(show.is_anime)
 
-    def test_a_show_that_lists_no_runtime_keeps_none(self):
-        details = {**ONE_PIECE, "episode_run_time": []}
-
-        show = ensure_show(37854, connector=a_connector(details))
-
-        self.assertIsNone(show.episode_runtime)
+    def test_a_show_that_lists_no_runtime_takes_its_last_episodes(self):
+        unlisted = {**ONE_PIECE, "episode_run_time": []}
+        for details, minutes in (
+            ({**unlisted, "last_episode_to_air": {"id": 2, "runtime": 52}}, 52),
+            # A finale runs long: the next episode is the likelier length.
+            (
+                {
+                    **unlisted,
+                    "next_episode_to_air": {"id": 3, "runtime": 45},
+                    "last_episode_to_air": {"id": 2, "runtime": 90},
+                },
+                45,
+            ),
+            ({**unlisted, "last_episode_to_air": {"id": 2, "runtime": None}}, None),
+            (unlisted, None),
+        ):
+            with self.subTest(minutes=minutes):
+                TvShow.objects.filter(tmdb_id=37854).delete()
+                show = ensure_show(37854, connector=a_connector(details))
+                self.assertEqual(show.episode_runtime, minutes)
 
     def test_nothing_scheduled_means_no_next_air_date(self):
         details = {**ONE_PIECE, "next_episode_to_air": None}
