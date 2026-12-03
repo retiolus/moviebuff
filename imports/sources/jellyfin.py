@@ -142,6 +142,7 @@ def _fold(folded, item):
             "total": 0,
             "watched_date": None,
             "numbers": [],
+            "days": {},
         },
     )
     found["total"] += 1
@@ -149,9 +150,12 @@ def _fold(folded, item):
     if data.get("Played"):
         found["watched"] += 1
         number = values.number(item.get("IndexNumber"), MAX_EPISODE)
+        played_on = values.utc_day(data.get("LastPlayedDate"))
         if number is not None:
             found["numbers"].append(number)
-        played_on = values.utc_day(data.get("LastPlayedDate"))
+            if played_on is not None:
+                # Each episode on its own day: a season run over weeks is no single evening.
+                found["days"][number] = min(found["days"].get(number, played_on), played_on)
         found["watched_date"] = _later(found["watched_date"], played_on)
 
 
@@ -191,6 +195,7 @@ def _season_entry(series_key, season_number, found, series, season) -> Entry | N
         episodes_total=total,
         season_number=season_number,
         episode_numbers=tuple(numbers) if len(numbers) == watched else (),
+        episode_days=tuple(sorted(found["days"].items())),
     )
 
 

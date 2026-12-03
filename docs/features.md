@@ -133,6 +133,7 @@ See [federation.md](federation.md) for what travels between servers.
 - A Plex server is read at its public address, then through Plex's relay; one reachable neither way needs Remote Access turned on, or a Tautulli history.
 - What a reading could not get — a server, your watchlist, your plex.tv marks — is named at the top of its import, with why. While your Plex is read, no other import starts.
 - From Tautulli, every play of a film counts once Tautulli calls it watched; a history holding several people's plays is refused until filtered to yours.
+- From Jellyfin, each episode keeps the day it was last played.
 - A series you finished never arrives as dropped; the grade of a series or season you have not finished is left out, and the result says so.
 - You review every title before anything is saved; doubtful matches arrive unticked. A finished import still lists what it added, what was already there and what was left out.
 - **An import stays open until you finish it**: Import what is ticked writes what is ticked and not written yet, and the rest waits for you, counted at the top of the page as imported, ready, to check and left out. Your ticks are kept as you tick, and when you leave the page. Your lists fill as each part is written.

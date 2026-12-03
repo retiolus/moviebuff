@@ -355,7 +355,7 @@ class SeasonTests(SimpleTestCase):
         self.assertEqual(found[0].ids, {"tmdb": "1396", "tvdb": "81189"})
 
     @override_settings(TIME_ZONE="Europe/Paris")
-    def test_the_season_is_dated_by_its_last_episode_and_not_its_first(self):
+    def test_the_season_is_dated_by_its_last_episode_and_each_episode_by_its_own(self):
         found = entries(
             series_row("0" * 32, "Breaking Bad"),
             episode_row(
@@ -379,6 +379,8 @@ class SeasonTests(SimpleTestCase):
         )
 
         self.assertEqual(found[0].watched_date.isoformat(), "2026-03-04")
+        days = {number: day.isoformat() for number, day in found[0].episode_days}
+        self.assertEqual(days, {14: "2026-03-04", 16: "2026-03-01"})
 
     @override_settings(TIME_ZONE="Europe/Paris")
     def test_a_season_finished_after_midnight_is_dated_the_day_the_member_saw_it(self):

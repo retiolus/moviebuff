@@ -27,6 +27,7 @@
 ### Fixed
 
 - A series without a usual episode length on TMDB takes its latest episode's.
+- A Jellyfin import dates each episode by the day it was played, not its season's last day.
 
 ### Upgrading
 
