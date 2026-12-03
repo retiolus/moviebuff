@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:32+0100\n"
+"POT-Creation-Date: 2026-12-03 21:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8387,7 +8387,7 @@ msgid "Recently added"
 msgstr ""
 
 #: moviebuff/shelves.py
-#: moviebuff/templates/moviebuff/components/own_rating_row.html
+#: moviebuff/templates/moviebuff/components/tracking_heading.html
 msgid "Your rating"
 msgstr ""
 
@@ -8704,10 +8704,6 @@ msgid_plural "unread notifications"
 msgstr[0] ""
 msgstr[1] ""
 
-#: moviebuff/templates/moviebuff/components/own_rating_row.html
-msgid "Not rated"
-msgstr ""
-
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Calendar"
 msgstr ""
@@ -8770,6 +8766,11 @@ msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "Nobody has rated this yet."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/ratings_card.html
+#: users/templates/users/components/year_grades.html
+msgid "Ratings"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/search_person_row.html
@@ -8898,6 +8899,14 @@ msgstr ""
 
 #: moviebuff/templates/moviebuff/components/title_poster.html
 msgid "No poster"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/tracking_heading.html
+msgid "Your tracking"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/tracking_heading.html
+msgid "Not rated"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
@@ -9859,11 +9868,6 @@ msgstr ""
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
-msgid "Your tracking"
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/log_card.html
 msgid "Change where you stand"
 msgstr ""
 
@@ -9936,12 +9940,6 @@ msgstr ""
 #: movies/templates/movies/movie_details.html
 #: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
-msgstr ""
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
-#: users/templates/users/components/year_grades.html
-msgid "Ratings"
 msgstr ""
 
 #: movies/templates/movies/movie_reviews.html

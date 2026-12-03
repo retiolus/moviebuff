@@ -25,9 +25,9 @@
     <div class="title-main">
       <div class="title-head">
         <div class="title-with-menu">
-          <h1 class="movie-title mb-4">
+          <h1 class="title-name mb-2 mb-md-4">
             {{ movie.display_title }}{% if movie.release_date %}
-              <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
+              <span class="title-year">({{ movie.release_date|date:'Y' }})</span>
             {% endif %}
           </h1>
           {% include 'moviebuff/components/link_menu.html' with url=movie.get_absolute_url %}
@@ -37,12 +37,12 @@
 
       <div class="title-about">
         {% if movie.display_overview %}
-          <p class="movie-synopsis mb-0">{{ movie.display_overview }}</p>
+          <p class="title-synopsis mb-0">{{ movie.display_overview }}</p>
         {% else %}
-          <p class="movie-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+          <p class="title-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
         {% endif %}
 
-        <ul class="movie-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+        <ul class="title-meta list-inline small text-secondary mb-0">
           {# TMDB sends "0" for a runtime it does not know. #}
           {% if movie.runtime and movie.runtime != '0' %}
             <li class="list-inline-item">{% blocktranslate with minutes=movie.runtime %}{{ minutes }} mins{% endblocktranslate %}</li>
@@ -56,13 +56,14 @@
         </ul>
         {% include 'moviebuff/components/where_to_watch.html' %}
         {% comment %}On a phone the row goes inside the folded details; here it stays under where to watch.{% endcomment %}
-        <div{% if facts %} class="d-none d-md-block"{% endif %}>{% include 'moviebuff/components/more_at.html' %}</div>
+        <div class="title-more-at{% if facts %} d-none d-md-block{% endif %}">{% include 'moviebuff/components/more_at.html' %}</div>
       </div>
 
       <div class="title-side">
         <section class="card" aria-labelledby="movie-log-title">
           <div class="card-body">
-            <h2 id="movie-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
+            {% if not not_out or diary %}{% url 'add_to_watched' movie.id as log_url %}{% endif %}
+            {% include 'moviebuff/components/tracking_heading.html' with heading_id="movie-log-title" rating=last_rating log_dialog="movie-log-dialog" %}
 
             {% if user.is_authenticated %}
               {% comment %}The series card's shape, so the same controls sit in the same places on a film and a show.{% endcomment %}
@@ -125,7 +126,7 @@
 
               {% comment %}Where a series shows how far the run has got, a film shows when it was seen.{% endcomment %}
               {% if last_watched %}
-                <dl class="small mb-0">
+                <dl class="small mb-3">
                   <div class="d-flex justify-content-between gap-2">
                     <dt class="fw-normal text-secondary">{% if diary|length > 1 %}{% translate "Last watched" %}{% elif last_watched.watched_precision == "day" %}{% translate "Watched on" %}{% else %}{% translate "Watched" context "one viewing" %}{% endif %}</dt>
                     <dd class="mb-0">{% viewing_time last_watched.watched_day last_watched.watched_precision %}</dd>
@@ -138,8 +139,6 @@
                   {% endif %}
                 </dl>
               {% endif %}
-
-              {% include 'moviebuff/components/own_rating_row.html' with rating=last_rating %}
 
               <div class="d-grid gap-2">
                 {% if not_out and not diary %}
@@ -172,7 +171,7 @@
 
       {% include 'people/components/credits.html' %}
 
-      <div class="title-reviews">
+      <div>
         {% comment %}The reader's own review leads this list (`review_row.html`); viewings without words are not reviews.{% endcomment %}
         <section class="mt-5" aria-labelledby="movie-reviews-title">
           <h2 id="movie-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
@@ -187,20 +186,12 @@
 
 
     <div class="title-rail">
-      <div class="movie-poster title-poster mx-auto mx-md-0">
+      <div class="title-poster mx-auto mx-md-0">
         {% blocktranslate with title=movie.display_title asvar alt %}Poster of {{ title }}{% endblocktranslate %}
         {% include 'moviebuff/components/title_poster.html' with src=movie.poster_url_large alt=alt warning=poster_warning %}
       </div>
       {% include 'moviebuff/components/media_facts.html' with folded=True classes="title-facts-folded d-md-none" %}
-      <section class="card title-ratings mt-3 mt-md-4" aria-labelledby="movie-ratings-title">
-        <div class="card-body">
-          <h2 id="movie-ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>
-          {% include 'moviebuff/components/rating_scopes.html' %}
-          {% include 'moviebuff/components/rating_badges.html' %}
-          {% if not ratings_warm %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mt-2 mb-0" %}{% endif %}
-          {% if circle %}<div class="d-md-none">{% include 'moviebuff/components/circle.html' with folded=True %}</div>{% endif %}
-        </div>
-      </section>
+      {% include 'moviebuff/components/ratings_card.html' %}
       {% include 'moviebuff/components/media_facts.html' with classes="d-none d-md-block" %}
     </div>
 
@@ -223,7 +214,7 @@
             {% endif %}
             <p class="mb-0 fw-semibold">
               {{ movie.display_title }}{% if movie.release_date %}
-                <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
+                <span class="title-year">({{ movie.release_date|date:'Y' }})</span>
               {% endif %}
             </p>
           </div>

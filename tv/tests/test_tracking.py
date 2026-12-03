@@ -219,6 +219,8 @@ class LogActionTests(TestCase):
         row = body.split(f'id="episode-{self.episode.id}"', 1)[1].split("</li>", 1)[0]
         self.assertIn('name="from" value="season"', row)
         self.assertIn('hx-target="#tv-season-live"', row)
+        self.assertIn('hx-select-oob="#ratings"', row)
+        self.assertIn('id="ratings"', body)
         self.assertIn('id="tv-season-live"', body)
 
     def test_editing_a_viewing(self):

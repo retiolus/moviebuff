@@ -1,31 +1,5 @@
 
 
-.movie-poster {
-    max-width: 15rem;
-}
-
-.movie-title {
-    font-size: calc(1.5rem + 1vw);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-}
-
-.movie-title-year {
-    font-weight: 400;
-    color: var(--mb-ink-muted);
-}
-
-.movie-synopsis {
-    max-width: 62ch;
-    line-height: 1.65;
-}
-
-.movie-meta .list-inline-item:not(:last-child)::after {
-    content: "·";
-    margin-left: 0.5rem;
-    color: var(--mb-ink-faint);
-}
-
 .rating-fieldset legend {
     float: none;
     width: auto;

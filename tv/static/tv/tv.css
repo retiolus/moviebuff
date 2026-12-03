@@ -1,62 +1,7 @@
 
-.tv-poster {
-    max-width: 15rem;
-}
-
-@media (min-width: 768px) {
-    .tv-poster-rail {
-        position: sticky;
-        top: 4.5rem;
-    }
-}
-
-.tv-title {
-    font-size: calc(1.4rem + 1vw);
-    font-weight: 600;
-    letter-spacing: -0.015em;
-}
-
-.tv-title-year {
-    font-weight: 400;
-    color: var(--mb-ink-muted);
-}
-
 .tv-episode-tag {
     font-weight: 400;
     font-size: 0.8em;
-}
-
-.tv-episode-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "still" "side" "body";
-}
-
-.tv-episode-head { grid-area: head; margin-bottom: 0.5rem; }
-.tv-episode-still { grid-area: still; margin-bottom: 1.5rem; }
-.tv-episode-side { grid-area: side; margin-bottom: 1.5rem; }
-.tv-episode-body { grid-area: body; }
-
-@media (min-width: 992px) {
-    .tv-episode-layout {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-        grid-template-rows: auto auto 1fr;
-        grid-template-areas: "head head" "still side" "body side";
-        column-gap: 3rem;
-    }
-
-    .tv-episode-side { margin-bottom: 0; }
-}
-
-.tv-synopsis {
-    max-width: 62ch;
-    line-height: 1.65;
-}
-
-.tv-meta .list-inline-item:not(:last-child)::after {
-    content: "·";
-    margin-left: 0.5rem;
-    color: var(--mb-ink-faint);
 }
 
 .tv-season-poster {

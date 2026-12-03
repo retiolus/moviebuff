@@ -13,71 +13,76 @@
 {% block content %}
 {% subject_credits season as credits %}
 <div class="tv-page container-lg">
-  <div class="row g-4 g-lg-5">
+  <div class="title-layout">
 
-    <div class="col-12 col-md-4 col-lg-3">
-      <div class="tv-poster tv-poster-rail mx-auto mx-md-0">
+    <div class="title-main">
+      <div class="title-head">
+        <div class="title-with-menu">
+          <h1 class="title-name mb-2 mb-md-3">{{ season_label }}</h1>
+          {% include 'moviebuff/components/link_menu.html' with url=season.get_absolute_url %}
+        </div>
+      </div>
+
+      <div class="title-about">
+        {% if season.display_overview %}<p class="title-synopsis mb-0">{{ season.display_overview }}</p>{% endif %}
+
+        <ul class="title-meta list-inline small text-secondary mb-0">
+          {% if episode_count %}
+            <li class="list-inline-item">{% blocktranslate count counter=episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
+          {% endif %}
+          {% if season.air_date %}
+            <li class="list-inline-item">{% blocktranslate with aired=season.air_date|date:"DATE_FORMAT" %}First aired {{ aired }}{% endblocktranslate %}</li>
+          {% endif %}
+        </ul>
+
+        {% include 'moviebuff/components/where_to_watch.html' %}
+        <div class="title-more-at">{% include 'moviebuff/components/more_at.html' %}</div>
+      </div>
+
+      {% comment %}What a tick redraws: the list and the card that counts it.{% endcomment %}
+      <div id="tv-season-live" class="title-live">
+        <div class="title-side">
+          {% include 'tv/components/log_card.html' %}
+          <div class="d-none d-md-block">{% include 'moviebuff/components/circle.html' %}</div>
+        </div>
+
+        <section class="mt-5" aria-labelledby="tv-episodes-title">
+          <h2 id="tv-episodes-title" class="section-label mb-2">{% translate "Episodes" %}</h2>
+          {% if episodes %}
+            <ul class="list-unstyled mb-0">
+              {% for episode in episodes %}{% include 'tv/components/episode_row.html' %}{% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-secondary py-3 mb-0">{% translate "No episodes are catalogued yet." %}</p>
+          {% endif %}
+        </section>
+      </div>
+
+      {% include 'people/components/credits.html' %}
+
+      {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
+      <div>
+        <section class="mt-5" aria-labelledby="tv-reviews-title">
+          <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
+          {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
+          {% if not reviews and not remote_reviews %}
+            <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this season yet." %}</p>
+          {% endif %}
+        </section>
+        {% include 'tv/components/remote_reviews.html' %}
+      </div>
+    </div>
+
+    <div class="title-rail">
+      <div class="title-poster mx-auto mx-md-0">
         {% with poster=season.tmdb_poster_path|default:show.tmdb_poster_path %}
           {% if poster %}{% with src="https://image.tmdb.org/t/p/w500"|add:poster %}{% include 'moviebuff/components/title_poster.html' with src=src alt="" warning=poster_warning %}{% endwith %}
           {% else %}{% include 'moviebuff/components/title_poster.html' with src="" alt="" warning=poster_warning %}{% endif %}
         {% endwith %}
       </div>
+      {% include 'moviebuff/components/ratings_card.html' %}
     </div>
 
-    <div class="col-12 col-md-8 col-lg-9">
-      <div class="title-with-menu">
-        <h1 class="tv-title mb-3">{{ season_label }}</h1>
-        {% include 'moviebuff/components/link_menu.html' with url=season.get_absolute_url %}
-      </div>
-
-      {% comment %}What a tick redraws: the list and the card that counts it.{% endcomment %}
-      <div id="tv-season-live" class="row g-4 g-lg-5">
-        <div class="col-12 col-lg-7 order-2 order-lg-1">
-          {% if season.display_overview %}<p class="tv-synopsis mb-0">{{ season.display_overview }}</p>{% endif %}
-
-          <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
-            {% if episode_count %}
-              <li class="list-inline-item">{% blocktranslate count counter=episode_count %}{{ counter }} episode{% plural %}{{ counter }} episodes{% endblocktranslate %}</li>
-            {% endif %}
-            {% if season.air_date %}
-              <li class="list-inline-item">{% blocktranslate with aired=season.air_date|date:"DATE_FORMAT" %}First aired {{ aired }}{% endblocktranslate %}</li>
-            {% endif %}
-          </ul>
-
-          {% include 'moviebuff/components/where_to_watch.html' %}
-          {% include 'moviebuff/components/more_at.html' %}
-
-          <section class="mt-5" aria-labelledby="tv-episodes-title">
-            <h2 id="tv-episodes-title" class="section-label mb-2">{% translate "Episodes" %}</h2>
-            {% if episodes %}
-              <ul class="list-unstyled mb-0">
-                {% for episode in episodes %}{% include 'tv/components/episode_row.html' %}{% endfor %}
-              </ul>
-            {% else %}
-              <p class="text-secondary py-3 mb-0">{% translate "No episodes are catalogued yet." %}</p>
-            {% endif %}
-          </section>
-
-          {% include 'people/components/credits.html' %}
-
-          {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
-          <section class="mt-5" aria-labelledby="tv-reviews-title">
-            <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
-            {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
-            {% if not reviews and not remote_reviews %}
-              <p class="text-secondary py-3 mb-0">{% translate "No one has reviewed this season yet." %}</p>
-            {% endif %}
-          </section>
-          {% include 'tv/components/remote_reviews.html' %}
-        </div>
-
-        <div class="col-12 col-lg-5 order-1 order-lg-2">
-          {% include 'tv/components/log_card.html' %}
-          {% include 'moviebuff/components/circle.html' %}
-          {% include 'tv/components/rating_summary.html' %}
-        </div>
-      </div>
-    </div>
   </div>
 </div>
 

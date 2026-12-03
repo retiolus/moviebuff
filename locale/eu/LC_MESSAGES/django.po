@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 20:32+0100\n"
+"POT-Creation-Date: 2026-12-03 21:20+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -8600,7 +8600,7 @@ msgid "Recently added"
 msgstr "Gehitutako azkenak"
 
 #: moviebuff/shelves.py
-#: moviebuff/templates/moviebuff/components/own_rating_row.html
+#: moviebuff/templates/moviebuff/components/tracking_heading.html
 msgid "Your rating"
 msgstr "Zure balorazioa"
 
@@ -8937,10 +8937,6 @@ msgid_plural "unread notifications"
 msgstr[0] "irakurri gabeko jakinarazpena"
 msgstr[1] "irakurri gabeko jakinarazpenak"
 
-#: moviebuff/templates/moviebuff/components/own_rating_row.html
-msgid "Not rated"
-msgstr "Baloratu gabe"
-
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
 msgid "Calendar"
 msgstr "Egutegia"
@@ -9006,6 +9002,11 @@ msgstr[1] "Guztira %(counter)s"
 #: moviebuff/templates/moviebuff/components/rating_scopes.html
 msgid "Nobody has rated this yet."
 msgstr "Oraindik inork ez du baloratu."
+
+#: moviebuff/templates/moviebuff/components/ratings_card.html
+#: users/templates/users/components/year_grades.html
+msgid "Ratings"
+msgstr "Balorazioak"
 
 #: moviebuff/templates/moviebuff/components/search_person_row.html
 #, python-format
@@ -9150,6 +9151,14 @@ msgstr "Erakutsi zerrenda osoa"
 #: moviebuff/templates/moviebuff/components/title_poster.html
 msgid "No poster"
 msgstr "Kartelik gabe"
+
+#: moviebuff/templates/moviebuff/components/tracking_heading.html
+msgid "Your tracking"
+msgstr "Zure jarraipena"
+
+#: moviebuff/templates/moviebuff/components/tracking_heading.html
+msgid "Not rated"
+msgstr "Baloratu gabe"
 
 #: moviebuff/templates/moviebuff/components/viewing_date_fields.html
 msgid "Pick a day"
@@ -10163,11 +10172,6 @@ msgstr "%(released)s egunean estreinatua"
 
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
-msgid "Your tracking"
-msgstr "Zure jarraipena"
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/log_card.html
 msgid "Change where you stand"
 msgstr "Aldatu zure egoera"
 
@@ -10243,12 +10247,6 @@ msgstr "Iritziak"
 #: movies/templates/movies/movie_reviews.html
 msgid "No one has reviewed this movie yet."
 msgstr "Oraindik inork ez du film honi buruzko iritzirik idatzi."
-
-#: movies/templates/movies/movie_details.html
-#: tv/templates/tv/components/rating_summary.html
-#: users/templates/users/components/year_grades.html
-msgid "Ratings"
-msgstr "Balorazioak"
 
 #: movies/templates/movies/movie_reviews.html
 #: tv/templates/tv/subject_reviews.html

@@ -27,7 +27,7 @@
           {% endif %}
           <p class="mb-0 fw-semibold">
             <a href="{% url 'movie_details' movie.id %}">{{ movie.display_title }}</a>{% if movie.release_date %}
-              <span class="movie-title-year">({{ movie.release_date|date:'Y' }})</span>
+              <span class="title-year">({{ movie.release_date|date:'Y' }})</span>
             {% endif %}
           </p>
         </div>

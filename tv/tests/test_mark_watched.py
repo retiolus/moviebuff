@@ -122,6 +122,13 @@ class DetailPageControlsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="tv-mark-dialog"')
         self.assertContains(response, 'name="season"')
+        log_url = reverse("tv_mark_watched", args=["show", self.show.id])
+        self.assertInHTML(
+            f'<a href="{log_url}" data-bs-toggle="modal" data-bs-target="#tv-mark-dialog"'
+            ' class="own-rating own-rating--none">'
+            '<span class="visually-hidden">Your rating</span>Not rated</a>',
+            response.content.decode(),
+        )
         # A multi-line {# #} would leak as text; template comments must not show.
         self.assertNotContains(response, "picker page")
 

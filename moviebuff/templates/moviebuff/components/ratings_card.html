@@ -1,0 +1,11 @@
+{% load i18n %}
+{% comment %}A title's grades: everywhere, here and elsewhere, then outside sources; on a phone the accounts you follow fold in below.{% endcomment %}
+<section id="ratings" class="card title-ratings" aria-labelledby="ratings-title">
+  <div class="card-body">
+    <h2 id="ratings-title" class="section-label mb-3">{% translate "Ratings" %}</h2>
+    {% include 'moviebuff/components/rating_scopes.html' %}
+    {% include 'moviebuff/components/rating_badges.html' %}
+    {% if not ratings_warm %}{% include 'moviebuff/components/log_in_for_more.html' with next_url=request.get_full_path|urlencode classes="mt-2 mb-0" %}{% endif %}
+    {% if circle %}<div class="d-md-none">{% include 'moviebuff/components/circle.html' with folded=True %}</div>{% endif %}
+  </div>
+</section>

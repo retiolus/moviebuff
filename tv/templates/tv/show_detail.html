@@ -25,9 +25,9 @@
     <div class="title-main">
       <div class="title-head">
         <div class="title-with-menu">
-          <h1 class="tv-title mb-3">
+          <h1 class="title-name mb-2 mb-md-3">
             {{ show.display_title }}{% if show.first_air_date %}
-              <span class="tv-title-year">({{ show.first_air_date|date:'Y' }})</span>
+              <span class="title-year">({{ show.first_air_date|date:'Y' }})</span>
             {% endif %}
           </h1>
           {% include 'moviebuff/components/link_menu.html' with url=show.get_absolute_url %}
@@ -37,12 +37,12 @@
 
       <div class="title-about">
         {% if show.display_overview %}
-          <p class="tv-synopsis mb-0">{{ show.display_overview }}</p>
+          <p class="title-synopsis mb-0">{{ show.display_overview }}</p>
         {% else %}
-          <p class="tv-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
+          <p class="title-synopsis text-secondary mb-0">{% translate "No synopsis available yet." %}</p>
         {% endif %}
 
-        <ul class="tv-meta list-inline small text-secondary border-top pt-3 mt-4 mb-0">
+        <ul class="title-meta list-inline small text-secondary mb-0">
           {% if seasons %}
             <li class="list-inline-item">{% blocktranslate count counter=seasons|length %}{{ counter }} season{% plural %}{{ counter }} seasons{% endblocktranslate %}</li>
           {% endif %}
@@ -56,7 +56,7 @@
 
         {% include 'moviebuff/components/where_to_watch.html' %}
         {% comment %}On a phone the row goes inside the folded details.{% endcomment %}
-        <div{% if facts %} class="d-none d-md-block"{% endif %}>{% include 'moviebuff/components/more_at.html' %}</div>
+        <div class="title-more-at{% if facts %} d-none d-md-block{% endif %}">{% include 'moviebuff/components/more_at.html' %}</div>
       </div>
 
       <div class="title-side">
@@ -78,7 +78,7 @@
       {% include 'people/components/credits.html' %}
 
       {% comment %}The reader's own review leads this list (see `review_row.html`); viewings without words are not here.{% endcomment %}
-      <div class="title-reviews">
+      <div>
         <section class="mt-5" aria-labelledby="tv-reviews-title">
           <h2 id="tv-reviews-title" class="section-label mb-2">{% translate "Reviews" %}</h2>
           {% include 'tv/components/review_rows.html' with next_page_url=reviews_next %}
@@ -92,12 +92,12 @@
 
 
     <div class="title-rail">
-      <div class="tv-poster title-poster mx-auto mx-md-0">
+      <div class="title-poster mx-auto mx-md-0">
         {% blocktranslate with title=show.display_title asvar alt %}Poster of {{ title }}{% endblocktranslate %}
         {% include 'moviebuff/components/title_poster.html' with src=show.poster_url_large alt=alt warning=poster_warning %}
       </div>
       {% include 'moviebuff/components/media_facts.html' with folded=True classes="title-facts-folded d-md-none" %}
-      {% include 'tv/components/rating_summary.html' with classes="title-ratings mt-3 mt-md-4" circle_folded=True %}
+      {% include 'moviebuff/components/ratings_card.html' %}
       {% include 'moviebuff/components/media_facts.html' with classes="d-none d-md-block" %}
     </div>
 

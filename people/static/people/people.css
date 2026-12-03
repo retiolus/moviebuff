@@ -16,20 +16,6 @@
     font-weight: 600;
 }
 
-.credits-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-}
-
-.credits-title {
-    margin: 0;
-    font-size: inherit;
-    font-weight: inherit;
-    letter-spacing: inherit;
-}
-
 .credits-all {
     color: var(--mb-link);
     font-weight: 600;

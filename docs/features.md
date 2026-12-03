@@ -61,7 +61,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 - **Where to watch**: the streaming services that carry it in your country, by subscription or for free; a season or an episode is offered where its series streams. Your own Jellyfin leads the row, opened at that film, series, season or episode.
 - **More at**: the title in other catalogues, wherever its number there is known — TMDB, IMDb and Letterboxd for a film; TMDB, IMDb, Wikidata, TheTVDB, TVmaze, Trakt, AlloCiné, MyAnimeList and AniList for a series; TMDB, Trakt and its anime numbers for a season; TMDB and Trakt for an episode.
 - **Cast and crew**: who directed or created it, the cast as portraits, the crew by department, and a full credits page; on seasons and episodes too.
-- **Layout**: on a screen, the grades and the details sit under the poster and your tracking beside the title, with the first three people you follow and the rest behind “and N more”. On a phone, one column: the title and its synopsis, your tracking, seasons, cast and crew, the details folded to one line, the grades with the people you follow folded inside, then the reviews.
+- **Layout**, the same for a film, a series, a season and an episode: on a screen, the grades and the details sit under the poster and your tracking beside the title, with the first three people you follow and the rest behind “and N more”. On a phone, the poster sits small beside the title, its runtime and language; then the synopsis, the grades with the people you follow folded inside, your tracking, where to watch, the details folded to one line, the seasons or episodes, cast and crew, and the reviews. Your own grade ends the label of your tracking, or says it is not rated yet.
 
 ## People
 

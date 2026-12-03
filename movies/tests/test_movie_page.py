@@ -116,7 +116,13 @@ class MoviePageTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'id="movie-log-dialog"')
         log_url = reverse("add_to_watched", args=[self.movie.id])
-        self.assertContains(response, f'href="{log_url}"')
+        self.assertContains(response, f'class="btn btn-primary" href="{log_url}"')
+        self.assertInHTML(
+            f'<a href="{log_url}" data-bs-toggle="modal" data-bs-target="#movie-log-dialog"'
+            ' class="own-rating own-rating--none">'
+            '<span class="visually-hidden">Your rating</span>Not rated</a>',
+            response.content.decode(),
+        )
 
     def test_the_readers_own_review_leads_the_reviews(self):
         other = User.objects.create_user("other", password="pass-for-tests")

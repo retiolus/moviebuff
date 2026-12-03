@@ -1,0 +1,11 @@
+{% load i18n ratings %}
+{% comment %}The tracking card's heading, the member's own grade at its end. Takes `heading_id`, `rating`, and `log_url` with `log_dialog` where the grade can be given.{% endcomment %}
+<div class="section-head section-label mb-3">
+  <h2 id="{{ heading_id }}" class="section-head-title">{% translate "Your tracking" %}</h2>
+  {% if user.is_authenticated %}
+    <{% if log_url %}a href="{{ log_url }}" data-bs-toggle="modal" data-bs-target="#{{ log_dialog }}"{% else %}span{% endif %} class="own-rating{% if rating is None %} own-rating--none{% endif %}">
+      <span class="visually-hidden">{% translate "Your rating" %}</span>
+      {% if rating is not None %}{% stars rating %}<span aria-hidden="true">{{ rating|floatformat:"-1" }}</span>{% else %}{% translate "Not rated" %}{% endif %}
+    </{% if log_url %}a{% else %}span{% endif %}>
+  {% endif %}
+</div>

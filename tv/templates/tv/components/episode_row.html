@@ -28,7 +28,7 @@
         {% blocktranslate asvar unwatch_label with number=episode.episode_number %}Remove episode {{ number }} from watched{% endblocktranslate %}
         <form method="post" action="{% url 'tv_unmark_watched' 'episode' episode.id %}"
               hx-post="{% url 'tv_unmark_watched' 'episode' episode.id %}"
-              hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
+              hx-target="#tv-season-live" hx-select="#tv-season-live" hx-select-oob="#ratings" hx-swap="outerHTML">
           {% csrf_token %}
           <input type="hidden" name="from" value="season">
           <button id="episode-{{ episode.id }}-tick" class="btn btn-link btn-sm tv-episode-action tv-episode-action-undo"
@@ -43,7 +43,7 @@
         {% blocktranslate asvar watch_label with number=episode.episode_number %}Mark episode {{ number }} watched{% endblocktranslate %}
         <form method="post" action="{% url 'tv_quick_watch' 'episode' episode.id %}"
               hx-post="{% url 'tv_quick_watch' 'episode' episode.id %}"
-              hx-target="#tv-season-live" hx-select="#tv-season-live" hx-swap="outerHTML">
+              hx-target="#tv-season-live" hx-select="#tv-season-live" hx-select-oob="#ratings" hx-swap="outerHTML">
           {% csrf_token %}
           <input type="hidden" name="from" value="season">
           <button id="episode-{{ episode.id }}-tick" class="btn btn-outline-secondary btn-sm tv-episode-action"

@@ -3,8 +3,8 @@
 {% if credits.says_more_than_its_byline %}
 {% url 'subject_credits' credits.kind credits.subject_id as full_credits_url %}
 <section class="credits mt-5" aria-labelledby="credits-title">
-  <div class="credits-head section-label mb-3">
-    <h2 id="credits-title" class="credits-title">{% translate "Cast and crew" %}</h2>
+  <div class="section-head section-label mb-3">
+    <h2 id="credits-title" class="section-head-title">{% translate "Cast and crew" %}</h2>
     <a href="{{ full_credits_url }}" class="credits-all">{% blocktranslate count counter=credits.total %}See all ({{ counter }}){% plural %}See all ({{ counter }}){% endblocktranslate %}</a>
   </div>
 

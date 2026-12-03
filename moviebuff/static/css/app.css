@@ -856,6 +856,44 @@ details.spoiler > summary:focus-visible {
     text-transform: uppercase;
 }
 
+/* A section label with something of its own at the far end. */
+.section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.section-head-title {
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+}
+
+/* The member's own rating at the end of their tracking card's label. */
+.own-rating {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 0.35rem;
+    color: var(--mb-ink-strong);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    line-height: 1;
+    text-decoration: none;
+    text-transform: none;
+    white-space: nowrap;
+}
+
+.own-rating--none {
+    color: var(--mb-ink-muted);
+    font-weight: 400;
+}
+
 .quiet-badge {
     display: inline-flex;
     align-items: center;
@@ -1819,7 +1857,7 @@ a.account-row-name:focus-visible { text-decoration: underline; }
     font-size: 0.9em;
 }
 
-@container (min-width: 17rem) {
+@container (min-width: 19rem) {
     .rating-scopes {
         grid-template-columns: auto 1fr;
         grid-template-rows: 1fr 1fr;
@@ -2552,34 +2590,129 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
 
 /* The rail comes last in the document, so a screen reader meets the title first. */
 .title-layout {
+    --title-top: 1.5rem;
     display: flex;
     flex-direction: column;
 }
 
 .title-rail,
 .title-main,
-.title-side {
+.title-side,
+.title-live {
     display: contents;
 }
 
 /* A poster whose height comes from its width shrinks to nothing when centred by auto margins in a column. */
 .title-poster {
     width: 100%;
+    max-width: 15rem;
 }
 
 .title-head {
-    margin-top: 1.5rem;
+    margin-top: var(--title-top);
 }
 
-.title-poster { order: -1; }
-.title-facts-folded { order: 1; }
-.title-ratings { order: 2; }
-.title-reviews { order: 3; }
+.title-name {
+    font-size: calc(1.5rem + 1vw);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+}
 
-@media (max-width: 991.98px) {
+.title-year {
+    font-weight: 400;
+    color: var(--mb-ink-muted);
+}
+
+.title-synopsis {
+    max-width: 62ch;
+    line-height: 1.65;
+}
+
+.title-meta .list-inline-item:not(:last-child)::after {
+    content: "·";
+    margin-left: 0.5rem;
+    color: var(--mb-ink-faint);
+}
+
+.title-ratings {
+    margin-top: 1rem;
+}
+
+.title-layout .title-meta {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: var(--bs-border-width) solid var(--bs-border-color);
+}
+
+@media (min-width: 768px) and (max-width: 991.98px) {
     .title-side > :first-child {
         margin-top: 1.5rem;
     }
+}
+
+/* Phone: poster beside the title and its facts; then synopsis, ratings, own card, where to watch, folded facts, the rest. */
+@media (max-width: 767.98px) {
+    .title-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--title-thumb, 6rem);
+        grid-template-rows: auto 1fr;
+        column-gap: 1rem;
+        align-items: start;
+    }
+
+    .title-layout--still { --title-thumb: 8rem; }
+    .title-layout--bare { grid-template-columns: minmax(0, 1fr); }
+
+    .title-about {
+        display: contents;
+    }
+
+    .title-layout .title-head { grid-area: 1 / 1; }
+    .title-layout .title-meta { grid-area: 2 / 1; }
+
+    .title-layout .title-poster {
+        grid-area: 1 / 2 / 3;
+        margin-top: var(--title-top);
+    }
+
+    .title-layout .title-name {
+        font-size: 1.5rem;
+    }
+
+    .title-layout .title-head .credits-byline {
+        margin: 0;
+    }
+
+    .title-layout .title-meta {
+        margin-top: 0.75rem;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    .title-layout .title-meta .list-inline-item {
+        display: block;
+        margin-right: 0;
+    }
+
+    .title-layout .title-meta .list-inline-item::after {
+        content: none;
+    }
+
+    .title-main > *,
+    .title-rail > *,
+    .title-side > *,
+    .title-live > *,
+    .title-about > * {
+        grid-column: 1 / -1;
+        order: 6;
+    }
+
+    .title-layout .title-synopsis { order: 1; margin-top: 1.25rem; }
+    .title-layout .title-ratings { order: 2; }
+    .title-layout .title-side > * { order: 3; margin-top: 1rem; }
+    .title-layout .where-to-watch { order: 4; margin-top: 1rem; }
+    .title-layout .title-more-at { order: 4; }
+    .title-layout .title-facts-folded { order: 5; }
 }
 
 @media (min-width: 768px) {
@@ -2609,6 +2742,14 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
     .title-head {
         margin-top: 0;
     }
+
+    .title-rail > .title-ratings {
+        margin-top: 1.5rem;
+    }
+
+    .title-rail > .title-ratings:first-child {
+        margin-top: 0;
+    }
 }
 
 @media (min-width: 992px) {
@@ -2625,11 +2766,12 @@ html:active-view-transition-type(swipe-previous)::view-transition-new(root) {
         align-items: start;
     }
 
-    .title-main > * {
+    .title-main > *,
+    .title-live > * {
         grid-column: 1;
     }
 
-    .title-main > .title-side {
+    .title-main .title-side {
         grid-column: 2;
         grid-row: 1 / -1;
     }

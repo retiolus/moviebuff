@@ -20,6 +20,8 @@
 ### Changed
 
 - On a phone, the search in the top bar is a magnifier leading to the search page.
+- On a phone, a title's page sets its poster beside the title, then its grades and your tracking.
+- Season and episode pages are laid out like those of movies and series.
 - Other servers can always find your account; the switch now only keeps it out of searches and directories.
 - Other servers are told an account is suspended or erased, rather than missing.
 - Incoming signatures are read as Mastodon reads them, and checked on arrival when the key is known.

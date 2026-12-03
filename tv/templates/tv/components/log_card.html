@@ -2,7 +2,9 @@
 {% comment %}A member's standing on a subject and the ways to change it. Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log, own_rating, progress_watched, progress_total, new_episodes, history, and `_retract_flags` (watchlist_asks, progress_asks, watched_asks, progress_is_typed).{% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
-    <h2 id="tv-log-title" class="section-label mb-3">{% translate "Your tracking" %}</h2>
+    {% if not not_out or own_log %}{% url 'tv_mark_watched' level subject_id as log_url %}{% endif %}
+    {% comment %}Their grade folded up their own tree, not the one viewing on this subject.{% endcomment %}
+    {% include 'moviebuff/components/tracking_heading.html' with heading_id="tv-log-title" rating=own_rating log_dialog="tv-mark-dialog" %}
 
     {% if user.is_authenticated %}
       {% comment %}An episode has neither axis.{% endcomment %}
@@ -129,9 +131,6 @@
              hx-get="{{ catch_up_url }}" hx-target="#tv-catch-up-dialog-body" hx-swap="innerHTML">{% translate "Catch up" %}</a>
         </div>
       {% endif %}
-
-      {% comment %}Their grade folded up their own tree, not the one viewing on this subject.{% endcomment %}
-      {% include 'moviebuff/components/own_rating_row.html' with rating=own_rating %}
 
       <div class="d-grid gap-2">
         {% comment %}Withdrawn only where no entry exists: a member who logged one before the date moved keeps every way back to it.{% endcomment %}
