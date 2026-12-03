@@ -1062,7 +1062,7 @@ class SuggestionLimitsTests(LinkCase):
 
 class MergedFilmTests(LinkCase):
     def test_a_link_follows_a_film_into_the_one_it_was_merged_with(self):
-        dropped = Movie.objects.create(tmdb_id=999, title="Duplicate")
+        dropped = Movie.objects.create(tmdb_id=999, title="Duplicate", last_updated=1)
         link = TitleLink.objects.create(connection=self.connection, key="k", movie=dropped)
 
         movie_merging.send(sender=Movie, keep=self.movie, drop=dropped)

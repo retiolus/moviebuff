@@ -1,5 +1,6 @@
 """A movie's catalogue record: TMDB refresh, external ids, merging, search extras, ratings."""
 
+import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -35,6 +36,8 @@ from .models import (
     MovieExternalId,
 )
 from .releases import first_shown, home_releases, store_providers, store_releases
+
+logger = logging.getLogger(__name__)
 
 CATALOGUE_TTL = 24 * 60 * 60
 
@@ -138,6 +141,19 @@ def catalogue_movie(tmdb_id, *, data=None, connector=None):
         # TMDB dates are strings and get_or_create returns what it was given.
         movie.refresh_from_db()
     return movie
+
+
+def read_whole(movie, *, connector=None):
+    """Read a film from TMDB if nothing ever did: one catalogued from a search result knows no
+    length, genres, countries, people or kind, which a member's year is drawn from.
+    """
+    if movie.last_updated is not None:
+        return movie
+    try:
+        return refresh_movie(movie, connector=connector)
+    except Exception:  # noqa: BLE001 - a fuller record never stops what logs the film
+        logger.exception("Film %s could not be read whole", movie.pk)
+        return movie
 
 
 def refresh_movie(movie, *, connector=None, force=False):

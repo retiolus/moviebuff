@@ -28,10 +28,11 @@
 
 - A series without a usual episode length on TMDB takes its latest episode's.
 - A Jellyfin import dates each episode by the day it was played, not its season's last day.
+- Movies brought by an import or a media server are read whole from TMDB, length and genres included.
 
 ### Upgrading
 
-- `venv/bin/python manage.py backfill_adult`
+- `venv/bin/python manage.py backfill_catalogue`
 
 ## 0.5.0 — 2026-11-30
 

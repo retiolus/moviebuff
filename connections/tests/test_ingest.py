@@ -4,7 +4,7 @@ server says.
 
 import datetime
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
@@ -127,7 +127,7 @@ class IngestTestCase(TestCase):
         self.connection = MediaServerConnection.objects.create(
             user=self.user, remote_user_id=THEIR_ACCOUNT, remote_user_name="Reader"
         )
-        self.movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
+        self.movie = Movie.objects.create(tmdb_id=603, title="The Matrix", last_updated=1)
         no_tmdb(self)
 
     def arrive(self, body):
@@ -144,7 +144,7 @@ class PairingTests(TestCase):
 
     def setUp(self):
         self.connection = MediaServerConnection.objects.create(user=self.user)
-        self.movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
+        self.movie = Movie.objects.create(tmdb_id=603, title="The Matrix", last_updated=1)
         no_tmdb(self)
 
     def arrive(self, body):
@@ -182,6 +182,18 @@ class ScrobbleTests(IngestTestCase):
         self.assertEqual(entry.source, SOURCE_JELLYFIN)
         # The item and the day: a replay lands on this row, a rewatch next month gets its own.
         self.assertEqual(entry.source_ref, f"{A_FILM_REF}:{THAT_DAY}")
+
+    def test_a_film_nothing_read_whole_is_read_before_it_is_logged(self):
+        Movie.objects.filter(pk=self.movie.pk).update(last_updated=None)
+        tmdb = Mock()
+        tmdb.get_movie_details.return_value = {"runtime": 136, "genres": [{"name": "Action"}]}
+
+        with patch("movies.services.TMDbConnector", return_value=tmdb):
+            self.arrive(an_event("watched", a_film()))
+
+        self.movie.refresh_from_db()
+        self.assertEqual((self.movie.runtime, self.movie.genres), ("136", ["Action"]))
+        self.assertEqual(self.viewings().count(), 1)
 
     def test_a_film_played_long_ago_is_published_without_sending(self):
         self.arrive(an_event("watched", a_film(seen=AN_EVENING)))

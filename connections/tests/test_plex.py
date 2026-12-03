@@ -165,7 +165,7 @@ class WhatItWritesTests(TestCase):
         return ingest.process(InboxEvent.objects.create(connection=self.connection, body=body))
 
     def test_a_film_finished_on_plex_is_logged_as_seen_on_plex(self):
-        movie = Movie.objects.create(tmdb_id=65, title="8 Mile")
+        movie = Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)
 
         event = self.arrive(a_webhook())
 
@@ -195,7 +195,7 @@ class WhatItWritesTests(TestCase):
         self.assertEqual(json.loads(event.body)["item"]["series"]["provider_ids"]["tmdb"], "1399")
 
     def test_an_older_agents_title_new_here_is_found_on_tmdb_by_its_other_numbers(self):
-        movie = Movie.objects.create(tmdb_id=65, title="8 Mile")
+        movie = Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)
         episode = self.an_episode_here()
         cases = (
             (a_film(guid="com.plexapp.agents.imdb://tt0298203?lang=en", Guid=None), 65),
@@ -277,7 +277,7 @@ class WhatItWritesTests(TestCase):
         self.assertFalse(TvWatch.objects.exists())
 
     def test_a_title_named_by_its_own_numbers_asks_nobody(self):
-        Movie.objects.create(tmdb_id=65, title="8 Mile")
+        Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)
 
         with patch.object(TMDbConnector, "find_episode") as asked:
             self.arrive(a_webhook())
@@ -285,7 +285,7 @@ class WhatItWritesTests(TestCase):
         asked.assert_not_called()
 
     def test_a_rating_fills_in_a_grade_not_yet_given(self):
-        movie = Movie.objects.create(tmdb_id=65, title="8 Mile")
+        movie = Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)
         self.arrive(a_webhook())
 
         self.arrive(a_webhook("media.rate", rating=8.0))
@@ -293,7 +293,7 @@ class WhatItWritesTests(TestCase):
         self.assertEqual(Watched.objects.get(user=self.user, movie=movie).rating, 4.0)
 
     def test_switches_off_are_honoured(self):
-        Movie.objects.create(tmdb_id=65, title="8 Mile")
+        Movie.objects.create(tmdb_id=65, title="8 Mile", last_updated=1)
         self.connection.record_plays = False
         self.connection.save()
 

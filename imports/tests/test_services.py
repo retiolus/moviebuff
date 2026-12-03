@@ -649,6 +649,53 @@ class MovieWriteTests(TestCase):
         self.assertEqual(entry.source, "letterboxd")
         self.assertEqual(entry.source_ref, "parasite::2019")
 
+    def test_a_film_nothing_read_whole_is_read_before_it_is_written(self):
+        read = Movie.objects.create(
+            tmdb_id=27205, title="Inception", overview="", tmdb_poster_path="", last_updated=1
+        )
+        self.item(watched_date=datetime.date(2019, 12, 1))
+        self.item(movie=read, source_ref="inception::2010")
+        connector = Mock()
+        connector.get_movie_details.return_value = {
+            "runtime": 132,
+            "genres": [{"id": 53, "name": "Thriller"}],
+            "production_countries": [{"iso_3166_1": "KR", "name": "South Korea"}],
+            "keywords": {"keywords": [{"id": 1, "name": "class differences"}]},
+        }
+
+        with patch.object(services, "TMDbConnector", return_value=connector):
+            services.apply(self.job)
+
+        self.movie.refresh_from_db()
+        self.assertEqual((self.movie.runtime, self.movie.genres), ("132", ["Thriller"]))
+        self.assertEqual(self.movie.sensitive_categories, [])
+        asked = [call.args[0] for call in connector.get_movie_details.call_args_list]
+        self.assertEqual(asked, [496243])
+        self.assertEqual(Watched.objects.filter(user=self.user).count(), 2)
+
+    def test_a_film_read_whole_as_a_hidden_kind_is_left_unplaced_and_a_failed_read_is_written(self):
+        broken = Movie.objects.create(tmdb_id=1, title="Broken", overview="", tmdb_poster_path="")
+        hidden = self.item(watched_date=datetime.date(2019, 12, 1))
+        self.item(movie=broken, source_ref="broken::2000")
+        connector = Mock()
+        connector.get_movie_details.side_effect = [
+            {"keywords": {"keywords": [{"id": 2, "name": "hentai"}]}},
+            RuntimeError("not the network"),
+        ]
+
+        with (
+            patch.object(services, "TMDbConnector", return_value=connector),
+            self.assertLogs("movies.services", "ERROR"),
+        ):
+            services.apply(self.job)
+
+        hidden.refresh_from_db()
+        self.assertEqual(
+            (hidden.state, hidden.movie, hidden.selected), (ImportItem.UNMATCHED, None, False)
+        )
+        written = Watched.objects.filter(user=self.user).values_list("movie", flat=True)
+        self.assertEqual(list(written), [broken.pk])
+
     def test_a_film_seen_today_keeps_the_time_it_was_imported(self):
         self.item(watched_date=timezone.localdate())
         before = timezone.now()

@@ -239,7 +239,7 @@ class ListTests(PageCase):
         self.assertContains(response, 'alt="Poster of &lt;b&gt;The&lt;/b&gt; Matrix"')
 
     def test_each_kind_of_link_is_listed_and_can_be_forgotten(self):
-        movie = Movie.objects.create(tmdb_id=603, title="The Matrix")
+        movie = Movie.objects.create(tmdb_id=603, title="The Matrix", last_updated=1)
         made = [
             TitleLink.objects.create(connection=self.connection, key="a", movie=movie),
             TitleLink.objects.create(connection=self.connection, key="b", show=self.show),
@@ -585,7 +585,7 @@ class ForgetViewTests(PageCase):
 class NameViewTests(PageCase):
     def test_naming_a_film_goes_through_the_worker_and_is_kept(self):
         event = self.stranded(an_event("watched", a_film(tmdb=None, title="Nameless")))
-        Movie.objects.create(tmdb_id=603, title="The Matrix")
+        Movie.objects.create(tmdb_id=603, title="The Matrix", last_updated=1)
 
         response = self.client.post(
             reverse("unplaced_name", args=[self.connection.pk, event.pk]),

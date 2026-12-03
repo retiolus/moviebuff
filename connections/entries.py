@@ -17,7 +17,7 @@ from connectors.plugin_payload import (
 from movies.models import PROVIDER_IMDB as FILM_IMDB
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.selectors import resolve_movie
-from movies.services import catalogue_movie
+from movies.services import catalogue_movie, read_whole
 from tv.models import PROVIDER_IMDB as SHOW_IMDB
 from tv.models import PROVIDER_TMDB as SHOW_TMDB
 from tv.models import PROVIDER_TVDB as SHOW_TVDB
@@ -54,11 +54,11 @@ def _film(ids):
     """Return the film these numbers name, cataloguing it from TMDB if it is new."""
     tmdb_id = _number(ids.get("tmdb"))
     movie = resolve_movie(FILM_TMDB, tmdb_id) or resolve_movie(FILM_IMDB, ids.get("imdb"))
-    if movie is not None:
-        return movie
-    # Fetched: a member's library is full of films nobody here has opened. Only the TMDB number can
-    # catalogue; an IMDb id finds what is here.
-    return catalogue_movie(tmdb_id) if tmdb_id else None
+    if movie is None and tmdb_id:
+        # Fetched: a member's library is full of films nobody here has opened. Only the TMDB
+        # number can catalogue; an IMDb id finds what is here.
+        movie = catalogue_movie(tmdb_id)
+    return read_whole(movie) if movie is not None else None
 
 
 def _series(ids):

@@ -1,5 +1,6 @@
 """Sensitive titles: the kinds TMDB files them under, and how each reader meets them."""
 
+import datetime
 from io import StringIO
 from unittest.mock import Mock, patch
 
@@ -27,7 +28,7 @@ from movies.services import refresh_movie
 from movies.tests.factories import logged, shelved
 from notifications.tests.harness import PUBLIC, a_member
 from people.models import Person
-from tv.models import TvShow, TvWatchlist
+from tv.models import TvShow, TvWatch, TvWatchlist
 from tv.services.catalogue import ensure_show
 
 NOW = timezone.now()
@@ -96,10 +97,10 @@ class KeptFromTmdbTests(TestCase):
 class BackfillTests(TestCase):
     def run_command(self, connector, **opts):
         with patch(
-            "moviebuff.management.commands.backfill_adult.TMDbConnector",
+            "moviebuff.management.commands.backfill_catalogue.TMDbConnector",
             return_value=connector,
         ):
-            call_command("backfill_adult", stdout=StringIO(), stderr=StringIO(), **opts)
+            call_command("backfill_catalogue", stdout=StringIO(), stderr=StringIO(), **opts)
 
     def a_connector(self):
         connector = Mock()
@@ -112,18 +113,41 @@ class BackfillTests(TestCase):
             tmdb_id=tmdb_id, title=f"Film {tmdb_id}", overview="", tmdb_poster_path="", **fields
         )
 
-    def test_every_title_not_yet_asked_about_is_asked(self):
+    def test_what_members_keep_is_read_whole_and_the_rest_only_sorted(self):
         movie = self.a_title(1)
+        never_read = self.a_title(4, sensitive_categories=[])
+        known = self.a_title(3, sensitive_categories=[], last_updated=1)
+        nobody_keeps = self.a_title(7, sensitive_categories=[])
         show = TvShow.objects.create(tmdb_id=2, title="Show")
-        known = self.a_title(3, sensitive_categories=[])
+        sorted_without_length = TvShow.objects.create(
+            tmdb_id=5, title="Long", sensitive_categories=[]
+        )
+        member = a_member("keeper")
+        Watched.objects.create(user=member, movie=never_read, watched_precision="unknown")
+        TvWatch.objects.create(user=member, show=sorted_without_length, watched_precision="unknown")
+        read_today = TvShow.objects.create(tmdb_id=6, title="Read today")
+        a_day_ago = timezone.now() - datetime.timedelta(days=2)
+        TvShow.objects.filter(tmdb_id__in=[2, 5]).update(updated_at=a_day_ago)
         connector = self.a_connector()
+        connector.get_movie_details.return_value = {
+            "adult": False,
+            "runtime": 101,
+            "keywords": {"keywords": []},
+        }
+        connector.get_tv_details.return_value = {**ECCHI, "last_episode_to_air": {"runtime": 24}}
 
         self.run_command(connector)
 
-        movie.refresh_from_db()
-        show.refresh_from_db()
-        self.assertEqual((movie.sensitive_categories, show.sensitive_categories), ([], ["ecchi"]))
+        for row in (movie, never_read, show, sorted_without_length, read_today):
+            row.refresh_from_db()
+        self.assertEqual((movie.sensitive_categories, never_read.runtime), ([], "101"))
+        self.assertEqual(
+            (show.sensitive_categories, sorted_without_length.episode_runtime), (["ecchi"], 24)
+        )
+        self.assertIsNone(read_today.sensitive_categories)
         asked = [call.args[0] for call in connector.get_movie_details.call_args_list]
+        self.assertEqual(sorted(asked), [movie.tmdb_id, never_read.tmdb_id])
+        self.assertNotIn(nobody_keeps.tmdb_id, asked)
         self.assertNotIn(known.tmdb_id, asked)
 
     def test_a_title_tmdb_will_not_answer_for_is_left_for_the_next_run(self):
@@ -135,16 +159,26 @@ class BackfillTests(TestCase):
 
         self.assertIsNone(Movie.objects.get(pk=movie.pk).sensitive_categories)
 
-    def test_a_limit_counts_the_questions_whatever_the_answers(self):
+    def test_a_limit_counts_titles_read_past_those_tmdb_will_not_answer_for(self):
         for tmdb_id in range(1, 4):
             self.a_title(tmdb_id)
         connector = self.a_connector()
-        connector.get_movie_details.return_value = {}
+        connector.get_movie_details.side_effect = [requests.RequestException("gone"), {}, {}]
 
         self.run_command(connector, limit=2)
 
-        self.assertEqual(connector.get_movie_details.call_count, 2)
+        self.assertEqual(connector.get_movie_details.call_count, 3)
         connector.get_tv_details.assert_not_called()
+
+    def test_a_tmdb_that_stops_answering_stops_the_run(self):
+        for tmdb_id in range(1, 26):
+            self.a_title(tmdb_id)
+        connector = self.a_connector()
+        connector.get_movie_details.side_effect = requests.RequestException("down")
+
+        self.run_command(connector)
+
+        self.assertEqual(connector.get_movie_details.call_count, 20)
 
 
 class WhoMeetsWhatTests(TestCase):

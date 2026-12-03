@@ -19,7 +19,7 @@ from moviebuff.visibility import default_for
 from movies.models import PROVIDER_TMDB as FILM_TMDB
 from movies.models import Movie, Watched
 from movies.selectors import resolve_movie
-from movies.services import catalogue_movie
+from movies.services import catalogue_movie, read_whole
 from tv.models import TvEpisode, TvSeason, TvShow, TvWatch, TvWatchSession
 from tv.numbering import episode_on_tmdb
 from tv.services.catalogue import TmdbUnreachable, ensure_show
@@ -417,6 +417,7 @@ def link_film(*, connection: MediaServerConnection, event_pk: int, tmdb_id: int)
     movie = resolve_movie(FILM_TMDB, tmdb_id) or catalogue_movie(tmdb_id)
     if not isinstance(movie, Movie):
         raise TmdbUnreachable
+    movie = read_whole(movie)
     if not shown_to(connection.user, movie):
         return
     with transaction.atomic():

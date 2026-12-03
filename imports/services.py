@@ -29,6 +29,7 @@ from imports.writing.series import held_series, write_series
 from imports.writing.shared import Unwritten, joined
 from moviebuff.catalogues import MOVIE, TV
 from moviebuff.sensitive_titles import (
+    NOT_SHOWN,
     categories_of,
     hidden_categories,
     hit_categories,
@@ -37,7 +38,7 @@ from moviebuff.sensitive_titles import (
 )
 from moviebuff.viewing_dates import recorded_on
 from moviebuff.viewings import Held, one_gesture_at_a_time
-from movies.services import catalogue_movie
+from movies.services import catalogue_movie, read_whole
 from movies.utils import tmdb_poster_url
 from tv.models import TvEpisode, TvSeason, TvShow
 from tv.services.catalogue import ensure_show
@@ -466,8 +467,11 @@ def apply(job, *, limit=None) -> int:
     """
     _mark(job, ImportJob.APPLYING)
     rows = unwritten(job).select_related("movie", "show", "season")
+    connector = TMDbConnector(api_key=settings.TMDB_API_KEY)
+    hidden = set(hidden_categories(job.user))
     for item in list(rows[:limit] if limit else rows):
-        _apply_one(job.user, item, job.source)
+        if _read_whole(item, connector, hidden):
+            _apply_one(job.user, item, job.source)
     left = unwritten(job).count()
     if not left:
         write_lists(job)
@@ -478,6 +482,23 @@ def apply(job, *, limit=None) -> int:
 
 
 UNWRITTEN = [ImportItem.MATCHED, ImportItem.DOUBTFUL]
+
+
+def _read_whole(item, connector, hidden: set[str]) -> bool:
+    """Read a film from TMDB before it is written; ``False`` when it then turns out to be a kind
+    the member hides, which is left unplaced as the lookup would have.
+    """
+    if item.movie is None:
+        return True
+    read_whole(item.movie, connector=connector)
+    if not hidden.intersection(categories_of(item.movie)):
+        return True
+    item.movie = None
+    item.state = ImportItem.UNMATCHED
+    item.selected = False
+    item.note = str(NOT_SHOWN)
+    item.save(update_fields=["movie", "state", "selected", "note", "updated_at"])
+    return False
 
 
 def unwritten(job):
