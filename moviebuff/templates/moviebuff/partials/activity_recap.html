@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}The body of a card sharing a year's recap. Takes `card`.
+A warning over the post folds all of it: the words and pictures are the author's.{% endcomment %}
+<div class="activity-about">
+    {% if card.warning %}
+    <details class="activity-spoiler">
+        {% include 'moviebuff/partials/spoiler_summary.html' with warning=card.warning %}
+    {% endif %}
+    {% if card.content_html %}{% include 'moviebuff/components/long_text.html' with body=card.content_html classes="activity-review" whole=is_permalink %}{% endif %}
+    <div class="activity-recap">
+        <div class="activity-recap-head">
+            <p class="activity-recap-title mb-0">
+                <span class="activity-recap-kicker">{% translate "Year in review" %}</span>
+                <span class="activity-recap-year">{{ card.year }}</span>
+            </p>
+            <a class="activity-recap-go" href="{{ card.href }}"{% if card.elsewhere %} target="_blank" rel="noopener"{% endif %}>{% translate "See the recap" %}<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        {% if card.pictures %}
+        <ul class="activity-recap-pictures list-unstyled mb-0">
+            {% for picture in card.pictures %}
+            <li{% if picture.wide %} class="is-wide"{% endif %}>
+                <a href="{{ card.href }}" tabindex="-1"{% if card.elsewhere %} target="_blank" rel="noopener"{% endif %}>
+                    <img src="{{ picture.url }}" alt="{{ picture.description|default:_('A picture of the recap') }}" loading="lazy">
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+    {% if card.warning %}
+    </details>
+    {% endif %}
+</div>

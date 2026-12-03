@@ -2,6 +2,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from fedi.audience import Visibility
+from fedi.services.recap_pieces import PICTURES_MOST
 
 from .models import POST, Moment, Recap
 
@@ -27,11 +28,24 @@ class PublishForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select w-auto"}),
     )
 
+    # Which of them the recap holds is the service's to say: it may be drawn again meanwhile.
+    pictures = forms.MultipleChoiceField(
+        required=False, choices=[*Moment.choices, (POST, _("Link picture"))]
+    )
+
     def __init__(self, *args, visibilities=(), **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["visibility"].choices = [
             choice for choice in Visibility.choices if choice[0] in visibilities
         ]
+
+    def clean_pictures(self):
+        ticked = list(dict.fromkeys(self.cleaned_data["pictures"]))
+        if len(ticked) > PICTURES_MOST:
+            raise forms.ValidationError(
+                _("Tick %(most)s pictures at most."), params={"most": PICTURES_MOST}
+            )
+        return ticked
 
 
 class PicturesForm(forms.Form):

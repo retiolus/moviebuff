@@ -16,6 +16,8 @@ Bands: byline, subject, actions with the menu, conversation. The card is unpadde
     <div class="activity-body">
         {% if card.kind == 'list' %}
         {% include 'moviebuff/partials/activity_list.html' with card=card %}
+        {% elif card.kind == 'recap' %}
+        {% include 'moviebuff/partials/activity_recap.html' with card=card %}
         {% else %}
         {% comment %}No title, no column: a placeholder poster reads as a hole. An attachment is shown regardless.{% endcomment %}
         {% if card.kind or card.poster %}

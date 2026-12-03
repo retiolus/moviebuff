@@ -22,7 +22,7 @@
 <div class="row g-4 align-items-start">
   <div class="col-lg-7">
     {% comment %}While the pictures are drawn, the page asks for itself again and takes this part alone.{% endcomment %}
-    <div id="recap-pictures"{% if drawing %} hx-get="{{ request.path }}" hx-trigger="every 3s" hx-select="#recap-pictures" hx-swap="outerHTML"{% endif %}>
+    <div id="recap-pictures"{% if drawing %} hx-get="{{ request.path }}" hx-trigger="every 3s" hx-select="#recap-pictures" hx-select-oob="#recap-post-pictures" hx-swap="outerHTML"{% endif %}>
     {% if recap.card_drawn_at %}
     {% include 'recap/components/pictures.html' %}
     {% else %}
@@ -52,7 +52,8 @@
       <div class="card-body">
         <label class="form-label h6" for="{{ publish.text.id_for_label }}">{% translate "Post it on MovieBuff" %}</label>
         {{ publish.text }}
-        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% include 'recap/components/post_pictures.html' %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
           <label class="visually-hidden" for="{{ publish.visibility.id_for_label }}">{{ publish.visibility.label }}</label>
           {{ publish.visibility }}
           <button class="btn btn-primary" type="submit"><i class="bi bi-send me-1" aria-hidden="true"></i>{% translate "Post" %}</button>

@@ -4,7 +4,7 @@ import datetime
 import io
 import zipfile
 from unittest import mock
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlparse
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from fedi.audience import Visibility
 from fedi.models import FediActivity
+from fedi.utils import absolute_url
 from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
 from movies.models import Movie, Watched
@@ -36,6 +37,15 @@ IN_MARCH = datetime.date(2026, 3, 1)
 
 def at(month, day=1):
     return timezone.make_aware(datetime.datetime(YEAR, month, day, 20))
+
+
+def drawn(recap, stories=("summary", "best")):
+    """``recap`` as if its task had drawn it, without spending a render on it."""
+    Recap.objects.filter(pk=recap.pk).update(card=b"card", card_drawn_at=at(12))
+    RecapPicture.objects.bulk_create(
+        RecapPicture(recap=recap, moment=moment, png=moment.encode()) for moment in stories
+    )
+    recap.refresh_from_db()
 
 
 class MakingTests(TestCase):
@@ -201,11 +211,7 @@ class CardTests(TestCase):
             )
 
     def drawn(self, recap, stories=("summary", "best")):
-        """``recap`` as if its task had drawn it, without spending a render on it."""
-        Recap.objects.filter(pk=recap.pk).update(card=b"card", card_drawn_at=at(12))
-        RecapPicture.objects.bulk_create(
-            RecapPicture(recap=recap, moment=moment, png=moment.encode()) for moment in stories
-        )
+        drawn(recap, stories)
 
     def test_the_pictures_are_drawn_with_the_posters_and_the_card_served_with_the_link(self):
         recap = self.make()
@@ -223,7 +229,9 @@ class CardTests(TestCase):
         response = self.client.get(recap.get_card_url())
         self.assertEqual(response["Content-Type"], "image/png")
         self.assertTrue(response.content.startswith(b"\x89PNG"))
-        self.assertContains(self.client.get(recap.get_absolute_url()), "og:image")
+        shared = self.client.get(recap.get_absolute_url())
+        self.assertContains(shared, "og:image")
+        self.assertContains(shared, "The year 2025 of @quinn on MovieBuff: 5 movies, 1 episode.")
 
     def test_a_picture_is_drawn_even_when_no_poster_can_be_read(self):
         recap = self.make()
@@ -300,13 +308,45 @@ class CardTests(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(story).content, b"summary")
 
+    def test_a_story_is_served_to_whoever_holds_the_link_unless_its_member_is_hidden(self):
+        recap = self.make()
+        self.drawn(recap)
+        story = reverse("recap_story", args=[recap.key, "best"])
+        response = self.client.get(story)
+        self.assertEqual((response.content, response["Content-Type"]), (b"best", "image/png"))
+        self.assertEqual(response["X-Robots-Tag"], "noindex, noarchive")
+        # Kept by a browser, asked again each time: drawn again or taken back, it shows.
+        self.assertEqual(response["Cache-Control"], "public, no-cache")
+        seen = {"HTTP_IF_MODIFIED_SINCE": response["Last-Modified"]}
+        self.assertEqual(self.client.get(story, **seen).status_code, 304)
+        self.assertEqual(self.client.get(story.replace(recap.key, "nobodys")).status_code, 404)
+        self.assertEqual(
+            self.client.get(reverse("recap_story", args=[recap.key, "movies"])).status_code, 404
+        )
+        profile = get_or_create_profile(self.user)
+        profile.restriction = next(iter(HIDDEN_RESTRICTIONS))
+        profile.save(update_fields=["restriction"])
+        self.assertEqual(self.client.get(story).status_code, 404)
+
     def test_the_owner_ticks_each_story_to_share_or_keep(self):
-        self.drawn(self.make())
+        self.drawn(self.make(), stories=[moment.value for moment in Moment])
         self.client.force_login(self.user)
         page = self.client.get(reverse("recap_manage", args=[YEAR]))
         self.assertContains(page, 'name="moment" value="summary" checked', count=1)
         self.assertContains(page, 'name="moment" value="best" checked', count=1)
         self.assertContains(page, 'id="recap-share-labels"')
+        # A post carries four pictures at most, the stories but the wall unless the member says.
+        for moment, ticked in [
+            ("summary", True),
+            ("movies", False),
+            ("best", True),
+            ("genres", True),
+            ("series", True),
+            ("post", False),
+        ]:
+            with self.subTest(moment=moment):
+                tick = f'name="pictures" value="{moment}"' + (" checked" if ticked else ">")
+                self.assertContains(page, tick, count=1)
 
     def test_the_page_asks_for_the_pictures_again_until_drawn_or_for_a_few_minutes(self):
         recap = self.make()
@@ -314,6 +354,9 @@ class CardTests(TestCase):
         url = reverse("recap_manage", args=[YEAR])
         waiting = self.client.get(url)
         self.assertContains(waiting, 'hx-trigger="every 3s"')
+        # The post's picker arrives with the pictures, in its place in the form.
+        self.assertContains(waiting, 'hx-select-oob="#recap-post-pictures"')
+        self.assertContains(waiting, '<div id="recap-post-pictures">')
         self.assertContains(waiting, 'id="recap-share-labels"')
         Recap.objects.filter(pk=recap.pk).update(made_at=timezone.now() - DRAWN_WITHIN)
         given_up = self.client.get(url)
@@ -348,16 +391,16 @@ class PublishingTests(TestCase):
     def setUpTestData(cls):
         cls.user = a_member("sami")
         for n in range(5):
-            movie = Movie.objects.create(title=f"Posted {n}")
+            movie = Movie.objects.create(title=f"Posted {n}", genres=["Drama"])
             Watched.objects.create(user=cls.user, movie=movie, watched_date=at(n + 1))
 
     def setUp(self):
         self.client.force_login(self.user)
 
-    def post(self, **extra):
+    def post(self, data=None, **extra):
         return self.client.post(
             reverse("recap_publish", args=[YEAR]),
-            {"text": "My year", "visibility": Visibility.PUBLIC},
+            {"text": "My year", "visibility": Visibility.PUBLIC, **(data or {})},
             **extra,
         )
 
@@ -401,5 +444,59 @@ class PublishingTests(TestCase):
             actor=self.user.fediactor, payload__object__content__icontains=recap.key
         )
         self.assertEqual(posted.count(), 1)
+        self.assertNotIn("attachment", posted.get().payload["object"])
         profile = self.client.get(reverse("actor", args=["sami"]))
         self.assertContains(profile, recap.key)
+        self.assertContains(profile, "shared their 2025 recap")
+        self.assertContains(profile, 'class="activity-recap"')
+
+    def test_the_post_carries_the_ticked_pictures_in_reading_order_each_described(self):
+        recap = make_recap(
+            user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
+        )
+        drawn(recap, ["summary", "best", "genres"])
+        # Described in the language the member reads, which posts it.
+        profile = get_or_create_profile(self.user)
+        profile.language = "fr"
+        profile.save(update_fields=["language"])
+        self.assertEqual(
+            self.post(data={"pictures": ["post", "genres", "summary"]}).status_code, 302
+        )
+        note = FediActivity.objects.get(actor=self.user.fediactor).payload["object"]
+        here = absolute_url(f"/recap/{recap.key}/")
+        self.assertEqual(note["recap"], {"year": YEAR, "href": here})
+        pictures = note["attachment"]
+        self.assertEqual(
+            [(each["type"], each["url"], each["width"]) for each in pictures],
+            [
+                ("Image", f"{here}stories/summary.png", 1080),
+                ("Image", f"{here}stories/genres.png", 1080),
+                ("Image", f"{here}card.png", 1200),
+            ],
+        )
+        self.assertEqual(
+            [each["name"] for each in pictures],
+            [
+                "L’année 2025 de @sami sur MovieBuff : 5 films.",
+                "Genres de 2025 : Drame 100 %.",
+                "L’année 2025 de @sami sur MovieBuff : 5 films.",
+            ],
+        )
+        for each in pictures:
+            self.assertEqual(self.client.get(urlparse(each["url"]).path).status_code, 200)
+
+    def test_more_than_four_pictures_or_ones_not_drawn_are_refused(self):
+        recap = make_recap(
+            user=self.user, year=YEAR, audience=Recap.Audience.PUBLIC, today=IN_JANUARY
+        )
+        drawn(recap, [moment.value for moment in Moment])
+        for ticked, said in [
+            (["summary", "movies", "best", "genres", "series"], "Tick 4 pictures at most."),
+            (["summary", "trailer"], "Select a valid choice."),
+        ]:
+            with self.subTest(ticked=ticked):
+                self.assertContains(self.post(data={"pictures": ticked}, follow=True), said)
+        RecapPicture.objects.filter(recap=recap, moment="best").delete()
+        drawn_again = self.post(data={"pictures": ["best"]}, follow=True)
+        self.assertContains(drawn_again, "The pictures were drawn again: tick them again.")
+        self.assertFalse(FediActivity.objects.filter(actor=self.user.fediactor).exists())

@@ -12,4 +12,5 @@ urlpatterns = [
     path("<int:year>/pictures/<str:moment>.png", views.picture, name="recap_picture"),
     path("<str:key>/", views.shared, name="recap"),
     path("<str:key>/card.png", views.card, name="recap_card"),
+    path("<str:key>/stories/<str:moment>.png", views.story, name="recap_story"),
 ]

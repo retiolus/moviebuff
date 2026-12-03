@@ -30,5 +30,6 @@ tonight's viewing.{% endcomment %}
     {% elif card.state == 'watchlist' %}{% translate "added a series" context "what somebody did" as said %}
     {% elif card.state == 'dropped' %}{% translate "gave up on a series" context "what somebody did" as said %}{% endif %}
 {% elif card.kind == 'list' %}{% translate "created a list" context "what somebody did" as said %}
+{% elif card.kind == 'recap' %}{% blocktranslate with year=card.year context "what somebody did" asvar said trimmed %}shared their {{ year }} recap{% endblocktranslate %}
 {% endif %}
 {% if said %}<span class="activity-verb">{{ said }}</span>{% endif %}

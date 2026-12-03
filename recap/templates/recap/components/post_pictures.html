@@ -1,0 +1,19 @@
+{% load i18n %}
+{% comment %}The pictures a post of the recap carries, ticked by the member. Swapped in once drawn, beside #recap-pictures.{% endcomment %}
+<div id="recap-post-pictures">
+  {% if picks %}
+  <fieldset class="mt-3" aria-describedby="recap-post-pictures-most">
+    <legend class="h6 mb-2">{% translate "Pictures" %}</legend>
+    <div class="recap-attach" data-most="{{ most }}">
+      {% for pick in picks %}
+      <label class="recap-shot{% if pick.moment == 'post' %} is-wide{% endif %}">
+        <input class="recap-shot-tick" type="checkbox" name="{{ publish.pictures.html_name }}" value="{{ pick.moment }}"{% if pick.ticked %} checked{% endif %}>
+        <img src="{{ pick.url }}" alt="{{ pick.label }}"{% if pick.moment == 'post' %} width="1200" height="630"{% else %} width="1080" height="1920"{% endif %}>
+        <i class="bi bi-check-lg recap-shot-mark" aria-hidden="true"></i>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="form-text mb-0" id="recap-post-pictures-most">{% blocktranslate %}Up to {{ most }}{% endblocktranslate %}</p>
+  </fieldset>
+  {% endif %}
+</div>

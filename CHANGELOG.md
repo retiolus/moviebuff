@@ -16,6 +16,7 @@
 - Share or copy the link of a profile, title, person, list or post, from the installed app too.
 - A year's recap comes with stories to share or download, one picture per highlight.
 - The end of an import offers last year's recap once it holds enough.
+- A posted recap carries the pictures you tick and shows as a recap card on MovieBuff.
 
 ### Changed
 

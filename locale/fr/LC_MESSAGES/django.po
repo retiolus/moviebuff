@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 21:20+0100\n"
+"POT-Creation-Date: 2026-12-03 22:30+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2009,8 +2009,9 @@ msgstr "%(watched)s épisodes sur %(total)s"
 #: moviebuff/templates/moviebuff/components/log_history.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: people/templates/people/components/credit_row.html
-#: people/templates/people/components/credits.html recap/stories.py
-#: recap/templates/recap/shared.html tv/templates/tv/components/season_row.html
+#: people/templates/people/components/credits.html recap/descriptions.py
+#: recap/stories.py recap/templates/recap/shared.html
+#: tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
 msgid "%(counter)s episode"
@@ -9239,6 +9240,19 @@ msgstr "Ouvrir la publication d'origine"
 msgid "Open the list"
 msgstr "Ouvrir la liste"
 
+#: moviebuff/templates/moviebuff/partials/activity_recap.html
+msgid "Year in review"
+msgstr "Bilan de l’année"
+
+#: moviebuff/templates/moviebuff/partials/activity_recap.html
+#: recap/templates/recap/manage.html
+msgid "See the recap"
+msgstr "Voir le récap"
+
+#: moviebuff/templates/moviebuff/partials/activity_recap.html
+msgid "A picture of the recap"
+msgstr "Une image du récap"
+
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Partial conversation"
 msgstr "Conversation partielle"
@@ -9377,6 +9391,12 @@ msgstr "a abandonné une série"
 msgctxt "what somebody did"
 msgid "created a list"
 msgstr "a créé une liste"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, python-format
+msgctxt "what somebody did"
+msgid "shared their %(year)s recap"
+msgstr "a partagé son récap %(year)s"
 
 #: moviebuff/templates/moviebuff/partials/page_sentinel.html
 msgid "Could not load the rest of the list."
@@ -10886,6 +10906,59 @@ msgstr "et en séries"
 msgid "Genre of the year: %(genre)s"
 msgstr "Genre de l’année : %(genre)s"
 
+#: recap/descriptions.py recap/stories.py recap/templates/recap/shared.html
+#, python-format
+msgid "%(counter)s movie"
+msgid_plural "%(counter)s movies"
+msgstr[0] "%(counter)s film"
+msgstr[1] "%(counter)s films"
+
+#: recap/descriptions.py
+#, python-format
+msgid "%(counter)s hour watched"
+msgid_plural "%(counter)s hours watched"
+msgstr[0] "%(counter)s heure de visionnage"
+msgstr[1] "%(counter)s heures de visionnage"
+
+#: recap/descriptions.py
+#, python-format
+msgid "The year %(year)s of @%(name)s on MovieBuff: %(figures)s."
+msgstr "L’année %(year)s de @%(name)s sur MovieBuff : %(figures)s."
+
+#: recap/descriptions.py
+#, python-format
+msgid "Top title: %(title)s."
+msgstr "Titre de l’année : %(title)s."
+
+#: recap/descriptions.py
+#, python-format
+msgid "%(counter)s movie watched in %(year)s, among them %(titles)s."
+msgid_plural "%(counter)s movies watched in %(year)s, among them %(titles)s."
+msgstr[0] "%(counter)s film vu en %(year)s, dont %(titles)s."
+msgstr[1] "%(counter)s films vus en %(year)s, dont %(titles)s."
+
+#: recap/descriptions.py
+#, python-format
+msgid "Best rated in %(year)s: %(titles)s."
+msgstr "Les mieux notés de %(year)s : %(titles)s."
+
+#: recap/descriptions.py
+#, python-format
+msgid "Genres of %(year)s: %(shares)s."
+msgstr "Genres de %(year)s : %(shares)s."
+
+#: recap/descriptions.py
+#, python-format
+msgid "%(genre)s %(percent)s%%"
+msgstr "%(genre)s %(percent)s %%"
+
+#: recap/descriptions.py
+#, python-format
+msgid "%(counter)s episode watched in %(year)s, from %(titles)s."
+msgid_plural "%(counter)s episodes watched in %(year)s, from %(titles)s."
+msgstr[0] "%(counter)s épisode vu en %(year)s, de %(titles)s."
+msgstr[1] "%(counter)s épisodes vus en %(year)s, de %(titles)s."
+
 #: recap/forms.py
 msgid "Words before the link"
 msgstr "Texte avant le lien"
@@ -10893,6 +10966,15 @@ msgstr "Texte avant le lien"
 #: recap/forms.py
 msgid "Who sees the post"
 msgstr "Qui voit le post"
+
+#: recap/forms.py recap/views.py
+msgid "Link picture"
+msgstr "Image du lien"
+
+#: recap/forms.py recap/services.py
+#, python-format
+msgid "Tick %(most)s pictures at most."
+msgstr "Cochez au plus %(most)s images."
 
 #: recap/forms.py recap/templates/recap/manage.html
 msgid "Post"
@@ -10952,6 +11034,10 @@ msgstr "Créez le récap avant de le publier."
 msgid "Choose who sees the post again."
 msgstr "Choisissez de nouveau qui voit le post."
 
+#: recap/services.py
+msgid "The pictures were drawn again: tick them again."
+msgstr "Les images ont été redessinées : cochez-les de nouveau."
+
 #: recap/stories.py recap/templates/recap/shared.html
 #: users/templates/users/components/year.html
 #, python-format
@@ -10973,13 +11059,6 @@ msgstr "Série de l’année"
 #: recap/stories.py
 msgid "Top genre"
 msgstr "Genre de l’année"
-
-#: recap/stories.py recap/templates/recap/shared.html
-#, python-format
-msgid "%(counter)s movie"
-msgid_plural "%(counter)s movies"
-msgstr[0] "%(counter)s film"
-msgstr[1] "%(counter)s films"
 
 #: recap/stories.py
 #, python-format
@@ -11044,6 +11123,7 @@ msgstr[0] "Partager %(counter)s image…"
 msgstr[1] "Partager %(counter)s images…"
 
 #: recap/templates/recap/components/pictures.html
+#: recap/templates/recap/components/post_pictures.html
 msgid "Pictures"
 msgstr "Images"
 
@@ -11063,6 +11143,11 @@ msgstr "Publication"
 #: recap/templates/recap/components/pictures.html
 msgid "The picture shown when the link is pasted"
 msgstr "L’image affichée quand le lien est collé"
+
+#: recap/templates/recap/components/post_pictures.html
+#, python-format
+msgid "Up to %(most)s"
+msgstr "%(most)s au plus"
 
 #: recap/templates/recap/manage.html
 #, python-format
@@ -11106,10 +11191,6 @@ msgid "Link"
 msgstr "Lien"
 
 #: recap/templates/recap/manage.html
-msgid "See the recap"
-msgstr "Voir le récap"
-
-#: recap/templates/recap/manage.html
 msgid "Visible to whoever has the link, not indexed."
 msgstr "Visible par qui a le lien, non indexé."
 
@@ -11146,11 +11227,6 @@ msgstr "%(year)s de @%(name)s"
 #, python-format
 msgid "%(year)s of @%(name)s in movies and series"
 msgstr "L’année %(year)s de @%(name)s en films et séries"
-
-#: recap/templates/recap/shared.html
-#, python-format
-msgid "The year %(year)s of @%(name)s on MovieBuff: %(films)s movies, %(episodes)s episodes, %(hours)s hours watched."
-msgstr "L’année %(year)s de @%(name)s sur MovieBuff : %(films)s films, %(episodes)s épisodes, %(hours)s heures de visionnage."
 
 #: recap/templates/recap/shared.html
 #, python-format

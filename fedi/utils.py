@@ -103,6 +103,8 @@ AP_CONTEXT = [
         "Shelf": "moviebuff:Shelf",
         "ShelfItem": "moviebuff:ShelfItem",
         "commentText": "moviebuff:commentText",
+        "recap": "moviebuff:recap",
+        "year": "moviebuff:year",
     },
 ]
 

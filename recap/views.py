@@ -14,9 +14,10 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import get_language, ngettext
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import condition, require_POST
 
 from fedi.audience import Visibility
+from fedi.services.recap_pieces import PICTURES_MOST
 from fedi.utils import absolute_url
 from moviebuff.landing import services
 from moviebuff.time_zones import counting_days_for
@@ -25,6 +26,7 @@ from moviebuff.year_facts import revive
 from moviebuff.year_page import draw
 from users.models import HIDDEN_RESTRICTIONS, get_or_create_profile
 
+from .descriptions import card_words
 from .forms import PicturesForm, PublishForm, RecapForm
 from .models import POST, Moment, Recap, RecapPicture
 from .selectors import picture_bytes, picture_files
@@ -78,6 +80,8 @@ def manage(request, year):
             "closes_on": closes_on(year),
             "link": absolute_url(recap.get_absolute_url()) if recap else "",
             "publish": _publish_form(request.user, recap),
+            "picks": _picks(recap, stories),
+            "most": PICTURES_MOST,
             "stories": stories,
             "post_name": files[-1][1] if files else "",
             "share_labels": {
@@ -98,6 +102,15 @@ def _story(recap, moment: str, name: str) -> dict:
         "url": reverse("recap_picture", args=[recap.year, moment]) + f"?v={drawn}",
         "name": name,
     }
+
+
+def _picks(recap, stories: list[dict]) -> list[dict]:
+    """The pictures the post form offers to tick, the stories but the wall ticked at first."""
+    if recap is None or not recap.card_drawn_at:
+        return []
+    ticked = [each["moment"] for each in stories if each["moment"] != Moment.MOVIES]
+    shown = [*stories, {"moment": POST, "label": _("Link picture"), "url": recap.get_card_url()}]
+    return [{**each, "ticked": each["moment"] in ticked[:PICTURES_MOST]} for each in shown]
 
 
 def _publish_form(user, recap) -> PublishForm | None:
@@ -149,6 +162,8 @@ def publish(request, year):
     if not form.is_valid():
         if "visibility" in form.errors:
             messages.error(request, _("Choose who sees the post again."))
+        elif "pictures" in form.errors:
+            messages.error(request, " ".join(form.errors["pictures"]))
         else:
             messages.error(request, _("The post could not be written: check its words."))
         return redirect("recap_manage", year=year)
@@ -159,6 +174,8 @@ def publish(request, year):
             text=form.cleaned_data["text"],
             visibility=form.cleaned_data["visibility"],
             link=absolute_url(recap.get_absolute_url()),
+            pictures=form.cleaned_data["pictures"],
+            language=get_language(),
         )
     except ValidationError as error:
         messages.error(request, " ".join(error.messages))
@@ -234,14 +251,41 @@ def pictures(request, year):
     return response
 
 
+def _drawn_at(request, key, moment=None):
+    return Recap.objects.filter(key=key).values_list("card_drawn_at", flat=True).first()
+
+
+def _served(png: bytes) -> HttpResponse:
+    """A recap's picture as others read it: out of search engines, asked again before each use."""
+    response = HttpResponse(png, content_type="image/png")
+    response["X-Robots-Tag"] = "noindex, noarchive"
+    # Same address once drawn again or taken back: a copy is kept, never used unchecked.
+    response["Cache-Control"] = "public, no-cache"
+    return response
+
+
+@condition(last_modified_func=_drawn_at)
 def card(request, key):
     """The recap's picture, for link previews and to download."""
-    recap = get_object_or_404(Recap.objects.select_related("user"), key=key, card__isnull=False)
+    recap = get_object_or_404(
+        Recap.objects.select_related("user").defer("facts"), key=key, card__isnull=False
+    )
     if get_or_create_profile(recap.user).restriction in HIDDEN_RESTRICTIONS:
         raise Http404
-    response = HttpResponse(bytes(recap.card), content_type="image/png")
-    response["X-Robots-Tag"] = "noindex, noarchive"
-    return response
+    return _served(bytes(recap.card))
+
+
+@condition(last_modified_func=_drawn_at)
+def story(request, key, moment):
+    """One of the recap's stories, for the posts that carry it."""
+    found = get_object_or_404(
+        RecapPicture.objects.select_related("recap__user").defer("recap__card", "recap__facts"),
+        recap__key=key,
+        moment=moment,
+    )
+    if get_or_create_profile(found.recap.user).restriction in HIDDEN_RESTRICTIONS:
+        raise Http404
+    return _served(bytes(found.png))
 
 
 def shared(request, key):
@@ -264,6 +308,7 @@ def shared(request, key):
             "owner": recap.user,
             "year": year,
             "card_url": card_url,
+            "card_alt": card_words(recap.user.username, year),
             "services": services(),
         },
     )

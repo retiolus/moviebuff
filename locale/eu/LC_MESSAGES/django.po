@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 21:20+0100\n"
+"POT-Creation-Date: 2026-12-03 22:30+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -2104,8 +2104,9 @@ msgstr "%(total)s ataletatik %(watched)s"
 #: moviebuff/templates/moviebuff/components/log_history.html
 #: moviebuff/templates/moviebuff/partials/activity_details.html
 #: people/templates/people/components/credit_row.html
-#: people/templates/people/components/credits.html recap/stories.py
-#: recap/templates/recap/shared.html tv/templates/tv/components/season_row.html
+#: people/templates/people/components/credits.html recap/descriptions.py
+#: recap/stories.py recap/templates/recap/shared.html
+#: tv/templates/tv/components/season_row.html
 #: tv/templates/tv/season_detail.html tv/templates/tv/show_detail.html
 #, python-format
 msgid "%(counter)s episode"
@@ -9526,6 +9527,26 @@ msgstr "Ireki jatorrizko argitalpena"
 msgid "Open the list"
 msgstr "Ireki zerrenda"
 
+#: moviebuff/templates/moviebuff/partials/activity_recap.html
+#, fuzzy
+#| msgid "Can view"
+msgid "Year in review"
+msgstr "Ikus dezake"
+
+#: moviebuff/templates/moviebuff/partials/activity_recap.html
+#: recap/templates/recap/manage.html
+#, fuzzy
+#| msgid "See the one reply"
+#| msgid_plural "See all %(count)s replies"
+msgid "See the recap"
+msgstr "Ikusi erantzun bakarra"
+
+#: moviebuff/templates/moviebuff/partials/activity_recap.html
+#, fuzzy
+#| msgid "Make the role"
+msgid "A picture of the recap"
+msgstr "Sortu rola"
+
 #: moviebuff/templates/moviebuff/partials/activity_replies.html
 msgid "Partial conversation"
 msgstr "Elkarrizketa partziala"
@@ -9668,6 +9689,14 @@ msgstr "telesail bat ikusteari utzi dio"
 msgctxt "what somebody did"
 msgid "created a list"
 msgstr "zerrenda bat sortu du"
+
+#: moviebuff/templates/moviebuff/partials/activity_verb.html
+#, fuzzy, python-format
+#| msgid "%(counter)s more"
+#| msgid_plural "%(counter)s more"
+msgctxt "what somebody did"
+msgid "shared their %(year)s recap"
+msgstr "Beste %(counter)s"
 
 #: moviebuff/templates/moviebuff/partials/page_sentinel.html
 msgid "Could not load the rest of the list."
@@ -11260,6 +11289,68 @@ msgstr "telesail bat baloratu du"
 msgid "Genre of the year: %(genre)s"
 msgstr ""
 
+#: recap/descriptions.py recap/stories.py recap/templates/recap/shared.html
+#, fuzzy, python-format
+#| msgid "%(counter)s more"
+#| msgid_plural "%(counter)s more"
+msgid "%(counter)s movie"
+msgid_plural "%(counter)s movies"
+msgstr[0] "Beste %(counter)s"
+msgstr[1] "Beste %(counter)s"
+
+#: recap/descriptions.py
+#, fuzzy, python-format
+#| msgid "%(counter)s more"
+#| msgid_plural "%(counter)s more"
+msgid "%(counter)s hour watched"
+msgid_plural "%(counter)s hours watched"
+msgstr[0] "Beste %(counter)s"
+msgstr[1] "Beste %(counter)s"
+
+#: recap/descriptions.py
+#, fuzzy, python-format
+#| msgid "Search for a movie or series"
+msgid "The year %(year)s of @%(name)s on MovieBuff: %(figures)s."
+msgstr "Bilatu film edo telesail bat"
+
+#: recap/descriptions.py
+#, fuzzy, python-format
+#| msgid "Alternative titles: %(titles)s"
+msgid "Top title: %(title)s."
+msgstr "Ordezko izenburuak: %(titles)s"
+
+#: recap/descriptions.py
+#, python-format
+msgid "%(counter)s movie watched in %(year)s, among them %(titles)s."
+msgid_plural "%(counter)s movies watched in %(year)s, among them %(titles)s."
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/descriptions.py
+#, fuzzy, python-format
+#| msgid "Alternative titles: %(titles)s"
+msgid "Best rated in %(year)s: %(titles)s."
+msgstr "Ordezko izenburuak: %(titles)s"
+
+#: recap/descriptions.py
+#, python-format
+msgid "Genres of %(year)s: %(shares)s."
+msgstr ""
+
+#: recap/descriptions.py
+#, python-format
+msgid "%(genre)s %(percent)s%%"
+msgstr ""
+
+#: recap/descriptions.py
+#, fuzzy, python-format
+#| msgid "%(counter)s title could not be read from %(host)s."
+#| msgid_plural "%(counter)s titles could not be read from %(host)s."
+msgid "%(counter)s episode watched in %(year)s, from %(titles)s."
+msgid_plural "%(counter)s episodes watched in %(year)s, from %(titles)s."
+msgstr[0] "Ezin izan da %(host)s zerbitzaritik izenburu %(counter)s irakurri."
+msgstr[1] "Ezin izan dira %(host)s zerbitzaritik %(counter)s izenburu irakurri."
+
 #: recap/forms.py
 #, fuzzy
 #| msgid "Why, for the applicant"
@@ -11271,6 +11362,18 @@ msgstr "Arrazoia, eskatzailearentzat"
 #| msgid "Who sent the notice"
 msgid "Who sees the post"
 msgstr "Nork bidali duen jakinarazpena"
+
+#: recap/forms.py recap/views.py
+#, fuzzy
+#| msgid "Link copied"
+msgid "Link picture"
+msgstr "Esteka kopiatu da"
+
+#: recap/forms.py recap/services.py
+#, fuzzy, python-format
+#| msgid "Tick %(count)d posts at most."
+msgid "Tick %(most)s pictures at most."
+msgstr "Markatu gehienez %(count)d argitalpen."
 
 #: recap/forms.py recap/templates/recap/manage.html
 #, fuzzy
@@ -11348,6 +11451,10 @@ msgstr ""
 msgid "Choose who sees the post again."
 msgstr "Nork bidali duen jakinarazpena"
 
+#: recap/services.py
+msgid "The pictures were drawn again: tick them again."
+msgstr ""
+
 #: recap/stories.py recap/templates/recap/shared.html
 #: users/templates/users/components/year.html
 #, fuzzy, python-format
@@ -11379,15 +11486,6 @@ msgstr "Gelditu bidalketak"
 #| msgid "Any genre"
 msgid "Top genre"
 msgstr "Edozein genero"
-
-#: recap/stories.py recap/templates/recap/shared.html
-#, fuzzy, python-format
-#| msgid "%(counter)s more"
-#| msgid_plural "%(counter)s more"
-msgid "%(counter)s movie"
-msgid_plural "%(counter)s movies"
-msgstr[0] "Beste %(counter)s"
-msgstr[1] "Beste %(counter)s"
 
 #: recap/stories.py
 #, fuzzy, python-format
@@ -11466,6 +11564,7 @@ msgstr[0] "%(counter)s konturekin partekatuta"
 msgstr[1] "%(counter)s konturekin partekatuta"
 
 #: recap/templates/recap/components/pictures.html
+#: recap/templates/recap/components/post_pictures.html
 #, fuzzy
 #| msgid "Figures"
 msgid "Pictures"
@@ -11491,6 +11590,12 @@ msgstr "Kartelak"
 #: recap/templates/recap/components/pictures.html
 msgid "The picture shown when the link is pasted"
 msgstr ""
+
+#: recap/templates/recap/components/post_pictures.html
+#, fuzzy, python-format
+#| msgid "View on %(host)s"
+msgid "Up to %(most)s"
+msgstr "Ikusi %(host)s zerbitzarian"
 
 #: recap/templates/recap/manage.html
 #, fuzzy, python-format
@@ -11541,13 +11646,6 @@ msgid "Link"
 msgstr "Lotuta"
 
 #: recap/templates/recap/manage.html
-#, fuzzy
-#| msgid "See the one reply"
-#| msgid_plural "See all %(count)s replies"
-msgid "See the recap"
-msgstr "Ikusi erantzun bakarra"
-
-#: recap/templates/recap/manage.html
 msgid "Visible to whoever has the link, not indexed."
 msgstr ""
 
@@ -11596,11 +11694,6 @@ msgstr "@%(name)s erabiltzailearen errekurtsoa"
 #| msgid "Search for a movie or series"
 msgid "%(year)s of @%(name)s in movies and series"
 msgstr "Bilatu film edo telesail bat"
-
-#: recap/templates/recap/shared.html
-#, python-format
-msgid "The year %(year)s of @%(name)s on MovieBuff: %(films)s movies, %(episodes)s episodes, %(hours)s hours watched."
-msgstr ""
 
 #: recap/templates/recap/shared.html
 #, fuzzy, python-format

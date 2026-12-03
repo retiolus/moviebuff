@@ -252,12 +252,29 @@ in `relatedWith`:
 
 ## A recap of the year
 
-A member who shares their recap posts a plain `Note`: their own words, then the
-recap's link on a line of its own, in the visibility they pick. It carries no
-`relatedWith` and names no title, so every server shows it as a status, and the
-link's OpenGraph preview (`og:image`, 1200×630 PNG with `og:image:alt`) is what
-a server draws under it. The recap page itself is HTML only, sent with
+A member who shares their recap posts a `Note`: their own words, then the recap's link on a line of
+its own, in the visibility they pick, with up to four pictures they tick: the recap's stories
+(1080×1920) and its link picture (1200×630). The recap page itself is HTML only, sent with
 `X-Robots-Tag: noindex, noarchive`.
+
+```json
+"content": "<p>My 2025 in movies and series</p><p><a href=\"https://mb.example/recap/<key>/\">…</a></p>",
+"recap": { "year": 2025, "href": "https://mb.example/recap/<key>/" },
+"attachment": [
+  { "type": "Image", "mediaType": "image/png", "width": 1080, "height": 1920,
+    "url": "https://mb.example/recap/<key>/stories/summary.png",
+    "name": "The year 2025 of @alice on MovieBuff: 72 movies, 111 episodes, 220 hours watched." }
+]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `recap` | `moviebuff:recap`: the year and the recap's page. A MovieBuff peer draws the post as a recap card, the words above it and the line linking `href` left to the card; elsewhere it is unknown and ignored. Kept only when `href` is an `https` address on the note's own host and `year` a whole number. |
+| `attachment` | One `Image` per picture, its description in `name` (as Mastodon reads it), in the language the member posted in. Served at `/recap/<key>/card.png` and `/recap/<key>/stories/<moment>.png` to anyone, `noindex`, with `Last-Modified` and `Cache-Control: no-cache`. When the recap is made again they show its new drawing, and answer nothing until it is drawn; a recap made to count more moves to a new link, and the old pictures stop answering, as they do once the link is taken back or the member's account is hidden. A card draws the first four `https` pictures served from the note's own host. |
+
+Without a picture, the post carries no `attachment`, and the link's OpenGraph preview (`og:image`,
+1200×630 PNG with `og:image:alt`) is what Mastodon draws under it; with one, Mastodon draws the
+pictures and no preview.
 
 ## Visibility & addressing
 

@@ -38,6 +38,7 @@ from .services.movies import (
     watched_date_of,
 )
 from .services.pieces import content_warning, list_envelope_in, mark_in, tag_image, tags_in
+from .services.recap_pieces import recap_in, recap_pictures, without_the_link
 from .services.tv import (
     SPELLED_OUT_SPANS,
     WIRE_COMPLETE,
@@ -65,6 +66,7 @@ if TYPE_CHECKING:
 
 NOTE = "note"
 LIST = "list"
+RECAP = "recap"
 
 # Notes without ``ACTION_FIELD`` say it only in the sentence: matched on the first line alone, as
 # a review may repeat the words.
@@ -465,6 +467,23 @@ def build_card(
 
     ``movie`` is this server's row, if any; ``shared_by`` and ``answering`` draw above the card.
     """
+    recap = recap_in(obj)
+    if recap:
+        return {
+            **_recap_card(
+                obj,
+                recap,
+                created=created,
+                replies=replies,
+                thread=thread,
+                visibility=visibility,
+                author=author,
+                local_url=local_url,
+                reactions=reactions,
+            ),
+            "shared_by": shared_by or {},
+            "answering": answering or {},
+        }
     envelope = list_envelope_in(obj)
     if envelope:
         if list_preview is not None:
@@ -756,6 +775,48 @@ def _list_card(
         "replies": replies,
         "thread": thread or [],
         # Dated by the list, as the post is.
+        "created": note_published(obj, created),
+        "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
+        "author": author or {},
+    }
+
+
+def _recap_card(
+    obj: dict,
+    recap: dict,
+    *,
+    created,
+    replies,
+    thread,
+    visibility,
+    author,
+    local_url,
+    reactions,
+) -> dict:
+    """Return a card for a post sharing a year's recap: the words, the year, the pictures."""
+    words = without_the_link(sanitize_remote_html(obj.get("content") or ""), recap["href"])
+    return {
+        "action": RECAP,
+        "state": "",
+        "kind": RECAP,
+        "headline": "",
+        "title": "",
+        "year": recap["year"],
+        "details": dict(NO_DETAILS),
+        "href": recap["href"],
+        "elsewhere": not is_local_iri(recap["href"]),
+        "pictures": recap_pictures(obj),
+        "poster": "",
+        "rating": None,
+        "review": "",
+        "watched_date": None,
+        "content_html": mark_safe(links_here(words, obj.get("tag"))),
+        "warning": content_warning(obj),
+        **note_addresses(obj, local_url),
+        **NO_REACTIONS,
+        **(reactions or {}),
+        "replies": replies,
+        "thread": thread or [],
         "created": note_published(obj, created),
         "visibility": shown_as(visibility, obj, ours=is_local_iri(obj.get("id"))),
         "author": author or {},

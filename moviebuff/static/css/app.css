@@ -756,6 +756,82 @@ button.activity-action:hover { color: var(--mb-ink-strong); }
     background-color: var(--mb-surface-hover);
 }
 
+/* A shared recap: the night of its pictures, in both themes. */
+.activity-recap {
+    max-width: 38rem;
+    margin-top: 0.75rem;
+    padding: 1rem;
+    border: 1px solid transparent;
+    border-radius: 1rem;
+    background-color: #0b0d14;
+    color: #fff;
+}
+
+[data-bs-theme=dark] .activity-recap { border-color: rgba(255, 255, 255, 0.08); }
+
+.activity-recap-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.activity-recap-kicker {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #a5a1f8;
+}
+
+.activity-recap-year {
+    display: block;
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+
+.activity-recap-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #c9cbff;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.activity-recap-go:hover,
+.activity-recap-go:focus { color: #fff; text-decoration: underline; }
+
+.activity-recap-pictures {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+    align-items: start;
+    margin-top: 0.9rem;
+}
+
+.activity-recap-pictures .is-wide { grid-column: 1 / -1; }
+
+.activity-recap-pictures .is-wide img { aspect-ratio: 1200 / 630; }
+
+.activity-recap-pictures img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 9 / 16;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.5rem;
+}
+
+@media (max-width: 575.98px) {
+    .activity-recap-year { font-size: 2rem; }
+}
+
 .activity-poster img,
 .activity-poster .ratio > a > div {
     border-radius: 0.6rem;

@@ -9,7 +9,7 @@
     <div class="activity-byline-text">
         <a class="activity-name" href="{{ author.url }}">{{ author.name }}</a>
         {% comment %}Verb and badge move as one; a note without either gets no empty piece.{% endcomment %}
-        {% if card.state or card.kind == 'list' %}
+        {% if card.state or card.kind == 'list' or card.kind == 'recap' %}
         <span class="activity-what">
             {% include 'moviebuff/partials/activity_verb.html' with card=card %}
             {% include 'moviebuff/partials/state_badge.html' with state=card.afterwards|default:card.state %}

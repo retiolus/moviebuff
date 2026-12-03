@@ -7,16 +7,24 @@ import secrets
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.utils import timezone
+from django.urls import reverse
+from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
-from fedi.services.recap_notes import write_recap_note
+from fedi.services.recap_notes import Picture, write_recap_note
+from fedi.services.recap_pieces import PICTURES_MOST
+from fedi.utils import absolute_url
+from moviebuff.time_zones import counting_days_for
 from moviebuff.viewing_dates import EARLIEST_YEAR
 from moviebuff.year_facts import gather, revive, snapshot
+from moviebuff.year_page import draw
 from moviebuff.year_review import FEWEST_VIEWINGS
+from users.models import language_of
 
-from . import tasks
-from .models import BannerDismissal, Recap, RecapPicture
+from . import card, stories, tasks
+from .descriptions import descriptions
+from .models import POST, BannerDismissal, Recap, RecapPicture
+from .selectors import picture_files
 
 
 def opens_on(year: int) -> datetime.date:
@@ -124,17 +132,61 @@ def revoke_recap(*, user, year: int) -> bool:
     return bool(deleted)
 
 
-def publish_recap(*, user, year: int, text: str, visibility: str, link: str):
-    """Post the recap's link from the member's account, worded as they wrote it.
+def publish_recap(
+    *,
+    user,
+    year: int,
+    text: str,
+    visibility: str,
+    link: str,
+    pictures: list[str] | tuple[str, ...] = (),
+    language: str = "",
+):
+    """Post the recap's link from the member's account, worded as they wrote it, with ``pictures``.
 
     Never to more readers than the entries it counts were kept for.
     """
-    recap = Recap.objects.filter(user=user, year=year).defer("card").first()
+    recap = Recap.objects.select_related("user").filter(user=user, year=year).defer("card").first()
     if recap is None:
         raise ValidationError(_("Make the recap before posting it."))
     if visibility not in recap.post_visibilities:
         raise ValidationError(_("Choose who sees the post again."))
-    return write_recap_note(owner=user, text=text, link=link, visibility=visibility)
+    return write_recap_note(
+        owner=user,
+        text=text,
+        link=link,
+        year=year,
+        visibility=visibility,
+        pictures=_attached(recap, list(pictures), language) if pictures else (),
+    )
+
+
+def _attached(recap: Recap, moments: list[str], language: str) -> tuple[Picture, ...]:
+    """The pictures ``moments`` name, in reading order, each described in ``language``."""
+    if len(moments) > PICTURES_MOST:
+        raise ValidationError(_("Tick %(most)s pictures at most.") % {"most": PICTURES_MOST})
+    held = [moment for moment, _name in picture_files(recap)] if recap.card_drawn_at else []
+    if not set(moments) <= set(held):
+        raise ValidationError(_("The pictures were drawn again: tick them again."))
+    ordered = [moment for moment in held if moment in moments]
+    with (
+        translation.override(language or language_of(recap.user)),
+        counting_days_for(recap.user),
+    ):
+        said = descriptions(recap.user.username, draw(revive(recap.facts)), ordered)
+    return tuple(
+        Picture(
+            url=absolute_url(
+                recap.get_card_url()
+                if moment == POST
+                else reverse("recap_story", args=[recap.key, moment])
+            ),
+            description=said[moment],
+            width=card.WIDTH if moment == POST else stories.WIDTH,
+            height=card.HEIGHT if moment == POST else stories.HEIGHT,
+        )
+        for moment in ordered
+    )
 
 
 def dismiss_banner(*, user, year: int) -> None:

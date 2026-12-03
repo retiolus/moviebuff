@@ -25,6 +25,25 @@
 
     function ready(root) {
         root.querySelectorAll('form[data-pictures]').forEach(start);
+        root.querySelectorAll('[data-most]').forEach(cap);
+    }
+
+    /* No more ticks than a post carries; the server says so too. */
+    function cap(box) {
+        var most = Number(box.dataset.most);
+        var ticks = Array.prototype.slice.call(box.querySelectorAll('input[type="checkbox"]'));
+
+        function hold() {
+            var full = ticks.filter(function (tick) { return tick.checked; }).length >= most;
+            ticks.forEach(function (tick) {
+                tick.disabled = full && !tick.checked;
+            });
+        }
+
+        ticks.forEach(function (tick) {
+            tick.addEventListener('change', hold);
+        });
+        hold();
     }
 
     function start(form) {

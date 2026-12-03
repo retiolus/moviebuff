@@ -1,7 +1,8 @@
-"""A recap shared as a plain ``Note``: the member's words and a link, no catalogue."""
+"""A recap shared as a ``Note``: the member's words, a link, and the pictures they picked."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from uuid import uuid4
 
 from django.conf import settings
@@ -16,9 +17,20 @@ from fedi.models import FediActivity
 from fedi.services.domains import published_as
 from fedi.services.list_notes import paragraphs
 from fedi.services.note_collections import note_collections
+from fedi.services.recap_pieces import IMAGE_TYPE, RECAP_FIELD
 from fedi.utils import AP_CONTEXT, absolute_url, ap_actor, ap_time, enqueue_fanout
 
 CREATE = "Create"
+
+
+@dataclass(frozen=True)
+class Picture:
+    """A picture a post carries: where it is served, what it shows in words, and its size."""
+
+    url: str
+    description: str
+    width: int
+    height: int
 
 
 def recap_content(text: str, link: str) -> str:
@@ -26,9 +38,26 @@ def recap_content(text: str, link: str) -> str:
     return f'{paragraphs(text)}<p><a href="{escape(link)}">{escape(link)}</a></p>'
 
 
+def attachment(picture: Picture) -> dict:
+    return {
+        "type": IMAGE_TYPE,
+        "mediaType": "image/png",
+        "url": picture.url,
+        "name": picture.description,
+        "width": picture.width,
+        "height": picture.height,
+    }
+
+
 @transaction.atomic
 def write_recap_note(
-    *, owner: AbstractBaseUser, text: str, link: str, visibility: str
+    *,
+    owner: AbstractBaseUser,
+    text: str,
+    link: str,
+    year: int,
+    visibility: str,
+    pictures: tuple[Picture, ...] = (),
 ) -> FediActivity:
     """Write the post and send it to whoever ``visibility`` names."""
     actor = owner.fediactor
@@ -47,6 +76,8 @@ def write_recap_note(
         **addressing,
         "content": recap_content(text, link),
         "published": published,
+        RECAP_FIELD: {"year": year, "href": link},
+        **({"attachment": [attachment(each) for each in pictures]} if pictures else {}),
         **note_collections(note_uuid, addressing, new=True),
     }
     act = FediActivity.objects.create(

@@ -76,3 +76,45 @@
 .recap-shot-tick:checked ~ .recap-shot-mark {
     visibility: visible;
 }
+
+/* The pictures a post carries: the stories and the wide one on one line, bottoms aligned. */
+.recap-attach {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.4rem;
+    align-items: end;
+}
+
+.recap-attach .is-wide {
+    grid-column: span 2;
+}
+
+.recap-attach .recap-shot-tick,
+.recap-attach .recap-shot-mark {
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    line-height: 1.25rem;
+    font-size: 0.75rem;
+}
+
+.recap-attach .recap-shot:has(.recap-shot-tick:disabled),
+.recap-attach .recap-shot-tick:disabled {
+    cursor: not-allowed;
+}
+
+.recap-attach .recap-shot:has(.recap-shot-tick:disabled) img {
+    opacity: 0.25;
+}
+
+/* On a phone the wide one goes under the stories, at a size its words can be read. */
+@media (max-width: 575.98px) {
+    .recap-attach {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .recap-attach .is-wide {
+        grid-column: span 3;
+    }
+}
