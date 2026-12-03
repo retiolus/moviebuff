@@ -12,6 +12,7 @@ from moviebuff.year_against import against_others, best_by_others
 from moviebuff.year_facts import Facts, gather
 from moviebuff.year_review import (
     FEWEST_VIEWINGS,
+    RECAP_MONTH,
     best_rated,
     days_watched,
     decades,
@@ -22,6 +23,7 @@ from moviebuff.year_review import (
     seen,
     series,
     titles_by_day,
+    titles_seen_in,
     totals,
     undated,
     wall,
@@ -45,13 +47,25 @@ FACES = 4
 SERIES_ROWS = 6
 
 
-def asked_year(request, years: list[int], today: datetime.date) -> int:
-    """The year the address asks for, the current one when it asks for none it holds."""
+def asked_year(request, years: list[int]) -> int | None:
+    """The year the address asks for, ``None`` when it asks for none the member holds."""
     try:
         year = int(request.GET.get("year", ""))
     except ValueError:
+        return None
+    return year if year in years else None
+
+
+def opening_year(user, years: list[int], today: datetime.date) -> int:
+    """The year the tab opens on: the last one, if it took shape, all through January and while
+    the new one has not.
+    """
+    last = today.year - 1
+    if last not in years or titles_seen_in(user, last) < FEWEST_VIEWINGS:
         return today.year
-    return year if year in years else today.year
+    if today.month == RECAP_MONTH or titles_seen_in(user, today.year) < FEWEST_VIEWINGS:
+        return last
+    return today.year
 
 
 def _versus(compared: dict) -> dict:
@@ -165,7 +179,7 @@ def draw(facts: Facts, until: datetime.date | None = None) -> dict:
 def year_page(user, request, today: datetime.date) -> dict:
     """Everything the year tab draws, for the member whose page it is."""
     years = sorted({today.year, *years_logged(user)}, reverse=True)
-    year = asked_year(request, years, today)
+    year = asked_year(request, years) or opening_year(user, years, today)
     page = draw(gather(user, year, before=year - 1 in years), today if year == today.year else None)
     seen = page["totals"]["films"] + page["totals"]["episodes"]
     # The year under way draws nothing below a few viewings: a nudge says what to do instead.

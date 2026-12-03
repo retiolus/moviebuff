@@ -2,6 +2,7 @@
 
 import datetime
 import re
+from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
@@ -151,6 +152,35 @@ class YearTabTests(TestCase):
         response = self._page()
         self.assertIsNone(response.context["year"])
         self.assertNotContains(response, 'href="?tab=year"')
+
+    def test_the_tab_opens_on_last_year_in_january_and_until_this_one_takes_shape(self):
+        member = User.objects.create_user(username="importer", password="pw")
+        today = timezone.localdate()
+        for n in range(5):
+            Watched.objects.create(
+                user=member,
+                movie=Movie.objects.create(title=f"Last {n}"),
+                watched_date=at(today.year - 1, 3),
+            )
+        this_year = [Movie.objects.create(title=f"Now {n}") for n in range(5)]
+        self.client.force_login(member)
+        for seen, month, opened in (
+            (2, 12, today.year - 1),
+            (5, 12, today.year),
+            (5, 1, today.year - 1),
+        ):
+            Watched.objects.filter(user=member, movie__in=this_year).delete()
+            for movie in this_year[:seen]:
+                Watched.objects.create(user=member, movie=movie, watched_date=at(today.year, 1, 1))
+            with (
+                self.subTest(seen=seen, month=month),
+                patch(
+                    "django.utils.timezone.localdate",
+                    return_value=datetime.date(today.year, month, 20),
+                ),
+            ):
+                page = self.client.get(reverse("actor", args=["importer"]), {"tab": "year"})
+                self.assertEqual(page.context["year"]["year"], opened)
 
     def test_a_year_nobody_logged_in_falls_back_to_this_one(self):
         self.client.force_login(self.user)

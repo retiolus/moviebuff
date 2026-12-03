@@ -24,6 +24,8 @@ from tv.selectors import member_ratings
 
 # The fewest dated viewings that make a year worth drawing, and a recap worth making.
 FEWEST_VIEWINGS = 5
+# The month a year's recap is made in, the year after.
+RECAP_MONTH = 1
 
 # Sixteen waking hours: more of one series on one day is an import, not an evening.
 EVENING_MINUTES = 16 * 60

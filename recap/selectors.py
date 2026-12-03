@@ -6,13 +6,10 @@ import datetime
 
 from django.db.models import F
 
-from moviebuff.year_review import FEWEST_VIEWINGS, in_year, titles_seen_in
+from moviebuff.year_review import FEWEST_VIEWINGS, RECAP_MONTH, in_year, titles_seen_in
 from movies.models import Watched
 
 from .models import POST, BannerDismissal, Recap
-
-# The month a year's recap is announced in, while it can still be made again.
-ANNOUNCED_IN = 1
 
 
 def banner_year(user, today: datetime.date) -> int | None:
@@ -20,7 +17,7 @@ def banner_year(user, today: datetime.date) -> int | None:
 
     Only in January, with enough viewings, until they close the banner or make the recap.
     """
-    if not user.is_authenticated or today.month != ANNOUNCED_IN:
+    if not user.is_authenticated or today.month != RECAP_MONTH:
         return None
     year = today.year - 1
     if BannerDismissal.objects.filter(user=user, year=year).exists():
