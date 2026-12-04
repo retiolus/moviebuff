@@ -1,0 +1,30 @@
+{% load i18n %}
+{% comment %}What the feed of accounts you follow shows, and the menu that changes it; each choice is a plain POST.
+Takes `shows_other_topics` and `shows_own_posts`.{% endcomment %}
+<form action="{% url 'set_feed_own_posts' %}" method="post" class="feed-topics">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <details class="menu-disclosure menu-disclosure-end">
+        <summary class="tab-tool">
+            <i class="bi bi-sliders" aria-hidden="true"></i>
+            <span class="visually-hidden">{% translate "Showing" context "feed settings" %}</span>
+            <span class="tab-tool-label">{% if shows_other_topics and shows_own_posts %}{% translate "Every topic · My posts" %}{% elif shows_other_topics %}{% translate "Every topic" %}{% elif shows_own_posts %}{% translate "Movies & series · My posts" %}{% else %}{% translate "Movies & series" %}{% endif %}</span>
+            <i class="bi bi-chevron-down tab-tool-caret" aria-hidden="true"></i>
+        </summary>
+        <div class="dropdown-menu">
+            <button type="submit" class="dropdown-item" name="show_other_topics" value="0"
+                    aria-pressed="{% if shows_other_topics %}false{% else %}true{% endif %}">
+                <i class="bi bi-check2{% if shows_other_topics %} invisible{% endif %}" aria-hidden="true"></i>{% translate "Movies & series" %}
+            </button>
+            <button type="submit" class="dropdown-item" name="show_other_topics" value="1"
+                    aria-pressed="{% if shows_other_topics %}true{% else %}false{% endif %}">
+                <i class="bi bi-check2{% if not shows_other_topics %} invisible{% endif %}" aria-hidden="true"></i>{% translate "Every topic" %}
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="submit" class="dropdown-item" name="show_own" value="{% if shows_own_posts %}0{% else %}1{% endif %}"
+                    aria-pressed="{% if shows_own_posts %}true{% else %}false{% endif %}">
+                <i class="bi bi-check2{% if not shows_own_posts %} invisible{% endif %}" aria-hidden="true"></i>{% translate "My posts" %}
+            </button>
+        </div>
+    </details>
+</form>

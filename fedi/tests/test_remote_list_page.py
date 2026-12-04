@@ -32,10 +32,12 @@ from fedi.services.remote_lists import (
     absorb_list_note,
     replace_items,
 )
+from fedi.services.topic import settle_list_topic
 from fedi.tests.peer_lists import BOB, CAROL, ITEMS_URL, item, list_post, work
 from movies.models import Movie, Watched
 from notifications.tests.harness import a_member
 from tv.models import TvShow
+from users.models import UserProfile
 
 FOLLOWERS = f"{BOB}/followers"
 
@@ -95,7 +97,10 @@ class APeersListPageTests(TestCase):
         )
 
     def file(self, row, *works):
-        """File the items of ``row``, in order, under ``works``; a string marks it unmatched."""
+        """File the items of ``row``, in order, under ``works``; a string marks it unmatched.
+
+        As a read of its titles does, its post is then told whether it holds a title.
+        """
         for position, named in enumerate(works):
             fields = {"unmatched": named} if isinstance(named, str) else {}
             if isinstance(named, Movie):
@@ -105,6 +110,10 @@ class APeersListPageTests(TestCase):
             if named is None:
                 continue
             FediRemoteListItem.objects.filter(list=row, position=position).update(**fields)
+        settle_list_topic(row)
+
+    def include_other_topics(self):
+        UserProfile.objects.filter(user=self.alice).update(feed_shows_other_topics=True)
 
     def as_reader(self, user):
         if user is None:
@@ -639,18 +648,19 @@ class APeersListPageTests(TestCase):
         mixed = self.kept(2, titles=3, name="Mixed")
         self.file(mixed, self.film("Dune"), other, other)
         self.as_reader(self.alice)
+        said = (
+            "{} other items on this list are not movies or whole series and stay on remote.example."
+        )
 
         body = self.client.get(reverse("subscribed_timeline")).content.decode()
+        self.include_other_topics()
+        everything = self.client.get(reverse("subscribed_timeline")).content.decode()
 
-        self.assertIn(
-            "3 other items on this list are not movies or whole series and stay on remote.example.",
-            body,
-        )
-        self.assertIn(
-            "2 other items on this list are not movies or whole series and stay on remote.example.",
-            body,
-        )
+        self.assertIn(said.format(2), body)
         self.assertIn("1 title", body)
+        # A list of books alone is about no title: only there for whoever asks for everything.
+        self.assertNotIn(said.format(3), body)
+        self.assertIn(said.format(3), everything)
 
     def test_a_tab_row_says_what_a_peers_list_holds_besides_films_and_series(self):
         other = ListItemUnmatched.OTHER
@@ -666,6 +676,8 @@ class APeersListPageTests(TestCase):
         unreadable = ListItemUnmatched.UNREADABLE
         self.file(self.kept(2, titles=4, name="Grim ones"), *[unreadable] * 4)
         self.as_reader(self.alice)
+        # Neither holds a title read here, so the feed draws them only when asked for everything.
+        self.include_other_topics()
 
         card = self.client.get(reverse("subscribed_timeline")).content.decode()
         tab = self.tab(self.alice).content.decode()

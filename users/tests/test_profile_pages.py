@@ -155,15 +155,23 @@ class FeedOwnPostsSwitchTests(TestCase):
     def switch(self, **fields):
         return self.client.post(reverse("set_feed_own_posts"), fields)
 
-    def test_the_choice_is_kept_on_the_account(self):
-        self.switch(show_own="1", next=reverse("subscribed_timeline"))
+    def test_each_choice_is_kept_on_the_account_and_leaves_the_other(self):
         profile = self.user.userprofile
-        profile.refresh_from_db()
-        self.assertTrue(profile.feed_shows_own_posts)
+        switches = (
+            ("show_own", "feed_shows_own_posts"),
+            ("show_other_topics", "feed_shows_other_topics"),
+        )
+        for name, field in switches:
+            other = next(each for _, each in switches if each != field)
+            with self.subTest(name):
+                self.switch(**{name: "1"}, next=reverse("subscribed_timeline"))
+                profile.refresh_from_db()
+                self.assertTrue(getattr(profile, field))
+                self.assertFalse(getattr(profile, other))
 
-        self.switch(show_own="0", next=reverse("subscribed_timeline"))
-        profile.refresh_from_db()
-        self.assertFalse(profile.feed_shows_own_posts)
+                self.switch(**{name: "0"}, next=reverse("subscribed_timeline"))
+                profile.refresh_from_db()
+                self.assertFalse(getattr(profile, field))
 
     def test_it_comes_back_to_the_feed_as_it_was_being_read(self):
         response = self.switch(show_own="1", next="/subscribed?page=2")

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 20:34+0100\n"
+"POT-Creation-Date: 2026-12-04 21:46+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -1205,6 +1205,31 @@ msgctxt "follow request"
 msgid "Refuse"
 msgstr "Refuser"
 
+#: fedi/templates/fedi/components/feed_topics.html
+msgctxt "feed settings"
+msgid "Showing"
+msgstr "Affichage"
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Every topic · My posts"
+msgstr "Tous les sujets · Mes publications"
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Every topic"
+msgstr "Tous les sujets"
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Movies & series · My posts"
+msgstr "Films et séries · Mes publications"
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Movies & series"
+msgstr "Films et séries"
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "My posts"
+msgstr "Mes publications"
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr "Abonné"
@@ -1326,10 +1351,6 @@ msgid "Posts about movies and series filed under this word."
 msgstr "Les publications sur des films et des séries classées sous ce mot."
 
 #: fedi/templates/fedi/feed.html
-msgid "Include my posts"
-msgstr "Inclure mes publications"
-
-#: fedi/templates/fedi/feed.html
 msgid "Nothing has been filed under this word yet."
 msgstr "Rien n’est encore classé sous ce mot."
 
@@ -1356,6 +1377,10 @@ msgstr "Les comptes que vous suivez n’ont rien publié."
 #: fedi/templates/fedi/feed.html
 msgid "See who is here"
 msgstr "Voir qui est ici"
+
+#: fedi/templates/fedi/feed.html
+msgid "The accounts you follow have not posted about movies or series."
+msgstr "Les comptes que vous suivez n’ont rien publié sur des films ou des séries."
 
 #: fedi/templates/fedi/follow_list.html
 #, python-format

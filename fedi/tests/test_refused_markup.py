@@ -22,6 +22,7 @@ from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
 from fedi.tests.peer_lists import BOB, LATER, list_post
 from fedi.views import inbox
+from users.models import UserProfile
 
 PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 AP_CT = 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'
@@ -135,6 +136,8 @@ class PagesDrawingRefusedMarkupTests(TestCase):
                 BOB, {"id": f"{note['id']}/create", "type": "Create", "actor": BOB, "object": note}
             )
         kept = FediRemoteActivity.objects.first()
+        # About no title, so in the feed only for whoever asks for everything.
+        UserProfile.objects.filter(user=self.alice).update(feed_shows_other_topics=True)
 
         self.assert_answer(
             reverse("remote_profile", args=["remote.example", "bob"]),

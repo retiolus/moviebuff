@@ -337,7 +337,7 @@
                 settleDelay: 0,
             }, {
                 select: '#tab-panel',
-                selectOOB: '#tab-strip,#tab-groups,#tab-heading,#app-breadcrumb',
+                selectOOB: '#tab-strip,#tab-tools,#tab-groups,#tab-heading,#app-breadcrumb',
             });
             swapped = true;
             waiting(false);

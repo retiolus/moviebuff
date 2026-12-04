@@ -284,6 +284,8 @@ class UserProfile(models.Model):
     # from the server's.
     sensitive_titles = models.JSONField(default=dict, blank=True, db_default={})
     feed_shows_own_posts = models.BooleanField(default=False)
+    # The subscribed feed keeps to posts about a title unless the member asks for everything.
+    feed_shows_other_topics = models.BooleanField(default=False, db_default=False)
     # Sixty characters is what the rest of the network shows before it truncates.
     display_name = models.CharField(max_length=60, blank=True, default="")
     # Held as typed, never markup: what goes on the wire is built from it, escaped.

@@ -42,6 +42,8 @@ class PostOrderTests(TestCase):
         cls.viewer = get_user_model().objects.create_user(username="alice", password="pwd")
         profile = cls.viewer.userprofile
         profile.fedi_enabled = True
+        # The posts name no title: the feed orders them all the same.
+        profile.feed_shows_other_topics = True
         profile.save()
         FediRemoteActor.objects.create(
             id=PEER,

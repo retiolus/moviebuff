@@ -45,6 +45,11 @@ class AListCardTests(TestCase):
             state=FediFollowing.ACCEPTED,
         )
         cls.made = timezone.now() - timedelta(days=3)
+        cls.dune = Movie.objects.create(tmdb_id=438631, title="Dune")
+
+    def holding(self):
+        """A list's one title: a list holding none is about none, and stays out of feeds."""
+        return [self.listed(self.dune)]
 
     def header(self, number=1, *, title="Films for a rainy day", visibility="public", changed=None):
         url = absolute_url(reverse("list_detail", args=[number]))
@@ -107,11 +112,11 @@ class AListCardTests(TestCase):
         return f'data-item-key="{note_id}"'
 
     def test_a_followers_home_feed_shows_the_list_card_once(self):
-        act, note_uuid = self.publish(self.header())
+        act, note_uuid = self.publish(self.header(), self.holding())
         for n in (1, 2):
             changed = self.made + timedelta(hours=n)
             act, note_uuid = self.publish(
-                self.header(changed=changed), activity=act, note_uuid=note_uuid
+                self.header(changed=changed), self.holding(), activity=act, note_uuid=note_uuid
             )
         note_id = self.note_of(act)["id"]
 
@@ -122,7 +127,7 @@ class AListCardTests(TestCase):
         self.assertIn("Films for a rainy day", body)
 
     def test_an_update_does_not_bring_the_card_back_up(self):
-        act, note_uuid = self.publish(self.header())
+        act, note_uuid = self.publish(self.header(), self.holding())
         later = a_post(self.alice, content="A viewing.")
         FediActivity.objects.filter(payload__object__id=later).update(
             created_at=self.made + timedelta(days=1)
@@ -130,6 +135,7 @@ class AListCardTests(TestCase):
 
         act, _ = self.publish(
             self.header(title="Films for a wet day", changed=timezone.now()),
+            self.holding(),
             activity=act,
             note_uuid=note_uuid,
         )
@@ -141,7 +147,7 @@ class AListCardTests(TestCase):
         )
 
     def test_a_change_of_audience_does_not_bring_the_card_back_up(self):
-        first, note_uuid = self.publish(self.header())
+        first, note_uuid = self.publish(self.header(), self.holding())
         first_note = self.note_of(first)["id"]
         later = a_post(self.alice, content="A viewing.")
         FediActivity.objects.filter(payload__object__id=later).update(
@@ -149,7 +155,7 @@ class AListCardTests(TestCase):
         )
 
         moved, _ = self.publish(
-            self.header(visibility="followers"), activity=first, note_uuid=note_uuid
+            self.header(visibility="followers"), self.holding(), activity=first, note_uuid=note_uuid
         )
         moved_note = self.note_of(moved)["id"]
         body = self.home_of(self.bob)
@@ -241,7 +247,7 @@ class AListCardTests(TestCase):
         self.assertEqual((card["kind"], card["title"]), ("list", "Films for a rainy day"))
 
     def test_the_owners_list_card_offers_no_delete_and_no_report(self):
-        act, _ = self.publish(self.header())
+        act, _ = self.publish(self.header(), self.holding())
         list_note = self.note_of(act)["id"]
         entry = a_post(self.alice, content="A viewing.")
 
@@ -257,7 +263,7 @@ class AListCardTests(TestCase):
         self.assertIn(reporting(list_note), self.home_of(self.bob))
 
     def test_the_owner_is_offered_no_report_on_their_list_card_in_a_feed(self):
-        act, _ = self.publish(self.header())
+        act, _ = self.publish(self.header(), self.holding())
         list_note = self.note_of(act)["id"]
         profile = self.alice.userprofile
         profile.feed_shows_own_posts = True

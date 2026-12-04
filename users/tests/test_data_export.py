@@ -328,6 +328,7 @@ class ArchiveContentTests(ArchiveCase):
         self.assertIs(account["settings"]["push_on_like"], True)
         self.assertIs(account["settings"]["push_on_boost"], False)
         self.assertIs(account["settings"]["swipes_tabs"], True)
+        self.assertIs(account["settings"]["feed_shows_other_topics"], False)
         self.assertIn("default_visibility", account["settings"])
 
     def test_the_films_with_the_viewings_taken_back(self):

@@ -592,14 +592,26 @@ def set_language(request):
     return set_language_cookie(redirect(target), language)
 
 
+# What each of the subscribed feed's buttons posts, and the profile field it turns.
+FEED_SWITCHES = {
+    "show_own": "feed_shows_own_posts",
+    "show_other_topics": "feed_shows_other_topics",
+}
+
+
 @require_POST
 @login_required
 def set_feed_own_posts(request):
+    """Apply a choice of the subscribed feed's menu: the field the pressed button names."""
     profile = get_or_create_profile(request.user)
-    wanted = request.POST.get("show_own") == "1"
-    if profile.feed_shows_own_posts != wanted:
-        profile.feed_shows_own_posts = wanted
-        profile.save(update_fields=["feed_shows_own_posts"])
+    changed = []
+    for name, field in FEED_SWITCHES.items():
+        wanted = request.POST.get(name)
+        if wanted is not None and getattr(profile, field) != (wanted == "1"):
+            setattr(profile, field, wanted == "1")
+            changed.append(field)
+    if changed:
+        profile.save(update_fields=changed)
     # `next` arrives from the form: trusting it is an open redirect.
     target = request.POST.get("next") or ""
     if not url_has_allowed_host_and_scheme(

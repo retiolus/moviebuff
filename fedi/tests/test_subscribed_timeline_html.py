@@ -84,7 +84,9 @@ class SubscribedTimelineHTMLTests(TestCase):
             id=actor_id, username=actor_id.split("/")[-1], host="remote"
         )
         note_id = f"{actor_id}/notes/{uuid.uuid4()}"
-        obj = {"id": note_id, "type": "Note", "content": content}
+        # About a title, as what this feed keeps unless its reader asks for everything.
+        title = {"type": "Movie", "name": "The Movie", "href": "https://example.com/movies/1"}
+        obj = {"id": note_id, "type": "Note", "content": content, "tag": [title]}
         payload = {
             "@context": ["https://www.w3.org/ns/activitystreams"],
             "id": f"{actor_id}/activity/{uuid.uuid4()}",
@@ -165,7 +167,7 @@ class NoIdentityTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("subscribed_timeline"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "have not posted anything")
+        self.assertContains(response, "have not posted about movies or series")
 
     def test_the_page_that_opens_the_app_is_the_one_that_opens(self):
         self.client.force_login(self.user)

@@ -13,21 +13,28 @@ from django.utils import timezone
 
 from fedi.models import (
     FediActivity,
+    FediBoost,
     FediFollowing,
     FediRemoteActivity,
     FediRemoteActor,
 )
+from users.models import UserProfile
 
 REMOTE_HOST = "remote.example"
 REMOTE_ACTOR_ID = f"https://{REMOTE_HOST}/actors/bob"
 
 
-def note_payload(*, activity_id, note_id, content, kind="Create", actor="", published=None):
+def note_payload(
+    *, activity_id, note_id, content, kind="Create", actor="", published=None, titled=True
+):
     """One activity, shaped the way both sides of the federation send them."""
     obj = {
         "id": note_id,
         "type": "Note",
         "content": content,
+        "tag": [{"type": "Movie", "name": "Dune", "href": "https://example.com/movies/1"}]
+        if titled
+        else [],
     }
     if published is not None:
         obj["published"] = published.isoformat()
@@ -78,7 +85,7 @@ class FeedTestCase(TestCase):
             state=FediFollowing.ACCEPTED,
         )
 
-    def local_note(self, actor, content, *, note_id=None, kind="Create", when=None):
+    def local_note(self, actor, content, *, note_id=None, kind="Create", when=None, titled=True):
         note_id = note_id or f"https://example.com/notes/{uuid.uuid4()}"
         activity_id = f"https://example.com/activity/{uuid.uuid4()}"
         row = FediActivity.objects.create(
@@ -91,6 +98,7 @@ class FeedTestCase(TestCase):
                 content=content,
                 kind=kind,
                 actor=actor.actor_id,
+                titled=titled,
             ),
             visibility="public",
         )
@@ -98,11 +106,14 @@ class FeedTestCase(TestCase):
             FediActivity.objects.filter(pk=row.pk).update(created_at=when)
         return note_id
 
-    def remote_note(self, content, *, note_id=None, kind="Create", when=None):
-        note_id = note_id or f"https://{REMOTE_HOST}/note/{uuid.uuid4()}"
-        activity_id = f"https://{REMOTE_HOST}/act/{uuid.uuid4()}"
+    def remote_note(
+        self, content, *, note_id=None, kind="Create", when=None, titled=True, author=None
+    ):
+        author = author or self.remote_actor
+        note_id = note_id or f"https://{author.host}/note/{uuid.uuid4()}"
+        activity_id = f"https://{author.host}/act/{uuid.uuid4()}"
         row = FediRemoteActivity.objects.create(
-            remote_actor=self.remote_actor,
+            remote_actor=author,
             ap_id=activity_id,
             type=kind,
             payload=note_payload(
@@ -110,10 +121,11 @@ class FeedTestCase(TestCase):
                 note_id=note_id,
                 content=content,
                 kind=kind,
-                actor=REMOTE_ACTOR_ID,
+                actor=author.id,
                 # A peer's post says when it was written, and a page of them is ordered by that,
                 # not by when we stored it.
                 published=when,
+                titled=titled,
             ),
         )
         if when is not None:
@@ -191,6 +203,23 @@ class AnEditIsTheSameViewingTests(FeedTestCase):
         self.assertNotIn("here first", body)
         self.assertNotIn("there first", body)
 
+    def test_an_edit_that_drops_its_title_takes_the_post_out_of_the_feed(self):
+        self.follow(self.bob_actor.actor_id)
+        self.follow(REMOTE_ACTOR_ID)
+        local_note = self.local_note(self.bob_actor, "here first")
+        self.local_note(
+            self.bob_actor, "here aside", note_id=local_note, kind="Update", titled=False
+        )
+        remote_note = self.remote_note("there first")
+        self.remote_note("there aside", note_id=remote_note, kind="Update", titled=False)
+
+        self.client.force_login(self.alice)
+        body = self.body_of(reverse("subscribed_timeline"))
+
+        for said in ("here first", "here aside", "there first", "there aside"):
+            with self.subTest(said):
+                self.assertNotIn(said, body)
+
 
 class AFeedReadsThePageNotTheAccountTests(FeedTestCase):
     """Nothing on a feed reads a payload it is not going to draw."""
@@ -221,6 +250,17 @@ class AFeedReadsThePageNotTheAccountTests(FeedTestCase):
         self.fill()
         self.client.force_login(self.alice)
         self.assert_bounded(reverse("subscribed_timeline"))
+
+    def test_the_feed_of_accounts_you_follow_costs_the_same_with_other_topics(self):
+        self.fill()
+        self.client.force_login(self.alice)
+        # Once read first, for what a first read keeps in the cache.
+        self.client.get(reverse("subscribed_timeline"))
+        kept_to_titles = self.queries_for(reverse("subscribed_timeline"))
+        UserProfile.objects.filter(user=self.alice).update(feed_shows_other_topics=True)
+
+        with self.assertNumQueries(len(kept_to_titles)):
+            self.client.get(reverse("subscribed_timeline"))
 
     def test_a_peer_s_page_including_its_counts(self):
         self.fill()
@@ -267,6 +307,25 @@ class TwoTablesReadAsOneListTests(FeedTestCase):
         self.assertEqual(len(second), 10)
         self.assertEqual(first + second, self.expected)
         self.assertEqual(len(set(first + second)), 30)
+
+    def test_passed_on_posts_about_no_title_leave_no_page_short(self):
+        stranger = FediRemoteActor.objects.create(
+            id="https://third.example/users/carol", username="carol", host="third.example"
+        )
+        for index in range(25):
+            self.remote_note(f"chatter-{index:02d}", author=stranger, titled=False)
+            FediBoost.objects.create(
+                ap_id=f"https://{REMOTE_HOST}/boosts/{index}",
+                booster=self.remote_actor,
+                activity=FediRemoteActivity.objects.latest("pk"),
+            )
+        self.client.force_login(self.alice)
+
+        first = self.read_page(1)
+        second = self.read_page(2)
+
+        self.assertEqual(first + second, self.expected)
+        self.assertNotIn("chatter-", self.body_of(reverse("subscribed_timeline")))
 
     def test_the_last_page_says_it_is_the_last(self):
         self.client.force_login(self.alice)

@@ -11,6 +11,7 @@ from fedi.models import FediActivity, FediFollowing, FediRemoteActivity, FediRem
 from fedi.services.remote_sync import record_remote_activity
 
 PEER = "https://peer.example/actors/bob"
+GLADIATOR = {"type": "Movie", "name": "Gladiator (2000)", "href": "https://peer.example/movies/1"}
 
 
 @override_settings(
@@ -42,7 +43,7 @@ class FeedOwnPostsTests(TestCase):
         self.peer_writes("a post of theirs")
         self.client.force_login(self.user)
 
-    def write(self, content, *, visibility="public", backfilled=False):
+    def write(self, content, *, visibility="public", backfilled=False, titled=True):
         payload = {
             "id": f"https://example.com/activity/{uuid.uuid4()}",
             "type": "Create",
@@ -51,6 +52,7 @@ class FeedOwnPostsTests(TestCase):
                 "id": f"https://example.com/notes/{uuid.uuid4()}",
                 "type": "Note",
                 "content": content,
+                "tag": [GLADIATOR] if titled else [],
             },
         }
         return FediActivity.objects.create(
@@ -62,7 +64,7 @@ class FeedOwnPostsTests(TestCase):
             backfilled=backfilled,
         )
 
-    def peer_writes(self, content):
+    def peer_writes(self, content, *, titled=True):
         record_remote_activity(
             PEER,
             {
@@ -74,6 +76,7 @@ class FeedOwnPostsTests(TestCase):
                     "type": "Note",
                     "content": content,
                     "attributedTo": PEER,
+                    "tag": [GLADIATOR] if titled else [],
                 },
             },
         )
@@ -81,10 +84,10 @@ class FeedOwnPostsTests(TestCase):
     def feed(self):
         return self.client.get(reverse("subscribed_timeline")).content.decode()
 
-    def switch(self, wanted):
+    def switch(self, wanted, name="show_own"):
         return self.client.post(
             reverse("set_feed_own_posts"),
-            {"show_own": "1" if wanted else "0", "next": reverse("subscribed_timeline")},
+            {name: "1" if wanted else "0", "next": reverse("subscribed_timeline")},
         )
 
     def test_the_feed_leaves_out_what_its_reader_wrote(self):
@@ -114,12 +117,58 @@ class FeedOwnPostsTests(TestCase):
 
         self.assertNotIn("a post of my own", self.feed())
 
-    def test_the_page_says_which_way_the_switch_is(self):
-        self.assertIn('role="switch" aria-checked="false"', self.feed())
+    def test_the_menu_says_what_the_feed_shows_and_each_choice_posts_its_field(self):
+        states = {
+            (False, False): "Movies & series",
+            (False, True): "Movies & series · My posts",
+            (True, False): "Every topic",
+            (True, True): "Every topic · My posts",
+        }
+        for (other, own), label in states.items():
+            with self.subTest(other=other, own=own):
+                self.switch(other, "show_other_topics")
+                self.switch(own)
+                html = self.feed()
 
+                self.assertIn(f'<span class="tab-tool-label">{label}</span>', html)
+                self.assertIn(f'action="{reverse("set_feed_own_posts")}" method="post"', html)
+                for field, value, pressed in (
+                    ("show_other_topics", "0", not other),
+                    ("show_other_topics", "1", other),
+                    ("show_own", "0" if own else "1", own),
+                ):
+                    self.assertRegex(
+                        html,
+                        rf'type="submit" class="dropdown-item" name="{field}" value="{value}"'
+                        rf'\s+aria-pressed="{str(pressed).lower()}"',
+                    )
+
+    def test_the_menu_is_on_the_feed_of_accounts_you_follow_only(self):
+        for feed in ("local_timeline", "network_timeline"):
+            with self.subTest(feed):
+                html = self.client.get(reverse(feed)).content.decode()
+                self.assertIn('<div class="tab-tools" id="tab-tools"></div>', html)
+                self.assertNotIn(reverse("set_feed_own_posts"), html)
+
+    def test_posts_about_no_title_are_in_only_once_the_reader_asks(self):
         self.switch(True)
+        self.write("chatter of my own", titled=False)
+        self.peer_writes("chatter of theirs", titled=False)
+        chatter = ("chatter of my own", "chatter of theirs")
 
-        self.assertIn('role="switch" aria-checked="true"', self.feed())
+        before = self.feed()
+        self.switch(True, "show_other_topics")
+        included = self.feed()
+        self.switch(False, "show_other_topics")
+        after = self.feed()
+
+        for said in chatter:
+            with self.subTest(said):
+                self.assertNotIn(said, before)
+                self.assertIn(said, included)
+                self.assertNotIn(said, after)
+        self.assertIn("a post of theirs", before)
+        self.assertIn("a post of my own", after)
 
     def test_this_server_is_read_the_same_either_way(self):
         before = self.client.get(reverse("local_timeline")).content.decode()

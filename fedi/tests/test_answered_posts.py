@@ -55,6 +55,8 @@ class AnsweredPostTests(TestCase):
         profile = cls.user.userprofile
         profile.fedi_enabled = True
         profile.feed_shows_own_posts = True
+        # Answers to posts about nothing too: the line above a card is drawn the same.
+        profile.feed_shows_other_topics = True
         profile.save()
         cls.actor = cls.user.fediactor
         FediRemoteActor.objects.create(

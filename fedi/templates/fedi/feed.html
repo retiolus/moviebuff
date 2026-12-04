@@ -25,7 +25,8 @@ No tab of the strip is being read: the strip stays off and the page says what it
 {% else %}
 {% comment %}The name of the page is here for whoever cannot see which tab is lit.{% endcomment %}
 <h1 class="visually-hidden" id="tab-heading">{% if scope == 'local' %}{% translate "This server" %}{% elif scope == 'network' %}{% translate "Every server" %}{% else %}{% translate "Accounts you follow" %}{% endif %}</h1>
-<ul class="nav app-tabs {% if scope == 'subscribed' %}mb-2{% else %}mb-4{% endif %}" id="tab-strip">
+<div class="tab-row">
+<ul class="nav app-tabs" id="tab-strip">
     {% comment %}A guest follows nobody: offered the two scopes that hold only what was written for everyone.{% endcomment %}
     {% if user.is_authenticated %}
     <li class="nav-item">
@@ -46,25 +47,12 @@ No tab of the strip is being read: the strip stays off and the page says what it
         </a>
     </li>
 </ul>
+{% comment %}At the end of the strip, as one more control of it; only the feed of accounts you follow has settings. Swapped with the tabs.{% endcomment %}
+<div class="tab-tools" id="tab-tools">{% if scope == 'subscribed' %}{% include 'fedi/components/feed_topics.html' %}{% endif %}</div>
+</div>
 {% endif %}
 
 <div id="tab-panel">
-{% comment %}
-Nobody follows themselves, so this feed is everyone but its reader; the switch puts them back, kept on the account.
-Under the strip, not in it: a fourth item reads as a fourth tab and overflows on a phone.
-{% endcomment %}
-{% if scope == 'subscribed' %}
-<form action="{% url 'set_feed_own_posts' %}" method="post" class="feed-own-posts">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button type="submit" name="show_own" value="{% if shows_own_posts %}0{% else %}1{% endif %}"
-            class="feed-switch" role="switch" aria-checked="{% if shows_own_posts %}true{% else %}false{% endif %}">
-        <span class="feed-switch-track" aria-hidden="true"><span class="feed-switch-thumb"></span></span>
-        <span>{% translate "Include my posts" %}</span>
-    </button>
-</form>
-{% endif %}
-
 <div role="feed" data-infinite-list>
 {% if not activities and not hidden %}
   <p class="text-secondary">
@@ -77,8 +65,11 @@ Under the strip, not in it: a fourth item reads as a fourth tab and overflows on
     {% elif scope == 'network' %}
       {% translate "Nothing has been posted yet." %}
       <a href="{% url 'search' %}">{% translate "Be the first" %}</a>
-    {% else %}
+    {% elif shows_other_topics %}
       {% translate "The accounts you follow have not posted anything." %}
+      <a href="{% url 'local_timeline' %}">{% translate "See who is here" %}</a>
+    {% else %}
+      {% translate "The accounts you follow have not posted about movies or series." %}
       <a href="{% url 'local_timeline' %}">{% translate "See who is here" %}</a>
     {% endif %}
   </p>

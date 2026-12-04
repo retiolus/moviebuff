@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 20:34+0100\n"
+"POT-Creation-Date: 2026-12-04 21:46+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -1259,6 +1259,41 @@ msgctxt "follow request"
 msgid "Refuse"
 msgstr "Ukatu"
 
+#: fedi/templates/fedi/components/feed_topics.html
+#, fuzzy
+#| msgid "Show"
+msgctxt "feed settings"
+msgid "Showing"
+msgstr "Erakutsi"
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Every topic · My posts"
+msgstr ""
+
+#: fedi/templates/fedi/components/feed_topics.html
+#, fuzzy
+#| msgid "Everything"
+msgid "Every topic"
+msgstr "Dena"
+
+#: fedi/templates/fedi/components/feed_topics.html
+#, fuzzy
+#| msgid "Movies or series"
+msgid "Movies & series · My posts"
+msgstr "Filmak edo telesailak"
+
+#: fedi/templates/fedi/components/feed_topics.html
+#, fuzzy
+#| msgid "Movies or series"
+msgid "Movies & series"
+msgstr "Filmak edo telesailak"
+
+#: fedi/templates/fedi/components/feed_topics.html
+#, fuzzy
+#| msgid "The post"
+msgid "My posts"
+msgstr "Argitalpena"
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr "Jarraitzen"
@@ -1388,10 +1423,6 @@ msgid "Posts about movies and series filed under this word."
 msgstr "Hitz honekin etiketatutako film eta telesailei buruzko argitalpenak, zerbitzari honetakoak eta beste zerbitzarietatik jasotakoak."
 
 #: fedi/templates/fedi/feed.html
-msgid "Include my posts"
-msgstr "Sartu nire argitalpenak"
-
-#: fedi/templates/fedi/feed.html
 msgid "Nothing has been filed under this word yet."
 msgstr "Oraindik ez dago hitz honekin etiketatutako ezer."
 
@@ -1420,6 +1451,12 @@ msgstr "Jarraitzen dituzun kontuek ez dute ezer argitaratu."
 #: fedi/templates/fedi/feed.html
 msgid "See who is here"
 msgstr "Ikusi nor dagoen hemen"
+
+#: fedi/templates/fedi/feed.html
+#, fuzzy
+#| msgid "The accounts you follow have not posted anything."
+msgid "The accounts you follow have not posted about movies or series."
+msgstr "Jarraitzen dituzun kontuek ez dute ezer argitaratu."
 
 #: fedi/templates/fedi/follow_list.html
 #, python-format

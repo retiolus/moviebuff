@@ -1040,7 +1040,11 @@ def _anchor_in(post: dict | None, reply_id: int) -> str:
 
 
 def shared_rows(
-    following_ids: Iterable[str], limit: int, reader: AbstractBaseUser | AnonymousUser | None
+    following_ids: Iterable[str],
+    limit: int,
+    reader: AbstractBaseUser | AnonymousUser | None,
+    *,
+    about_titles: bool = False,
 ) -> list[dict]:
     """Return the posts those accounts passed on, shaped like their own posts.
 
@@ -1054,6 +1058,8 @@ def shared_rows(
         ),
         reader,
     )
+    if about_titles:
+        standing = standing.filter(about_a_title=True)
     standing = without_hidden(standing, reader, TITLE_PATHS)
     boosts = list(
         unseen_by(

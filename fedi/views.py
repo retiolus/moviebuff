@@ -478,18 +478,27 @@ def subscribed_timeline(request):
     # here only.
     profile = getattr(request.user, "userprofile", None)
     shows_own_posts = bool(actor and profile and profile.feed_shows_own_posts)
+    shows_other_topics = bool(profile and profile.feed_shows_other_topics)
     authors = [*following_ids, actor.actor_id] if shows_own_posts else following_ids
+    # Followed accounts talk of anything; the feed keeps to films and series unless asked.
+    topic = {} if shows_other_topics else {"about_a_title": True}
     return _feed_response(
         request,
         (
             _local_stream(request.user, actor__actor_id__in=authors).filter(
-                readable(request.user, owner="actor__user")
+                readable(request.user, owner="actor__user"), **topic
             ),
-            _remote_stream(request.user, authors=following_ids, reader=request.user),
-            shared_rows(following_ids, page_window(request, TIMELINE_PAGE_SIZE), request.user),
+            _remote_stream(request.user, authors=following_ids, reader=request.user, **topic),
+            shared_rows(
+                following_ids,
+                page_window(request, TIMELINE_PAGE_SIZE),
+                request.user,
+                about_titles=not shows_other_topics,
+            ),
         ),
         "subscribed",
         shows_own_posts=shows_own_posts,
+        shows_other_topics=shows_other_topics,
     )
 
 

@@ -59,6 +59,7 @@ SETTINGS_FIELDS = (
     "hides_spoilers",
     "sensitive_titles",
     "feed_shows_own_posts",
+    "feed_shows_other_topics",
     *PUSH_SWITCH_FIELDS,
     *ALERT_SWITCH_FIELDS,
     "plays_sound",

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 20:34+0100\n"
+"POT-Creation-Date: 2026-12-04 21:46+0100\n"
 "PO-Revision-Date: 2026-11-30 04:30+0000\n"
 "Last-Translator: retiolus <retiolus@noreply.codeberg.org>\n"
 "Language-Team: Catalan <https://translate.codeberg.org/projects/moviebuff/site/ca/>\n"
@@ -1207,6 +1207,31 @@ msgctxt "follow request"
 msgid "Refuse"
 msgstr ""
 
+#: fedi/templates/fedi/components/feed_topics.html
+msgctxt "feed settings"
+msgid "Showing"
+msgstr ""
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Every topic · My posts"
+msgstr ""
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Every topic"
+msgstr ""
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Movies & series · My posts"
+msgstr ""
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "Movies & series"
+msgstr ""
+
+#: fedi/templates/fedi/components/feed_topics.html
+msgid "My posts"
+msgstr ""
+
 #: fedi/templates/fedi/components/follow_button.html
 msgid "Following"
 msgstr ""
@@ -1328,10 +1353,6 @@ msgid "Posts about movies and series filed under this word."
 msgstr ""
 
 #: fedi/templates/fedi/feed.html
-msgid "Include my posts"
-msgstr ""
-
-#: fedi/templates/fedi/feed.html
 msgid "Nothing has been filed under this word yet."
 msgstr ""
 
@@ -1357,6 +1378,10 @@ msgstr ""
 
 #: fedi/templates/fedi/feed.html
 msgid "See who is here"
+msgstr ""
+
+#: fedi/templates/fedi/feed.html
+msgid "The accounts you follow have not posted about movies or series."
 msgstr ""
 
 #: fedi/templates/fedi/follow_list.html

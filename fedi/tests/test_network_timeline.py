@@ -15,6 +15,7 @@ from fedi.models import (
     FediRemoteActor,
     FediReply,
 )
+from users.models import UserProfile
 
 PEER = "https://peer.example/actors/bob"
 STRANGER = "https://third.example/actors/carol"
@@ -196,8 +197,9 @@ class NetworkTimelineTests(TestCase):
         self.assertIn("my answer to them", html)
         self.assertIn("activity-answering", html)
 
-    def test_a_post_about_nothing_stays_off_it_and_in_the_feed_of_who_follows(self):
+    def test_a_post_about_nothing_stays_off_it_and_in_the_feed_of_who_follows_if_they_ask(self):
         self.arrives_from(self.peer, "italian, english, a bit of romanian", titled=False)
+        UserProfile.objects.filter(user=self.user).update(feed_shows_other_topics=True)
 
         self.assertNotIn("a bit of romanian", self.feed())
         self.assertIn(
