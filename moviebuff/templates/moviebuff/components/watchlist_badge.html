@@ -1,0 +1,5 @@
+{% load i18n %}
+<span class="state-badge state-watchlist">
+  <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
+  <span class="state-badge-label">{% if part %}{{ part }}{% else %}{% translate "Watchlist" context "activity badge" %}{% endif %}</span>
+</span>

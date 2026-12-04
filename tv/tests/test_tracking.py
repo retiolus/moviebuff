@@ -135,6 +135,42 @@ class WatchlistActionTests(TestCase):
         self.assertTrue(TvWatchlist.objects.filter(user=self.user, season=self.season).exists())
         self.assertFalse(TvWatchlist.objects.filter(user=self.user, show=self.show).exists())
 
+    def test_a_series_and_one_of_its_seasons_are_never_both_listed(self):
+        for listed, pressed in (("show", "season"), ("season", "show")):
+            with self.subTest(listed=listed):
+                subjects = {"show": self.show, "season": self.season}
+                entry = set_watchlist(self.user, subjects[listed])
+
+                self.client.post(reverse("tv_watchlist_add", args=[pressed, subjects[pressed].id]))
+
+                self.assertEqual(list(TvWatchlist.objects.filter(user=self.user)), [entry])
+                entry.delete()
+
+    def test_each_page_lights_the_watchlist_from_the_other_level(self):
+        second = TvSeason.objects.create(show=self.show, season_number=2)
+        remove = reverse("tv_watchlist_remove", args=["show", self.show.id])
+        for listed, named in (([self.season], "Season 1"), ([self.season, second], "Seasons 1, 2")):
+            with self.subTest(named=named):
+                for season in listed:
+                    set_watchlist(self.user, season)
+
+                show_page = self.client.get(self.show.get_absolute_url()).content.decode()
+                response = self.client.post(remove)
+
+                self.assertIn(f'action="{remove}"', show_page)
+                self.assertIn(f'<span class="state-badge-label">{named}</span>', show_page)
+                self.assertIn(f'title="Take {named} off your watchlist"', show_page)
+                self.assertRedirects(response, self.show.get_absolute_url())
+                self.assertFalse(TvWatchlist.objects.live().filter(user=self.user).exists())
+
+        set_watchlist(self.user, self.show)
+        season_page = self.client.get(self.season.get_absolute_url()).content.decode()
+
+        through = f'href="{self.show.get_absolute_url()}" title="The whole series is on your'
+        self.assertIn(through, season_page)
+        self.assertIn('<span class="state-badge-label">Whole series</span>', season_page)
+        self.assertNotIn(reverse("tv_watchlist_add", args=["season", self.season.id]), season_page)
+
     def test_removing_takes_it_back_off_the_watchlist(self):
         set_watchlist(self.user, self.show)
         self.client.post(reverse("tv_watchlist_remove", args=["show", self.show.id]))

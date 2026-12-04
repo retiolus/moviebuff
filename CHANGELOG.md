@@ -30,6 +30,7 @@
 - Incoming signatures are read as Mastodon reads them, and checked on arrival when the key is known.
 - A follow request waiting for its answer fits on one line beside the account's menu.
 - A big import's review shows its titles a page at a time, so it opens quickly on a phone.
+- A season on your watchlist lights its series' Watchlist button, and a listed series its seasons'.
 
 ### Fixed
 

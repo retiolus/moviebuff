@@ -1,23 +1,24 @@
 {% load i18n %}
-{% comment %}Whether a member means to watch a title, as a toggling chip. Takes `in_watchlist`, `watchlist_asks`, `is_watched`, `add_url`, `remove_url`, `retract_url`.
+{% comment %}Whether a member means to watch a title, as a toggling chip. Takes `in_watchlist`, `watchlist_asks`, `is_watched`, `add_url`, `remove_url`, `retract_url`,
+and for an entry made at another level `part` (what it lists, in place of the word), `part_title`, and `through_url` (where it is taken off).
 An old entry asks what becomes of its post first; a slip of the last hour takes its post with it.{% endcomment %}
 {% if in_watchlist %}
-  {% translate "Take it off your watchlist" as watchlist_label %}
-  {% if watchlist_asks %}
+  {% translate "Take it off your watchlist" as taken_off %}
+  {% firstof part_title taken_off as watchlist_label %}
+  {% if through_url %}
+    <a class="standing-chip" href="{{ through_url }}" title="{{ watchlist_label }}">
+      {% include 'moviebuff/components/watchlist_badge.html' %}
+      <span class="visually-hidden">{{ watchlist_label }}</span>
+    </a>
+  {% elif watchlist_asks %}
     <a class="standing-chip" href="{{ retract_url }}" title="{{ watchlist_label }}">
-      <span class="state-badge state-watchlist">
-        <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
-        <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
-      </span>
+      {% include 'moviebuff/components/watchlist_badge.html' %}
       <span class="visually-hidden">{{ watchlist_label }}</span>
     </a>
   {% else %}
     <form method="post" action="{{ remove_url }}">{% csrf_token %}
       <button class="standing-chip" aria-pressed="true" title="{{ watchlist_label }}">
-        <span class="state-badge state-watchlist">
-          <i class="bi bi-bookmark-fill" aria-hidden="true"></i>
-          <span class="state-badge-label">{% translate "Watchlist" context "activity badge" %}</span>
-        </span>
+        {% include 'moviebuff/components/watchlist_badge.html' %}
         <span class="visually-hidden">{{ watchlist_label }}</span>
       </button>
     </form>

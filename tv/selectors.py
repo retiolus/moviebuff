@@ -144,6 +144,25 @@ def watchlist_entry(user, subject):
     return TvWatchlist.objects.live().filter(user=user, **{field: subject}).first()
 
 
+def watchlist_covers(user, subject) -> list[TvWatchlist]:
+    """The live entries listing ``subject`` from the other level, in season order.
+
+    A season is listed through its series; a series through each of its seasons listed.
+    """
+    if not user.is_authenticated:
+        return []
+    entries = TvWatchlist.objects.live().filter(user=user)
+    if isinstance(subject, TvSeason):
+        return list(entries.filter(show_id=subject.show_id))
+    if isinstance(subject, TvShow):
+        return list(
+            entries.filter(season__show=subject)
+            .select_related("season")
+            .order_by("season__season_number")
+        )
+    return []
+
+
 def progress_entry(user, subject):
     """Return the live standing row, or ``None`` — what :func:`progress_state` reads."""
     if not user.is_authenticated or isinstance(subject, TvEpisode):

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 19:34+0100\n"
+"POT-Creation-Date: 2026-12-04 20:34+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -7804,6 +7804,7 @@ msgid "Watching"
 msgstr "En cours"
 
 #: moviebuff/calendar_choices.py
+#: moviebuff/templates/moviebuff/components/watchlist_badge.html
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"
@@ -11620,6 +11621,26 @@ msgstr "Votre suivi est effacé."
 #, python-format
 msgid "Clear your tracking of %(label)s?"
 msgstr "Effacer votre suivi de %(label)s ?"
+
+#: tv/views.py
+msgid "Whole series"
+msgstr "Toute la série"
+
+#: tv/views.py
+msgid "The whole series is on your watchlist"
+msgstr "Toute la série est dans votre liste à voir"
+
+#: tv/views.py
+#, python-format
+msgid "Take %(label)s off your watchlist"
+msgstr "Retirer %(label)s de votre liste à voir"
+
+#: tv/views.py
+#, python-format
+msgid "Season %(numbers)s"
+msgid_plural "Seasons %(numbers)s"
+msgstr[0] "Saison %(numbers)s"
+msgstr[1] "Saisons %(numbers)s"
 
 #: tv/views.py
 msgid "Viewing removed."

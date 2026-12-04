@@ -81,6 +81,7 @@ any Fediverse server — Mastodon, Pixelfed, Misskey, NeoDB or any other that sp
 ## Shelves and calendar
 
 - **Watched, Watching and Watchlist** shelves on every profile.
+- A series and one of its seasons are never both on your watchlist: seasons listed light the series' Watchlist button with their names, and a click takes them all off; a series listed lights its seasons' buttons "Whole series", leading to the series.
 - Watching a title, or a series' first episode, takes it off your watchlist; one re-added after a viewing waits for the next. Imports never do. Settings turns it off.
 - Sort them and filter by decade, genre, films or series — on your shelves, anyone else's, and accounts on other servers. Watched also filters by the year a title was seen in, and by grade in half-star steps — a grade between two steps, the mean of a series graded season by season, falls on the nearer one.
 - **Compare watchlists** on anyone else's Watchlist, here or on another server: what you both want first, then only theirs and only yours.

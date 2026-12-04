@@ -148,11 +148,28 @@ class RetractionTests(TestCase):
         self.assertContains(response, "delete the post")
 
     def test_keeping_the_post_moves_the_shelf_and_leaves_the_row_as_history(self):
-        entry = self.age_out(set_watchlist(self.user, self.show))
-        self.client.post(self.confirm_url("watchlist"), {"keep": "1"})
-        entry.refresh_from_db()
-        self.assertIsNotNone(entry.removed_at)
-        self.assertFalse(in_watchlist(self.user, self.show))
+        # The series' chip takes off the series, or every season listed in its stead.
+        TvSeason.objects.create(show=self.show, season_number=2, episode_count=2)
+        seasons = list(self.show.seasons.order_by("season_number"))
+        for listed, named in (
+            ([self.show], "Take Show off"),
+            (seasons, "Take Show · Seasons 1, 2 off"),
+        ):
+            with self.subTest(named=named):
+                entries = [
+                    self.age_out(set_watchlist(self.user, subject), f"https://example.com/n/{n}")
+                    for n, subject in enumerate(listed)
+                ]
+
+                question = self.client.get(self.confirm_url("watchlist"))
+                self.client.post(self.confirm_url("watchlist"), {"keep": "1"})
+
+                self.assertContains(question, named)
+                for entry in entries:
+                    entry.refresh_from_db()
+                    self.assertIsNotNone(entry.removed_at)
+                self.assertFalse(TvWatchlist.objects.live().filter(user=self.user).exists())
+                self.assertFalse(in_watchlist(self.user, self.show))
 
     def test_asking_for_the_post_to_go_destroys_the_row_with_it(self):
         entry = self.age_out(set_watchlist(self.user, self.show))

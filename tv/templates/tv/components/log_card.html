@@ -1,5 +1,5 @@
 {% load i18n lists_tags tv_tags %}
-{% comment %}A member's standing on a subject and the ways to change it. Reads level, subject_id, state, in_watchlist, is_watched, not_out, own_log, own_rating, progress_watched, progress_total, new_episodes, history, and `_retract_flags` (watchlist_asks, progress_asks, watched_asks, progress_is_typed).{% endcomment %}
+{% comment %}A member's standing on a subject and the ways to change it. Reads level, subject_id, state, in_watchlist, watchlist_part, watchlist_title, watchlist_through, is_watched, not_out, own_log, own_rating, progress_watched, progress_total, new_episodes, history, and `_retract_flags` (watchlist_asks, progress_asks, watched_asks, progress_is_typed).{% endcomment %}
 <section class="card" aria-labelledby="tv-log-title">
   <div class="card-body">
     {% if not not_out or own_log %}{% url 'tv_mark_watched' level subject_id as log_url %}{% endif %}
@@ -105,7 +105,7 @@
           {% url 'tv_watchlist_add' level subject_id as add_url %}
           {% url 'tv_watchlist_remove' level subject_id as remove_url %}
           {% url 'tv_retract' 'watchlist' level subject_id as retract_url %}
-          {% include 'moviebuff/components/watchlist_chip.html' %}
+          {% include 'moviebuff/components/watchlist_chip.html' with part=watchlist_part part_title=watchlist_title through_url=watchlist_through %}
         </div>
       {% endif %}
 

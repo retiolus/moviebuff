@@ -2249,6 +2249,10 @@ a.rating-badge:focus-visible {
     margin-left: auto;
 }
 
+a.standing-chip {
+    text-decoration: none;
+}
+
 .standing-chip {
     display: inline-flex;
     align-items: center;

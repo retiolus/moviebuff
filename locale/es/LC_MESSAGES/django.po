@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 19:34+0100\n"
+"POT-Creation-Date: 2026-12-04 20:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: none\n"
@@ -7806,6 +7806,7 @@ msgid "Watching"
 msgstr ""
 
 #: moviebuff/calendar_choices.py
+#: moviebuff/templates/moviebuff/components/watchlist_badge.html
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"
@@ -11622,6 +11623,26 @@ msgstr ""
 #, python-format
 msgid "Clear your tracking of %(label)s?"
 msgstr ""
+
+#: tv/views.py
+msgid "Whole series"
+msgstr ""
+
+#: tv/views.py
+msgid "The whole series is on your watchlist"
+msgstr ""
+
+#: tv/views.py
+#, python-format
+msgid "Take %(label)s off your watchlist"
+msgstr ""
+
+#: tv/views.py
+#, python-format
+msgid "Season %(numbers)s"
+msgid_plural "Seasons %(numbers)s"
+msgstr[0] ""
+msgstr[1] ""
 
 #: tv/views.py
 msgid "Viewing removed."

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 19:34+0100\n"
+"POT-Creation-Date: 2026-12-04 20:34+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -7984,6 +7984,7 @@ msgid "Watching"
 msgstr "Ikusten"
 
 #: moviebuff/calendar_choices.py
+#: moviebuff/templates/moviebuff/components/watchlist_badge.html
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"
@@ -12132,6 +12133,32 @@ msgstr "Zure jarraipena garbitu da."
 #, python-format
 msgid "Clear your tracking of %(label)s?"
 msgstr "Garbitu %(label)s lanaren jarraipena?"
+
+#: tv/views.py
+#, fuzzy
+#| msgid "Stop deliveries"
+msgid "Whole series"
+msgstr "Gelditu bidalketak"
+
+#: tv/views.py
+#, fuzzy
+#| msgid "Take it off your watchlist"
+msgid "The whole series is on your watchlist"
+msgstr "Kendu ikus-zerrendatik"
+
+#: tv/views.py
+#, fuzzy, python-format
+#| msgid "Take %(label)s off your watchlist?"
+msgid "Take %(label)s off your watchlist"
+msgstr "Kendu %(label)s ikustekoen zerrendatik?"
+
+#: tv/views.py
+#, fuzzy, python-format
+#| msgid "Season %(number)s"
+msgid "Season %(numbers)s"
+msgid_plural "Seasons %(numbers)s"
+msgstr[0] "%(number)s. denboraldia"
+msgstr[1] "%(number)s. denboraldia"
 
 #: tv/views.py
 msgid "Viewing removed."

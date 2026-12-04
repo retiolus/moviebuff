@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 from django.views.decorators.vary import vary_on_headers
 
@@ -79,6 +80,7 @@ from .selectors import (
     subject_reviews,
     watch_diary,
     watched_episode_counts,
+    watchlist_covers,
     watchlist_entry,
 )
 from .services.catalogue import ensure_season, ensure_show
@@ -194,8 +196,8 @@ def tv_show(request, show_id):
             "subject_id": show.id,
             "seasons": seasons,
             "state": state,
-            "in_watchlist": in_watchlist(request.user, show),
             **_retract_flags(request.user, show),
+            **_watchlist_context(request.user, show),
             "progress_watched": watched,
             "progress_total": total,
             # Every episode announced, out or not, unlike the progress measured against what is out.
@@ -263,8 +265,8 @@ def tv_season(request, show_id, season_number):
             "level": "season",
             "subject_id": season.id,
             "state": state,
-            "in_watchlist": in_watchlist(request.user, season),
             **_retract_flags(request.user, season),
+            **_watchlist_context(request.user, season),
             "progress_watched": watched,
             "progress_total": total,
             "episode_count": max(season.episode_count, len(episodes)),
@@ -403,6 +405,8 @@ def tv_retract(request, axis, level, subject_id):
         raise Http404("Nothing here needs confirming")
     label = _subject_label(subject)
     if axis == "watchlist":
+        if row.subject != subject:
+            label = f"{label} · {_seasons_label(watchlist_covers(request.user, subject))}"
         title = _("Take it off your watchlist")
         question = _("Take %(label)s off your watchlist?") % {"label": label}
     else:
@@ -466,27 +470,83 @@ def _retract_flags(user, subject):
 @login_required
 @require_POST
 def tv_watchlist_add(request, level, subject_id):
-    """Put a show or a season on the member's watchlist — the intention axis."""
+    """Put a show or a season on the member's watchlist — the intention axis.
+
+    Never a series and one of its seasons both: the page offers the one listed instead.
+    """
     subject = _get_container(level, subject_id, request.user)
-    set_watchlist(request.user, subject)
+    if not watchlist_covers(request.user, subject):
+        set_watchlist(request.user, subject)
     return redirect(_subject_url(subject))
 
 
 @login_required
 @require_POST
 def tv_watchlist_remove(request, level, subject_id):
-    """Take a show or a season off the watchlist, asking first about an old post."""
+    """Take a show or a season off the watchlist, asking first about an old post.
+
+    A series not listed itself takes off every one of its seasons listed.
+    """
     subject = _get_container(level, subject_id)
-    forget = retract_answer(request, asks_before_retracting(watchlist_entry(request.user, subject)))
+    rows = _watchlist_rows(request.user, subject)
+    forget = retract_answer(request, any(asks_before_retracting(row) for row in rows))
     if forget is None:
         return ask_first(request, reverse("tv_retract", args=["watchlist", level, subject_id]))
-    clear_watchlist(request.user, subject, forget=forget)
+    for row in rows:
+        clear_watchlist(request.user, row.subject, forget=forget)
     tell_retracted(request, forget)
     return redirect(_subject_url(subject))
 
 
+def _watchlist_rows(user, subject):
+    """The entries the subject's watchlist chip takes off: its own, else its seasons'."""
+    own = watchlist_entry(user, subject)
+    if own is not None:
+        return [own]
+    return watchlist_covers(user, subject) if isinstance(subject, TvShow) else []
+
+
+def _watchlist_row(user, subject):
+    """The entry the question about an old post is asked of, if any."""
+    rows = _watchlist_rows(user, subject)
+    return next((row for row in rows if asks_before_retracting(row)), rows[0] if rows else None)
+
+
+def _watchlist_context(user, subject):
+    """The watchlist chip, lit by the subject's own entry or by one at the other level."""
+    if in_watchlist(user, subject):
+        return {"in_watchlist": True}
+    covers = watchlist_covers(user, subject)
+    if not covers:
+        return {"in_watchlist": False}
+    if isinstance(subject, TvSeason):
+        return {
+            "in_watchlist": True,
+            "watchlist_part": _("Whole series"),
+            "watchlist_title": _("The whole series is on your watchlist"),
+            "watchlist_through": subject.show.get_absolute_url(),
+        }
+    part = _seasons_label(covers)
+    return {
+        "in_watchlist": True,
+        "watchlist_part": part,
+        "watchlist_title": _("Take %(label)s off your watchlist") % {"label": part},
+        "watchlist_asks": any(asks_before_retracting(row) for row in covers),
+    }
+
+
+def _seasons_label(entries):
+    """Name the seasons of these watchlist entries: "Season 3", "Seasons 2, 3"."""
+    if len(entries) == 1:
+        return entries[0].season.label
+    numbers = ", ".join(str(entry.season.season_number) for entry in entries)
+    return ngettext("Season %(numbers)s", "Seasons %(numbers)s", len(entries)) % {
+        "numbers": numbers
+    }
+
+
 _AXES = {
-    "watchlist": (watchlist_entry, tv_watchlist_remove),
+    "watchlist": (_watchlist_row, tv_watchlist_remove),
     "progress": (progress_entry, tv_clear_progress),
 }
 

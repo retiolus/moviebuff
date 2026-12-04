@@ -214,10 +214,6 @@ class EveryControlAimsAtItsOwnRowTests(TestCase):
         self.assertContains(
             response, reverse("tv_watchlist_remove", args=["season", self.season.id])
         )
-        # And never the series', which the member never put on any list.
-        self.assertNotContains(
-            response, reverse("tv_watchlist_remove", args=["show", self.show.id])
-        )
 
     def test_a_viewing_already_taken_back_offers_no_edit_or_delete(self):
         watch = TvWatch.objects.create(
