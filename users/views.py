@@ -58,6 +58,7 @@ from fedi.utils_remote import (
 from fedi.views import TIMELINE_PAGE_SIZE, acting_actor
 from lists.selectors import lists_on_profile, lists_shared_with
 from moviebuff.calendar import AGENDA, agenda, entries, month_grid, reading, window
+from moviebuff.calendar_choices import asked_choices, choice_rows, saved_choices, stored
 from moviebuff.calendar_freshness import queue_warm
 from moviebuff.countries import (
     COUNTRIES,
@@ -107,6 +108,7 @@ from .models import (
     get_or_create_profile,
 )
 from .selectors import accounts_named
+from .views_calendar import feed_addresses
 from .views_two_factor import security_panel
 
 ACCOUNTS_SHOWN = 30
@@ -487,10 +489,9 @@ def _starter_tiles(user):
 
 
 def _calendar_page(request, user):
-    how = reading(request, timezone.localdate())
-    how["country"] = reference_country(
-        get_or_create_profile(user), getattr(request, "LANGUAGE_CODE", "")
-    )
+    profile = get_or_create_profile(user)
+    how = reading(request, timezone.localdate(), saved_choices(profile))
+    how["country"] = reference_country(profile, getattr(request, "LANGUAGE_CODE", ""))
     how["flag"] = flag(how["country"])
     how["country_name"] = country_name(how["country"])
     # Says somebody is looking, at most twice an hour; the TMDB fetch is the warmer's job.
@@ -727,6 +728,11 @@ def settings_view(request):
                 if appearance in Appearance.values and profile.appearance != appearance:
                     profile.appearance = appearance
                     updated_fields.append("appearance")
+            if "calendar_choices_shown" in request.POST:
+                calendar_chosen = asked_choices(request.POST)
+                if calendar_chosen != saved_choices(profile):
+                    profile.calendar_choices = stored(*calendar_chosen)
+                    updated_fields.append("calendar_choices")
         if updated_fields:
             profile.save(update_fields=updated_fields)
         if "approves_followers" in updated_fields and not profile.approves_followers:
@@ -782,6 +788,8 @@ def _account_panel(profile) -> dict:
         "time_zone_unlisted": chosen if chosen and not is_offered(chosen) else "",
         "sensitive_choices": _sensitive_choices(profile),
         "treatments": Treatment.choices,
+        "calendar_feed": feed_addresses(profile),
+        "calendar_choices": choice_rows(*saved_choices(profile)),
     }
 
 

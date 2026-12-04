@@ -12,6 +12,7 @@ from .services import erase_account
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
+    exclude = ("calendar_token",)
     list_display = ("user", "fedi_enabled", "fedi_discoverable")
     list_filter = ("fedi_enabled", "fedi_discoverable")
 

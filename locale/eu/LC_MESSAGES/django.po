@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:13+0100\n"
+"POT-Creation-Date: 2026-12-04 18:59+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -7960,37 +7960,37 @@ msgstr "Azaldu zergatik den okerra erabakia, gehienez %(max)d karakteretan."
 msgid "Your appeal is sent. The moderators answer it on this page."
 msgstr "Zure helegitea bidali da. Moderatzaileek orri honetan erantzungo dute."
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "In cinemas"
 msgstr "Zinema-aretoetan"
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "Streaming"
 msgstr "Streaming bidez"
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "On disc"
 msgstr "Diskoan"
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "On air"
 msgstr "Telebistan"
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watching"
 msgstr "Ikusten"
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr "Ikustekoen zerrenda"
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
@@ -7998,15 +7998,53 @@ msgctxt "activity badge"
 msgid "Watched"
 msgstr "Ikusita"
 
-#: moviebuff/calendar.py
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "All of my watchlist"
-msgstr "Nire ikustekoen zerrenda osoa"
+#: moviebuff/calendar_choices.py
+#, fuzzy
+#| msgid "In cinemas"
+msgctxt "calendar release, short"
+msgid "Cinema"
+msgstr "Zinema-aretoetan"
 
-#: moviebuff/calendar.py
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Things I have watched"
-msgstr "Ikusi ditudanak"
+#: moviebuff/calendar_choices.py
+#, fuzzy
+#| msgid "Offline"
+msgctxt "calendar release, short"
+msgid "Online"
+msgstr "Konexiorik gabe"
+
+#: moviebuff/calendar_choices.py
+msgctxt "calendar release, short"
+msgid "Disc"
+msgstr ""
+
+#: moviebuff/calendar_choices.py
+#, fuzzy
+#| msgid "Episodes"
+msgctxt "calendar release, short"
+msgid "Episodes"
+msgstr "Atalak"
+
+#: moviebuff/calendar_choices.py tv/templates/tv/season_detail.html
+msgid "Episodes"
+msgstr "Atalak"
+
+#: moviebuff/calendar_choices.py
+#, fuzzy
+#| msgid "Release"
+msgid "Releases"
+msgstr "Askatu"
+
+#: moviebuff/calendar_choices.py
+#, fuzzy
+#| msgid "From"
+msgctxt "calendar shelves"
+msgid "From"
+msgstr "Nondik"
+
+#: moviebuff/calendar_ical.py
+#: users/templates/users/components/calendar_entry.html
+msgid "first anywhere"
+msgstr "edonon lehenengoz"
 
 #: moviebuff/catalogue_language.py
 msgctxt "genre"
@@ -8740,6 +8778,10 @@ msgid "Filter"
 msgstr "Iragazi motaren arabera"
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Reset"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Apply"
 msgstr "Aplikatu"
@@ -8748,6 +8790,10 @@ msgstr "Aplikatu"
 #, python-format
 msgid "Cinema, streaming and disc dates for %(flag)s %(country)s."
 msgstr "%(flag)s %(country)s herrialdeko zinema-areto, streaming eta diskoen estreinaldi-datak."
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Subscribe"
+msgstr ""
 
 #: moviebuff/templates/moviebuff/components/circle.html
 #, fuzzy, python-format
@@ -8815,14 +8861,17 @@ msgid "Share link…"
 msgstr "Partekatu"
 
 #: moviebuff/templates/moviebuff/components/link_entries.html
+#: users/templates/users/components/calendar_feed.html
 msgid "Link copied"
 msgstr "Esteka kopiatu da"
 
 #: moviebuff/templates/moviebuff/components/link_entries.html
+#: users/templates/users/components/calendar_feed.html
 msgid "Couldn't copy"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/link_entries.html
+#: users/templates/users/components/calendar_feed.html
 msgid "Copy link"
 msgstr "Kopiatu esteka"
 
@@ -8949,6 +8998,7 @@ msgstr[0] "irakurri gabeko jakinarazpena"
 msgstr[1] "irakurri gabeko jakinarazpenak"
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: users/templates/users/settings.html
 msgid "Calendar"
 msgstr "Egutegia"
 
@@ -12016,10 +12066,6 @@ msgid "First aired %(aired)s"
 msgstr "Lehen emisioa: %(aired)s"
 
 #: tv/templates/tv/season_detail.html
-msgid "Episodes"
-msgstr "Atalak"
-
-#: tv/templates/tv/season_detail.html
 msgid "No episodes are catalogued yet."
 msgstr "Oraindik ez dago atalik katalogatuta."
 
@@ -12414,9 +12460,47 @@ msgstr "Utzi bertan behera eta kontua lehengo egoerara itzuliko da; beste zerbit
 msgid "Keep my account"
 msgstr "Mantendu nire kontua"
 
-#: users/templates/users/components/calendar_entry.html
-msgid "first anywhere"
-msgstr "edonon lehenengoz"
+#: users/templates/users/components/calendar_feed.html
+#, fuzzy
+#| msgid "Name or address"
+msgid "Calendar address"
+msgstr "Izena edo helbidea"
+
+#: users/templates/users/components/calendar_feed.html
+#, fuzzy
+#| msgid "Anyone holding it can write to your account."
+msgid "Anyone holding it can read your calendar."
+msgstr "Helbide hori duen edonork zure kontuan idatz dezake."
+
+#: users/templates/users/components/calendar_feed.html
+#, fuzzy
+#| msgid "Calendar"
+msgid "Calendar app"
+msgstr "Egutegia"
+
+#: users/templates/users/components/calendar_feed.html
+#, fuzzy
+#| msgid "Change the address? Your server stops being heard until you have given it the new one."
+msgid "Change the address? Your calendar app stops updating until you give it the new one."
+msgstr "Helbidea aldatu? Helbide berria eman arte, zure zerbitzaritik ez da jakinarazpenik jasoko."
+
+#: users/templates/users/components/calendar_feed.html
+#, fuzzy
+#| msgid "Name or address"
+msgid "New address"
+msgstr "Izena edo helbidea"
+
+#: users/templates/users/components/calendar_feed.html
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/two_factor_off.html
+msgid "Turn off"
+msgstr "Desaktibatu"
+
+#: users/templates/users/components/calendar_feed.html
+#, fuzzy
+#| msgid "Secret address"
+msgid "Create an address"
+msgstr "Helbide sekretua"
 
 #: users/templates/users/components/calendar_month.html
 #: users/templates/users/user_profile.html
@@ -12441,7 +12525,6 @@ msgid "Track, rate, and share what you watch."
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
-#: users/templates/users/settings.html
 msgid "Change password"
 msgstr "Aldatu pasahitza"
 
@@ -12469,11 +12552,6 @@ msgstr[1] "%(counter)s ordezko kode geratzen dira."
 #: users/templates/users/two_factor_renew.html
 msgid "Make new backup codes"
 msgstr "Sortu berreskuratzeko kode berriak"
-
-#: users/templates/users/components/security_panel.html
-#: users/templates/users/two_factor_off.html
-msgid "Turn off"
-msgstr "Desaktibatu"
 
 #: users/templates/users/components/security_panel.html
 msgid "Off"
@@ -13170,18 +13248,6 @@ msgid "Swipe between tabs"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Release dates for"
-msgstr "Estreinaldi-datak honentzat"
-
-#: users/templates/users/settings.html
-msgid "Follow the language I read in"
-msgstr "Jarraitu irakurtzen dudan hizkuntzari"
-
-#: users/templates/users/settings.html
-msgid "A movie opens on a different day in each country. This is the one your calendar counts from."
-msgstr "Film bat herrialde bakoitzean egun desberdinean estreina daiteke. Zure egutegiak data hau hartuko du erreferentziatzat."
-
-#: users/templates/users/settings.html
 msgid "Tracking"
 msgstr "Jarraipena"
 
@@ -13204,6 +13270,24 @@ msgstr "Ezkutatu telesailen spoiler-ak"
 #: users/templates/users/settings.html
 msgid "What people say about an episode you have not reached yet stays folded until you open it, on the series you are watching or mean to watch."
 msgstr "Oraindik ikusi ez duzun atal bati buruzko besteen iritziak tolestuta mantenduko dira ireki arte, ikusten ari zaren edo ikusteko asmoa duzun telesailetan."
+
+#: users/templates/users/settings.html
+msgid "Release dates for"
+msgstr "Estreinaldi-datak honentzat"
+
+#: users/templates/users/settings.html
+msgid "Follow the language I read in"
+msgstr "Jarraitu irakurtzen dudan hizkuntzari"
+
+#: users/templates/users/settings.html
+msgid "A movie opens on a different day in each country. This is the one your calendar counts from."
+msgstr "Film bat herrialde bakoitzean egun desberdinean estreina daiteke. Zure egutegiak data hau hartuko du erreferentziatzat."
+
+#: users/templates/users/settings.html
+#, fuzzy
+#| msgid "%(name)s, with a subscription"
+msgid "Calendar subscription"
+msgstr "%(name)s, harpidetzarekin"
 
 #: users/templates/users/settings.html
 msgid "Your data"
@@ -13484,6 +13568,24 @@ msgid "%(count)d follow request accepted."
 msgid_plural "%(count)d follow requests accepted."
 msgstr[0] "Jarraitzeko eskaera %(count)d onartu da."
 msgstr[1] "%(count)d jarraitzeko eskaera onartu dira."
+
+#: users/views_calendar.py
+#, fuzzy
+#| msgid "That is a lot of notices in an hour. Try again later."
+msgid "That did not work. Try again."
+msgstr "Ordu batean jakinarazpen gehiegi bidali dituzu. Saiatu geroago."
+
+#: users/views_calendar.py
+#, fuzzy
+#| msgid "address confirmed"
+msgid "Address changed."
+msgstr "helbidea baieztatuta"
+
+#: users/views_calendar.py
+#, fuzzy
+#| msgid "Turn off"
+msgid "Turned off."
+msgstr "Desaktibatu"
 
 #: users/views_export.py
 #, python-format

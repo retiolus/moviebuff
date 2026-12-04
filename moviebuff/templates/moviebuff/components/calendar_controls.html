@@ -1,11 +1,11 @@
 {% load i18n %}
-{% comment %}Shape, scopes and the country the calendar counts dates from. Takes `calendar` (`moviebuff.calendar.reading()`).
+{% comment %}Shape, choices and the country the calendar counts dates from. Takes `calendar` (`moviebuff.calendar.reading()`).
 A plain GET form: the reading ends up in the address; scripting only hides the button.{% endcomment %}
 <div class="shelf-bar">
 {% comment %}Hidden on a phone: the calendar is the agenda alone.{% endcomment %}
 <div class="btn-group btn-group-sm shelf-bar-views cal-shape-toggle" role="group"
      aria-label="{% translate 'How to show the calendar' %}">
-    {% comment %}Links carry the scopes forward. While the address names no shape the stylesheet marks the current link; `aria-current` stays off rather than claim the wrong one.{% endcomment %}
+    {% comment %}Links carry the choices forward. While the address names no shape the stylesheet marks the current link; `aria-current` stays off rather than claim the wrong one.{% endcomment %}
     <a class="btn btn-outline-secondary cal-shape-link-month"
        href="?tab=calendar{{ calendar.carried }}">
         <i class="bi bi-calendar3" aria-hidden="true"></i><span class="shelf-bar-word">{% translate "Month" %}</span>
@@ -19,7 +19,7 @@ A plain GET form: the reading ends up in the address; scripting only hides the b
 
 <form class="shelf-controls" method="get">
     <input type="hidden" name="tab" value="calendar">
-    {% comment %}Widening the scopes keeps the asked shape, including none (width decides).{% endcomment %}
+    {% comment %}Picking keeps the asked shape, including none (width decides).{% endcomment %}
     {% if calendar.view != 'auto' %}
     <input type="hidden" name="view" value="{{ calendar.view }}">
     {% endif %}
@@ -38,19 +38,14 @@ A plain GET form: the reading ends up in the address; scripting only hides the b
                 {% endif %}
             </span>
         </summary>
-        <div class="shelf-settings-panel">
-            {% include 'moviebuff/components/kind_choice.html' with kind=calendar.kind %}
-            {% comment %}"Watching" is not among them: a calendar of what is coming must include series in progress.{% endcomment %}
-            <div class="form-check form-check-inline">
-                <input class="form-check-input" type="checkbox" id="cal-watchlist" name="scope"
-                       value="watchlist" {% if calendar.shows_watchlist %}checked{% endif %} data-shelf-control>
-                <label class="form-check-label" for="cal-watchlist">{% translate "All of my watchlist" %}</label>
-            </div>
-            <div class="form-check form-check-inline">
-                <input class="form-check-input" type="checkbox" id="cal-watched" name="scope"
-                       value="watched" {% if calendar.shows_watched %}checked{% endif %} data-shelf-control>
-                <label class="form-check-label" for="cal-watched">{% translate "Things I have watched" %}</label>
-            </div>
+        <div class="shelf-settings-panel cal-panel">
+            {% comment %}Read from Settings until the address picks; picking here changes neither Settings nor the feed.{% endcomment %}
+            <input type="hidden" name="picked" value="1">
+            {% include 'moviebuff/components/calendar_choice_group.html' with choices=calendar.choices.releases name="release" label=calendar.choices.releases_label group="releases" %}
+            {% include 'moviebuff/components/calendar_choice_group.html' with choices=calendar.choices.shelves name="shelf" label=calendar.choices.shelves_label group="shelves" %}
+            {% if calendar.differs %}
+            <a class="btn btn-sm btn-link cal-choices-reset" href="?tab=calendar{% if calendar.view != 'auto' %}&amp;view={{ calendar.view }}{% endif %}{% if calendar.shows_month and not calendar.on_this_month %}&amp;month={{ calendar.month|date:'Y-m' }}{% endif %}">{% translate "Reset" %}</a>
+            {% endif %}
             <button class="btn btn-sm btn-primary shelf-controls-apply" type="submit">{% translate "Apply" %}</button>
         </div>
     </details>
@@ -62,5 +57,6 @@ A plain GET form: the reading ends up in the address; scripting only hides the b
     {% blocktranslate with flag=calendar.flag country=calendar.country_name trimmed %}
     Cinema, streaming and disc dates for {{ flag }} {{ country }}.
     {% endblocktranslate %}
-    <a href="{% url 'settings' %}?tab=account">{% translate "Change" %}</a>
+    <span class="text-nowrap"><a href="{% url 'settings' %}?tab=account#calendar">{% translate "Change" %}</a>
+    · <a href="{% url 'settings' %}?tab=account#calendar-feed">{% translate "Subscribe" %}</a></span>
 </p>

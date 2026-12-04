@@ -1,0 +1,12 @@
+{% comment %}One group of calendar choices as toggle buttons. Takes `choices` (`moviebuff.calendar_choices.choice_rows()`), `name`, `label`, `group`.
+A phone shows the short word where there is one; the full name stays in the checkbox's label for whoever does not read it by eye.{% endcomment %}
+<div class="cal-choices-row">
+    <span class="cal-choices-label" aria-hidden="true">{{ label }}</span>
+    <div class="btn-group btn-group-sm cal-choices cal-choices-{{ group }}" role="group" aria-label="{{ label }}">
+        {% for choice in choices %}
+        <input class="btn-check" type="checkbox" name="{{ name }}" value="{{ choice.value }}" id="cal-{{ name }}-{{ choice.value }}"
+               aria-label="{{ choice.label }}" autocomplete="off"{% if choice.on %} checked{% endif %} data-shelf-control>
+        <label class="btn btn-outline-secondary" for="cal-{{ name }}-{{ choice.value }}" title="{{ choice.label }}">{% if choice.icon %}<i class="bi bi-{{ choice.icon }}" aria-hidden="true"></i>{% endif %}<span class="cal-choice-full">{{ choice.label }}</span>{% if choice.short %}<span class="cal-choice-short">{{ choice.short }}</span>{% endif %}</label>
+        {% endfor %}
+    </div>
+</div>

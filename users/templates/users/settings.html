@@ -3,7 +3,7 @@
 
 {% block page_title %}{% translate "Settings" %}{% endblock %}
 {% comment %}Whatever the tab: tabs open in place, and the head is never swapped.{% endcomment %}
-{% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet">{% endblock %}
+{% block head_extra %}<link href="{% static 'css/services.css' %}" rel="stylesheet"><link href="{% static 'users/calendar.css' %}" rel="stylesheet">{% endblock %}
 
 {% block content %}
 <h1 class="h3 mb-4">{% translate "Settings" %}</h1>
@@ -81,17 +81,6 @@
       <label class="form-check-label" for="id_swipes_tabs">{% translate "Swipe between tabs" %}</label>
     </div>
   </div>
-  <div class="mb-3">
-    <label for="id_country" class="form-label">{% translate "Release dates for" %}</label>
-    <select class="form-select" id="id_country" name="country">
-      {% comment %}Empty is not "France": it is no choice, which lets the language keep deciding.{% endcomment %}
-      <option value=""{% if not profile.country %} selected{% endif %}>{% translate "Follow the language I read in" %}</option>
-      {% for entry in countries %}
-      <option value="{{ entry.code }}"{% if entry.code == profile.country %} selected{% endif %}>{{ entry.flag }} {{ entry.name }}</option>
-      {% endfor %}
-    </select>
-    <div class="form-text">{% translate "A movie opens on a different day in each country. This is the one your calendar counts from." %}</div>
-  </div>
   <fieldset class="border-top pt-3 mt-4 mb-3">
     <legend class="h6">{% translate "Tracking" %}</legend>
     <div class="form-check form-switch">
@@ -127,11 +116,32 @@
     {% endfor %}
   </fieldset>
   {% endif %}
-  <div class="d-flex flex-wrap gap-2 align-items-center">
-    <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
-    <a class="btn btn-link" href="{% url 'password_change' %}">{% translate "Change password" %}</a>
-  </div>
+  <fieldset class="border-top pt-3 mt-4 mb-3" id="calendar">
+    <legend class="h6">{% translate "Calendar" %}</legend>
+    <div class="mb-3">
+      <label for="id_country" class="form-label">{% translate "Release dates for" %}</label>
+      <select class="form-select" id="id_country" name="country">
+        {% comment %}Empty is not "France": it is no choice, which lets the language keep deciding.{% endcomment %}
+        <option value=""{% if not profile.country %} selected{% endif %}>{% translate "Follow the language I read in" %}</option>
+        {% for entry in countries %}
+        <option value="{{ entry.code }}"{% if entry.code == profile.country %} selected{% endif %}>{{ entry.flag }} {{ entry.name }}</option>
+        {% endfor %}
+      </select>
+      <div class="form-text">{% translate "A movie opens on a different day in each country. This is the one your calendar counts from." %}</div>
+    </div>
+    {% comment %}What the calendar opens on and what a calendar app gets; a hidden field says the boxes were sent.{% endcomment %}
+    <input type="hidden" name="calendar_choices_shown" value="1">
+    {% include 'users/components/calendar_choice_boxes.html' with choices=calendar_choices.releases name="release" label=calendar_choices.releases_label group="releases" %}
+    {% include 'users/components/calendar_choice_boxes.html' with choices=calendar_choices.shelves name="shelf" label=calendar_choices.shelves_label group="shelves" %}
+  </fieldset>
+  <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
 </form>
+
+<section class="border-top pt-3 mt-4" id="calendar-feed" aria-labelledby="calendar-feed-title">
+  <h2 class="h6" id="calendar-feed-title">{% translate "Calendar subscription" %}</h2>
+  {% url 'settings' as settings_path %}
+  {% include 'users/components/calendar_feed.html' with feed=calendar_feed next=settings_path|add:"?tab=account#calendar-feed" %}
+</section>
 
 <section class="border-top pt-3 mt-4" aria-labelledby="export-title">
   <h2 class="h6" id="export-title">{% translate "Your data" %}</h2>

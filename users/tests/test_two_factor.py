@@ -424,9 +424,12 @@ class TurningItOnTests(TestCase):
         self.assertEqual(elsewhere.get(reverse("settings")).status_code, 302)
         self.assertEqual(self.client.get(reverse("settings")).status_code, 200)
 
-    def test_the_settings_panel_says_where_it_stands(self):
+    def test_the_settings_panel_says_where_it_stands_and_alone_offers_the_password(self):
         off = self.client.get(reverse("settings") + "?tab=security")
         self.assertContains(off, reverse("two_factor_enrol"))
+        self.assertContains(off, reverse("password_change"))
+        account = self.client.get(reverse("settings") + "?tab=account")
+        self.assertNotContains(account, reverse("password_change"))
 
         two_factor_on(self.member)
         on = self.client.get(reverse("settings") + "?tab=security")

@@ -8,22 +8,25 @@ from urllib.parse import urlencode
 
 from django.urls import reverse
 from django.utils.formats import get_format
-from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 
 from fedi.services.tv import episode_code
+from moviebuff.calendar_choices import (
+    BROADCAST,
+    FILM_RELEASES,
+    PICKED,
+    RELEASE_FIELD,
+    RELEASE_KINDS,
+    SHELF_FIELD,
+    SHELF_WORDS,
+    asked_choices,
+    choice_rows,
+    summary,
+)
 from moviebuff.facts import flag
 from moviebuff.iso_names import country_name
 from moviebuff.pagination import page_of
-from moviebuff.shelves import (
-    KIND_NAMES,
-    MOVIE,
-    SERIES,
-    WATCHED,
-    WATCHING,
-    WATCHLIST,
-    asked_kind,
-)
+from moviebuff.sensitive_titles import shown_to
+from moviebuff.shelves import MOVIE, SERIES, WATCHED, WATCHING, WATCHLIST
 from moviebuff.where_to_watch import watch_offers
 from movies.models import MovieRelease, Watchlist
 from movies.selectors import films_dated_in, releases_between, watched_movies
@@ -41,10 +44,6 @@ MONTH = "month"
 # knows the width.
 AUTO = "auto"
 
-# Optional additions to the calendar; "Watching" is not one: a series under way always belongs on
-# it.
-SCOPES = (WATCHED, WATCHLIST)
-
 # Anchored on today and rolling: a month window would leave the agenda three days long on the 28th.
 PAST_DAYS = 7
 AHEAD_DAYS = 365
@@ -54,53 +53,57 @@ ENTRIES_PER_PAGE = 30
 # Pills per day of the month grid before "N more"; four fit a phone-width cell.
 MONTH_CELL_PILLS = 4
 
-# The four kinds of arrival and their glyph; the glyph also tells a film from an episode.
-BROADCAST = "broadcast"
-RELEASE_KINDS = {
-    MovieRelease.CINEMA: ("ticket-perforated", _("In cinemas")),
-    MovieRelease.DIGITAL: ("cloud-arrow-down", _("Streaming")),
-    MovieRelease.PHYSICAL: ("disc", _("On disc")),
-    BROADCAST: ("broadcast", _("On air")),
-}
-
-# A title's standing as one word, on the entry because a pill's hover text has no badge; same msgids
-# as the badge.
-SHELF_WORDS = {
-    WATCHING: pgettext_lazy("activity badge", "Watching"),
-    WATCHLIST: pgettext_lazy("activity badge", "Watchlist"),
-    WATCHED: pgettext_lazy("activity badge", "Watched"),
-}
-
 # One badge per title on two shelves: under way beats meant to be watched, which beats finished.
 _SHELF_ORDER = (WATCHING, WATCHLIST, WATCHED)
 
 
-def reading(request, today):
+def reading(request, today, saved):
     """Return how the address asks for the calendar to be read; unreadable values fall back.
 
-    The month is a desk's shape: asking for it gives :data:`AUTO`, which picks by width.
+    Without choices of its own the address reads the ``saved`` ones. The month is a desk's shape:
+    asking for it gives :data:`AUTO`, which picks by width.
     """
     asked_view = request.GET.get("view", "")
-    view = AGENDA if asked_view == AGENDA else AUTO
-    asked = set(request.GET.getlist("scope"))
-    scopes = tuple(scope for scope in SCOPES if scope in asked)
-    kind = asked_kind(request)
-    month = _asked_month(request.GET.get("month", ""), today)
-    carried = [("scope", scope) for scope in scopes] + ([("kind", kind)] if kind else [])
+    releases, shelves = asked_choices(request.GET) if PICKED in request.GET else saved
+    return _reading(
+        view=AGENDA if asked_view == AGENDA else AUTO,
+        releases=releases,
+        shelves=shelves,
+        saved=saved,
+        month=_asked_month(request.GET.get("month", ""), today),
+        today=today,
+    )
+
+
+def subscribed_reading(today, saved):
+    """The reading a subscribed calendar app gets: the agenda of the ``saved`` choices."""
+    releases, shelves = saved
+    return _reading(
+        view=AGENDA,
+        releases=releases,
+        shelves=shelves,
+        saved=saved,
+        month=today.replace(day=1),
+        today=today,
+    )
+
+
+def _reading(*, view, releases, shelves, saved, month, today):
+    differs = (releases, shelves) != tuple(saved)
+    carried = [(PICKED, "1")] if differs else []
+    if differs:
+        carried += [(RELEASE_FIELD, kind) for kind in releases]
+        carried += [(SHELF_FIELD, shelf) for shelf in shelves]
     return {
         "view": view,
         # Which shapes this reading draws: both under AUTO.
         "shows_agenda": view in (AUTO, AGENDA),
         "shows_month": view in (AUTO, MONTH),
-        "scopes": scopes,
-        "shows_watched": WATCHED in scopes,
-        "shows_watchlist": WATCHLIST in scopes,
-        "kind": kind,
-        "summary": [
-            *([KIND_NAMES[kind]] if kind else []),
-            *([_("All of my watchlist")] if WATCHLIST in scopes else []),
-            *([_("Things I have watched")] if WATCHED in scopes else []),
-        ],
+        "releases": releases,
+        "shelves": shelves,
+        "choices": choice_rows(releases, shelves),
+        "differs": differs,
+        "summary": summary(releases, shelves, saved),
         # What every link that walks or reshapes the calendar takes along.
         "carried": f"&{urlencode(carried)}" if carried else "",
         "today": today,
@@ -171,45 +174,53 @@ def weekday_heads(month):
     return month_days(month)[:7]
 
 
-def entries(user, *, how, country):
-    """Every release on ``user``'s shelves inside the window, in order, in ten queries at most."""
+def entries(user, *, how, country, leave_out_hidden=False):
+    """Every release on ``user``'s shelves inside the window, in order, in ten queries at most.
+
+    ``leave_out_hidden`` drops the kinds hidden from ``user``, as for a reader who is not them.
+    """
     start, end = window(how)
-    films, film_shelf = _films(user, how) if how["kind"] != SERIES else ({}, {})
-    shows, show_shelf = _shows(user, how) if how["kind"] != MOVIE else ({}, {})
-    found = film_entries(films, film_shelf, country=country, start=start, end=end)
-    if not how["shows_watchlist"]:
-        # By default the watchlist shows only films still to come.
-        found = [
-            entry for entry in found if entry["shelf"] != WATCHLIST or entry["day"] >= how["today"]
-        ]
+    releases, shelves = how["releases"], how["shelves"]
+    reads_films = any(kind in releases for kind in FILM_RELEASES)
+    films, film_shelf = _films(user, shelves) if reads_films else ({}, {})
+    shows, show_shelf = _shows(user, shelves) if BROADCAST in releases else ({}, {})
+    if leave_out_hidden:
+        films = {pk: movie for pk, movie in films.items() if shown_to(user, movie)}
+        shows = {pk: show for pk, show in shows.items() if shown_to(user, show)}
+    found = [
+        entry
+        for entry in film_entries(films, film_shelf, country=country, start=start, end=end)
+        # The watchlist brings only films still to come.
+        if entry["release"] in releases
+        and (entry["shelf"] != WATCHLIST or entry["day"] >= how["today"])
+    ]
     found += _episode_entries(user, shows, show_shelf, start=start, end=end)
     found.sort(key=lambda entry: (entry["day"], entry["title"].casefold(), entry["release"]))
     return found
 
 
-def _films(user, how):
-    """The films on the shelves this reading covers, and which shelf each is on."""
+def _films(user, shelves):
+    """The films on ``shelves``, and which shelf each is on."""
     films, shelf = {}, {}
-    if how["shows_watched"]:
+    if WATCHED in shelves:
         for entry in watched_movies(user):
             films[entry.movie_id] = entry.movie
             shelf[entry.movie_id] = WATCHED
-    rows = Watchlist.objects.live().filter(user=user).select_related("movie")
-    for row in rows:
-        films[row.movie_id] = row.movie
-        shelf[row.movie_id] = WATCHLIST
+    if WATCHLIST in shelves:
+        rows = Watchlist.objects.live().filter(user=user).select_related("movie")
+        for row in rows:
+            films[row.movie_id] = row.movie
+            shelf[row.movie_id] = WATCHLIST
     return films, shelf
 
 
-def _shows(user, how):
-    """The series on the shelves this reading covers, and which shelf each is on."""
+def _shows(user, shelves):
+    """The series on ``shelves``, and which shelf each is on."""
     shows, shelf = {}, {}
-    reading_order = [(WATCHED, watched_shows if how["shows_watched"] else None)]
-    reading_order.append((WATCHLIST, watchlist_shows if how["shows_watchlist"] else None))
-    # Last, so that it wins: a series under way is the strongest fact a shelf holds.
-    reading_order.append((WATCHING, watching_shows))
-    for state, read in reading_order:
-        if read is None:
+    # Watching last, so that it wins: a series under way is the strongest fact a shelf holds.
+    readers = ((WATCHED, watched_shows), (WATCHLIST, watchlist_shows), (WATCHING, watching_shows))
+    for state, read in readers:
+        if state not in shelves:
             continue
         for show, _when in read(user):
             shows[show.id] = show

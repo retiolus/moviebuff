@@ -9,7 +9,8 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from fedi.services.tv import episode_code, names_only_the_number
-from moviebuff.calendar import RELEASE_KINDS, film_entries
+from moviebuff.calendar import film_entries
+from moviebuff.calendar_choices import RELEASE_KINDS
 from moviebuff.calendar_freshness import queue_warm
 from moviebuff.countries import reference_country
 from moviebuff.shelves import WATCHLIST

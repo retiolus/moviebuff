@@ -1,8 +1,15 @@
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import path, re_path
 from django.views.generic.base import RedirectView
 
-from . import views, views_export, views_leaving, views_sign_up, views_two_factor
+from . import (
+    views,
+    views_calendar,
+    views_export,
+    views_leaving,
+    views_sign_up,
+    views_two_factor,
+)
 from .forms import PasswordChangeWithCodeForm
 from .views import logout_view
 
@@ -51,6 +58,12 @@ urlpatterns = [
         name="account_leaving_cancel",
     ),
     path("settings/export/", views_export.data_export, name="data_export"),
+    path("settings/calendar/", views_calendar.calendar_feed_manage, name="calendar_feed_manage"),
+    re_path(
+        r"^calendar/(?P<token>[A-Za-z0-9_-]{20,64})\.ics$",
+        views_calendar.calendar_feed,
+        name="calendar_feed",
+    ),
     path(
         "settings/export/<int:pk>/download/",
         views_export.data_export_download,

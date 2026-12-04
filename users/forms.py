@@ -352,3 +352,10 @@ class PasswordChangeWithCodeForm(PasswordChangeForm):
         if verify_second_factor(self.user, code) is None:
             self.add_error("code", why_refused(in_the_way))
         return cleaned
+
+
+class CalendarFeedForm(forms.Form):
+    OPEN = "open"
+    CLOSE = "close"
+
+    action = forms.ChoiceField(choices=[(OPEN, OPEN), (CLOSE, CLOSE)])

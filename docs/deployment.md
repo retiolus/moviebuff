@@ -128,6 +128,20 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   never an outbox nor a request carrying a cookie; leave out `proxy_cache_valid`, which would keep
   what the application does not mark public, and `proxy_cache_use_stale updating`, which keeps
   serving a deleted post.
+- Behind a bot challenge such as Anubis, let the calendar feeds through: calendar apps call
+  themselves Mozilla and cannot pass one. Keep your per-address `limit_req` on it, and its path,
+  which holds a secret, out of the access log:
+
+  ```nginx
+  location ~ "^/calendar/[A-Za-z0-9_-]{20,64}\.ics$" {
+      access_log off;
+      proxy_pass http://127.0.0.1:8000;
+      proxy_set_header Host              $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+      proxy_read_timeout 60s;
+  }
+  ```
 
 ## Upgrade
 

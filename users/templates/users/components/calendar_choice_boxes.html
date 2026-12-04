@@ -1,0 +1,12 @@
+{% comment %}One group of calendar choices as checkboxes. Takes `choices` (`moviebuff.calendar_choices.choice_rows()`), `name`, `label`, `group`.{% endcomment %}
+<fieldset class="mb-2">
+  <legend class="form-label small fw-semibold mb-1">{{ label }}</legend>
+  <div class="cal-boxes cal-boxes-{{ group }}">
+    {% for choice in choices %}
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="id_{{ name }}_{{ choice.value }}" name="{{ name }}" value="{{ choice.value }}"{% if choice.on %} checked{% endif %}>
+      <label class="form-check-label" for="id_{{ name }}_{{ choice.value }}">{% if choice.icon %}<i class="bi bi-{{ choice.icon }} me-1 text-body-secondary" aria-hidden="true"></i>{% endif %}{{ choice.label }}</label>
+    </div>
+    {% endfor %}
+  </div>
+</fieldset>

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 23:13+0100\n"
+"POT-Creation-Date: 2026-12-04 18:59+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7783,37 +7783,37 @@ msgstr ""
 msgid "Your appeal is sent. The moderators answer it on this page."
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "In cinemas"
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "Streaming"
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "On disc"
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 msgid "On air"
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: tv/templates/tv/components/log_card.html
 msgctxt "activity badge"
 msgid "Watching"
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 #: moviebuff/templates/moviebuff/components/watchlist_chip.html
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 msgctxt "activity badge"
 msgid "Watchlist"
 msgstr ""
 
-#: moviebuff/calendar.py
+#: moviebuff/calendar_choices.py
 #: moviebuff/templates/moviebuff/partials/state_badge.html
 #: movies/templates/movies/movie_details.html
 #: tv/templates/tv/components/log_card.html
@@ -7821,14 +7821,42 @@ msgctxt "activity badge"
 msgid "Watched"
 msgstr ""
 
-#: moviebuff/calendar.py
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "All of my watchlist"
+#: moviebuff/calendar_choices.py
+msgctxt "calendar release, short"
+msgid "Cinema"
 msgstr ""
 
-#: moviebuff/calendar.py
-#: moviebuff/templates/moviebuff/components/calendar_controls.html
-msgid "Things I have watched"
+#: moviebuff/calendar_choices.py
+msgctxt "calendar release, short"
+msgid "Online"
+msgstr ""
+
+#: moviebuff/calendar_choices.py
+msgctxt "calendar release, short"
+msgid "Disc"
+msgstr ""
+
+#: moviebuff/calendar_choices.py
+msgctxt "calendar release, short"
+msgid "Episodes"
+msgstr ""
+
+#: moviebuff/calendar_choices.py tv/templates/tv/season_detail.html
+msgid "Episodes"
+msgstr ""
+
+#: moviebuff/calendar_choices.py
+msgid "Releases"
+msgstr ""
+
+#: moviebuff/calendar_choices.py
+msgctxt "calendar shelves"
+msgid "From"
+msgstr ""
+
+#: moviebuff/calendar_ical.py
+#: users/templates/users/components/calendar_entry.html
+msgid "first anywhere"
 msgstr ""
 
 #: moviebuff/catalogue_language.py
@@ -8521,6 +8549,10 @@ msgid "Filter"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Reset"
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
 #: moviebuff/templates/moviebuff/components/shelf_controls.html
 msgid "Apply"
 msgstr ""
@@ -8528,6 +8560,10 @@ msgstr ""
 #: moviebuff/templates/moviebuff/components/calendar_controls.html
 #, python-format
 msgid "Cinema, streaming and disc dates for %(flag)s %(country)s."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/components/calendar_controls.html
+msgid "Subscribe"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/circle.html
@@ -8590,14 +8626,17 @@ msgid "Share link…"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/link_entries.html
+#: users/templates/users/components/calendar_feed.html
 msgid "Link copied"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/link_entries.html
+#: users/templates/users/components/calendar_feed.html
 msgid "Couldn't copy"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/components/link_entries.html
+#: users/templates/users/components/calendar_feed.html
 msgid "Copy link"
 msgstr ""
 
@@ -8714,6 +8753,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: moviebuff/templates/moviebuff/components/profile_tabs.html
+#: users/templates/users/settings.html
 msgid "Calendar"
 msgstr ""
 
@@ -11522,10 +11562,6 @@ msgid "First aired %(aired)s"
 msgstr ""
 
 #: tv/templates/tv/season_detail.html
-msgid "Episodes"
-msgstr ""
-
-#: tv/templates/tv/season_detail.html
 msgid "No episodes are catalogued yet."
 msgstr ""
 
@@ -11910,8 +11946,34 @@ msgstr ""
 msgid "Keep my account"
 msgstr ""
 
-#: users/templates/users/components/calendar_entry.html
-msgid "first anywhere"
+#: users/templates/users/components/calendar_feed.html
+msgid "Calendar address"
+msgstr ""
+
+#: users/templates/users/components/calendar_feed.html
+msgid "Anyone holding it can read your calendar."
+msgstr ""
+
+#: users/templates/users/components/calendar_feed.html
+msgid "Calendar app"
+msgstr ""
+
+#: users/templates/users/components/calendar_feed.html
+msgid "Change the address? Your calendar app stops updating until you give it the new one."
+msgstr ""
+
+#: users/templates/users/components/calendar_feed.html
+msgid "New address"
+msgstr ""
+
+#: users/templates/users/components/calendar_feed.html
+#: users/templates/users/components/security_panel.html
+#: users/templates/users/two_factor_off.html
+msgid "Turn off"
+msgstr ""
+
+#: users/templates/users/components/calendar_feed.html
+msgid "Create an address"
 msgstr ""
 
 #: users/templates/users/components/calendar_month.html
@@ -11936,7 +11998,6 @@ msgid "Track, rate, and share what you watch."
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
-#: users/templates/users/settings.html
 msgid "Change password"
 msgstr ""
 
@@ -11963,11 +12024,6 @@ msgstr[1] ""
 #: users/templates/users/components/security_panel.html
 #: users/templates/users/two_factor_renew.html
 msgid "Make new backup codes"
-msgstr ""
-
-#: users/templates/users/components/security_panel.html
-#: users/templates/users/two_factor_off.html
-msgid "Turn off"
 msgstr ""
 
 #: users/templates/users/components/security_panel.html
@@ -12580,18 +12636,6 @@ msgid "Swipe between tabs"
 msgstr ""
 
 #: users/templates/users/settings.html
-msgid "Release dates for"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "Follow the language I read in"
-msgstr ""
-
-#: users/templates/users/settings.html
-msgid "A movie opens on a different day in each country. This is the one your calendar counts from."
-msgstr ""
-
-#: users/templates/users/settings.html
 msgid "Tracking"
 msgstr ""
 
@@ -12613,6 +12657,22 @@ msgstr ""
 
 #: users/templates/users/settings.html
 msgid "What people say about an episode you have not reached yet stays folded until you open it, on the series you are watching or mean to watch."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Release dates for"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Follow the language I read in"
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "A movie opens on a different day in each country. This is the one your calendar counts from."
+msgstr ""
+
+#: users/templates/users/settings.html
+msgid "Calendar subscription"
 msgstr ""
 
 #: users/templates/users/settings.html
@@ -12892,6 +12952,18 @@ msgid "%(count)d follow request accepted."
 msgid_plural "%(count)d follow requests accepted."
 msgstr[0] ""
 msgstr[1] ""
+
+#: users/views_calendar.py
+msgid "That did not work. Try again."
+msgstr ""
+
+#: users/views_calendar.py
+msgid "Address changed."
+msgstr ""
+
+#: users/views_calendar.py
+msgid "Turned off."
+msgstr ""
 
 #: users/views_export.py
 #, python-format

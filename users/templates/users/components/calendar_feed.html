@@ -1,0 +1,37 @@
+{% load i18n %}
+{% if feed %}
+<input type="text" class="form-control form-control-sm font-monospace mb-1" readonly
+       aria-label="{% translate 'Calendar address' %}" aria-describedby="calendar-feed-holder" value="{{ feed.https }}">
+<div class="form-text mb-2" id="calendar-feed-holder">{% translate "Anyone holding it can read your calendar." %}</div>
+<div class="d-flex flex-wrap gap-2 align-items-center">
+  <button type="button" class="btn btn-sm btn-primary link-copy" data-copy-link="{{ feed.https }}"
+          data-copied-label="{% translate 'Link copied' %}" data-refused-label="{% translate "Couldn't copy" %}">
+    <i class="bi bi-clipboard" aria-hidden="true"></i> <span class="link-copy-label">{% translate "Copy link" %}</span>
+  </button>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ feed.webcals }}">{% translate "Calendar app" %}</a>
+  <a class="btn btn-sm btn-outline-secondary" href="https://calendar.google.com/calendar/r?cid={{ feed.webcal|urlencode:'' }}"
+     target="_blank" rel="noopener noreferrer">Google Calendar{% include 'imports/components/new_tab.html' %}</a>
+  {% translate "Change the address? Your calendar app stops updating until you give it the new one." as confirm_renew %}
+  <form method="post" action="{% url 'calendar_feed_manage' %}" data-confirm="{{ confirm_renew }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="open">
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary">{% translate "New address" %}</button>
+  </form>
+  <form method="post" action="{% url 'calendar_feed_manage' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="close">
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-sm btn-outline-danger">{% translate "Turn off" %}</button>
+  </form>
+</div>
+{% else %}
+<form method="post" action="{% url 'calendar_feed_manage' %}">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="open">
+  <input type="hidden" name="next" value="{{ next }}">
+  <button type="submit" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-calendar-plus" aria-hidden="true"></i> {% translate "Create an address" %}
+  </button>
+</form>
+{% endif %}

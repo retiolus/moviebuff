@@ -322,6 +322,19 @@ class UserProfile(models.Model):
     notification_sound = models.CharField(
         max_length=10, choices=NotificationSound.choices, default=NotificationSound.DING
     )
+    # Secret in the feed's address and its only access control; empty means no feed.
+    calendar_token = models.CharField(max_length=64, blank=True, default="", db_default="")
+    # What the feed holds and the calendar opens on; null keeps the defaults.
+    calendar_choices = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["calendar_token"],
+                condition=~models.Q(calendar_token=""),
+                name="users_profile_calendar_token_unique",
+            )
+        ]
 
     def __str__(self):
         return f"Profile of {self.user}"

@@ -9,7 +9,6 @@ from django.utils import timezone, translation
 from moviebuff.calendar import (
     AGENDA,
     AUTO,
-    BROADCAST,
     MONTH,
     MONTH_CELL_PILLS,
     entries,
@@ -18,6 +17,7 @@ from moviebuff.calendar import (
     reading,
     window,
 )
+from moviebuff.calendar_choices import BROADCAST, DEFAULT_RELEASES, DEFAULT_SHELVES
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
 from movies.models import Movie, MovieRelease, Watched, Watchlist
 from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
@@ -25,17 +25,27 @@ from tv.models import TvEpisode, TvProgress, TvSeason, TvShow, TvWatchlist
 TODAY = datetime.date(2026, 9, 6)
 
 
+SAVED = (DEFAULT_RELEASES, DEFAULT_SHELVES)
+
+
 def a_reading(**asked):
     request = RequestFactory().get("/", asked)
-    return reading(request, TODAY)
+    return reading(request, TODAY, SAVED)
+
+
+def picking(*, release=DEFAULT_RELEASES, shelf=DEFAULT_SHELVES):
+    """What the page's toggles send."""
+    return {"picked": "1", "release": list(release), "shelf": list(shelf)}
 
 
 class ReadingTheAddressTests(SimpleTestCase):
-    def test_it_names_no_shape_and_no_extra_shelf(self):
+    def test_it_names_no_shape_and_reads_the_saved_choices(self):
         how = a_reading()
 
         self.assertEqual(how["view"], AUTO)
-        self.assertEqual(how["scopes"], ())
+        self.assertEqual((how["releases"], how["shelves"]), SAVED)
+        self.assertFalse(how["differs"])
+        self.assertEqual(how["carried"], "")
 
     def test_naming_no_shape_draws_both_for_the_width_to_pick(self):
         how = a_reading()
@@ -61,13 +71,29 @@ class ReadingTheAddressTests(SimpleTestCase):
     def test_a_view_nobody_minted_leaves_the_width_to_decide(self):
         self.assertEqual(a_reading(view="spiral")["view"], AUTO)
 
-    def test_a_scope_nobody_offers_is_dropped_and_the_rest_kept(self):
-        how = a_reading(scope=["watched", "dropped"])
+    def test_a_choice_nobody_offers_is_dropped_and_the_rest_kept(self):
+        how = a_reading(picked="1", release=["vinyl", "cinema"], shelf=["watched", "dropped"])
 
-        self.assertEqual(how["scopes"], (WATCHED,))
+        self.assertEqual((how["releases"], how["shelves"]), (("cinema",), (WATCHED,)))
 
-    def test_the_scopes_come_back_in_one_order_however_they_were_asked(self):
-        self.assertEqual(a_reading(scope=["watchlist", "watched"])["scopes"], (WATCHED, WATCHLIST))
+    def test_the_choices_come_back_in_one_order_however_they_were_asked(self):
+        how = a_reading(**picking(shelf=[WATCHED, WATCHLIST]))
+
+        self.assertEqual(how["shelves"], (WATCHLIST, WATCHED))
+
+    def test_a_pick_is_carried_along_only_while_it_differs_from_the_saved_one(self):
+        self.assertEqual(a_reading(**picking())["carried"], "")
+
+        how = a_reading(**picking(shelf=[WATCHED]))
+
+        self.assertTrue(how["differs"])
+        self.assertTrue(how["carried"].startswith("&picked=1&release=cinema"))
+        self.assertTrue(how["carried"].endswith("&shelf=watched"))
+
+    def test_an_address_that_picks_nothing_holds_nothing(self):
+        how = a_reading(picked="1")
+
+        self.assertEqual((how["releases"], how["shelves"]), ((), ()))
 
     def test_a_month_nobody_minted_falls_back_to_this_one(self):
         for asked in ("", "banana", "2026-13", "0900-01"):
@@ -130,13 +156,19 @@ class FilmEntriesTests(TestCase):
 
         self.assertEqual(len({entry["key"] for entry in self._found()}), 2)
 
-    def test_a_film_that_already_opened_waits_for_the_watchlist_in_full(self):
+    def test_a_film_that_already_opened_leaves_the_watchlist_s_calendar(self):
         self.movie.release_date = datetime.date(2026, 9, 1)
         self.movie.save()
         Watchlist.objects.create(user=self.user, movie=self.movie)
 
         self.assertNotIn(MovieRelease.CINEMA, [e["release"] for e in self._found()])
-        self.assertIn(MovieRelease.CINEMA, [e["release"] for e in self._found(scope=["watchlist"])])
+
+    def test_a_kind_of_release_left_out_takes_its_lines_with_it(self):
+        Watchlist.objects.create(user=self.user, movie=self.movie)
+
+        found = self._found(**picking(release=[MovieRelease.DIGITAL]))
+
+        self.assertEqual([entry["release"] for entry in found], [MovieRelease.DIGITAL])
 
     def test_nothing_watched_is_shown_until_it_is_asked_for(self):
         Watched.objects.create(
@@ -146,7 +178,7 @@ class FilmEntriesTests(TestCase):
         )
 
         self.assertEqual(self._found(), [])
-        self.assertTrue(self._found(scope=["watched"]))
+        self.assertTrue(self._found(**picking(shelf=[WATCHED])))
 
     def test_a_date_for_the_reader_country_outranks_the_worldwide_one(self):
         Watchlist.objects.create(user=self.user, movie=self.movie)
@@ -220,6 +252,7 @@ class EpisodeEntriesTests(TestCase):
         self.assertEqual(found[0]["detail"], "S03E02")
         self.assertEqual(found[0]["shelf"], WATCHING)
         self.assertEqual(found[0]["release"], BROADCAST)
+        self.assertEqual(self._found(**picking(release=[MovieRelease.CINEMA])), [])
 
     def test_an_episode_with_no_air_date_has_no_day_to_sit_on(self):
         TvProgress.objects.create(user=self.user, show=self.show, state=TvProgress.WATCHING)
@@ -272,7 +305,7 @@ class EpisodeEntriesTests(TestCase):
             season=self.season, episode_number=2, air_date=datetime.date(2026, 9, 18)
         )
 
-        found = self._found(scope=["watchlist"])
+        found = self._found()
 
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0]["shelf"], WATCHING)
@@ -285,14 +318,14 @@ class EpisodeEntriesTests(TestCase):
 
         self.assertEqual(self._found()[0]["where"], "Apple TV+")
 
-    def test_a_series_only_on_the_watchlist_waits_to_be_asked_for(self):
+    def test_a_series_only_on_the_watchlist_is_there_until_the_watchlist_is_left_out(self):
         TvWatchlist.objects.create(user=self.user, show=self.show)
         TvEpisode.objects.create(
             season=self.season, episode_number=2, air_date=datetime.date(2026, 9, 18)
         )
 
-        self.assertEqual(self._found(), [])
-        self.assertEqual(self._found(scope=["watchlist"])[0]["shelf"], WATCHLIST)
+        self.assertEqual(self._found()[0]["shelf"], WATCHLIST)
+        self.assertEqual(self._found(**picking(shelf=[WATCHING])), [])
 
 
 class MonthGridTests(TestCase):

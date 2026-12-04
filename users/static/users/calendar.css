@@ -63,26 +63,38 @@
 .cal-title:hover,
 .cal-title:focus-visible { text-decoration: underline; }
 
+/* A gap, not a margin: an episode code pushed to the next line starts flush with the title. */
+.cal-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.4rem;
+}
+
 .cal-code {
-    margin-left: 0.4rem;
     font-size: 0.8125rem;
     font-variant-numeric: tabular-nums;
     color: var(--mb-ink-muted);
 }
 
+/* Every part opens with its dot, pulled into a strip that is clipped: a part starting a line
+   shows none, so a wrap never leaves a dot hanging. */
 .cal-sub {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.35rem;
     margin-top: 0.15rem;
+    margin-left: -1rem;
+    clip-path: inset(0 0 0 1rem);
     font-size: 0.8125rem;
     color: var(--mb-ink-muted);
 }
 
-.cal-sub > * + *::before {
+.cal-sub > *::before {
     content: "·";
-    margin-right: 0.35rem;
+    display: inline-block;
+    width: 1rem;
+    text-align: center;
 }
 
 .cal-note { color: var(--mb-ink-strong); }
@@ -250,4 +262,124 @@
 .cal-title:focus-visible {
     outline: 2px solid var(--mb-accent);
     outline-offset: 2px;
+}
+
+/* The calendar's choices: a ticked one wears the accent's edge, in either theme. */
+.cal-choices > .btn { --bs-btn-active-border-color: var(--mb-accent); }
+
+.cal-choices > .btn i { margin-right: 0.25rem; }
+
+.cal-choice-short,
+.cal-choices-label { display: none; }
+
+/* Folded behind Filter: one joined row per group, 38 px drawn and 44 px to the thumb; the releases
+   as a glyph above a short word, so four fit across 360 px. */
+@media (max-width: 991.98px) {
+    /* Wide enough apart that no two hit areas overlap. */
+    .cal-panel { gap: 0.75rem; }
+
+    .cal-choices-row {
+        display: flex;
+        flex-direction: column;
+        gap: 0.375rem;
+    }
+
+    .cal-choices-label {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--mb-ink-muted);
+    }
+
+    .shelf-settings-panel .cal-choices {
+        display: flex;
+        width: 100%;
+    }
+
+    .shelf-settings-panel .cal-choices > .btn {
+        display: flex;
+        flex: 1 1 0;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        height: 2.375rem;
+        padding: 0 0.25rem;
+        font-size: 0.75rem;
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+
+    .shelf-settings-panel .cal-choices > .btn::after {
+        content: "";
+        position: absolute;
+        inset: -3px 0;
+    }
+
+    .shelf-settings-panel .cal-choices-releases > .btn {
+        flex-direction: column;
+        gap: 0.125rem;
+    }
+
+    .shelf-settings-panel .cal-choices-releases > .btn i {
+        margin: 0;
+        font-size: 0.9rem;
+    }
+
+    .cal-choices-releases .cal-choice-full { display: none; }
+
+    .cal-choices-releases .cal-choice-short { display: inline; }
+
+    .shelf-settings-panel .cal-choices-reset {
+        position: relative;
+        display: inline-flex;
+        align-self: flex-start;
+        align-items: center;
+        height: 2rem;
+        padding: 0;
+        font-size: 0.875rem;
+    }
+
+    .shelf-settings-panel .cal-choices-reset::after {
+        content: "";
+        position: absolute;
+        inset: -6px -8px;
+    }
+}
+
+/* Settings: the same two groups, two by two and three across on a phone, in columns on a desk. */
+.cal-boxes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+}
+
+.cal-boxes-shelves { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.cal-boxes .form-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    margin: 0;
+    padding-left: 0;
+}
+
+.cal-boxes .form-check-input {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+/* The whole row height is the label's, so the tap lands. */
+.cal-boxes .form-check-label {
+    flex: 1 1 auto;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+@media (min-width: 576px) {
+    .cal-boxes,
+    .cal-boxes-shelves { grid-template-columns: repeat(4, 9.5rem); }
 }

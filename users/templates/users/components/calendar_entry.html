@@ -29,8 +29,10 @@
     </span>
 
     <span class="cal-what">
-        <a class="cal-title" href="{{ entry.href }}">{{ entry.title }}</a>
-        {% if entry.detail %}<span class="cal-code">{{ entry.detail }}</span>{% endif %}
+        <span class="cal-name">
+            <a class="cal-title" href="{{ entry.href }}">{{ entry.title }}</a>
+            {% if entry.detail %}<span class="cal-code">{{ entry.detail }}</span>{% endif %}
+        </span>
         {% comment %}Separators come from the stylesheet, so a title with no platform leaves no dangling dot.{% endcomment %}
         <span class="cal-sub">
             <span class="cal-note">{{ entry.note }}</span>
