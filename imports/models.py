@@ -68,6 +68,8 @@ class ImportJob(models.Model):
     lists = models.JSONField(default=list, blank=True)
     # The source could not write everything out: part of the history may be missing.
     partial = models.BooleanField(default=False)
+    # What the scan is sure of is written at once, without a review: a guest's import.
+    unreviewed = models.BooleanField(default=False)
     # Which parts could not be read and why, in the member's language, for a source that says.
     shortfall = models.TextField(blank=True, default="")
     # What the file held that has nowhere to go here, counted by kind: ``{"emotions": 340}``.

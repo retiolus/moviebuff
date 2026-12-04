@@ -1,7 +1,8 @@
 {% load i18n %}
 {% comment %}Tautulli has no export: the file is its API's answer for one member's plays. Takes `road`.{% endcomment %}
 <h3 class="h6">{% translate "With Tautulli" %}</h3>
-<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
+{% url 'import_start' as start_url %}
+<form method="post" action="{% firstof road.action start_url %}" enctype="multipart/form-data">
   {% csrf_token %}
   {{ road.form.source }}
   <ol class="svc-steps">
@@ -16,6 +17,7 @@
       <input type="file" name="{{ road.form.export.html_name }}" id="{{ road.form.export.id_for_label }}"
              class="form-control mb-3" accept="{{ road.source.accepts }}" required>
       {% for error in road.form.export.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+      {% if road.keep %}{% include road.keep with field=road.form.keep %}{% endif %}
       <button type="submit" class="btn btn-primary">{% translate "Read the file" %}</button>
     </li>
   </ol>

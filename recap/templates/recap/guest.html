@@ -1,0 +1,56 @@
+{% extends 'moviebuff/base.html' %}
+{% load i18n static %}
+{% comment %}Drawn from `recap.guest_views.yours`: a visitor's history being read, then their year (the year tab's blocks).{% endcomment %}
+
+{% block page_title %}{% translate "Your recap" %}{% endblock %}
+{% block head_extra %}
+<meta name="robots" content="noindex">
+{% if progress %}<meta http-equiv="refresh" content="5">{% endif %}
+<link href="{% static 'users/year.css' %}" rel="stylesheet">
+<link href="{% static 'recap/offer.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% if progress %}
+<div class="row justify-content-center"><div class="col-md-8 col-lg-6">
+<section class="card shadow-sm" aria-live="polite"><div class="card-body p-4 text-center">
+  <h1 class="h4 mb-2">{% translate "Reading your history" %}</h1>
+  <progress class="year-gauge mb-1" value="{{ progress.done }}" max="{{ progress.total }}">{{ progress.done }} / {{ progress.total }}</progress>
+  <p class="small text-body-secondary mb-0">{% blocktranslate with done=progress.done total=progress.total %}{{ done }} of {{ total }}{% endblocktranslate %}</p>
+</div></section>
+</div></div>
+{% elif job.state == 'failed' or not job %}
+<div class="alert alert-warning" role="alert">{% if job.last_error %}{{ job.last_error }}{% else %}{% translate "Your history could not be read." %}{% endif %}</div>
+<form method="post" action="{% url 'guest_recap_erase' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Start again" %}</button></form>
+{% else %}
+{% with y=year public=False %}
+<section class="recap-offer" aria-live="polite">
+  {% if joining %}
+  <i class="bi bi-envelope-check" aria-hidden="true"></i>
+  <h2>{% translate "Your account is on its way." %}</h2>
+  {% else %}
+  <i class="bi bi-gift" aria-hidden="true"></i>
+  <h2>{% translate "Join MovieBuff to keep and share it" %}</h2>
+  <a class="btn btn-primary" href="{% url 'register' %}">{% translate "Join MovieBuff" %}</a>
+  {% endif %}
+</section>
+{% if y.years|length > 1 %}
+<nav class="btn-group btn-group-sm mb-3" aria-label="{% translate 'Year' %}">
+  {% for each in y.years %}<a class="btn btn-outline-secondary{% if each == y.year %} active{% endif %}" href="?year={{ each }}"{% if each == y.year %} aria-current="page"{% endif %}>{{ each }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if y.starting or y.empty %}
+<p class="text-secondary">{% blocktranslate with year=y.year %}Too few dated viewings in {{ year }} for a recap.{% endblocktranslate %}</p>
+{% else %}
+{% include 'recap/components/year.html' %}
+{% endif %}
+{% endwith %}
+{% if not joining %}
+<form method="post" action="{% url 'guest_recap_erase' %}" class="small text-body-secondary my-4">
+  {% csrf_token %}
+  {% blocktranslate with day=kept_until|date:"j F" %}Kept until {{ day }}, unless you join.{% endblocktranslate %}
+  <button class="btn btn-link btn-sm p-0 align-baseline" type="submit">{% translate "Erase now" %}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

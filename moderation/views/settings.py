@@ -36,6 +36,10 @@ def moderation_settings(request):
             "mode": saved.mode,
             "reason_required": saved.reason_required,
             "closed_message": saved.closed_message,
+            "guest_recaps": saved.guest_recaps,
+            "guest_imports_per_address": saved.guest_imports_per_address,
+            "guest_imports_per_day": saved.guest_imports_per_day,
+            "guest_titles": saved.guest_titles,
         },
     )
     filtering = spam_settings()

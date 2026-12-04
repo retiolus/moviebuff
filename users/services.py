@@ -29,7 +29,9 @@ from .models import (
     AccountOrigin,
     Invite,
     RegistrationMode,
+    Restriction,
     SignUpRequest,
+    UserProfile,
     get_or_create_profile,
 )
 from .selectors_sign_ups import (
@@ -44,6 +46,8 @@ from .selectors_sign_ups import (
 sign_up_waiting = Signal()
 # Sent with the new account as ``member`` when nobody on the staff let it in.
 joined_unapproved = Signal()
+# Sent with the new account as ``member`` and the guest account it takes over as ``guest``.
+guest_joined = Signal()
 
 
 class NameTaken(Exception):
@@ -74,14 +78,29 @@ def ask_to_join(
     invite: Invite | None = None,
     invited_via: AbstractBaseUser | None = None,
     client_ip: str = "",
+    guest: AbstractBaseUser | None = None,
     may_send=lambda: True,
 ) -> SignUpRequest:
     """Keep a sign-up, and send its applicant the link that confirms their address.
 
     An invitation use is held so two sign-ups cannot share its last; ``client_ip`` is shown nowhere.
+    A ``guest`` account's imports go to the new account; its earlier sign-ups are dropped.
     """
     with transaction.atomic():
         _hold_the_name(username)
+        if guest is not None:
+            # Held against the sweep that erases a guest nobody signed up for.
+            kept = (
+                UserProfile.objects.select_for_update()
+                .filter(user=guest, restriction=Restriction.GUEST)
+                .values_list("pk", flat=True)
+                .first()
+            )
+            if kept is not None:
+                # A refusal stays to be read at sign-in.
+                SignUpRequest.objects.filter(guest=guest, refused_at__isnull=True).delete()
+            else:
+                guest = None
         if invite is not None:
             invite = Invite.objects.select_for_update().get(pk=invite.pk)
             if not invite.usable() or not maker_may_invite(invite):
@@ -98,6 +117,7 @@ def ask_to_join(
             invite=invite,
             invited_via=invited_via,
             client_ip=client_ip[:45],
+            guest=guest,
         )
         token = _new_link(asked) if mail.can_send() else ""
         asked.full_clean()
@@ -259,6 +279,8 @@ def accept(asked: SignUpRequest) -> AbstractBaseUser | None:
         profile.save(update_fields=["terms_accepted_at", "invited_by"])
     # Only a sign-up leaves an origin: createsuperuser and the admin leave none.
     AccountOrigin.objects.create(user_id=member.pk, username=member.username, ip=fresh.client_ip)
+    if fresh.guest_id:
+        guest_joined.send(sender=SignUpRequest, member=member, guest=fresh.guest)
     fresh.delete()
     log_evt("sign_up.accepted", username=member.username)
     return member

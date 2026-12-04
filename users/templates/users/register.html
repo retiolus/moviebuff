@@ -25,6 +25,7 @@
           {% elif approval %}
           <p class="small mb-4">{% translate "A moderator approves each new account." %}</p>
           {% endif %}
+          {% if guest %}<p class="small mb-4">{% translate "Your imported history comes with your account." %}</p>{% endif %}
 
           {% if form.non_field_errors %}
             <div class="alert alert-danger" role="alert">

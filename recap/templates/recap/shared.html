@@ -1,5 +1,5 @@
 {% extends 'moviebuff/base.html' %}
-{% load static i18n sign_ups %}
+{% load static i18n sign_ups recap_tags %}
 
 {% comment %}The year tab's blocks with `public` set. Kept out of search engines by the view's header and the tag below.{% endcomment %}
 
@@ -21,32 +21,7 @@
 
 {% block content %}
 {% with y=year public=True %}
-<section class="card shadow-sm mb-4 overflow-hidden year-hero">
-  <div class="row g-0 align-items-stretch">
-    <div class="col-lg-5 p-4 p-lg-5 d-flex flex-column justify-content-center">
-      <p class="small text-body-secondary mb-2"><i class="bi bi-person-circle me-1" aria-hidden="true"></i>@{{ owner.username }}</p>
-      <h1 class="display-6 fw-bold{% if y.until %} mb-1{% else %} mb-4{% endif %}">{% blocktranslate with year=y.year %}{{ year }} in movies and series{% endblocktranslate %}</h1>
-      {% if y.until %}<p class="text-body-secondary mb-4">{% blocktranslate with day=y.until|date:"j F" %}As of {{ day }}{% endblocktranslate %}</p>{% endif %}
-      <div class="d-flex flex-wrap gap-4">
-        {% if y.totals.films %}<div><div class="year-figure">{{ y.totals.films }}</div><div class="text-body-secondary">{% blocktranslate count counter=y.totals.films %}movie{% plural %}movies{% endblocktranslate %}</div></div>{% endif %}
-        {% if y.totals.episodes %}<div><div class="year-figure">{{ y.totals.episodes }}</div><div class="text-body-secondary">{% blocktranslate count counter=y.totals.episodes %}episode{% plural %}episodes{% endblocktranslate %}</div></div>{% endif %}
-        {% if y.totals.hours %}<div><div class="year-figure">≈ {% blocktranslate with hours=y.totals.hours %}{{ hours }} h{% endblocktranslate %}</div><div class="text-body-secondary">{% translate "in front of the screen" %}</div></div>{% endif %}
-      </div>
-    </div>
-    {% if y.wall %}
-    <div class="col-lg-7 year-hero-wall"><div class="year-wall {{ y.wall_size }}">{% for movie, viewing in y.wall|slice:":84" %}{% if movie.poster_url_small %}<img src="{{ movie.poster_url_small }}" alt="" loading="lazy">{% endif %}{% endfor %}</div></div>
-    {% endif %}
-  </div>
-</section>
-
-{% include 'users/components/year_calendar.html' %}
-{% include 'users/components/year_middle.html' %}
-{% include 'users/components/year_podium.html' %}
-{% include 'users/components/year_grades_world.html' %}
-{% include 'users/components/year_people.html' %}
-{% include 'users/components/year_ends.html' %}
-{% include 'users/components/year_series.html' %}
-{% include 'users/components/year_caught.html' %}
+{% include 'recap/components/year.html' %}
 
 <p class="small text-body-secondary my-4">{% if not y.until %}{% blocktranslate with day=recap.made_at|date:"j F Y" %}As of {{ day }}{% endblocktranslate %} · {% endif %}{{ recap.get_audience_display }}</p>
 
@@ -58,7 +33,11 @@
       <h2 class="h3 fw-bold mb-2">{% translate "Your year deserves its recap too" %}</h2>
       <p class="text-body-secondary mb-3">{% translate "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex, and your recap is ready at once. Free and without ads." %}</p>
       <ul class="list-unstyled d-flex flex-wrap gap-2 mb-4" aria-hidden="true">{% for service in services %}{% if service.logo %}<li><img class="rounded" src="{% static service.logo %}" alt="" width="28" height="28"></li>{% endif %}{% endfor %}</ul>
-      <a class="btn btn-primary btn-lg" href="{% url 'register' %}?via={{ owner|via_token|urlencode }}">{% translate "Join MovieBuff" %}</a>
+      {% guest_recap_year as door_open %}
+      <div{% if door_open %} class="d-grid d-sm-flex gap-2"{% endif %}>
+        <a class="btn btn-primary btn-lg" href="{% url 'register' %}?via={{ owner|via_token|urlencode }}">{% translate "Join MovieBuff" %}</a>
+        {% if door_open %}<a class="btn btn-outline-primary btn-lg" href="{% url 'guest_recap' %}">{% translate "Try it without an account" %}</a>{% endif %}
+      </div>
     </div>
     {% if y.wall %}
     <div class="col-md-5 recap-join-art d-none d-md-block" aria-hidden="true">

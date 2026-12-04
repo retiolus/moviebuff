@@ -3,7 +3,7 @@
 and `origin`, the tab the service's page leads back to.{% endcomment %}
 <div class="svc-tiles">
   {% for tile in tiles %}
-  <a class="svc-tile" href="{% url 'bring_from' tile.key %}?from={{ origin }}">
+  <a class="svc-tile" href="{% if tile.href %}{{ tile.href }}{% else %}{% url 'bring_from' tile.key %}?from={{ origin }}{% endif %}">
     {% if tile.logo %}<img class="svc-logo" src="{% static tile.logo %}" alt="" width="40" height="40">{% else %}<span class="svc-logo svc-initial" aria-hidden="true">{{ tile.name|first|upper }}</span>{% endif %}
     <span class="svc-tile-text">
       <span class="svc-tile-name">{{ tile.name }}</span>

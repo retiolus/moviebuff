@@ -4,6 +4,7 @@ from pathlib import Path
 
 import requests
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
@@ -73,13 +74,18 @@ class Restriction(models.TextChoices):
     SUSPENDED = "suspended", _("Suspended")
     # The member asked for erasure: hidden like a suspended account; only they may call it off.
     LEAVING = "leaving", _("Leaving")
+    # Made for a visitor's import, never signed into: erased unless the visitor signs up.
+    GUEST = "guest", _("Guest")
 
 
-# Out of everybody's sight and doing nothing: a suspension, or an account awaiting its erasure.
-HIDDEN_RESTRICTIONS = (Restriction.SUSPENDED, Restriction.LEAVING)
+# Out of everybody's sight and doing nothing: a suspension, an account awaiting its erasure, or a
+# guest's.
+HIDDEN_RESTRICTIONS = (Restriction.SUSPENDED, Restriction.LEAVING, Restriction.GUEST)
 
 
 SUSPENSION_GRACE = timedelta(days=30)
+# How long a guest's import is kept for a sign-up to take over, as the guest agreed to.
+GUEST_KEPT_FOR = timedelta(days=7)
 # How long the address an account was made from is kept, for a judge to ask for.
 ORIGIN_KEPT_FOR = timedelta(days=365)
 
@@ -109,6 +115,14 @@ class SignUpRequest(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="sign_ups_brought",
+    )
+    # The guest account whose imports the new account takes over; asked for by its visitor.
+    guest = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="sign_ups_taking_over",
     )
     # A SHA-256 of the link's secret, so that reading the table gives no link.
     confirm_token_hash = models.CharField(max_length=64, blank=True)
@@ -214,6 +228,15 @@ class SignUpSettings(models.Model):
     mode = models.CharField(max_length=10, choices=RegistrationMode.choices, blank=True)
     reason_required = models.BooleanField(default=False)
     closed_message = models.TextField(max_length=CLOSED_MESSAGE_MAX, blank=True)
+    # A visitor may import a history and see its recap before signing up; it costs TMDB calls.
+    guest_recaps = models.BooleanField(default=False)
+    guest_imports_per_address = models.PositiveSmallIntegerField(
+        default=3, validators=[MinValueValidator(1)]
+    )
+    guest_imports_per_day = models.PositiveIntegerField(
+        default=30, validators=[MinValueValidator(1)]
+    )
+    guest_titles = models.PositiveIntegerField(default=2000, validators=[MinValueValidator(1)])
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -20,7 +20,8 @@ from users.selectors_restrictions import restriction_in_force
 
 from .models import AccountDecision, AccountNote, ModerationAction, Role
 
-MEMBER_STATES = tuple(Restriction.values)
+# A guest's account is a visitor's import, not a member.
+MEMBER_STATES = tuple(value for value in Restriction.values if value != Restriction.GUEST)
 MEMBER_SORTS = ("joined", "name", "seen", "entries")
 # Superusers hold no role row, yet stand above every role.
 OWNER = "owner"
@@ -68,7 +69,11 @@ def member_list(*, state: str = "", words: str = "", role: str = "", sort: str =
 
     ``role`` is :data:`OWNER` or a role's pk; an unknown ``sort`` reads as the default.
     """
-    members = get_user_model().objects.select_related("userprofile")
+    members = (
+        get_user_model()
+        .objects.exclude(userprofile__restriction=Restriction.GUEST)
+        .select_related("userprofile")
+    )
     if state in MEMBER_STATES:
         members = members.filter(userprofile__restriction=state)
     if words:
@@ -97,6 +102,7 @@ def member_of(username: str):
         get_user_model()
         .objects.select_related("userprofile", "fediactor")
         .filter(username=username)
+        .exclude(userprofile__restriction=Restriction.GUEST)
         .first()
     )
 

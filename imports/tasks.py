@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from connectors.media_server import UnreachableServer
 from connectors.plex_connector import SignInLapsed
-from imports import plex, services
+from imports import decisions, plex, services
 from imports.models import (
     LAST_LOOK,
     READ_DEADLINE,
@@ -26,7 +26,7 @@ from imports.models import (
 )
 from moviebuff.refusals import said
 from moviebuff.time_zones import counting_days_for
-from users.models import language_of
+from users.models import Restriction, language_of
 from users.selectors_restrictions import is_held_back
 
 # One retry, well after the first: TMDB or the correspondence table being down lasts longer than
@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 def scan_import(self, job_id, language=None):
     """Look up a batch of titles, and queue the next batch if any are left."""
     _run(self, job_id, services.scan, SCAN_BATCH, scan_import, language, ImportJob.SCANNING)
+    _write_unreviewed(job_id, language)
 
 
 @shared_task(bind=True, max_retries=MAX_RETRY)
@@ -71,8 +72,16 @@ def _run(task, job_id, step, batch, again, language, running):
         _run_step(task, job, step, batch, again, language)
 
 
+def _write_unreviewed(job_id, language) -> None:
+    """Write at once what the scan of an unreviewed import ticked."""
+    job = ImportJob.objects.filter(pk=job_id, state=ImportJob.REVIEW, unreviewed=True).first()
+    if job is not None and decisions.start_writing(job):
+        queue_apply(job, language)
+
+
 def _run_step(task, job, step, batch, again, language):
-    if is_held_back(job.user_id):
+    # A guest's account is hidden, and imports all the same: it is there for nothing else.
+    if is_held_back(job.user_id, but=(Restriction.GUEST,)):
         # A frozen or suspended account may not act: left failed, not retried.
         fail(job, _("Your account is held back by the moderators, so nothing more was imported."))
         return

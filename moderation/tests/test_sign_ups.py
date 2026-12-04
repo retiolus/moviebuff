@@ -399,13 +399,21 @@ class SettingsTests(TestCase):
     def test_the_mode_saved_is_the_mode_and_the_change_is_logged(self):
         response = self.client.post(
             reverse("moderation_settings"),
-            {"mode": "approval", "reason_required": "on", "closed_message": "Back soon."},
+            {
+                "mode": "approval",
+                "reason_required": "on",
+                "closed_message": "Back soon.",
+                "guest_recaps": "on",
+                "guest_titles": 500,
+            },
         )
 
         self.assertRedirects(
             response, reverse("moderation_settings"), fetch_redirect_response=False
         )
         self.assertEqual(registration_mode(), "approval")
+        saved = SignUpSettings.objects.get()
+        self.assertEqual((saved.guest_recaps, saved.guest_titles), (True, 500))
         line = ModerationAction.objects.get(kind=Kind.SIGN_UP_SETTINGS_CHANGED)
         self.assertEqual(line.data["mode"], ["", "approval"])
         self.assertIs(line.data["closed_message"], True)

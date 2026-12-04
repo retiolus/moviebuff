@@ -25,6 +25,8 @@ class Tile:
     linked: bool = False
     # Titles it sent that are waiting for the member to say what they are.
     waiting: int = 0
+    # Where the tile leads, when not to the service's own page.
+    href: str = ""
 
     @property
     def logo(self) -> str:

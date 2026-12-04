@@ -19,6 +19,7 @@
 - A posted recap carries the pictures you tick and shows as a recap card on MovieBuff.
 - Up next lists the next episode of each series you watch and what just came out.
 - Choose in Settings what your release calendar holds, and subscribe to it from a calendar app.
+- A server can let visitors import their history and see their recap before signing up.
 
 ### Changed
 

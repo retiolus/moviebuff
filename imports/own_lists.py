@@ -10,7 +10,7 @@ import logging
 from django.db import transaction
 from django.utils.translation import gettext as _
 
-from imports.models import ImportItem
+from imports.models import ImportItem, ImportJob
 from lists.models import (
     DESCRIPTION_MAX_LENGTH,
     NOTE_MAX_LENGTH,
@@ -23,10 +23,13 @@ from lists.services import entries_in_order, entry_add, entry_set_note, list_cre
 logger = logging.getLogger(__name__)
 
 
+@transaction.atomic
 def write_lists(job) -> None:
     """Add the titles written since last time to the lists the job carries, making each the first
     time; note on each draft which list it became.
     """
+    # Held: two runs of one import, ending together, would make each list twice.
+    job.lists = ImportJob.objects.select_for_update().values_list("lists", flat=True).get(pk=job.pk)
     drafts = job.lists or []
     if not drafts:
         return

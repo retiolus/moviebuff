@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 21:46+0100\n"
+"POT-Creation-Date: 2026-12-04 22:43+0100\n"
 "PO-Revision-Date: 2026-11-25 08:27+0000\n"
 "Last-Translator: aisaivia <aisaivia@noreply.codeberg.org>\n"
 "Language-Team: Basque <https://translate.codeberg.org/projects/moviebuff/site/eu/>\n"
@@ -2266,6 +2266,7 @@ msgstr ""
 
 #: imports/templates/imports/components/settings_panel.html
 #: moviebuff/templates/moviebuff/components/start_tiles.html
+#: recap/templates/recap/guest_door.html
 msgid "Where do your movies come from?"
 msgstr "Nondik datoz zure filmak?"
 
@@ -3575,6 +3576,32 @@ msgstr "Izen-emateak itxita daudenean erakusteko mezua"
 #: moderation/forms_sign_ups.py
 msgid "Shown on the sign-up page. Write it in this server's language."
 msgstr "Izen-emate orrian erakusten da. Idatzi zerbitzari honetako hizkuntzan."
+
+#: moderation/forms_sign_ups.py
+msgid "Let visitors import their history and see their recap before signing up"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Their titles are looked up on TMDB with this server's key."
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Imports per day from one address"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+msgid "Imports per day from everybody"
+msgstr ""
+
+#: moderation/forms_sign_ups.py
+#, fuzzy
+#| msgid "Titles to sort"
+msgid "Titles read per import"
+msgstr "Sailkatzeko izenburuak"
+
+#: moderation/forms_sign_ups.py
+msgid "The latest seen. A member's own imports have no such limit."
+msgstr ""
 
 #: moderation/forms_sign_ups.py
 #, python-format
@@ -5771,6 +5798,7 @@ msgstr "Kendu"
 
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_erase.html
+#: recap/templates/recap/guest.html
 msgid "Erase now"
 msgstr "Ezabatu orain"
 
@@ -9491,6 +9519,25 @@ msgid "Highest rated by members"
 msgstr ""
 
 #: moviebuff/templates/moviebuff/landing.html
+#: recap/templates/recap/guest_door.html
+#, fuzzy, python-format
+#| msgid "%(counter)s more"
+#| msgid_plural "%(counter)s more"
+msgid "Your %(year)s in movies and series"
+msgstr "Beste %(counter)s"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Bring your history and see your recap in minutes. No account needed."
+msgstr ""
+
+#: moviebuff/templates/moviebuff/landing.html
+#, fuzzy
+#| msgid "See the one reply"
+#| msgid_plural "See all %(count)s replies"
+msgid "See my recap"
+msgstr "Ikusi erantzun bakarra"
+
+#: moviebuff/templates/moviebuff/landing.html
 msgid "Works with"
 msgstr ""
 
@@ -11371,7 +11418,7 @@ msgstr[1] "Erakutsi guztiak (%(counter)s)"
 msgid "That person could not be found."
 msgstr "Ezin izan da pertsona hori aurkitu."
 
-#: recap/card.py recap/templates/recap/shared.html
+#: recap/card.py recap/templates/recap/components/year.html
 #: users/templates/users/components/year.html
 #, fuzzy
 #| msgid "Movie"
@@ -11380,7 +11427,7 @@ msgid_plural "movies"
 msgstr[0] "Filma"
 msgstr[1] "Filma"
 
-#: recap/card.py recap/templates/recap/shared.html
+#: recap/card.py recap/templates/recap/components/year.html
 #: users/templates/users/components/year.html
 #, fuzzy
 #| msgid "Episodes"
@@ -11396,8 +11443,9 @@ msgstr[1] "Atalak"
 msgid "watched"
 msgstr "Berrikusita"
 
-#: recap/card.py recap/templates/recap/manage.html
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
+#: recap/card.py recap/templates/recap/components/year.html
+#: recap/templates/recap/manage.html recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
 #, fuzzy, python-format
 #| msgid "seen %(day)s"
 msgid "As of %(day)s"
@@ -11532,6 +11580,33 @@ msgstr "Kartelak"
 msgid "Tick at least one picture."
 msgstr "Markatu gutxienez arau bat."
 
+#: recap/forms.py
+msgid "Tick this box to see your recap."
+msgstr ""
+
+#: recap/forms.py
+#, python-format
+msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
+msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
+msgstr[0] ""
+msgstr[1] ""
+
+#: recap/guest_views.py
+#, fuzzy
+#| msgid "Your tracking is cleared."
+msgid "Your history is erased."
+msgstr "Zure jarraipena garbitu da."
+
+#: recap/guests.py
+#, fuzzy
+#| msgid "That is a lot of sign-ups from one place in an hour. Try again later."
+msgid "That is a lot of imports from one place today. Come back tomorrow."
+msgstr "Leku beretik izen-emate gehiegi egin dira ordu batean. Saiatu berriro geroago."
+
+#: recap/guests.py
+msgid "Too many people are trying this today. Come back tomorrow, or join now."
+msgstr ""
+
 #: recap/models.py
 #, fuzzy
 #| msgid "Public comment"
@@ -11602,7 +11677,7 @@ msgstr "Nork bidali duen jakinarazpena"
 msgid "The pictures were drawn again: tick them again."
 msgstr ""
 
-#: recap/stories.py recap/templates/recap/shared.html
+#: recap/stories.py recap/templates/recap/components/year.html
 #: users/templates/users/components/year.html
 #, fuzzy, python-format
 #| msgid "%(hours)sh"
@@ -11753,6 +11828,89 @@ msgstr ""
 msgid "Up to %(most)s"
 msgstr "Ikusi %(host)s zerbitzarian"
 
+#: recap/templates/recap/components/year.html
+#, fuzzy, python-format
+#| msgid "%(counter)s more"
+#| msgid_plural "%(counter)s more"
+msgid "%(year)s in movies and series"
+msgstr "Beste %(counter)s"
+
+#: recap/templates/recap/components/year.html
+#: users/templates/users/components/year.html
+msgid "in front of the screen"
+msgstr ""
+
+#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+#, fuzzy
+#| msgid "Your reply"
+msgid "Your recap"
+msgstr "Zure erantzuna"
+
+#: recap/templates/recap/guest.html
+#, fuzzy
+#| msgid "Bring your history across"
+msgid "Reading your history"
+msgstr "Ekarri zure historia"
+
+#: recap/templates/recap/guest.html
+#, fuzzy, python-format
+#| msgid "%(free)s free of %(total)s"
+msgid "%(done)s of %(total)s"
+msgstr "%(total)s(e)tik %(free)s libre"
+
+#: recap/templates/recap/guest.html
+#, fuzzy
+#| msgid "This date could not be read."
+msgid "Your history could not be read."
+msgstr "Ezin izan da data hori irakurri."
+
+#: recap/templates/recap/guest.html
+#, fuzzy
+#| msgid "Start watching"
+msgid "Start again"
+msgstr "Hasi ikusten"
+
+#: recap/templates/recap/guest.html
+#, fuzzy
+#| msgid "Your account is limited."
+msgid "Your account is on its way."
+msgstr "Zure kontua mugatuta dago."
+
+#: recap/templates/recap/guest.html
+msgid "Join MovieBuff to keep and share it"
+msgstr ""
+
+#: recap/templates/recap/guest.html recap/templates/recap/shared.html
+#, fuzzy
+#| msgid "Found on MovieBuff"
+msgid "Join MovieBuff"
+msgstr "MovieBuff aplikazioan aurkitua"
+
+#: recap/templates/recap/guest.html users/templates/users/components/year.html
+msgid "Year"
+msgstr ""
+
+#: recap/templates/recap/guest.html
+#, python-format
+msgid "Too few dated viewings in %(year)s for a recap."
+msgstr ""
+
+#: recap/templates/recap/guest.html
+#, python-format
+msgid "Kept until %(day)s, unless you join."
+msgstr ""
+
+#: recap/templates/recap/guest_door.html
+#, fuzzy
+#| msgctxt "report origin"
+#| msgid "Another server"
+msgid "Another service"
+msgstr "Beste zerbitzari bat"
+
+#: recap/templates/recap/guest_door.html
+msgid "Bring your history and see your recap, no account needed."
+msgstr ""
+
 #: recap/templates/recap/manage.html
 #, fuzzy, python-format
 #| msgid "%(counter)s more"
@@ -11845,17 +12003,6 @@ msgid "%(year)s of @%(name)s in movies and series"
 msgstr "Bilatu film edo telesail bat"
 
 #: recap/templates/recap/shared.html
-#, fuzzy, python-format
-#| msgid "%(counter)s more"
-#| msgid_plural "%(counter)s more"
-msgid "%(year)s in movies and series"
-msgstr "Beste %(counter)s"
-
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
-msgid "in front of the screen"
-msgstr ""
-
-#: recap/templates/recap/shared.html
 msgid "Your year deserves its recap too"
 msgstr ""
 
@@ -11865,9 +12012,9 @@ msgstr ""
 
 #: recap/templates/recap/shared.html
 #, fuzzy
-#| msgid "Found on MovieBuff"
-msgid "Join MovieBuff"
-msgstr "MovieBuff aplikazioan aurkitua"
+#| msgid "Create an account"
+msgid "Try it without an account"
+msgstr "Sortu kontua"
 
 #: recap/views.py
 #, fuzzy, python-format
@@ -12415,6 +12562,12 @@ msgid "Closed: nobody can sign up, except with an invitation"
 msgstr "Itxita: ezin du inork izena eman, gonbidapen bidez izan ezik"
 
 #: users/models.py
+#, fuzzy
+#| msgid "Guest star"
+msgid "Guest"
+msgstr "Aktore gonbidatua"
+
+#: users/models.py
 msgid "username"
 msgstr "erabiltzaile-izena"
 
@@ -12663,10 +12816,6 @@ msgstr[1] "Zure kontua berehala ezkutatzen da, eta %(days)s egunera ezabatzen. O
 
 #: users/templates/users/components/year.html
 msgid "visible to you only"
-msgstr ""
-
-#: users/templates/users/components/year.html
-msgid "Year"
 msgstr ""
 
 #: users/templates/users/components/year.html
@@ -13271,6 +13420,12 @@ msgid "A moderator approves each new account."
 msgstr "Moderatzaile batek onartzen du kontu berri bakoitza."
 
 #: users/templates/users/register.html
+#, fuzzy
+#| msgid "Nothing restricts your account."
+msgid "Your imported history comes with your account."
+msgstr "Zure kontuak ez du murrizketarik."
+
+#: users/templates/users/register.html
 #, python-format
 msgid "I agree to the <a href=\"%(rules)s\" target=\"_blank\" rel=\"noopener\">rules</a> and the <a href=\"%(terms)s\" target=\"_blank\" rel=\"noopener\">terms of service</a>"
 msgstr "Onartzen ditut <a href=\"%(rules)s\" target=\"_blank\" rel=\"noopener\">arauak</a> eta <a href=\"%(terms)s\" target=\"_blank\" rel=\"noopener\">erabilera-baldintzak</a>"
@@ -13725,6 +13880,10 @@ msgstr "Leku beretik izen-emate gehiegi egin dira ordu batean. Saiatu berriro ge
 #: users/views_sign_up.py
 msgid "This invitation ran out just now. Ask for another one."
 msgstr "Gonbidapen hau oraintxe iraungi da. Eskatu beste bat."
+
+#: users/views_sign_up.py
+msgid "Your imported history was erased meanwhile. Import it again once in."
+msgstr ""
 
 #: users/views_sign_up.py
 msgid "Your account is ready. Sign in to start."

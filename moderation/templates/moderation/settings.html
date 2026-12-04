@@ -19,6 +19,14 @@
     <p class="form-text mb-0" id="{{ form.reason_required.auto_id }}_helptext">{{ form.reason_required.help_text }}</p>
   </div>
   {% include 'moderation/components/field.html' with field=form.closed_message %}
+  <div class="form-check mb-3">
+    {{ form.guest_recaps }}
+    <label class="form-check-label" for="{{ form.guest_recaps.id_for_label }}">{{ form.guest_recaps.label }}</label>
+    <p class="form-text mb-0" id="{{ form.guest_recaps.auto_id }}_helptext">{{ form.guest_recaps.help_text }}</p>
+  </div>
+  {% include 'moderation/components/field.html' with field=form.guest_imports_per_address %}
+  {% include 'moderation/components/field.html' with field=form.guest_imports_per_day %}
+  {% include 'moderation/components/field.html' with field=form.guest_titles %}
   <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
 </form>
 

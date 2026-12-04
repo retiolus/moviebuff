@@ -1,0 +1,45 @@
+/* An offer of the recap to somebody without one: icon, words, then the way there. */
+.recap-offer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.85rem;
+    align-items: center;
+    margin: 0 0 2rem;
+    padding: 1rem 1.25rem;
+    background: var(--mb-accent-tint);
+    border: 1px solid var(--mb-accent-edge);
+    border-radius: var(--mb-radius-lg);
+}
+
+.recap-offer > .bi {
+    font-size: 1.6rem;
+    color: var(--mb-accent-strong);
+}
+
+.recap-offer h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--mb-ink-strong);
+}
+
+.recap-offer p {
+    margin: 0;
+    color: var(--mb-ink-muted);
+}
+
+.recap-offer .btn {
+    grid-column: 1 / -1;
+    font-weight: 600;
+}
+
+@media (min-width: 576px) {
+    .recap-offer {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .recap-offer .btn {
+        grid-column: auto;
+        white-space: nowrap;
+    }
+}

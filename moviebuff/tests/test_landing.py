@@ -338,8 +338,8 @@ class LandingPageTests(TestCase):
         graded_when_written()
 
     def test_a_guest_sees_the_fan_the_services_and_the_latest_grades(self):
-        # However much the server holds.
-        with self.assertNumQueries(7):
+        # However much the server holds; one of them asks whether visitors may see a recap.
+        with self.assertNumQueries(8):
             response = self.client.get(reverse("home"))
 
         self.assertTemplateUsed(response, "moviebuff/landing.html")

@@ -69,8 +69,9 @@ def _on_a_film_shelf(user):
     One clause tests both sides: an outer join's null ``removed_at`` would read as not retracted.
     """
     if user is None:
-        return Q(watched__removed_at__isnull=True, watched__isnull=False) | Q(
-            watchlist__removed_at__isnull=True, watchlist__isnull=False
+        # A guest's import is not anybody's shelf: its account is never active.
+        return Q(watched__removed_at__isnull=True, watched__user__is_active=True) | Q(
+            watchlist__removed_at__isnull=True, watchlist__user__is_active=True
         )
     return Q(watched__removed_at__isnull=True, watched__user=user) | Q(
         watchlist__removed_at__isnull=True, watchlist__user=user
@@ -89,8 +90,8 @@ def _on_a_show_shelf(user):
     for row in rows:
         # Both halves in one clause so they hit the same row (see :func:`_on_a_film_shelf`).
         held = {f"{row}__removed_at__isnull": True}
-        held[f"{row}__user" if user is not None else f"{row}__isnull"] = (
-            user if user is not None else False
+        held[f"{row}__user" if user is not None else f"{row}__user__is_active"] = (
+            user if user is not None else True
         )
         asked |= Q(**held)
     return asked

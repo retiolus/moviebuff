@@ -3,6 +3,7 @@
 from django import template
 from django.utils import timezone
 
+from recap.guests import door_open, recap_year
 from recap.selectors import recap_ready as ready
 
 register = template.Library()
@@ -12,3 +13,9 @@ register = template.Library()
 def recap_ready(context) -> dict | None:
     """The year whose recap the reader can make and a few of its posters, or ``None``."""
     return ready(context["request"].user, timezone.localdate())
+
+
+@register.simple_tag
+def guest_recap_year() -> int | None:
+    """The year a visitor may see the recap of before signing up, or ``None``."""
+    return recap_year(timezone.localdate()) if door_open() else None

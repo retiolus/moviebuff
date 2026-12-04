@@ -128,6 +128,11 @@ sudo systemctl restart moviebuff moviebuff-worker moviebuff-beat moviebuff-peer-
   never an outbox nor a request carrying a cookie; leave out `proxy_cache_valid`, which would keep
   what the application does not mark public, and `proxy_cache_use_stale updating`, which keeps
   serving a deleted post.
+- **A recap before signing up** is off until a moderator ticks it in Administration › Settings:
+  each visitor's history is then looked up on TMDB with this server's key. Below the box, how
+  many files one address and everybody may send a day, and how many titles of each are read.
+  Behind a bot challenge such as Anubis, keep `/recap/try/` challenged like any page: its form is
+  only sent with the token that page hands out.
 - Behind a bot challenge such as Anubis, let the calendar feeds through: calendar apps call
   themselves Mozilla and cannot pass one. Keep your per-address `limit_req` on it, and its path,
   which holds a secret, out of the access log:

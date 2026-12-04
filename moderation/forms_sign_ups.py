@@ -128,6 +128,34 @@ class SignUpSettingsForm(forms.Form):
         required=False,
         widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
     )
+    guest_recaps = forms.BooleanField(
+        label=_("Let visitors import their history and see their recap before signing up"),
+        help_text=_("Their titles are looked up on TMDB with this server's key."),
+        required=False,
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
+    )
+    guest_imports_per_address = forms.IntegerField(
+        required=False,
+        label=_("Imports per day from one address"),
+        min_value=1,
+        max_value=1000,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    guest_imports_per_day = forms.IntegerField(
+        required=False,
+        label=_("Imports per day from everybody"),
+        min_value=1,
+        max_value=100000,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    guest_titles = forms.IntegerField(
+        required=False,
+        label=_("Titles read per import"),
+        help_text=_("The latest seen. A member's own imports have no such limit."),
+        min_value=1,
+        max_value=100000,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: MovieBuff\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 21:46+0100\n"
+"POT-Creation-Date: 2026-12-04 22:43+0100\n"
 "PO-Revision-Date: 2026-08-13 22:35+0200\n"
 "Last-Translator: MovieBuff translators\n"
 "Language-Team: French <https://codeberg.org/retiolus/moviebuff>\n"
@@ -2153,6 +2153,7 @@ msgstr "Enregistrez ce qui s'affiche, puis choisissez le fichier"
 
 #: imports/templates/imports/components/settings_panel.html
 #: moviebuff/templates/moviebuff/components/start_tiles.html
+#: recap/templates/recap/guest_door.html
 msgid "Where do your movies come from?"
 msgstr "D'où viennent vos films ?"
 
@@ -3406,6 +3407,30 @@ msgstr "Message quand les inscriptions sont fermées"
 #: moderation/forms_sign_ups.py
 msgid "Shown on the sign-up page. Write it in this server's language."
 msgstr "Affiché sur la page d'inscription. Écrivez-le dans la langue de ce serveur."
+
+#: moderation/forms_sign_ups.py
+msgid "Let visitors import their history and see their recap before signing up"
+msgstr "Laisser les visiteurs importer leur historique et voir leur récap avant de s'inscrire"
+
+#: moderation/forms_sign_ups.py
+msgid "Their titles are looked up on TMDB with this server's key."
+msgstr "Leurs titres sont recherchés sur TMDB avec la clé de ce serveur."
+
+#: moderation/forms_sign_ups.py
+msgid "Imports per day from one address"
+msgstr "Imports par jour depuis une même adresse"
+
+#: moderation/forms_sign_ups.py
+msgid "Imports per day from everybody"
+msgstr "Imports par jour, tous visiteurs confondus"
+
+#: moderation/forms_sign_ups.py
+msgid "Titles read per import"
+msgstr "Titres lus par import"
+
+#: moderation/forms_sign_ups.py
+msgid "The latest seen. A member's own imports have no such limit."
+msgstr "Les derniers vus. Les imports d'un membre n'ont pas cette limite."
 
 #: moderation/forms_sign_ups.py
 #, python-format
@@ -5592,6 +5617,7 @@ msgstr "Lever"
 
 #: moderation/templates/moderation/local_account.html
 #: moderation/templates/moderation/local_erase.html
+#: recap/templates/recap/guest.html
 msgid "Erase now"
 msgstr "Effacer maintenant"
 
@@ -9187,6 +9213,20 @@ msgid "Highest rated by members"
 msgstr "Les mieux notés par les membres"
 
 #: moviebuff/templates/moviebuff/landing.html
+#: recap/templates/recap/guest_door.html
+#, python-format
+msgid "Your %(year)s in movies and series"
+msgstr "Votre %(year)s en films et séries"
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "Bring your history and see your recap in minutes. No account needed."
+msgstr "Apportez votre historique et voyez votre récap en quelques minutes. Sans compte."
+
+#: moviebuff/templates/moviebuff/landing.html
+msgid "See my recap"
+msgstr "Voir mon récap"
+
+#: moviebuff/templates/moviebuff/landing.html
 msgid "Works with"
 msgstr "Fonctionne avec"
 
@@ -10968,14 +11008,14 @@ msgstr[1] "Tout afficher (%(counter)s)"
 msgid "That person could not be found."
 msgstr "Cette personne est introuvable."
 
-#: recap/card.py recap/templates/recap/shared.html
+#: recap/card.py recap/templates/recap/components/year.html
 #: users/templates/users/components/year.html
 msgid "movie"
 msgid_plural "movies"
 msgstr[0] "film"
 msgstr[1] "films"
 
-#: recap/card.py recap/templates/recap/shared.html
+#: recap/card.py recap/templates/recap/components/year.html
 #: users/templates/users/components/year.html
 msgid "episode"
 msgid_plural "episodes"
@@ -10986,8 +11026,9 @@ msgstr[1] "épisodes"
 msgid "watched"
 msgstr "de visionnage"
 
-#: recap/card.py recap/templates/recap/manage.html
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
+#: recap/card.py recap/templates/recap/components/year.html
+#: recap/templates/recap/manage.html recap/templates/recap/shared.html
+#: users/templates/users/components/year.html
 #, python-format
 msgid "As of %(day)s"
 msgstr "Au %(day)s"
@@ -11094,6 +11135,29 @@ msgstr "Publier"
 msgid "Tick at least one picture."
 msgstr "Cochez au moins une image."
 
+#: recap/forms.py
+msgid "Tick this box to see your recap."
+msgstr "Cochez cette case pour voir votre récap."
+
+#: recap/forms.py
+#, python-format
+msgid "Keep my history here for %(days)d day, for my recap and my account if I join."
+msgid_plural "Keep my history here for %(days)d days, for my recap and my account if I join."
+msgstr[0] "Garder mon historique ici %(days)d jour, pour mon récap et mon compte si je m'inscris."
+msgstr[1] "Garder mon historique ici %(days)d jours, pour mon récap et mon compte si je m'inscris."
+
+#: recap/guest_views.py
+msgid "Your history is erased."
+msgstr "Votre historique est effacé."
+
+#: recap/guests.py
+msgid "That is a lot of imports from one place today. Come back tomorrow."
+msgstr "Cela fait beaucoup d'imports depuis un même endroit aujourd'hui. Revenez demain."
+
+#: recap/guests.py
+msgid "Too many people are trying this today. Come back tomorrow, or join now."
+msgstr "Trop de monde l'essaie aujourd'hui. Revenez demain, ou inscrivez-vous dès maintenant."
+
 #: recap/models.py
 msgid "Public entries"
 msgstr "Entrées publiques"
@@ -11148,7 +11212,7 @@ msgstr "Choisissez de nouveau qui voit le post."
 msgid "The pictures were drawn again: tick them again."
 msgstr "Les images ont été redessinées : cochez-les de nouveau."
 
-#: recap/stories.py recap/templates/recap/shared.html
+#: recap/stories.py recap/templates/recap/components/year.html
 #: users/templates/users/components/year.html
 #, python-format
 msgid "%(hours)s h"
@@ -11268,6 +11332,71 @@ msgstr "L’image affichée quand le lien est collé"
 msgid "Up to %(most)s"
 msgstr "%(most)s au plus"
 
+#: recap/templates/recap/components/year.html
+#, python-format
+msgid "%(year)s in movies and series"
+msgstr "%(year)s en films et en séries"
+
+#: recap/templates/recap/components/year.html
+#: users/templates/users/components/year.html
+msgid "in front of the screen"
+msgstr "devant l’écran"
+
+#: recap/templates/recap/guest.html recap/templates/recap/guest_door.html
+msgid "Your recap"
+msgstr "Votre récap"
+
+#: recap/templates/recap/guest.html
+msgid "Reading your history"
+msgstr "Lecture de votre historique"
+
+#: recap/templates/recap/guest.html
+#, python-format
+msgid "%(done)s of %(total)s"
+msgstr "%(done)s sur %(total)s"
+
+#: recap/templates/recap/guest.html
+msgid "Your history could not be read."
+msgstr "Votre historique n'a pas pu être lu."
+
+#: recap/templates/recap/guest.html
+msgid "Start again"
+msgstr "Recommencer"
+
+#: recap/templates/recap/guest.html
+msgid "Your account is on its way."
+msgstr "Votre compte est en route."
+
+#: recap/templates/recap/guest.html
+msgid "Join MovieBuff to keep and share it"
+msgstr "Inscrivez-vous sur MovieBuff pour le garder et le partager"
+
+#: recap/templates/recap/guest.html recap/templates/recap/shared.html
+msgid "Join MovieBuff"
+msgstr "Rejoindre MovieBuff"
+
+#: recap/templates/recap/guest.html users/templates/users/components/year.html
+msgid "Year"
+msgstr "Année"
+
+#: recap/templates/recap/guest.html
+#, python-format
+msgid "Too few dated viewings in %(year)s for a recap."
+msgstr "Trop peu de visionnages datés en %(year)s pour un récap."
+
+#: recap/templates/recap/guest.html
+#, python-format
+msgid "Kept until %(day)s, unless you join."
+msgstr "Gardé jusqu'au %(day)s, sauf si vous vous inscrivez."
+
+#: recap/templates/recap/guest_door.html
+msgid "Another service"
+msgstr "Un autre service"
+
+#: recap/templates/recap/guest_door.html
+msgid "Bring your history and see your recap, no account needed."
+msgstr "Apportez votre historique et voyez votre récap, sans compte."
+
 #: recap/templates/recap/manage.html
 #, python-format
 msgid "%(year)s recap"
@@ -11342,15 +11471,6 @@ msgid "%(year)s of @%(name)s in movies and series"
 msgstr "L’année %(year)s de @%(name)s en films et séries"
 
 #: recap/templates/recap/shared.html
-#, python-format
-msgid "%(year)s in movies and series"
-msgstr "%(year)s en films et en séries"
-
-#: recap/templates/recap/shared.html users/templates/users/components/year.html
-msgid "in front of the screen"
-msgstr "devant l’écran"
-
-#: recap/templates/recap/shared.html
 msgid "Your year deserves its recap too"
 msgstr "Votre année mérite aussi son récap"
 
@@ -11359,8 +11479,8 @@ msgid "Bring your history from Letterboxd, Trakt, MyAnimeList, Jellyfin or Plex,
 msgstr "Amenez votre historique de Letterboxd, Trakt, MyAnimeList, Jellyfin ou Plex, et votre récap est prêt tout de suite. Gratuit et sans publicité."
 
 #: recap/templates/recap/shared.html
-msgid "Join MovieBuff"
-msgstr "Rejoindre MovieBuff"
+msgid "Try it without an account"
+msgstr "Essayer sans compte"
 
 #: recap/views.py
 #, python-format
@@ -11879,6 +11999,10 @@ msgid "Closed: nobody can sign up, except with an invitation"
 msgstr "Fermées : personne ne peut s'inscrire, sauf avec une invitation"
 
 #: users/models.py
+msgid "Guest"
+msgstr "Invité"
+
+#: users/models.py
 msgid "username"
 msgstr "nom d’utilisateur"
 
@@ -12111,10 +12235,6 @@ msgstr[1] "Votre compte est masqué aussitôt, puis effacé au bout de %(days)s 
 #: users/templates/users/components/year.html
 msgid "visible to you only"
 msgstr "visible par toi seul"
-
-#: users/templates/users/components/year.html
-msgid "Year"
-msgstr "Année"
 
 #: users/templates/users/components/year.html
 #, python-format
@@ -12634,6 +12754,10 @@ msgid "A moderator approves each new account."
 msgstr "Un modérateur valide chaque compte."
 
 #: users/templates/users/register.html
+msgid "Your imported history comes with your account."
+msgstr "Votre historique importé vient avec votre compte."
+
+#: users/templates/users/register.html
 #, python-format
 msgid "I agree to the <a href=\"%(rules)s\" target=\"_blank\" rel=\"noopener\">rules</a> and the <a href=\"%(terms)s\" target=\"_blank\" rel=\"noopener\">terms of service</a>"
 msgstr "J’accepte les <a href=\"%(rules)s\" target=\"_blank\" rel=\"noopener\">règles</a> et les <a href=\"%(terms)s\" target=\"_blank\" rel=\"noopener\">conditions d’utilisation</a>"
@@ -13075,6 +13199,10 @@ msgstr "Cela fait beaucoup d’inscriptions depuis un même endroit en une heure
 #: users/views_sign_up.py
 msgid "This invitation ran out just now. Ask for another one."
 msgstr "Cette invitation vient de s'épuiser. Demandez-en une autre."
+
+#: users/views_sign_up.py
+msgid "Your imported history was erased meanwhile. Import it again once in."
+msgstr "Votre historique importé a été effacé entre-temps. Importez-le à nouveau une fois inscrit."
 
 #: users/views_sign_up.py
 msgid "Your account is ready. Sign in to start."

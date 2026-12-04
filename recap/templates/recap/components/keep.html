@@ -1,0 +1,6 @@
+{% comment %}A guest's word that their history may be kept. Takes `field`.{% endcomment %}
+<div class="form-check mb-3">
+  <input class="form-check-input" type="checkbox" name="{{ field.html_name }}" id="{{ field.auto_id }}" required{% if field.value %} checked{% endif %}>
+  <label class="form-check-label small" for="{{ field.auto_id }}">{{ field.label }}</label>
+  {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+</div>

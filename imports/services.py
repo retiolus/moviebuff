@@ -53,10 +53,19 @@ class UnreadableExport(Exception):
     """The file is not the export it was said to be."""
 
 
-def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
+def start(
+    user,
+    source_key: str,
+    fileobj,
+    *,
+    filename: str = "",
+    most: int | None = None,
+    unreviewed: bool = False,
+) -> ImportJob:
     """Read an uploaded export and file the proposal it becomes.
 
-    ``fileobj`` is the upload, or for a source sent in parts, each part's files by key.
+    ``fileobj`` is the upload, or for a source sent in parts, each part's files by key; ``most``
+    keeps that many titles, the latest seen.
     """
     reader = source(source_key)
     if reader is None:
@@ -71,6 +80,8 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
         )
     if not entries:
         raise UnreadableExport(_("That export holds nothing to import."))
+    if most is not None and len(entries) > most:
+        entries = sorted(entries, key=_last_seen, reverse=True)[:most]
     _rewind(fileobj)
     extras = reader.extras(fileobj)
     with transaction.atomic():
@@ -88,9 +99,21 @@ def start(user, source_key: str, fileobj, *, filename: str = "") -> ImportJob:
             lists=[asdict(draft) for draft in extras.lists],
             partial=extras.partial,
             left_out=extras.left_out,
+            unreviewed=unreviewed,
         )
         ImportItem.objects.bulk_create(_items(job, entries))
     return job
+
+
+def _last_seen(entry: Entry) -> datetime.date:
+    """The latest day an entry was seen, else recorded, the oldest possible when it names none."""
+    seen = [
+        entry.watched_date,
+        *(day for _ref, day in entry.viewings),
+        *(day for _number, day in entry.episode_days),
+    ]
+    days = [day for day in seen if day is not None] or [entry.recorded_on]
+    return max((day for day in days if day is not None), default=datetime.date.min)
 
 
 def _rewind(upload):
@@ -477,7 +500,10 @@ def apply(job, *, limit=None) -> int:
         write_lists(job)
         job.state = ImportJob.DONE if settled(job) else ImportJob.REVIEW
     job.stats = counts(job)
-    job.save(update_fields=["state", "stats", "updated_at"])
+    # Handed to another account meanwhile, the import is that account's to end.
+    ImportJob.objects.filter(pk=job.pk, user_id=job.user_id).update(
+        state=job.state, stats=job.stats, updated_at=timezone.now()
+    )
     return left
 
 
@@ -520,7 +546,10 @@ def settled(job) -> bool:
 def _apply_one(user, item, source_key):
     # Held while it is written: a second writer on the same rows skips it, or finds it written.
     still = (
-        ImportItem.objects.filter(pk=item.pk, selected=True, state__in=UNWRITTEN)
+        # A batch read before the import was handed to another account writes nothing.
+        ImportItem.objects.filter(
+            pk=item.pk, selected=True, state__in=UNWRITTEN, job__user_id=user.pk
+        )
         .select_for_update(skip_locked=True)
         .values_list("pk", flat=True)
         .first()
@@ -599,3 +628,30 @@ def progress(job) -> dict:
         part = job.writing or job.items.filter(selected=True).count()
         return {"done": max(part - unwritten(job).count(), 0), "total": part}
     return {"done": job.scanned, "total": job.total}
+
+
+@transaction.atomic
+def hand_over(guest, member) -> list[ImportJob]:
+    """Give ``member`` the imports of ``guest``, what was written there to be written again here.
+
+    Returns the jobs left with a part to write, for the worker.
+    """
+    writing = []
+    for job in ImportJob.objects.select_for_update().filter(user=guest).order_by("created_at"):
+        # Waits for a title being written now, which is then written again too.
+        list(job.items.select_for_update().values_list("pk", flat=True))
+        job.items.filter(state__in=ImportItem.WRITTEN).update(
+            state=ImportItem.MATCHED, selected=True, held="", outcome=""
+        )
+        job.items.update(listed=False)
+        job.lists = [
+            {key: value for key, value in draft.items() if key not in ("list", "added")}
+            for draft in job.lists
+        ]
+        job.user = member
+        part = unwritten(job).count()
+        if part and job.state != ImportJob.SCANNING:
+            job.state, job.writing = ImportJob.APPLYING, part
+            writing.append(job)
+        job.save(update_fields=["user", "lists", "state", "writing", "updated_at"])
+    return writing

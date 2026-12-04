@@ -9,11 +9,13 @@ from datetime import datetime
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from moviebuff.logs import log_evt
 from users.models import HIDDEN_RESTRICTIONS, Restriction, UserProfile
+from users.selectors_sign_ups import guest_waits, live_sign_ups
 from users.services_restrictions import lift
 
 from ..models import DecisionKind, ModerationAction
@@ -35,11 +37,21 @@ def due_lifts(now: datetime) -> list[tuple[int, str]]:
 
 
 def due_erasures(now: datetime) -> list[int]:
-    """The members whose suspension or leaving has run out, drawn once and re-read one by one."""
+    """The members whose suspension or leaving has run out, drawn once and re-read one by one.
+
+    A guest's account waits for a sign-up that takes it over.
+    """
     return list(
         UserProfile.objects.filter(
             restriction__in=HIDDEN_RESTRICTIONS, restriction_ends_at__lte=now
-        ).values_list("user_id", flat=True)
+        )
+        .exclude(
+            Exists(
+                live_sign_ups(now).filter(guest_id=OuterRef("user_id"), refused_at__isnull=True)
+            ),
+            restriction=Restriction.GUEST,
+        )
+        .values_list("user_id", flat=True)
     )
 
 
@@ -81,6 +93,13 @@ def erase_due_suspensions(*, now: datetime | None = None) -> int:
                 user = get_user_model().objects.filter(pk=user_id).first()
                 held = still_hidden(user, ended_by=now) if user is not None else ""
                 if not held:
+                    continue
+                if held == Restriction.GUEST:
+                    if guest_waits(user):
+                        continue
+                    # A visitor's import, never a member: nothing for the moderators' log.
+                    erase(user)
+                    log_evt("guest.expired", user=user_id)
                     continue
                 data = {"automatic": True}
                 if held == Restriction.LEAVING:

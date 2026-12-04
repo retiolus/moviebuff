@@ -25,7 +25,7 @@ from lists.models import List
 from moviebuff.viewings import SOURCE_MANUAL
 from movies.models import Watched
 from tv.models import TvWatch
-from users.models import SignUpRequest
+from users.models import Restriction, SignUpRequest
 
 from .models import AccountDecision, Appeal, DecisionKind
 
@@ -119,7 +119,7 @@ def figures_for(days: int) -> dict:
     start = end - timedelta(days=days)
     window = Window(start=start, end=end, previous_start=start - timedelta(days=days))
     members = _counted(
-        get_user_model().objects.all(),
+        get_user_model().objects.exclude(userprofile__restriction=Restriction.GUEST),
         {"new_members": "date_joined", "active_members": "last_login"},
         window,
     )
@@ -140,7 +140,11 @@ def figures_for(days: int) -> dict:
         "sign_up_requests": _one(SignUpRequest.objects.all(), "created_at", window),
         "entries": _one(logged_here_films, "created_at", window)
         + _one(logged_here_tv, "created_at", window),
-        "lists": _one(List.objects.all(), "created_at", window),
+        "lists": _one(
+            List.objects.exclude(owner__userprofile__restriction=Restriction.GUEST),
+            "created_at",
+            window,
+        ),
         "posts_sent": _one(posts_sent, "created_at", window),
         "posts_received": _one(
             FediRemoteActivity.objects.filter(type="Create"), "published_at", window

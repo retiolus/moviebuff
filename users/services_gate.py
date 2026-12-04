@@ -12,7 +12,15 @@ from .models import EmailDomainBlock, Invite, SignUpSettings
 from .selectors_sign_ups import domain_spelling
 
 # What the moderators may change of how people sign up, as the log names it.
-SETTINGS_FIELDS = ("mode", "reason_required", "closed_message")
+SETTINGS_FIELDS = (
+    "mode",
+    "reason_required",
+    "closed_message",
+    "guest_recaps",
+    "guest_imports_per_address",
+    "guest_imports_per_day",
+    "guest_titles",
+)
 
 
 def invite_create(*, by, expires_in: timedelta | None, max_uses: int | None) -> Invite:
@@ -64,7 +72,7 @@ def sign_up_settings_save(**fields) -> dict:
     row = SignUpSettings.objects.select_for_update().filter(pk=1).first() or SignUpSettings(pk=1)
     before = {name: getattr(row, name) for name in SETTINGS_FIELDS}
     for name in SETTINGS_FIELDS:
-        setattr(row, name, fields[name])
+        setattr(row, name, fields.get(name, before[name]))
     row.full_clean()
     row.save()
     return {

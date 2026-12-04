@@ -6,6 +6,7 @@ import hashlib
 import re
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -16,10 +17,27 @@ from .models import (
     SIGN_UP_KEPT_FOR,
     EmailDomainBlock,
     Invite,
+    Restriction,
     SignUpRequest,
     SignUpSettings,
 )
 from .selectors_restrictions import is_held_back
+
+# Where a browser keeps the guest account its visitor's import went to; it never signs in.
+GUEST_SESSION_KEY = "guest_account"
+
+
+def guest_in(request):
+    """The guest account this browser holds, or ``None``; a signed-in member holds none."""
+    pk = request.session.get(GUEST_SESSION_KEY)
+    if request.user.is_authenticated or not isinstance(pk, int):
+        return None
+    return (
+        get_user_model()
+        .objects.filter(pk=pk, userprofile__restriction=Restriction.GUEST)
+        .select_related("userprofile")
+        .first()
+    )
 
 
 def sign_up_settings() -> SignUpSettings:
@@ -27,9 +45,12 @@ def sign_up_settings() -> SignUpSettings:
     return SignUpSettings.objects.filter(pk=1).first() or SignUpSettings(pk=1)
 
 
-def registration_mode() -> str:
-    """``open``, ``approval`` or ``closed``: the moderators' choice, else the environment's."""
-    return sign_up_settings().mode or settings.REGISTRATION_MODE
+def registration_mode(gate: SignUpSettings | None = None) -> str:
+    """``open``, ``approval`` or ``closed``: the moderators' choice, else the environment's.
+
+    ``gate`` is the settings when already read.
+    """
+    return (gate or sign_up_settings()).mode or settings.REGISTRATION_MODE
 
 
 def email_domain(address: str) -> str:
@@ -111,6 +132,11 @@ def live_sign_ups(now=None) -> QuerySet[SignUpRequest]:
         .exclude(refused_at__isnull=True, created_at__lt=now - SIGN_UP_KEPT_FOR)
         .exclude(refused_at__lt=now - REFUSAL_SHOWN_FOR)
     )
+
+
+def guest_waits(guest) -> bool:
+    """Whether a sign-up still on its way would take ``guest``'s imports over."""
+    return live_sign_ups().filter(guest=guest, refused_at__isnull=True).exists()
 
 
 def link_hash(token: str) -> str:

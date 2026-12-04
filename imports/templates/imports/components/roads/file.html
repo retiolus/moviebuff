@@ -1,6 +1,7 @@
 {% load i18n %}
-{% comment %}A history brought as a file, or one field per kind for a source with `parts`. Takes `road`.{% endcomment %}
-<form method="post" action="{% url 'import_start' %}" enctype="multipart/form-data">
+{% comment %}A history brought as a file, or one field per kind for a source with `parts`. Takes `road`; a guest's names its `action` and the `keep` template.{% endcomment %}
+{% url 'import_start' as start_url %}
+<form method="post" action="{% firstof road.action start_url %}" enctype="multipart/form-data">
   {% csrf_token %}
   {{ road.form.source }}
   <ol class="svc-steps">
@@ -28,6 +29,7 @@
              class="form-control mb-3" accept="{{ road.source.accepts }}" required>
       {% endif %}
       {% for error in road.form.export.errors %}<div class="invalid-feedback d-block mb-2">{{ error }}</div>{% endfor %}
+      {% if road.keep %}{% include road.keep with field=road.form.keep %}{% endif %}
       <button type="submit" class="btn btn-primary">{% if road.source.parts %}{% translate "Read the files" %}{% else %}{% translate "Read the file" %}{% endif %}</button>
     </li>
   </ol>

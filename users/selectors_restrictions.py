@@ -26,14 +26,18 @@ def restriction_in_force(
     return restriction
 
 
-def is_held_back(user_id: int) -> bool:
-    """Say whether this member may neither act nor have things done in their name."""
+def is_held_back(user_id: int, *, but: tuple[str, ...] = ()) -> bool:
+    """Say whether this member may neither act nor have things done in their name.
+
+    ``but`` names restrictions that do not hold back what is asked.
+    """
+    held = [restriction for restriction in HELD_BACK if restriction not in but]
     row = (
-        UserProfile.objects.filter(user_id=user_id, restriction__in=HELD_BACK)
+        UserProfile.objects.filter(user_id=user_id, restriction__in=held)
         .values_list("restriction", "restriction_ends_at")
         .first()
     )
-    return row is not None and restriction_in_force(*row) in HELD_BACK
+    return row is not None and restriction_in_force(*row) in held
 
 
 def held_back_q(prefix: str = "", *, now: datetime | None = None) -> Q:

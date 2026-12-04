@@ -76,12 +76,15 @@ def sign_ups_refuse(*, by, requests: list[SignUpRequest], reason: str = "") -> l
 
 
 @transaction.atomic
-def sign_up_settings_change(*, by, mode: str, reason_required: bool, closed_message: str) -> dict:
-    """Save how people sign up here. Returns what changed, which is what the log keeps."""
+def sign_up_settings_change(*, by, closed_message: str, **fields) -> dict:
+    """Save how people sign up here, ``fields`` as the settings form names them; a limit left
+    blank stays as it was.
+
+    Returns what changed, which is what the log keeps.
+    """
     _may(by, Capability.MANAGE_SETTINGS)
-    changes = sign_up_settings_save(
-        mode=mode, reason_required=reason_required, closed_message=closed_message.strip()
-    )
+    given = {name: value for name, value in fields.items() if value is not None}
+    changes = sign_up_settings_save(closed_message=closed_message.strip(), **given)
     if changes:
         logged = dict(changes)
         if "closed_message" in logged:

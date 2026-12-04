@@ -22,6 +22,7 @@ from .forms import RegisterForm
 from .invitations import inviter_in
 from .models import CONFIRM_WITHIN, RegistrationMode, SignUpRequest
 from .selectors_sign_ups import (
+    guest_in,
     link_hash,
     live_sign_ups,
     mailbox,
@@ -77,6 +78,7 @@ def register(request):
         "invite_spent": bool(code) and invite is None,
         "inviter": inviter,
         "via": via,
+        "guest": guest_in(request),
     }
     if mode == RegistrationMode.CLOSED and invite is None:
         context.update(closed=True, closed_message=gate.closed_message)
@@ -119,6 +121,7 @@ def _ask(request, form, context, *, approval, invite, inviter):
                 invite=invite,
                 invited_via=inviter,
                 client_ip=client_address(request),
+                guest=context["guest"],
                 may_send=lambda: may_write_to(form.cleaned_data["email"]),
             )
             member = settle(asked)
@@ -133,6 +136,10 @@ def _ask(request, form, context, *, approval, invite, inviter):
         unique = get_user_model()._meta.get_field("username").error_messages["unique"]
         form.add_error("username", unique)
         return render(request, "users/register.html", context)
+    if context["guest"] is not None and asked.guest_id is None:
+        messages.warning(
+            request, _("Your imported history was erased meanwhile. Import it again once in.")
+        )
     if member is not None:
         messages.success(request, _("Your account is ready. Sign in to start."))
         return redirect("login")
