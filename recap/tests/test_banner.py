@@ -70,6 +70,18 @@ class BannerTests(TestCase):
         self.client.post(reverse("recap_banner_dismiss", args=[YEAR]))
         self.assertNotContains(self.page(), 'id="recap-banner"')
 
+    def test_the_pages_it_leads_to_do_without_it(self):
+        self.client.force_login(self.user)
+        for url, asked in (
+            (reverse("actor", args=["tess"]), {"tab": "year"}),
+            (reverse("recap_manage", args=[YEAR]), {}),
+        ):
+            with (
+                self.subTest(url=url),
+                mock.patch("recap.context_processors.timezone.localdate", return_value=IN_JANUARY),
+            ):
+                self.assertNotContains(self.client.get(url, asked), 'id="recap-banner"')
+
     def test_a_year_with_too_little_in_it_is_not_announced(self):
         Watched.objects.filter(movie__title="Seen 0").delete()
         self.assertIsNone(banner(self.user, IN_JANUARY))
