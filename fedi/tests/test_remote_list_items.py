@@ -15,6 +15,7 @@ from fedi.list_cards import what_was_read
 from fedi.models import (
     FediDomainBlock,
     FediFollowing,
+    FediRemoteActivity,
     FediRemoteActor,
     FediRemoteList,
     ListItemUnmatched,
@@ -47,6 +48,7 @@ from fedi.tests.peer_lists import (
     Answer,
     item,
     list_post,
+    note_url,
     page,
     work,
 )
@@ -768,6 +770,21 @@ class APeersListsTitlesAreReadTests(TestCase):
         self.assertIsInstance(row, FediRemoteList)
         return row
 
+    def carried(self, *urls):
+        """Keep the post carrying the list :meth:`inline` holds, and an answer to it."""
+        posted = list_post(items=[item(url) for url in urls])
+        post = FediRemoteActivity.objects.create(
+            remote_actor=self.bob, ap_id=posted["id"], type="Create", payload=posted
+        )
+        said = {"id": f"{note_url()}/answer", "type": "Note", "inReplyTo": note_url()}
+        answer = FediRemoteActivity.objects.create(
+            remote_actor=self.bob,
+            ap_id=f"{said['id']}/create",
+            type="Create",
+            payload={"type": "Create", "object": said},
+        )
+        return post, answer
+
     def resolving(self, *, movie=None, show=None):
         return (
             patch(f"{READING}.movie_from_catalogue_object", return_value=movie),
@@ -788,6 +805,8 @@ class APeersListsTitlesAreReadTests(TestCase):
             series: {"id": series, "type": "TVShow"},
         }
         row = self.inline(film, series)
+        post, answer = self.carried(film, series)
+        self.assertFalse(post.about_a_title)
 
         result = self.read_resolving(row, movie=movie, show=show)
 
@@ -798,6 +817,10 @@ class APeersListsTitlesAreReadTests(TestCase):
         )
         row.refresh_from_db()
         self.assertIsNone(row.read_after)
+        # Read, a list holding a film is about a title, and so is the conversation under it.
+        for kept in (post, answer):
+            kept.refresh_from_db()
+            self.assertTrue(kept.about_a_title)
 
     def test_a_titles_document_pairs_no_other_servers_address_and_no_peer_title(self):
         held = Movie.objects.create(tmdb_id=238, title="The Godfather")
@@ -858,6 +881,7 @@ class APeersListsTitlesAreReadTests(TestCase):
         kinds.update({f"https://remote.example/{kind}/1": kind for kind in ("Edition", "Album")})
         self.documents = {url: {"id": url, "type": kind} for url, kind in kinds.items()}
         row = self.inline(*kinds)
+        post, _answer = self.carried(*kinds)
 
         self.read_resolving(row, show=season)
 
@@ -865,6 +889,8 @@ class APeersListsTitlesAreReadTests(TestCase):
             list(row.items.values_list("unmatched", flat=True)),
             [ListItemUnmatched.OTHER] * 3,
         )
+        post.refresh_from_db()
+        self.assertFalse(post.about_a_title)
 
     def test_a_season_known_here_is_left_out_without_asking(self):
         show = TvShow.objects.create(tmdb_id=1396, title="Breaking Bad")

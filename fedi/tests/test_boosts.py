@@ -14,8 +14,11 @@ from fedi.models import (
     FediRemoteReview,
 )
 from fedi.services.boosts import forget_boost, ingest_boost
+from fedi.services.remote_sync import record_remote_activity
 from fedi.tasks import process_inbox_activity
 from fedi.tests.fakes import A_SIGNATURE
+from fedi.tests.peer_lists import CAROL as LIST_AUTHOR
+from fedi.tests.peer_lists import item, list_post, work
 from fedi.views import inbox
 from movies.models import Movie
 
@@ -154,6 +157,36 @@ class BoostIngestionTests(TestCase):
         self.assertIsNone(self.take(note=chatter))
         self.assertFalse(FediBoost.objects.exists())
         self.assertFalse(FediRemoteActivity.objects.exists())
+
+    def test_a_recap_or_a_list_is_kept_as_a_post_about_titles_may_be(self):
+        shelf = {"id": "https://third.example/lists/1", "type": "Shelf", "name": "Noir"}
+        shapes = {
+            "recap": ({"recap": {"year": 2025, "href": "https://third.example/recap/k/"}}, True),
+            # About a title once its titles are read here.
+            "list": ({"relatedWith": [shelf]}, False),
+        }
+        for shape, (carried, about) in shapes.items():
+            with self.subTest(shape=shape):
+                FediRemoteActivity.objects.all().delete()
+                note = {"id": NOTE, "type": "Note", "attributedTo": CAROL, "content": "Mine"}
+
+                boost = self.take(note={**note, **carried})
+
+                self.assertIsNotNone(boost)
+                self.assertEqual(boost.activity.about_a_title, about)
+
+    def test_a_boost_of_a_list_already_held_is_kept_on_the_post_held(self):
+        FediRemoteActor.objects.create(
+            id=LIST_AUTHOR, username="carol", host="remote.example", is_moviebuff=True
+        )
+        posted = list_post(author=LIST_AUTHOR, items=[item(work(1))])
+        record_remote_activity(LIST_AUTHOR, posted)
+        held = FediRemoteActivity.objects.get()
+
+        boost = self.take(announce(posted["object"]["id"]), note=posted["object"])
+
+        self.assertIsNotNone(boost)
+        self.assertEqual(boost.activity, held)
 
     def test_a_boost_from_an_account_nobody_follows_is_dropped(self):
         FediFollowing.objects.all().delete()

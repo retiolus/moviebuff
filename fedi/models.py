@@ -225,7 +225,7 @@ def note_id_of(payload) -> str:
 def settle_topic(row, obj) -> None:
     """Fill ``answers``, ``about_a_title`` and an answer's title on an activity being saved."""
     from fedi.answers import answered_id
-    from fedi.services.topic import names_a_title, thread_topic
+    from fedi.services.topic import lists_a_title, names_a_title, thread_topic
 
     obj = obj if isinstance(obj, dict) else {}
     row.answers = answered_id(obj)[:NOTE_ID_MAX]
@@ -235,12 +235,12 @@ def settle_topic(row, obj) -> None:
         row.movie_id, row.show_id = movie_id, show_id
     # A peer's post filed under one of our titles is about it, whatever its payload spells.
     filed = bool(row.movie_id or row.show_id)
-    row.about_a_title = filed or names_a_title(obj) or about
+    row.about_a_title = filed or about or names_a_title(obj) or lists_a_title(row, obj)
 
 
-def carry_topic_down(row, adding: bool) -> None:
-    """Tell the answers already held under a post just stored what title it is about."""
-    if adding and row.about_a_title and row.type in ("Create", "Update"):
+def carry_topic_down(row, was_about: bool) -> None:
+    """Tell the answers already held under a post just found about a title what it is about."""
+    if row.about_a_title and not was_about and row.type in ("Create", "Update"):
         from fedi.services.topic import spread_to_answers
 
         spread_to_answers(row.object_id, movie_id=row.movie_id, show_id=row.show_id)
@@ -311,7 +311,7 @@ class FediActivity(models.Model):
         seen = note_seen_at(obj) if isinstance(obj, dict) else None
         self.stands_at = (seen or self.recorded_at) if self.backfilled else None
         self.movie, self.show = title_named_by(obj) if isinstance(obj, dict) else (None, None)
-        adding = self._state.adding
+        was_about = self.about_a_title and not self._state.adding
         settle_topic(self, obj)
         self.hashtags = filed_under(obj)
         fields = kwargs.get("update_fields")
@@ -329,7 +329,7 @@ class FediActivity(models.Model):
                 "hashtags",
             ]
         super().save(*args, **kwargs)
-        carry_topic_down(self, adding)
+        carry_topic_down(self, was_about)
 
 
 class FediDelivery(models.Model):
@@ -626,8 +626,8 @@ class FediRemoteActivity(models.Model):
     answers = models.CharField(
         max_length=NOTE_ID_MAX, blank=True, default="", db_default="", db_index=True
     )
-    # Whether the note names a film or series, or answers, however far up, a post that does: what
-    # every server's feed keeps.
+    # Whether the note is about a film or series (``fedi.services.topic``), or answers, however far
+    # up, a post that is: what every server's feed keeps.
     about_a_title = models.BooleanField(default=False, db_default=False)
     hashtags = models.CharField(max_length=HASHTAGS_MAX, blank=True, default="", db_default="")
     # Whether its author put it on public timelines (:mod:`fedi.audience`); a held-for-followers
@@ -673,7 +673,7 @@ class FediRemoteActivity(models.Model):
         # What the payload names and this server holds; an unseen title is filed by the ingestion
         # that fetches it.
         self.movie, self.show = title_named_by(obj) if obj else (None, None)
-        adding = self._state.adding
+        was_about = self.about_a_title and not self._state.adding
         settle_topic(self, obj)
         self.hashtags = filed_under(obj)
         self.listed = is_listed(self.payload)
@@ -698,7 +698,7 @@ class FediRemoteActivity(models.Model):
                 "addressees",
             ]
         super().save(*args, **kwargs)
-        carry_topic_down(self, adding)
+        carry_topic_down(self, was_about)
 
 
 class FediBoost(models.Model):

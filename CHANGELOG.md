@@ -31,6 +31,7 @@
 - A follow request waiting for its answer fits on one line beside the account's menu.
 - A big import's review shows its titles a page at a time, so it opens quickly on a phone.
 - A season on your watchlist lights its series' Watchlist button, and a listed series its seasons'.
+- Lists of movies or series and year recaps appear in Every server, with their replies.
 
 ### Fixed
 

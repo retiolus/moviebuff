@@ -1,6 +1,6 @@
 """A post an account we follow passed on, written by somebody else.
 
-Stored under its author, only if readable as an entry about a title.
+Stored under its author, only if it can be about a title.
 """
 
 from __future__ import annotations
@@ -9,26 +9,11 @@ from urllib.parse import urlparse
 
 from fedi.models import FediBoost, FediFollowing, FediRemoteActivity, FediRemoteActor
 from fedi.services.domains import is_suspended
-from fedi.services.movies import MOVIE_TYPE
 from fedi.services.remote_sync import record_remote_activity, remote_actor_for
-from fedi.services.tv import is_tv_note
+from fedi.services.topic import may_name_a_title
 from fedi.utils import actor_spellings, fetch_ap_object, normalize_ap_id, same_actor
 from fedi.utils_remote import is_local_iri
 from moviebuff.logs import log_evt
-
-
-def about_a_title(obj) -> bool:
-    """Whether a note is about something this server keeps a catalogue of."""
-    if not isinstance(obj, dict) or obj.get("type") != "Note":
-        return False
-    if isinstance(obj.get("movie"), dict):
-        return True
-    tags = obj.get("tag")
-    if isinstance(tags, list) and any(
-        isinstance(tag, dict) and tag.get("type") == MOVIE_TYPE for tag in tags
-    ):
-        return True
-    return is_tv_note(obj)
 
 
 def _named_id(value) -> str:
@@ -91,7 +76,7 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
     if not isinstance(note, dict) or normalize_ap_id(note.get("id") or "") != note_id:
         log_evt("boost.note.unreadable", remote_actor=booster_actor_id, object_id=note_id)
         return None
-    if not about_a_title(note):
+    if note.get("type") != "Note" or not may_name_a_title(note):
         log_evt("boost.note.off_topic", remote_actor=booster_actor_id, object_id=note_id)
         return None
 
@@ -114,7 +99,14 @@ def ingest_boost(activity: dict, booster_actor_id: str) -> FediBoost | None:
         author_id,
         {"id": note_id, "type": "Create", "actor": author_id, "object": note},
     )
-    stored = FediRemoteActivity.objects.filter(ap_id=note_id).first()
+    # A list's post is held once, under the activity that last carried it.
+    stored = (
+        FediRemoteActivity.objects.filter(
+            remote_actor_id__in=actor_spellings(author_id), object_id=note_id
+        )
+        .order_by("-pk")
+        .first()
+    )
     if stored is None:
         return None
 

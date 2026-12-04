@@ -8,7 +8,14 @@ from django.urls import reverse
 
 from fedi.answers import answering
 from fedi.cards import LIST, note_action
-from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor
+from fedi.models import (
+    FediActivity,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemoteList,
+    FediRemoteListItem,
+    ListItemUnmatched,
+)
 from fedi.services.pieces import list_envelope_in
 from fedi.shelves import peer_shelves
 from moviebuff.shelves import WATCHED, WATCHING, WATCHLIST
@@ -22,8 +29,8 @@ PUBLIC = "https://www.w3.org/ns/activitystreams#Public"
 WHEN = "2026-10-17T18:02:11.123456+00:00"
 
 
-def a_list_note(author, host, *, name, description="", shelf_type=None, linking=""):
-    """Return a Note carrying a list, shaped as the list's post is sent."""
+def a_list_note(author, host, *, name, description="", shelf_type=None, linking="", total=0):
+    """Return a Note carrying a list of ``total`` titles, shaped as the list's post is sent."""
     note_id = f"https://{host}/notes/{uuid.uuid4()}"
     list_url = f"https://{host}/lists/12/"
     envelope = {
@@ -36,8 +43,7 @@ def a_list_note(author, host, *, name, description="", shelf_type=None, linking=
         "updated": WHEN,
         "attributedTo": author,
         "href": list_url,
-        "totalItems": 0,
-        "orderedItems": [],
+        "totalItems": total,
     }
     if shelf_type:
         envelope["shelfType"] = shelf_type
@@ -89,8 +95,10 @@ class AListNoteIsReadAsAListTests(TestCase):
         cls.film = Movie.objects.create(tmdb_id=603, title="The Matrix")
         cls.film_url = f"https://example.com/movies/details/{cls.film.id}/"
 
-    def ours(self, name, description=""):
-        note = a_list_note(self.actor.actor_id, "example.com", name=name, description=description)
+    def ours(self, name, description="", total=0):
+        note = a_list_note(
+            self.actor.actor_id, "example.com", name=name, description=description, total=total
+        )
         payload = wrapped(note)
         return FediActivity.objects.create(
             actor=self.actor,
@@ -100,7 +108,8 @@ class AListNoteIsReadAsAListTests(TestCase):
             visibility="public",
         )
 
-    def theirs(self, name, description="", shelf_type=None, linking=""):
+    def theirs(self, name, description="", shelf_type=None, linking="", read=()):
+        """A peer's list post, the titles ``read`` already read here when it is stored."""
         note = a_list_note(
             PEER,
             "peer.example",
@@ -108,8 +117,22 @@ class AListNoteIsReadAsAListTests(TestCase):
             description=description,
             shelf_type=shelf_type,
             linking=linking,
+            total=len(read),
         )
         payload = wrapped(note)
+        if read:
+            kept = FediRemoteList.objects.create(
+                remote_actor=self.peer,
+                note_id=note["id"],
+                list_id=f"{note['id']}/list",
+                href="https://peer.example/lists/12/",
+                published=WHEN,
+                updated=WHEN,
+            )
+            for position, title in enumerate(read):
+                FediRemoteListItem.objects.create(
+                    list=kept, position=position, work_url=f"{note['id']}/{position}", **title
+                )
         return FediRemoteActivity.objects.create(
             remote_actor=self.peer, ap_id=payload["id"], type="Create", payload=payload
         )
@@ -139,15 +162,49 @@ class AListNoteIsReadAsAListTests(TestCase):
             with self.subTest(shelf=shelf):
                 self.assertNotIn(self.card(row), self.page(f"{profile}?tab={shelf}&view=activity"))
 
-    def test_a_list_note_is_about_no_title_and_stays_off_every_server(self):
+    def test_a_list_note_holding_no_film_or_series_stays_off_every_server(self):
         ours = self.ours("Slow ones", description=f"Start with {self.film_url}")
         theirs = self.theirs("Slow ones", linking=self.film_url)
+        books = self.theirs("Read ones", read=[{"unmatched": ListItemUnmatched.OTHER}])
 
-        self.assertFalse(ours.about_a_title)
-        self.assertFalse(theirs.about_a_title)
         html = self.page(reverse("network_timeline"))
-        self.assertNotIn(self.card(ours), html)
-        self.assertNotIn(self.card(theirs), html)
+        for row in (ours, theirs, books):
+            with self.subTest(row=row.object_id):
+                self.assertFalse(row.about_a_title)
+                self.assertNotIn(self.card(row), html)
+
+    def test_a_list_note_holding_a_film_or_series_is_on_every_server_with_its_answers(self):
+        ours = self.ours("Slow ones")
+        theirs = self.theirs("Slow ones", read=[{"movie": self.film}])
+        answer = {
+            "id": f"https://peer.example/notes/{uuid.uuid4()}",
+            "type": "Note",
+            "attributedTo": PEER,
+            "to": [PUBLIC],
+            "inReplyTo": ours.object_id,
+            "content": "<p>Good picks.</p>",
+        }
+        answered = FediRemoteActivity.objects.create(
+            remote_actor=self.peer,
+            ap_id=f"{answer['id']}/create",
+            type="Create",
+            payload={
+                "id": f"{answer['id']}/create",
+                "type": "Create",
+                "actor": PEER,
+                "object": answer,
+            },
+        )
+        # Its first title, written as the list's post is: edited in place.
+        ours.payload["object"]["relatedWith"][0]["totalItems"] = 1
+        ours.save(update_fields=["payload"])
+
+        html = self.page(reverse("network_timeline"))
+        for row in (ours, theirs, answered):
+            with self.subTest(row=row.object_id):
+                row.refresh_from_db()
+                self.assertTrue(row.about_a_title)
+                self.assertIn(self.card(row), html)
 
     def test_a_list_note_stays_off_tag_pages(self):
         ours = self.ours("#Movie nights")

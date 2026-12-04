@@ -315,7 +315,7 @@ answer the accounts it answers.
 | `Accept` / `Reject` | yes | yes | Sent with the whole `Follow` embedded. Accepted when the object is our `Follow`, embedded or by its id; one naming a `Like` or a reply settles nothing. A `Reject` also ends an existing follow. Once a follow is accepted, MovieBuff reads the followed outbox once (see below). |
 | `Undo` | yes | yes | Of `Follow`, `Block`, `Like`, `Announce`. Undoing a `Block` requires the embedded object. A `Follow`, `Like` or `Announce` may be named by bare id. |
 | `Like` | yes | yes | Kept for notes of this server and served in `/likes`. |
-| `Announce` | yes | yes | Kept for notes of this server (served in `/shares`, public boosts only), or shown as a boost when it comes from a followed account. |
+| `Announce` | yes | yes | Kept for notes of this server (served in `/shares`, public boosts only), or shown as a boost when it comes from a followed account and the note names a film or series, shares a recap or carries a list. |
 | `Remove` | yes | yes | A title leaving a shelf: `object` is the title URL, `target` is `/users/<name>/shelf/<state>`. Sent once, only for an entry whose post still stands, and for a viewing only when no other viewing of the title is left. Accepted for TV entries only. Also sent when a viewing takes a title off the watchlist, unless the viewing's delivered note names that title: so for the series when an episode is seen. |
 | `Block` | yes | yes | Sent with id `<actor>#blocks/<uuid>`. Follows end both ways. Never answered. Undoing it does not restore follows. |
 | `Flag` | yes | yes | See Moderation. |

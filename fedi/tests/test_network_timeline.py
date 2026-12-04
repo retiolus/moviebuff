@@ -74,6 +74,7 @@ class NetworkTimelineTests(TestCase):
         backfilled=False,
         in_reply_to=None,
         titled=True,
+        extra=None,
     ):
         note_id = f"https://example.com/notes/{uuid.uuid4()}"
         payload = {
@@ -84,6 +85,7 @@ class NetworkTimelineTests(TestCase):
                 "id": note_id,
                 "type": "Note",
                 "content": content,
+                **(extra or {}),
             },
         }
         if titled:
@@ -209,6 +211,26 @@ class NetworkTimelineTests(TestCase):
         )
 
         self.assertIn("watched the old way", self.feed())
+
+    def test_a_recap_here_or_from_a_peer_is_in_it_with_its_answers(self):
+        self.write(
+            self.other_actor,
+            "my year",
+            titled=False,
+            extra={"recap": {"year": 2025, "href": "https://example.com/recap/k/"}},
+        )
+        _, theirs = self.arrives_from(
+            self.stranger,
+            "their year",
+            titled=False,
+            extra={"recap": {"year": 2025, "href": "https://third.example/recap/k/"}},
+        )
+        self.arrives_from(self.peer, "what a year", titled=False, in_reply_to=theirs)
+
+        html = self.feed()
+        for said in ("my year", "their year", "what a year"):
+            with self.subTest(said=said):
+                self.assertIn(said, html)
 
     def test_an_answer_under_a_post_about_a_film_is_in_it(self):
         _, film = self.arrives_from(self.stranger, "Gladiator was worth it")

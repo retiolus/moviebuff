@@ -8,9 +8,21 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from fedi.models import FediActivity, FediRemoteActivity, FediRemoteActor, FediReply
+from fedi.models import (
+    FediActivity,
+    FediFollowing,
+    FediRemoteActivity,
+    FediRemoteActor,
+    FediRemoteList,
+    FediRemoteListItem,
+    FediReply,
+)
+from movies.models import Movie
 
 settle = importlib.import_module("fedi.migrations.0048_whether_a_post_is_about_a_title").settle
+settle_lists_and_recaps = importlib.import_module(
+    "fedi.migrations.0089_lists_and_recaps_are_about_a_title"
+).settle
 
 PEER = "https://peer.example/actors/bob"
 
@@ -94,3 +106,63 @@ class SettleTests(TestCase):
 
         self.assertTrue(rows[answer][1])
         self.assertFalse(rows[elsewhere][1])
+
+    @staticmethod
+    def shelf(total):
+        envelope = {"id": "https://x.example/lists/1", "type": "Shelf", "totalItems": total}
+        return {"relatedWith": [envelope]}
+
+    def test_lists_holding_a_title_and_recaps_already_held_are_about_one_with_their_answers(self):
+        ours = self.our_note(self.shelf(2))
+        empty = self.our_note(self.shelf(0))
+        recap = self.peer_note({"recap": {"year": 2025, "href": "https://peer.example/recap/k/"}})
+        elsewhere = self.peer_note({"recap": {"year": 2025, "href": "https://else.example/r/"}})
+        theirs, books = self.peer_note(self.shelf(9)), self.peer_note(self.shelf(9))
+        film = Movie.objects.create(tmdb_id=603, title="The Matrix")
+        for note_id, title in ((theirs, {"movie": film}), (books, {"unmatched": "other"})):
+            kept = FediRemoteList.objects.create(
+                remote_actor=self.peer,
+                note_id=note_id,
+                list_id=note_id,
+                href=note_id,
+                published=timezone.now(),
+                updated=timezone.now(),
+            )
+            FediRemoteListItem.objects.create(list=kept, position=0, work_url=note_id, **title)
+        answer = self.peer_note({"inReplyTo": ours})
+        deeper = self.our_note({"inReplyTo": answer})
+        FediFollowing.objects.create(
+            actor=self.actor, remote_actor_id=PEER, state=FediFollowing.ACCEPTED
+        )
+        # A stranger's recap a member opened, kept for them alone.
+        stranger = FediRemoteActor.objects.create(
+            id="https://far.example/users/eve", username="eve", host="far.example"
+        )
+        opened = "https://far.example/notes/1"
+        FediRemoteActivity.objects.create(
+            remote_actor=stranger,
+            ap_id=f"{opened}/create",
+            type="Create",
+            payload={
+                "type": "Create",
+                "object": {
+                    "id": opened,
+                    "type": "Note",
+                    "recap": {"year": 2025, "href": "https://far.example/recap/k/"},
+                },
+            },
+        )
+        FediRemoteActivity.objects.update(about_a_title=False)
+        FediActivity.objects.update(about_a_title=False)
+
+        settle_lists_and_recaps(apps, None)
+
+        about = {
+            row.object_id: row.about_a_title
+            for model in (FediRemoteActivity, FediActivity)
+            for row in model.objects.all()
+        }
+        for note_id in (ours, recap, theirs, answer, deeper):
+            self.assertTrue(about[note_id], note_id)
+        for note_id in (empty, elsewhere, books, opened):
+            self.assertFalse(about[note_id], note_id)

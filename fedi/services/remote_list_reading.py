@@ -44,6 +44,7 @@ from fedi.services.remote_lists import (
     titles_owed,
     walk_owed,
 )
+from fedi.services.topic import settle_list_topic
 from fedi.services.tv import (
     level_of,
     remember_tv_alias,
@@ -175,6 +176,7 @@ def read_remote_list(
             again_in = _later(again_in, wait)
         elif pending_items(row).exists():
             again_in = _later(again_in, AGAIN_S)
+    settle_list_topic(row)
     # From when the read ended: counted from its start, one that took longer than its next
     # delay would be due again as it ends, and hold a worker for good.
     _reschedule(row.pk, again_in, now=now + timedelta(seconds=time.monotonic() - started))

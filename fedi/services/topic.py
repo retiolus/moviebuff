@@ -5,7 +5,8 @@ Decided once per row as stored, then carried down to answers already held.
 
 from __future__ import annotations
 
-from fedi.services.pieces import catalogue_tag
+from fedi.services.pieces import as_int, catalogue_tag, list_envelope_in
+from fedi.services.recap_pieces import recap_in
 from fedi.services.tv import is_tv_note
 
 # The verbs that carry a post. A Delete names the same note under the same key and is not the
@@ -18,11 +19,56 @@ SPREAD_MAX_DEPTH = 20
 
 
 def names_a_title(obj: dict) -> bool:
-    """Whether a note names a film or a series itself.
+    """Whether a note names a film or a series itself, or shares a recap of them.
 
-    In its ``tag`` as catalogues write it, or the ``movie``/``tv`` extensions of an older note.
+    Its ``tag`` as catalogues write it, an older note's ``movie``/``tv`` extensions, or ``recap``.
     """
-    return bool(catalogue_tag(obj)) or isinstance(obj.get("movie"), dict) or is_tv_note(obj)
+    return (
+        bool(catalogue_tag(obj))
+        or isinstance(obj.get("movie"), dict)
+        or is_tv_note(obj)
+        or bool(recap_in(obj))
+    )
+
+
+def may_name_a_title(obj: dict) -> bool:
+    """Whether a note can be about a title once kept: a list's titles are read after it is."""
+    return names_a_title(obj) or bool(list_envelope_in(obj))
+
+
+def lists_a_title(row, obj: dict) -> bool:
+    """Whether the list a stored post carries holds a film or a series.
+
+    Ours by the count it went out with; a peer's by its titles as read here, never by its word.
+    """
+    envelope = list_envelope_in(obj)
+    if not envelope:
+        return False
+    from fedi.models import FediActivity, FediRemoteListItem
+
+    if isinstance(row, FediActivity):
+        return (as_int(envelope.get("totalItems")) or 0) > 0
+    return (
+        FediRemoteListItem.objects.filter(
+            list__remote_actor_id=row.remote_actor_id, list__note_id=row.object_id
+        )
+        .exclude(movie=None, show=None)
+        .exists()
+    )
+
+
+def settle_list_topic(remote_list) -> None:
+    """Settle again the posts carrying a peer's list, once its titles were read."""
+    from fedi.models import FediRemoteActivity, carry_topic_down, settle_topic
+
+    for row in FediRemoteActivity.objects.filter(
+        remote_actor_id=remote_list.remote_actor_id, object_id=remote_list.note_id
+    ):
+        was_about = row.about_a_title
+        settle_topic(row, row.payload.get("object"))
+        if row.about_a_title != was_about:
+            FediRemoteActivity.objects.filter(pk=row.pk).update(about_a_title=row.about_a_title)
+            carry_topic_down(row, was_about)
 
 
 def thread_topic(note_id: str) -> tuple[bool, int | None, int | None]:
